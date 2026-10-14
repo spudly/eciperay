@@ -347,6 +347,7 @@ describe('writeOutput', () => {
   });
 
   it('writes to stdout when GITHUB_OUTPUT is unset', () => {
+    delete process.env['GITHUB_OUTPUT'];
     const stdoutSpy = jest
       .spyOn(process.stdout, 'write')
       .mockImplementation(() => true);
@@ -461,7 +462,7 @@ describe('runDiscoverAffectedPackagesCli', () => {
       .mockImplementation(() => true);
     const {runDiscoverAffectedPackagesCli} =
       await import('./discoverAffectedPackages.ts');
-    runDiscoverAffectedPackagesCli();
+    runDiscoverAffectedPackagesCli(undefined, ['node', 'script'], {});
     expect(stdoutSpy).toHaveBeenCalled();
     stdoutSpy.mockRestore();
   });
