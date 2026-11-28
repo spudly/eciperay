@@ -50,7 +50,9 @@ module.exports = {
     '^@eciperay/client/i18n/locales/([^/]+)/messages\\.po$':
       '<rootDir>/../client/src/i18n/locales/$1/messages.po',
     '^@eciperay/client$': '<rootDir>/../client/src/index.ts',
-    '^react$': '<rootDir>/node_modules/react',
+    // React is hoisted to the workspace root node_modules (same pattern as
+    // metro.config.cjs); the app package has no local react copy.
+    '^react$': '<rootDir>/../../node_modules/react',
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
   transformIgnorePatterns: [
