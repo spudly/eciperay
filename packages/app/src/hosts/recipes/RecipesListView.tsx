@@ -8,6 +8,8 @@ import {
   formatDiscoveryListMeta,
   formatRecipeListSubtitle,
   formatSatietyLabel,
+  hasRecipeWarnings,
+  RECIPE_WARNING_INDICATOR,
   formatServingsLabel,
   getDisplayRating,
   invalidateRecipeQueries,
@@ -31,7 +33,7 @@ import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useRef, useState} from 'react';
 
 import {CookLogForm} from '../../components/CookLogForm';
-import {api} from '../../lib/api';
+import {eciperay} from '../../lib/api';
 import {recipeHref} from '../../lib/deepLinks';
 
 /**
@@ -199,7 +201,7 @@ export const InlineCookLogForm = ({
 
   const createMutation = useMutation({
     mutationFn: (input: CookLogInput) =>
-      api.cookLogs.create(recipe.id, recipe.versionId, input),
+      eciperay.cookLogs.create(recipe.id, recipe.versionId, input),
     onSuccess: async () => {
       await invalidateRecipeQueries(queryClient, recipe.id, recipe.versionId);
       // The close is guarded by this form's mounted lifetime: the save
@@ -326,7 +328,7 @@ export const RecipesListView = ({
       input: CookLogInput;
       recipe: RecipeDetail;
       session: number;
-    }) => api.cookLogs.create(recipe.id, recipe.versionId, input),
+    }) => eciperay.cookLogs.create(recipe.id, recipe.versionId, input),
     onSuccess: async (_data, variables) => {
       await invalidateRecipeQueries(
         queryClient,
@@ -356,7 +358,11 @@ export const RecipesListView = ({
     id: recipe.id,
     href: recipeHref(recipe),
     title: recipe.title,
-    subtitle: formatRecipesPageSubtitle(recipe),
+    // Very small warning indicator (#643 warnings tranche), mirroring
+    // the web list: ⚠ at the end of a warned owner's recipe subtitle.
+    subtitle: hasRecipeWarnings(recipe)
+      ? `${formatRecipesPageSubtitle(recipe)} · ${RECIPE_WARNING_INDICATOR}`
+      : formatRecipesPageSubtitle(recipe),
     rating: getDisplayRating(recipe),
     imageUrl: recipe.imageUrl,
   }));

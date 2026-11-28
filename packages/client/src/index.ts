@@ -35,6 +35,23 @@ export {
   recipeVersionDetailToInput,
 } from './recipeDetailToInput.js';
 export {
+  applyIngredientLinkProposal,
+  formIngredientLinkId,
+  ingredientRowIdForKey,
+  orderedIngredientReferences,
+  toggleIngredientReference,
+  unreferencedFormIngredients,
+  withInstructionReferences,
+  withoutIngredientReference,
+  type IngredientLinkProposal,
+} from './ingredientLinking.js';
+export {
+  computeRecipeWarnings,
+  hasRecipeWarnings,
+  RECIPE_WARNING_INDICATOR,
+  type RecipeWarning,
+} from './recipeWarnings.js';
+export {
   activationCandidates,
   canEditActiveRecipeMetadata,
   canEditDraftVersion,
@@ -199,6 +216,26 @@ export type {
   TagsViewProps,
 } from './ui/viewComponents.js';
 export {useRecipeListFilters} from './useRecipeListFilters.js';
+export {useAccessTokensProps} from './useAccessTokensProps.js';
+export {
+  useRecipeSharingProps,
+  type RecipeSharingPlatform,
+} from './useRecipeSharingProps.js';
+export {
+  useRecipeCommentsProps,
+  type UseRecipeCommentsPropsOptions,
+} from './useRecipeCommentsProps.js';
+export {
+  useDeleteRecipe,
+  type UseDeleteRecipeOptions,
+} from './useDeleteRecipe.js';
+export type {
+  RecipeCommentsViewComment,
+  RecipeCommentsViewProps,
+  RecipeSharingConsentSpan,
+  RecipeSharingOption,
+  RecipeSharingViewProps,
+} from './ui/recipeDetailViewComponents.js';
 export {parseRecipeListFilterValues} from './useFilterFieldState.js';
 export type {RecipeListFilterValues} from './useFilterFieldState.js';
 export {demoRecipeListFilters} from './demoRecipeListFilters.js';
@@ -420,7 +457,11 @@ export {createAccountApi} from './accountApi.js';
 export {createMealsApi} from './mealsApi.js';
 export {createMealPlansApi} from './mealPlansApi.js';
 export {createTagsApi} from './tagsApi.js';
-export {createAiApi} from './aiApi.js';
+export {
+  createAiApi,
+  type LinkIngredientsInput,
+  type LinkIngredientsResult,
+} from './aiApi.js';
 export {createVersionsApi, type TweakWithAiResult} from './versionsApi.js';
 export {createCookLogsApi} from './cookLogsApi.js';
 export {createDiscoveryApi} from './discoveryApi.js';
@@ -506,3 +547,9 @@ export {
   VERSION_ID,
 } from './dev/showcaseFixtures.js';
 export {type ShowcaseFrameProps} from './dev/showcaseComponent.js';
+export {SUPPORTED_LOCALES, DEFAULT_LOCALE, resolveLocale, type SupportedLocale} from './locale.js';
+export {eciperayVoice} from './voice.js';
+export {createI18n, recipeCountLabel, type I18nCatalogs} from './i18n.js';
+export {mergeVersionIntoRecipe} from './mergeVersionIntoRecipe.js';
+export {TAG_COLOR_OPTIONS, TAG_COLOR_NAME_OPTIONS} from './tagColors.js';
+export {eciperayTamaguiConfig} from './tamaguiConfig.js';

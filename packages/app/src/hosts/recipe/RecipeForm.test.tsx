@@ -15,12 +15,12 @@ import {
   makeRecipeVersionDetail,
 } from '../../__tests__/fixtures/recipe';
 import {makeQueryClient, renderWithProviders} from '../../__tests__/testUtils';
-import {api} from '../../lib/api';
+import {eciperay} from '../../lib/api';
 
 import {RecipeForm} from './RecipeForm';
 
 jest.mock('../../lib/api', () => ({
-  api: {
+  eciperay: {
     tags: {list: jest.fn()},
     ai: {generateImage: jest.fn(), generateDescription: jest.fn()},
   },
@@ -48,9 +48,9 @@ jest.mock('@eciperay/client', () => {
   };
 });
 
-const mockListTags = api.tags.list as jest.Mock;
-const mockGenerateImage = api.ai.generateImage as jest.Mock;
-const mockGenerateDescription = api.ai.generateDescription as jest.Mock;
+const mockListTags = eciperay.tags.list as jest.Mock;
+const mockGenerateImage = eciperay.ai.generateImage as jest.Mock;
+const mockGenerateDescription = eciperay.ai.generateDescription as jest.Mock;
 const mockUploadRecipeImageFromBase64 =
   uploadRecipeImageFromBase64 as jest.Mock;
 const mockRevertVersionScalar = revertVersionScalar as jest.Mock;
@@ -1019,5 +1019,59 @@ describe('RecipeForm', () => {
     );
     await fireEvent.press(getByText('Revert to: (none)'));
     expect(getByLabelText('Cook (min)')).toHaveProp('value', '');
+  });
+
+  test('edits, reorders, removes and saves tips (#635)', async () => {
+    const onSubmit = mockOnSubmit();
+    const {getByLabelText, getByText} = await renderForm(
+      <RecipeForm
+        initial={recipeVersionDetailToInput(
+          makeRecipeVersionDetail({tips: ['First tip', 'Second tip']}),
+        )}
+        submitLabel="Save"
+        onSubmit={onSubmit}
+      />,
+    );
+    expect(getByLabelText('Tip 1')).toHaveProp('value', 'First tip');
+    expect(getByLabelText('Tip 2')).toHaveProp('value', 'Second tip');
+    await fireEvent.press(getByLabelText('Move tip 2 up'));
+    expect(getByLabelText('Tip 1')).toHaveProp('value', 'Second tip');
+    await fireEvent.changeText(
+      getByLabelText('Tip 2'),
+      '  First tip edited  ',
+    );
+    await fireEvent.press(getByLabelText('Add tip'));
+    await fireEvent.changeText(getByLabelText('Tip 3'), 'Third tip');
+    await fireEvent.press(getByLabelText('Remove tip 1'));
+    await fireEvent.press(getByText('Save'));
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tips: ['First tip edited', 'Third tip'],
+        }),
+        undefined,
+      );
+    });
+  });
+
+  test('adds a first tip to a tipless version (#635)', async () => {
+    const onSubmit = mockOnSubmit();
+    const {getByLabelText, getByText, findByText} = await renderForm(
+      <RecipeForm
+        initial={recipeVersionDetailToInput(makeRecipeVersionDetail())}
+        submitLabel="Save"
+        onSubmit={onSubmit}
+      />,
+    );
+    expect(await findByText('No tips yet.')).toBeTruthy();
+    await fireEvent.press(getByLabelText('Add tip'));
+    await fireEvent.changeText(getByLabelText('Tip 1'), 'Rest the meat');
+    await fireEvent.press(getByText('Save'));
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({tips: ['Rest the meat']}),
+        undefined,
+      );
+    });
   });
 });

@@ -3,6 +3,7 @@ import {
   activationCandidates,
   canEditActiveRecipeMetadata,
   canEditDraftVersion,
+  computeRecipeWarnings,
   formatCommunityRatingLabel,
   formatTotalTimeLabel,
   formatScaledIngredientLine,
@@ -17,8 +18,10 @@ import {
   servingsForMultiplier,
   sortIngredientsByOrder,
   truncateChangeSummary,
-  useAnalytics,
   useAuth,
+  useDeleteRecipe,
+  useRecipeCommentsProps,
+  useRecipeSharingProps,
   type RecipeScaleMultiplier,
 } from '@eciperay/client';
 import type {
@@ -39,13 +42,11 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useRef, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 
+import {RecipeWarningsBanner} from '../components/recipe/RecipeWarningsBanner.js';
 import {eciperay} from '../lib/api.js';
 import {printRecipe} from '../lib/printRecipe.js';
 import {recipeViewHistoryStorage} from '../lib/recipeViewHistoryStorage.js';
 import {shareRecipe} from '../lib/shareRecipe.js';
-
-import {useRecipeCommentsProps} from './useRecipeCommentsProps.js';
-import {useRecipeSharingProps} from './useRecipeSharingProps.js';
 
 type RecipeDetailHostProps = {
   recipe: RecipeDetail;
@@ -202,7 +203,6 @@ export const RecipeDetailHost = ({
     i18n._({id: 'recipeDetail.pleaseTryAgain', message: 'Please try again.'});
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const analytics = useAnalytics();
   const {session} = useAuth();
 
   // Transient action feedback ("Version activated", "Sharing settings
@@ -244,10 +244,35 @@ export const RecipeDetailHost = ({
   // Sharing and comments (B7 T1, #552): their queries, drafts, and
   // mutations live in the section hooks; the sections cross into the
   // page as data props at the render below.
-  const sharingProps = useRecipeSharingProps(displayRecipe, showActionMessage);
-  const commentsProps = useRecipeCommentsProps({
+  const sharingProps = useRecipeSharingProps(
+    eciperay,
+    displayRecipe,
+    showActionMessage,
+    {
+      baseUrl: window.location.origin,
+      // The web share actions write to the clipboard; the hook
+      // confirms through the action message ("Share link copied" /
+      // "Permalink copied") and surfaces rejected mutations the same
+      // way (#418).
+      shareUrl: (url: string) => {
+        void navigator.clipboard.writeText(url);
+      },
+      copyShareLinkLabel: i18n._({
+        id: 'recipeSharing.copyLinkLabel',
+        message: 'Copy share link',
+      }),
+      copyPermalinkLabel: i18n._({
+        id: 'recipeSharing.copyPermalinkLabel',
+        message: 'Copy',
+      }),
+      notifyOnShare: true,
+      surfaceMutationErrors: true,
+    },
+  );
+  const commentsProps = useRecipeCommentsProps(eciperay, {
     recipeId: recipe.id,
     ownerUserId: recipe.userId,
+    surfaceMutationErrors: true,
   });
 
   // Lifecycle mutations (the retired OverviewActions): candidate
@@ -309,25 +334,22 @@ export const RecipeDetailHost = ({
       : null;
 
   // Recipe deletion (#263): the page's Delete press opens the host's
-  // confirmation dialog; the mutation itself is the retired
-  // OverviewTab's — history cleanup is best-effort (the server delete
-  // already succeeded, so a storage failure must not route to
-  // onError), and success drops the deleted recipe's detail cache so
-  // navigating back to its URL cannot render the stale cached recipe
-  // (#273).
+  // confirmation dialog; the mutation is the shared useDeleteRecipe
+  // (#676) — history cleanup is best-effort (the server delete already
+  // succeeded, so a storage failure must not route to onError), and
+  // success drops the deleted recipe's detail cache so navigating
+  // back to its URL cannot render the stale cached recipe (#273).
   const [confirmingRecipeDelete, setConfirmingRecipeDelete] = useState(false);
   const [recipeDeleteError, setRecipeDeleteError] = useState<string | null>(
     null,
   );
-  const deleteRecipeMutation = useMutation({
-    mutationFn: async () => {
-      await eciperay.recipes.delete(recipe.id);
-      await removeRecipeView(recipeViewHistoryStorage, recipe.id).catch(
+  const {deleteRecipe, isDeletePending} = useDeleteRecipe(eciperay, recipe.id, {
+    removeFromHistory: () =>
+      removeRecipeView(recipeViewHistoryStorage, recipe.id).catch(
         () => undefined,
-      );
-    },
-    onSuccess: () => {
-      analytics.track('recipe_deleted', {recipe_id: recipe.id});
+      ),
+    invalidateLists: false,
+    onDeleted: () => {
       void invalidateRecipeQueries(queryClient, recipe.id, recipe.versionId);
       void navigate('/recipes');
       // Runs after navigate so this page does not flash its not-found
@@ -612,6 +634,32 @@ export const RecipeDetailHost = ({
     setNutritionErrorVisible(false);
   }, [recipe.id]);
 
+  // Recipe warnings (#643 warnings tranche): owners see warnings
+  // about a recipe whenever they view it — ingredients no step
+  // mentions, and ingredients steps mention that are not on the
+  // list. Non-owners (shared/public viewers) never see them.
+  const isOwner =
+    session?.user.id !== undefined && session.user.id === recipe.userId;
+  const recipeWarnings = isOwner ? computeRecipeWarnings(displayRecipe) : [];
+  const recipeWarningLines = recipeWarnings.map(warning =>
+    warning.kind === 'unmentioned-ingredient'
+      ? i18n._({
+          id: 'recipeWarnings.unmentionedIngredient',
+          message:
+            '{name} is on the ingredient list, but no step mentions it.',
+          values: {name: warning.ingredientName},
+        })
+      : i18n._({
+          id: 'recipeWarnings.missingIngredient',
+          message:
+            'Step {stepNumber} mentions {name}, which is not on the ingredient list.',
+          values: {
+            stepNumber: warning.stepNumber,
+            name: warning.ingredientName,
+          },
+        }),
+  );
+
   const canEditDraft = canEditDraftVersion(displayRecipe.versionId, versions);
   const canEditMetadata = canEditActiveRecipeMetadata(
     displayRecipe.versionId,
@@ -652,8 +700,18 @@ export const RecipeDetailHost = ({
   };
 
   return (
-    <RecipeDetailPage
-      state="ready"
+    <>
+      {recipeWarningLines.length > 0 ? (
+        <RecipeWarningsBanner
+          heading={i18n._({
+            id: 'recipeWarnings.heading',
+            message: 'Recipe warnings',
+          })}
+          lines={recipeWarningLines}
+        />
+      ) : null}
+      <RecipeDetailPage
+        state="ready"
       // Recipe status was removed in #610, but @spudly/ui 14's
       // RecipeDetailPageOwnerReadyProps still requires a status string
       // (unknown values fall back to its "idea" badge). This prop goes
@@ -683,6 +741,23 @@ export const RecipeDetailHost = ({
         cookTimeLabel: displayRecipe.cookTimeMin
           ? `${displayRecipe.cookTimeMin}m`
           : undefined,
+        // Tips (#635 tranche 2): @spudly/ui 14's overview carries a
+        // singular cookingTipLabel (DS #721), so the version's tips
+        // cross as one label — each tip keeps its "Tip: " lead-in, in
+        // array order; omitted entirely when the version has none. A
+        // plural DS prop (one line per tip) is the DS follow-up.
+        cookingTipLabel:
+          displayRecipe.tips && displayRecipe.tips.length > 0
+            ? displayRecipe.tips
+                .map(tip =>
+                  i18n._({
+                    id: 'recipeDetail.tipLabel',
+                    message: 'Tip: {tip}',
+                    values: {tip},
+                  }),
+                )
+                .join(' ')
+            : undefined,
         actionMessage,
         cookingHref: `/recipes/${recipe.id}/cook?versionId=${displayRecipe.versionId}&servings=${currentServings}`,
         onPrintPress: () => {
@@ -813,7 +888,7 @@ export const RecipeDetailHost = ({
           // must not tear down the dialog's state under it. The view
           // also swallows close requests while pending; this guard is
           // the host's own record of the same rule.
-          if (!open && !deleteRecipeMutation.isPending) {
+          if (!open && !isDeletePending) {
             setConfirmingRecipeDelete(false);
             setRecipeDeleteError(null);
           }
@@ -836,10 +911,10 @@ export const RecipeDetailHost = ({
           id: 'recipeDetail.deletingLabel',
           message: 'Deleting…',
         }),
-        pending: deleteRecipeMutation.isPending,
+        pending: isDeletePending,
         onConfirm: () => {
           setRecipeDeleteError(null);
-          deleteRecipeMutation.mutate();
+          deleteRecipe();
         },
         cancelLabel: i18n._({
           id: 'recipeDetail.cancelLabel',
@@ -908,6 +983,7 @@ export const RecipeDetailHost = ({
           setNutritionErrorVisible(false);
         },
       }}
-    />
+      />
+    </>
   );
 };

@@ -1,25 +1,24 @@
-import {setupI18n, type I18n} from '@lingui/core';
+import {createI18n as createSharedI18n, recipeCountLabel, type I18nCatalogs} from '@eciperay/client';
+import {messages as coreEnUSMessages} from '@eciperay/client/i18n/locales/en-US/messages.po';
+import {messages as coreEnXAMessages} from '@eciperay/client/i18n/locales/en-XA/messages.po';
+import type {I18n} from '@lingui/core';
 
 import {messages as enUSMessages} from './locales/en-US/messages.po';
 import {messages as enXAMessages} from './locales/en-XA/messages.po';
-import type {SupportedLocale} from './locale';
+import type {SupportedLocale} from '@eciperay/client';
 
-const catalogs: Record<SupportedLocale, typeof enUSMessages> = {
-  'en-US': enUSMessages,
-  'en-XA': enXAMessages,
+// The shared core catalog (@eciperay/client, #681) holds the strings both
+// hosts render identically; this host's catalog holds only its own strings
+// (including host variants whose copy differs per host). Host entries win on
+// any future collision. The shared factory in @eciperay/client (#673)
+// creates the instance from the merged catalogs.
+const catalogs: I18nCatalogs = {
+  'en-US': {...coreEnUSMessages, ...enUSMessages},
+  'en-XA': {...coreEnXAMessages, ...enXAMessages},
 };
 
-/** Create an i18n instance with the compiled catalog for `locale` active. */
-export const createI18n = (locale: SupportedLocale): I18n => {
-  const i18n = setupI18n();
-  i18n.loadAndActivate({locale, messages: catalogs[locale]});
-  return i18n;
-};
+/** Create an i18n instance with the merged core + host catalog for `locale` active. */
+export const createI18n = (locale: SupportedLocale): I18n =>
+  createSharedI18n(locale, catalogs);
 
-/**
- * Spike acceptance string (kept as a regression test): the plural message
- * from the PO catalog, formatted through Lingui core — this exercises
- * Intl.PluralRules in the web pipeline (Vitest/Vite) for the one/other plural forms.
- */
-export const recipeCountLabel = (i18n: I18n, count: number): string =>
-  i18n._('spike.recipeCount', {count});
+export {recipeCountLabel};
