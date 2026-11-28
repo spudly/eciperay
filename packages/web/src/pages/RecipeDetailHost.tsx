@@ -1,23 +1,27 @@
 /* eslint-disable max-lines -- detail host: every section's queries, mutations, and view-model mapping */
 import {
   activationCandidates,
-  canCreateDraftVersion,
   canEditActiveRecipeMetadata,
   canEditDraftVersion,
+  computeRecipeWarnings,
   formatCommunityRatingLabel,
+  formatTotalTimeLabel,
   formatScaledIngredientLine,
   invalidateRecipeQueries,
   isActiveScaleMultiplier,
-  nutritionTabRows,
+  nutritionFacts,
   queryKeys,
   RECIPE_SCALE_MULTIPLIERS,
+  recipeCategoryLabel,
   removeRecipeView,
   resizedImageUrl,
   servingsForMultiplier,
   sortIngredientsByOrder,
   truncateChangeSummary,
-  useAnalytics,
   useAuth,
+  useDeleteRecipe,
+  useRecipeCommentsProps,
+  useRecipeSharingProps,
   type RecipeScaleMultiplier,
 } from '@eciperay/client';
 import type {
@@ -28,10 +32,8 @@ import type {
   RecipeVersionSummary,
 } from '@eciperay/types';
 import {
-  eciperayTheme,
   RecipeDetailPage,
   tagColorNameForHex,
-  tokens,
   type RecipeDetailPageNutritionProps,
 } from '@spudly/ui';
 import type {I18n} from '@lingui/core';
@@ -40,13 +42,11 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useRef, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 
+import {RecipeWarningsBanner} from '../components/recipe/RecipeWarningsBanner.js';
 import {eciperay} from '../lib/api.js';
 import {printRecipe} from '../lib/printRecipe.js';
 import {recipeViewHistoryStorage} from '../lib/recipeViewHistoryStorage.js';
 import {shareRecipe} from '../lib/shareRecipe.js';
-
-import {useRecipeCommentsProps} from './useRecipeCommentsProps.js';
-import {useRecipeSharingProps} from './useRecipeSharingProps.js';
 
 type RecipeDetailHostProps = {
   recipe: RecipeDetail;
@@ -69,7 +69,7 @@ type RecipeDetailHostProps = {
  * view-models at this boundary (picker and candidate labels formatted with the
  * same helpers the retired VersionPicker and OverviewActions used, ingredient
  * lines scaled by the client's formatter, nutrition rows composed by the
- * client's row builder), and every mutation (status, activation,
+ * client's row builder), and every mutation (activation,
  * tweak-manually, create-a-draft, rating, cook log, recipe delete) plus the
  * sharing and comments sections keep their state and API calls web-side —
  * sharing and comments cross as the page's data props (B7 T1, #552; their host
@@ -188,180 +188,6 @@ const formatCookLogDate = (cookedAt: string): string =>
     day: 'numeric',
   });
 
-type CookLogFormValues = {
-  rating: 1 | 2 | 3 | 4 | 5 | null;
-  notes: string | null;
-};
-
-type CookLogFormProps = {
-  isPending: boolean;
-  onSkip: () => void;
-  onSubmit: (values: CookLogFormValues) => void;
-};
-
-/**
- * The cook-log form for the history slot: the host re-expression of the design
- * system's retired RatingForm (light variant), which @spudly/ui 6.x no longer
- * exports. Behavior is the form's own, preserved exactly: the rating and notes
- * are internal state, pressing the current star clears the rating, notes cross
- * trimmed (empty as null), Save is inert while a save is pending, and the host
- * keeps Skip inert while a save is pending. The star controls keep the form's
- * radiogroup semantics ("Rate N out of 5 stars", aria-checked by position up to
- * the current rating).
- */
-const CookLogForm = ({isPending, onSkip, onSubmit}: CookLogFormProps) => {
-  const {i18n} = useLingui();
-  const [rating, setRating] = useState<1 | 2 | 3 | 4 | 5 | null>(null);
-  const [notes, setNotes] = useState('');
-
-  return (
-    <div
-      style={{
-        marginLeft: 'auto',
-        marginRight: 'auto',
-        borderRadius: 16,
-        padding: tokens.spacing[6],
-        width: '100%',
-        maxWidth: 448,
-        boxSizing: 'border-box',
-        border: `1px solid ${tokens.colors.gray.gray3}`,
-        backgroundColor: tokens.colors.gray.gray1,
-      }}
-    >
-      <h2
-        style={{
-          margin: 0,
-          marginBottom: tokens.spacing[4],
-          fontSize: tokens.typography.fontSize.xl,
-          fontWeight: tokens.typography.fontWeight.semibold,
-          fontFamily: tokens.typography.fontFamily.sans,
-          color: tokens.colors.gray.gray10,
-        }}
-      >
-        {i18n._({id: 'recipeDetail.cookLogHeading', message: 'How did it go?'})}
-      </h2>
-      <div
-        role="radiogroup"
-        aria-label={i18n._({
-          id: 'recipeDetail.cookLogStarRatingLabel',
-          message: 'Star rating',
-        })}
-        style={{
-          marginBottom: tokens.spacing[4],
-          display: 'flex',
-          justifyContent: 'center',
-          gap: tokens.spacing[2],
-        }}
-      >
-        {[1, 2, 3, 4, 5].map(star => (
-          <button
-            key={star}
-            type="button"
-            role="radio"
-            aria-checked={rating !== null && star <= rating}
-            aria-label={i18n._({
-              id: 'recipeDetail.cookLogRateLabel',
-              message: 'Rate {star} out of 5 stars',
-              values: {star},
-            })}
-            style={{
-              background: 'none',
-              border: 'none',
-              padding: 0,
-              cursor: 'pointer',
-              fontSize: tokens.typography.fontSize['3xl'],
-              lineHeight: 1,
-              color:
-                rating !== null && star <= rating
-                  ? tokens.colors.warning.warning6
-                  : tokens.colors.gray.gray4,
-            }}
-            onClick={() => {
-              setRating(current =>
-                current === star ? null : (star as 1 | 2 | 3 | 4 | 5),
-              );
-            }}
-          >
-            ★
-          </button>
-        ))}
-      </div>
-      <textarea
-        className="cook-log-notes"
-        data-variant="light"
-        style={{
-          marginBottom: tokens.spacing[4],
-          borderRadius: 12,
-          padding: '12px 16px',
-          fontSize: tokens.typography.fontSize.md,
-          fontFamily: tokens.typography.fontFamily.sans,
-          width: '100%',
-          boxSizing: 'border-box',
-          border: `1px solid ${tokens.colors.gray.gray4}`,
-          backgroundColor: eciperayTheme.semantic.surface,
-          color: tokens.colors.gray.gray10,
-        }}
-        placeholder={i18n._({
-          id: 'cookingMode.cookLogNotesPlaceholder',
-          message: 'Notes from this cook — what worked, what to change next time (optional)',
-        })}
-        aria-label={i18n._({
-          id: 'cookingMode.cookLogNotesPlaceholder',
-          message: 'Notes from this cook — what worked, what to change next time (optional)',
-        })}
-        rows={3}
-        value={notes}
-        onChange={event => {
-          setNotes(event.target.value);
-        }}
-      />
-      <div style={{display: 'flex', gap: tokens.spacing[3]}}>
-        <button
-          type="button"
-          style={{
-            flex: 1,
-            borderRadius: 12,
-            paddingTop: 12,
-            paddingBottom: 12,
-            fontSize: tokens.typography.fontSize.md,
-            fontFamily: tokens.typography.fontFamily.sans,
-            cursor: 'pointer',
-            border: `1px solid ${tokens.colors.gray.gray3}`,
-            backgroundColor: '#ffffff',
-            color: tokens.colors.gray.gray8,
-          }}
-          onClick={onSkip}
-        >
-          {i18n._({id: 'recipeDetail.cookLogSkipLabel', message: 'Skip'})}
-        </button>
-        <button
-          type="button"
-          style={{
-            flex: 1,
-            borderRadius: 12,
-            border: 'none',
-            paddingTop: 12,
-            paddingBottom: 12,
-            fontSize: tokens.typography.fontSize.md,
-            fontFamily: tokens.typography.fontFamily.sans,
-            fontWeight: tokens.typography.fontWeight.semibold,
-            backgroundColor: eciperayTheme.semantic.primary,
-            color: '#ffffff',
-            cursor: 'pointer',
-            opacity: isPending ? 0.5 : 1,
-          }}
-          disabled={isPending}
-          onClick={() => {
-            onSubmit({rating, notes: notes.trim() || null});
-          }}
-        >
-          {i18n._({id: 'recipeDetail.cookLogSaveLabel', message: 'Save'})}
-        </button>
-      </div>
-    </div>
-  );
-};
-
 export const RecipeDetailHost = ({
   recipe,
   displayRecipe,
@@ -377,7 +203,6 @@ export const RecipeDetailHost = ({
     i18n._({id: 'recipeDetail.pleaseTryAgain', message: 'Please try again.'});
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const analytics = useAnalytics();
   const {session} = useAuth();
 
   // Transient action feedback ("Version activated", "Sharing settings
@@ -419,35 +244,45 @@ export const RecipeDetailHost = ({
   // Sharing and comments (B7 T1, #552): their queries, drafts, and
   // mutations live in the section hooks; the sections cross into the
   // page as data props at the render below.
-  const sharingProps = useRecipeSharingProps(displayRecipe, showActionMessage);
-  const commentsProps = useRecipeCommentsProps({
+  const sharingProps = useRecipeSharingProps(
+    eciperay,
+    displayRecipe,
+    showActionMessage,
+    {
+      baseUrl: window.location.origin,
+      // The web share actions write to the clipboard; the hook
+      // confirms through the action message ("Share link copied" /
+      // "Permalink copied") and surfaces rejected mutations the same
+      // way (#418).
+      shareUrl: (url: string) => {
+        void navigator.clipboard.writeText(url);
+      },
+      copyShareLinkLabel: i18n._({
+        id: 'recipeSharing.copyLinkLabel',
+        message: 'Copy share link',
+      }),
+      copyPermalinkLabel: i18n._({
+        id: 'recipeSharing.copyPermalinkLabel',
+        message: 'Copy',
+      }),
+      notifyOnShare: true,
+      surfaceMutationErrors: true,
+    },
+  );
+  const commentsProps = useRecipeCommentsProps(eciperay, {
     recipeId: recipe.id,
     ownerUserId: recipe.userId,
+    surfaceMutationErrors: true,
   });
 
-  // Lifecycle mutations (the retired OverviewActions): status changes,
-  // candidate activation, and tweak-manually version creation.
+  // Lifecycle mutations (the retired OverviewActions): candidate
+  // activation and tweak-manually version creation.
   // Every lifecycle mutation surfaces a rejection through the action
-  // message (#418): the server refuses edits to a locked/Perfected
-  // recipe with a 409 ("Recipe cannot be modified in its current
-  // status"), and without an onError that failure was silent — the
+  // message (#418): without an onError a failure was silent — the
   // user believed the change had landed.
   const showMutationError = (action: string) => (error: Error) => {
     showActionMessage(`${action}: ${error.message}`);
   };
-  const statusMutation = useMutation({
-    mutationFn: (status: RecipeDetail['status']) =>
-      eciperay.recipes.patchStatus(displayRecipe.id, status),
-    onSuccess: () => {
-      void invalidate();
-    },
-    onError: showMutationError(
-      i18n._({
-        id: 'recipeDetail.couldNotChangeStatus',
-        message: 'Could not change status',
-      }),
-    ),
-  });
   const activateMutation = useMutation({
     mutationFn: (versionId: string) =>
       eciperay.versions.activate(displayRecipe.id, versionId),
@@ -481,54 +316,15 @@ export const RecipeDetailHost = ({
     ),
   });
 
-  // A Perfected recipe's active version is locked, so creating a draft
-  // is its only path to changes (#264): the draft opens directly in
-  // the version editor, where it can actually be edited and saved. The
-  // @spudly/ui 1.16.0 page contract carries the flow as
-  // onCreateDraftPress — a mutation-then-navigate control, exempt from
-  // the href rule by the #248 borderline ruling — and renders it as
-  // the "Edit draft" button whenever no existing draft's editDraftHref
-  // is passed. Creating a draft clones the ACTIVE version (the
-  // server's createVersion always clones it), so the action is only
-  // offered while the active version is the one on display — on an
-  // archived version it would silently draft from a version the user
-  // is not looking at. The selection check closes the window where an
-  // archived version is selected but its detail has not replaced
-  // displayRecipe yet (still loading, or the fetch failed): the
-  // display alone would still read as the active version then.
-  const canCreateDraft =
-    canCreateDraftVersion(displayRecipe.status) &&
-    displayRecipe.versionId === recipe.versionId &&
-    selectedVersionId === recipe.versionId;
-  const createDraftMutation = useMutation({
-    mutationFn: () => eciperay.versions.create(recipe.id),
-    onSuccess: version => {
-      void invalidate();
-      void navigate(`/recipes/${recipe.id}/versions/${version.id}/edit`);
-    },
-    onError: error => {
-      showActionMessage(
-        i18n._({
-          id: 'recipeDetail.couldNotCreateDraft',
-          message: 'Could not create a draft: {error}',
-          values: {error: error instanceof Error ? error.message : tryAgain()},
-        }),
-      );
-    },
-  });
-
-  const isEditable =
-    displayRecipe.status !== 'perfected' &&
-    displayRecipe.status !== 'abandoned';
+  const isEditable = true;
   // Activation (#417): the shared client rule decides what the page
   // offers; the server enforces the same rule.
-  const candidates = activationCandidates(displayRecipe.status, versions);
+  const candidates = activationCandidates(versions);
   const lifecycle =
     isEditable || candidates.length > 0
       ? {
           isEditable,
           isTweakPending: tweakManualMutation.isPending,
-          isStatusChangePending: statusMutation.isPending,
           isActivationPending: activateMutation.isPending,
           candidates: candidates.map(version => ({
             id: version.id,
@@ -538,25 +334,22 @@ export const RecipeDetailHost = ({
       : null;
 
   // Recipe deletion (#263): the page's Delete press opens the host's
-  // confirmation dialog; the mutation itself is the retired
-  // OverviewTab's — history cleanup is best-effort (the server delete
-  // already succeeded, so a storage failure must not route to
-  // onError), and success drops the deleted recipe's detail cache so
-  // navigating back to its URL cannot render the stale cached recipe
-  // (#273).
+  // confirmation dialog; the mutation is the shared useDeleteRecipe
+  // (#676) — history cleanup is best-effort (the server delete already
+  // succeeded, so a storage failure must not route to onError), and
+  // success drops the deleted recipe's detail cache so navigating
+  // back to its URL cannot render the stale cached recipe (#273).
   const [confirmingRecipeDelete, setConfirmingRecipeDelete] = useState(false);
   const [recipeDeleteError, setRecipeDeleteError] = useState<string | null>(
     null,
   );
-  const deleteRecipeMutation = useMutation({
-    mutationFn: async () => {
-      await eciperay.recipes.delete(recipe.id);
-      await removeRecipeView(recipeViewHistoryStorage, recipe.id).catch(
+  const {deleteRecipe, isDeletePending} = useDeleteRecipe(eciperay, recipe.id, {
+    removeFromHistory: () =>
+      removeRecipeView(recipeViewHistoryStorage, recipe.id).catch(
         () => undefined,
-      );
-    },
-    onSuccess: () => {
-      analytics.track('recipe_deleted', {recipe_id: recipe.id});
+      ),
+    invalidateLists: false,
+    onDeleted: () => {
       void invalidateRecipeQueries(queryClient, recipe.id, recipe.versionId);
       void navigate('/recipes');
       // Runs after navigate so this page does not flash its not-found
@@ -804,10 +597,7 @@ export const RecipeDetailHost = ({
         }
       : {
           state: 'ready',
-          rows: nutritionTabRows(nutrition).map(row => ({
-            label: row.label,
-            valueLabel: `${row.value}${row.unit}`,
-          })),
+          facts: nutritionFacts(nutrition),
           disclaimer: nutrition.disclaimer,
           isRefreshing: isRefreshingNutrition,
           isFetching: isFetchingNutrition,
@@ -844,9 +634,34 @@ export const RecipeDetailHost = ({
     setNutritionErrorVisible(false);
   }, [recipe.id]);
 
+  // Recipe warnings (#643 warnings tranche): owners see warnings
+  // about a recipe whenever they view it — ingredients no step
+  // mentions, and ingredients steps mention that are not on the
+  // list. Non-owners (shared/public viewers) never see them.
+  const isOwner =
+    session?.user.id !== undefined && session.user.id === recipe.userId;
+  const recipeWarnings = isOwner ? computeRecipeWarnings(displayRecipe) : [];
+  const recipeWarningLines = recipeWarnings.map(warning =>
+    warning.kind === 'unmentioned-ingredient'
+      ? i18n._({
+          id: 'recipeWarnings.unmentionedIngredient',
+          message:
+            '{name} is on the ingredient list, but no step mentions it.',
+          values: {name: warning.ingredientName},
+        })
+      : i18n._({
+          id: 'recipeWarnings.missingIngredient',
+          message:
+            'Step {stepNumber} mentions {name}, which is not on the ingredient list.',
+          values: {
+            stepNumber: warning.stepNumber,
+            name: warning.ingredientName,
+          },
+        }),
+  );
+
   const canEditDraft = canEditDraftVersion(displayRecipe.versionId, versions);
   const canEditMetadata = canEditActiveRecipeMetadata(
-    displayRecipe.status,
     displayRecipe.versionId,
     recipe.versionId,
     versions,
@@ -885,9 +700,24 @@ export const RecipeDetailHost = ({
   };
 
   return (
-    <RecipeDetailPage
-      state="ready"
-      status={recipe.status}
+    <>
+      {recipeWarningLines.length > 0 ? (
+        <RecipeWarningsBanner
+          heading={i18n._({
+            id: 'recipeWarnings.heading',
+            message: 'Recipe warnings',
+          })}
+          lines={recipeWarningLines}
+        />
+      ) : null}
+      <RecipeDetailPage
+        state="ready"
+      // Recipe status was removed in #610, but @spudly/ui 14's
+      // RecipeDetailPageOwnerReadyProps still requires a status string
+      // (unknown values fall back to its "idea" badge). This prop goes
+      // away when the DS drops status from RecipeDetailPage — the
+      // design-system follow-up already noted on PR #641.
+      status=""
       versions={versions.map(version => ({
         id: version.id,
         label: versionPickerLabel(i18n, version),
@@ -900,12 +730,34 @@ export const RecipeDetailHost = ({
         title: displayRecipe.title,
         description: displayRecipe.description,
         servingsLabel: String(currentServings),
+        categoryLabel: recipeCategoryLabel(displayRecipe.tags),
+        totalTimeLabel: formatTotalTimeLabel(
+          displayRecipe.prepTimeMin,
+          displayRecipe.cookTimeMin,
+        ),
         prepTimeLabel: displayRecipe.prepTimeMin
           ? `${displayRecipe.prepTimeMin}m`
           : undefined,
         cookTimeLabel: displayRecipe.cookTimeMin
           ? `${displayRecipe.cookTimeMin}m`
           : undefined,
+        // Tips (#635 tranche 2): @spudly/ui 14's overview carries a
+        // singular cookingTipLabel (DS #721), so the version's tips
+        // cross as one label — each tip keeps its "Tip: " lead-in, in
+        // array order; omitted entirely when the version has none. A
+        // plural DS prop (one line per tip) is the DS follow-up.
+        cookingTipLabel:
+          displayRecipe.tips && displayRecipe.tips.length > 0
+            ? displayRecipe.tips
+                .map(tip =>
+                  i18n._({
+                    id: 'recipeDetail.tipLabel',
+                    message: 'Tip: {tip}',
+                    values: {tip},
+                  }),
+                )
+                .join(' ')
+            : undefined,
         actionMessage,
         cookingHref: `/recipes/${recipe.id}/cook?versionId=${displayRecipe.versionId}&servings=${currentServings}`,
         onPrintPress: () => {
@@ -918,13 +770,6 @@ export const RecipeDetailHost = ({
         editDraftHref: canEditDraft
           ? `/recipes/${recipe.id}/versions/${displayRecipe.versionId}/edit`
           : undefined,
-        onCreateDraftPress: canCreateDraft
-          ? () => {
-              if (!createDraftMutation.isPending) {
-                createDraftMutation.mutate();
-              }
-            }
-          : undefined,
         onDeletePress: () => {
           setRecipeDeleteError(null);
           setConfirmingRecipeDelete(true);
@@ -934,12 +779,6 @@ export const RecipeDetailHost = ({
           tweakManualMutation.mutate();
         },
         tweakAiHref: `/recipes/${recipe.id}/tweak-ai`,
-        onMarkPerfectedPress: () => {
-          statusMutation.mutate('perfected');
-        },
-        onAbandonPress: () => {
-          statusMutation.mutate('abandoned');
-        },
         onActivateCandidatePress: (versionId: string) => {
           activateMutation.mutate(versionId);
         },
@@ -1011,23 +850,35 @@ export const RecipeDetailHost = ({
           setCookLogDeleteError(null);
           setConfirmingCookLogDeleteId(cookLogId);
         },
-        renderCookLogForm: () =>
-          showCookLogForm ? (
-            <CookLogForm
-              isPending={createCookLogMutation.isPending}
-              onSkip={() => {
+        cookLogForm: showCookLogForm
+          ? {
+              title: i18n._({
+                id: 'recipeDetail.cookLogHeading',
+                message: 'How did it go?',
+              }),
+              notesPlaceholder: i18n._({
+                id: 'cookingMode.cookLogNotesPlaceholder',
+                message:
+                  'Notes from this cook — what worked, what to change next time (optional)',
+              }),
+              secondaryLabel: i18n._({
+                id: 'recipeDetail.cookLogSkipLabel',
+                message: 'Skip',
+              }),
+              isPending: createCookLogMutation.isPending,
+              onSkip: () => {
                 if (!createCookLogMutation.isPending) {
                   setShowCookLogForm(false);
                 }
-              }}
-              onSubmit={(values: CookLogFormValues) => {
+              },
+              onSubmit: values => {
                 createCookLogMutation.mutate({
                   authorStarRating: values.rating,
                   notes: values.notes,
                 });
-              }}
-            />
-          ) : null,
+              },
+            }
+          : null,
       }}
       nutrition={nutritionProps}
       recipeDeleteConfirmation={{
@@ -1037,7 +888,7 @@ export const RecipeDetailHost = ({
           // must not tear down the dialog's state under it. The view
           // also swallows close requests while pending; this guard is
           // the host's own record of the same rule.
-          if (!open && !deleteRecipeMutation.isPending) {
+          if (!open && !isDeletePending) {
             setConfirmingRecipeDelete(false);
             setRecipeDeleteError(null);
           }
@@ -1060,10 +911,10 @@ export const RecipeDetailHost = ({
           id: 'recipeDetail.deletingLabel',
           message: 'Deleting…',
         }),
-        pending: deleteRecipeMutation.isPending,
+        pending: isDeletePending,
         onConfirm: () => {
           setRecipeDeleteError(null);
-          deleteRecipeMutation.mutate();
+          deleteRecipe();
         },
         cancelLabel: i18n._({
           id: 'recipeDetail.cancelLabel',
@@ -1132,6 +983,7 @@ export const RecipeDetailHost = ({
           setNutritionErrorVisible(false);
         },
       }}
-    />
+      />
+    </>
   );
 };

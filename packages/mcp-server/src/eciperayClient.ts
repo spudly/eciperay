@@ -8,6 +8,12 @@
 
 import {createHash} from 'node:crypto';
 
+import type {
+  IngredientInput,
+  InstructionInput,
+  RecipeUpdatePatch,
+} from '@eciperay/types';
+
 export type EciperayClientConfig = {apiUrl: string; apiToken: string};
 
 export const loadConfig = (): EciperayClientConfig => {
@@ -207,7 +213,7 @@ export const createClient = (config: EciperayClientConfig) => {
       if (recipeContentChanged(current, patch)) {
         if (patch.versionId === undefined) {
           throw new Error(
-            'update_recipe: changing ingredients or instructions requires versionId (the versionId from get_recipe), so the edit lands on the version you name. The changed content is written atomically to that version — a draft is edited in place; the active version is branched, leaving the original untouched — and becomes active only with activate: true (default false). No changes were written.',
+            'update_recipe: changing ingredients, instructions, or tips requires versionId (the versionId from get_recipe), so the edit lands on the version you name. The changed content is written atomically to that version — a draft is edited in place; the active version is branched, leaving the original untouched — and becomes active only with activate: true (default false). No changes were written.',
           );
         }
         return request<unknown>(
@@ -483,46 +489,6 @@ export const createClient = (config: EciperayClientConfig) => {
   };
 };
 
-/** Ingredient/instruction shapes accepted by the REST recipe endpoints. */
-export type RecipeIngredientInput = {
-  sortOrder: number;
-  name: string;
-  quantity: number | null;
-  unit: string | null;
-  notes: string | null;
-  isOptional: boolean;
-};
-
-export type RecipeInstructionInput = {stepNumber: number; body: string};
-
-/**
- * The subset of recipe fields `update_recipe` may change. A field left
- * `undefined` is preserved from the stored recipe; a field set to `null` (where
- * nullable) clears it.
- */
-export type RecipeUpdatePatch = {
-  title?: string;
-  description?: string | null;
-  servings?: number;
-  prepTimeMin?: number | null;
-  cookTimeMin?: number | null;
-  sourceUrl?: string | null;
-  ingredients?: RecipeIngredientInput[];
-  instructions?: RecipeInstructionInput[];
-  tagIds?: string[];
-  /**
-   * The version a content edit applies to (#410). Required when
-   * ingredients/instructions change; naming a non-active version routes the
-   * whole patch to that version. Not itself an update field.
-   */
-  versionId?: string;
-  /**
-   * With a version-path edit, make the edited version active. Defaults to
-   * false: the edited version stays a draft. Not itself an update field.
-   */
-  activate?: boolean;
-};
-
 /**
  * The version-detail shape returned by `GET /recipes/:id/versions/:versionId`,
  * as read here.
@@ -536,16 +502,18 @@ type VersionDetailForUpdate = {
   cookTimeMin: number | null;
   imageUrl: string | null;
   sourceUrl: string | null;
-  ingredients: (RecipeIngredientInput & Record<string, unknown>)[];
-  instructions: (RecipeInstructionInput & Record<string, unknown>)[];
+  /** Version tips (#635); absent on version details from before the field existed. */
+  tips?: string[];
+  ingredients: (IngredientInput & Record<string, unknown>)[];
+  instructions: (InstructionInput & Record<string, unknown>)[];
   tags: {id: string}[];
 };
 
 /** Stored or patched ingredients normalized to the REST input shape. */
 const ingredientInputs = (
-  ingredients: readonly (Partial<RecipeIngredientInput> &
+  ingredients: readonly (Partial<IngredientInput> &
     Record<string, unknown>)[],
-): RecipeIngredientInput[] =>
+): IngredientInput[] =>
   ingredients.map((ingredient, index) => ({
     sortOrder: ingredient.sortOrder ?? index,
     name: ingredient.name as string,
@@ -557,9 +525,9 @@ const ingredientInputs = (
 
 /** Stored or patched instructions normalized to the REST input shape. */
 const instructionInputs = (
-  instructions: readonly (Partial<RecipeInstructionInput> &
+  instructions: readonly (Partial<InstructionInput> &
     Record<string, unknown>)[],
-): RecipeInstructionInput[] =>
+): InstructionInput[] =>
   instructions.map((instruction, index) => ({
     stepNumber: instruction.stepNumber ?? index + 1,
     body: instruction.body as string,
@@ -593,6 +561,7 @@ export const buildVersionEditPayload = (
     imageUrl: current.imageUrl,
     sourceUrl:
       patch.sourceUrl !== undefined ? patch.sourceUrl : current.sourceUrl,
+    tips: patch.tips ?? current.tips ?? [],
     ingredients: ingredientInputs(patch.ingredients ?? current.ingredients),
     instructions: instructionInputs(patch.instructions ?? current.instructions),
     tagIds: patch.tagIds ?? current.tags.map(tag => tag.id),
@@ -615,9 +584,8 @@ type RecipeDetailForUpdate = {
   cookTimeMin: number | null;
   imageUrl: string | null;
   sourceUrl: string | null;
-  status?: string;
-  ingredients: (RecipeIngredientInput & Record<string, unknown>)[];
-  instructions: (RecipeInstructionInput & Record<string, unknown>)[];
+  ingredients: (IngredientInput & Record<string, unknown>)[];
+  instructions: (InstructionInput & Record<string, unknown>)[];
   tags: {id: string}[];
 };
 
@@ -628,13 +596,14 @@ const PATCH_FIELDS: (keyof RecipeUpdatePatch)[] = [
   'prepTimeMin',
   'cookTimeMin',
   'sourceUrl',
+  'tips',
   'ingredients',
   'instructions',
   'tagIds',
 ];
 
 const serializeIngredients = (
-  ingredients: readonly (Partial<RecipeIngredientInput> &
+  ingredients: readonly (Partial<IngredientInput> &
     Record<string, unknown>)[],
 ): string =>
   [...ingredients]
@@ -651,7 +620,7 @@ const serializeIngredients = (
     .join(';');
 
 const serializeInstructions = (
-  instructions: readonly (Partial<RecipeInstructionInput> &
+  instructions: readonly (Partial<InstructionInput> &
     Record<string, unknown>)[],
 ): string =>
   [...instructions]
@@ -661,15 +630,17 @@ const serializeInstructions = (
 
 /** The content lists of a stored recipe or version detail, as read here. */
 type ContentLists = {
-  ingredients: (RecipeIngredientInput & Record<string, unknown>)[];
-  instructions: (RecipeInstructionInput & Record<string, unknown>)[];
+  ingredients: (IngredientInput & Record<string, unknown>)[];
+  instructions: (InstructionInput & Record<string, unknown>)[];
+  /** Version tips (#635); recipe details do not carry them, so a provided tips list always reads as a change there. */
+  tips?: readonly string[];
 };
 
 /**
- * True when the patch's ingredients or instructions differ from the stored
- * lists. Lists identical to the stored ones are not a content change: they keep
- * the update on its metadata-only path. Mirrors the comparison in the server's
- * recipeContentEquals.
+ * True when the patch's ingredients, instructions, or tips differ from the
+ * stored lists. Lists identical to the stored ones are not a content change:
+ * they keep the update on its metadata-only path. Mirrors the comparison in
+ * the server's recipeContentEquals.
  */
 export const recipeContentChanged = (
   current: ContentLists,
@@ -680,7 +651,9 @@ export const recipeContentChanged = (
       serializeIngredients(current.ingredients)) ||
   (patch.instructions !== undefined &&
     serializeInstructions(patch.instructions) !==
-      serializeInstructions(current.instructions));
+      serializeInstructions(current.instructions)) ||
+  (patch.tips !== undefined &&
+    JSON.stringify(patch.tips) !== JSON.stringify(current.tips ?? null));
 
 /**
  * The fields a merged PUT would carry over from a stored recipe, serialized for
@@ -699,7 +672,6 @@ const recipeSnapshot = (recipe: RecipeDetailForUpdate): string =>
     cookTimeMin: recipe.cookTimeMin,
     imageUrl: recipe.imageUrl,
     sourceUrl: recipe.sourceUrl,
-    status: recipe.status ?? null,
     ingredients: serializeIngredients(recipe.ingredients),
     instructions: serializeInstructions(recipe.instructions),
     tagIds: recipe.tags.map(tag => tag.id),
@@ -712,8 +684,8 @@ export const hasRecipeUpdateFields = (patch: RecipeUpdatePatch): boolean =>
 /**
  * Merge a partial update over the stored recipe detail, producing the full
  * payload the REST `PUT /recipes/:id` endpoint expects. Fields the patch does
- * not provide are carried over from the stored recipe (including imageUrl
- * and status, which `update_recipe` cannot change), so a partial
+ * not provide are carried over from the stored recipe (including imageUrl,
+ * which `update_recipe` cannot change), so a partial
  * update never clears data it did not mention.
  */
 export const buildRecipeUpdatePayload = (
@@ -737,7 +709,10 @@ export const buildRecipeUpdatePayload = (
     imageUrl: current.imageUrl,
     sourceUrl:
       patch.sourceUrl !== undefined ? patch.sourceUrl : current.sourceUrl,
-    ...(current.status !== undefined ? {status: current.status} : {}),
+    // Tips are sent only when the patch provides them (#635): this payload
+    // also feeds the version-edit endpoint, where an omitted list preserves
+    // the named version's stored tips.
+    ...(patch.tips !== undefined ? {tips: patch.tips} : {}),
     ingredients: ingredientInputs(patch.ingredients ?? current.ingredients),
     instructions: instructionInputs(patch.instructions ?? current.instructions),
     tagIds: patch.tagIds ?? current.tags.map(tag => tag.id),

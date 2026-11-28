@@ -11,12 +11,8 @@ export type PlatformOnlyEntry = {
 export const MIRROR_PAIRS = [
   'Icon.tsx',
   'InlineLoadingIndicator.tsx',
-  'LegalLinks.tsx',
-  'RecipeListCard.tsx',
   'ScreenLoadingGate.tsx',
-  'SharedRecipeListCard.tsx',
   'BookLoadingSpinner.tsx',
-  'recipe/RecipeInputPreview.tsx',
 ] as const;
 
 export type MirrorPairPath = (typeof MIRROR_PAIRS)[number];
@@ -45,12 +41,6 @@ export const PLATFORM_ONLY: PlatformOnlyEntry[] = [
     platform: 'app',
     reason:
       'App cook-log form, created in the @spudly/ui 6.x migration as the host replacement for the design system RatingForm (an internal view in 6.x); web has its own implementation at cooking/CookLogForm.tsx.',
-  },
-  {
-    path: 'ThumbnailListCard.tsx',
-    platform: 'app',
-    reason:
-      'App list-card component, relocated out of the retired ui/ wrapper library in the @spudly/ui 6.x migration; web composes its card rows inline in RecipeListCard instead.',
   },
   {
     path: 'recipe/SortableIngredientList.tsx',
@@ -101,16 +91,22 @@ export const PLATFORM_ONLY: PlatformOnlyEntry[] = [
       'Web profile section for family sharing (#617); the app renders its own FamilySharingForm host component in hosts/profile.',
   },
   {
-    path: 'DiscoverPageHead.tsx',
+    path: 'profile/ProfileShowLessSection.tsx',
     platform: 'web',
     reason:
-      'Injects the Discover ItemList JSON-LD (#411) into the document head; no native equivalent.',
+      'Web profile section for "show less like this" (#623); the app renders its own ShowLessForm host component in hosts/profile.',
   },
   {
-    path: 'profile/ProfileAccessTokensSection.tsx',
+    path: 'RecipesPageHead.tsx',
     platform: 'web',
     reason:
-      'Web ProfilePage extract for max-lines; app ProfileScreen uses AccessTokensSection.',
+      'Injects the public browse ItemList JSON-LD (#411) into the document head; no native equivalent.',
+  },
+  {
+    path: 'profile/ProfileShowLessSection.tsx',
+    platform: 'web',
+    reason:
+      'Web profile section for the show-less review/reset surface (#623); the soft-negative signal is web discovery-only, no app equivalent yet.',
   },
   {
     path: 'AnalyticsConsentBanner.tsx',
@@ -118,22 +114,22 @@ export const PLATFORM_ONLY: PlatformOnlyEntry[] = [
     reason: 'Browser cookie/consent banner; no native equivalent.',
   },
   {
-    path: 'AuthenticatedShell.tsx',
+    path: 'AppShell.tsx',
     platform: 'web',
     reason:
-      'Web routed shell layout adopting the DS AppShellPage (#451); app uses React Navigation tab and stack navigators.',
-  },
-  {
-    path: 'PublicHeader.tsx',
-    platform: 'web',
-    reason:
-      'Signed-out public surfaces header (brand + Sign in) for the web public pages, added in the @spudly/ui 7.0.0 adoption (#452) when the DS retired PublicPageFrame; the public surfaces are web-only, so the app has no mirror.',
+      'Web routed shell layout adopting the DS AppShellPage (#451), handling both signed-in and signed-out users (#622); app uses React Navigation tab and stack navigators.',
   },
   {
     path: 'AuthGuard.tsx',
     platform: 'web',
     reason:
       'React Router outlet guard for authenticated routes; app uses navigation auth flow instead.',
+  },
+  {
+    path: 'RecipesRoute.tsx',
+    platform: 'web',
+    reason:
+      'React Router auth-aware route element for the one unified browse at /recipes (#622); app uses navigation auth flow instead.',
   },
   {
     path: 'AdminGuard.tsx',
@@ -201,10 +197,16 @@ export const PLATFORM_ONLY: PlatformOnlyEntry[] = [
       'Web hint remains via the comments and ratings sections (public recipe page; the signed-in detail page renders stale hints from the design system page since B7 C7); the app copy was deleted with RecipeCommentItem — its stale marker is the design system CommentItem marker now. Removed in B6 (design-system#129). Web retirement is B7 (C11).',
   },
   {
-    path: 'SelectField.tsx',
+    path: 'recipe/RecipeWarningsBanner.tsx',
     platform: 'web',
     reason:
-      'Web select field used by production pickers and filter bars, relocated out of the retired ui/ wrapper library in the @spudly/ui 6.x migration; the app copy was removed earlier (design-system#129).',
+      'Web owner recipe-warnings banner (#643 warnings tranche) rendering the shared computeRecipeWarnings lines with DOM + DS warning tokens; the app has its own React Native implementation (also platform-only).',
+  },
+  {
+    path: 'recipe/RecipeWarningsBanner.tsx',
+    platform: 'app',
+    reason:
+      'React Native owner recipe-warnings banner (#643 warnings tranche) rendering the shared computeRecipeWarnings lines; web has its own DOM implementation (also platform-only).',
   },
   {
     path: 'ProfileFeedbackPreference.tsx',

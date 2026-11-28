@@ -1,10 +1,7 @@
-import type {
-  RecipeStatus,
-  RecipeInput,
-  VersionCreatedVia,
-} from '@eciperay/types';
+import type {RecipeInput, VersionCreatedVia} from '@eciperay/types';
 
 import {query as defaultQuery} from '../../db/query.js';
+import {normalizeRecipeTips} from '../../lib/recipeTips.js';
 
 type QueryFn = typeof defaultQuery;
 
@@ -18,23 +15,25 @@ export type InsertVersionOptions = {
   cookTimeMin: number | null;
   imageUrl: string | null;
   sourceUrl: string | null;
+  /** Version tips (#635); omitted on insert means no tips, on update it preserves the stored list. */
+  tips?: string[];
   createdVia: VersionCreatedVia;
   changeSummary?: string | null;
   derivedFromVersionId?: string | null;
 };
 
 const INSERT_LINEAGE_SQL = `
-  insert into recipes (user_id, status, slug)
-  values ($1, $3, $2)
+  insert into recipes (user_id, slug)
+  values ($1, $2)
   returning id
 `;
 
 const INSERT_VERSION_SQL = `
   insert into recipe_versions (
     recipe_id, version_number, title, description, servings,
-    prep_time_min, cook_time_min, image_url, source_url,
+    prep_time_min, cook_time_min, image_url, source_url, tips,
     created_via, change_summary, derived_from_version_id
-  ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+  ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
   returning id
 `;
 
@@ -42,16 +41,12 @@ const SET_ACTIVE_VERSION_SQL = `
   update recipes set active_version_id = $2 where id = $1
 `;
 
-export const insertLineage = (
-  userId: string,
-  slug: string,
-  status: RecipeStatus,
-  queryFn: QueryFn,
-) => queryFn<{id: string}>(INSERT_LINEAGE_SQL, [userId, slug, status]);
+export const insertLineage = (userId: string, slug: string, queryFn: QueryFn) =>
+  queryFn<{id: string}>(INSERT_LINEAGE_SQL, [userId, slug]);
 
 const INSERT_CLONED_LINEAGE_SQL = `
-  insert into recipes (user_id, status, slug, cloned_from_recipe_id, visibility, provenance_source)
-  values ($1, 'idea', $2, $3, 'private', 'shared_clone')
+  insert into recipes (user_id, slug, cloned_from_recipe_id, visibility, provenance_source)
+  values ($1, $2, $3, 'private', 'shared_clone')
   returning id
 `;
 
@@ -78,6 +73,7 @@ export const insertVersion = (opts: InsertVersionOptions, queryFn: QueryFn) =>
     opts.cookTimeMin,
     opts.imageUrl,
     opts.sourceUrl,
+    JSON.stringify(normalizeRecipeTips(opts.tips)),
     opts.createdVia,
     opts.changeSummary ?? null,
     opts.derivedFromVersionId ?? null,
@@ -111,6 +107,7 @@ export const buildVersionOptions = ({
   cookTimeMin: input.cookTimeMin ?? null,
   imageUrl: input.imageUrl ?? null,
   sourceUrl: input.sourceUrl ?? null,
+  tips: input.tips,
   createdVia,
   ...extras,
 });
@@ -134,7 +131,8 @@ export const updateVersion = (
   queryFn(
     `update recipe_versions set
        title = $2, description = $3, servings = $4,
-       prep_time_min = $5, cook_time_min = $6, image_url = $7, source_url = $8
+       prep_time_min = $5, cook_time_min = $6, image_url = $7, source_url = $8,
+       tips = coalesce($9::jsonb, tips)
      where id = $1 returning id`,
     [
       versionId,
@@ -145,35 +143,12 @@ export const updateVersion = (
       opts.cookTimeMin,
       opts.imageUrl,
       opts.sourceUrl,
+      // An omitted tips list preserves the stored one (metadata-only
+      // saves); a provided list replaces it, normalized.
+      opts.tips === undefined
+        ? null
+        : JSON.stringify(normalizeRecipeTips(opts.tips)),
     ],
-  );
-
-export const setLineageStatus = (
-  recipeId: string,
-  userId: string,
-  status: string,
-  queryFn: QueryFn,
-) =>
-  queryFn(
-    'update recipes set status = $3 where id = $1 and user_id = $2 returning id',
-    [recipeId, userId, status],
-  );
-
-/**
- * Reopens a Perfected lineage to Evolving when a draft is created from it
- * (#264). The update is conditional on the lineage still being Perfected, so a
- * status change that lands after the caller's read (e.g. a concurrent Abandon)
- * is not overwritten: it matches no row, and the caller rolls the draft
- * creation back instead.
- */
-export const reopenPerfectedLineage = (
-  recipeId: string,
-  userId: string,
-  queryFn: QueryFn,
-) =>
-  queryFn(
-    'update recipes set status = $3 where id = $1 and user_id = $2 and status = $4 returning id',
-    [recipeId, userId, 'evolving', 'perfected'],
   );
 
 export const updateRecipeSlug = (
@@ -252,15 +227,18 @@ export const cloneVersionChildren = async (
   targetVersionId: string,
   queryFn: QueryFn,
 ) => {
+  // Ingredient IDs are carried over verbatim so instruction
+  // ingredient_references (#643) keep pointing at the cloned version's
+  // own ingredients instead of dangling at the source version's rows.
   await queryFn(
-    `insert into ingredients (recipe_version_id, sort_order, name, quantity, unit, notes, is_optional)
-     select $2, sort_order, name, quantity, unit, notes, is_optional
+    `insert into ingredients (id, recipe_version_id, sort_order, name, quantity, unit, notes, is_optional)
+     select id, $2, sort_order, name, quantity, unit, notes, is_optional
      from ingredients where recipe_version_id = $1`,
     [sourceVersionId, targetVersionId],
   );
   await queryFn(
-    `insert into instructions (recipe_version_id, step_number, body)
-     select $2, step_number, body
+    `insert into instructions (recipe_version_id, step_number, body, ingredient_references)
+     select $2, step_number, body, ingredient_references
      from instructions where recipe_version_id = $1`,
     [sourceVersionId, targetVersionId],
   );

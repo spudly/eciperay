@@ -13,7 +13,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:e2e:live": "playwright test --config playwright.live.config.ts",
-    "i18n:extract": "lingui extract"
+    "i18n:extract": "lingui extract && node ../../scripts/i18n-dedupe-catalogs.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -22,7 +22,7 @@
     "@eciperay/client": "*",
     "@eciperay/types": "*",
     "@lingui/react": "^6.12.0",
-    "@spudly/ui": "^11.0.0",
+    "@spudly/ui": "^14.1.0",
     "@supabase/supabase-js": "^2.119.2",
     "@tanstack/react-query": "^5.108.2",
     "clsx": "^2.1.1",

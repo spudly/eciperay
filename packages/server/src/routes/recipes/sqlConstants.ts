@@ -19,7 +19,7 @@ export const buildListRecipesSql = (
   searchSql = '',
   relevanceScore = '(0)',
 ) => `
-  select r.id, r.status, r.visibility, r.slug, r.content_revision,
+  select r.id, r.visibility, r.slug, r.content_revision,
          r.cloned_from_recipe_id, r.star_rating, r.active_version_id,
          rv.id as version_id, rv.version_number, rv.title, rv.description,
          rv.servings, rv.prep_time_min, rv.cook_time_min, rv.image_url,
@@ -36,9 +36,8 @@ export const buildListRecipesSql = (
   left join recipe_tags rt on rt.recipe_version_id = rv.id
   left join tags t on t.id = rt.tag_id
   where r.user_id = $1
-    and ($4::text is null or r.status = $4)
-    ${ingredientFilterSql(5)}
-    ${nutritionFilterSql(6)}${searchSql}
+    ${ingredientFilterSql(4)}
+    ${nutritionFilterSql(5)}${searchSql}
   group by r.id, rv.id
   order by ${orderBySql(sort, sortDir, {relevanceScore})}
   limit $2 offset $3
@@ -50,7 +49,7 @@ export const buildListSharedWithMeSql = (
   searchSql = '',
   relevanceScore = '(0)',
 ) => `
-  select r.id, r.status, r.visibility, r.slug, r.content_revision,
+  select r.id, r.visibility, r.slug, r.content_revision,
          r.cloned_from_recipe_id, r.star_rating, r.active_version_id,
          rv.id as version_id, rv.version_number, rv.title, rv.description,
          rv.servings, rv.prep_time_min, rv.cook_time_min, rv.image_url,
@@ -74,9 +73,8 @@ export const buildListSharedWithMeSql = (
   left join tags t on t.id = rt.tag_id
   where r.user_id <> $1
     and (g.recipe_id is not null or fg.recipient_user_id is not null)
-    and ($4::text is null or r.status = $4)
-    ${ingredientFilterSql(5)}
-    ${nutritionFilterSql(6)}${searchSql}
+    ${ingredientFilterSql(4)}
+    ${nutritionFilterSql(5)}${searchSql}
   group by r.id, rv.id, g.recipe_id, g.granted_at, fg.created_at
   order by ${
     sort === 'newest'
@@ -112,10 +110,8 @@ export const buildListPublicRecipesSql = (
   left join recipe_tags rt on rt.recipe_version_id = rv.id
   left join tags t on t.id = rt.tag_id
   where r.visibility = 'public'
-    and r.status <> 'idea'
-    and ($3::text is null or r.status = $3)
-    ${ingredientFilterSql(4)}
-    ${nutritionFilterSql(5)}${searchSql}
+    ${ingredientFilterSql(3)}
+    ${nutritionFilterSql(4)}${searchSql}
   group by r.id, rv.id, u.display_name, u.show_author_on_public_recipes
   order by ${orderBySql(sort, sortDir, {relevanceScore})}
   limit $1 offset $2
@@ -138,18 +134,18 @@ export const LIST_PUBLIC_RECIPES_SITEMAP_SQL = `
   from recipes r
   join recipe_versions rv on rv.id = r.active_version_id
   where r.visibility = 'public'
-    and r.status <> 'idea'
   order by rv.updated_at desc
 `;
 
 export const GET_RECIPE_DETAIL_SQL = `
-  select r.id, r.user_id, r.status, r.visibility, r.slug, r.share_token_hash,
+  select r.id, r.user_id, r.visibility, r.slug, r.share_token_hash,
          r.content_revision, r.cloned_from_recipe_id,
          r.provenance_source, r.provenance_detail,
          r.star_rating, r.active_version_id,
          rv.id as version_id, rv.version_number, rv.title, rv.description,
          rv.servings, rv.prep_time_min, rv.cook_time_min, rv.image_url,
-         rv.source_url, rv.created_via, rv.created_at, rv.updated_at,
+         rv.source_url, coalesce(rv.tips, '[]'::jsonb) as tips,
+         rv.created_via, rv.created_at, rv.updated_at,
          ${nutritionSelectSql},
     coalesce((
       select json_agg(
@@ -168,7 +164,8 @@ export const GET_RECIPE_DETAIL_SQL = `
         jsonb_build_object(
           'id', ins.id, 'recipeVersionId', ins.recipe_version_id,
           'stepNumber', ins.step_number, 'body', ins.body,
-          'estimatedDurationMin', ins.estimated_duration_min
+          'estimatedDurationMin', ins.estimated_duration_min,
+          'ingredientReferences', ins.ingredient_references
         ) order by ins.step_number
       )
       from instructions ins
@@ -186,13 +183,14 @@ export const GET_RECIPE_DETAIL_SQL = `
 `;
 
 export const GET_PUBLIC_RECIPE_DETAIL_SQL = `
-  select r.id, r.user_id, r.status, r.visibility, r.slug, r.share_token_hash,
+  select r.id, r.user_id, r.visibility, r.slug, r.share_token_hash,
          r.content_revision, r.cloned_from_recipe_id,
          r.provenance_source, r.provenance_detail,
          r.star_rating, r.active_version_id,
          rv.id as version_id, rv.version_number, rv.title, rv.description,
          rv.servings, rv.prep_time_min, rv.cook_time_min, rv.image_url,
-         rv.source_url, rv.created_via, rv.created_at, rv.updated_at,
+         rv.source_url, coalesce(rv.tips, '[]'::jsonb) as tips,
+         rv.created_via, rv.created_at, rv.updated_at,
          case when u.show_author_on_public_recipes
            then u.display_name else null end as author_display_name,
          ${nutritionSelectSql},
@@ -213,7 +211,8 @@ export const GET_PUBLIC_RECIPE_DETAIL_SQL = `
         jsonb_build_object(
           'id', ins.id, 'recipeVersionId', ins.recipe_version_id,
           'stepNumber', ins.step_number, 'body', ins.body,
-          'estimatedDurationMin', ins.estimated_duration_min
+          'estimatedDurationMin', ins.estimated_duration_min,
+          'ingredientReferences', ins.ingredient_references
         ) order by ins.step_number
       )
       from instructions ins

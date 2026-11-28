@@ -9,11 +9,12 @@ import {
 } from './recipeDetailToInput.js';
 
 describe('recipeDetailToInput', () => {
-  test('maps detail to input without nested ids', () => {
+  test('maps detail to input, carrying ingredient ids and instruction links', () => {
     const input = recipeDetailToInput(makeRecipeDetail());
     expect(input.title).toBe('Test Recipe');
     expect(input.ingredients[0]).toEqual({
       key: 'i-1',
+      id: 'i-1',
       sortOrder: 0,
       name: 'Flour',
       quantity: 2,
@@ -25,9 +26,9 @@ describe('recipeDetailToInput', () => {
       key: 'ins-1',
       stepNumber: 1,
       body: 'Mix dry ingredients',
+      ingredientReferences: [],
     });
     expect(input.tagIds).toEqual(['tag-1']);
-    expect(input.status).toBe('evolving');
   });
 
   test('sorts ingredients by sortOrder', () => {
@@ -84,6 +85,7 @@ describe('recipeDetailToInput', () => {
             stepNumber: 3,
             body: 'Serve',
             estimatedDurationMin: null,
+            ingredientReferences: [],
           },
           {
             id: 'ins-1',
@@ -91,6 +93,7 @@ describe('recipeDetailToInput', () => {
             stepNumber: 1,
             body: 'Prep',
             estimatedDurationMin: null,
+            ingredientReferences: [],
           },
           {
             id: 'ins-2',
@@ -98,6 +101,7 @@ describe('recipeDetailToInput', () => {
             stepNumber: 2,
             body: 'Cook',
             estimatedDurationMin: null,
+            ingredientReferences: [],
           },
         ],
       }),
@@ -113,13 +117,18 @@ describe('recipeDetailToInput', () => {
     const input = recipeVersionDetailToInput(makeRecipeVersionDetail());
     expect(input.title).toBe('Test Recipe');
     expect(input.tagIds).toEqual(['tag-1']);
-    expect(input.status).toBe('evolving');
   });
 
-  test('defaults status to idea when undefined', () => {
-    const input = recipeVersionDetailToInput(
-      makeRecipeVersionDetail({status: undefined}),
+  test('maps tips onto the form initial (#635)', () => {
+    const versionInput = recipeVersionDetailToInput(
+      makeRecipeVersionDetail({tips: ['Tip A', 'Tip B']}),
     );
-    expect(input.status).toBe('idea');
+    expect(versionInput.tips).toEqual(['Tip A', 'Tip B']);
+    const recipeInput = recipeDetailToInput(
+      makeRecipeDetail({tips: ['Recipe tip']}),
+    );
+    expect(recipeInput.tips).toEqual(['Recipe tip']);
+    expect(recipeDetailToInput(makeRecipeDetail()).tips).toEqual([]);
   });
+
 });

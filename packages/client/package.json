@@ -5,10 +5,15 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./i18n/locales/en-US/messages.po": "./src/i18n/locales/en-US/messages.po",
+    "./i18n/locales/en-XA/messages.po": "./src/i18n/locales/en-XA/messages.po",
     "./sanitizeAnalyticsProperties": "./src/sanitizeAnalyticsProperties.ts",
     "./pageHead": "./src/pageHead.ts",
     "./recipeScaling": "./src/recipeScaling.ts",
-    "./recipeEngagement": "./src/recipeEngagement.ts"
+    "./recipeEngagement": "./src/recipeEngagement.ts",
+    "./recipeListDisplay": "./src/recipeListDisplay.ts",
+    "./resizedImageUrl": "./src/resizedImageUrl.ts",
+    "./test/fixtures/recipe": "./src/test/fixtures/recipe.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit --incremental",
@@ -17,15 +22,21 @@
   },
   "dependencies": {
     "@eciperay/types": "*",
+    "@lingui/core": "^6.12.0",
+    "@spudly/ui": "^14.1.0",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
+    "@lingui/core": "^6.12.0",
+    "@lingui/react": "^6.12.0",
     "@supabase/supabase-js": "^2.119.2",
     "@tanstack/react-query": "^5.108.2",
     "react": "^19.0.0"
   },
   "devDependencies": {
     "@jest/globals": "^30.5.2",
+    "@lingui/core": "^6.12.0",
+    "@lingui/react": "^6.12.0",
     "@swc/core": "^1.16.22",
     "@swc/jest": "^0.2.39",
     "@testing-library/react": "^16.3.2",
@@ -33,7 +44,9 @@
     "@types/react": "^19.3.0",
     "jest-environment-jsdom": "^30.5.2",
     "react": "^19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "react-native-svg": "^15.15.1",
+    "react-native-web": "^0.21.4"
   },
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"

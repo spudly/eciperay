@@ -2,8 +2,6 @@ import type {Ingredient, IngredientInput} from './ingredient.js';
 import type {Instruction, InstructionInput} from './instruction.js';
 import type {Tag} from './tag.js';
 
-export type RecipeStatus = 'idea' | 'evolving' | 'perfected' | 'abandoned';
-
 export type DerivedVersionRole = 'active' | 'archived' | 'draft' | 'candidate';
 
 export type VersionCreatedVia =
@@ -34,13 +32,14 @@ export type RecipeVersionSummary = {
 };
 
 export type RecipeVersionDetail = RecipeVersionSummary & {
-  status: RecipeStatus;
   description: string | null;
   servings: number;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
   imageUrl: string | null;
   sourceUrl: string | null;
+  /** Authored cooking tips (#635), in display order; empty when none. */
+  tips: string[];
   derivedFromVersionId: string | null;
   ingredients: Ingredient[];
   instructions: Instruction[];
@@ -55,10 +54,11 @@ export type RecipeVersionInput = {
   cookTimeMin?: number | null;
   imageUrl?: string | null;
   sourceUrl?: string | null;
+  /** Authored cooking tips (#635), in display order; omit to leave unchanged on edit endpoints that preserve omitted fields. */
+  tips?: string[];
   ingredients: IngredientInput[];
   instructions: InstructionInput[];
   tagIds: string[];
-  status?: RecipeStatus;
   /**
    * Optional name for the edit (stored on a branched version's
    * `change_summary`). Internal/version-tracking only.

@@ -8,7 +8,6 @@ import {makeRecipeDetail} from './recipe.js';
 export const makeRecipeDetailRow = (
   overrides: Partial<RecipeDetail> & {
     user_id?: string;
-    status?: RecipeDetail['status'];
     visibility?: RecipeDetail['visibility'];
     slug?: string;
     share_token_hash?: string | null;
@@ -22,6 +21,7 @@ export const makeRecipeDetailRow = (
     cook_time_min?: number | null;
     image_url?: string | null;
     source_url?: string | null;
+    tips?: string[];
     created_via?: RecipeDetail['createdVia'];
     created_at?: string;
     updated_at?: string;
@@ -32,7 +32,6 @@ export const makeRecipeDetailRow = (
   return {
     id: detail.id,
     user_id: overrides.user_id ?? detail.userId,
-    status: overrides.status ?? detail.status,
     visibility: overrides.visibility ?? detail.visibility,
     slug: overrides.slug ?? detail.slug,
     share_token_hash: overrides.share_token_hash ?? null,
@@ -50,6 +49,7 @@ export const makeRecipeDetailRow = (
     cook_time_min: overrides.cook_time_min ?? detail.cookTimeMin,
     image_url: overrides.image_url ?? detail.imageUrl,
     source_url: overrides.source_url ?? detail.sourceUrl,
+    tips: overrides.tips ?? detail.tips ?? [],
     created_via: overrides.created_via ?? detail.createdVia,
     created_at: overrides.created_at ?? detail.updatedAt,
     updated_at: overrides.updated_at ?? detail.updatedAt,

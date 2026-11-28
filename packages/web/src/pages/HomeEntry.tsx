@@ -1,6 +1,6 @@
 import {useAuth} from '@eciperay/client';
 
-import {AuthenticatedShell} from '../components/AuthenticatedShell.js';
+import {AppShell} from '../components/AppShell.js';
 import {ScreenLoadingGate} from '../components/ScreenLoadingGate.js';
 
 import {HomePage} from './HomePage.js';
@@ -15,11 +15,19 @@ export const HomeEntry = () => {
 
   if (session) {
     return (
-      <AuthenticatedShell>
+      <AppShell>
         <HomePage />
-      </AuthenticatedShell>
+      </AppShell>
     );
   }
 
-  return <MarketingLandingPage />;
+  // Signed-out visitors get the marketing landing inside the one
+  // AppShell too (#620): the DS AppShellPage chrome (brand mark,
+  // public nav, Sign in action, shared footer) replaces the retired
+  // host PublicHeader — there is no host-owned header component.
+  return (
+    <AppShell>
+      <MarketingLandingPage />
+    </AppShell>
+  );
 };

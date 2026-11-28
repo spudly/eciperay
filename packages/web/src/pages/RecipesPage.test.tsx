@@ -1,9 +1,12 @@
-import {act, fireEvent, screen, waitFor} from '@testing-library/react';
+import {act, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {http, HttpResponse} from 'msw';
 import {StrictMode} from 'react';
 
 import {Route, Routes, useNavigate} from 'react-router-dom';
+
+import {RECIPE_LIST_PAGE_SIZE} from '@eciperay/client';
+import type {PublicRecipeDiscoveryItem} from '@eciperay/types';
 
 import {makeCookLog, makeRecipeDetail} from '../test/fixtures/recipe.js';
 import {server} from '../test/msw/server.js';
@@ -31,7 +34,6 @@ describe('RecipesPage', () => {
             description: null,
             prepTimeMin: null,
             imageUrl: 'https://cdn.example/cake.jpg',
-            status: 'evolving',
             versionId: 'version-1',
             versionNumber: 1,
             createdVia: 'manual',
@@ -66,7 +68,6 @@ describe('RecipesPage', () => {
             description: null,
             prepTimeMin: null,
             imageUrl: null,
-            status: 'evolving',
             versionId: 'version-1',
             versionNumber: 1,
             createdVia: 'manual',
@@ -136,7 +137,6 @@ describe('RecipesPage', () => {
       description: null,
       prepTimeMin: null,
       imageUrl: null,
-      status: 'evolving' as const,
       versionId: 'version-1',
       versionNumber: 1,
       createdVia: 'manual' as const,
@@ -200,10 +200,10 @@ describe('RecipesPage', () => {
   });
 
   test('logs a cook from the row without opening the recipe', async () => {
-    // Capture the create request: the accessory is the host's
-    // CookLogForm (@spudly/ui 6.x has no RatingForm), whose submit
-    // values are already a CookLogInput — a regression in the posted
-    // body must fail here, not just the close.
+    // Capture the create request: DS 14 renders the form from the
+    // cookLogForm data prop (the DS RatingForm); the host maps its
+    // {rating, notes} values to a CookLogInput — a regression in the
+    // posted body must fail here, not just the close.
     let postedBody: unknown;
     server.use(
       http.post(
@@ -230,9 +230,13 @@ describe('RecipesPage', () => {
     await waitFor(() => {
       expect(screen.getByText('How did it go?')).toBeInTheDocument();
     });
-    await userEvent.click(screen.getByLabelText('4 stars'));
+    await userEvent.click(
+      screen.getByRole('radio', {name: 'Rate 4 out of 5 stars'}),
+    );
     await userEvent.type(
-      screen.getByPlaceholderText('Notes from this cook — what worked, what to change next time (optional)'),
+      screen.getByPlaceholderText(
+        'Notes from this cook — what worked, what to change next time (optional)',
+      ),
       'Weeknight favorite',
     );
     await userEvent.click(screen.getByRole('button', {name: 'Save'}));
@@ -245,50 +249,6 @@ describe('RecipesPage', () => {
     });
   });
 
-  test('filters recipes by status', async () => {
-    const perfected = makeRecipeDetail({
-      id: 'perfected-id',
-      title: 'Perfected Soup',
-      status: 'perfected',
-    });
-    const idea = makeRecipeDetail({
-      id: 'idea-id',
-      title: 'Idea Soup',
-      status: 'idea',
-    });
-    server.use(
-      http.get('http://localhost:8080/api/recipes', ({request}) => {
-        const status = new URL(request.url).searchParams.get('status');
-        const items = [perfected, idea];
-        if (status) {
-          return HttpResponse.json(
-            items.filter(recipe => recipe.status === status),
-          );
-        }
-        return HttpResponse.json(items);
-      }),
-    );
-    const user = userEvent.setup();
-    await renderWithProviders(<RecipesPage />);
-    await waitFor(() => {
-      expect(screen.getByText('Perfected Soup')).toBeInTheDocument();
-      expect(screen.getByText('Idea Soup')).toBeInTheDocument();
-    });
-    // The status control renders only once its filter is added from
-    // the page's filter chooser.
-    await user.type(screen.getByPlaceholderText('Search recipes…'), 'Soup');
-    await user.click(screen.getByRole('button', {name: 'Add a filter'}));
-    await user.click(screen.getByRole('button', {name: 'Add Status filter'}));
-    await user.click(await screen.findByRole('combobox'));
-    // The DS select's options carry pointer-events: none under
-    // jsdom's CSS handling, so user-event's pointer checks reject
-    // the click; fireEvent dispatches the same click directly.
-    fireEvent.click(await screen.findByRole('option', {name: 'Perfected'}));
-    await waitFor(() => {
-      expect(screen.getByText('Perfected Soup')).toBeInTheDocument();
-      expect(screen.queryByText('Idea Soup')).not.toBeInTheDocument();
-    });
-  });
 
   // The retired list view rendered the screen's heading itself; the
   // DS page renders none, so the host restores it — heading
@@ -394,7 +354,9 @@ describe('RecipesPage', () => {
     await waitFor(() => {
       expect(screen.getByText('How did it go?')).toBeInTheDocument();
     });
-    await userEvent.click(screen.getByLabelText('4 stars'));
+    await userEvent.click(
+      screen.getByRole('radio', {name: 'Rate 4 out of 5 stars'}),
+    );
     await userEvent.click(screen.getByRole('button', {name: 'Save'}));
     // The row leaves (its pending form unmounts with it) and returns.
     await userEvent.type(
@@ -457,7 +419,9 @@ describe('RecipesPage', () => {
     await waitFor(() => {
       expect(screen.getByText('How did it go?')).toBeInTheDocument();
     });
-    await userEvent.click(screen.getByLabelText('4 stars'));
+    await userEvent.click(
+      screen.getByRole('radio', {name: 'Rate 4 out of 5 stars'}),
+    );
     await userEvent.click(screen.getByRole('button', {name: 'Save'}));
     // Let the save get fully in flight (the create handler is
     // gated on the promise above), then try to skip out of it.
@@ -790,21 +754,17 @@ describe('RecipesPage', () => {
     const perfected = makeRecipeDetail({
       id: 'perfected-id',
       title: 'Perfected Soup',
-      status: 'perfected',
     });
     const idea = makeRecipeDetail({
       id: 'idea-id',
       title: 'Idea Soup',
-      status: 'idea',
     });
     server.use(
       http.get('http://localhost:8080/api/recipes', ({request}) => {
-        const status = new URL(request.url).searchParams.get('status');
+        const ingredient = new URL(request.url).searchParams.get('ingredient');
         const items = [perfected, idea];
-        if (status) {
-          return HttpResponse.json(
-            items.filter(recipe => recipe.status === status),
-          );
+        if (ingredient) {
+          return HttpResponse.json([perfected]);
         }
         return HttpResponse.json(items);
       }),
@@ -841,9 +801,13 @@ describe('RecipesPage', () => {
     });
     await user.type(screen.getByPlaceholderText('Search recipes…'), 'Soup');
     await user.click(screen.getByRole('button', {name: 'Add a filter'}));
-    await user.click(screen.getByRole('button', {name: 'Add Status filter'}));
-    await user.click(await screen.findByRole('combobox'));
-    fireEvent.click(await screen.findByRole('option', {name: 'Perfected'}));
+    await user.click(
+      screen.getByRole('button', {name: 'Add Ingredient filter'}),
+    );
+    await user.type(
+      await screen.findByRole('textbox', {name: /ingredient/i}),
+      'truffle',
+    );
     await waitFor(() => {
       expect(screen.getByText('Perfected Soup')).toBeInTheDocument();
       expect(screen.queryByText('Idea Soup')).not.toBeInTheDocument();
@@ -1054,6 +1018,238 @@ describe('RecipesPage', () => {
     });
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    });
+  });
+});
+
+// The signed-out rendering of this same page (#622): the public-feed
+// coverage that used to live in the deleted host Discover page's
+// tests folds in here. These render with no auth session, so the
+// page takes its public branch — the DS RecipesPage public variant
+// driven by the public infinite query.
+describe('RecipesPage (signed-out public browse)', () => {
+  const makeDiscoveryItem = (
+    overrides: Partial<PublicRecipeDiscoveryItem> = {},
+  ): PublicRecipeDiscoveryItem => ({
+    id: 'public-recipe-1',
+    slug: 'shared-pasta',
+    title: 'Shared Pasta',
+    description: 'A public recipe',
+    servings: 4,
+    prepTimeMin: 10,
+    cookTimeMin: 25,
+    imageUrl: null,
+    visibility: 'public',
+    authorDisplayName: 'Chef Alex',
+    updatedAt: '2024-01-01T00:00:00.000Z',
+    tags: [],
+    communityRating: null,
+    satietyScore: null,
+    nutritionStatus: null,
+    calories: null,
+    proteinG: null,
+    carbsG: null,
+    fatG: null,
+    ...overrides,
+  });
+
+  test('renders title and no-ratings label from the en-XA Lingui catalog (#465)', async () => {
+    await renderWithProviders(<RecipesPage />, {
+      locale: 'en-XA',
+      withAuth: false,
+    });
+    await waitFor(() => {
+      expect(screen.getByText('Shared Pasta')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Discover recipes~')).toBeInTheDocument();
+    expect(screen.getByText(/No ratings yet~/)).toBeInTheDocument();
+  });
+
+  test('renders the empty-feed message from the en-XA Lingui catalog (#465, #616)', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes', () =>
+        HttpResponse.json([]),
+      ),
+    );
+    await renderWithProviders(<RecipesPage />, {
+      locale: 'en-XA',
+      withAuth: false,
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          'No public recipes yet \u2014 new dishes show up here as cooks share them.~',
+        ),
+      ).toBeInTheDocument();
+    });
+  });
+
+  test('lists public recipes linking to public pages', async () => {
+    await renderWithProviders(<RecipesPage />, {withAuth: false});
+    await waitFor(() => {
+      expect(screen.getByText('Shared Pasta')).toBeInTheDocument();
+    });
+    const link = screen.getByRole('link', {name: /Shared Pasta/i});
+    expect(link).toHaveAttribute(
+      'href',
+      '/recipe/public-recipe-1/shared-pasta',
+    );
+    expect(screen.getByText(/By Chef Alex/)).toBeInTheDocument();
+  });
+
+  test('omits the author byline when the author has no display name (#498)', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes', () =>
+        HttpResponse.json([makeDiscoveryItem({authorDisplayName: null})]),
+      ),
+    );
+    await renderWithProviders(<RecipesPage />, {withAuth: false});
+    await waitFor(() => {
+      expect(screen.getByText('Shared Pasta')).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Anonymous/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^By /)).not.toBeInTheDocument();
+  });
+
+  test('shows the empty-feed state when the feed is empty and no search was entered (#616)', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes', () =>
+        HttpResponse.json([]),
+      ),
+    );
+    await renderWithProviders(<RecipesPage />, {withAuth: false});
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          'No public recipes yet \u2014 new dishes show up here as cooks share them.',
+        ),
+      ).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/match that search/)).not.toBeInTheDocument();
+  });
+
+  test('shows the no-match state when a search was entered and nothing matches (#616)', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes', () =>
+        HttpResponse.json([]),
+      ),
+    );
+    const user = userEvent.setup();
+    await renderWithProviders(<RecipesPage />, {withAuth: false});
+    await user.type(
+      screen.getByPlaceholderText(/Search public recipes/i),
+      'zzz',
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          'No public recipes match that search \u2014 try a broader craving.',
+        ),
+      ).toBeInTheDocument();
+    });
+  });
+
+  test('shows the filter no-match state when a non-search filter is active and nothing matches (#616)', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes', () =>
+        HttpResponse.json([]),
+      ),
+    );
+    const user = userEvent.setup();
+    await renderWithProviders(<RecipesPage />, {withAuth: false});
+    await user.click(screen.getByRole('button', {name: 'Add a filter'}));
+    await user.click(
+      screen.getByRole('button', {name: 'Add Ingredient filter'}),
+    );
+    await user.type(
+      await screen.findByRole('textbox', {name: /ingredient/i}),
+      'truffle',
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          'No public recipes match those filters \u2014 try broadening them.',
+        ),
+      ).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/No public recipes yet/)).not.toBeInTheDocument();
+  });
+
+  test('filters recipes by search query', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes', ({request}) => {
+        const search = new URL(request.url).searchParams.get('search');
+        if (search === 'curry') {
+          return HttpResponse.json([
+            makeDiscoveryItem({
+              id: 'curry-1',
+              slug: 'curry',
+              title: 'Public Curry',
+            }),
+          ]);
+        }
+        return HttpResponse.json([]);
+      }),
+    );
+    const user = userEvent.setup();
+    await renderWithProviders(<RecipesPage />, {withAuth: false});
+    await user.type(
+      screen.getByPlaceholderText(/Search public recipes/i),
+      'curry',
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Public Curry')).toBeInTheDocument();
+    });
+  });
+
+  test('renders the first page without fetching the next one unprompted', async () => {
+    const firstPage = Array.from({length: RECIPE_LIST_PAGE_SIZE}, (_, index) =>
+      makeDiscoveryItem({
+        id: `public-${index}`,
+        slug: `public-${index}`,
+        title: `Public ${index}`,
+      }),
+    );
+    const secondPage = [
+      makeDiscoveryItem({
+        id: 'public-extra',
+        slug: 'public-extra',
+        title: 'Extra Public',
+      }),
+    ];
+    let callCount = 0;
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes', ({request}) => {
+        const offset = Number(
+          new URL(request.url).searchParams.get('offset') ?? 0,
+        );
+        callCount += 1;
+        if (offset === 0) {
+          return HttpResponse.json(firstPage);
+        }
+        return HttpResponse.json(secondPage);
+      }),
+    );
+
+    await renderWithProviders(<RecipesPage />, {withAuth: false});
+    await waitFor(() => {
+      expect(screen.getByText('Public 0')).toBeInTheDocument();
+    });
+    expect(callCount).toBe(1);
+    expect(screen.queryByText('Extra Public')).not.toBeInTheDocument();
+  });
+
+  test('shows the error state when the first load fails', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes', () =>
+        HttpResponse.json({error: 'boom'}, {status: 500}),
+      ),
+    );
+    await renderWithProviders(<RecipesPage />, {withAuth: false});
+    await waitFor(() => {
+      expect(
+        screen.getByText(/couldn't load public recipes/i),
+      ).toBeInTheDocument();
     });
   });
 });

@@ -1,10 +1,15 @@
 import {z} from 'zod';
 
+import {MAX_RECIPE_TIP_LENGTH, MAX_RECIPE_TIPS} from './recipeTips.js';
+
 export {validate, parseAiJson} from './validate.js';
 
 // ─── Ingredient / Instruction primitives ──────────────────────────────────────
 
 const IngredientInputSchema = z.object({
+  // Optional existing ID (#643): preserving it across a version rewrite
+  // keeps instruction ingredientReferences pointing at live rows.
+  id: z.string().min(1).optional(),
   sortOrder: z.number().int().nonnegative(),
   name: z.string().min(1),
   quantity: z.number().nullable(),
@@ -16,14 +21,19 @@ const IngredientInputSchema = z.object({
 const InstructionInputSchema = z.object({
   stepNumber: z.number().int().positive(),
   body: z.string().min(1),
+  // #643: IDs of this version's ingredients the step uses; validated
+  // against the version's ingredients again on write.
+  ingredientReferences: z.array(z.string().min(1)).optional(),
 });
 
-const RecipeStatusSchema = z.enum([
-  'idea',
-  'evolving',
-  'perfected',
-  'abandoned',
-]);
+/**
+ * Recipe version tips (#635): at most MAX_RECIPE_TIPS entries, each at
+ * most MAX_RECIPE_TIP_LENGTH chars. Empty/whitespace entries are dropped
+ * at save time (lib/recipeTips.ts), not rejected here.
+ */
+const RecipeTipsSchema = z
+  .array(z.string().max(MAX_RECIPE_TIP_LENGTH))
+  .max(MAX_RECIPE_TIPS);
 
 // ─── Recipe import (from URL or image) ────────────────────────────────────────
 
@@ -56,10 +66,10 @@ export const RecipeInputSchema = z.object({
   cookTimeMin: z.number().int().nonnegative().nullish(),
   imageUrl: z.url().nullish(),
   sourceUrl: z.url().nullish(),
+  tips: RecipeTipsSchema.optional(),
   ingredients: z.array(IngredientInputSchema),
   instructions: z.array(InstructionInputSchema),
   tagIds: z.array(z.uuid()),
-  status: RecipeStatusSchema.optional(),
 });
 
 export const RecipeMetadataInputSchema = z.object({
@@ -71,7 +81,6 @@ export const RecipeMetadataInputSchema = z.object({
   imageUrl: z.url().nullish(),
   sourceUrl: z.url().nullish(),
   tagIds: z.array(z.uuid()),
-  status: RecipeStatusSchema.optional(),
 });
 
 export const RecipeRatingInputSchema = z.object({stars: StarRating});
@@ -88,10 +97,10 @@ export const RecipeVersionInputSchema = z.object({
   cookTimeMin: z.number().int().nonnegative().nullish(),
   imageUrl: z.url().nullish(),
   sourceUrl: z.url().nullish(),
+  tips: RecipeTipsSchema.optional(),
   ingredients: z.array(IngredientInputSchema),
   instructions: z.array(InstructionInputSchema),
   tagIds: z.array(z.uuid()),
-  status: RecipeStatusSchema.optional(),
 });
 
 export const RecipeVersionEditInputSchema = RecipeVersionInputSchema.extend({
@@ -99,8 +108,6 @@ export const RecipeVersionEditInputSchema = RecipeVersionInputSchema.extend({
   changeSummary: z.string().trim().min(1).max(200).optional(),
   expectedContentRevision: z.number().int().nonnegative().optional(),
 });
-
-export const RecipeStatusPatchSchema = z.object({status: RecipeStatusSchema});
 
 export const RecipeSharingPatchSchema = z.object({
   visibility: z.enum(['private', 'unlisted', 'public']),
@@ -195,6 +202,7 @@ const RecipeExportRecordSchema = z.object({
   cookTimeMin: z.number().int().nonnegative().nullable(),
   starRating: StarRating.nullable(),
   sourceUrl: z.url().nullable(),
+  tips: RecipeTipsSchema.optional(),
   tags: z.array(RecipeExportTagSchema),
   ingredients: z.array(IngredientInputSchema),
   instructions: z.array(InstructionInputSchema),
@@ -252,6 +260,15 @@ const AiSubstitutionSchema = z.object({
 });
 
 export const AiSubstitutionsResponseSchema = z.array(AiSubstitutionSchema);
+
+export const AiIngredientLinksResponseSchema = z.object({
+  links: z.array(
+    z.object({
+      instructionId: z.string(),
+      ingredientIds: z.array(z.string()),
+    }),
+  ),
+});
 
 export const AiNutritionResponseSchema = z.object({
   calories: z.number().nonnegative(),

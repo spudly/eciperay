@@ -35,11 +35,26 @@ export {
   recipeVersionDetailToInput,
 } from './recipeDetailToInput.js';
 export {
+  applyIngredientLinkProposal,
+  formIngredientLinkId,
+  ingredientRowIdForKey,
+  orderedIngredientReferences,
+  toggleIngredientReference,
+  unreferencedFormIngredients,
+  withInstructionReferences,
+  withoutIngredientReference,
+  type IngredientLinkProposal,
+} from './ingredientLinking.js';
+export {
+  computeRecipeWarnings,
+  hasRecipeWarnings,
+  RECIPE_WARNING_INDICATOR,
+  type RecipeWarning,
+} from './recipeWarnings.js';
+export {
   activationCandidates,
-  canCreateDraftVersion,
   canEditActiveRecipeMetadata,
   canEditDraftVersion,
-  isRecipeStatusEditable,
 } from './recipeEditActions.js';
 export {
   buildRecipeCanonicalUrl,
@@ -63,6 +78,8 @@ export {
   buildRecipePageTitle,
   buildRecipeSocialMeta,
   formatSchemaDuration,
+  formatTotalTimeLabel,
+  recipeCategoryLabel,
   RECIPE_SEO_SITE_NAME,
   type RecipeCommunityRating,
   type RecipeSocialMeta,
@@ -117,13 +134,16 @@ export {
   resizedImageUrl,
   resizedRecipeImageUrl,
 } from './resizedImageUrl.js';
+export {
+  stripImageCacheKey,
+  withImageCacheKey,
+} from './recipeImageCacheKey.js';
 export {DEFAULT_LOADING_DELAY_MS, useDelayedTrue} from './useDelayedTrue.js';
 export type {
   BookLoadingSpinnerProps,
   InlineLoadingIndicatorProps,
   ScreenLoadingGateProps,
 } from './ui/loadingComponents.js';
-export type {LegalLinksProps} from './ui/legalLinks.js';
 export type {
   ForgotPasswordViewProps,
   ResetPasswordViewProps,
@@ -155,7 +175,6 @@ export type {
   CheckboxSelectListProps,
   TabBarProps,
   TabBarTab,
-  ThumbnailListCardProps,
   ToggleChipGroupProps,
   ToggleChipOption,
 } from './ui/selectionComponents.js';
@@ -170,8 +189,6 @@ export type {
   RadioOption,
   RadioOptionGroupProps,
   SectionCardProps,
-  SelectFieldOption,
-  SelectFieldProps,
   StarRatingInputProps,
   StatBadgeProps,
   StatBadgeRowProps,
@@ -194,12 +211,31 @@ export type {
   ProfileViewProps,
   RecipeListFilterControls,
   RecipesListViewProps,
-  RecipeStatusFilterValue,
   SharedWithMeViewProps,
   SubscriptionViewProps,
   TagsViewProps,
 } from './ui/viewComponents.js';
 export {useRecipeListFilters} from './useRecipeListFilters.js';
+export {useAccessTokensProps} from './useAccessTokensProps.js';
+export {
+  useRecipeSharingProps,
+  type RecipeSharingPlatform,
+} from './useRecipeSharingProps.js';
+export {
+  useRecipeCommentsProps,
+  type UseRecipeCommentsPropsOptions,
+} from './useRecipeCommentsProps.js';
+export {
+  useDeleteRecipe,
+  type UseDeleteRecipeOptions,
+} from './useDeleteRecipe.js';
+export type {
+  RecipeCommentsViewComment,
+  RecipeCommentsViewProps,
+  RecipeSharingConsentSpan,
+  RecipeSharingOption,
+  RecipeSharingViewProps,
+} from './ui/recipeDetailViewComponents.js';
 export {parseRecipeListFilterValues} from './useFilterFieldState.js';
 export type {RecipeListFilterValues} from './useFilterFieldState.js';
 export {demoRecipeListFilters} from './demoRecipeListFilters.js';
@@ -210,6 +246,16 @@ export {
   isAuthSessionRejectedError,
   useAuth,
 } from './AuthProvider.js';
+export {
+  createAuthSessionLifecycle,
+  createClearStoredSession,
+  supabaseAuthStorageKeys,
+  type AuthSessionLifecycle,
+  type AuthSessionLifecycleBindings,
+  type AuthSessionStorage,
+  type AuthSessionSupabase,
+  type ClearStoredSession,
+} from './authSessionLifecycle.js';
 export {AnalyticsErrorBoundaryProvider} from './AnalyticsErrorBoundary.js';
 export {AnalyticsProvider, useAnalytics} from './AnalyticsProvider.js';
 export {
@@ -221,6 +267,15 @@ export {
   type FeatureFlagValue,
   type LogLevel,
 } from './createAnalytics.js';
+export {
+  castPostHogProperties,
+  createPostHogAdapter,
+  createPosthogLog,
+  DEFAULT_POSTHOG_HOST,
+  type PostHogAdapterBindings,
+  type PostHogLogger,
+  type PostHogProperties,
+} from './posthogAdapter.js';
 export {
   useExperimentVariant,
   useFeatureFlag,
@@ -252,6 +307,7 @@ export {
   FEEDBACK_SHORTCUT_STORAGE_KEY,
   readFeedbackShortcutEnabled,
   writeFeedbackShortcutEnabled,
+  type FeedbackShortcutStorage,
 } from './feedbackPreference.js';
 export {
   readShoppingListCheckedKeys,
@@ -295,7 +351,11 @@ export {
 } from './recipeListDisplay.js';
 export {
   netCarbsG,
+  nutritionFacts,
   nutritionTabRows,
+  type NutritionFact,
+  type NutritionFactKind,
+  type NutritionFacts,
   type NutritionTabRow,
 } from './nutritionTabRows.js';
 export {
@@ -361,6 +421,15 @@ export {
   removeRecipeView,
   type RecipeViewHistoryStorage,
 } from './recipeViewHistory.js';
+export {
+  clampCropRect,
+  defaultCropRect,
+  MIN_CROP_SIZE,
+  moveCropRect,
+  RECIPE_CROP_ASPECT,
+  resizeCropRect,
+  type CropRect,
+} from './recipeImageCrop.js';
 export {invalidateRecipeQueries} from './invalidateRecipeQueries.js';
 export {createRecipesApi} from './recipesApi.js';
 export {
@@ -374,9 +443,14 @@ export {createAccountApi} from './accountApi.js';
 export {createMealsApi} from './mealsApi.js';
 export {createMealPlansApi} from './mealPlansApi.js';
 export {createTagsApi} from './tagsApi.js';
-export {createAiApi} from './aiApi.js';
+export {
+  createAiApi,
+  type LinkIngredientsInput,
+  type LinkIngredientsResult,
+} from './aiApi.js';
 export {createVersionsApi, type TweakWithAiResult} from './versionsApi.js';
 export {createCookLogsApi} from './cookLogsApi.js';
+export {createDiscoveryApi} from './discoveryApi.js';
 export {createTweakAiApi} from './tweakAiApi.js';
 export {createCreateAiApi} from './createAiApi.js';
 export {
@@ -395,8 +469,10 @@ export {
 } from './compareVersionToParent.js';
 export {
   parseProposedRecipe,
+  recipePreviewViewData,
   sortedPreviewIngredients,
   sortedPreviewInstructions,
+  type RecipePreviewViewData,
 } from './recipeInputPreview.js';
 export {truncateChangeSummary} from './truncateChangeSummary.js';
 export {
@@ -428,14 +504,6 @@ export {
   writeMobileAppInstallDismissal,
 } from './mobileWebInstall.js';
 export {
-  RECIPE_STATUS_FILTER_ALL,
-  RECIPE_STATUS_FILTER_LABEL,
-  RECIPE_STATUS_LABELS,
-  RECIPE_STATUS_OPTIONS,
-  normalizeRecipeStatus,
-  recipeStatusOptions,
-} from './recipeStatusCopy.js';
-export {
   DISCOVER_EMPTY_MESSAGE,
   DISCOVER_ERROR_MESSAGE,
   DISCOVER_NO_RATINGS_LABEL,
@@ -465,3 +533,9 @@ export {
   VERSION_ID,
 } from './dev/showcaseFixtures.js';
 export {type ShowcaseFrameProps} from './dev/showcaseComponent.js';
+export {SUPPORTED_LOCALES, DEFAULT_LOCALE, resolveLocale, type SupportedLocale} from './locale.js';
+export {eciperayVoice} from './voice.js';
+export {createI18n, recipeCountLabel, type I18nCatalogs} from './i18n.js';
+export {mergeVersionIntoRecipe} from './mergeVersionIntoRecipe.js';
+export {TAG_COLOR_OPTIONS, TAG_COLOR_NAME_OPTIONS} from './tagColors.js';
+export {eciperayTamaguiConfig} from './tamaguiConfig.js';

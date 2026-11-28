@@ -54,28 +54,6 @@ test.describe('live sharing', () => {
     );
     expect(slug).toBeTruthy();
 
-    // Discover excludes 'idea'-status recipes by design (the public list
-    // and sitemap filter `status <> 'idea'` — ideas are unfinished drafts),
-    // and a manual-entry recipe starts as an idea, so its public page
-    // renders signed-out but it is never listed. Promote it to 'perfected'
-    // via the lineage PATCH so the listing assertions below exercise
-    // visibility, not the idea exclusion.
-    const statusPatch = await page.evaluate(
-      async ({id, t}) => {
-        const res = await fetch(`/api/recipes/${id}`, {
-          method: 'PATCH',
-          headers: {
-            Authorization: `Bearer ${t}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({status: 'perfected'}),
-        });
-        return res.status;
-      },
-      {id: created.id, t: token},
-    );
-    expect(statusPatch).toBe(200);
-
     // A signed-out visitor context. browser.newContext() inherits the
     // live-auth project's storageState in Playwright, so the empty state
     // is passed explicitly — without it the "visitor" would silently be
@@ -86,13 +64,12 @@ test.describe('live sharing', () => {
     const anon = await context.newPage();
     try {
       // #609: a manually created recipe starts public, so signed-out the
-      // public page renders the recipe and (once perfected, above)
-      // Discover lists it.
+      // public page renders the recipe and Discover lists it.
       await anon.goto(`/recipe/${created.id}/${slug}`);
       await expect(
         anon.getByRole('heading', {name: created.title}),
       ).toBeVisible({timeout: 15_000});
-      await anon.goto('/discover');
+      await anon.goto('/recipes');
       await anon.getByPlaceholder('Search public recipes…').fill(created.title);
       await expect(anon.getByText(created.title).first()).toBeVisible({
         timeout: 15_000,
@@ -122,7 +99,7 @@ test.describe('live sharing', () => {
       // (unique) title finds nothing. The empty-search message is the
       // settle anchor — it proves the search actually ran before the
       // absence is asserted. The public page no longer renders it either.
-      await anon.goto('/discover');
+      await anon.goto('/recipes');
       await anon.getByPlaceholder('Search public recipes…').fill(created.title);
       await expect(
         anon.getByText(
@@ -159,7 +136,7 @@ test.describe('live sharing', () => {
         const res = await fetch(`/api/recipes/${id}/sharing`, {
           method: 'PATCH',
           headers: {
-            Authorization: `Bearer ${t}`,
+            'Authorization': `Bearer ${t}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({visibility: 'private'}),
@@ -222,10 +199,15 @@ test.describe('live sharing', () => {
       await expect(
         anon.getByRole('button', {name: 'Sign up free'}),
       ).toBeVisible({timeout: 15_000});
-      // Scoped to the banner: the shared footer also carries a Sign in
-      // link (#619), so an unscoped query is ambiguous.
+      // The header's Sign in link is the FIRST Sign in link on the
+      // page: the shared footer also carries one (#619), so an
+      // unscoped query is ambiguous. The old PublicHeader was a
+      // banner landmark the test scoped to; the DS AppShellPage
+      // top bar that replaced it (#620) renders no banner landmark
+      // (the same chrome the signed-in shell has always used), so
+      // document order is the header scope now.
       await expect(
-        anon.getByRole('banner').getByRole('link', {name: 'Sign in'}),
+        anon.getByRole('link', {name: 'Sign in'}).first(),
       ).toBeVisible();
     } finally {
       await context.close();

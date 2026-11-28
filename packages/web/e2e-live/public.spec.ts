@@ -22,11 +22,13 @@ test.describe('live, signed out', () => {
   test('an authenticated route redirects to sign-in, which renders', async ({
     page,
   }) => {
-    await page.goto('/recipes');
+    // /recipes is the public unified browse now (#622) — use a genuinely
+    // authenticated-only route for the redirect check.
+    await page.goto('/profile');
 
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByLabel('Email')).toBeVisible();
-    await expect(page.getByLabel('Password')).toBeVisible();
+    await expect(page.getByLabel('Password', {exact: true})).toBeVisible();
     await expect(page.getByRole('button', {name: 'Sign In'})).toBeVisible();
   });
 
@@ -35,7 +37,9 @@ test.describe('live, signed out', () => {
   }) => {
     await page.goto('/login');
     await page.getByLabel('Email').fill('ci-nonexistent@example.invalid');
-    await page.getByLabel('Password').fill('definitely-wrong-password');
+    await page
+      .getByLabel('Password', {exact: true})
+      .fill('definitely-wrong-password');
     await page.getByRole('button', {name: 'Sign In'}).click();
 
     // Supabase answers and the form surfaces the failure; we stay on /login.
@@ -51,7 +55,7 @@ test.describe('live, signed out', () => {
     const pageErrors: string[] = [];
     page.on('pageerror', error => pageErrors.push(String(error)));
 
-    await page.goto('/discover');
+    await page.goto('/recipes');
 
     // The QA dataset's public recipes are data, not fixtures: assert the
     // page itself renders (its title and search chrome are always

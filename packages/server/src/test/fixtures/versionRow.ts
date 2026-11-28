@@ -22,11 +22,9 @@ type VersionRowOverrides = Partial<RecipeVersionSummary> & {
   cook_time_min?: number | null;
   image_url?: string | null;
   source_url?: string | null;
+  tips?: string[];
   derived_from_version_id?: string | null;
   user_id?: string;
-  status?: RecipeVersionDetail['derivedRole'] extends never
-    ? never
-    : import('@eciperay/types').RecipeStatus;
   ingredients?: RecipeVersionDetail['ingredients'];
   instructions?: RecipeVersionDetail['instructions'];
   tags?: RecipeVersionDetail['tags'];
@@ -48,7 +46,6 @@ export const makeVersionSummaryRow = (overrides: VersionRowOverrides = {}) => ({
   cook_log_count: overrides.cookLogCount ?? overrides.cook_log_count ?? 0,
   child_version_count:
     overrides.childVersionCount ?? overrides.child_version_count ?? 0,
-  status: overrides.status ?? 'evolving',
 });
 
 export const makeVersionDetailRow = (overrides: VersionRowOverrides = {}) => {
@@ -64,13 +61,13 @@ export const makeVersionDetailRow = (overrides: VersionRowOverrides = {}) => {
     cook_time_min: overrides.cook_time_min ?? 30,
     image_url: overrides.image_url ?? null,
     source_url: overrides.source_url ?? null,
+    tips: overrides.tips ?? [],
     created_via: summary.created_via,
     change_summary: summary.change_summary,
     derived_from_version_id: overrides.derived_from_version_id ?? null,
     created_at: summary.created_at,
     updated_at: summary.updated_at,
     user_id: overrides.user_id ?? 'user-uuid-1',
-    status: overrides.status ?? summary.status,
     active_version_id: summary.active_version_id,
     active_version_number: summary.active_version_number,
     ingredients: overrides.ingredients ?? [makeIngredient()],

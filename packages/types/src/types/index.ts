@@ -11,6 +11,7 @@ export type {
   RecipeProvenanceSource,
   RecipeListSortDir,
   RecipeMetadataInput,
+  RecipeUpdatePatch,
   PublicRecipeDetail,
   PublicRecipeDiscoveryItem,
   PublicRecipeDiscoverySort,
@@ -23,7 +24,6 @@ export type {
 } from './recipe.js';
 export type {
   DerivedVersionRole,
-  RecipeStatus,
   RecipeVersionDetail,
   RecipeVersionInput,
   RecipeVersionSummary,
@@ -128,8 +128,10 @@ export type {
   RecipeDisinterest,
   RecipeInterestSignal,
   RecipeInterestSignalKind,
+  RecipeShowLess,
   RecordInterestSignalInput,
   SavedRecipe,
   SavedRecipeItem,
+  ShowLessItem,
   UserFollow,
 } from './discovery.js';

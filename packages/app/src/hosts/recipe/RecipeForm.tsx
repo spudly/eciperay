@@ -1,8 +1,14 @@
 /* eslint-disable max-lines -- shared recipe form host with dynamic ingredient/instruction lists */
 import {
+  applyIngredientLinkProposal,
   compareVersionToParent,
   ensureIngredientRowKeys,
   ensureInstructionRowKeys,
+  formIngredientLinkId,
+  toggleIngredientReference,
+  unreferencedFormIngredients,
+  withInstructionReferences,
+  withoutIngredientReference,
   parentListSummaryParts,
   formatParentScalarHint,
   formatParentTagNames,
@@ -10,8 +16,9 @@ import {
   parentInstructionsInput,
   parentTagIds,
   queryKeys,
-  recipeStatusOptions,
   revertVersionScalar,
+  stripImageCacheKey,
+  withImageCacheKey,
   toRecipeInputIngredients,
   toRecipeInputInstructions,
   uploadRecipeImageFromBase64,
@@ -24,7 +31,6 @@ import {
 import type {
   IngredientInput,
   RecipeInput,
-  RecipeStatus,
   RecipeVersionDetail,
 } from '@eciperay/types';
 import type {I18n} from '@lingui/core';
@@ -39,20 +45,18 @@ import {
   type Asset,
   type ImagePickerResponse,
 } from 'react-native-image-picker';
-import {Text, XStack, YStack} from 'tamagui';
+import {Input, Text, XStack, YStack} from 'tamagui';
 
 import {
   confirmPhotoLibraryAccess,
   ensureCameraPermission,
 } from '../../lib/androidPermissions';
-import {api} from '../../lib/api';
+import {eciperay} from '../../lib/api';
 import {
   deleteImagePreviewFile,
   isRecipeImageReadError,
   type PendingRecipeImage,
   recipeImageFromAsset,
-  stripImageCacheKey,
-  withImageCacheKey,
   writeBase64ImagePreview,
 } from '../../lib/recipeImageAsset';
 import {
@@ -65,14 +69,8 @@ import {
 import {supabase} from '../../lib/supabase';
 
 import {recipeImagePreviewStyles} from '../../components/recipe/recipeImagePreviewStyles';
-import {
-  createEmptyIngredientRow,
-  SortableIngredientList,
-} from '../../components/recipe/SortableIngredientList';
-import {
-  createEmptyInstructionRow,
-  SortableInstructionList,
-} from '../../components/recipe/SortableInstructionList';
+import {createEmptyIngredientRow} from '../../components/recipe/SortableIngredientList';
+import {createEmptyInstructionRow} from '../../components/recipe/SortableInstructionList';
 
 type Props = {
   initial: RecipeFormInitial;
@@ -160,19 +158,18 @@ const toQuantity = (value: number | string | null): number | null => {
  * component owns everything the B2 audit leaves in the app — the form state,
  * the tags query, image processing and upload, the AI description/image calls,
  * parent-version diffing, and building the RecipeInput — and renders the DS
- * page with the `image` data prop (B7 T3, eciperay#554: the DS
- * RecipeImageView renders the preview and action row from data; the picker
- * invocation and the pending-selection crop flow stay app-side in this host,
- * per the #124 contract) and the sortable lists in its render slots (the drag
- * lists stay app-side). The screens wrap this host in the DS shell pages
- * (EditRecipePage / EditVersionPage / ManualEntryPage).
+ * page with the `image` data prop (B7 T3, eciperay#554: the DS RecipeImageView
+ * renders the preview and action row from data; the picker invocation and the
+ * pending-selection crop flow stay app-side in this host, per the #124
+ * contract) and the sortable lists in its render slots (the drag lists stay
+ * app-side). The screens wrap this host in the DS shell pages (EditRecipePage /
+ * EditVersionPage / ManualEntryPage).
  */
 /**
- * The parent-version list summary, composed from the catalog (#465): the
- * client helper supplies the structured counts/preview, and the prose —
- * empty state, count sentence, and overflow suffix — resolves through
- * Lingui here, so only the parent's own ingredient names / step text
- * stay as entered.
+ * The parent-version list summary, composed from the catalog (#465): the client
+ * helper supplies the structured counts/preview, and the prose — empty state,
+ * count sentence, and overflow suffix — resolves through Lingui here, so only
+ * the parent's own ingredient names / step text stay as entered.
  */
 const parentListSummary = (
   i18n: I18n,
@@ -256,7 +253,11 @@ export const RecipeForm = ({
     return [createEmptyInstructionRow(1)];
   });
   const [tagIds, setTagIds] = useState<string[]>(initial.tagIds);
-  const [status, setStatus] = useState<RecipeStatus>(initial.status ?? 'idea');
+  // Tips (#635 tranche 2): the DS form page has no tips slot, so —
+  // like the ingredient-links section below — the repeatable tips
+  // editor is host-rendered and the list rides buildInput's normal
+  // save path. Array order is display order.
+  const [tips, setTips] = useState<string[]>(initial.tips ?? []);
   const [pendingImage, setPendingImage] = useState<PendingRecipeImage | null>(
     null,
   );
@@ -302,27 +303,26 @@ export const RecipeForm = ({
   const [imageCacheKey, setImageCacheKey] = useState(0);
   const [descriptionGenerating, setDescriptionGenerating] = useState(false);
   const [descriptionError, setDescriptionError] = useState<string | null>(null);
+  // Ingredient linking (#643 tranche 2c): the walk-through modal's
+  // current step (null = closed) and the AI proposal call's state.
+  // Links live on the instruction rows (ingredientReferences), so
+  // they persist through buildInput's normal save path.
+  const [linkingStepIndex, setLinkingStepIndex] = useState<number | null>(
+    null,
+  );
+  const [aiLinking, setAiLinking] = useState(false);
+  const [aiLinkError, setAiLinkError] = useState<string | null>(null);
 
   // The tags query lived in the TagPicker container before the
   // split; the DS page takes the options as view-models, so the
   // query moves here with the rest of the form's data.
   const {data: tags = [], isLoading: isLoadingTags} = useQuery({
     queryKey: queryKeys.tags(),
-    queryFn: () => api.tags.list(),
+    queryFn: () => eciperay.tags.list(),
   });
   const tagOptions = useMemo(
     () => tags.map(tag => ({value: tag.id, label: tag.name})),
     [tags],
-  );
-  const statusOptions = useMemo(
-    () =>
-      recipeStatusOptions({
-        idea: i18n._({id: 'recipeStatus.idea', message: 'Idea'}),
-        evolving: i18n._({id: 'recipeStatus.evolving', message: 'Evolving'}),
-        perfected: i18n._({id: 'recipeStatus.perfected', message: 'Perfected'}),
-        abandoned: i18n._({id: 'recipeStatus.abandoned', message: 'Abandoned'}),
-      }),
-    [i18n],
   );
 
   const clearPendingImage = () => {
@@ -340,10 +340,16 @@ export const RecipeForm = ({
       // The known missing-data failure resolves through the catalog
       // instead of its English message; unrelated errors keep theirs.
       isRecipeImageReadError(error_)
-        ? i18n._({id: 'recipeForm.readImageError', message: 'Failed to read image'})
+        ? i18n._({
+            id: 'recipeForm.readImageError',
+            message: 'Failed to read image',
+          })
         : error_ instanceof Error
           ? error_.message
-          : i18n._({id: 'recipeForm.readImageError', message: 'Failed to read image'}),
+          : i18n._({
+              id: 'recipeForm.readImageError',
+              message: 'Failed to read image',
+            }),
     );
   };
 
@@ -606,7 +612,10 @@ export const RecipeForm = ({
     const userId = session?.user.id;
     if (!userId) {
       setImageError(
-        i18n._({id: 'recipeForm.signInToUpload', message: 'Sign in to upload images'}),
+        i18n._({
+          id: 'recipeForm.signInToUpload',
+          message: 'Sign in to upload images',
+        }),
       );
       return;
     }
@@ -681,7 +690,7 @@ export const RecipeForm = ({
         .map(instruction => instruction.body.trim())
         .filter(Boolean);
       const {description: generatedDescription} =
-        await api.ai.generateDescription({
+        await eciperay.ai.generateDescription({
           title: trimmedTitle,
           ingredients: ingredientNames,
           instructions: instructionBodies,
@@ -737,7 +746,7 @@ export const RecipeForm = ({
       const instructionBodies = instructions
         .map(instruction => instruction.body.trim())
         .filter(Boolean);
-      const {imageBase64, contentType} = await api.ai.generateImage({
+      const {imageBase64, contentType} = await eciperay.ai.generateImage({
         title: trimmedTitle,
         description: description || null,
         ingredients: imageIngredients,
@@ -776,6 +785,98 @@ export const RecipeForm = ({
     );
   };
 
+  const updateTip = (index: number, value: string) => {
+    setTips(prev => prev.map((tip, i) => (i === index ? value : tip)));
+  };
+
+  const moveTip = (index: number, direction: -1 | 1) => {
+    setTips(prev => {
+      const target = index + direction;
+      if (target < 0 || target >= prev.length) {
+        return prev;
+      }
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.splice(target, 0, moved as string);
+      return next;
+    });
+  };
+
+  const toggleInstructionIngredient = (
+    instructionKey: string,
+    ingredientId: string,
+  ) => {
+    const instruction = instructions.find(row => row.key === instructionKey);
+    if (!instruction) {
+      return;
+    }
+    setInstructions(
+      withInstructionReferences(
+        instructions,
+        instructionKey,
+        toggleIngredientReference(
+          ingredients,
+          instruction.ingredientReferences,
+          ingredientId,
+        ),
+      ),
+    );
+  };
+
+  const handleAiLinkIngredients = async () => {
+    if (!recipeId) {
+      return;
+    }
+    const linkableIngredients = ingredients.filter(
+      ingredient => ingredient.name.trim().length > 0,
+    );
+    const linkableInstructions = instructions.filter(
+      instruction => instruction.body.trim().length > 0,
+    );
+    if (linkableIngredients.length === 0 || linkableInstructions.length === 0) {
+      setAiLinkError(
+        i18n._({
+          id: 'recipeForm.linkIngredientsNeedsContent',
+          message:
+            'Add ingredient names and step text before suggesting links.',
+        }),
+      );
+      return;
+    }
+    setAiLinkError(null);
+    setAiLinking(true);
+    try {
+      // The proposal is keyed by the IDs sent: instruction row keys
+      // and ingredient link IDs, which applyIngredientLinkProposal
+      // maps back onto the rows. Nothing is stored server-side — the
+      // proposal lands in form state and persists on save.
+      const proposal = await eciperay.ai.linkIngredients(recipeId, {
+        ingredients: linkableIngredients.map(ingredient => ({
+          id: formIngredientLinkId(ingredient),
+          name: ingredient.name.trim(),
+        })),
+        instructions: linkableInstructions.map(instruction => ({
+          id: instruction.key,
+          body: instruction.body.trim(),
+        })),
+      });
+      setInstructions(
+        applyIngredientLinkProposal(ingredients, instructions, proposal),
+      );
+    } catch (error_) {
+      setAiLinkError(
+        error_ instanceof Error
+          ? error_.message
+          : i18n._({
+              id: 'recipeForm.linkIngredientsError',
+              message: 'Failed to suggest ingredient links',
+            }),
+      );
+    } finally {
+      setAiLinking(false);
+    }
+  };
+
   const buildInput = (): RecipeInput => ({
     title,
     description: description || null,
@@ -784,6 +885,11 @@ export const RecipeForm = ({
     cookTimeMin: cookTimeMin === '' ? null : Number(cookTimeMin),
     imageUrl: pendingImage ? null : stripImageCacheKey(imageUrl) || null,
     sourceUrl: sourceUrl || null,
+    // Blank rows are editing scaffolding, never content: the server
+    // normalizes the same way (trim + drop blanks) on every save path.
+    tips: contentLocked
+      ? (initial.tips ?? [])
+      : tips.map(tip => tip.trim()).filter(tip => tip.length > 0),
     ingredients: contentLocked
       ? initial.ingredients
       : toRecipeInputIngredients(
@@ -796,7 +902,6 @@ export const RecipeForm = ({
       ? initial.instructions
       : toRecipeInputInstructions(instructions),
     tagIds,
-    status,
   });
 
   const versionDiff = useMemo(() => {
@@ -815,11 +920,11 @@ export const RecipeForm = ({
     cookTimeMin,
     imageUrl,
     sourceUrl,
+    tips,
     ingredients,
     instructions,
     tagIds,
     pendingImage,
-    status,
   ]);
 
   // The diff crosses to the DS page as presentation data: which
@@ -916,435 +1021,918 @@ export const RecipeForm = ({
       ? withImageCacheKey(imageUrl, imageCacheKey)
       : imageUrl);
 
+  // Ingredient linking (#643 tranche 2c): the DS form page has no
+  // slot for per-step linking, so — like the pending-image flow —
+  // the linking section and its walk-through modal are host-rendered.
+  // Hidden while content is locked (the form submits the initial
+  // instructions untouched in that mode).
+  const namedIngredients = ingredients.filter(
+    ingredient => ingredient.name.trim().length > 0,
+  );
+  const unreferencedIngredients = contentLocked
+    ? []
+    : unreferencedFormIngredients(ingredients, instructions);
+  const linkingInstruction =
+    linkingStepIndex === null
+      ? null
+      : (instructions[linkingStepIndex] ?? null);
+  const linkedIngredientNames = (instruction: FormInstructionRow): string[] =>
+    (instruction.ingredientReferences ?? [])
+      .map(
+        id =>
+          ingredients.find(
+            ingredient => formIngredientLinkId(ingredient) === id,
+          )?.name,
+      )
+      .filter((name): name is string => Boolean(name?.trim()));
+
   return (
     <>
-    <RecipeFormPage
-      title={title}
-      onTitleChange={setTitle}
-      description={description}
-      onDescriptionChange={setDescription}
-      servings={servings}
-      onServingsChange={setServings}
-      prepTimeMin={prepTimeMin}
-      onPrepTimeMinChange={setPrepTimeMin}
-      cookTimeMin={cookTimeMin}
-      onCookTimeMinChange={setCookTimeMin}
-      sourceUrl={sourceUrl}
-      onSourceUrlChange={setSourceUrl}
-      statusOptions={statusOptions}
-      status={status}
-      onStatusChange={value => {
-        setStatus(value as RecipeStatus);
-      }}
-      tagOptions={tagOptions}
-      tagIds={tagIds}
-      onTagIdsChange={setTagIds}
-      loadingTags={isLoadingTags}
-      changedFields={changedFields}
-      revertLabels={revertLabels}
-      onRevertField={handleRevertField}
-      {...(parentVersion && versionDiff?.tagsChanged
-        ? {
-            tagsRevertLabel: formatParentTagNames(parentVersion),
-            onRevertTags: () => {
-              setTagIds(parentTagIds(parentVersion));
-            },
-          }
-        : {})}
-      {...(parentVersion && versionDiff?.ingredientsChanged
-        ? {
-            ingredientsChangedLabel: i18n._({
-              id: 'recipeForm.ingredientsChanged',
-              message: 'Ingredients changed from parent version ({summary})',
-              values: {
-                summary: parentListSummary(
-                  i18n,
-                  parentVersion,
-                  'ingredients',
-                ),
-              },
-            }),
-            onRevertIngredients: () => {
-              setIngredients(
-                ensureIngredientRowKeys(parentIngredientsInput(parentVersion)),
-              );
-            },
-          }
-        : {})}
-      {...(parentVersion && versionDiff?.instructionsChanged
-        ? {
-            instructionsChangedLabel: i18n._({
-              id: 'recipeForm.instructionsChanged',
+      {contentLocked ? null : (
+        <YStack
+          padding="$4"
+          gap="$2"
+          backgroundColor="$surface"
+        >
+          <Text
+            fontSize={tokens.typography.fontSize.md}
+            fontWeight={tokens.typography.fontWeight.semibold}
+            color={tokens.colors.gray.gray10}
+          >
+            {i18n._({
+              id: 'recipeForm.ingredientLinksHeading',
+              message: 'Ingredient links',
+            })}
+          </Text>
+          <Text
+            fontSize={tokens.typography.fontSize.sm}
+            color={tokens.colors.gray.gray8}
+          >
+            {i18n._({
+              id: 'recipeForm.ingredientLinksIntro',
               message:
-                'Instructions changed from parent version ({summary})',
-              values: {
-                summary: parentListSummary(
-                  i18n,
-                  parentVersion,
-                  'instructions',
-                ),
+                'Link each step to the ingredients it uses so cook mode can show only what a step needs.',
+            })}
+          </Text>
+          {instructions.map((instruction, index) => {
+            const names = linkedIngredientNames(instruction);
+            return (
+              <Text
+                key={instruction.key}
+                fontSize={tokens.typography.fontSize.sm}
+                color={tokens.colors.gray.gray8}
+              >
+                {i18n._({
+                  id: 'recipeForm.stepLinkSummary',
+                  message: 'Step {step}: {names}',
+                  values: {
+                    step: index + 1,
+                    names:
+                      names.length > 0
+                        ? names.join(', ')
+                        : i18n._({
+                            id: 'recipeForm.stepLinkNone',
+                            message: 'no ingredients linked',
+                          }),
+                  },
+                })}
+              </Text>
+            );
+          })}
+          {unreferencedIngredients.length > 0 ? (
+            <Text
+              fontSize={tokens.typography.fontSize.sm}
+              color="$errorText"
+            >
+              {i18n._({
+                id: 'recipeForm.unreferencedIngredientsWarning',
+                message:
+                  'Not linked to any step: {names}. Link them so cook mode does not miss them.',
+                values: {
+                  names: unreferencedIngredients
+                    .map(ingredient => ingredient.name.trim())
+                    .join(', '),
+                },
+              })}
+            </Text>
+          ) : null}
+          {aiLinkError ? (
+            <Text
+              fontSize={tokens.typography.fontSize.sm}
+              color="$errorText"
+            >
+              {aiLinkError}
+            </Text>
+          ) : null}
+          <XStack
+            flexWrap="wrap"
+            gap="$3"
+          >
+            <FieldButton
+              label={i18n._({
+                id: 'recipeForm.linkIngredients',
+                message: 'Link ingredients',
+              })}
+              accessibilityLabel={i18n._({
+                id: 'recipeForm.linkIngredients',
+                message: 'Link ingredients',
+              })}
+              variant="primary"
+              disabled={
+                namedIngredients.length === 0 || instructions.length === 0
+              }
+              onPress={() => {
+                setLinkingStepIndex(0);
+              }}
+            />
+            {recipeId ? (
+              <FieldButton
+                label={
+                  aiLinking
+                    ? i18n._({
+                        id: 'recipeForm.suggestingLinks',
+                        message: 'Suggesting links…',
+                      })
+                    : i18n._({
+                        id: 'recipeForm.suggestLinksWithAi',
+                        message: 'Suggest links with AI',
+                      })
+                }
+                accessibilityLabel={i18n._({
+                  id: 'recipeForm.suggestLinksWithAi',
+                  message: 'Suggest links with AI',
+                })}
+                variant="secondary"
+                disabled={aiLinking}
+                onPress={() => {
+                  void handleAiLinkIngredients();
+                }}
+              />
+            ) : null}
+          </XStack>
+        </YStack>
+      )}
+      {contentLocked ? null : (
+        <YStack
+          padding="$4"
+          gap="$2"
+          backgroundColor="$surface"
+        >
+          <Text
+            fontSize={tokens.typography.fontSize.md}
+            fontWeight={tokens.typography.fontWeight.semibold}
+            color={tokens.colors.gray.gray10}
+          >
+            {i18n._({
+              id: 'recipeForm.tipsHeading',
+              message: 'Tips',
+            })}
+          </Text>
+          <Text
+            fontSize={tokens.typography.fontSize.sm}
+            color={tokens.colors.gray.gray8}
+          >
+            {i18n._({
+              id: 'recipeForm.tipsIntro',
+              message:
+                'Short tips shown at the bottom of the recipe, in the order listed. Up to 10 tips, 280 characters each.',
+            })}
+          </Text>
+          {tips.length === 0 ? (
+            <Text
+              fontSize={tokens.typography.fontSize.sm}
+              color={tokens.colors.gray.gray8}
+            >
+              {i18n._({
+                id: 'recipeForm.tipsEmpty',
+                message: 'No tips yet.',
+              })}
+            </Text>
+          ) : (
+            tips.map((tip, index) => (
+              <YStack
+                key={index}
+                gap="$2"
+              >
+                <Input
+                  aria-label={i18n._({
+                    id: 'recipeForm.tipFieldLabel',
+                    message: 'Tip {position}',
+                    values: {position: index + 1},
+                  })}
+                  value={tip}
+                  maxLength={280}
+                  onChangeText={value => {
+                    updateTip(index, value);
+                  }}
+                  backgroundColor="$surface"
+                  borderWidth={1}
+                  borderColor="$textMuted"
+                  borderRadius={tokens.radii.md}
+                  paddingHorizontal={tokens.spacing[3]}
+                  minHeight={44}
+                  fontSize={tokens.typography.fontSize.md}
+                  color="$color"
+                />
+                <XStack
+                  flexWrap="wrap"
+                  gap="$3"
+                >
+                  <FieldButton
+                    label={i18n._({
+                      id: 'recipeForm.moveTipUpLabel',
+                      message: 'Move up',
+                    })}
+                    accessibilityLabel={i18n._({
+                      id: 'recipeForm.moveTipUp',
+                      message: 'Move tip {position} up',
+                      values: {position: index + 1},
+                    })}
+                    variant="secondary"
+                    disabled={index === 0}
+                    onPress={() => {
+                      moveTip(index, -1);
+                    }}
+                  />
+                  <FieldButton
+                    label={i18n._({
+                      id: 'recipeForm.moveTipDownLabel',
+                      message: 'Move down',
+                    })}
+                    accessibilityLabel={i18n._({
+                      id: 'recipeForm.moveTipDown',
+                      message: 'Move tip {position} down',
+                      values: {position: index + 1},
+                    })}
+                    variant="secondary"
+                    disabled={index === tips.length - 1}
+                    onPress={() => {
+                      moveTip(index, 1);
+                    }}
+                  />
+                  <FieldButton
+                    label={i18n._({
+                      id: 'recipeForm.removeTipLabel',
+                      message: 'Remove',
+                    })}
+                    accessibilityLabel={i18n._({
+                      id: 'recipeForm.removeTip',
+                      message: 'Remove tip {position}',
+                      values: {position: index + 1},
+                    })}
+                    variant="secondary"
+                    onPress={() => {
+                      setTips(prev => prev.filter((_, i) => i !== index));
+                    }}
+                  />
+                </XStack>
+              </YStack>
+            ))
+          )}
+          <XStack
+            flexWrap="wrap"
+            gap="$3"
+          >
+            <FieldButton
+              label={i18n._({
+                id: 'recipeForm.addTip',
+                message: 'Add tip',
+              })}
+              accessibilityLabel={i18n._({
+                id: 'recipeForm.addTip',
+                message: 'Add tip',
+              })}
+              variant="primary"
+              disabled={tips.length >= 10}
+              onPress={() => {
+                setTips(prev => [...prev, '']);
+              }}
+            />
+          </XStack>
+        </YStack>
+      )}
+      <RecipeFormPage
+        title={title}
+        onTitleChange={setTitle}
+        description={description}
+        onDescriptionChange={setDescription}
+        servings={servings}
+        onServingsChange={setServings}
+        prepTimeMin={prepTimeMin}
+        onPrepTimeMinChange={setPrepTimeMin}
+        cookTimeMin={cookTimeMin}
+        onCookTimeMinChange={setCookTimeMin}
+        sourceUrl={sourceUrl}
+        onSourceUrlChange={setSourceUrl}
+        tagOptions={tagOptions}
+        tagIds={tagIds}
+        onTagIdsChange={setTagIds}
+        loadingTags={isLoadingTags}
+        changedFields={changedFields}
+        revertLabels={revertLabels}
+        onRevertField={handleRevertField}
+        {...(parentVersion && versionDiff?.tagsChanged
+          ? {
+              tagsRevertLabel: formatParentTagNames(parentVersion),
+              onRevertTags: () => {
+                setTagIds(parentTagIds(parentVersion));
               },
-            }),
-            onRevertInstructions: () => {
-              setInstructions(
-                ensureInstructionRowKeys(
-                  parentInstructionsInput(parentVersion),
-                ),
+            }
+          : {})}
+        {...(parentVersion && versionDiff?.ingredientsChanged
+          ? {
+              ingredientsChangedLabel: i18n._({
+                id: 'recipeForm.ingredientsChanged',
+                message: 'Ingredients changed from parent version ({summary})',
+                values: {
+                  summary: parentListSummary(
+                    i18n,
+                    parentVersion,
+                    'ingredients',
+                  ),
+                },
+              }),
+              onRevertIngredients: () => {
+                setIngredients(
+                  ensureIngredientRowKeys(
+                    parentIngredientsInput(parentVersion),
+                  ),
+                );
+              },
+            }
+          : {})}
+        {...(parentVersion && versionDiff?.instructionsChanged
+          ? {
+              instructionsChangedLabel: i18n._({
+                id: 'recipeForm.instructionsChanged',
+                message: 'Instructions changed from parent version ({summary})',
+                values: {
+                  summary: parentListSummary(
+                    i18n,
+                    parentVersion,
+                    'instructions',
+                  ),
+                },
+              }),
+              onRevertInstructions: () => {
+                setInstructions(
+                  ensureInstructionRowKeys(
+                    parentInstructionsInput(parentVersion),
+                  ),
+                );
+              },
+            }
+          : {})}
+        onGenerateDescription={() => {
+          void handleGenerateDescription();
+        }}
+        isGeneratingDescription={descriptionGenerating}
+        descriptionError={descriptionError}
+        contentLocked={contentLocked}
+        image={{
+          imagePreviewUri: imagePreview || null,
+          isUploading: imageUploading,
+          isGenerating: imageGenerating,
+          error: imageError,
+          canGenerateImage: title.trim().length > 0,
+          onPickImageRequest: () => {
+            void handlePick();
+          },
+          onTakePhotoRequest: () => {
+            void handleTakePhoto();
+          },
+          onGenerateImageRequest: () => {
+            void handleGenerateImage();
+          },
+          onRemoveImage: () => {
+            clearPendingImage();
+            setImageUrl('');
+            setImageCacheKey(0);
+            setImageError(null);
+          },
+        }}
+        ingredients={{
+          rows: ingredients.map(ingredient => ({
+            key: ingredient.key,
+            quantity:
+              ingredient.quantity === null ? '' : String(ingredient.quantity),
+            unit: ingredient.unit ?? '',
+            name: ingredient.name,
+          })),
+          onFieldChange: (rowKey, field, value) => {
+            const index = ingredients.findIndex(row => row.key === rowKey);
+            if (index === -1) {
+              return;
+            }
+            // Preserve the retired host row's fold: an emptied quantity
+            // or unit crosses to the form state as null, never "".
+            updateIngredient(
+              index,
+              field,
+              value === '' && field !== 'name' ? null : value,
+            );
+          },
+          onRemove: rowKey => {
+            const removed = ingredients.find(row => row.key === rowKey);
+            setIngredients(prev => prev.filter(row => row.key !== rowKey));
+            if (removed) {
+              // A removed ingredient's links go with it — a reference
+              // to a row that no longer exists would dangle (#643).
+              setInstructions(prev =>
+                withoutIngredientReference(prev, formIngredientLinkId(removed)),
               );
-            },
-          }
-        : {})}
-      onGenerateDescription={() => {
-        void handleGenerateDescription();
-      }}
-      isGeneratingDescription={descriptionGenerating}
-      descriptionError={descriptionError}
-      contentLocked={contentLocked}
-      image={{
-        imagePreviewUri: imagePreview || null,
-        isUploading: imageUploading,
-        isGenerating: imageGenerating,
-        error: imageError,
-        canGenerateImage: title.trim().length > 0,
-        onPickImageRequest: () => {
-          void handlePick();
-        },
-        onTakePhotoRequest: () => {
-          void handleTakePhoto();
-        },
-        onGenerateImageRequest: () => {
-          void handleGenerateImage();
-        },
-        onRemoveImage: () => {
-          clearPendingImage();
-          setImageUrl('');
-          setImageCacheKey(0);
-          setImageError(null);
-        },
-      }}
-      renderIngredientsSection={() => (
-        <SortableIngredientList
-          ingredients={ingredients}
-          onChange={setIngredients}
-          onUpdate={updateIngredient}
-          onAdd={() => {
+            }
+          },
+          onAdd: () => {
             setIngredients(prev => [
               ...prev,
               createEmptyIngredientRow(prev.length),
             ]);
-          }}
-        />
-      )}
-      renderInstructionsSection={() => (
-        <SortableInstructionList
-          instructions={instructions}
-          onChange={setInstructions}
-          onUpdate={updateInstruction}
-          onAdd={() => {
+          },
+          // DS 14 renders the list itself from this data prop (#683);
+          // the host drag handle has no DraggableFlatList container to
+          // bind to in this contract (the web host binds dnd-kit the
+          // same way), so no renderDragHandle is passed on native —
+          // drag reorder in the form is a DS follow-up.
+        }}
+        instructions={{
+          rows: instructions.map(instruction => ({
+            key: instruction.key,
+            body: instruction.body,
+          })),
+          onBodyChange: (rowKey, value) => {
+            const index = instructions.findIndex(row => row.key === rowKey);
+            if (index !== -1) {
+              updateInstruction(index, value);
+            }
+          },
+          onRemove: rowKey => {
+            setInstructions(prev => prev.filter(row => row.key !== rowKey));
+          },
+          onAdd: () => {
             setInstructions(prev => [
               ...prev,
               createEmptyInstructionRow(prev.length + 1),
             ]);
-          }}
-        />
-      )}
-      submitLabel={submitLabel}
-      isSubmitting={loading}
-      submitError={error}
-      onSubmit={() => {
-        void handleSubmit();
-      }}
-    />
-    {/* The pending-selection flow (#406): a picked asset waits here
+          },
+        }}
+        submitLabel={submitLabel}
+        isSubmitting={loading}
+        submitError={error}
+        onSubmit={() => {
+          void handleSubmit();
+        }}
+      />
+      {/* The pending-selection flow (#406): a picked asset waits here
         for its use / crop / discard decision before it uploads. The
         DS image view never sees a pending selection. */}
-    <Modal
-      visible={pendingAsset !== null && !cropOpen}
-      animationType="slide"
-      onRequestClose={clearPendingSelection}
-    >
-      <YStack
-        flex={1}
-        padding="$4"
-        gap="$3"
-        backgroundColor="$surface"
+      <Modal
+        visible={pendingAsset !== null && !cropOpen}
+        animationType="slide"
+        onRequestClose={clearPendingSelection}
       >
-        <Text
-          fontSize={tokens.typography.fontSize.sm}
-          fontWeight={tokens.typography.fontWeight.medium}
-          color={tokens.colors.gray.gray8}
-        >
-          {i18n._({id: 'recipeForm.recipeImageTitle', message: 'Recipe image'})}
-        </Text>
-        {pendingAsset?.uri ? (
-          <View style={recipeImagePreviewStyles.frame}>
-            <Image
-              accessibilityLabel={i18n._({
-                id: 'recipeForm.recipePreviewAlt',
-                message: 'Recipe preview',
-              })}
-              source={{uri: pendingAsset.uri}}
-              resizeMode="contain"
-              style={recipeImagePreviewStyles.image}
-            />
-          </View>
-        ) : null}
-        <XStack
-          flexWrap="wrap"
+        <YStack
+          flex={1}
+          padding="$4"
           gap="$3"
+          backgroundColor="$surface"
         >
-          <FieldButton
-            label={i18n._({id: 'recipeForm.useImage', message: 'Use image'})}
-            accessibilityLabel={i18n._({
-              id: 'recipeForm.useImage',
-              message: 'Use image',
+          <Text
+            fontSize={tokens.typography.fontSize.sm}
+            fontWeight={tokens.typography.fontWeight.medium}
+            color={tokens.colors.gray.gray8}
+          >
+            {i18n._({
+              id: 'recipeForm.recipeImageTitle',
+              message: 'Recipe image',
             })}
-            variant="primary"
-            onPress={acceptPendingImage}
-          />
-          {/* The app only offers crop once the picker asset's
+          </Text>
+          {pendingAsset?.uri ? (
+            <View style={recipeImagePreviewStyles.frame}>
+              <Image
+                accessibilityLabel={i18n._({
+                  id: 'recipeForm.recipePreviewAlt',
+                  message: 'Recipe preview',
+                })}
+                source={{uri: pendingAsset.uri}}
+                resizeMode="contain"
+                style={recipeImagePreviewStyles.image}
+              />
+            </View>
+          ) : null}
+          <XStack
+            flexWrap="wrap"
+            gap="$3"
+          >
+            <FieldButton
+              label={i18n._({id: 'recipeForm.useImage', message: 'Use image'})}
+              accessibilityLabel={i18n._({
+                id: 'recipeForm.useImage',
+                message: 'Use image',
+              })}
+              variant="primary"
+              onPress={acceptPendingImage}
+            />
+            {/* The app only offers crop once the picker asset's
               dimensions are known (canCrop), so crop rectangles are
               always in real pixels. */}
-          {canCrop ? (
+            {canCrop ? (
+              <FieldButton
+                label={i18n._({
+                  id: 'recipeForm.cropImage',
+                  message: 'Crop image',
+                })}
+                accessibilityLabel={i18n._({
+                  id: 'recipeForm.cropImage',
+                  message: 'Crop image',
+                })}
+                variant="secondary"
+                onPress={openCrop}
+              />
+            ) : null}
             <FieldButton
-              label={i18n._({id: 'recipeForm.cropImage', message: 'Crop image'})}
+              label={i18n._({id: 'recipeForm.discard', message: 'Discard'})}
               accessibilityLabel={i18n._({
-                id: 'recipeForm.cropImage',
-                message: 'Crop image',
+                id: 'recipeForm.discardSelectedImage',
+                message: 'Discard selected image',
               })}
               variant="secondary"
-              onPress={openCrop}
+              onPress={clearPendingSelection}
             />
-          ) : null}
-          <FieldButton
-            label={i18n._({id: 'recipeForm.discard', message: 'Discard'})}
-            accessibilityLabel={i18n._({
-              id: 'recipeForm.discardSelectedImage',
-              message: 'Discard selected image',
-            })}
-            variant="secondary"
-            onPress={clearPendingSelection}
-          />
-        </XStack>
-      </YStack>
-    </Modal>
-    <Modal
-      visible={cropOpen && pendingAsset !== null}
-      animationType="slide"
-      onRequestClose={() => {
-        // Guarded like the Cancel button: a back press mid-crop must
-        // not deliver the original while applyCrop is still in flight,
-        // or the picked image would be delivered twice.
-        if (!cropBusy) {
-          cancelCrop();
-        }
-      }}
-    >
-      <YStack
-        flex={1}
-        padding="$4"
-        gap="$3"
-        backgroundColor="$surface"
+          </XStack>
+        </YStack>
+      </Modal>
+      <Modal
+        visible={cropOpen && pendingAsset !== null}
+        animationType="slide"
+        onRequestClose={() => {
+          // Guarded like the Cancel button: a back press mid-crop must
+          // not deliver the original while applyCrop is still in flight,
+          // or the picked image would be delivered twice.
+          if (!cropBusy) {
+            cancelCrop();
+          }
+        }}
       >
-        <Text
-          fontSize={tokens.typography.fontSize.sm}
-          fontWeight={tokens.typography.fontWeight.medium}
-          color={tokens.colors.gray.gray8}
+        <YStack
+          flex={1}
+          padding="$4"
+          gap="$3"
+          backgroundColor="$surface"
         >
-          {i18n._({
-            id: 'recipeForm.cropInstructionsNative',
-            message:
-              'Crop image — drag the box to move it, drag its corner to resize, or use the move and resize buttons.',
-          })}
-        </Text>
-        {pendingAsset?.uri && effectiveCropRect ? (
-          <View
-            onLayout={e => {
-              cropFrameSizeRef.current = {
-                width: e.nativeEvent.layout.width,
-                height: e.nativeEvent.layout.height,
-              };
-            }}
-            style={{
-              width: '100%',
-              aspectRatio:
-                pendingWidth > 0 && pendingHeight > 0
-                  ? pendingWidth / pendingHeight
-                  : 4 / 3,
-              position: 'relative',
-              backgroundColor: tokens.colors.gray.gray2,
-            }}
+          <Text
+            fontSize={tokens.typography.fontSize.sm}
+            fontWeight={tokens.typography.fontWeight.medium}
+            color={tokens.colors.gray.gray8}
           >
-            <Image
-              accessibilityLabel={i18n._({
+            {i18n._({
+              id: 'recipeForm.cropInstructionsNative',
+              message:
+                'Crop image — drag the box to move it, drag its corner to resize, or use the move and resize buttons.',
+            })}
+          </Text>
+          {pendingAsset?.uri && effectiveCropRect ? (
+            <View
+              onLayout={e => {
+                cropFrameSizeRef.current = {
+                  width: e.nativeEvent.layout.width,
+                  height: e.nativeEvent.layout.height,
+                };
+              }}
+              style={{
+                width: '100%',
+                aspectRatio:
+                  pendingWidth > 0 && pendingHeight > 0
+                    ? pendingWidth / pendingHeight
+                    : 4 / 3,
+                position: 'relative',
+                backgroundColor: tokens.colors.gray.gray2,
+              }}
+            >
+              <Image
+                accessibilityLabel={i18n._({
                   id: 'recipeForm.imageToCropAlt',
                   message: 'Image to crop',
                 })}
-              source={{uri: pendingAsset.uri}}
-              resizeMode="cover"
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-              }}
-            />
-            <View
-              accessibilityLabel={i18n._({
-                id: 'recipeForm.cropAreaShort',
-                message: 'Crop area',
-              })}
-              {...movePanResponder.panHandlers}
-              style={{
-                position: 'absolute',
-                left: `${(effectiveCropRect.x / pendingWidth) * 100}%`,
-                top: `${(effectiveCropRect.y / pendingHeight) * 100}%`,
-                width: `${(effectiveCropRect.width / pendingWidth) * 100}%`,
-                height: `${(effectiveCropRect.height / pendingHeight) * 100}%`,
-                borderWidth: 2,
-                borderColor: tokens.colors.primary.primary7,
-              }}
-            >
-              <View
-                accessibilityLabel={i18n._({
-                  id: 'recipeForm.resizeCropHandle',
-                  message: 'Resize crop area handle',
-                })}
-                {...resizePanResponder.panHandlers}
+                source={{uri: pendingAsset.uri}}
+                resizeMode="cover"
                 style={{
                   position: 'absolute',
-                  right: -10,
-                  bottom: -10,
-                  width: 24,
-                  height: 24,
-                  borderRadius: 6,
-                  backgroundColor: tokens.colors.primary.primary7,
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
                 }}
               />
+              <View
+                accessibilityLabel={i18n._({
+                  id: 'recipeForm.cropAreaShort',
+                  message: 'Crop area',
+                })}
+                {...movePanResponder.panHandlers}
+                style={{
+                  position: 'absolute',
+                  left: `${(effectiveCropRect.x / pendingWidth) * 100}%`,
+                  top: `${(effectiveCropRect.y / pendingHeight) * 100}%`,
+                  width: `${(effectiveCropRect.width / pendingWidth) * 100}%`,
+                  height: `${(effectiveCropRect.height / pendingHeight) * 100}%`,
+                  borderWidth: 2,
+                  borderColor: tokens.colors.primary.primary7,
+                }}
+              >
+                <View
+                  accessibilityLabel={i18n._({
+                    id: 'recipeForm.resizeCropHandle',
+                    message: 'Resize crop area handle',
+                  })}
+                  {...resizePanResponder.panHandlers}
+                  style={{
+                    position: 'absolute',
+                    right: -10,
+                    bottom: -10,
+                    width: 24,
+                    height: 24,
+                    borderRadius: 6,
+                    backgroundColor: tokens.colors.primary.primary7,
+                  }}
+                />
+              </View>
             </View>
-          </View>
-        ) : null}
-        <XStack
-          flexWrap="wrap"
-          gap="$2"
+          ) : null}
+          <XStack
+            flexWrap="wrap"
+            gap="$2"
+          >
+            <FieldButton
+              label={i18n._({
+                id: 'recipeForm.moveLeftLabel',
+                message: '◀ Move',
+              })}
+              accessibilityLabel={i18n._({
+                id: 'recipeForm.moveCropLeft',
+                message: 'Move crop area left',
+              })}
+              variant="secondary"
+              onPress={() => {
+                nudgeCrop(-Math.round(pendingWidth * 0.05), 0);
+              }}
+            />
+            <FieldButton
+              label={i18n._({
+                id: 'recipeForm.moveRightLabel',
+                message: 'Move ▶',
+              })}
+              accessibilityLabel={i18n._({
+                id: 'recipeForm.moveCropRight',
+                message: 'Move crop area right',
+              })}
+              variant="secondary"
+              onPress={() => {
+                nudgeCrop(Math.round(pendingWidth * 0.05), 0);
+              }}
+            />
+            <FieldButton
+              label={i18n._({id: 'recipeForm.moveUpLabel', message: '▲ Move'})}
+              accessibilityLabel={i18n._({
+                id: 'recipeForm.moveCropUp',
+                message: 'Move crop area up',
+              })}
+              variant="secondary"
+              onPress={() => {
+                nudgeCrop(0, -Math.round(pendingHeight * 0.05));
+              }}
+            />
+            <FieldButton
+              label={i18n._({
+                id: 'recipeForm.moveDownLabel',
+                message: 'Move ▼',
+              })}
+              accessibilityLabel={i18n._({
+                id: 'recipeForm.moveCropDown',
+                message: 'Move crop area down',
+              })}
+              variant="secondary"
+              onPress={() => {
+                nudgeCrop(0, Math.round(pendingHeight * 0.05));
+              }}
+            />
+            <FieldButton
+              label={i18n._({id: 'recipeForm.growLabel', message: 'Grow'})}
+              accessibilityLabel={i18n._({
+                id: 'recipeForm.growCrop',
+                message: 'Grow crop area',
+              })}
+              variant="secondary"
+              onPress={() => {
+                nudgeCrop(
+                  Math.round(pendingWidth * 0.05),
+                  Math.round(pendingHeight * 0.05),
+                  true,
+                );
+              }}
+            />
+            <FieldButton
+              label={i18n._({id: 'recipeForm.shrinkLabel', message: 'Shrink'})}
+              accessibilityLabel={i18n._({
+                id: 'recipeForm.shrinkCrop',
+                message: 'Shrink crop area',
+              })}
+              variant="secondary"
+              onPress={() => {
+                nudgeCrop(
+                  -Math.round(pendingWidth * 0.05),
+                  -Math.round(pendingHeight * 0.05),
+                  true,
+                );
+              }}
+            />
+          </XStack>
+          {cropError ? (
+            <Text
+              fontSize={tokens.typography.fontSize.sm}
+              color="$errorText"
+            >
+              {cropError}
+            </Text>
+          ) : null}
+          <XStack
+            flexWrap="wrap"
+            gap="$3"
+          >
+            <FieldButton
+              label={
+                cropBusy
+                  ? i18n._({id: 'recipeForm.cropping', message: 'Cropping…'})
+                  : i18n._({id: 'recipeForm.applyCrop', message: 'Apply crop'})
+              }
+              accessibilityLabel={i18n._({
+                id: 'recipeForm.applyCrop',
+                message: 'Apply crop',
+              })}
+              variant="primary"
+              disabled={cropBusy}
+              onPress={() => {
+                void applyCrop();
+              }}
+            />
+            <FieldButton
+              label={i18n._({
+                id: 'recipeForm.cancelCrop',
+                message: 'Cancel crop',
+              })}
+              accessibilityLabel={i18n._({
+                id: 'recipeForm.cancelCrop',
+                message: 'Cancel crop',
+              })}
+              variant="secondary"
+              disabled={cropBusy}
+              onPress={cancelCrop}
+            />
+          </XStack>
+        </YStack>
+      </Modal>
+      {/* The ingredient-linking walk-through (#643 tranche 2c):
+        one step at a time, check the ingredients it uses, Next
+        walks to the following step (Mealie's flow). Edits land on
+        the instruction rows immediately and persist on save. */}
+      <Modal
+        visible={linkingInstruction !== null}
+        animationType="slide"
+        onRequestClose={() => {
+          setLinkingStepIndex(null);
+        }}
+      >
+        <YStack
+          flex={1}
+          padding="$4"
+          gap="$3"
+          backgroundColor="$surface"
         >
-          <FieldButton
-            label={i18n._({id: 'recipeForm.moveLeftLabel', message: '◀ Move'})}
-            accessibilityLabel={i18n._({
-              id: 'recipeForm.moveCropLeft',
-              message: 'Move crop area left',
-            })}
-            variant="secondary"
-            onPress={() => {
-              nudgeCrop(-Math.round(pendingWidth * 0.05), 0);
-            }}
-          />
-          <FieldButton
-            label={i18n._({id: 'recipeForm.moveRightLabel', message: 'Move ▶'})}
-            accessibilityLabel={i18n._({
-              id: 'recipeForm.moveCropRight',
-              message: 'Move crop area right',
-            })}
-            variant="secondary"
-            onPress={() => {
-              nudgeCrop(Math.round(pendingWidth * 0.05), 0);
-            }}
-          />
-          <FieldButton
-            label={i18n._({id: 'recipeForm.moveUpLabel', message: '▲ Move'})}
-            accessibilityLabel={i18n._({
-              id: 'recipeForm.moveCropUp',
-              message: 'Move crop area up',
-            })}
-            variant="secondary"
-            onPress={() => {
-              nudgeCrop(0, -Math.round(pendingHeight * 0.05));
-            }}
-          />
-          <FieldButton
-            label={i18n._({id: 'recipeForm.moveDownLabel', message: 'Move ▼'})}
-            accessibilityLabel={i18n._({
-              id: 'recipeForm.moveCropDown',
-              message: 'Move crop area down',
-            })}
-            variant="secondary"
-            onPress={() => {
-              nudgeCrop(0, Math.round(pendingHeight * 0.05));
-            }}
-          />
-          <FieldButton
-            label={i18n._({id: 'recipeForm.growLabel', message: 'Grow'})}
-            accessibilityLabel={i18n._({
-              id: 'recipeForm.growCrop',
-              message: 'Grow crop area',
-            })}
-            variant="secondary"
-            onPress={() => {
-              nudgeCrop(
-                Math.round(pendingWidth * 0.05),
-                Math.round(pendingHeight * 0.05),
-                true,
-              );
-            }}
-          />
-          <FieldButton
-            label={i18n._({id: 'recipeForm.shrinkLabel', message: 'Shrink'})}
-            accessibilityLabel={i18n._({
-              id: 'recipeForm.shrinkCrop',
-              message: 'Shrink crop area',
-            })}
-            variant="secondary"
-            onPress={() => {
-              nudgeCrop(
-                -Math.round(pendingWidth * 0.05),
-                -Math.round(pendingHeight * 0.05),
-                true,
-              );
-            }}
-          />
-        </XStack>
-        {cropError ? (
+          <Text
+            fontSize={tokens.typography.fontSize.md}
+            fontWeight={tokens.typography.fontWeight.semibold}
+            color={tokens.colors.gray.gray10}
+          >
+            {linkingStepIndex !== null
+              ? i18n._({
+                  id: 'recipeForm.linkStepHeading',
+                  message: 'Step {step} of {total}',
+                  values: {
+                    step: linkingStepIndex + 1,
+                    total: instructions.length,
+                  },
+                })
+              : ''}
+          </Text>
           <Text
             fontSize={tokens.typography.fontSize.sm}
-            color="$errorText"
+            color={tokens.colors.gray.gray8}
           >
-            {cropError}
+            {linkingInstruction?.body.trim() ||
+              i18n._({
+                id: 'recipeForm.linkStepNoText',
+                message: '(This step has no text yet)',
+              })}
           </Text>
-        ) : null}
-        <XStack
-          flexWrap="wrap"
-          gap="$3"
-        >
-          <FieldButton
-            label={
-              cropBusy
-                ? i18n._({id: 'recipeForm.cropping', message: 'Cropping…'})
-                : i18n._({id: 'recipeForm.applyCrop', message: 'Apply crop'})
-            }
-            accessibilityLabel={i18n._({
-              id: 'recipeForm.applyCrop',
-              message: 'Apply crop',
+          <Text
+            fontSize={tokens.typography.fontSize.sm}
+            fontWeight={tokens.typography.fontWeight.medium}
+            color={tokens.colors.gray.gray8}
+          >
+            {i18n._({
+              id: 'recipeForm.linkStepPrompt',
+              message: 'Check the ingredients this step uses:',
             })}
-            variant="primary"
-            disabled={cropBusy}
-            onPress={() => {
-              void applyCrop();
-            }}
-          />
-          <FieldButton
-            label={i18n._({id: 'recipeForm.cancelCrop', message: 'Cancel crop'})}
-            accessibilityLabel={i18n._({
-              id: 'recipeForm.cancelCrop',
-              message: 'Cancel crop',
-            })}
-            variant="secondary"
-            disabled={cropBusy}
-            onPress={cancelCrop}
-          />
-        </XStack>
-      </YStack>
-    </Modal>
+          </Text>
+          {linkingInstruction
+            ? namedIngredients.map(ingredient => {
+                const ingredientId = formIngredientLinkId(ingredient);
+                const checked = (
+                  linkingInstruction.ingredientReferences ?? []
+                ).includes(ingredientId);
+                return (
+                  <YStack
+                    key={ingredient.key}
+                    paddingVertical={tokens.spacing[2]}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={ingredient.name.trim()}
+                    accessibilityState={{checked}}
+                    onPress={() => {
+                      toggleInstructionIngredient(
+                        linkingInstruction.key,
+                        ingredientId,
+                      );
+                    }}
+                    cursor="pointer"
+                  >
+                    <Text
+                      fontSize={tokens.typography.fontSize.sm}
+                      color={tokens.colors.gray.gray10}
+                    >
+                      {checked ? '☑ ' : '☐ '}
+                      {ingredient.name.trim()}
+                    </Text>
+                  </YStack>
+                );
+              })
+            : null}
+          <XStack
+            flexWrap="wrap"
+            gap="$3"
+          >
+            <FieldButton
+              label={i18n._({
+                id: 'recipeForm.linkPreviousStep',
+                message: 'Previous step',
+              })}
+              accessibilityLabel={i18n._({
+                id: 'recipeForm.linkPreviousStep',
+                message: 'Previous step',
+              })}
+              variant="secondary"
+              disabled={linkingStepIndex === null || linkingStepIndex === 0}
+              onPress={() => {
+                if (linkingStepIndex !== null && linkingStepIndex > 0) {
+                  setLinkingStepIndex(linkingStepIndex - 1);
+                }
+              }}
+            />
+            {linkingStepIndex !== null &&
+            linkingStepIndex < instructions.length - 1 ? (
+              <FieldButton
+                label={i18n._({
+                  id: 'recipeForm.linkNextStep',
+                  message: 'Next step',
+                })}
+                accessibilityLabel={i18n._({
+                  id: 'recipeForm.linkNextStep',
+                  message: 'Next step',
+                })}
+                variant="primary"
+                onPress={() => {
+                  setLinkingStepIndex(linkingStepIndex + 1);
+                }}
+              />
+            ) : null}
+            <FieldButton
+              label={i18n._({id: 'recipeForm.linkDone', message: 'Done'})}
+              accessibilityLabel={i18n._({
+                id: 'recipeForm.linkDone',
+                message: 'Done',
+              })}
+              variant={
+                linkingStepIndex !== null &&
+                linkingStepIndex < instructions.length - 1
+                  ? 'secondary'
+                  : 'primary'
+              }
+              onPress={() => {
+                setLinkingStepIndex(null);
+              }}
+            />
+          </XStack>
+        </YStack>
+      </Modal>
     </>
   );
 };
