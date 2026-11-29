@@ -18,6 +18,7 @@ import {MealPlanDetailScreen} from './MealPlanDetailScreen';
 jest.mock('../lib/api');
 
 const mockGet = eciperay.mealPlans.get as jest.Mock;
+const mockMealsGet = eciperay.meals.get as jest.Mock;
 const planId = '00000000-0000-4000-8000-000000000003';
 const mealId = '00000000-0000-4000-8000-000000000001';
 const recipeId = '00000000-0000-4000-8000-000000000002';
@@ -33,6 +34,39 @@ describe('MealPlanDetailScreen', () => {
   beforeEach(() => {
     mockNavigate.mockReset();
     mockParentNavigate.mockReset();
+    // Inline editing (#646 tranche 1) loads each meal entry's detail
+    // for its member list; an unmocked get returns undefined, which
+    // React Query rejects ("Query data cannot be undefined").
+    mockMealsGet.mockResolvedValue({
+      id: mealId,
+      userId: 'user-uuid-1',
+      title: 'Sunday Dinner',
+      notes: null,
+      memberCount: 1,
+      recipeCount: 1,
+      nutrition: null,
+      createdAt: '2024-01-01T00:00:00.000Z',
+      updatedAt: '2024-01-01T00:00:00.000Z',
+      members: [
+        {
+          recipeId,
+          sortOrder: 0,
+          servingsToCook: 4,
+          servingsToEat: 4,
+          title: 'Test Recipe',
+          imageUrl: null,
+          recipeServings: 4,
+          accessLost: false,
+          satietyScore: null,
+          nutritionStatus: null,
+          calories: null,
+          proteinG: null,
+          carbsG: null,
+          fatG: null,
+        },
+      ],
+      ingredients: [],
+    });
     mockGet.mockResolvedValue({
       id: planId,
       userId: 'user-uuid-1',
