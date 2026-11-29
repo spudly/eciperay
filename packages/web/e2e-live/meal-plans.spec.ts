@@ -69,19 +69,23 @@ test.describe('live meal plans', () => {
 
     // Add the CI recipe to the plan's first day through the detail
     // page's inline picker: the day's "Add recipe" action opens a
-    // search-first panel (placeholder "Search recipes…"); results only
+    // search-first panel (field labeled "Search recipes to add"); results only
     // appear after typing, and the result row is a button labeled
     // "Add <title>" whose text carries the DS kind prefix
     // ("Recipe · <title>"). Picking it performs the add and closes the
     // panel; quantity defaults to 1 — what this spec wants.
     await page.getByRole('button', {name: 'Add recipe'}).first().click();
-    await page.getByPlaceholder('Search recipes…').fill(recipe.title);
+    // The picker's search field is labeled "Search recipes to add" —
+    // the AppShell header search carries the plain "Search recipes"
+    // label/placeholder, so an unscoped placeholder match is ambiguous.
+    const pickerSearch = page.getByRole('textbox', {
+      name: 'Search recipes to add',
+    });
+    await pickerSearch.fill(recipe.title);
     await page
       .getByRole('button', {name: `Add ${recipe.title}`})
       .click();
-    await expect(
-      page.getByPlaceholder('Search recipes…'),
-    ).toBeHidden({timeout: 15_000});
+    await expect(pickerSearch).toBeHidden({timeout: 15_000});
     // The recipe title renders in several places on the detail page
     // (entry row, nutrition, shopping preview) — one visible match is
     // enough to prove the recipe is on the plan.

@@ -67,7 +67,9 @@ export const MealPlanEntryPicker = ({
           request.kind === 'meal' ? 'Search meals…' : 'Search recipes…'
         }
         accessibilityLabel={
-          request.kind === 'meal' ? 'Search meals' : 'Search recipes'
+          request.kind === 'meal'
+            ? 'Search meals to add'
+            : 'Search recipes to add'
         }
         autoFocus
         style={{
