@@ -14,7 +14,6 @@ import type {
 import {
   MealPlanDetailPage as MealPlanDetailPageView,
   type MealPlanDetailPageEntry,
-  type MealPlanDetailPageEntryMember,
   type MealPlanDetailPageNutritionGoals,
 } from '@spudly/ui';
 import type {I18n} from '@lingui/core';
@@ -166,7 +165,13 @@ const planDetailViewProps = (
     const clientKey = mealPlanEntryClientKey(entry);
     if (entry.type === 'meal') {
       const mealDetail = inlineEditing?.mealDetailsByMealId.get(entry.mealId);
-      const members: MealPlanDetailPageEntryMember[] | undefined = mealDetail
+      // @spudly/ui does not re-export the entry-member type
+      // (design-system src/pages/index.ts), so derive it from
+      // the entry's members field.
+      type EntryMember = NonNullable<
+        MealPlanDetailPageEntry['members']
+      >[number];
+      const members: EntryMember[] | undefined = mealDetail
         ? mealDetail.members.map(member => ({
             id: `recipe:${member.recipeId}`,
             targetId: member.recipeId,
@@ -244,7 +249,6 @@ const planDetailViewProps = (
 };
 
 export const MealPlanDetailPage = () => {
-  const {i18n} = useLingui();
   const {planId = ''} = useParams();
 
   const {

@@ -78,7 +78,9 @@ const plan = (entries: MealPlanEntry[]): MealPlanDetail => ({
 describe('mealPlanEntryClientKey', () => {
   test('keys by kind, target id, and day — never the server entry id', () => {
     const a = recipeEntry('server-id-1');
-    const b = recipeEntry('server-id-2');
+    // Same recipe (the fixture derives recipeId from the entry
+    // id, so pin it) under a churned server entry id.
+    const b = recipeEntry('server-id-2', {recipeId: 'r-server-id-1'});
     // Same recipe on the same day after a save churned the ids:
     // the client key is stable.
     expect(mealPlanEntryClientKey(a)).toBe(mealPlanEntryClientKey(b));
