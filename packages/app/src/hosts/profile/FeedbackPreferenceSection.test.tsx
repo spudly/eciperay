@@ -13,7 +13,7 @@ jest.mock('../../lib/env', () => ({POSTHOG_KEY: 'phc_test'}));
 // context, toggles report through setEnabled, and no consent props
 // are supplied at all (the app has no consent state — DS #890).
 describe('useFeedbackPreferenceProps', () => {
-  test('props reflect the context state and report toggles', () => {
+  test('props reflect the context state and report toggles', async () => {
     const setEnabled = jest.fn();
     const wrapper = ({children}: {children: ReactNode}) => (
       <FeedbackPreferenceContextProvider
@@ -23,7 +23,7 @@ describe('useFeedbackPreferenceProps', () => {
         {children}
       </FeedbackPreferenceContextProvider>
     );
-    const {result} = renderHook(() => useFeedbackPreferenceProps(), {wrapper});
+    const {result} = await renderHook(() => useFeedbackPreferenceProps(), {wrapper});
 
     expect(result.current.shortcutEnabled).toBe(false);
     expect(result.current.shortcutLabel).toBe('Show feedback shortcut');
@@ -34,7 +34,7 @@ describe('useFeedbackPreferenceProps', () => {
     expect(setEnabled).toHaveBeenCalledWith(true);
   });
 
-  test('passes no consent props', () => {
+  test('passes no consent props', async () => {
     const wrapper = ({children}: {children: ReactNode}) => (
       <FeedbackPreferenceContextProvider
         enabled
@@ -43,7 +43,7 @@ describe('useFeedbackPreferenceProps', () => {
         {children}
       </FeedbackPreferenceContextProvider>
     );
-    const {result} = renderHook(() => useFeedbackPreferenceProps(), {wrapper});
+    const {result} = await renderHook(() => useFeedbackPreferenceProps(), {wrapper});
 
     expect(result.current.shortcutEnabled).toBe(true);
     expect('consent' in result.current).toBe(false);

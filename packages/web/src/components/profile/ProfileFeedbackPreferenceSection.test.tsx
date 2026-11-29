@@ -30,7 +30,7 @@ vi.mock('@eciperay/client', async importOriginal => {
 // the shortcut off) as view-model values. The wrapper's
 // FeedbackPreferenceProvider starts with the shortcut disabled.
 const renderSection = () => {
-  const {Wrapper} = createWrapper();
+  const {Wrapper} = createWrapper({withAuth: false});
   return renderHook(() => useProfileFeedbackPreferenceProps(), {
     wrapper: Wrapper,
   });
