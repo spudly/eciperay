@@ -220,9 +220,19 @@ describe('MealPlanDetailPage', () => {
     // fixture meal has 2 members (1 recipe + 1 direct ingredient) and
     // must read "1 recipe" (singular), not "2 recipes".
     expect(screen.getByText(/Qty 1 · 1 recipe(?!s)/)).toBeInTheDocument();
+    // Inline editing (#646) also renders the meal entry's members,
+    // so the recipe appears as two links with this name (the meal
+    // member row and the standalone recipe entry) — both navigate
+    // to the same recipe; assert that target is among them.
+    const recipeLinks = screen.getAllByRole('link', {
+      name: /Recipe · Test Recipe/,
+    });
     expect(
-      screen.getByRole('link', {name: /Recipe · Test Recipe/}),
-    ).toHaveAttribute('href', '/recipes/recipe-uuid-1/test-recipe');
+      recipeLinks.some(
+        link =>
+          link.getAttribute('href') === '/recipes/recipe-uuid-1/test-recipe',
+      ),
+    ).toBe(true);
     expect(
       screen.getByRole('link', {name: 'Set nutrition goals'}),
     ).toHaveAttribute('href', '/profile');

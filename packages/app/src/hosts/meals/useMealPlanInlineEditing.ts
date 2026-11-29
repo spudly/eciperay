@@ -15,7 +15,7 @@ import type {MealPlanDetail, MealPlanEntry} from '@eciperay/types';
 import {useMutation, useQueries, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useMemo, useState} from 'react';
 
-import {api} from '../../lib/api';
+import {eciperay as api} from '../../lib/api';
 
 /**
  * Inline editing for the meal plan detail screen (#646,
