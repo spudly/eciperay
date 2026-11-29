@@ -252,6 +252,17 @@ describe('mealSchemas', () => {
     ).toMatchObject({title: 'Week'});
   });
 
+  test('MealPlanInputSchema accepts an empty plan (#646 tranche 1)', () => {
+    expect(
+      MealPlanInputSchema.parse({
+        title: 'Week',
+        startsOn: '2026-01-01',
+        endsOn: '2026-01-07',
+        entries: [],
+      }),
+    ).toMatchObject({title: 'Week', entries: []});
+  });
+
   test('MealPlanInputSchema rejects bad dates', () => {
     expect(() =>
       MealPlanInputSchema.parse({

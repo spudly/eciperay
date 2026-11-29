@@ -140,7 +140,11 @@ export const MealPlanInputSchema = z
     expectedUpdatedAt: z.string().trim().min(1).optional(),
     startsOn: MealPlanDateSchema.nullish(),
     endsOn: MealPlanDateSchema.nullish(),
-    entries: z.array(MealPlanEntryInputSchema).min(1),
+    // Empty plans are valid since #646 tranche 1: the plan form is
+    // details-only, creating a plan saves it empty, and entries are
+    // added afterwards on the plan's view page (inline editing also
+    // PUTs through this schema, including deleting the last entry).
+    entries: z.array(MealPlanEntryInputSchema),
   })
   .refine(
     data =>
