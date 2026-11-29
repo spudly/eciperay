@@ -252,6 +252,19 @@ describe('buildMealPlanWeekView (#539)', () => {
     expect(view).toBeNull();
   });
 
+  test('returns the week view for an empty dated plan, so its days render their Add actions (#646)', () => {
+    const view = buildMealPlanWeekView(
+      plan({startsOn: '2026-11-16', endsOn: '2026-11-18', entries: []}),
+      entry => entry,
+    );
+    expect(view?.days.map(day => day.id)).toEqual([
+      '2026-11-16',
+      '2026-11-17',
+      '2026-11-18',
+    ]);
+    expect(view?.days.every(day => day.entries.length === 0)).toBe(true);
+  });
+
   test('returns the week view when every entry can be grouped', () => {
     const view = buildMealPlanWeekView(
       plan({
