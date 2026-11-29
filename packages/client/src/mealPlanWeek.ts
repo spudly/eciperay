@@ -139,9 +139,10 @@ export const groupMealPlanEntriesByDay = (
       push(day, entry);
     }
   }
-  if (byDay.size === 0) {
-    return [];
-  }
+  // Fill the declared range BEFORE the empty check: an empty plan
+  // (the details-only create flow, #646 tranche 1) has no entries to
+  // seed groups from, but its days must still render — they carry
+  // the day sections' Add actions, the only way to add a first entry.
   if (plan.startsOn && plan.endsOn) {
     const span = dayDiff(plan.startsOn, plan.endsOn);
     if (span >= 0 && span < MAX_FILLED_RANGE_DAYS) {
@@ -152,6 +153,9 @@ export const groupMealPlanEntriesByDay = (
         }
       }
     }
+  }
+  if (byDay.size === 0) {
+    return [];
   }
   return [...byDay.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))

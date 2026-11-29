@@ -209,6 +209,12 @@ export const PLATFORM_ONLY: PlatformOnlyEntry[] = [
       'React Native owner recipe-warnings banner (#643 warnings tranche) rendering the shared computeRecipeWarnings lines; web has its own DOM implementation (also platform-only).',
   },
   {
+    path: 'MealPlanEntryPicker.tsx',
+    platform: 'web',
+    reason:
+      'Web entry picker panel for meal-plan inline editing (#646 tranche 1) on the MealPlanDetailPage host; the app implementation lives outside src/components (hosts/meals/MealPlanEntryPicker.tsx) for the native detail screen.',
+  },
+  {
     path: 'ProfileFeedbackPreference.tsx',
     platform: 'web',
     reason:

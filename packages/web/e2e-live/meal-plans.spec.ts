@@ -54,18 +54,9 @@ test.describe('live meal plans', () => {
     endsOn.setDate(endsOn.getDate() + 7);
     await page.getByLabel('Starts on').fill(toDateOnly(startsOn));
     await page.getByLabel('Ends on').fill(toDateOnly(endsOn));
-    // Include the CI recipe in the plan through the picker's search
-    // autocomplete (#359, @spudly/ui 2.0.0): results only appear after
-    // typing in the search field, and picking a result reveals its
-    // quantity/servings steppers (Save plan stays disabled until at
-    // least one entry is selected). The result row and the selected
-    // entry both carry the DS kind prefix ("Recipe · <title>"); the
-    // quantity stepper's label is "Quantity · <title>" with no prefix.
-    // Quantity is a stepper, not a text field, and it already defaults
-    // to 1 — what this spec wants.
-    await page.getByPlaceholder('Search meals & recipes…').fill(recipe.title);
-    await page.getByText(`Recipe · ${recipe.title}`).click();
-    await expect(page.getByText(`Quantity · ${recipe.title}`)).toBeVisible();
+    // The plan form is details-only since #646 tranche 1: saving creates
+    // the plan empty and lands on the detail (view) page, where entries
+    // are added inline. Entries are no longer picked on the create form.
     await page.getByRole('button', {name: 'Save plan'}).click();
 
     // Plan ids are UUIDs — matching the bare segment would also match
@@ -75,6 +66,26 @@ test.describe('live meal plans', () => {
     });
     planId = page.url().split('/meal-plans/')[1]!;
     await expect(page.getByText(planTitle)).toBeVisible();
+
+    // Add the CI recipe to the plan's first day through the detail
+    // page's inline picker: the day's "Add recipe" action opens a
+    // search-first panel (field labeled "Search recipes to add"); results only
+    // appear after typing, and the result row is a button labeled
+    // "Add <title>" whose text carries the DS kind prefix
+    // ("Recipe · <title>"). Picking it performs the add and closes the
+    // panel; quantity defaults to 1 — what this spec wants.
+    await page.getByRole('button', {name: 'Add recipe'}).first().click();
+    // The picker's search field is labeled "Search recipes to add" —
+    // the AppShell header search carries the plain "Search recipes"
+    // label/placeholder, so an unscoped placeholder match is ambiguous.
+    const pickerSearch = page.getByRole('textbox', {
+      name: 'Search recipes to add',
+    });
+    await pickerSearch.fill(recipe.title);
+    await page
+      .getByRole('button', {name: `Add ${recipe.title}`})
+      .click();
+    await expect(pickerSearch).toBeHidden({timeout: 15_000});
     // The recipe title renders in several places on the detail page
     // (entry row, nutrition, shopping preview) — one visible match is
     // enough to prove the recipe is on the plan.
