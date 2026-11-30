@@ -16,7 +16,7 @@
     "./test/fixtures/recipe": "./src/test/fixtures/recipe.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit --incremental",
+    "typecheck": "node ../../node_modules/typescript7/bin/tsc --noEmit --incremental",
     "test": "NODE_OPTIONS='--experimental-vm-modules --no-warnings' jest",
     "test:coverage": "NODE_OPTIONS='--experimental-vm-modules --no-warnings' jest --coverage"
   },

@@ -13,7 +13,7 @@
     "start": "tsx src/index.ts",
     "test": "tsx --test src/*.test.ts",
     "test:coverage": "tsx --test --experimental-test-coverage src/*.test.ts",
-    "typecheck": "tsc --noEmit --incremental"
+    "typecheck": "node ../../node_modules/typescript7/bin/tsc --noEmit --incremental"
   },
   "dependencies": {
     "@eciperay/types": "*",

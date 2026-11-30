@@ -28,7 +28,7 @@
     "seed:qa": "tsx scripts/seedQaDataset.ts",
     "start": "npm run start --workspace=packages/server",
     "migrate": "npm run migrate --workspace=packages/server",
-    "typecheck": "tsc -b tsconfig.json packages/types packages/server && npm run typecheck --workspace=packages/client && npm run typecheck --workspace=packages/web && npm run typecheck --workspace=packages/app && npm run typecheck --workspace=packages/mcp-server",
+    "typecheck": "node_modules/typescript7/bin/tsc -b tsconfig.json packages/types packages/server && npm run typecheck --workspace=packages/client && npm run typecheck --workspace=packages/web && npm run typecheck --workspace=packages/app && npm run typecheck --workspace=packages/mcp-server",
     "prettier": "prettier --write .",
     "prettier:check": "prettier --check .",
     "actionlint": "github-actionlint .github/workflows/*.yml",
@@ -72,7 +72,7 @@
     "@commitlint/cli": "^21.2.4",
     "@spudly/commitlint-config": "^0.2.0",
     "@jest/globals": "^30.5.2",
-    "@spudly/eslint-config": "^0.2.0",
+    "@spudly/eslint-config": "^0.8.0",
     "@spudly/tooling": "^0.2.0",
     "@swc/core": "^1.16.22",
     "@swc/jest": "^0.2.39",
@@ -97,7 +97,8 @@
     "svgo": "^4.1.0",
     "tsx": "^4.23.15",
     "turbo": "^2.11.13",
-    "typescript": "^7.0.2"
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript7": "npm:typescript@^7.0.2"
   },
   "overrides": {
     "react": "19.3.1",
