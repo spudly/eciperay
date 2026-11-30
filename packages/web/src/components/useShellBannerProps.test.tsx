@@ -2,7 +2,7 @@ import {clearAnalyticsConsent} from '@eciperay/client';
 import {act, renderHook} from '@testing-library/react';
 import {vi} from 'vitest';
 
-import {createWrapper} from '../test/testUtils.js';
+import {createWrapper, settleAsyncUpdates} from '../test/testUtils.js';
 
 import {useShellBannerProps} from './useShellBannerProps.js';
 
@@ -78,8 +78,12 @@ describe('useShellBannerProps consent banner', () => {
     });
   });
 
-  test('accept persists the choice, enables PostHog, and hides the banner', () => {
+  test('accept persists the choice, enables PostHog, and hides the banner', async () => {
     const {result} = renderBanners(true);
+    // The real AuthProvider settles its initial session load
+    // asynchronously; flush it inside act so its state update does
+    // not land mid-test (the setup fails tests on console.error).
+    await settleAsyncUpdates();
 
     act(() => {
       result.current.consentBanner?.onAccept();
