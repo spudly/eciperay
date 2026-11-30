@@ -72,7 +72,7 @@
     "@commitlint/cli": "^21.2.4",
     "@spudly/commitlint-config": "^0.2.0",
     "@jest/globals": "^30.5.2",
-    "@spudly/eslint-config": "^0.2.0",
+    "@spudly/eslint-config": "^8.0.1",
     "@spudly/tooling": "^0.2.0",
     "@swc/core": "^1.16.22",
     "@swc/jest": "^0.2.39",
