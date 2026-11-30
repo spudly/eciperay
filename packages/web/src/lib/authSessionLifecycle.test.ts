@@ -90,6 +90,74 @@ describe('authSessionLifecycle web binding', () => {
     expect(localStorage.getItem('sb-test-auth-token')).toBeNull();
   });
 
+  test('signOut leaves storage untouched when the Supabase sign-out succeeds', async () => {
+    const {signOut} = await import('./authSessionLifecycle.js');
+    localStorage.setItem(
+      'sb-test-auth-token',
+      JSON.stringify({access_token: 'token-a'}),
+    );
+
+    await signOut();
+
+    // Default (global) scope: no options argument.
+    expect(mockSignOut).toHaveBeenCalledWith(undefined);
+    // gotrue removes the persisted session itself on the success path;
+    // the binding must not clear anything extra.
+    expect(localStorage.getItem('sb-test-auth-token')).toBe(
+      JSON.stringify({access_token: 'token-a'}),
+    );
+  });
+
+  test('signOut force-clears this project\u2019s persisted session when the Supabase sign-out fails (#711)', async () => {
+    const {signOut} = await import('./authSessionLifecycle.js');
+    mockSignOut.mockResolvedValue({error: new Error('logout failed')});
+    localStorage.setItem(
+      'sb-other-auth-token',
+      JSON.stringify({access_token: 'other-token'}),
+    );
+    localStorage.setItem(
+      'sb-test-auth-token',
+      JSON.stringify({access_token: 'token-a'}),
+    );
+    localStorage.setItem('sb-test-auth-token-user', 'persisted-user');
+
+    await signOut();
+
+    expect(localStorage.getItem('sb-test-auth-token')).toBeNull();
+    expect(localStorage.getItem('sb-test-auth-token-user')).toBeNull();
+    expect(localStorage.getItem('sb-other-auth-token')).toBe(
+      JSON.stringify({access_token: 'other-token'}),
+    );
+  });
+
+  test('signOut force-clears when the Supabase sign-out throws', async () => {
+    const {signOut} = await import('./authSessionLifecycle.js');
+    mockSignOut.mockRejectedValue(new Error('network unavailable'));
+    localStorage.setItem(
+      'sb-test-auth-token',
+      JSON.stringify({access_token: 'token-a'}),
+    );
+
+    await signOut();
+
+    expect(localStorage.getItem('sb-test-auth-token')).toBeNull();
+  });
+
+  test('signOut spares a replacement session persisted while the failed sign-out was in flight', async () => {
+    const {signOut} = await import('./authSessionLifecycle.js');
+    mockSignOut.mockResolvedValue({error: new Error('logout failed')});
+    localStorage.setItem(
+      'sb-test-auth-token',
+      JSON.stringify({access_token: 'token-b'}),
+    );
+
+    await signOut();
+
+    expect(localStorage.getItem('sb-test-auth-token')).toBe(
+      JSON.stringify({access_token: 'token-b'}),
+    );
+  });
+
   test('a failed recovery sign-out clears only this project\u2019s persisted session', async () => {
     const {onAuthenticated} = await import('./authSessionLifecycle.js');
     mockSyncUser.mockRejectedValue(new Error('Invalid or expired token'));
