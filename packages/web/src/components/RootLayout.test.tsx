@@ -6,7 +6,7 @@ import {renderWithProviders} from '../test/testUtils.js';
 import {RootLayout} from './RootLayout.js';
 
 describe('RootLayout', () => {
-  test('renders route outlet inside global banners', async () => {
+  test('renders route outlet', async () => {
     await renderWithProviders(
       <Routes>
         <Route

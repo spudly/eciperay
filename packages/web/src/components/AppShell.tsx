@@ -13,6 +13,7 @@ import {eciperay} from '../lib/api.js';
 import {sharedFooter} from '../pages/legal/legalDocumentData.js';
 
 import {AuthenticatedPageHead} from './AuthenticatedPageHead.js';
+import {useShellBannerProps} from './useShellBannerProps.js';
 
 // The ONE app shell (#451; unified in #622 at Stephen's direction
 // 2026-11-23): the design system owns the shell's design via
@@ -26,6 +27,11 @@ import {AuthenticatedPageHead} from './AuthenticatedPageHead.js';
 // signed-out viewer gets the public nav plus a Sign in action,
 // no /auth/me query runs, and no noindex authenticated head is
 // applied — the public pages supply their own public head.
+// The shell also carries the two DS-rendered banners (#665,
+// DS #879): AppShellPage renders ConsentBannerView /
+// InstallBannerView itself from the consentBanner / installBanner
+// data props, and the host supplies only the state behind them
+// (useShellBannerProps) — no local banner UI remains.
 const navItems: AppShellPageNavItem[] = [
   {id: 'home', label: 'Home', href: '/', kind: 'home'},
   {id: 'recipes', label: 'Recipes', href: '/recipes', kind: 'recipes'},
@@ -94,6 +100,7 @@ export const AppShell = ({children}: AppShellProps) => {
     : me?.isAdmin
       ? navItems
       : navItems.filter(item => item.id !== 'tags');
+  const {consentBanner, installBanner} = useShellBannerProps();
   const {pathname} = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -152,6 +159,8 @@ export const AppShell = ({children}: AppShellProps) => {
           },
         }}
         footer={sharedFooter}
+        consentBanner={consentBanner}
+        installBanner={installBanner}
       >
         {children ?? <Outlet />}
       </AppShellPage>

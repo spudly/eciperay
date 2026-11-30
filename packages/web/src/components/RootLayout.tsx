@@ -1,14 +1,14 @@
 import {Outlet} from 'react-router-dom';
 
-import {AnalyticsConsentBanner} from './AnalyticsConsentBanner.js';
 import {FeedbackBubble} from './FeedbackBubble.js';
-import {MobileAppInstallBanner} from './MobileAppInstallBanner.js';
 
+// The root layout above every route. The consent and install
+// banners are no longer mounted here (#665, DS #879): the DS
+// AppShellPage renders them from data props inside the shell
+// every in-shell route composes through (see AppShell).
 export const RootLayout = () => (
   <>
-    <MobileAppInstallBanner />
     <Outlet />
-    <AnalyticsConsentBanner />
     <FeedbackBubble />
   </>
 );
