@@ -138,12 +138,6 @@ export const PLATFORM_ONLY: PlatformOnlyEntry[] = [
       'React Router outlet guard for admin-only routes (#621); app instead unregisters the Tags screen in its Profile stack for non-admins.',
   },
   {
-    path: 'FeedbackBubble.tsx',
-    platform: 'web',
-    reason:
-      'Floating feedback widget for web layout; app uses a dedicated Feedback screen.',
-  },
-  {
     path: 'RouteErrorView.tsx',
     platform: 'web',
     reason:

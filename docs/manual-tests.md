@@ -1001,9 +1001,9 @@ plan-state rendering and section layout. The cases below are manual._
 **Run when:** `packages/app/src/screens/ProfileScreen.tsx`,
 `packages/app/src/hosts/profile/**`, `packages/web/src/pages/ProfilePage.tsx`,
 `packages/web/src/components/profile/**`,
-`packages/web/src/components/FeedbackBubble.tsx`,
-`packages/web/src/components/FeedbackForm.tsx`, `packages/web/src/index.css`
-(the `.feedback-panel` sizing), `packages/server` profile/token/transfer routes,
+`packages/web/src/components/RootLayout.tsx` (the DS feedback-bubble mount),
+`packages/web/src/components/FeedbackForm.tsx`,
+`packages/server` profile/token/transfer routes,
 `packages/server/src/lib/nutritionGoalsQueries.ts`,
 `packages/server/src/lib/mealSchemas.ts`,
 `packages/types/src/types/nutritionGoals.ts`,
