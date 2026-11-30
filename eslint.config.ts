@@ -40,6 +40,27 @@ export default [
     ],
   },
 
+  // Restored TypeScript linting is scoped, for now, to the packages this
+  // change cleaned up: packages/types and packages/client lint clean
+  // under the restored rules. The other packages carry large pre-existing
+  // lint debt that was invisible while TypeScript files were ignored
+  // (measured on this change's head: server 995 errors, mcp-server 293,
+  // web 502, app 431) — none of their sources are touched by this change,
+  // and Stephen decided 2026-11-30 that the debt is follow-on burn-down
+  // under #201, not part of this change. So for those four packages only,
+  // keep the pre-existing coverage boundary: the same global TypeScript
+  // ignores master had (typescriptPendingIgnores), narrowed to their
+  // paths. Their JS/CJS files are still linted exactly as on master, and
+  // each package's ignores come out when its burn-down tranche lands.
+  {
+    ignores: [
+      'packages/server/**/*.{ts,tsx,mts,cts}',
+      'packages/mcp-server/**/*.{ts,tsx,mts,cts}',
+      'packages/app/**/*.{ts,tsx,mts,cts}',
+      'packages/web/**/*.{ts,tsx,mts,cts}',
+    ],
+  },
+
   // TypeScript files are linted with type-aware rules again:
   // @spudly/eslint-config 0.8.0 restored its real `typescript` section.
   // It works without waiting for typescript-eslint to support
