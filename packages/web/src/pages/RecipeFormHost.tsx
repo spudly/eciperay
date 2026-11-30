@@ -1629,8 +1629,9 @@ export const RecipeFormHost = ({
                   createEmptyIngredientRow(prev.length),
                 ]);
               },
-              renderDragHandle: (row, index) => (
+              renderDragHandle: (row, index, grip) => (
                 <SortableDragHandle
+                  grip={grip}
                   rowKey={row.key}
                   label={i18n._({
                     id: 'recipeForm.reorderIngredient',
@@ -1660,8 +1661,9 @@ export const RecipeFormHost = ({
                   createEmptyInstructionRow(prev.length + 1),
                 ]);
               },
-              renderDragHandle: (row, index) => (
+              renderDragHandle: (row, index, grip) => (
                 <SortableDragHandle
+                  grip={grip}
                   rowKey={row.key}
                   label={i18n._({
                     id: 'recipeForm.reorderStep',
