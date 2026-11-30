@@ -23,6 +23,25 @@ test('sign out returns to a signed-out state', async ({page}) => {
   await page.goto('/profile');
   await page.getByRole('button', {name: 'Sign Out'}).click();
 
+  // Sign Out is asynchronous: handleSignOut awaits the (global-scope)
+  // Supabase signOut — which is also what removes the persisted session —
+  // and only then navigates to /login. Wait for that signed-out state
+  // before re-navigating (#711): a goto issued while sign-out is still in
+  // flight destroys the page before the stored session is removed, and
+  // the next load restores it, leaving the app signed in.
+  await expect(page).toHaveURL(/\/login$/, {timeout: 15_000});
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          Object.keys(window.localStorage).some(k =>
+            k.endsWith('-auth-token'),
+          ),
+        ),
+      {timeout: 15_000},
+    )
+    .toBe(false);
+
   // Signed-out: an authenticated route bounces to /login again.
   // (/recipes is the public unified browse now, #622, so it no longer bounces.)
   await page.goto('/profile');
