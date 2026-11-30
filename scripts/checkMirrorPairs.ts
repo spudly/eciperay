@@ -52,9 +52,12 @@ export const validatePlatformOnlyEntries = (
   return errors;
 };
 
-export const validateMirrorPairFilesExist = (root: string): string[] => {
+export const validateMirrorPairFilesExist = (
+  root: string,
+  pairs: readonly string[] = MIRROR_PAIRS,
+): string[] => {
   const errors: string[] = [];
-  for (const relPath of MIRROR_PAIRS) {
+  for (const relPath of pairs) {
     const appPath = join(root, 'packages/app/src/components', relPath);
     const webPath = join(root, 'packages/web/src/components', relPath);
     if (!existsSync(appPath)) {
@@ -125,10 +128,11 @@ const toComponentRelPath = (changedFile: string): string | null => {
 
 export const validateChangedMirrorPairs = (
   changedFiles: string[],
+  pairs: readonly string[] = MIRROR_PAIRS,
 ): string[] => {
   const errors: string[] = [];
 
-  for (const relPath of MIRROR_PAIRS) {
+  for (const relPath of pairs) {
     const appFile = `packages/app/src/components/${relPath}`;
     const webFile = `packages/web/src/components/${relPath}`;
     const appChanged = changedFiles.includes(appFile);

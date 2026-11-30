@@ -27,7 +27,9 @@ describe('validatePlatformOnlyEntries', () => {
 
 describe('validateMirrorPairFilesExist', () => {
   test('flags missing mirror files', () => {
-    const errors = validateMirrorPairFilesExist('/missing-root');
+    const errors = validateMirrorPairFilesExist('/missing-root', [
+      'BookLoadingSpinner.tsx',
+    ]);
 
     expect(
       errors.some(error => error.includes('Missing app mirror file')),
@@ -86,9 +88,10 @@ describe('validateAllComponentsRegistered', () => {
 
 describe('validateChangedMirrorPairs', () => {
   test('flags mirror updates that touch only one platform', () => {
-    const errors = validateChangedMirrorPairs([
-      'packages/app/src/components/BookLoadingSpinner.tsx',
-    ]);
+    const errors = validateChangedMirrorPairs(
+      ['packages/app/src/components/BookLoadingSpinner.tsx'],
+      ['BookLoadingSpinner.tsx'],
+    );
 
     expect(errors).toEqual([
       'Mirror pair changed on one platform only: BookLoadingSpinner.tsx (update both app and web)',
@@ -96,10 +99,13 @@ describe('validateChangedMirrorPairs', () => {
   });
 
   test('passes when both platforms change together', () => {
-    const errors = validateChangedMirrorPairs([
-      'packages/app/src/components/BookLoadingSpinner.tsx',
-      'packages/web/src/components/BookLoadingSpinner.tsx',
-    ]);
+    const errors = validateChangedMirrorPairs(
+      [
+        'packages/app/src/components/BookLoadingSpinner.tsx',
+        'packages/web/src/components/BookLoadingSpinner.tsx',
+      ],
+      ['BookLoadingSpinner.tsx'],
+    );
 
     expect(errors).toEqual([]);
   });
