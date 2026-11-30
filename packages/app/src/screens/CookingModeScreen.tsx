@@ -15,10 +15,8 @@ import {useEffect, useState} from 'react';
 import KeepAwake from 'react-native-keep-awake';
 import type {CookLogInput} from '@eciperay/types';
 
-import {CookLogForm} from '../components/CookLogForm';
 import {ScreenLoadingGate} from '../components/ScreenLoadingGate';
 import {
-  CookingModeCookLogShell,
   CookingModeShell,
   useSwipeNav,
 } from '../components/cooking/CookingModeParts';
@@ -116,32 +114,15 @@ export const CookingModeScreen = ({route, navigation}: CookingProps) => {
     return <ScreenLoadingGate pending>{null}</ScreenLoadingGate>;
   }
 
-  if (showCookLogForm) {
-    return (
-      <CookingModeCookLogShell>
-        <CookLogForm
-          variant="dark"
-          notesPlaceholder={i18n._({
-            id: 'cookingMode.cookLogNotesPlaceholder',
-            message: 'Notes from this cook — what worked, what to change next time (optional)',
-          })}
-          isPending={cookLogMutation.isPending}
-          onSkip={navigation.goBack}
-          onSubmit={values => {
-            cookLogMutation.mutate({
-              authorStarRating: values.rating,
-              notes: values.notes,
-            });
-          }}
-        />
-      </CookingModeCookLogShell>
-    );
-  }
-
   // The DS CookingModePage composes the step overlay, the scaled-ingredients
   // panel, the progress dots and prev/next nav; the host supplies the step
   // state, the pre-composed ingredients heading/lines (scaling + formatting
   // stay host-side), and the callbacks, wrapped in the host swipe shell.
+  // The cook-log form (#664, following the #687 pattern on
+  // RecipeDetailPage/RecipesPage): the page renders the form itself (its
+  // dark RatingForm variant) from the `cookLogForm` data prop, replacing
+  // the step view while the prop is present; the host keeps only the open
+  // state, the mutation, and navigation.
   return (
     <CookingModeShell
       onResponderGrant={onStart}
@@ -170,6 +151,25 @@ export const CookingModeScreen = ({route, navigation}: CookingProps) => {
                   ingredient =>
                     formatScaledIngredientLine(ingredient, scaleFactor),
                 ),
+              }
+            : null
+        }
+        cookLogForm={
+          showCookLogForm
+            ? {
+                notesPlaceholder: i18n._({
+                  id: 'cookingMode.cookLogNotesPlaceholder',
+                  message:
+                    'Notes from this cook — what worked, what to change next time (optional)',
+                }),
+                isPending: cookLogMutation.isPending,
+                onSkip: navigation.goBack,
+                onSubmit: values => {
+                  cookLogMutation.mutate({
+                    authorStarRating: values.rating,
+                    notes: values.notes,
+                  });
+                },
               }
             : null
         }

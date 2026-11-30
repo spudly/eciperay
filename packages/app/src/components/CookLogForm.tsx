@@ -38,7 +38,12 @@ export type CookLogFormProps = {
  * The host cook-log form: @spudly/ui 6.x exports pages only, so the DS
  * RatingForm this form used (the generalized cook-log form, design-system#176)
  * no longer crosses the package boundary and the form lives host-side,
- * mirroring the web host's CookLogForm. The contract is the DS form's,
+ * mirroring the web host's CookLogForm. Since #664 its only consumer is
+ * the Home surface (through RecipesListView's InlineCookLogForm):
+ * CookingMode renders the DS CookingModePage's own form from its
+ * `cookLogForm` data prop, but the DS HomePage exposes no such prop in
+ * @spudly/ui 14.1.0, so the Home log-cook form cannot migrate yet. The
+ * contract is the DS form's,
  * unchanged: the rating and notes are internal state (uncontrolled); only the
  * submit view-model crosses — `onSubmit({rating, notes})` with the notes
  * trimmed and empty notes crossing as null. The rating is optional: submitting

@@ -10,37 +10,20 @@ import {
 import {useLingui} from '@lingui/react';
 import {CookingModePage as CookingModePageView} from '@spudly/ui';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import {useEffect, useState, type ReactNode} from 'react';
+import {useEffect, useState} from 'react';
 import {useNavigate, useParams, useSearchParams} from 'react-router-dom';
 import type {CookLogInput} from '@eciperay/types';
 
 import {ScreenLoadingGate} from '../components/ScreenLoadingGate.js';
-import {CookLogForm} from '../components/cooking/CookLogForm.js';
 import {eciperay} from '../lib/api.js';
 
 /**
- * Dark full-screen shell for the cook-log form shown when cooking mode ends.
- * The form itself is not part of the DS CookingModePage, so the host keeps
- * this layout (mirrors the native CookingModeCookLogShell).
+ * The cook-log form (#664, following the #687 pattern on
+ * RecipeDetailPage/RecipesPage): the DS CookingModePage renders the form
+ * itself (its dark RatingForm variant) from the `cookLogForm` data prop
+ * below, replacing the step view while the prop is present. The host keeps
+ * only the open state, the mutation, and navigation.
  */
-const CookingModeCookLogShell = ({children}: {children: ReactNode}) => (
-  <div
-    style={{
-      position: 'fixed',
-      inset: 0,
-      display: 'flex',
-      flexDirection: 'column',
-      justifyContent: 'center',
-      alignItems: 'center',
-      backgroundColor: '#111827',
-      paddingLeft: 24,
-      paddingRight: 24,
-    }}
-  >
-    {children}
-  </div>
-);
-
 export const CookingModePage = () => {
   const {i18n} = useLingui();
   const {recipeId = ''} = useParams();
@@ -131,22 +114,6 @@ export const CookingModePage = () => {
     return <ScreenLoadingGate pending>{null}</ScreenLoadingGate>;
   }
 
-  if (showCookLogForm) {
-    return (
-      <CookingModeCookLogShell>
-        <CookLogForm
-          isPending={cookLogMutation.isPending}
-          onSkip={() => {
-            void navigate(-1);
-          }}
-          onSubmit={input => {
-            cookLogMutation.mutate(input);
-          }}
-        />
-      </CookingModeCookLogShell>
-    );
-  }
-
   return (
     <CookingModePageView
       recipeTitle={displayRecipe ? displayRecipe.title : ''}
@@ -174,6 +141,35 @@ export const CookingModePage = () => {
                 ingredient =>
                   formatScaledIngredientLine(ingredient, scaleFactor),
               ),
+            }
+          : null
+      }
+      cookLogForm={
+        showCookLogForm
+          ? {
+              title: i18n._({
+                id: 'recipeDetail.cookLogHeading',
+                message: 'How did it go?',
+              }),
+              notesPlaceholder: i18n._({
+                id: 'cookingMode.cookLogNotesPlaceholder',
+                message:
+                  'Notes from this cook — what worked, what to change next time (optional)',
+              }),
+              secondaryLabel: i18n._({
+                id: 'recipeDetail.cookLogSkipLabel',
+                message: 'Skip',
+              }),
+              isPending: cookLogMutation.isPending,
+              onSkip: () => {
+                void navigate(-1);
+              },
+              onSubmit: values => {
+                cookLogMutation.mutate({
+                  authorStarRating: values.rating,
+                  notes: values.notes,
+                });
+              },
             }
           : null
       }
