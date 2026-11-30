@@ -15,8 +15,8 @@ import {useNavigate} from 'react-router-dom';
 import {ProfilePage as ProfilePageView} from '@spudly/ui';
 
 import {ProfileAuthorDisplaySection} from '../components/profile/ProfileAuthorDisplaySection.js';
-import {ProfileFeedbackPreference} from '../components/ProfileFeedbackPreference.js';
 import {ProfileFamilySharingSection} from '../components/profile/ProfileFamilySharingSection.js';
+import {useProfileFeedbackPreferenceProps} from '../components/profile/ProfileFeedbackPreferenceSection.js';
 import {useProfileNutritionGoalsProps} from '../components/profile/ProfileNutritionGoalsSection.js';
 import {ProfileShowLessSection} from '../components/profile/ProfileShowLessSection.js';
 import {buildSubscriptionData} from '../components/profile/subscriptionData.js';
@@ -407,6 +407,7 @@ export const ProfilePage = () => {
 
   const nutritionGoals = useProfileNutritionGoalsProps();
   const accessTokens = useAccessTokensProps(eciperay);
+  const feedbackPreference = useProfileFeedbackPreferenceProps();
 
   return (
     <>
@@ -418,6 +419,7 @@ export const ProfilePage = () => {
         subscription={subscription}
         nutritionGoals={nutritionGoals}
         accessTokens={accessTokens}
+        feedbackPreferenceSection={feedbackPreference}
         transfer={{
           hint: i18n._({
             id: 'profile.transferHint',
@@ -521,12 +523,12 @@ export const ProfilePage = () => {
       {/* Host-only sections DS 14's ProfilePage has no data prop
           for (the generic section slots were removed in #685):
           they render as siblings below the page, in their old
-          relative order. Feedback stays host-composed for the
-          reason recorded on ProfileFeedbackPreference itself. */}
+          relative order. (Feedback preference is no longer one of
+          them: it crosses as the feedbackPreferenceSection data
+          prop since #663 tranche 2.) */}
       <ProfileShowLessSection />
       <ProfileAuthorDisplaySection />
       <ProfileFamilySharingSection />
-      <ProfileFeedbackPreference />
       <input
         ref={fileInputRef}
         type="file"

@@ -22,7 +22,7 @@ import {
   grantLabel,
 } from '../hosts/profile/FamilySharingForm';
 import {ShowLessForm} from '../hosts/profile/ShowLessForm';
-import {ProfileFeedbackPreference} from '../hosts/profile/ProfileFeedbackPreference';
+import {useFeedbackPreferenceProps} from '../hosts/profile/FeedbackPreferenceSection';
 import {SectionAlert, SectionButton} from '../hosts/profile/profileSection';
 import {eciperay} from '../lib/api';
 import {tagsHref} from '../lib/deepLinks';
@@ -180,12 +180,13 @@ export const ProfileScreen = () => {
 
   const accessTokens = useAccessTokensProps(eciperay);
   const nutritionGoals = useNutritionGoalsProps();
+  const feedbackPreference = useFeedbackPreferenceProps();
 
   // DS 14's ProfilePage has no generic section slots (#685): the
   // sections it covers cross as data props (nutritionGoals,
-  // accessTokens, legalLinks below), and the host-only sections
-  // (profile-load alert, author display, show-less, family sharing,
-  // feedback preference) render as siblings after the page.
+  // accessTokens, feedbackPreferenceSection, legalLinks below), and
+  // the host-only sections (profile-load alert, author display,
+  // show-less, family sharing) render as siblings after the page.
   return (
     <>
       <ProfilePage
@@ -204,6 +205,7 @@ export const ProfileScreen = () => {
         ]}
         nutritionGoals={nutritionGoals}
         accessTokens={accessTokens}
+        feedbackPreferenceSection={feedbackPreference}
       />
       {meLoadFailed ? (
         <>
@@ -282,7 +284,6 @@ export const ProfileScreen = () => {
         }}
         onRemove={handleRemoveFamily}
       />
-      <ProfileFeedbackPreference />
     </>
   );
 };
