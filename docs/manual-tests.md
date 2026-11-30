@@ -443,6 +443,14 @@ single star on an unrated one), and the cooking-mode overlay.
    removes it and the history refreshes without it. If the delete request fails,
    an error alert appears in the dialog and the entry stays listed (regression:
    #266).
+10. **Per-step ingredients in cooking mode (#643 tranche 3).** Start cooking
+    mode on a recipe whose steps link ingredients (link some steps in the editor
+    first, leaving one ingredient unreferenced). **Expected:** each step's panel
+    ("For this step") shows only that step's linked ingredients, scaled to the
+    chosen servings; a step with no links shows no panel; the unreferenced
+    ingredient appears on the first step under "Mise en place". Repeat on a
+    recipe with no links at all. **Expected:** the full ingredient list renders
+    on every step, exactly as before tranche 3.
 
 **Run when (case 9):** `packages/web/src/pages/RecipeDetailHost.tsx`,
 `packages/client/src/cookLogsApi.ts`, `packages/server` cook log routes,
@@ -452,7 +460,8 @@ single star on an unrated one), and the cooking-mode overlay.
 `packages/app/src/screens/CookingModeScreen.tsx`,
 `packages/app/src/hosts/recipes/RecipesListView.tsx`,
 `packages/web/src/pages/{Recipes,RecipeDetail,CookingMode}Page.tsx`,
-`packages/web/src/components/cooking/**`.
+`packages/web/src/components/cooking/**`,
+`packages/client/src/cookingModeSteps.ts`.
 
 ---
 
@@ -892,9 +901,8 @@ account (viewer); one QA recipe.
 `packages/web/src/pages/MarketingLandingPage.tsx`,
 `packages/web/src/pages/legal/**`, `packages/web/src/components/shared/**`,
 `@spudly/ui` `PublicRecipePage`, `RecipesPage`, `AppShellPage`,
-`packages/server`
-sharing/visibility routes (including `sharing/share-link` and the share-token
-rotation route),
+`packages/server` sharing/visibility routes (including `sharing/share-link` and
+the share-token rotation route),
 `packages/server/src/lib/{recipeAccess,shareGrant,shareToken}.ts`,
 `packages/server/src/db/migrations/027_recipe_share_tokens.sql`,
 `packages/server/src/routes/ssr/**`,
@@ -1002,8 +1010,8 @@ plan-state rendering and section layout. The cases below are manual._
 `packages/app/src/hosts/profile/**`, `packages/web/src/pages/ProfilePage.tsx`,
 `packages/web/src/components/profile/**`,
 `packages/web/src/components/RootLayout.tsx` (the DS feedback-bubble mount),
-`packages/web/src/components/FeedbackForm.tsx`,
-`packages/server` profile/token/transfer routes,
+`packages/web/src/components/FeedbackForm.tsx`, `packages/server`
+profile/token/transfer routes,
 `packages/server/src/lib/nutritionGoalsQueries.ts`,
 `packages/server/src/lib/mealSchemas.ts`,
 `packages/types/src/types/nutritionGoals.ts`,
