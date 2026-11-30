@@ -1,8 +1,12 @@
 import type {Session} from '@supabase/supabase-js';
 
-import {AuthSessionRejectedError} from './AuthProvider.js';
+import {createAuthSessionRejectedError} from './AuthProvider.js';
+import {
+  isInvalidOrExpiredTokenError,
+  isNetworkError,
+  NETWORK_SYNC_RETRY_DELAY_MS,
+} from './authSessionErrors.js';
 import type {AnalyticsClient} from './createAnalytics.js';
-import type {ApiError} from './createApiClient.js';
 
 /**
  * The slice of the Supabase client the session lifecycle uses. Hosts pass
@@ -41,56 +45,6 @@ export type AuthSessionLifecycle = {
   onAuthenticated: (session: Session) => Promise<void>;
   onSignedOut: () => void;
 };
-
-/**
- * The server's requireAuth middleware rejects a stale bearer token with HTTP
- * 401 and this text as both the `error` code and the message (surfaced verbatim
- * by createApiClient). Any of the three signals is enough: the status is the
- * sturdiest, the code/message keep detection working for errors built before
- * `status` was attached.
- */
-const INVALID_OR_EXPIRED_TOKEN_MESSAGE = 'Invalid or expired token';
-
-/**
- * When the stored session is already gone (e.g. a failed refresh cleared it),
- * api.ts's getToken returns null, the request goes out with no bearer token,
- * and requireAuth answers 401 with this text instead — the same dead-session
- * situation, so it belongs in the same signed-out recovery.
- */
-const MISSING_AUTHORIZATION_TOKEN_MESSAGE = 'Missing authorization token';
-
-/**
- * A network-level failure from createApiClient (typed `network_error` /
- * status 0), or a raw fetch TypeError if one ever slips through untyped:
- * the API was unreachable, which says nothing about the session's validity.
- */
-const isNetworkError = (error: unknown): boolean => {
-  if (!(error instanceof Error)) {
-    return false;
-  }
-  const apiError = error as ApiError;
-  return (
-    apiError.code === 'network_error' ||
-    apiError.status === 0 ||
-    (error instanceof TypeError && error.message === 'Failed to fetch')
-  );
-};
-
-const isInvalidOrExpiredTokenError = (error: unknown): boolean => {
-  if (!(error instanceof Error)) {
-    return false;
-  }
-  const apiError = error as ApiError;
-  return (
-    apiError.status === 401 ||
-    apiError.code === INVALID_OR_EXPIRED_TOKEN_MESSAGE ||
-    apiError.message === INVALID_OR_EXPIRED_TOKEN_MESSAGE ||
-    apiError.code === MISSING_AUTHORIZATION_TOKEN_MESSAGE ||
-    apiError.message === MISSING_AUTHORIZATION_TOKEN_MESSAGE
-  );
-};
-
-const NETWORK_SYNC_RETRY_DELAY_MS = 1000;
 
 /**
  * The auth session lifecycle both hosts run from their AuthProvider: sync
@@ -135,7 +89,11 @@ export const createAuthSessionLifecycle = (
     const readStoredSession = async (): Promise<Session | null> => {
       const {data, error} = await supabase.auth.getSession();
       if (error) {
-        throw error;
+        throw error instanceof Error
+          ? error
+          : new Error('Supabase getSession returned a non-Error failure', {
+              cause: error,
+            });
       }
       return data.session;
     };
@@ -207,7 +165,7 @@ export const createAuthSessionLifecycle = (
     if (clearedOwnSession) {
       onSignedOut();
     }
-    throw new AuthSessionRejectedError(
+    throw createAuthSessionRejectedError(
       signOutFailure instanceof Error
         ? signOutFailure.message
         : 'Sign-out failed after the session token was rejected',
@@ -226,9 +184,9 @@ export const createAuthSessionLifecycle = (
           // was still reported to PostHog as an exception on the first failure
           // (2026-11-17 production recurrence), even though the session is
           // valid. Retry once after a short delay before reporting anything.
-          await new Promise(resolve =>
-            setTimeout(resolve, NETWORK_SYNC_RETRY_DELAY_MS),
-          );
+          await new Promise<void>(resolve => {
+            setTimeout(resolve, NETWORK_SYNC_RETRY_DELAY_MS);
+          });
           if (await isStaleSessionFailure(session)) {
             // A newer session signed in during the delay: its own lifecycle
             // call owns the sync — do not retry (or later identify) for this
@@ -290,132 +248,9 @@ export const createAuthSessionLifecycle = (
   return {onAuthenticated, onSignedOut};
 };
 
-/**
- * The async storage surface {@link createClearStoredSession} needs. Web
- * binds an adapter over `localStorage`; the app binds one over
- * AsyncStorage.
- */
-export type AuthSessionStorage = {
-  getAllKeys: () => Promise<readonly string[]>;
-  getItem: (key: string) => Promise<string | null>;
-  removeMany: (keys: readonly string[]) => Promise<void>;
-};
 
-/**
- * Supabase persists the session in storage under `sb-<project>-auth-token`
- * (plus a `-user` companion key). When signOut itself fails before removing
- * the session (e.g. the storage removal rejects), removing those keys
- * directly is the last resort that keeps a reload from resurrecting the
- * dead session.
- */
-const SUPABASE_AUTH_STORAGE_KEY = /^sb-.+-auth-token(-user)?$/;
-const SUPABASE_AUTH_MAIN_KEY = /^sb-.+-auth-token$/;
-
-/**
- * This client's own Supabase storage keys. supabase-js derives its default
- * storage key from the client URL — `sb-<hostname's first label>-auth-token`,
- * plus a `-user` companion — so the fallback clear is scoped to exactly those
- * two keys: scanning every `sb-*-auth-token` key could delete (or be confused
- * by) another Supabase project's session stored on the same origin. Returns
- * null when the configured URL cannot produce a key, in which case the
- * caller falls back to the pattern scan.
- */
-export const supabaseAuthStorageKeys = (
-  supabaseUrl: string,
-): string[] | null => {
-  try {
-    const projectRef = new URL(supabaseUrl).hostname.split('.')[0];
-    if (!projectRef) {
-      return null;
-    }
-    const mainKey = `sb-${projectRef}-auth-token`;
-    return [mainKey, `${mainKey}-user`];
-  } catch {
-    return null;
-  }
-};
-
-/**
- * Builds the persisted-session clear both hosts inject into the lifecycle.
- * When `ownStorageKeys` are given (web, derived from the configured
- * Supabase URL via {@link supabaseAuthStorageKeys}), the clear is scoped to
- * exactly those keys; without them it falls back to scanning storage for
- * the Supabase auth-token pattern (the app, whose storage is private to
- * the app).
- *
- * The clear is identity-aware: it removes the persisted session ONLY if it
- * still belongs to the rejected session. A concurrent sign-in or refresh
- * can persist a replacement session while the recovery sign-out is
- * pending; deleting the shared storage keys then would destroy that newer
- * session for the next reload even though AuthProvider preserves it in
- * memory. The identity is confirmed immediately before removal — storage
- * offers no compare-and-swap, so a value that changed since the identity
- * read is the last observable chance to spare a replacement session.
- */
-export const createClearStoredSession = (
-  storage: AuthSessionStorage,
-  ownStorageKeys?: readonly string[] | null,
-): ClearStoredSession => {
-  return async (session: Session): Promise<boolean> => {
-    try {
-      const ownKeys = ownStorageKeys ?? null;
-      const keys = ownKeys
-        ? (
-            await Promise.all(
-              ownKeys.map(async key =>
-                (await storage.getItem(key)) !== null ? key : null,
-              ),
-            )
-          ).filter((key): key is string => key !== null)
-        : (await storage.getAllKeys()).filter(key =>
-            SUPABASE_AUTH_STORAGE_KEY.test(key),
-          );
-      const mainKey = ownKeys
-        ? ownKeys[0]
-        : keys.find(key => SUPABASE_AUTH_MAIN_KEY.test(key));
-      let identityBaseline: string | null = null;
-      if (mainKey) {
-        const stored = await storage.getItem(mainKey);
-        if (stored) {
-          identityBaseline = stored;
-          try {
-            const parsed: unknown = JSON.parse(stored);
-            const storedToken =
-              parsed !== null &&
-              typeof parsed === 'object' &&
-              'access_token' in parsed
-                ? (parsed as {access_token?: unknown}).access_token
-                : undefined;
-            if (
-              typeof storedToken === 'string' &&
-              storedToken !== session.access_token
-            ) {
-              return false;
-            }
-          } catch {
-            // Unparseable stored value: it cannot belong to a working newer
-            // session, so it is safe to remove.
-          }
-        }
-      }
-      if (keys.length > 0) {
-        if (identityBaseline !== null && mainKey) {
-          // Confirm the identity immediately before removal: a value that
-          // changed since the identity read is a replacement session
-          // persisted in between, and its keys must be spared.
-          const confirmed = await storage.getItem(mainKey);
-          if (confirmed !== identityBaseline) {
-            return false;
-          }
-        }
-        await storage.removeMany(keys);
-      }
-      return true;
-    } catch {
-      // Storage unavailable (private mode / quota): nothing more can be
-      // cleared locally; the caller still surfaces the sign-out failure and
-      // runs the signed-out cleanup.
-      return true;
-    }
-  };
-};
+export {
+  createClearStoredSession,
+  supabaseAuthStorageKeys,
+  type AuthSessionStorage,
+} from './authSessionStorage.js';

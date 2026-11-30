@@ -11,6 +11,15 @@ import {
   mealPlanDayLabel,
 } from './mealPlanWeek.js';
 
+const entryAt = <T,>(items: readonly T[], index: number): T => {
+  const item = items[index];
+  if (item === undefined) {
+    throw new Error(`expected an entry at index ${index}`);
+  }
+  return item;
+};
+
+
 const nutrition = (
   overrides: Partial<AggregatedNutrition> = {},
 ): AggregatedNutrition => ({
@@ -204,7 +213,7 @@ describe('groupMealPlanEntriesByDay (#539)', () => {
       }),
     );
     expect(groups[0]?.totals).toBeNull();
-    expect(buildMealPlanDayTotals(groups[0]!)).toEqual({dailyTotals: []});
+    expect(buildMealPlanDayTotals(entryAt(groups, 0))).toEqual({dailyTotals: []});
   });
 
   test('day totals rows and satiety label compose from the totals', () => {
@@ -223,7 +232,7 @@ describe('groupMealPlanEntriesByDay (#539)', () => {
         ],
       }),
     );
-    const {dailyTotals, satietyLabel} = buildMealPlanDayTotals(groups[0]!);
+    const {dailyTotals, satietyLabel} = buildMealPlanDayTotals(entryAt(groups, 0));
     expect(dailyTotals).toEqual([
       {label: 'Calories', valueLabel: '1000 cal'},
       {label: 'Protein', valueLabel: '60g protein'},

@@ -2,7 +2,6 @@ import {
   makeRecipeDetail,
   makeRecipeVersionDetail,
 } from './test/fixtures/recipe.js';
-
 import {mergeVersionIntoRecipe} from './mergeVersionIntoRecipe.js';
 
 describe('mergeVersionIntoRecipe', () => {

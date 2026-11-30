@@ -34,6 +34,7 @@ const mapInstructions = (
       // Stored ingredient links (#643) enter the form so the editor
       // can show and correct them; dropping them here would erase
       // every link on the next save.
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- stored payloads from before #643 may omit the field, whatever the current type says
       ingredientReferences: [...(ingredientReferences ?? [])],
     }));
 

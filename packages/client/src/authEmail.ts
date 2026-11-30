@@ -8,7 +8,7 @@ export const AUTH_EMAIL_ERROR_MESSAGE = 'Enter a valid email address';
 // addresses must not be blocked before the auth call.
 export const authEmailSchema = z.email({
   pattern: z.regexes.rfc5322Email,
-  message: AUTH_EMAIL_ERROR_MESSAGE,
+  error: AUTH_EMAIL_ERROR_MESSAGE,
 });
 
 /**

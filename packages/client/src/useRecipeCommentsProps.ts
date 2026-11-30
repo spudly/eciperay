@@ -1,10 +1,11 @@
 import {useLingui} from '@lingui/react';
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useQuery} from '@tanstack/react-query';
 import {useState} from 'react';
 
 import {useAuth} from './AuthProvider.js';
 import type {EciperayClient} from './createEciperayClient.js';
 import {queryKeys} from './queryKeys.js';
+import {useRecipeCommentMutations} from './useRecipeCommentMutations.js';
 import type {RecipeCommentsViewProps} from './ui/recipeDetailViewComponents.js';
 
 export type UseRecipeCommentsPropsOptions = {
@@ -54,32 +55,11 @@ export const useRecipeCommentsProps = (
 ): RecipeCommentsViewProps => {
   const {i18n} = useLingui();
   const {session} = useAuth();
-  const queryClient = useQueryClient();
   const currentUserId = session?.user.id;
   const [draft, setDraft] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
   const [commentError, setCommentError] = useState<string | null>(null);
-
-  // Comment mutations surface rejections instead of failing silently
-  // (#418, web): the draft/edit text stays in place so nothing is
-  // lost, and the server's reason is shown through the view's error
-  // prop.
-  const showCommentError = (action: string) => (error: Error) => {
-    if (!surfaceMutationErrors) {
-      return;
-    }
-    setCommentError(
-      `${action}: ${
-        error instanceof Error
-          ? error.message
-          : i18n._({
-              id: 'recipeDetail.pleaseTryAgain',
-              message: 'Please try again.',
-            })
-      }`,
-    );
-  };
 
   const commentsQueryKey = publicList
     ? queryKeys.recipeComments(recipeId, shareToken)
@@ -101,57 +81,19 @@ export const useRecipeCommentsProps = (
   });
   const comments = Array.isArray(data) ? data : [];
 
-  const invalidateComments = () => {
-    void queryClient.invalidateQueries({queryKey: commentsQueryKey});
-  };
+  const {createMutation, updateMutation, deleteMutation} =
+    useRecipeCommentMutations({
+      client,
+      recipeId,
+      commentsQueryKey,
+      surfaceMutationErrors,
+      i18n,
+      setDraft,
+      setEditingId,
+      setEditDraft,
+      setCommentError,
+    });
 
-  const createMutation = useMutation({
-    mutationFn: (body: string) =>
-      client.recipes.createComment(recipeId, {body}),
-    onSuccess: () => {
-      setDraft('');
-      setCommentError(null);
-      invalidateComments();
-    },
-    onError: showCommentError(
-      i18n._({
-        id: 'recipeComments.couldNotPost',
-        message: 'Could not post comment',
-      }),
-    ),
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: ({commentId, body}: {commentId: string; body: string}) =>
-      client.recipes.updateComment(recipeId, commentId, {body}),
-    onSuccess: () => {
-      setEditingId(null);
-      setEditDraft('');
-      setCommentError(null);
-      invalidateComments();
-    },
-    onError: showCommentError(
-      i18n._({
-        id: 'recipeComments.couldNotUpdate',
-        message: 'Could not update comment',
-      }),
-    ),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (commentId: string) =>
-      client.recipes.deleteComment(recipeId, commentId),
-    onSuccess: () => {
-      setCommentError(null);
-      invalidateComments();
-    },
-    onError: showCommentError(
-      i18n._({
-        id: 'recipeComments.couldNotDelete',
-        message: 'Could not delete comment',
-      }),
-    ),
-  });
 
   return {
     comments: comments.map(comment => ({

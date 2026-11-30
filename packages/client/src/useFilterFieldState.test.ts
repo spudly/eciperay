@@ -52,6 +52,7 @@ describe('useFilterFieldState', () => {
 
 describe('parseRecipeListFilterValues', () => {
   test('returns undefined when the carrier holds no filter object', () => {
+    // eslint-disable-next-line unicorn/no-useless-undefined -- pins that an explicit undefined carrier means "no saved filters"
     expect(parseRecipeListFilterValues(undefined)).toBeUndefined();
     expect(parseRecipeListFilterValues(null)).toBeUndefined();
     expect(parseRecipeListFilterValues('filters')).toBeUndefined();

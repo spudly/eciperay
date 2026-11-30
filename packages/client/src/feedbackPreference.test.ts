@@ -40,12 +40,14 @@ describe('feedbackPreference', () => {
   test('works against an async storage', async () => {
     const entries = new Map<string, string>();
     const storage: FeedbackShortcutStorage = {
-      getItem: async (key: string) => entries.get(key) ?? null,
-      setItem: async (key: string, value: string) => {
+      getItem: (key: string) => Promise.resolve(entries.get(key) ?? null),
+      setItem: (key: string, value: string) => {
         entries.set(key, value);
+        return Promise.resolve();
       },
-      removeItem: async (key: string) => {
+      removeItem: (key: string) => {
         entries.delete(key);
+        return Promise.resolve();
       },
     };
     await writeFeedbackShortcutEnabled(storage, true);

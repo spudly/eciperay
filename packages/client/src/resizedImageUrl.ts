@@ -15,7 +15,7 @@ export function resizedImageUrl(
   imageUrl: string | null | undefined,
   width: number,
 ): string | null {
-  if (imageUrl == null) {
+  if (imageUrl === null || imageUrl === undefined) {
     return null;
   }
   let parsed: URL;
