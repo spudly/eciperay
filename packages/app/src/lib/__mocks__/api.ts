@@ -63,6 +63,11 @@ export const eciperay = {
     delete: jest.fn(),
     shoppingList: jest.fn(),
   },
+  discovery: {
+    showLess: jest.fn(),
+    undoShowLess: jest.fn(),
+    listShowLess: jest.fn().mockResolvedValue([]),
+  },
   account: {
     getNutritionGoals: jest.fn(),
     putNutritionGoals: jest.fn(),
