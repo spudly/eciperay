@@ -109,11 +109,6 @@ export const PLATFORM_ONLY: PlatformOnlyEntry[] = [
       'Web profile section for the show-less review/reset surface (#623); the soft-negative signal is web discovery-only, no app equivalent yet.',
   },
   {
-    path: 'AnalyticsConsentBanner.tsx',
-    platform: 'web',
-    reason: 'Browser cookie/consent banner; no native equivalent.',
-  },
-  {
     path: 'AppShell.tsx',
     platform: 'web',
     reason:
@@ -148,11 +143,6 @@ export const PLATFORM_ONLY: PlatformOnlyEntry[] = [
     platform: 'web',
     reason:
       'React Router route error page view (eciperay#257); the app uses React Navigation, which has no URL routing or router error boundary.',
-  },
-  {
-    path: 'MobileAppInstallBanner.tsx',
-    platform: 'web',
-    reason: 'Promotes native app install from the mobile web experience.',
   },
   {
     path: 'RecipePageHead.tsx',
