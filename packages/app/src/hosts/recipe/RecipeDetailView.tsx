@@ -565,22 +565,20 @@ export const RecipeDetailView = ({
         cookTimeLabel: displayRecipe.cookTimeMin
           ? `${displayRecipe.cookTimeMin}m`
           : undefined,
-        // Tips (#635 tranche 2): @spudly/ui 14's overview carries a
-        // singular cookingTipLabel (DS #721), so the version's tips
-        // cross as one label — each tip keeps its "Tip: " lead-in, in
-        // array order; omitted entirely when the version has none. A
-        // plural DS prop (one line per tip) is the DS follow-up.
-        cookingTipLabel:
+        // Tips (#635 tranche 2): @spudly/ui 14.3's overview carries
+        // plural cookingTipLabels (DS #918, replacing the singular
+        // cookingTipLabel from DS #721) — one label per tip, each
+        // keeping its "Tip: " lead-in, in array order; omitted
+        // entirely when the version has none.
+        cookingTipLabels:
           displayRecipe.tips && displayRecipe.tips.length > 0
-            ? displayRecipe.tips
-                .map(tip =>
-                  i18n._({
-                    id: 'recipeDetail.tipLabel',
-                    message: 'Tip: {tip}',
-                    values: {tip},
-                  }),
-                )
-                .join(' ')
+            ? displayRecipe.tips.map(tip =>
+                i18n._({
+                  id: 'recipeDetail.tipLabel',
+                  message: 'Tip: {tip}',
+                  values: {tip},
+                }),
+              )
             : undefined,
         actionMessage,
         cookingHref: recipeCookHref(

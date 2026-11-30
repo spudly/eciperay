@@ -43,18 +43,6 @@ export const PLATFORM_ONLY: PlatformOnlyEntry[] = [
       'App cook-log form, created in the @spudly/ui 6.x migration as the host replacement for the design system RatingForm (an internal view in 6.x); web has its own implementation at cooking/CookLogForm.tsx.',
   },
   {
-    path: 'recipe/SortableIngredientList.tsx',
-    platform: 'app',
-    reason:
-      'App sortable list slot implementation (react-native-draggable-flatlist) for the design system RecipeFormPage; the web implementation uses dnd-kit. The mirror-pair registration was retired in the @spudly/ui 6.x migration (see the web entry).',
-  },
-  {
-    path: 'recipe/SortableInstructionList.tsx',
-    platform: 'app',
-    reason:
-      'App sortable list slot implementation (react-native-draggable-flatlist) for the design system RecipeFormPage; the web implementation uses dnd-kit. The mirror-pair registration was retired in the @spudly/ui 6.x migration (see the web entry).',
-  },
-  {
     path: 'cooking/CookLogForm.tsx',
     platform: 'web',
     reason:

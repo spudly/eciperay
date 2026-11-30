@@ -73,9 +73,10 @@ describe('RecipeDetailHost', () => {
         tips: ['Let it rest for juicier meat', 'Season generously'],
       });
       expect(
-        await screen.findByText(
-          'Tip: Let it rest for juicier meat Tip: Season generously',
-        ),
+        await screen.findByText('Tip: Let it rest for juicier meat'),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText('Tip: Season generously'),
       ).toBeInTheDocument();
     });
 

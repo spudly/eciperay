@@ -185,10 +185,9 @@ describe('RecipeDetailView', () => {
       tips: ['Let it rest for juicier meat', 'Season generously'],
     });
     expect(
-      await findByText(
-        'Tip: Let it rest for juicier meat Tip: Season generously',
-      ),
+      await findByText('Tip: Let it rest for juicier meat'),
     ).toBeTruthy();
+    expect(await findByText('Tip: Season generously')).toBeTruthy();
   });
 
   test('renders the overview mapping: stats, chips, lifecycle, engagement', async () => {
