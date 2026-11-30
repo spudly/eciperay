@@ -22,7 +22,7 @@ describe('HomeEntry', () => {
     vi.useRealTimers();
   });
 
-  test('shows loading state while auth resolves', async () => {
+  test('renders nothing while auth resolves (#667)', async () => {
     mockUseAuth.mockReturnValue({session: null, isLoading: true});
     await renderWithProviders(<HomeEntry />, {withAuth: false});
     expect(screen.queryByRole('status')).toBeNull();
@@ -31,7 +31,10 @@ describe('HomeEntry', () => {
       vi.advanceTimersByTime(100);
     });
 
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    // No local spinner gate anymore: neither landing variant renders
+    // until auth settles.
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByText(LANDING_HERO_TITLE)).toBeNull();
   });
 
   test('shows marketing landing page when logged out', async () => {

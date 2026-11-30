@@ -10,7 +10,6 @@ import {useNavigate, useParams} from 'react-router-dom';
 
 import {ImportReviewPage as ImportReviewPageView} from '@spudly/ui';
 
-import {ScreenLoadingGate} from '../components/ScreenLoadingGate.js';
 import {eciperay} from '../lib/api.js';
 
 export const ImportReviewPage = () => {
@@ -50,8 +49,11 @@ export const ImportReviewPage = () => {
       ? errorMessage(acceptMutation.error ?? startEditsMutation.error)
       : null;
 
+  // #667: the DS ImportReviewPage carries no `loading` prop and its
+  // preview comes from the loaded recipe, so render nothing while it
+  // loads instead of the retired local spinner gate.
   if (isLoading || !recipe) {
-    return <ScreenLoadingGate pending>{null}</ScreenLoadingGate>;
+    return null;
   }
 
   const preview = recipeDetailToInput(recipe);

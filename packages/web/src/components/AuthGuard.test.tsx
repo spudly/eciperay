@@ -22,7 +22,7 @@ describe('AuthGuard', () => {
     vi.useRealTimers();
   });
 
-  test('shows loading state', async () => {
+  test('renders nothing while auth is loading (#667)', async () => {
     mockUseAuth.mockReturnValue({session: null, isLoading: true});
     await renderWithProviders(
       <Routes>
@@ -38,13 +38,18 @@ describe('AuthGuard', () => {
       </Routes>,
       {withAuth: false},
     );
+    // No local spinner gate anymore: the guard renders nothing until
+    // auth settles (there is no DS page on this route to carry a
+    // `loading` prop).
     expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByText('Protected')).toBeNull();
 
     act(() => {
       vi.advanceTimersByTime(100);
     });
 
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByText('Protected')).toBeNull();
   });
 
   test('redirects when no session', async () => {

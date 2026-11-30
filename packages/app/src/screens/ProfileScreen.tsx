@@ -11,22 +11,24 @@ import {useLingui} from '@lingui/react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useState} from 'react';
 import {Alert} from 'react-native';
-import type {AuthorDisplaySettings, FamilyShareGrant} from '@eciperay/types';
+import type {AuthorDisplaySettings} from '@eciperay/types';
 
 import {ProfilePage} from '@spudly/ui';
+import type {ProfilePageFamilySharing} from '@spudly/ui';
+import {Button, Text, YStack} from 'tamagui';
 
 import {useNutritionGoalsProps} from '../hosts/profile/NutritionGoalsSection';
-import {AuthorDisplayForm} from '../hosts/profile/AuthorDisplayForm';
-import {
-  FamilySharingForm,
-  grantLabel,
-} from '../hosts/profile/FamilySharingForm';
-import {ShowLessForm} from '../hosts/profile/ShowLessForm';
 import {useFeedbackPreferenceProps} from '../hosts/profile/FeedbackPreferenceSection';
-import {SectionAlert, SectionButton} from '../hosts/profile/profileSection';
 import {eciperay} from '../lib/api';
 import {tagsHref} from '../lib/deepLinks';
 import {supabase} from '../lib/supabase';
+
+type FamilyGrant = ProfilePageFamilySharing['grants'][number];
+
+const grantLabel = (grant: FamilyGrant): string =>
+  grant.recipientDisplayName
+    ? `${grant.recipientDisplayName} (${grant.recipientEmail})`
+    : grant.recipientEmail;
 
 export const ProfileScreen = () => {
   const {i18n} = useLingui();
@@ -159,7 +161,7 @@ export const ProfileScreen = () => {
     },
   });
 
-  const handleRemoveFamily = (grant: FamilyShareGrant) => {
+  const handleRemoveFamily = (grant: FamilyGrant) => {
     Alert.alert(
       'Remove family sharing',
       `Remove family sharing for ${grantLabel(grant)}? They will no longer see your private recipes unless a recipe was shared with them individually.`,
@@ -182,11 +184,12 @@ export const ProfileScreen = () => {
   const nutritionGoals = useNutritionGoalsProps();
   const feedbackPreference = useFeedbackPreferenceProps();
 
-  // DS 14's ProfilePage has no generic section slots (#685): the
-  // sections it covers cross as data props (nutritionGoals,
-  // accessTokens, feedbackPreferenceSection, legalLinks below), and
-  // the host-only sections (profile-load alert, author display,
-  // show-less, family sharing) render as siblings after the page.
+  // DS ProfilePage has no generic section slots (#685): every
+  // section it covers crosses as a data prop — nutritionGoals,
+  // accessTokens, feedbackPreferenceSection, and (since #666 /
+  // DS #873) authorDisplay, showLess, and familySharing — plus the
+  // legalLinks below. Only the profile-load alert has no DS section
+  // to carry it, so it renders inline after the page.
   return (
     <>
       <ProfilePage
@@ -205,85 +208,83 @@ export const ProfileScreen = () => {
         ]}
         nutritionGoals={nutritionGoals}
         accessTokens={accessTokens}
+        authorDisplay={{
+          settings: authorDisplay,
+          saving: saveAuthorDisplayMutation.isPending,
+          saveDisabled: !savedAuthorDisplay,
+          error:
+            authorDisplayError ??
+            (authorDisplayLoadFailed
+              ? i18n._({
+                  id: 'profile.authorDisplayLoadError',
+                  message:
+                    'Could not load your author display settings: {error}',
+                  values: {error: errorMessage(authorDisplayLoadError)},
+                })
+              : null),
+          onChange: setAuthorDisplay,
+          onSave: () => {
+            saveAuthorDisplayMutation.mutate();
+          },
+        }}
+        showLess={{
+          entries: showLessEntries,
+          loading: showLessLoading,
+          loadFailed: showLessLoadFailed,
+          undoingId: undoShowLessMutation.isPending
+            ? undoShowLessMutation.variables
+            : null,
+          error: showLessError,
+          onUndo: sourceRecipeId => {
+            undoShowLessMutation.mutate(sourceRecipeId);
+          },
+        }}
+        familySharing={{
+          grants: familyGrants,
+          loading: familyLoading,
+          loadFailed: familyLoadFailed,
+          loadError: familyLoadFailed
+            ? `Could not load your family sharing designations: ${errorMessage(familyLoadError)}`
+            : null,
+          email: familyEmail,
+          onEmailChange: next => {
+            setFamilyEmail(next);
+            // Editing the address after a failure clears the stale
+            // mutation error (query-load errors stay separate).
+            setFamilyError(null);
+          },
+          adding: addFamilyMutation.isPending,
+          removingId: removeFamilyMutation.isPending
+            ? removeFamilyMutation.variables
+            : null,
+          error: familyError,
+          onAdd: () => {
+            const nextEmail = familyEmail.trim();
+            if (nextEmail) {
+              // A retry starts clean, mirroring the web host.
+              setFamilyError(null);
+              addFamilyMutation.mutate(nextEmail);
+            }
+          },
+          onRemove: handleRemoveFamily,
+        }}
         feedbackPreferenceSection={feedbackPreference}
       />
       {meLoadFailed ? (
-        <>
-          <SectionAlert
-            severity="error"
-            message={`Could not load your profile: ${errorMessage(meLoadError)}`}
-          />
-          <SectionButton
+        <YStack
+          gap="$3"
+          padding="$4"
+        >
+          <Text>{`Could not load your profile: ${errorMessage(meLoadError)}`}</Text>
+          <Button
             onPress={() => {
               void refetchMe();
             }}
           >
             Try again
-          </SectionButton>
-        </>
+          </Button>
+        </YStack>
       ) : null}
-      <AuthorDisplayForm
-        settings={authorDisplay}
-        saving={saveAuthorDisplayMutation.isPending}
-        saveDisabled={!savedAuthorDisplay}
-        error={
-          authorDisplayError ??
-          (authorDisplayLoadFailed
-            ? i18n._({
-                id: 'profile.authorDisplayLoadError',
-                message: 'Could not load your author display settings: {error}',
-                values: {error: errorMessage(authorDisplayLoadError)},
-              })
-            : null)
-        }
-        onChange={setAuthorDisplay}
-        onSave={() => {
-          saveAuthorDisplayMutation.mutate();
-        }}
-      />
-      <ShowLessForm
-        entries={showLessEntries}
-        isLoading={showLessLoading}
-        loadFailed={showLessLoadFailed}
-        undoingId={
-          undoShowLessMutation.isPending ? undoShowLessMutation.variables : null
-        }
-        error={showLessError}
-        onUndo={sourceRecipeId => {
-          undoShowLessMutation.mutate(sourceRecipeId);
-        }}
-      />
-      <FamilySharingForm
-        grants={familyGrants}
-        isLoading={familyLoading}
-        loadFailed={familyLoadFailed}
-        email={familyEmail}
-        onEmailChange={next => {
-          setFamilyEmail(next);
-          // Editing the address after a failure clears the stale
-          // mutation error (query-load errors stay separate).
-          setFamilyError(null);
-        }}
-        adding={addFamilyMutation.isPending}
-        removingId={
-          removeFamilyMutation.isPending ? removeFamilyMutation.variables : null
-        }
-        error={
-          familyError ??
-          (familyLoadFailed
-            ? `Could not load your family sharing designations: ${errorMessage(familyLoadError)}`
-            : null)
-        }
-        onAdd={() => {
-          const nextEmail = familyEmail.trim();
-          if (nextEmail) {
-            // A retry starts clean, mirroring the web section.
-            setFamilyError(null);
-            addFamilyMutation.mutate(nextEmail);
-          }
-        }}
-        onRemove={handleRemoveFamily}
-      />
     </>
   );
 };

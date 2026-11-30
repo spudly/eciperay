@@ -1,6 +1,6 @@
 import React from 'react';
 import {fireEvent, waitFor} from '@testing-library/react-native';
-import {Linking} from 'react-native';
+import {Alert, Linking} from 'react-native';
 import {
   FeedbackPreferenceContextProvider,
   PRIVACY_POLICY_URL,
@@ -31,6 +31,13 @@ jest.mock('../lib/api');
 const mockGetNutritionGoals = eciperay.account.getNutritionGoals as jest.Mock;
 const mockPutNutritionGoals = eciperay.account.putNutritionGoals as jest.Mock;
 const mockGetAuthorDisplay = eciperay.account.getAuthorDisplay as jest.Mock;
+const mockPutAuthorDisplay = eciperay.account.putAuthorDisplay as jest.Mock;
+const mockListFamilySharing = eciperay.account
+  .listFamilySharing as jest.Mock;
+const mockDeleteFamilySharing = eciperay.account
+  .deleteFamilySharing as jest.Mock;
+const mockListShowLess = eciperay.discovery.listShowLess as jest.Mock;
+const mockUndoShowLess = eciperay.discovery.undoShowLess as jest.Mock;
 const mockMe = eciperay.auth.me as jest.Mock;
 
 const renderProfileScreen = async () =>
@@ -70,6 +77,13 @@ describe('ProfileScreen', () => {
       satietyScoreMin: null,
       satietyScoreMax: null,
     });
+    mockGetAuthorDisplay.mockResolvedValue({
+      displayName: 'Chef Alex',
+      showOnPublicRecipes: true,
+    });
+    mockPutAuthorDisplay.mockImplementation(async settings => settings);
+    mockListFamilySharing.mockResolvedValue([]);
+    mockListShowLess.mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -177,5 +191,72 @@ describe('ProfileScreen', () => {
     const {findByText} = await renderProfileScreen();
     await fireEvent.press(await findByText('Save goals'));
     expect(await findByText('Goals failed')).toBeTruthy();
+  });
+
+  // #666: author display, family sharing, and show-less are DS
+  // ProfilePage data props now (the local forms are deleted); these
+  // pin the host logic the props carry at screen level.
+  test('loads and saves author display settings through the data prop', async () => {
+    const {findByText, findByDisplayValue} = await renderProfileScreen();
+    expect(await findByDisplayValue('Chef Alex')).toBeTruthy();
+    expect(
+      await findByText(
+        'This name will be displayed on published recipes as their author.',
+      ),
+    ).toBeTruthy();
+    await fireEvent.press(await findByText('Save author display'));
+    await waitFor(() => {
+      expect(mockPutAuthorDisplay).toHaveBeenCalledWith({
+        displayName: 'Chef Alex',
+        showOnPublicRecipes: true,
+      });
+    });
+  });
+
+  test('lists family sharing grants and confirms removal through the data prop', async () => {
+    mockListFamilySharing.mockResolvedValue([
+      {
+        ownerUserId: 'user-uuid-1',
+        recipientUserId: 'recipient-uuid-1',
+        recipientEmail: 'sister@example.com',
+        recipientDisplayName: 'Sister',
+        createdAt: '2026-11-20T00:00:00.000Z',
+      },
+    ]);
+    mockDeleteFamilySharing.mockResolvedValue(undefined);
+    const alertSpy = jest.spyOn(Alert, 'alert');
+    const {findByText} = await renderProfileScreen();
+    expect(await findByText('Sister (sister@example.com)')).toBeTruthy();
+    await fireEvent.press(await findByText('Remove'));
+    expect(alertSpy).toHaveBeenCalledWith(
+      'Remove family sharing',
+      expect.stringContaining('Sister (sister@example.com)'),
+      expect.any(Array),
+    );
+    const buttons = alertSpy.mock.calls[0]?.[2] as
+      | {text?: string; onPress?: () => void}[]
+      | undefined;
+    buttons?.find(button => button.text === 'Remove')?.onPress?.();
+    await waitFor(() => {
+      expect(mockDeleteFamilySharing).toHaveBeenCalledWith('recipient-uuid-1');
+    });
+  });
+
+  test('lists show-less entries and undoes one through the data prop', async () => {
+    mockListShowLess.mockResolvedValue([
+      {
+        userId: 'user-uuid-1',
+        sourceRecipeId: 'recipe-1',
+        createdAt: '2026-11-20T00:00:00.000Z',
+        title: 'Tomato Soup',
+      },
+    ]);
+    mockUndoShowLess.mockResolvedValue(undefined);
+    const {findByText} = await renderProfileScreen();
+    expect(await findByText('Tomato Soup')).toBeTruthy();
+    await fireEvent.press(await findByText('Undo'));
+    await waitFor(() => {
+      expect(mockUndoShowLess).toHaveBeenCalledWith('recipe-1');
+    });
   });
 });

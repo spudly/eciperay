@@ -8,11 +8,7 @@ export type PlatformOnlyEntry = {
 };
 
 /** Same relative path in packages/app and packages/web src/components */
-export const MIRROR_PAIRS = [
-  'InlineLoadingIndicator.tsx',
-  'ScreenLoadingGate.tsx',
-  'BookLoadingSpinner.tsx',
-] as const;
+export const MIRROR_PAIRS = [] as const;
 
 export type MirrorPairPath = (typeof MIRROR_PAIRS)[number];
 
@@ -66,34 +62,10 @@ export const PLATFORM_ONLY: PlatformOnlyEntry[] = [
       'Web ProfilePage extract for max-lines; app ProfileScreen keeps goals query state inline.',
   },
   {
-    path: 'profile/ProfileAuthorDisplaySection.tsx',
-    platform: 'web',
-    reason:
-      'Web profile section for the author-display setting (#411); the app renders its own AuthorDisplayForm host component in hosts/profile.',
-  },
-  {
-    path: 'profile/ProfileFamilySharingSection.tsx',
-    platform: 'web',
-    reason:
-      'Web profile section for family sharing (#617); the app renders its own FamilySharingForm host component in hosts/profile.',
-  },
-  {
-    path: 'profile/ProfileShowLessSection.tsx',
-    platform: 'web',
-    reason:
-      'Web profile section for "show less like this" (#623); the app renders its own ShowLessForm host component in hosts/profile.',
-  },
-  {
     path: 'RecipesPageHead.tsx',
     platform: 'web',
     reason:
       'Injects the public browse ItemList JSON-LD (#411) into the document head; no native equivalent.',
-  },
-  {
-    path: 'profile/ProfileShowLessSection.tsx',
-    platform: 'web',
-    reason:
-      'Web profile section for the show-less review/reset surface (#623); the soft-negative signal is web discovery-only, no app equivalent yet.',
   },
   {
     path: 'AppShell.tsx',

@@ -22,7 +22,6 @@ import {
 import {AppShell} from '../components/AppShell.js';
 import {RecipePageHead} from '../components/RecipePageHead.js';
 import {RouteErrorView} from '../components/RouteErrorView.js';
-import {ScreenLoadingGate} from '../components/ScreenLoadingGate.js';
 import {eciperay} from '../lib/api.js';
 import {recipeViewHistoryStorage} from '../lib/recipeViewHistoryStorage.js';
 
@@ -253,11 +252,10 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
       ? publicQuery.isLoading
       : authedQuery.isPending && !authedRecipe;
   if (decidingPending) {
-    return publicRoute ? (
-      dsState('loading')
-    ) : (
-      <ScreenLoadingGate pending>{null}</ScreenLoadingGate>
-    );
+    // #667: the app route renders the DS page's loading state directly
+    // too — dsState wraps it in the AppShell only on the public route;
+    // the app route's shell comes from the router layout.
+    return dsState('loading');
   }
 
   // App route only: a settled 404 from the authenticated fetch wins
@@ -363,7 +361,7 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   if (!authedQuery.isPending && !authedRecipe) {
     return <RouteErrorView isNotFound={!error} />;
   }
-  return <ScreenLoadingGate pending>{null}</ScreenLoadingGate>;
+  return <DsRecipeDetailPage state="loading" />;
 };
 
 /**

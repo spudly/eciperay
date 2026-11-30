@@ -23,7 +23,6 @@ import {useParams} from 'react-router-dom';
 
 import {MealPlanEntryPicker} from '../components/MealPlanEntryPicker.js';
 import {RouteErrorView} from '../components/RouteErrorView.js';
-import {ScreenLoadingGate} from '../components/ScreenLoadingGate.js';
 import {eciperay} from '../lib/api.js';
 import {
   useMealPlanInlineEditing,
@@ -286,11 +285,15 @@ export const MealPlanDetailPage = () => {
     return <RouteErrorView isNotFound={!error} />;
   }
 
-  return (
-    <ScreenLoadingGate pending={isLoading}>
-      {plan ? <MealPlanDetailContent plan={plan} planId={planId} /> : null}
-    </ScreenLoadingGate>
-  );
+  // #667: the DS page's own loading state replaces the retired local
+  // spinner gate.
+  if (isLoading) {
+    return <MealPlanDetailPageView state="loading" />;
+  }
+
+  return plan ? (
+    <MealPlanDetailContent plan={plan} planId={planId} />
+  ) : null;
 };
 
 /**

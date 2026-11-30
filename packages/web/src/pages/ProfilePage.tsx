@@ -1,4 +1,8 @@
-import type {BulkImportResult, RecipeExportBundle} from '@eciperay/types';
+import type {
+  AuthorDisplaySettings,
+  BulkImportResult,
+  RecipeExportBundle,
+} from '@eciperay/types';
 import {
   errorMessage,
   queryKeys,
@@ -13,12 +17,10 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 
 import {ProfilePage as ProfilePageView} from '@spudly/ui';
+import type {ProfilePageFamilySharing} from '@spudly/ui';
 
-import {ProfileAuthorDisplaySection} from '../components/profile/ProfileAuthorDisplaySection.js';
-import {ProfileFamilySharingSection} from '../components/profile/ProfileFamilySharingSection.js';
 import {useProfileFeedbackPreferenceProps} from '../components/profile/ProfileFeedbackPreferenceSection.js';
 import {useProfileNutritionGoalsProps} from '../components/profile/ProfileNutritionGoalsSection.js';
-import {ProfileShowLessSection} from '../components/profile/ProfileShowLessSection.js';
 import {buildSubscriptionData} from '../components/profile/subscriptionData.js';
 import {downloadAccountExportBundle} from '../lib/downloadAccountExport.js';
 import {downloadRecipeExportBundle} from '../lib/downloadRecipeExport.js';
@@ -68,6 +70,13 @@ const formatImportSummary = (i18n: I18n, result: BulkImportResult) => {
 
 const formatAccountError = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
+
+type FamilyGrant = ProfilePageFamilySharing['grants'][number];
+
+const grantLabel = (grant: FamilyGrant): string =>
+  grant.recipientDisplayName
+    ? `${grant.recipientDisplayName} (${grant.recipientEmail})`
+    : grant.recipientEmail;
 
 // Bounded reconciliation after checkout or a portal return. The
 // entitlement endpoint reads subscription state that Paddle webhooks
@@ -405,6 +414,159 @@ export const ProfilePage = () => {
     }
   };
 
+  // --- Author display (the page's `authorDisplay` data prop, #666) ---
+  // Author display on public recipes (#411): the owner chooses the
+  // name shown as the author of their published recipes — and whether
+  // it is shown at all. The name also feeds the Recipe JSON-LD
+  // `author`. DS ProfilePage renders the section itself from this
+  // data prop (#873); the host keeps the query, the form state as a
+  // whole, and the save mutation.
+  const [authorSettings, setAuthorSettings] =
+    useState<AuthorDisplaySettings>({
+      displayName: '',
+      showOnPublicRecipes: true,
+    });
+  const [authorSaveError, setAuthorSaveError] = useState<string | null>(null);
+
+  const {
+    data: savedAuthorSettings,
+    isError: authorLoadFailed,
+    error: authorLoadError,
+  } = useQuery({
+    queryKey: queryKeys.authorDisplay(userId),
+    queryFn: () => eciperay.account.getAuthorDisplay(),
+  });
+
+  useEffect(() => {
+    if (savedAuthorSettings) {
+      setAuthorSettings(savedAuthorSettings);
+    }
+  }, [savedAuthorSettings]);
+
+  const saveAuthorMutation = useMutation({
+    mutationFn: () => eciperay.account.putAuthorDisplay(authorSettings),
+    onSuccess: data => {
+      setAuthorSettings(data);
+      setAuthorSaveError(null);
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.authorDisplay(userId),
+      });
+      // Prefix invalidations: cached discovery lists (any filter set)
+      // and public recipe details carry the old author name otherwise.
+      void queryClient.invalidateQueries({queryKey: ['publicRecipeDiscovery']});
+      void queryClient.invalidateQueries({queryKey: ['publicRecipe']});
+    },
+    onError: error => {
+      setAuthorSaveError(errorMessage(error));
+    },
+  });
+
+  // --- Show less like this (the page's `showLess` data prop, #666) ---
+  // The review/reset surface for the soft negative signal (#623):
+  // each entry is a source recipe the user asked to see less of; Undo
+  // removes the entry and restores the ranking of similar recipes.
+  const [showLessError, setShowLessError] = useState<string | null>(null);
+
+  const {
+    data: showLessEntries = [],
+    isLoading: showLessLoading,
+    isError: showLessLoadFailed,
+    error: showLessLoadError,
+  } = useQuery({
+    queryKey: queryKeys.showLess(userId),
+    queryFn: () => eciperay.discovery.listShowLess(),
+  });
+
+  const undoShowLessMutation = useMutation({
+    mutationFn: (sourceRecipeId: string) =>
+      eciperay.discovery.undoShowLess(sourceRecipeId),
+    onSuccess: () => {
+      setShowLessError(null);
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.showLess(userId),
+      });
+      // The undo restores similar recipes' ranking in discovery.
+      void queryClient.invalidateQueries({queryKey: ['publicRecipeDiscovery']});
+    },
+    onError: error => {
+      setShowLessError(errorMessage(error));
+    },
+  });
+
+  // --- Family sharing (the page's `familySharing` data prop, #666) ---
+  // The owner designates another Eciperay account by email (#617);
+  // while the designation stands, that person automatically sees the
+  // owner's whole recipe library. Removing a designation ends that
+  // access immediately (per-recipe grants are unaffected).
+  const [familyEmail, setFamilyEmail] = useState('');
+  const [familyError, setFamilyError] = useState<string | null>(null);
+
+  const {
+    data: familyGrants = [],
+    isLoading: familyLoading,
+    isError: familyLoadFailed,
+    error: familyLoadError,
+  } = useQuery({
+    queryKey: queryKeys.familySharing(userId),
+    queryFn: () => eciperay.account.listFamilySharing(),
+  });
+
+  const invalidateFamily = () =>
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.familySharing(userId),
+    });
+
+  const addFamilyMutation = useMutation({
+    mutationFn: (email: string) => eciperay.account.createFamilySharing(email),
+    onSuccess: () => {
+      setFamilyEmail('');
+      setFamilyError(null);
+      void invalidateFamily();
+    },
+    onError: error => {
+      setFamilyError(errorMessage(error));
+    },
+  });
+
+  const removeFamilyMutation = useMutation({
+    mutationFn: (recipientUserId: string) =>
+      eciperay.account.deleteFamilySharing(recipientUserId),
+    onSuccess: () => {
+      setFamilyError(null);
+      void invalidateFamily();
+    },
+    onError: error => {
+      setFamilyError(errorMessage(error));
+    },
+  });
+
+  const handleAddFamily = () => {
+    const nextEmail = familyEmail.trim();
+    if (nextEmail) {
+      // A retry starts clean: the previous attempt's error must not
+      // sit over the new request (it returns via onError if it fails).
+      setFamilyError(null);
+      addFamilyMutation.mutate(nextEmail);
+    }
+  };
+
+  const handleFamilyEmailChange = (next: string) => {
+    setFamilyEmail(next);
+    // Editing the address after a failure clears the stale error.
+    setFamilyError(null);
+  };
+
+  const handleRemoveFamily = (grant: FamilyGrant) => {
+    const confirmed = window.confirm(
+      `Remove family sharing for ${grantLabel(grant)}? They will no longer see your private recipes unless a recipe was shared with them individually.`,
+    );
+    if (confirmed) {
+      // Same retry rule as Add: the new request starts clean.
+      setFamilyError(null);
+      removeFamilyMutation.mutate(grant.recipientUserId);
+    }
+  };
+
   const nutritionGoals = useProfileNutritionGoalsProps();
   const accessTokens = useAccessTokensProps(eciperay);
   const feedbackPreference = useProfileFeedbackPreferenceProps();
@@ -419,6 +581,52 @@ export const ProfilePage = () => {
         subscription={subscription}
         nutritionGoals={nutritionGoals}
         accessTokens={accessTokens}
+        showLess={{
+          entries: showLessEntries,
+          loading: showLessLoading,
+          loadFailed: showLessLoadFailed,
+          loadFailedMessage: showLessLoadFailed
+            ? `Could not load your show-less list: ${errorMessage(showLessLoadError)}. Reload the page to try again.`
+            : undefined,
+          undoingId: undoShowLessMutation.isPending
+            ? (undoShowLessMutation.variables ?? null)
+            : null,
+          error: showLessError,
+          onUndo: sourceRecipeId => {
+            undoShowLessMutation.mutate(sourceRecipeId);
+          },
+        }}
+        authorDisplay={{
+          settings: authorSettings,
+          onChange: setAuthorSettings,
+          saving: saveAuthorMutation.isPending,
+          saveDisabled: !savedAuthorSettings,
+          error:
+            authorSaveError ??
+            (authorLoadFailed
+              ? `Could not load your author display settings: ${errorMessage(authorLoadError)}. Reload the page to try again.`
+              : null),
+          onSave: () => {
+            saveAuthorMutation.mutate();
+          },
+        }}
+        familySharing={{
+          grants: familyGrants,
+          loading: familyLoading,
+          loadFailed: familyLoadFailed,
+          loadError: familyLoadFailed
+            ? `Could not load your family sharing designations: ${errorMessage(familyLoadError)}. Reload the page to try again.`
+            : null,
+          email: familyEmail,
+          onEmailChange: handleFamilyEmailChange,
+          adding: addFamilyMutation.isPending,
+          removingId: removeFamilyMutation.isPending
+            ? (removeFamilyMutation.variables ?? null)
+            : null,
+          error: familyError,
+          onAdd: handleAddFamily,
+          onRemove: handleRemoveFamily,
+        }}
         feedbackPreferenceSection={feedbackPreference}
         transfer={{
           hint: i18n._({
@@ -520,15 +728,6 @@ export const ProfilePage = () => {
           },
         ]}
       />
-      {/* Host-only sections DS 14's ProfilePage has no data prop
-          for (the generic section slots were removed in #685):
-          they render as siblings below the page, in their old
-          relative order. (Feedback preference is no longer one of
-          them: it crosses as the feedbackPreferenceSection data
-          prop since #663 tranche 2.) */}
-      <ProfileShowLessSection />
-      <ProfileAuthorDisplaySection />
-      <ProfileFamilySharingSection />
       <input
         ref={fileInputRef}
         type="file"

@@ -3,7 +3,6 @@ import {useAuth} from '@eciperay/client';
 import {RecipesPage} from '../pages/RecipesPage.js';
 
 import {AppShell} from './AppShell.js';
-import {ScreenLoadingGate} from './ScreenLoadingGate.js';
 
 // The ONE unified browse route (#622, Stephen's decisions
 // 2026-11-21 and 2026-11-23: /recipes survives and /discover is
@@ -20,8 +19,11 @@ import {ScreenLoadingGate} from './ScreenLoadingGate.js';
 export const RecipesRoute = () => {
   const {isLoading} = useAuth();
 
+  // #667: while auth resolves, render nothing — the unified page mounts
+  // once auth settles (its own sections carry their loading states);
+  // the retired local spinner gate is gone.
   if (isLoading) {
-    return <ScreenLoadingGate pending>{null}</ScreenLoadingGate>;
+    return null;
   }
 
   return (

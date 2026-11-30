@@ -1,12 +1,12 @@
 import {queryKeys} from '@eciperay/client';
 import type {MealPlanDetail} from '@eciperay/types';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
+import {MealPlanDetailPage} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
 
 import {MealPlanDetailView} from '../hosts/meals/MealPlanDetailView';
 import {MealPlanEntryPicker} from '../hosts/meals/MealPlanEntryPicker';
 import {useMealPlanInlineEditing} from '../hosts/meals/useMealPlanInlineEditing';
-import {ScreenLoadingGate} from '../components/ScreenLoadingGate';
 import {eciperay} from '../lib/api';
 import {
   mealHref,
@@ -30,13 +30,14 @@ export const MealPlanDetailScreen = ({route}: Props) => {
     queryFn: () => eciperay.mealPlans.get(planId),
   });
 
-  return (
-    <ScreenLoadingGate pending={isLoading || !plan}>
-      {plan ? (
-        <MealPlanDetailContent plan={plan} planId={planId} />
-      ) : null}
-    </ScreenLoadingGate>
-  );
+  // #667: the DS page's own loading state replaces the retired local
+  // spinner gate; a missing plan stays on it (there is no not-found UI,
+  // here or in the page).
+  if (isLoading || !plan) {
+    return <MealPlanDetailPage state="loading" />;
+  }
+
+  return <MealPlanDetailContent plan={plan} planId={planId} />;
 };
 
 /**

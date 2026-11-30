@@ -15,7 +15,6 @@ import {useEffect, useState} from 'react';
 import KeepAwake from 'react-native-keep-awake';
 import type {CookLogInput} from '@eciperay/types';
 
-import {ScreenLoadingGate} from '../components/ScreenLoadingGate';
 import {
   CookingModeShell,
   useSwipeNav,
@@ -106,12 +105,32 @@ export const CookingModeScreen = ({route, navigation}: CookingProps) => {
   };
   const {onStart, onEnd} = useSwipeNav(goNext, goPrev);
 
-  // Gate the whole cooking view — including the Done path and the cook log
-  // form — on the recipe having loaded. Before it resolves, versionId can
-  // still be empty (no versionId route param), and a cook log submitted in
-  // that window posts to an empty-version URL and is silently lost (#247).
+  // Hold the whole cooking view — including the Done path and the cook
+  // log form — on the DS page's loading skeleton (#667) until the recipe
+  // has loaded. Before it resolves, versionId can still be empty (no
+  // versionId route param), and a cook log submitted in that window
+  // posts to an empty-version URL and is silently lost (#247).
   if (isLoading || !recipe) {
-    return <ScreenLoadingGate pending>{null}</ScreenLoadingGate>;
+    return (
+      <CookingModeShell
+        onResponderGrant={onStart}
+        onResponderRelease={onEnd}
+      >
+        <CookingModePage
+          loading
+          recipeTitle=""
+          steps={[]}
+          stepIndex={0}
+          ingredients={null}
+          cookLogForm={null}
+          onPrev={goPrev}
+          onNext={goNext}
+          onDone={() => {
+            setShowCookLogForm(true);
+          }}
+        />
+      </CookingModeShell>
+    );
   }
 
   // The DS CookingModePage composes the step overlay, the scaled-ingredients
