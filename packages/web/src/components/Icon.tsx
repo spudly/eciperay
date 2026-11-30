@@ -19,11 +19,12 @@ import {
  *
  * The shell's glyphs are NOT rendered through this component any more: #451
  * adopted the design system's AppShellPage, whose nav takes DS icon registry
- * names as data. What remains here serves the two non-shell surfaces no DS page
- * owns yet — FeedbackBubble (`message-circle`) and StaleVersionHint
- * (`alert-triangle`). Per Stephen's 2026-11-07 ruling on #451, the DS will own
- * those surfaces through exported pages; when such pages land, these usages
- * migrate and this component retires.
+ * names as data. What remains here serves the non-shell surfaces no DS page
+ * owns yet — StaleVersionHint and RecipeWarningsBanner (`alert-triangle`);
+ * the feedback bubble's glyph crossed to the DS with its surface in #669.
+ * Per Stephen's 2026-11-07 ruling on #451, the DS will own those surfaces
+ * through exported pages; when such pages land, these usages migrate and
+ * this component retires.
  */
 const iconNames = [
   'home',
