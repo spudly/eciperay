@@ -14,9 +14,11 @@ type Props = {
   secondaryLabel?: string;
 };
 
-// Parity note (design-system#126): the app no longer mirrors this
-// form — it renders the design system CookLogForm — and this web
-// implementation remains until web adoption in B7.
+// Parity note (#664): CookingMode on both hosts now renders the DS
+// CookingModePage's own form from its `cookLogForm` data prop, so this
+// web implementation remains ONLY for the web HomePage surface — the DS
+// HomePage exposes no `cookLogForm` prop in @spudly/ui 14.1.0, so the
+// Home log-cook form cannot migrate yet without losing the surface.
 export const CookLogForm = ({
   onSubmit,
   onSkip,

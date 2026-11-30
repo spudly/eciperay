@@ -1,4 +1,3 @@
-import {tokens} from '@spudly/ui';
 import type {ReactNode} from 'react';
 import {useState} from 'react';
 import {GestureResponderEvent, View} from 'react-native';
@@ -15,24 +14,15 @@ import {GestureResponderEvent, View} from 'react-native';
  * What stays here is only what the page contract cannot express:
  *
  * - The swipe shell (gestures are host behavior; the page deliberately has no
- *   swipe navigation — its docblock leaves the swipe shell app-side),
- * - The cook-log shell: the cook log is not part of CookingModePage, so its dark
- *   shell stays host-side here, while the form itself is the shared host
- *   CookLogForm (components/CookLogForm).
+ *   swipe navigation — its docblock leaves the swipe shell app-side).
+ *
+ * The cook-log shell that used to live here is gone (#664): the DS
+ * CookingModePage renders its cook-log form itself from the host's
+ * `cookLogForm` data prop, replacing the step view, so no host shell or
+ * local form remains for that state.
  */
 
 const shellStyle = {flex: 1} as const;
-
-/* The old ui-cooking-mode-overlay: flex-1, justify-center, bg-gray-900
-   (gray ramp step 10), px-6 — kept for the cook-log state, whose dark
-   shell the DS page does not provide. */
-const cookLogShellStyle = {
-  flex: 1,
-  justifyContent: 'center',
-  alignItems: 'center',
-  backgroundColor: tokens.colors.gray.gray10,
-  paddingHorizontal: tokens.spacing[6],
-} as const;
 
 export const CookingModeShell = ({
   children,
@@ -54,10 +44,6 @@ export const CookingModeShell = ({
   >
     {children}
   </View>
-);
-
-export const CookingModeCookLogShell = ({children}: {children: ReactNode}) => (
-  <View style={cookLogShellStyle}>{children}</View>
 );
 
 /* istanbul ignore next -- swipe gesture handlers; tested via button navigation; not simulatable in RNTL */

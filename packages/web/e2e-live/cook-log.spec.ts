@@ -53,7 +53,7 @@ test.describe('live cook log', () => {
     });
 
     await reachCookLogForm(page, created.id);
-    await page.getByRole('button', {name: '4 stars'}).click();
+    await page.getByRole('radio', {name: 'Rate 4 out of 5 stars'}).click();
     await page
       .getByPlaceholder('Notes from this cook — what worked, what to change next time (optional)')
       .fill('CI cook log notes');

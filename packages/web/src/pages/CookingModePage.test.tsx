@@ -206,7 +206,9 @@ describe('CookingModePage', () => {
       expect(screen.getByText('Done')).toBeInTheDocument();
     });
     await userEvent.click(screen.getByText('Done'));
-    await userEvent.click(screen.getByLabelText('5 stars'));
+    await userEvent.click(
+      screen.getByRole('radio', {name: 'Rate 5 out of 5 stars'}),
+    );
     await userEvent.click(screen.getByText('Save'));
     await waitFor(() => {
       expect(screen.getByText('Recipe detail')).toBeInTheDocument();
