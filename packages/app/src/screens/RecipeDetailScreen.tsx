@@ -10,8 +10,9 @@ import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {Alert} from 'react-native';
 
+import {RecipeDetailPage} from '@spudly/ui';
+
 import {RecipeDetailView} from '../hosts/recipe/RecipeDetailView';
-import {ScreenLoadingGate} from '../components/ScreenLoadingGate';
 import {eciperay} from '../lib/api';
 import {mergeVersionIntoRecipe} from '@eciperay/client';
 import {recipeViewHistoryStorage} from '../lib/recipeViewHistoryStorage';
@@ -106,12 +107,12 @@ export const RecipeDetailScreen = ({route, navigation}: DetailProps) => {
     setServings(null);
   }, [activeVersionId]);
 
-  // The app's loading gate (with its delayed spinner) stays app-side, as
-  // the page's contract documents: the view only ever receives the ready
-  // state, and a missing recipe stays on the gate — the screen has no
+  // #667: the DS page's own loading state replaces the retired local
+  // spinner gate: the view only ever receives the ready state, and a
+  // missing recipe stays on the loading state — the screen has no
   // distinct not-found UI.
   if (isLoading || !recipe || !displayRecipe) {
-    return <ScreenLoadingGate pending>{null}</ScreenLoadingGate>;
+    return <RecipeDetailPage state="loading" />;
   }
 
   const currentServings = servings ?? displayRecipe.servings;

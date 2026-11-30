@@ -4,7 +4,6 @@ import {useQuery} from '@tanstack/react-query';
 import {useState} from 'react';
 import {useNavigate, useParams} from 'react-router-dom';
 
-import {ScreenLoadingGate} from '../components/ScreenLoadingGate.js';
 import {eciperay} from '../lib/api.js';
 
 export const MealCookingModePage = () => {
@@ -24,7 +23,6 @@ export const MealCookingModePage = () => {
 
   const {
     data: plan,
-    isLoading,
     error: planError,
     isLoadingError: isPlanLoadingError,
   } = useQuery({
@@ -80,24 +78,26 @@ export const MealCookingModePage = () => {
     );
   }
 
+  // #667: MealCookingModePage carries no loading state (ready/error
+  // only), so while the meal or plan is still loading there is no DS
+  // skeleton to render — render nothing (the error state above still
+  // pre-empts a failed load).
+  if (!plan || !meal) {
+    return null;
+  }
+
   return (
-    <ScreenLoadingGate pending={isLoading || !plan || !meal}>
-      {plan && meal ? (
-        <MealCookingModePageView
-          steps={plan.steps}
-          mealTitle={meal.title}
-          stepIndex={stepIndex}
-          onPrev={() => {
-            setStepIndex(current => Math.max(0, current - 1));
-          }}
-          onNext={() => {
-            setStepIndex(current =>
-              Math.min(plan.steps.length - 1, current + 1),
-            );
-          }}
-          onDone={onDone}
-        />
-      ) : null}
-    </ScreenLoadingGate>
+    <MealCookingModePageView
+      steps={plan.steps}
+      mealTitle={meal.title}
+      stepIndex={stepIndex}
+      onPrev={() => {
+        setStepIndex(current => Math.max(0, current - 1));
+      }}
+      onNext={() => {
+        setStepIndex(current => Math.min(plan.steps.length - 1, current + 1));
+      }}
+      onDone={onDone}
+    />
   );
 };

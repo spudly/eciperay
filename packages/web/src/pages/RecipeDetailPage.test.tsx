@@ -209,7 +209,7 @@ describe('RecipeDetailPage', () => {
     expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
   });
 
-  test('stays on the loading gate while a recipe fetch is paused offline', async () => {
+  test('stays on the DS loading state while a recipe fetch is paused offline', async () => {
     ReactQuery.onlineManager.setOnline(false);
     try {
       const queryClient = makeQueryClient();
@@ -231,13 +231,14 @@ describe('RecipeDetailPage', () => {
       expect(state?.fetchStatus).toBe('paused');
 
       // A paused fetch has isLoading false in TanStack Query v5; the page
-      // must stay on the loading gate (isPending), not render not-found
-      // for a recipe that may exist.
+      // must stay on the DS loading state (isPending), not render
+      // not-found for a recipe that may exist.
       expect(screen.queryByText('Page not found')).not.toBeInTheDocument();
       expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
-      // The gate's spinner appears after its 100 ms delay; finding it
-      // proves the page is on the loading gate, not just blank.
-      await screen.findByRole('status', {name: 'Loading'});
+      // The DS loading skeleton renders its section headings; finding
+      // one proves the page is on the loading state, not just blank
+      // (#667 — the local spinner gate is retired).
+      await screen.findByText('Ingredients');
     } finally {
       ReactQuery.onlineManager.setOnline(true);
     }

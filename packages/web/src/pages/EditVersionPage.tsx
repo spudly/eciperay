@@ -10,7 +10,6 @@ import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {useNavigate, useParams} from 'react-router-dom';
 import type {RecipeVersionInput} from '@eciperay/types';
 
-import {ScreenLoadingGate} from '../components/ScreenLoadingGate.js';
 import {eciperay} from '../lib/api.js';
 
 import {RecipeFormHost} from './RecipeFormHost.js';
@@ -41,8 +40,11 @@ export const EditVersionPage = () => {
     void navigate(`${buildRecipePath({id: recipeId})}?versionId=${versionId}`);
   };
 
+  // #667: the DS EditVersionPage needs the loaded version for its props
+  // and carries no `loading` prop, so render nothing while it loads
+  // instead of the retired local spinner gate.
   if (isLoading || !version) {
-    return <ScreenLoadingGate pending>{null}</ScreenLoadingGate>;
+    return null;
   }
 
   return (

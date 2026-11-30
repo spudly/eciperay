@@ -59,11 +59,10 @@ type MealPlanDetailViewOwnProps = {
  * entry's quantity meta line), in exactly the composition the hand-rolled view
  * rendered.
  *
- * Loading stays app-side, as the DS contract records: the screen keeps its
- * ScreenLoadingGate (with its delayed spinner) around this host, so the page is
- * only ever driven in its ready state here; the union's loading member serves
- * the page's standalone use. A missing plan stays on the gate — there is no
- * not-found UI, here or in the page.
+ * Loading is the DS page's own state (#667): the screen renders the
+ * page's `{state: 'loading'}` member while the plan loads, so this host
+ * only ever drives the page in its ready state. A missing plan stays on
+ * the loading state — there is no not-found UI, here or in the page.
  *
  * The goals section's composition mirrors NutritionGoalProgressView, which this
  * screen no longer renders (the section itself is view-modeled into the page,

@@ -10,7 +10,6 @@ import {useQuery, useQueryClient} from '@tanstack/react-query';
 import type {RecipeInput} from '@eciperay/types';
 
 import {RecipeForm} from '../hosts/recipe/RecipeForm';
-import {ScreenLoadingGate} from '../components/ScreenLoadingGate';
 import {eciperay} from '../lib/api';
 import type {RecipesStackParamList} from '../navigation/types';
 
@@ -33,8 +32,11 @@ export const EditRecipeScreen = ({route, navigation}: Props) => {
     navigation.navigate('RecipeDetail', {recipeId});
   };
 
+  // #667: the DS EditRecipePage shell carries no `loading` prop and the
+  // form cannot render without the recipe, so render nothing while it
+  // loads instead of the retired local spinner gate.
   if (isLoading || !recipe) {
-    return <ScreenLoadingGate pending>{null}</ScreenLoadingGate>;
+    return null;
   }
 
   return (

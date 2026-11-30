@@ -14,7 +14,6 @@ import {useEffect, useRef, useState} from 'react';
 import {useNavigate, useParams} from 'react-router-dom';
 
 import {RouteErrorView} from '../components/RouteErrorView.js';
-import {ScreenLoadingGate} from '../components/ScreenLoadingGate.js';
 import {eciperay} from '../lib/api.js';
 
 type SelectedRecipe = {id: string; label: string; servings: number};
@@ -180,9 +179,9 @@ export const MealEditPage = () => {
   };
 
   return (
-    <ScreenLoadingGate pending={isEdit && mealLoading}>
-      <MealFormPageView
-        title={title}
+    <MealFormPageView
+      loading={isEdit && mealLoading}
+      title={title}
         notes={notes}
         searchText={searchText}
         onSearchTextChange={setSearchText}
@@ -269,7 +268,6 @@ export const MealEditPage = () => {
           setFormError(null);
           saveMutation.mutate();
         }}
-      />
-    </ScreenLoadingGate>
+    />
   );
 };

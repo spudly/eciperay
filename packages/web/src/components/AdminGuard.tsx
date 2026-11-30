@@ -5,8 +5,6 @@ import {Navigate, Outlet} from 'react-router-dom';
 
 import {eciperay} from '../lib/api.js';
 
-import {ScreenLoadingGate} from './ScreenLoadingGate.js';
-
 /**
  * Route guard for admin-only pages (#621): a non-admin who navigates directly
  * to an admin route is redirected to /recipes, matching the treatment other
@@ -27,8 +25,11 @@ export const AdminGuard = () => {
     queryFn: () => eciperay.auth.me(),
   });
 
+  // #667: no DS page/view exists on this guard route to carry a
+  // `loading` prop while /auth/me resolves — render nothing instead of
+  // the retired local spinner gate.
   if (isLoading) {
-    return <ScreenLoadingGate pending>{null}</ScreenLoadingGate>;
+    return null;
   }
 
   // A failed /auth/me is not a non-admin verdict (#650 review): show an
