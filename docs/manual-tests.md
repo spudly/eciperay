@@ -901,8 +901,9 @@ account (viewer); one QA recipe.
 `packages/web/src/pages/MarketingLandingPage.tsx`,
 `packages/web/src/pages/legal/**`, `packages/web/src/components/shared/**`,
 `@spudly/ui` `PublicRecipePage`, `RecipesPage`, `AppShellPage`,
-`packages/server` sharing/visibility routes (including `sharing/share-link` and
-the share-token rotation route),
+`packages/server`
+sharing/visibility routes (including `sharing/share-link` and the share-token
+rotation route),
 `packages/server/src/lib/{recipeAccess,shareGrant,shareToken}.ts`,
 `packages/server/src/db/migrations/027_recipe_share_tokens.sql`,
 `packages/server/src/routes/ssr/**`,
@@ -1010,8 +1011,8 @@ plan-state rendering and section layout. The cases below are manual._
 `packages/app/src/hosts/profile/**`, `packages/web/src/pages/ProfilePage.tsx`,
 `packages/web/src/components/profile/**`,
 `packages/web/src/components/RootLayout.tsx` (the DS feedback-bubble mount),
-`packages/web/src/components/FeedbackForm.tsx`, `packages/server`
-profile/token/transfer routes,
+`packages/web/src/components/FeedbackForm.tsx`,
+`packages/server` profile/token/transfer routes,
 `packages/server/src/lib/nutritionGoalsQueries.ts`,
 `packages/server/src/lib/mealSchemas.ts`,
 `packages/types/src/types/nutritionGoals.ts`,
