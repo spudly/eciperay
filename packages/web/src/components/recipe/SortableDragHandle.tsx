@@ -1,21 +1,23 @@
 import {useSortable} from '@dnd-kit/sortable';
 import {CSS} from '@dnd-kit/utilities';
-import {tokens} from '@spudly/ui';
+import type {ReactNode} from 'react';
 
 import {dragRowOpacity} from './sortableDrag.js';
 
-type Props = {rowKey: string; label: string};
+type Props = {rowKey: string; label: string; grip: ReactNode};
 
 /**
- * The web host's dnd-kit drag handle for one DS recipe-form row (B7 T5,
- * eciperay#555): Stephen's 2026-11-09 boundary on design-system#130 keeps the
- * drag container host-side — this component holds the row's sortable activator
- * and is bound into the DS row views through their lists' `renderDragHandle`,
- * so no drag library enters the design system. The host's single DndContext (in
- * RecipeFormHost) routes the drag-end back to the owning list as a new rows
- * array via sortableDrag.ts.
+ * The web host's dnd-kit drag activator for one DS recipe-form row (B7 T5,
+ * eciperay#555; grip visual adopted in #671): Stephen's 2026-11-26 boundary
+ * revision (design-system#878/#926) — the DS owns the handle VISUAL and the
+ * host keeps only the drag behavior. The DS list views pass their rendered
+ * grip (DragHandleView) into `renderDragHandle` as the third argument; this
+ * component renders that grip inside the row's sortable activator button and
+ * holds no grip styling or label text of its own. The host's single
+ * DndContext (in RecipeFormHost) routes the drag-end back to the owning list
+ * as a new rows array via sortableDrag.ts.
  */
-export const SortableDragHandle = ({rowKey, label}: Props) => {
+export const SortableDragHandle = ({rowKey, label, grip}: Props) => {
   const {
     attributes,
     listeners,
@@ -38,19 +40,18 @@ export const SortableDragHandle = ({rowKey, label}: Props) => {
         transform: CSS.Transform.toString(transform),
         transition,
         cursor: 'grab',
-        borderRadius: 2,
-        border: `1px solid ${tokens.colors.gray.gray4}`,
+        border: 'none',
         backgroundColor: 'transparent',
-        padding: '4px 8px',
-        fontSize: tokens.typography.fontSize.xs,
-        fontFamily: tokens.typography.fontFamily.sans,
-        color: tokens.colors.gray.gray8,
+        padding: 0,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
         opacity: dragRowOpacity(isDragging),
       }}
       {...attributes}
       {...listeners}
     >
-      Drag
+      {grip}
     </button>
   );
 };

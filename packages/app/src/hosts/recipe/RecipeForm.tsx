@@ -69,8 +69,10 @@ import {
 import {supabase} from '../../lib/supabase';
 
 import {recipeImagePreviewStyles} from '../../components/recipe/recipeImagePreviewStyles';
-import {createEmptyIngredientRow} from '../../components/recipe/SortableIngredientList';
-import {createEmptyInstructionRow} from '../../components/recipe/SortableInstructionList';
+import {
+  createEmptyIngredientRow,
+  createEmptyInstructionRow,
+} from '../../components/recipe/emptyFormRows';
 
 type Props = {
   initial: RecipeFormInitial;
