@@ -339,6 +339,14 @@ msgid "cookingMode.ingredientsHeadingScaled"
 msgstr "Ingredients (scaled to {label})"
 
 #. js-lingui-explicit-id
+msgid "cookingMode.miseEnPlaceHeading"
+msgstr "Mise en place"
+
+#. js-lingui-explicit-id
+msgid "cookingMode.stepIngredientsHeading"
+msgstr "For this step"
+
+#. js-lingui-explicit-id
 #: src/pages/RecipeFormHost.tsx:1033
 msgid "recipeForm.ingredientsChanged"
 msgstr "Ingredients changed from parent version ({summary})"

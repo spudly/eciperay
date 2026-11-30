@@ -1,4 +1,5 @@
 import {
+  buildCookingModeSteps,
   formatScaledIngredientLine,
   formatServingsLabel,
   invalidateRecipeQueries,
@@ -137,6 +138,11 @@ export const CookingModeScreen = ({route, navigation}: CookingProps) => {
   // panel, the progress dots and prev/next nav; the host supplies the step
   // state, the pre-composed ingredients heading/lines (scaling + formatting
   // stay host-side), and the callbacks, wrapped in the host swipe shell.
+  // Per-step ingredients (#643 tranche 3): buildCookingModeSteps derives
+  // each step's own panel from its ingredientReferences — a recipe with
+  // no links leaves the field absent and keeps the page-level panel
+  // below on every step; meal cook mode is not covered here because
+  // MealCookPlan steps carry no ingredientReferences.
   // The cook-log form (#664, following the #687 pattern on
   // RecipeDetailPage/RecipesPage): the page renders the form itself (its
   // dark RatingForm variant) from the `cookLogForm` data prop, replacing
@@ -149,7 +155,21 @@ export const CookingModeScreen = ({route, navigation}: CookingProps) => {
     >
       <CookingModePage
         recipeTitle={displayRecipe?.title ?? ''}
-        steps={steps.map(s => ({stepNumber: s.stepNumber, body: s.body}))}
+        steps={buildCookingModeSteps(
+          steps,
+          displayRecipe?.ingredients ?? [],
+          scaleFactor,
+          {
+            miseEnPlace: i18n._({
+              id: 'cookingMode.miseEnPlaceHeading',
+              message: 'Mise en place',
+            }),
+            forThisStep: i18n._({
+              id: 'cookingMode.stepIngredientsHeading',
+              message: 'For this step',
+            }),
+          },
+        )}
         stepIndex={step}
         ingredients={
           displayRecipe

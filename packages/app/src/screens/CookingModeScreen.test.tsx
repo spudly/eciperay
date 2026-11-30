@@ -93,7 +93,9 @@ describe('CookingModeScreen', () => {
     expect(await findByText('Ingredients (4 servings)~')).toBeTruthy();
     await fireEvent.press(await findByText('Done'));
     expect(
-      await findByPlaceholderText('Notes from this cook — what worked, what to change next time (optional)~'),
+      await findByPlaceholderText(
+        'Notes from this cook — what worked, what to change next time (optional)~',
+      ),
     ).toBeTruthy();
   });
 
@@ -123,6 +125,29 @@ describe('CookingModeScreen', () => {
     );
     expect(await findByText('4 cups Flour')).toBeTruthy();
     expect(await findByText(/scaled to 8 servings/)).toBeTruthy();
+  });
+
+  test('shows only the active step’s ingredients when steps carry references (#643)', async () => {
+    const base = makeRecipeDetail();
+    mockGet.mockResolvedValue(
+      makeRecipeDetail({
+        instructions: base.instructions.map((instruction, index) => ({
+          ...instruction,
+          ingredientReferences: [index === 0 ? 'i-1' : 'i-2'],
+        })),
+      }),
+    );
+    const {findByText, queryByText} = await renderWithProviders(
+      <CookingModeScreen {...stackProps} />,
+    );
+    expect(await findByText('Mix dry ingredients')).toBeTruthy();
+    expect(await findByText('For this step')).toBeTruthy();
+    expect(await findByText('2 cups Flour')).toBeTruthy();
+    expect(queryByText('Salt')).toBeNull();
+    await fireEvent.press(await findByText('Next →'));
+    expect(await findByText('Bake at 350°F')).toBeTruthy();
+    expect(await findByText('Salt')).toBeTruthy();
+    expect(queryByText('2 cups Flour')).toBeNull();
   });
 
   test('shows cook log form on Done press', async () => {

@@ -1,4 +1,5 @@
 import {
+  buildCookingModeSteps,
   formatScaledIngredientLine,
   formatServingsLabel,
   invalidateRecipeQueries,
@@ -18,10 +19,10 @@ import {eciperay} from '../lib/api.js';
 
 /**
  * The cook-log form (#664, following the #687 pattern on
- * RecipeDetailPage/RecipesPage): the DS CookingModePage renders the form
- * itself (its dark RatingForm variant) from the `cookLogForm` data prop
- * below, replacing the step view while the prop is present. The host keeps
- * only the open state, the mutation, and navigation.
+ * RecipeDetailPage/RecipesPage): the DS CookingModePage renders the form itself
+ * (its dark RatingForm variant) from the `cookLogForm` data prop below,
+ * replacing the step view while the prop is present. The host keeps only the
+ * open state, the mutation, and navigation.
  */
 export const CookingModePage = () => {
   const {i18n} = useLingui();
@@ -135,10 +136,21 @@ export const CookingModePage = () => {
   return (
     <CookingModePageView
       recipeTitle={displayRecipe ? displayRecipe.title : ''}
-      steps={steps.map(instruction => ({
-        stepNumber: instruction.stepNumber,
-        body: instruction.body,
-      }))}
+      steps={buildCookingModeSteps(
+        steps,
+        displayRecipe?.ingredients ?? [],
+        scaleFactor,
+        {
+          miseEnPlace: i18n._({
+            id: 'cookingMode.miseEnPlaceHeading',
+            message: 'Mise en place',
+          }),
+          forThisStep: i18n._({
+            id: 'cookingMode.stepIngredientsHeading',
+            message: 'For this step',
+          }),
+        },
+      )}
       stepIndex={step}
       ingredients={
         displayRecipe
