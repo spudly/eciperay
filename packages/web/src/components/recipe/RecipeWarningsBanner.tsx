@@ -1,7 +1,5 @@
 import {tokens} from '@spudly/ui';
 
-import {Icon} from '../Icon.js';
-
 type Props = {
   heading: string;
   lines: string[];
@@ -13,6 +11,13 @@ type Props = {
  * ingredients no step mentions, and ingredients steps mention that
  * are not on the list. The host computes the warnings and formats the
  * lines; this component only renders them.
+ *
+ * The warning marker is the same text glyph the app banner renders
+ * (#668): hosts no longer render glyphs through a local Icon
+ * component — DS surfaces select their own icons from semantic
+ * identity (DS #880), and @spudly/ui's RecipeDetailPage carries no
+ * warnings slot yet, so the banner keeps its DS warning tokens and
+ * the cross-platform ⚠ marker until the DS page owns the treatment.
  */
 export const RecipeWarningsBanner = ({heading, lines}: Props) => (
   <section
@@ -37,7 +42,7 @@ export const RecipeWarningsBanner = ({heading, lines}: Props) => (
         fontWeight: tokens.typography.fontWeight.semibold,
       }}
     >
-      <Icon name="alert-triangle" size={16} />
+      <span aria-hidden="true">⚠</span>
       {heading}
     </p>
     <ul style={{margin: 0, paddingInlineStart: tokens.spacing[5]}}>
