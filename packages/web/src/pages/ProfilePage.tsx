@@ -23,7 +23,7 @@ import {buildSubscriptionData} from '../components/profile/subscriptionData.js';
 import {downloadAccountExportBundle} from '../lib/downloadAccountExport.js';
 import {downloadRecipeExportBundle} from '../lib/downloadRecipeExport.js';
 import {eciperay} from '../lib/api.js';
-import {supabase} from '../lib/supabase.js';
+import {signOut} from '../lib/authSessionLifecycle.js';
 
 const parseImportFile = async (
   file: File,
@@ -93,7 +93,11 @@ export const ProfilePage = () => {
   const [importSummary, setImportSummary] = useState<string | null>(null);
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut();
+    // signOut (the web lifecycle binding) guarantees the persisted session
+    // is gone even when the Supabase logout call itself fails (#711) —
+    // a bare supabase.auth.signOut() leaves it in localStorage on its
+    // error path, and the next load restores it.
+    await signOut();
     void navigate('/login');
   };
 
@@ -289,7 +293,7 @@ export const ProfilePage = () => {
     setAccountError(null);
     try {
       await eciperay.account.deleteAccount();
-      await supabase.auth.signOut();
+      await signOut();
       void navigate('/login');
     } catch (error) {
       setAccountError(
