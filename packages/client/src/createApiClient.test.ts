@@ -1,6 +1,11 @@
 import {createApiClient, type ApiError} from './createApiClient.js';
 import {isDuplicateRecipeError} from './importApi.js';
 
+type FetchCall = [string, {headers: Record<string, string>}];
+
+const fetchCalls = (): FetchCall[] =>
+  (global.fetch as jest.Mock).mock.calls as FetchCall[];
+
 describe('createApiClient', () => {
   const originalFetch = global.fetch;
 
@@ -14,19 +19,17 @@ describe('createApiClient', () => {
       .mockResolvedValue({
         ok: true,
         status: 200,
-        json: async () => ({ok: true}),
+        json: () => Promise.resolve(({ok: true})),
       });
     const client = createApiClient({
       baseUrl: 'http://localhost:8080',
-      getToken: async () => 'token-abc',
+      getToken: () => Promise.resolve('token-abc'),
     });
     await client.fetch('/recipes');
-    expect(global.fetch).toHaveBeenCalledWith(
-      'http://localhost:8080/recipes',
-      expect.objectContaining({
-        headers: expect.objectContaining({Authorization: 'Bearer token-abc'}),
-      }),
-    );
+    expect(fetchCalls()[0]?.[0]).toBe('http://localhost:8080/recipes');
+    expect(fetchCalls()[0]?.[1].headers).toMatchObject({
+      Authorization: 'Bearer token-abc',
+    });
   });
 
   test('throws default message when error body is not JSON', async () => {
@@ -35,11 +38,11 @@ describe('createApiClient', () => {
       .mockResolvedValue({
         ok: false,
         status: 500,
-        text: async () => 'Internal Server Error',
+        text: () => Promise.resolve('Internal Server Error'),
       });
     const client = createApiClient({
       baseUrl: 'http://localhost:8080',
-      getToken: async () => null,
+      getToken: () => Promise.resolve(null),
     });
     await expect(client.fetch('/broken')).rejects.toThrow(
       'API error 500: /broken',
@@ -52,11 +55,11 @@ describe('createApiClient', () => {
       .mockResolvedValue({
         ok: false,
         status: 404,
-        text: async () => JSON.stringify({error: 'Not found'}),
+        text: () => Promise.resolve(JSON.stringify({error: 'Not found'})),
       });
     const client = createApiClient({
       baseUrl: 'http://localhost:8080',
-      getToken: async () => null,
+      getToken: () => Promise.resolve(null),
     });
     await expect(client.fetch('/missing')).rejects.toThrow('Not found');
   });
@@ -67,18 +70,20 @@ describe('createApiClient', () => {
       .mockResolvedValue({
         ok: false,
         status: 403,
-        text: async () =>
-          JSON.stringify({
+        text: () =>
+          Promise.resolve(
+            JSON.stringify({
             error: 'plan_required',
             requiredPlan: 'power',
             plan: 'free',
             message:
               "This feature requires the Power plan. You're on the Free plan.",
-          }),
+            }),
+          ),
       });
     const client = createApiClient({
       baseUrl: 'http://localhost:8080',
-      getToken: async () => null,
+      getToken: () => Promise.resolve(null),
     });
     await expect(
       client.fetch('/account/personal-access-tokens'),
@@ -93,16 +98,18 @@ describe('createApiClient', () => {
       .mockResolvedValue({
         ok: false,
         status: 409,
-        text: async () =>
-          JSON.stringify({
+        text: () =>
+          Promise.resolve(
+            JSON.stringify({
             error: 'duplicate_recipe',
             message: 'This recipe already exists in your library as "Pasta".',
             duplicate: {recipeId: 'recipe-uuid-9', title: 'Pasta'},
-          }),
+            }),
+          ),
       });
     const client = createApiClient({
       baseUrl: 'http://localhost:8080',
-      getToken: async () => null,
+      getToken: () => Promise.resolve(null),
     });
     const error = await client
       .fetch('/recipes/import/text')
@@ -121,11 +128,11 @@ describe('createApiClient', () => {
       .mockResolvedValue({
         ok: false,
         status: 401,
-        text: async () => JSON.stringify({error: 'Invalid or expired token'}),
+        text: () => Promise.resolve(JSON.stringify({error: 'Invalid or expired token'})),
       });
     const client = createApiClient({
       baseUrl: 'http://localhost:8080',
-      getToken: async () => 'expired-token',
+      getToken: () => Promise.resolve('expired-token'),
     });
     const error = await client
       .fetch('/auth/sync', {method: 'POST'})
@@ -140,7 +147,7 @@ describe('createApiClient', () => {
     global.fetch = jest.fn().mockResolvedValue({ok: true, status: 204});
     const client = createApiClient({
       baseUrl: 'http://localhost:8080',
-      getToken: async () => null,
+      getToken: () => Promise.resolve(null),
     });
     await expect(
       client.fetch('/recipes/1', {method: 'DELETE'}),
@@ -150,61 +157,49 @@ describe('createApiClient', () => {
   test('omits Authorization when token is null and merges custom headers', async () => {
     global.fetch = jest
       .fn()
-      .mockResolvedValue({ok: true, status: 200, json: async () => ({})});
+      .mockResolvedValue({ok: true, status: 200, json: () => Promise.resolve({})});
     const client = createApiClient({
       baseUrl: 'http://localhost:8080',
-      getToken: async () => null,
+      getToken: () => Promise.resolve(null),
     });
     await client.fetch('/recipes', {headers: {'X-Custom': '1'}});
-    expect(global.fetch).toHaveBeenCalledWith(
-      'http://localhost:8080/recipes',
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          'Content-Type': 'application/json',
-          'X-Custom': '1',
-        }),
-      }),
-    );
-    const headers = (global.fetch as jest.Mock).mock.calls[0][1].headers;
+    expect(fetchCalls()[0]?.[0]).toBe('http://localhost:8080/recipes');
+    expect(fetchCalls()[0]?.[1].headers).toMatchObject({
+      'Content-Type': 'application/json',
+      'X-Custom': '1',
+    });
+    const headers = fetchCalls()[0]?.[1].headers ?? {};
     expect(headers.Authorization).toBeUndefined();
   });
 
   test('merges Headers instance custom headers', async () => {
     global.fetch = jest
       .fn()
-      .mockResolvedValue({ok: true, status: 200, json: async () => ({})});
+      .mockResolvedValue({ok: true, status: 200, json: () => Promise.resolve({})});
     const client = createApiClient({
       baseUrl: 'http://localhost:8080',
-      getToken: async () => 'token-abc',
+      getToken: () => Promise.resolve('token-abc'),
     });
     const customHeaders = new Headers({'X-Custom': '2'});
     await client.fetch('/recipes', {headers: customHeaders});
-    expect(global.fetch).toHaveBeenCalledWith(
-      'http://localhost:8080/recipes',
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          'Authorization': 'Bearer token-abc',
-          'x-custom': '2',
-        }),
-      }),
-    );
+    expect(fetchCalls()[0]?.[0]).toBe('http://localhost:8080/recipes');
+    expect(fetchCalls()[0]?.[1].headers).toMatchObject({
+      'Authorization': 'Bearer token-abc',
+      'x-custom': '2',
+    });
   });
 
   test('merges array custom headers', async () => {
     global.fetch = jest
       .fn()
-      .mockResolvedValue({ok: true, status: 200, json: async () => ({})});
+      .mockResolvedValue({ok: true, status: 200, json: () => Promise.resolve({})});
     const client = createApiClient({
       baseUrl: 'http://localhost:8080',
-      getToken: async () => null,
+      getToken: () => Promise.resolve(null),
     });
     await client.fetch('/recipes', {headers: [['X-Custom', '3']]});
-    expect(global.fetch).toHaveBeenCalledWith(
-      'http://localhost:8080/recipes',
-      expect.objectContaining({
-        headers: expect.objectContaining({'X-Custom': '3'}),
-      }),
-    );
+    expect(fetchCalls()[0]?.[0]).toBe('http://localhost:8080/recipes');
+    expect(fetchCalls()[0]?.[1].headers).toMatchObject({'X-Custom': '3'});
   });
 });
 
@@ -220,7 +215,7 @@ describe('createApiClient network failures', () => {
     global.fetch = jest.fn().mockRejectedValue(cause);
     const client = createApiClient({
       baseUrl: 'http://localhost:8080',
-      getToken: async () => null,
+      getToken: () => Promise.resolve(null),
     });
     const thrown: unknown = await client
       .fetch('/auth/sync')
@@ -237,7 +232,7 @@ describe('createApiClient network failures', () => {
     global.fetch = jest.fn().mockRejectedValue(cause);
     const client = createApiClient({
       baseUrl: 'http://localhost:8080',
-      getToken: async () => null,
+      getToken: () => Promise.resolve(null),
     });
     const controller = new AbortController();
     controller.abort();
@@ -251,13 +246,11 @@ describe('createApiClient network failures', () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => {
-        throw cause;
-      },
+      json: () => Promise.reject(cause),
     });
     const client = createApiClient({
       baseUrl: 'http://localhost:8080',
-      getToken: async () => null,
+      getToken: () => Promise.resolve(null),
     });
     const thrown: unknown = await client
       .fetch('/auth/sync')
@@ -274,13 +267,11 @@ describe('createApiClient network failures', () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => {
-        throw cause;
-      },
+      json: () => Promise.reject(cause),
     });
     const client = createApiClient({
       baseUrl: 'http://localhost:8080',
-      getToken: async () => null,
+      getToken: () => Promise.resolve(null),
     });
     await expect(client.fetch('/auth/sync')).rejects.toBe(cause);
   });
@@ -290,13 +281,11 @@ describe('createApiClient network failures', () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => {
-        throw cause;
-      },
+      json: () => Promise.reject(cause),
     });
     const client = createApiClient({
       baseUrl: 'http://localhost:8080',
-      getToken: async () => null,
+      getToken: () => Promise.resolve(null),
     });
     const controller = new AbortController();
     controller.abort();
@@ -319,11 +308,11 @@ describe('createApiClient message-only error bodies', () => {
       .mockResolvedValue({
         ok: false,
         status: 500,
-        text: async () => JSON.stringify({message: 'AI unavailable'}),
+        text: () => Promise.resolve(JSON.stringify({message: 'AI unavailable'})),
       });
     const client = createApiClient({
       baseUrl: 'http://localhost:8080',
-      getToken: async () => null,
+      getToken: () => Promise.resolve(null),
     });
     await expect(client.fetch('/recipes/1/tweak-ai-sessions')).rejects.toThrow(
       'API error 500: /recipes/1/tweak-ai-sessions',

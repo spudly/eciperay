@@ -116,7 +116,7 @@ describe('useRecipeSharingProps', () => {
     expect(result.current.value).toBe('private');
   });
 
-  test('public recipes expose the permalink share action', async () => {
+  test('public recipes expose the permalink share action', () => {
     const client = {
       recipes: {patchSharing: jest.fn(), rotateShareToken: jest.fn()},
     } as unknown as EciperayClient;

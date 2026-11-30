@@ -5,6 +5,8 @@ import {
   useFeedbackShortcutEnabled,
 } from './FeedbackPreferenceContext.js';
 
+const ENABLE_LABEL = 'Enable';
+
 const Probe = () => {
   const {enabled, setEnabled} = useFeedbackShortcutEnabled();
   return (
@@ -14,7 +16,7 @@ const Probe = () => {
         type="button"
         onClick={() => { setEnabled(true); }}
       >
-        Enable
+        {ENABLE_LABEL}
       </button>
     </>
   );

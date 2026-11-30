@@ -83,12 +83,14 @@ describe('recipeViewHistory', () => {
   test('supports async storage adapters', async () => {
     const map = new Map<string, string>();
     const storage: RecipeViewHistoryStorage = {
-      getItem: async (key: string) => map.get(key) ?? null,
-      setItem: async (key: string, value: string) => {
+      getItem: (key: string) => Promise.resolve(map.get(key) ?? null),
+      setItem: (key: string, value: string) => {
         map.set(key, value);
+        return Promise.resolve();
       },
-      removeItem: async (key: string) => {
+      removeItem: (key: string) => {
         map.delete(key);
+        return Promise.resolve();
       },
     };
 

@@ -4,15 +4,17 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 
 import {
   AuthProvider,
-  AuthSessionRejectedError,
+  createAuthSessionRejectedError,
   useAuth,
 } from './AuthProvider.js';
 
+type AuthStateChangeCallback = (event: string, session: unknown) => void;
+
 const makeSupabase = () => {
   const unsubscribe = jest.fn();
-  const onAuthStateChange = jest
-    .fn()
-    .mockReturnValue({data: {subscription: {unsubscribe}}});
+  const onAuthStateChange = jest.fn((_callback: AuthStateChangeCallback) => ({
+    data: {subscription: {unsubscribe}},
+  }));
   const getSession = jest.fn().mockResolvedValue({data: {session: null}});
   return {
     client: {
@@ -25,7 +27,7 @@ const makeSupabase = () => {
 };
 
 describe('AuthProvider', () => {
-  test('starts loading then resolves session', async () => {
+  test('starts loading then resolves session', () => {
     const {client, getSession} = makeSupabase();
     getSession.mockReturnValue(new Promise(() => {}));
     const wrapper = ({children}: {children: React.ReactNode}) => (
@@ -69,7 +71,7 @@ describe('AuthProvider', () => {
 
   test('calls onAuthenticated when auth state changes to a session', async () => {
     const {client, onAuthStateChange} = makeSupabase();
-    const onAuthenticated = jest.fn(async () => {});
+    const onAuthenticated = jest.fn(() => Promise.resolve());
     const wrapper = ({children}: {children: React.ReactNode}) => (
       <AuthProvider
         supabase={client}
@@ -92,11 +94,13 @@ describe('AuthProvider', () => {
 
   test('clears the session when onAuthenticated rejects with a session-rejected error during an auth state change', async () => {
     const {client, onAuthStateChange} = makeSupabase();
-    const onAuthenticated = jest.fn(async () => {
-      throw new AuthSessionRejectedError(
-        'sign-out failed after token rejection',
-      );
-    });
+    const onAuthenticated = jest.fn(() =>
+      Promise.reject(
+        createAuthSessionRejectedError(
+          'sign-out failed after token rejection',
+        ),
+      ),
+    );
     const onSignedOut = jest.fn();
     const wrapper = ({children}: {children: React.ReactNode}) => (
       <AuthProvider
@@ -157,7 +161,7 @@ describe('AuthProvider', () => {
     });
     expect(result.current.session).toEqual(newSession);
     await act(async () => {
-      rejectFirst(new AuthSessionRejectedError('stale lifecycle failure'));
+      rejectFirst(createAuthSessionRejectedError('stale lifecycle failure'));
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -167,11 +171,11 @@ describe('AuthProvider', () => {
 
   test('preserves the session when onAuthenticated rejects with a transient 503 during TOKEN_REFRESHED', async () => {
     const {client, onAuthStateChange} = makeSupabase();
-    const onAuthenticated = jest.fn(async () => {
-      throw Object.assign(new Error('API error 503: /auth/sync'), {
-        status: 503,
-      });
-    });
+    const onAuthenticated = jest.fn(() =>
+      Promise.reject(
+        Object.assign(new Error('API error 503: /auth/sync'), {status: 503}),
+      ),
+    );
     const onSignedOut = jest.fn();
     const wrapper = ({children}: {children: React.ReactNode}) => (
       <AuthProvider
@@ -237,7 +241,7 @@ describe('AuthProvider', () => {
     expect(result.current.session).toEqual(newSession);
     await act(async () => {
       rejectRestored(
-        new AuthSessionRejectedError('stale recovery failure'),
+        createAuthSessionRejectedError('stale recovery failure'),
       );
       await Promise.resolve();
       await Promise.resolve();
@@ -250,11 +254,13 @@ describe('AuthProvider', () => {
     const {client, getSession} = makeSupabase();
     const session = {access_token: 'restored-token'};
     getSession.mockResolvedValue({data: {session}});
-    const onAuthenticated = jest.fn(async () => {
-      throw new AuthSessionRejectedError(
-        'sign-out failed after token rejection',
-      );
-    });
+    const onAuthenticated = jest.fn(() =>
+      Promise.reject(
+        createAuthSessionRejectedError(
+          'sign-out failed after token rejection',
+        ),
+      ),
+    );
     const wrapper = ({children}: {children: React.ReactNode}) => (
       <AuthProvider
         supabase={client}
@@ -275,7 +281,7 @@ describe('AuthProvider', () => {
   test('routes a synchronously throwing onAuthenticated through the auth-event recovery path', async () => {
     const {client, onAuthStateChange} = makeSupabase();
     const onAuthenticated = jest.fn(() => {
-      throw new AuthSessionRejectedError(
+      throw createAuthSessionRejectedError(
         'sign-out failed after token rejection',
       );
     });
@@ -311,11 +317,11 @@ describe('AuthProvider', () => {
     const {client, getSession} = makeSupabase();
     const session = {access_token: 'abc', user: {id: 'u1'}};
     getSession.mockResolvedValue({data: {session}});
-    const onAuthenticated = jest.fn(async () => {
-      throw Object.assign(new Error('API error 503: /auth/sync'), {
-        status: 503,
-      });
-    });
+    const onAuthenticated = jest.fn(() =>
+      Promise.reject(
+        Object.assign(new Error('API error 503: /auth/sync'), {status: 503}),
+      ),
+    );
     const wrapper = ({children}: {children: React.ReactNode}) => (
       <AuthProvider
         supabase={client}
@@ -337,7 +343,7 @@ describe('AuthProvider', () => {
     const {client, getSession} = makeSupabase();
     const session = {access_token: 'abc', user: {id: 'u1'}};
     getSession.mockResolvedValue({data: {session}});
-    const onAuthenticated = jest.fn(async () => {});
+    const onAuthenticated = jest.fn(() => Promise.resolve());
     const wrapper = ({children}: {children: React.ReactNode}) => (
       <AuthProvider
         supabase={client}

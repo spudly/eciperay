@@ -28,7 +28,7 @@ const makeClient = () => {
     createPersonalAccessToken: jest
       .fn()
       .mockResolvedValue({token: 'secret-123'}),
-    revokePersonalAccessToken: jest.fn().mockResolvedValue(undefined),
+    revokePersonalAccessToken: jest.fn().mockResolvedValue(),
   };
   return {client: {account} as unknown as EciperayClient, account};
 };

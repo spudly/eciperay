@@ -52,7 +52,7 @@ describe('useFilterFieldState', () => {
 
 describe('parseRecipeListFilterValues', () => {
   test('returns undefined when the carrier holds no filter object', () => {
-    expect(parseRecipeListFilterValues(undefined)).toBeUndefined();
+    expect(parseRecipeListFilterValues()).toBeUndefined();
     expect(parseRecipeListFilterValues(null)).toBeUndefined();
     expect(parseRecipeListFilterValues('filters')).toBeUndefined();
     expect(parseRecipeListFilterValues({})).toBeUndefined();

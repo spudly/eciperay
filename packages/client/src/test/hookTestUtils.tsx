@@ -26,9 +26,9 @@ export const makeHookWrapper = (userId: string | null = 'user-uuid-1') => {
     : null;
   const supabase = {
     auth: {
-      getSession: async () => ({data: {session}}),
+      getSession: () => Promise.resolve({data: {session}}),
       onAuthStateChange: () => ({
-        data: {subscription: {unsubscribe: () => undefined}},
+        data: {subscription: {unsubscribe: () => {}}},
       }),
     },
   } as unknown as SupabaseClient;

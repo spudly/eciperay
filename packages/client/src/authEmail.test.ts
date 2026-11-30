@@ -19,11 +19,12 @@ describe('validateAuthEmail', () => {
   test('the schema itself carries the custom message, not the zod default', () => {
     const result = authEmailSchema.safeParse('stephen');
     expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues[0]?.message).toBe(
-        'Enter a valid email address',
-      );
+    if (result.success) {
+      throw new Error('expected the schema to reject the email');
     }
+    expect(result.error.issues[0]?.message).toBe(
+      'Enter a valid email address',
+    );
   });
 
   test.each([

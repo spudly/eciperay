@@ -20,10 +20,11 @@ describe('AnalyticsErrorBoundaryProvider', () => {
     const Broken = () => {
       throw new Error('render failed');
     };
+    const fallbackLabel = 'fallback';
 
     render(
       <AnalyticsProvider analytics={analytics}>
-        <AnalyticsErrorBoundaryProvider fallback={<div>fallback</div>}>
+        <AnalyticsErrorBoundaryProvider fallback={<div>{fallbackLabel}</div>}>
           <Broken />
         </AnalyticsErrorBoundaryProvider>
       </AnalyticsProvider>,

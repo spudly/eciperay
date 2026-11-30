@@ -17,6 +17,14 @@ import {
   saveMealPlanEdit,
 } from './mealPlanInlineEdits.js';
 
+const entryAt = <T,>(items: readonly T[], index: number): T => {
+  const item = items[index];
+  if (item === undefined) {
+    throw new Error(`expected an entry at index ${index}`);
+  }
+  return item;
+};
+
 const recipeEntry = (
   id: string,
   overrides: Partial<Extract<MealPlanEntry, {type: 'recipe'}>> = {},
@@ -127,7 +135,7 @@ describe('applyMealPlanEdit', () => {
     const base = plan([mealEntry('a'), recipeEntry('b')]);
     const edited = applyMealPlanEdit(base, {
       type: 'delete',
-      clientKey: mealPlanEntryClientKey(base.entries[0]!),
+      clientKey: mealPlanEntryClientKey(entryAt(base.entries, 0)),
     });
     expect(edited.entries.map(e => e.id)).toEqual(['b']);
     expect(base.entries).toHaveLength(2);
@@ -137,23 +145,23 @@ describe('applyMealPlanEdit', () => {
     const base = plan([recipeEntry('a'), recipeEntry('b')]);
     const edited = applyMealPlanEdit(base, {
       type: 'setRecipeServings',
-      clientKey: mealPlanEntryClientKey(base.entries[1]!),
+      clientKey: mealPlanEntryClientKey(entryAt(base.entries, 1)),
       servingsToCook: 8,
       servingsToEat: 2,
     });
-    const second = edited.entries[1]!;
-    expect(second.type).toBe('recipe');
-    if (second.type === 'recipe') {
-      expect(second.servingsToCook).toBe(8);
-      expect(second.servingsToEat).toBe(2);
+    const second = entryAt(edited.entries, 1);
+    if (second.type !== 'recipe') {
+      throw new Error('expected a recipe entry');
     }
+    expect(second.servingsToCook).toBe(8);
+    expect(second.servingsToEat).toBe(2);
     const quantified = applyMealPlanEdit(base, {
       type: 'setQuantity',
-      clientKey: mealPlanEntryClientKey(base.entries[0]!),
+      clientKey: mealPlanEntryClientKey(entryAt(base.entries, 0)),
       quantity: 3,
     });
-    expect(quantified.entries[0]!.quantity).toBe(3);
-    expect(quantified.entries[1]!.quantity).toBe(1);
+    expect(entryAt(quantified.entries, 0).quantity).toBe(3);
+    expect(entryAt(quantified.entries, 1).quantity).toBe(1);
   });
 
   test('add appends in plan order; moveToDay reassigns the day', () => {
@@ -165,10 +173,10 @@ describe('applyMealPlanEdit', () => {
     expect(added.entries.map(e => e.id)).toEqual(['a', 'new']);
     const moved = applyMealPlanEdit(added, {
       type: 'moveToDay',
-      clientKey: mealPlanEntryClientKey(added.entries[0]!),
+      clientKey: mealPlanEntryClientKey(entryAt(added.entries, 0)),
       day: '2026-10-22',
     });
-    expect(moved.entries[0]!.day).toBe('2026-10-22');
+    expect(entryAt(moved.entries, 0).day).toBe('2026-10-22');
   });
 });
 
@@ -192,25 +200,27 @@ describe('saveMealPlanEdit 409 rebase', () => {
         servingsToCook: 9,
         servingsToEat: 9,
       },
-      put: async (_id, input) => {
+      put: (_id, input) => {
         calls += 1;
         puts.push(input);
         if (calls === 1) {
-          throw Object.assign(new Error('conflict'), {status: 409});
+          return Promise.reject(
+            Object.assign(new Error('conflict'), {status: 409}),
+          );
         }
-        return fresh;
+        return Promise.resolve(fresh);
       },
-      refetch: async () => fresh,
+      refetch: () => Promise.resolve(fresh),
     });
     expect(saved).toBe(fresh);
     expect(puts).toHaveLength(2);
-    expect(puts[1]!.expectedUpdatedAt).toBe('2026-10-03T00:00:00.000Z');
-    expect(puts[1]!.entries[1]).toMatchObject({
+    expect(entryAt(puts, 1).expectedUpdatedAt).toBe('2026-10-03T00:00:00.000Z');
+    expect(entryAt(puts, 1).entries[1]).toMatchObject({
       recipeId: 'r-b',
       servingsToCook: 9,
       servingsToEat: 9,
     });
-    expect(puts[1]!.entries[0]).toMatchObject({recipeId: 'r-a', servingsToCook: 4});
+    expect(entryAt(puts, 1).entries[0]).toMatchObject({recipeId: 'r-a', servingsToCook: 4});
   });
 
   test('a non-409 error propagates without a refetch', async () => {
@@ -219,12 +229,11 @@ describe('saveMealPlanEdit 409 rebase', () => {
       saveMealPlanEdit({
         plan: plan([recipeEntry('a')]),
         edit: {type: 'delete', clientKey: 'recipe:r-a@2026-10-19'},
-        put: async () => {
-          throw Object.assign(new Error('boom'), {status: 500});
-        },
-        refetch: async () => {
+        put: () =>
+          Promise.reject(Object.assign(new Error('boom'), {status: 500})),
+        refetch: () => {
           refetched = true;
-          return plan([]);
+          return Promise.resolve(plan([]));
         },
       }),
     ).rejects.toThrow('boom');
@@ -321,15 +330,17 @@ describe('meal-content input builders', () => {
     const saved = await saveMealEdit({
       meal: meal(),
       buildInput: m => buildMealInputWithoutMember(m, 'r-1'),
-      put: async (_id, input) => {
+      put: (_id, input) => {
         calls += 1;
         if (calls === 1) {
-          throw Object.assign(new Error('conflict'), {status: 409});
+          return Promise.reject(
+            Object.assign(new Error('conflict'), {status: 409}),
+          );
         }
         expect(input.expectedUpdatedAt).toBe('2026-10-03T00:00:00.000Z');
-        return fresh;
+        return Promise.resolve(fresh);
       },
-      refetch: async () => fresh,
+      refetch: () => Promise.resolve(fresh),
     });
     expect(saved).toBe(fresh);
     expect(calls).toBe(2);

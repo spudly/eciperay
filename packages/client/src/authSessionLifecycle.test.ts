@@ -1,6 +1,6 @@
 import type {Session} from '@supabase/supabase-js';
 
-import {AuthSessionRejectedError} from './AuthProvider.js';
+import {isAuthSessionRejectedError} from './AuthProvider.js';
 import {
   createAuthSessionLifecycle,
   createClearStoredSession,
@@ -23,23 +23,35 @@ const createLifecycle = () => {
     captureException: jest.fn(),
     log: jest.fn(),
     identify: jest.fn(),
-    clearStoredSession: jest.fn(async (_session: Session) => true),
+    clearStoredSession: jest.fn((_session: Session) => Promise.resolve(true)),
   };
   const lifecycle: AuthSessionLifecycle = createAuthSessionLifecycle({
     supabase: {
       auth: {
-        getSession: () => mocks.getSession(),
-        signOut: (options: {scope: 'local'}) => mocks.signOut(options),
+        getSession: () =>
+          mocks.getSession() as Promise<{
+            data: {session: Session | null};
+            error: unknown;
+          }>,
+        signOut: (options: {scope: 'local'}) =>
+          mocks.signOut(options) as Promise<{error: unknown}>,
       },
     },
-    api: {auth: {syncUser: () => mocks.syncUser()}},
+    api: {auth: {syncUser: () => mocks.syncUser() as Promise<unknown>}},
     analytics: {
-      reset: () => mocks.reset(),
-      captureException: (error: unknown) => mocks.captureException(error),
-      log: (level: string, message: string, attributes?: unknown) =>
-        mocks.log(level, message, attributes),
+      reset: () => {
+        mocks.reset();
+      },
+      captureException: (error: unknown) => {
+        mocks.captureException(error);
+      },
+      log: (level: string, message: string, attributes?: unknown) => {
+        mocks.log(level, message, attributes);
+      },
     },
-    identify: (s: Session) => mocks.identify(s),
+    identify: (s: Session) => {
+      mocks.identify(s);
+    },
     clearStoredSession: (s: Session) => mocks.clearStoredSession(s),
   });
   return {lifecycle, mocks};
@@ -268,9 +280,10 @@ describe('createAuthSessionLifecycle', () => {
     mocks.syncUser.mockRejectedValue(new Error('Invalid or expired token'));
     mocks.signOut.mockResolvedValue({error: new Error('logout failed')});
 
-    await expect(lifecycle.onAuthenticated(session)).rejects.toThrow(
-      AuthSessionRejectedError,
-    );
+    const thrown: unknown = await lifecycle
+      .onAuthenticated(session)
+      .catch((error: unknown) => error);
+    expect(isAuthSessionRejectedError(thrown)).toBe(true);
     await expect(lifecycle.onAuthenticated(session)).rejects.toThrow(
       'logout failed',
     );
@@ -302,7 +315,7 @@ describe('createAuthSessionLifecycle', () => {
     );
 
     expect(thrown).toBe(failure);
-    expect(thrown).not.toBeInstanceOf(AuthSessionRejectedError);
+    expect(isAuthSessionRejectedError(thrown)).toBe(false);
     expect(mocks.captureException).toHaveBeenCalledWith(failure);
     expect(mocks.signOut).not.toHaveBeenCalled();
     expect(mocks.reset).not.toHaveBeenCalled();
@@ -343,7 +356,7 @@ describe('createAuthSessionLifecycle', () => {
     const failure = Object.assign(new Error('Network error: /auth/sync'), {
       code: 'network_error',
     });
-    mocks.syncUser.mockRejectedValueOnce(failure).mockResolvedValue(undefined);
+    mocks.syncUser.mockRejectedValueOnce(failure).mockResolvedValue();
 
     await expect(lifecycle.onAuthenticated(session)).resolves.toBeUndefined();
 
@@ -404,7 +417,7 @@ describe('createAuthSessionLifecycle', () => {
       code: 'network_error',
       status: 0,
     });
-    mocks.syncUser.mockRejectedValueOnce(failure).mockResolvedValue(undefined);
+    mocks.syncUser.mockRejectedValueOnce(failure).mockResolvedValue();
     mocks.getSession
       .mockResolvedValueOnce({data: {session}})
       .mockResolvedValue({
@@ -425,12 +438,13 @@ const createMemoryStorage = (initial: Record<string, string> = {}) => {
     removeMany: jest.Mock;
   } = {
     map,
-    getAllKeys: jest.fn(async () => [...map.keys()]),
-    getItem: jest.fn(async (key: string) => map.get(key) ?? null),
-    removeMany: jest.fn(async (keys: readonly string[]) => {
+    getAllKeys: jest.fn(() => Promise.resolve([...map.keys()])),
+    getItem: jest.fn((key: string) => Promise.resolve(map.get(key) ?? null)),
+    removeMany: jest.fn((keys: readonly string[]) => {
       for (const key of keys) {
         map.delete(key);
       }
+      return Promise.resolve();
     }),
   };
   return storage;
@@ -487,11 +501,13 @@ describe('createClearStoredSession', () => {
       'sb-test-auth-token': baseline,
     });
     let getItemCalls = 0;
-    storage.getItem = jest.fn(async () => {
+    storage.getItem = jest.fn(() => {
       getItemCalls += 1;
-      return getItemCalls === 1
-        ? baseline
-        : JSON.stringify({access_token: 'replacement-token'});
+      return Promise.resolve(
+        getItemCalls === 1
+          ? baseline
+          : JSON.stringify({access_token: 'replacement-token'}),
+      );
     });
     const clear = createClearStoredSession(storage);
 
@@ -568,9 +584,9 @@ describe('createClearStoredSession', () => {
 
   test('resolves true when listing the storage keys fails', async () => {
     const storage = createMemoryStorage();
-    storage.getAllKeys = jest.fn(async () => {
-      throw new Error('storage unavailable');
-    });
+    storage.getAllKeys = jest.fn(() =>
+      Promise.reject(new Error('storage unavailable')),
+    );
     const clear = createClearStoredSession(storage);
 
     await expect(clear(session)).resolves.toBe(true);
@@ -580,9 +596,9 @@ describe('createClearStoredSession', () => {
     const storage = createMemoryStorage({
       'sb-test-auth-token': 'persisted-session',
     });
-    storage.removeMany = jest.fn(async () => {
-      throw new Error('storage unavailable');
-    });
+    storage.removeMany = jest.fn(() =>
+      Promise.reject(new Error('storage unavailable')),
+    );
     const clear = createClearStoredSession(storage);
 
     await expect(clear(session)).resolves.toBe(true);
