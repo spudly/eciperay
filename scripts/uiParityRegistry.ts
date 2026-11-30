@@ -215,10 +215,10 @@ export const PLATFORM_ONLY: PlatformOnlyEntry[] = [
       'Web entry picker panel for meal-plan inline editing (#646 tranche 1) on the MealPlanDetailPage host; the app implementation lives outside src/components (hosts/meals/MealPlanEntryPicker.tsx) for the native detail screen.',
   },
   {
-    path: 'ProfileFeedbackPreference.tsx',
+    path: 'profile/ProfileFeedbackPreferenceSection.tsx',
     platform: 'web',
     reason:
-      'Web host for the design system ProfilePage feedbackPreference slot (B7 C10, design-system#130); the analytics-consent state machine stays web-side (eciperay#256/#299). The app container lives outside src/components (hosts/profile/ProfileFeedbackPreference.tsx).',
+      'Web profile section supplying the DS ProfilePage feedbackPreferenceSection data prop (#663, DS #890 in @spudly/ui 14.1); the app supplies its own hook in hosts/profile (FeedbackPreferenceSection).',
   },
 ];
 
