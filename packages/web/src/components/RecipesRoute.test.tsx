@@ -40,7 +40,7 @@ describe('RecipesRoute (#622 unified browse)', () => {
     vi.useRealTimers();
   });
 
-  test('shows loading state while auth resolves', async () => {
+  test('renders nothing while auth resolves (#667)', async () => {
     mockUseAuth.mockReturnValue({session: null, isLoading: true});
     await renderWithProviders(
       <Routes>
@@ -54,7 +54,10 @@ describe('RecipesRoute (#622 unified browse)', () => {
     act(() => {
       vi.advanceTimersByTime(100);
     });
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    // No local spinner gate anymore: nothing renders until auth
+    // settles and the unified page mounts.
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByText('Unified recipes')).toBeNull();
   });
 
   test('renders the one Recipes page in the one shell at /recipes for signed-in viewers (no redirect)', async () => {

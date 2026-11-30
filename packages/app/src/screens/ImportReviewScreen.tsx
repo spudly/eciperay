@@ -9,7 +9,6 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 
 import {ImportReviewPage} from '@spudly/ui';
-import {ScreenLoadingGate} from '../components/ScreenLoadingGate';
 import {eciperay} from '../lib/api';
 import type {AddStackParamList} from '../navigation/types';
 
@@ -78,8 +77,11 @@ export const ImportReviewScreen = ({route, navigation}: Props) => {
       ? errorMessage(acceptMutation.error ?? startEditsMutation.error)
       : null;
 
+  // #667: the DS ImportReviewPage carries no `loading` prop and its
+  // preview comes from the loaded recipe, so render nothing while it
+  // loads instead of the retired local spinner gate.
   if (isLoading || !recipe) {
-    return <ScreenLoadingGate pending>{null}</ScreenLoadingGate>;
+    return null;
   }
 
   const preview = recipeDetailToInput(recipe);

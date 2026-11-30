@@ -312,7 +312,7 @@ describe('MealDetailPage', () => {
     expect(screen.queryByText('Page not found')).not.toBeInTheDocument();
   });
 
-  test('stays on the loading gate while a meal fetch is paused offline', async () => {
+  test('stays on the DS loading state while a meal fetch is paused offline', async () => {
     onlineManager.setOnline(false);
     try {
       const queryClient = makeQueryClient();
@@ -332,11 +332,14 @@ describe('MealDetailPage', () => {
       expect(state?.fetchStatus).toBe('paused');
 
       // A paused fetch has isLoading false in TanStack Query v5; the page
-      // must stay on the loading gate (isPending), not render not-found
-      // for a meal that may exist.
+      // must stay on the DS loading state (isPending, passed as the
+      // page's `loading` prop, #667), not render not-found for a meal
+      // that may exist.
       expect(screen.queryByText('Page not found')).not.toBeInTheDocument();
       expect(screen.queryByText('Sunday Dinner')).not.toBeInTheDocument();
-      await screen.findByRole('status', {name: 'Loading'});
+      // The DS loading skeleton keeps the page's action row: finding
+      // its Cook meal button proves the skeleton rendered.
+      await screen.findByText('Cook meal');
     } finally {
       onlineManager.setOnline(true);
     }

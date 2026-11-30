@@ -4,7 +4,6 @@ import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import React from 'react';
 import {View} from 'react-native';
 
-import {ScreenLoadingGate} from '../components/ScreenLoadingGate';
 import {useAuthDeepLink} from '../hooks/useAuthDeepLink';
 import {supabase} from '../lib/supabase';
 import {ResetPasswordScreen} from '../screens/auth/ResetPasswordScreen';
@@ -20,12 +19,12 @@ export const RootNavigator = () => {
   const {session, isLoading} = useAuth();
   const {needsPasswordReset, clearPasswordRecovery} = useAuthDeepLink(supabase);
 
+  // #667: while auth resolves there is no DS page/screen to carry a
+  // `loading` prop (the navigator itself mounts only once auth
+  // settles), so render a blank view instead of the retired local
+  // spinner gate.
   if (isLoading) {
-    return (
-      <ScreenLoadingGate pending>
-        <View />
-      </ScreenLoadingGate>
-    );
+    return <View />;
   }
 
   return (

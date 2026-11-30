@@ -54,7 +54,7 @@ describe('EditRecipeScreen', () => {
     });
   });
 
-  test('shows a delayed loading gate while the recipe is fetching', async () => {
+  test('renders nothing while the recipe is fetching (#667)', async () => {
     jest.useFakeTimers();
     mockGet.mockImplementation(
       () =>
@@ -62,17 +62,20 @@ describe('EditRecipeScreen', () => {
           /* never resolves */
         }),
     );
-    const {queryByLabelText} = await renderWithProviders(
+    const {queryByLabelText, queryByText} = await renderWithProviders(
       <EditRecipeScreen {...stackProps} />,
     );
 
+    // No local spinner gate anymore: the DS EditRecipePage shell has
+    // no `loading` prop, so the screen renders nothing while loading.
     expect(queryByLabelText('Loading')).toBeNull();
 
     await act(() => {
       jest.advanceTimersByTime(100);
     });
 
-    expect(queryByLabelText('Loading')).toBeTruthy();
+    expect(queryByLabelText('Loading')).toBeNull();
+    expect(queryByText('Save Changes')).toBeNull();
     jest.useRealTimers();
   });
 });

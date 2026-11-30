@@ -1,7 +1,6 @@
 import {useAuth} from '@eciperay/client';
 
 import {AppShell} from '../components/AppShell.js';
-import {ScreenLoadingGate} from '../components/ScreenLoadingGate.js';
 
 import {HomePage} from './HomePage.js';
 import {MarketingLandingPage} from './MarketingLandingPage.js';
@@ -9,8 +8,11 @@ import {MarketingLandingPage} from './MarketingLandingPage.js';
 export const HomeEntry = () => {
   const {session, isLoading} = useAuth();
 
+  // #667: while auth resolves, render nothing — neither landing variant
+  // can be chosen until the session settles, and there is no DS page
+  // here to carry a `loading` prop; the retired spinner gate is gone.
   if (isLoading) {
-    return <ScreenLoadingGate pending>{null}</ScreenLoadingGate>;
+    return null;
   }
 
   if (session) {

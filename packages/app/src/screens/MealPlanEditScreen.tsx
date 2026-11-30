@@ -10,7 +10,6 @@ import {MealPlanFormPage} from '@spudly/ui';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useState} from 'react';
 
-import {ScreenLoadingGate} from '../components/ScreenLoadingGate';
 import {eciperay} from '../lib/api';
 import type {MealsStackParamList} from '../navigation/types';
 
@@ -78,17 +77,17 @@ export const MealPlanEditScreen = ({route, navigation}: Props) => {
     },
   });
 
-  return (
-    <ScreenLoadingGate pending={isEdit && planLoading}>
-      {/* Details-only form (#646, tranche 1): title, notes, and
-          dates. Entries are added and edited on the plan's view
+  /* Details-only form (#646, tranche 1): title, notes, and
+     dates. Entries are added and edited on the plan's view
           page now — the form hook's state still carries the
           plan's existing entries into buildInput, so saving
           details preserves them; creating a plan saves it empty
           and lands on the view page to fill it (the save
           mutation's onSuccess already replaces this screen with
-          the plan detail). */}
-      <MealPlanFormPage
+          the plan detail). */
+  return (
+    <MealPlanFormPage
+        loading={isEdit && planLoading}
         title={form.title}
         notes={form.notes}
         startsOn={form.startsOn}
@@ -103,7 +102,6 @@ export const MealPlanEditScreen = ({route, navigation}: Props) => {
           setFormError(null);
           saveMutation.mutate();
         }}
-      />
-    </ScreenLoadingGate>
+    />
   );
 };

@@ -10,7 +10,6 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useState} from 'react';
 import {useNavigate, useParams} from 'react-router-dom';
 
-import {ScreenLoadingGate} from '../components/ScreenLoadingGate.js';
 import {eciperay} from '../lib/api.js';
 
 export const MealPlanEditPage = () => {
@@ -78,15 +77,15 @@ export const MealPlanEditPage = () => {
     },
   });
 
-  return (
-    <ScreenLoadingGate pending={isEdit && planLoading}>
-      {/* Details-only form (#646, tranche 1): title, notes, and
-          dates. Entries are added and edited on the plan's view
+  /* Details-only form (#646, tranche 1): title, notes, and
+     dates. Entries are added and edited on the plan's view
           page now — the form hook's state still carries the
           plan's existing entries into buildInput, so saving
           details preserves them; creating a plan saves it empty
-          and lands on the view page to fill it. */}
-      <MealPlanFormPageView
+          and lands on the view page to fill it. */
+  return (
+    <MealPlanFormPageView
+        loading={isEdit && planLoading}
         title={form.title}
         notes={form.notes}
         startsOn={form.startsOn}
@@ -101,7 +100,6 @@ export const MealPlanEditPage = () => {
           setFormError(null);
           saveMutation.mutate();
         }}
-      />
-    </ScreenLoadingGate>
+    />
   );
 };

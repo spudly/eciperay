@@ -13,7 +13,6 @@ import {MealFormPage} from '@spudly/ui';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useRef, useState} from 'react';
 
-import {ScreenLoadingGate} from '../components/ScreenLoadingGate';
 import {eciperay} from '../lib/api';
 import type {MealsStackParamList} from '../navigation/types';
 
@@ -172,9 +171,9 @@ export const MealEditScreen = ({route, navigation}: Props) => {
   };
 
   return (
-    <ScreenLoadingGate pending={isEdit && mealLoading}>
-      <MealFormPage
-        title={title}
+    <MealFormPage
+      loading={isEdit && mealLoading}
+      title={title}
         notes={notes}
         searchText={searchText}
         onSearchTextChange={setSearchText}
@@ -268,7 +267,6 @@ export const MealEditScreen = ({route, navigation}: Props) => {
           setFormError(null);
           saveMutation.mutate();
         }}
-      />
-    </ScreenLoadingGate>
+    />
   );
 };

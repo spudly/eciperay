@@ -34,7 +34,7 @@ export const CookLogForm = ({
   // Style objects on DS tokens (B7 C12, design-system#130 — the Tailwind
   // utilities these replace are gone with the dependency). The textarea
   // placeholder color cannot be expressed in an inline style; it lives in
-  // index.css under .cook-log-notes (plain CSS, like .book-loader).
+  // index.css under .cook-log-notes (plain CSS).
   const containerStyle: CSSProperties = {
     marginLeft: 'auto',
     marginRight: 'auto',

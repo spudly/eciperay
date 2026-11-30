@@ -10,7 +10,6 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {MealDetailPage} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
 
-import {ScreenLoadingGate} from '../components/ScreenLoadingGate';
 import {eciperay} from '../lib/api';
 import {mealCookHref, mealEditHref, recipeHref} from '../lib/deepLinks';
 import type {MealsStackParamList} from '../navigation/types';
@@ -110,13 +109,12 @@ export const MealDetailScreen = ({route}: Props) => {
   });
 
   return (
-    <ScreenLoadingGate pending={isLoading || !meal}>
-      {meal ? (
-        <MealDetailPage
-          title={meal.title}
-          notes={meal.notes}
-          nutritionLabel={formatSimpleNutrition(meal.nutrition)}
-          members={meal.members.map(member => ({
+    <MealDetailPage
+      loading={isLoading || !meal}
+      title={meal?.title ?? ''}
+      notes={meal?.notes}
+      nutritionLabel={meal ? formatSimpleNutrition(meal.nutrition) : null}
+      members={(meal?.members ?? []).map(member => ({
             recipeId: member.recipeId,
             href: recipeHref({id: member.recipeId, title: member.title}),
             title: member.title,
@@ -127,7 +125,7 @@ export const MealDetailScreen = ({route}: Props) => {
             }`,
             isUnavailable: member.accessLost,
           }))}
-          ingredients={(meal.ingredients ?? []).map((ingredient, index) => {
+      ingredients={(meal?.ingredients ?? []).map((ingredient, index) => {
             // A direct ingredient's stored nutrition is per serving, so
             // its row shows the entry's total contribution (scaled by
             // its servings), like each member recipe's row — the web
@@ -161,10 +159,8 @@ export const MealDetailScreen = ({route}: Props) => {
                 .join(' · '),
             };
           })}
-          cookHref={mealCookHref(mealId)}
-          editHref={mealEditHref(mealId)}
-        />
-      ) : null}
-    </ScreenLoadingGate>
+      cookHref={mealCookHref(mealId)}
+      editHref={mealEditHref(mealId)}
+    />
   );
 };

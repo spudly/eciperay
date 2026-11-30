@@ -8,12 +8,7 @@ export type PlatformOnlyEntry = {
 };
 
 /** Same relative path in packages/app and packages/web src/components */
-export const MIRROR_PAIRS = [
-  'Icon.tsx',
-  'InlineLoadingIndicator.tsx',
-  'ScreenLoadingGate.tsx',
-  'BookLoadingSpinner.tsx',
-] as const;
+export const MIRROR_PAIRS = ['Icon.tsx'] as const;
 
 export type MirrorPairPath = (typeof MIRROR_PAIRS)[number];
 

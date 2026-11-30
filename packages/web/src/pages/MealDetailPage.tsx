@@ -12,7 +12,6 @@ import {useQuery} from '@tanstack/react-query';
 import {useParams} from 'react-router-dom';
 
 import {RouteErrorView} from '../components/RouteErrorView.js';
-import {ScreenLoadingGate} from '../components/ScreenLoadingGate.js';
 import {eciperay} from '../lib/api.js';
 
 /**
@@ -155,13 +154,12 @@ export const MealDetailPage = () => {
   }
 
   return (
-    <ScreenLoadingGate pending={isPending || !meal}>
-      {meal ? (
-        <MealDetailPageView
-          title={meal.title}
-          notes={meal.notes}
-          nutritionLabel={formatSimpleNutrition(meal.nutrition)}
-          members={meal.members.map(member => ({
+    <MealDetailPageView
+      loading={isPending || !meal}
+      title={meal?.title ?? ''}
+      notes={meal?.notes}
+      nutritionLabel={meal ? formatSimpleNutrition(meal.nutrition) : null}
+      members={(meal?.members ?? []).map(member => ({
             recipeId: member.recipeId,
             href: buildRecipePath({id: member.recipeId, title: member.title}),
             title: member.title,
@@ -172,7 +170,7 @@ export const MealDetailPage = () => {
             }`,
             isUnavailable: member.accessLost,
           }))}
-          ingredients={(meal.ingredients ?? []).map((ingredient, index) => {
+      ingredients={(meal?.ingredients ?? []).map((ingredient, index) => {
             // A direct ingredient's stored nutrition is per serving, so
             // its row shows the entry's total contribution (scaled by
             // its servings), like each member recipe's row.
@@ -205,10 +203,8 @@ export const MealDetailPage = () => {
                 .join(' · '),
             };
           })}
-          cookHref={`/meals/${mealId}/cook`}
-          editHref={`/meals/${mealId}/edit`}
-        />
-      ) : null}
-    </ScreenLoadingGate>
+      cookHref={`/meals/${mealId}/cook`}
+      editHref={`/meals/${mealId}/edit`}
+    />
   );
 };
