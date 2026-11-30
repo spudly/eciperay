@@ -110,7 +110,7 @@ const fact = (
     {
       kind,
       amountLabel: `${value}${unit}`,
-      ...(dv !== undefined ? {dailyValueLabel: dv} : {}),
+      ...(dv === undefined ? {} : {dailyValueLabel: dv}),
     },
   ];
 };
@@ -130,9 +130,9 @@ export const nutritionFacts = (data: NutritionInfo): NutritionFacts => {
       : null;
   return {
     servingSizeLabel:
-      perServingWeightG !== null
-        ? `1 serving (${perServingWeightG}g)`
-        : '1 serving',
+      perServingWeightG === null
+        ? '1 serving'
+        : `1 serving (${perServingWeightG}g)`,
     ...(data.servings > 0
       ? {
           servingsPerContainerLabel: `about ${data.servings} serving${data.servings === 1 ? '' : 's'} per container`,

@@ -63,7 +63,7 @@ export const createApiClient = (opts: ApiClientOptions): ApiClient => {
         ...options,
         headers: mergeHeaders(token, options.headers),
       });
-    } catch (cause) {
+    } catch (error_) {
       // A rejected fetch() is a network-level failure (offline, DNS, API
       // unreachable): there is no response and no status. Surface it as a
       // typed ApiError instead of the raw TypeError so callers can treat it
@@ -72,9 +72,9 @@ export const createApiClient = (opts: ApiClientOptions): ApiClient => {
       // is not a network failure: rethrow the original abort reason
       // unchanged so cancellation detection keeps working.
       if (options.signal?.aborted) {
-        throw cause;
+        throw error_;
       }
-      const error: ApiError = new Error(`Network error: ${path}`, {cause});
+      const error: ApiError = new Error(`Network error: ${path}`, {cause: error_});
       error.code = 'network_error';
       error.status = 0;
       throw error;
@@ -92,7 +92,7 @@ export const createApiClient = (opts: ApiClientOptions): ApiClient => {
           // be a raw machine code, which is meaningless in UI. A body with
           // only `message` is not our error shape and keeps the generic
           // fallback below.
-          message = json.message ? json.message : json.error;
+          message = json.message ?? json.error;
         }
       } catch {
         // keep default message when the body is not JSON
@@ -107,17 +107,17 @@ export const createApiClient = (opts: ApiClientOptions): ApiClient => {
     }
     try {
       return (await response.json()) as T;
-    } catch (cause) {
+    } catch (error_) {
       // fetch() resolves when the headers arrive; a connection that drops
       // while the body is read makes json() reject with a TypeError. That
       // is the same network-level failure as a rejected fetch() (#378) —
       // convert it the same way. Anything else (a SyntaxError from a
       // malformed body, or the caller's own abort reason) is rethrown
       // unchanged.
-      if (!(cause instanceof TypeError) || options.signal?.aborted) {
-        throw cause;
+      if (!(error_ instanceof TypeError) || options.signal?.aborted) {
+        throw error_;
       }
-      const error: ApiError = new Error(`Network error: ${path}`, {cause});
+      const error: ApiError = new Error(`Network error: ${path}`, {cause: error_});
       error.code = 'network_error';
       error.status = 0;
       throw error;

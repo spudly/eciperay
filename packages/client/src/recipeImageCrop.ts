@@ -57,6 +57,7 @@ export const clampCropRect = (
   };
 };
 
+/* eslint-disable @typescript-eslint/max-params -- positional geometry API consumed by the app/web hosts; an options-object signature is a breaking change for a follow-up */
 export const moveCropRect = (
   rect: CropRect,
   deltaX: number,
@@ -69,8 +70,10 @@ export const moveCropRect = (
     imageWidth,
     imageHeight,
   );
+/* eslint-enable @typescript-eslint/max-params -- end of the positional geometry API exemption above */
 
 /** Resize from the bottom-right corner, keeping the top-left anchored. */
+/* eslint-disable @typescript-eslint/max-params -- positional geometry API consumed by the app/web hosts; an options-object signature is a breaking change for a follow-up */
 export const resizeCropRect = (
   rect: CropRect,
   deltaWidth: number,
@@ -87,3 +90,4 @@ export const resizeCropRect = (
     imageWidth,
     imageHeight,
   );
+/* eslint-enable @typescript-eslint/max-params -- end of the positional geometry API exemption above */

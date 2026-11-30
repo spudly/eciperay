@@ -91,7 +91,7 @@ export const createPostHogAdapter = (
 ): AnalyticsAdapter => {
   const getLogger =
     typeof bindings.logger === 'function'
-      ? (bindings.logger as () => PostHogLogger)
+      ? (bindings.logger)
       : () => bindings.logger as PostHogLogger;
   const adapter: AnalyticsAdapter = {
     capture: (event, properties) => {

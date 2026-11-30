@@ -20,15 +20,22 @@ export const useAuth = () => useContext(AuthContext);
  * preserves it and does not run signed-out cleanup; the lifecycle that raised
  * it reports the error.
  */
-export class AuthSessionRejectedError extends Error {
-  constructor(message: string, options?: {cause?: unknown}) {
-    super(message, options);
-    this.name = 'AuthSessionRejectedError';
-  }
-}
+export type AuthSessionRejectedError = Error & {
+  readonly isAuthSessionRejected: true;
+};
+
+export const createAuthSessionRejectedError = (
+  message: string,
+  options?: {cause?: unknown},
+): AuthSessionRejectedError => {
+  const error = new Error(message, options);
+  error.name = 'AuthSessionRejectedError';
+  return Object.assign(error, {isAuthSessionRejected: true as const});
+};
 
 export const isAuthSessionRejectedError = (error: unknown): boolean =>
-  error instanceof AuthSessionRejectedError;
+  error instanceof Error &&
+  (error as {isAuthSessionRejected?: unknown}).isAuthSessionRejected === true;
 
 type AuthProviderProps = {
   supabase: SupabaseClient;
@@ -99,7 +106,13 @@ const subscribeSupabaseAuth = (
         try {
           authenticated = onAuthenticated?.(session);
         } catch (error) {
-          authenticated = Promise.reject(error);
+          authenticated = Promise.reject(
+            error instanceof Error
+              ? error
+              : new Error('onAuthenticated threw a non-Error value', {
+                  cause: error,
+                }),
+          );
         }
         void Promise.resolve(authenticated).catch((error: unknown) => {
             if (!isAuthSessionRejectedError(error)) {

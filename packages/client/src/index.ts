@@ -242,10 +242,11 @@ export {demoRecipeListFilters} from './demoRecipeListFilters.js';
 export type {RecipeListFilters, RecipeListParams} from './recipesListUrl.js';
 export {
   AuthProvider,
-  AuthSessionRejectedError,
+  createAuthSessionRejectedError,
   isAuthSessionRejectedError,
   useAuth,
 } from './AuthProvider.js';
+export type {AuthSessionRejectedError} from './AuthProvider.js';
 export {
   createAuthSessionLifecycle,
   createClearStoredSession,

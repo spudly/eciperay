@@ -34,7 +34,7 @@ const mapInstructions = (
       // Stored ingredient links (#643) enter the form so the editor
       // can show and correct them; dropping them here would erase
       // every link on the next save.
-      ingredientReferences: [...(ingredientReferences ?? [])],
+      ingredientReferences: [...ingredientReferences],
     }));
 
 const mapContentToFormInitial = (detail: {
