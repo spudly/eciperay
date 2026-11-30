@@ -142,6 +142,7 @@ describe('recipeListQuery', () => {
         limit: RECIPE_FORM_SEARCH_LIMIT,
         offset: 0,
       },
+      undefined,
     );
   });
 
@@ -196,6 +197,7 @@ describe('recipeListQuery', () => {
         limit: RECIPE_FORM_SEARCH_LIMIT,
         offset: 0,
       },
+      undefined,
     );
     expect(list).toHaveBeenNthCalledWith(
       2,
@@ -206,6 +208,7 @@ describe('recipeListQuery', () => {
         limit: RECIPE_FORM_SEARCH_LIMIT,
         offset: RECIPE_FORM_SEARCH_LIMIT,
       },
+      undefined,
     );
   });
 

@@ -4,6 +4,8 @@ import type {
   RecipeCommunityRating,
 } from '@eciperay/types';
 
+export const RECIPE_SEO_SITE_NAME = 'Eciperay';
+
 const RECIPE_CATEGORY_TAGS: ReadonlySet<string> = new Set([
   'appetizer',
   'breakfast',

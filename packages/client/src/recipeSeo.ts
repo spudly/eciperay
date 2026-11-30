@@ -3,7 +3,10 @@ import type {
   PublicRecipeDiscoveryItem,
 } from '@eciperay/types';
 
+import {RECIPE_SEO_SITE_NAME} from './recipeSeoParts.js';
 import {buildRecipePermalink} from './recipeVisibility.js';
+
+export {RECIPE_SEO_SITE_NAME} from './recipeSeoParts.js';
 
 export {buildRecipeJsonLd, formatSchemaDuration} from './recipeJsonLd.js';
 export {
@@ -11,7 +14,6 @@ export {
   recipeCategoryLabel,
 } from './recipeSeoParts.js';
 
-export const RECIPE_SEO_SITE_NAME = 'Eciperay';
 
 export const buildRecipePageTitle = (title: string): string =>
   `${title} | ${RECIPE_SEO_SITE_NAME}`;

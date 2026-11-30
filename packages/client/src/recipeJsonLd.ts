@@ -9,6 +9,7 @@ import {
   applyCategoryCuisineKeywords,
   applyCommunityRating,
   applyNutritionField,
+  RECIPE_SEO_SITE_NAME,
 } from './recipeSeoParts.js';
 
 export const formatSchemaDuration = (
