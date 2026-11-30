@@ -27,7 +27,9 @@ describe('validatePlatformOnlyEntries', () => {
 
 describe('validateMirrorPairFilesExist', () => {
   test('flags missing mirror files', () => {
-    const errors = validateMirrorPairFilesExist('/missing-root');
+    const errors = validateMirrorPairFilesExist('/missing-root', [
+      'BookLoadingSpinner.tsx',
+    ]);
 
     expect(
       errors.some(error => error.includes('Missing app mirror file')),
@@ -86,20 +88,24 @@ describe('validateAllComponentsRegistered', () => {
 
 describe('validateChangedMirrorPairs', () => {
   test('flags mirror updates that touch only one platform', () => {
-    const errors = validateChangedMirrorPairs([
-      'packages/app/src/components/Icon.tsx',
-    ]);
+    const errors = validateChangedMirrorPairs(
+      ['packages/app/src/components/BookLoadingSpinner.tsx'],
+      ['BookLoadingSpinner.tsx'],
+    );
 
     expect(errors).toEqual([
-      'Mirror pair changed on one platform only: Icon.tsx (update both app and web)',
+      'Mirror pair changed on one platform only: BookLoadingSpinner.tsx (update both app and web)',
     ]);
   });
 
   test('passes when both platforms change together', () => {
-    const errors = validateChangedMirrorPairs([
-      'packages/app/src/components/Icon.tsx',
-      'packages/web/src/components/Icon.tsx',
-    ]);
+    const errors = validateChangedMirrorPairs(
+      [
+        'packages/app/src/components/BookLoadingSpinner.tsx',
+        'packages/web/src/components/BookLoadingSpinner.tsx',
+      ],
+      ['BookLoadingSpinner.tsx'],
+    );
 
     expect(errors).toEqual([]);
   });
@@ -157,8 +163,8 @@ describe('validateChangedComponentsRegistered', () => {
 
   test('allows registered mirror and platform-only paths', () => {
     const errors = validateChangedComponentsRegistered(root, [
-      'packages/app/src/components/Icon.tsx',
-      'packages/web/src/components/Icon.tsx',
+      'packages/app/src/components/BookLoadingSpinner.tsx',
+      'packages/web/src/components/BookLoadingSpinner.tsx',
       'packages/app/src/components/cooking/CookingModeParts.tsx',
     ]);
 

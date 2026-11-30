@@ -8,7 +8,7 @@ export type PlatformOnlyEntry = {
 };
 
 /** Same relative path in packages/app and packages/web src/components */
-export const MIRROR_PAIRS = ['Icon.tsx'] as const;
+export const MIRROR_PAIRS = [] as const;
 
 export type MirrorPairPath = (typeof MIRROR_PAIRS)[number];
 
@@ -132,12 +132,6 @@ export const PLATFORM_ONLY: PlatformOnlyEntry[] = [
     platform: 'web',
     reason:
       'Web feedback host; renders the design system FeedbackPage (design-system#126) — the local view retired in B7 C10 (design-system#130). The app host lives outside src/components (hosts/FeedbackForm.tsx).',
-  },
-  {
-    path: 'recipe/StaleVersionHint.tsx',
-    platform: 'web',
-    reason:
-      'Web hint remains via the comments and ratings sections (public recipe page; the signed-in detail page renders stale hints from the design system page since B7 C7); the app copy was deleted with RecipeCommentItem — its stale marker is the design system CommentItem marker now. Removed in B6 (design-system#129). Web retirement is B7 (C11).',
   },
   {
     path: 'recipe/RecipeWarningsBanner.tsx',
