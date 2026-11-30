@@ -169,7 +169,7 @@ describe('createApiClient', () => {
       'X-Custom': '1',
     });
     const headers = fetchCalls()[0]?.[1].headers ?? {};
-    expect(headers.Authorization).toBeUndefined();
+    expect(headers['Authorization']).toBeUndefined();
   });
 
   test('merges Headers instance custom headers', async () => {

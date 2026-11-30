@@ -142,6 +142,7 @@ describe('recipeListQuery', () => {
         limit: RECIPE_FORM_SEARCH_LIMIT,
         offset: 0,
       },
+      // eslint-disable-next-line unicorn/no-useless-undefined -- the assertion pins the absent signal argument
       undefined,
     );
   });
@@ -197,6 +198,7 @@ describe('recipeListQuery', () => {
         limit: RECIPE_FORM_SEARCH_LIMIT,
         offset: 0,
       },
+      // eslint-disable-next-line unicorn/no-useless-undefined -- the assertion pins the absent signal argument
       undefined,
     );
     expect(list).toHaveBeenNthCalledWith(
@@ -208,6 +210,7 @@ describe('recipeListQuery', () => {
         limit: RECIPE_FORM_SEARCH_LIMIT,
         offset: RECIPE_FORM_SEARCH_LIMIT,
       },
+      // eslint-disable-next-line unicorn/no-useless-undefined -- the assertion pins the absent signal argument
       undefined,
     );
   });

@@ -61,7 +61,10 @@ describe('AuthProvider', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    const callback = onAuthStateChange.mock.calls[0][0];
+    const callback = onAuthStateChange.mock.calls[0]?.[0];
+    if (!callback) {
+      throw new Error('onAuthStateChange was not registered');
+    }
     const newSession = {access_token: 'xyz', user: {id: 'u2'}};
     act(() => {
       callback('SIGNED_IN', newSession);
@@ -84,7 +87,10 @@ describe('AuthProvider', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    const callback = onAuthStateChange.mock.calls[0][0];
+    const callback = onAuthStateChange.mock.calls[0]?.[0];
+    if (!callback) {
+      throw new Error('onAuthStateChange was not registered');
+    }
     const newSession = {access_token: 'xyz', user: {id: 'u2'}};
     act(() => {
       callback('SIGNED_IN', newSession);
@@ -115,7 +121,10 @@ describe('AuthProvider', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    const callback = onAuthStateChange.mock.calls[0][0];
+    const callback = onAuthStateChange.mock.calls[0]?.[0];
+    if (!callback) {
+      throw new Error('onAuthStateChange was not registered');
+    }
     const newSession = {access_token: 'xyz', user: {id: 'u2'}};
     act(() => {
       callback('SIGNED_IN', newSession);
@@ -152,7 +161,10 @@ describe('AuthProvider', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    const callback = onAuthStateChange.mock.calls[0][0];
+    const callback = onAuthStateChange.mock.calls[0]?.[0];
+    if (!callback) {
+      throw new Error('onAuthStateChange was not registered');
+    }
     const oldSession = {access_token: 'old-token', user: {id: 'u2'}};
     const newSession = {access_token: 'new-token', user: {id: 'u2'}};
     act(() => {
@@ -190,7 +202,10 @@ describe('AuthProvider', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    const callback = onAuthStateChange.mock.calls[0][0];
+    const callback = onAuthStateChange.mock.calls[0]?.[0];
+    if (!callback) {
+      throw new Error('onAuthStateChange was not registered');
+    }
     const newSession = {access_token: 'xyz', user: {id: 'u2'}};
     act(() => {
       callback('TOKEN_REFRESHED', newSession);
@@ -233,7 +248,10 @@ describe('AuthProvider', () => {
       await Promise.resolve();
     });
     expect(result.current.session).toEqual(restoredSession);
-    const callback = onAuthStateChange.mock.calls[0][0];
+    const callback = onAuthStateChange.mock.calls[0]?.[0];
+    if (!callback) {
+      throw new Error('onAuthStateChange was not registered');
+    }
     const newSession = {access_token: 'new-token'};
     act(() => {
       callback('SIGNED_IN', newSession);
@@ -299,7 +317,10 @@ describe('AuthProvider', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    const callback = onAuthStateChange.mock.calls[0][0];
+    const callback = onAuthStateChange.mock.calls[0]?.[0];
+    if (!callback) {
+      throw new Error('onAuthStateChange was not registered');
+    }
     const newSession = {access_token: 'token-1'};
     act(() => {
       callback('SIGNED_IN', newSession);
@@ -374,7 +395,10 @@ describe('AuthProvider', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    const callback = onAuthStateChange.mock.calls[0][0];
+    const callback = onAuthStateChange.mock.calls[0]?.[0];
+    if (!callback) {
+      throw new Error('onAuthStateChange was not registered');
+    }
     act(() => {
       callback('SIGNED_IN', {access_token: 'xyz', user: {id: 'u2'}});
     });

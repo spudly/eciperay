@@ -23,7 +23,7 @@ const makeClient = () => {
     listPublicComments: jest.fn().mockResolvedValue([sampleComment]),
     createComment: jest.fn().mockResolvedValue(sampleComment),
     updateComment: jest.fn().mockResolvedValue(sampleComment),
-    deleteComment: jest.fn().mockResolvedValue(),
+    deleteComment: jest.fn(() => Promise.resolve()),
   };
   return {client: {recipes} as unknown as EciperayClient, recipes};
 };

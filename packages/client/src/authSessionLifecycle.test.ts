@@ -16,7 +16,7 @@ const session = {
 
 const createLifecycle = () => {
   const mocks = {
-    syncUser: jest.fn(),
+    syncUser: jest.fn(() => Promise.resolve()),
     getSession: jest.fn(),
     signOut: jest.fn(),
     reset: jest.fn(),
@@ -37,7 +37,7 @@ const createLifecycle = () => {
           mocks.signOut(options) as Promise<{error: unknown}>,
       },
     },
-    api: {auth: {syncUser: () => mocks.syncUser() as Promise<unknown>}},
+    api: {auth: {syncUser: () => mocks.syncUser()}},
     analytics: {
       reset: () => {
         mocks.reset();

@@ -1,6 +1,6 @@
 import type {Voice} from '@spudly/ui';
 
-export const voicePages: Pick<Voice, 'consentPreferencesPage' | 'routeErrorPage' | 'payPage' | 'addRecipeMenuPage' | 'manualEntryPage' | 'legalDocumentPage' | 'autocompletePicker' | 'alert' | 'fixedActionBanner' | 'checkboxSelectList' | 'selectField' | 'colorPickerField' | 'starRatingInput' | 'removableField'> = {
+export const voicePages: Pick<Voice, 'consentPreferencesPage' | 'routeErrorPage' | 'payPage' | 'addRecipeMenuPage' | 'manualEntryPage' | 'legalDocumentPage' | 'autocompletePicker' | 'alert' | 'fixedActionBanner' | 'checkboxSelectList' | 'selectField' | 'colorPickerField' | 'starRatingInput' | 'removableField' | 'stepOverlay' | 'secretRevealPanel' | 'recipeOverviewPanel' | 'recipeIngredientsPanel' | 'nutritionPanel'> = {
   consentPreferencesPage: {
     title: 'Privacy choices',
     description:
