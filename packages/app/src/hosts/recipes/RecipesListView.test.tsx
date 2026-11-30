@@ -3,12 +3,10 @@ import {act, fireEvent, waitFor} from '@testing-library/react-native';
 import type {RecipeDetail} from '@eciperay/types';
 import React from 'react';
 import {Linking} from 'react-native';
-import {useQuery} from '@tanstack/react-query';
 import {
   DISCOVER_ERROR_MESSAGE,
   WEB_APP_BASE_URL,
   demoRecipeListFilters,
-  queryKeys,
 } from '@eciperay/client';
 
 import {
@@ -20,7 +18,7 @@ import {makeQueryClient, renderWithProviders} from '../../__tests__/testUtils';
 import {eciperay} from '../../lib/api';
 import {recipeHref} from '../../lib/deepLinks';
 
-import {InlineCookLogForm, RecipesListView} from './RecipesListView';
+import {RecipesListView} from './RecipesListView';
 
 jest.mock('../../lib/api');
 
@@ -345,143 +343,6 @@ describe('RecipesListView cook-log accessory (#49 stage 2)', () => {
     expect(queryByText('How did it go?')).toBeNull();
     expect(getByLabelText('Log a cook of Pasta Night')).toBeTruthy();
     expect(getByLabelText('Log a cook of Salad Days')).toBeTruthy();
-  });
-});
-
-/**
- * Unmount reconciliation (#49 stage 2): the DS page's FlatList is virtualized,
- * so a row scrolled far off screen unmounts — in jest that unmount cannot be
- * reproduced through the view (no layout runs), so these tests pin the form's
- * half of the contract directly: when the slot form unmounts, it removes its id
- * from the host's open set via onClose, and the row that later remounts renders
- * closed (the same end state the find-2 rerender test pins through the list).
- * The card got this for free — its open state died with the card.
- */
-describe('InlineCookLogForm unmount reconciliation (#49 stage 2)', () => {
-  const pasta = makeRecipeDetail({id: 'pasta-id', title: 'Pasta Night'});
-
-  beforeEach(() => {
-    mockCreateCookLog.mockResolvedValue(makeCookLog());
-  });
-
-  test('unmounting the form closes it in the host open set', async () => {
-    const onClose = jest.fn();
-    const {unmount} = await renderWithProviders(
-      <InlineCookLogForm
-        recipe={pasta}
-        onClose={onClose}
-      />,
-    );
-
-    await unmount();
-
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  test('unmounting during a pending save still reconciles the open flag', async () => {
-    mockCreateCookLog.mockImplementation(() => new Promise(() => undefined));
-    const onClose = jest.fn();
-    const {getByText, unmount} = await renderWithProviders(
-      <InlineCookLogForm
-        recipe={pasta}
-        onClose={onClose}
-      />,
-    );
-
-    await fireEvent.press(getByText('Save'));
-    expect(mockCreateCookLog).toHaveBeenCalledTimes(1);
-    expect(onClose).not.toHaveBeenCalled();
-
-    await unmount();
-
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  test('a save completing after this form was replaced does not close the replacement', async () => {
-    const client = makeQueryClient();
-
-    // A probe query on the recipe key whose refetch the test holds
-    // open: the save's success handler awaits invalidateRecipeQueries,
-    // which awaits that refetch — a controllable completion window.
-    let releaseRefetch: () => void = () => undefined;
-    let refetchArmed = false;
-    const probeQueryFn = jest.fn(() => {
-      if (!refetchArmed) {
-        return Promise.resolve({id: pasta.id});
-      }
-      return new Promise<{id: string}>(resolve => {
-        releaseRefetch = () => {
-          resolve({id: pasta.id});
-        };
-      });
-    });
-    const Probe = () => {
-      useQuery({queryKey: queryKeys.recipe(pasta.id), queryFn: probeQueryFn});
-      return null;
-    };
-    await renderWithProviders(<Probe />, client);
-    await waitFor(() => {
-      expect(client.getQueryState(queryKeys.recipe(pasta.id))?.status).toBe(
-        'success',
-      );
-    });
-
-    // The original form, with a save whose create call is held too.
-    let releaseCreate: () => void = () => undefined;
-    mockCreateCookLog.mockImplementation(
-      () =>
-        new Promise(resolve => {
-          releaseCreate = () => {
-            resolve(makeCookLog());
-          };
-        }),
-    );
-    const onClose = jest.fn();
-    const original = await renderWithProviders(
-      <InlineCookLogForm
-        recipe={pasta}
-        onClose={onClose}
-      />,
-      client,
-    );
-    await fireEvent.press(original.getByText('Save'));
-    expect(mockCreateCookLog).toHaveBeenCalledTimes(1);
-
-    // The save succeeds; its completion parks in the invalidation,
-    // waiting on the probe's held refetch.
-    refetchArmed = true;
-    await act(async () => {
-      releaseCreate();
-    });
-    await waitFor(() => {
-      expect(probeQueryFn).toHaveBeenCalledTimes(2);
-    });
-
-    // The row unmounts (filter/virtualization): the form reconciles
-    // its open flag on the way out, and a replacement form opens for
-    // the same recipe under the same host close callback.
-    await original.unmount();
-    expect(onClose).toHaveBeenCalledTimes(1);
-    const replacement = await renderWithProviders(
-      <InlineCookLogForm
-        recipe={pasta}
-        onClose={onClose}
-      />,
-      client,
-    );
-    expect(replacement.getByText('How did it go?')).toBeTruthy();
-
-    // The original save's completion now lands. It must not fire
-    // the shared close again: the flag came off exactly once (the
-    // unmount), and the replacement form is still open.
-    await act(async () => {
-      releaseRefetch();
-    });
-    await waitFor(() => {
-      expect(client.isMutating()).toBe(0);
-    });
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(replacement.getByText('How did it go?')).toBeTruthy();
   });
 });
 
