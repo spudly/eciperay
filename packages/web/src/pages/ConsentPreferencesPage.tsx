@@ -17,7 +17,7 @@ import {analytics, disablePostHog, enablePostHog} from '../lib/analytics.js';
 
 /**
  * Consent preferences surface (eciperay#408): the on-demand counterpart to the
- * one-shot AnalyticsConsentBanner. Any visitor — signed in or out — can accept,
+ * one-shot consent banner. Any visitor — signed in or out — can accept,
  * decline, or withdraw analytics consent here at any time; the footer "Do Not
  * Sell or Share My Personal Information" link lands on this page. Withdraw
  * returns the browser to the undecided state: the stored choice is removed,

@@ -8,9 +8,7 @@ import {Outlet, useLocation} from 'react-router-dom';
 
 import {POSTHOG_KEY} from '../lib/env.js';
 
-import {AnalyticsConsentBanner} from './AnalyticsConsentBanner.js';
 import {FeedbackForm} from './FeedbackForm.js';
-import {MobileAppInstallBanner} from './MobileAppInstallBanner.js';
 
 const canShowFeedbackBubble = () =>
   POSTHOG_KEY.length > 0 && readAnalyticsConsent() === 'accepted';
@@ -52,11 +50,13 @@ const FeedbackBubbleMount = () => {
   );
 };
 
+// The root layout above every route. The consent and install
+// banners are no longer mounted here (#665, DS #879): the DS
+// AppShellPage renders them from data props inside the shell
+// every in-shell route composes through (see AppShell).
 export const RootLayout = () => (
   <>
-    <MobileAppInstallBanner />
     <Outlet />
-    <AnalyticsConsentBanner />
     <FeedbackBubbleMount />
   </>
 );

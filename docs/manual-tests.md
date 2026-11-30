@@ -1093,7 +1093,8 @@ where analytics (PostHog) is configured._
 `packages/client/src/pageHead.ts`, `packages/server/src/staticWeb.ts`,
 `packages/web/src/i18n/voice.ts`, `packages/app/src/i18n/voice.ts`,
 `packages/web/src/pages/ConsentPreferencesPage.tsx`,
-`packages/web/src/components/AnalyticsConsentBanner.tsx`,
+`packages/web/src/components/useShellBannerProps.ts`,
+`packages/web/src/components/AppShell.tsx`,
 `packages/web/src/components/ProfileFeedbackPreference.tsx`,
 `packages/web/src/lib/analytics.ts`, footer/legal-link data changes.
 

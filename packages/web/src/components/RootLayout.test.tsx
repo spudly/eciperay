@@ -56,7 +56,7 @@ const renderLayout = () =>
   );
 
 describe('RootLayout', () => {
-  test('renders route outlet inside global banners', async () => {
+  test('renders route outlet', async () => {
     await renderLayout();
 
     expect(screen.getByText('Page Content')).toBeInTheDocument();
