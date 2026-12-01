@@ -66,10 +66,12 @@ describe('HomePage', () => {
       screen.getByRole('button', {name: 'Log a cook of Test Recipe'}),
     );
     expect(await screen.findByText('How did it go?')).toBeInTheDocument();
-    // The star rating IS clicked here: since the @spudly/ui 6.x
-    // migration the cook-log form is host-side and its stars are the
-    // host StarRatingInput's buttons, labelled "N stars".
-    await userEvent.click(screen.getByLabelText('4 stars'));
+    // The star rating IS clicked here: since #722 the DS HomePage
+    // renders the form itself from the host's `cookLogForm` data prop,
+    // and its stars are the DS RatingForm's radios.
+    await userEvent.click(
+      screen.getByRole('radio', {name: 'Rate 4 out of 5 stars'}),
+    );
     await userEvent.type(
       screen.getByPlaceholderText('Notes from this cook — what worked, what to change next time (optional)'),
       'Great',

@@ -20,30 +20,6 @@ export const PLATFORM_ONLY: PlatformOnlyEntry[] = [
       'Native cooking-mode UI fragments; web renders the DS CookingModePage directly in its host page (B7 T2, eciperay#553) with its own cook-log shell.',
   },
   {
-    path: 'StarRatingInput.tsx',
-    platform: 'web',
-    reason:
-      'Web star-rating input for its cook-log form, relocated out of the retired ui/ wrapper library in the @spudly/ui 6.x migration; the app has its own React Native implementation (also platform-only).',
-  },
-  {
-    path: 'StarRatingInput.tsx',
-    platform: 'app',
-    reason:
-      'React Native star-rating input for the app cook-log form, created in the @spudly/ui 6.x migration (the design system RatingForm is an internal view in 6.x); web has its own DOM implementation.',
-  },
-  {
-    path: 'CookLogForm.tsx',
-    platform: 'app',
-    reason:
-      'App cook-log form, created in the @spudly/ui 6.x migration as the host replacement for the design system RatingForm (an internal view in 6.x); web has its own implementation at cooking/CookLogForm.tsx.',
-  },
-  {
-    path: 'cooking/CookLogForm.tsx',
-    platform: 'web',
-    reason:
-      'Web cook-log form implementation, used by cooking mode and the recipe-list cook-log accessory; the app has its own implementation at components/CookLogForm.tsx.',
-  },
-  {
     path: 'recipe/sortableDrag.ts',
     platform: 'web',
     reason:
