@@ -22,6 +22,12 @@ export {
   scaleFactorFromServings,
   sortIngredientsByOrder,
 } from './recipeScaling.js';
+export {
+  buildCookingModeSteps,
+  type CookingModeStep,
+  type CookingModeStepHeadings,
+  type CookingModeStepIngredients,
+} from './cookingModeSteps.js';
 export {errorMessage} from './errorMessage.js';
 export {
   AUTH_EMAIL_ERROR_MESSAGE,

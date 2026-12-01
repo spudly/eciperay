@@ -84,9 +84,7 @@ describe('CookingModePage', () => {
       {route: '/recipes/recipe-uuid-1/cook', locale: 'en-XA'},
     );
     await waitFor(() => {
-      expect(
-        screen.getByText('Ingredients (4 servings)~'),
-      ).toBeInTheDocument();
+      expect(screen.getByText('Ingredients (4 servings)~')).toBeInTheDocument();
     });
   });
 
@@ -105,6 +103,110 @@ describe('CookingModePage', () => {
         screen.getByText('Ingredients (scaled to 8 servings)~'),
       ).toBeInTheDocument();
     });
+  });
+
+  test('shows only the active step’s ingredients when steps carry references (#643)', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/recipes/:id', () =>
+        HttpResponse.json({
+          ...makeRecipeDetail({
+            instructions: [
+              {
+                id: 'ins-1',
+                recipeVersionId: 'version-uuid-1',
+                stepNumber: 1,
+                body: 'Mix dry ingredients',
+                estimatedDurationMin: null,
+                ingredientReferences: ['i-1'],
+              },
+              {
+                id: 'ins-2',
+                recipeVersionId: 'version-uuid-1',
+                stepNumber: 2,
+                body: 'Bake at 350°F',
+                estimatedDurationMin: null,
+                ingredientReferences: ['i-2'],
+              },
+            ],
+          }),
+          communityRating: null,
+          viewerRating: null,
+          viewerRatingIsStale: false,
+        }),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/recipes/:recipeId/cook"
+          element={<CookingModePage />}
+        />
+      </Routes>,
+      {route: '/recipes/recipe-uuid-1/cook'},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Mix dry ingredients')).toBeInTheDocument();
+    });
+    expect(screen.getByText('For this step')).toBeInTheDocument();
+    expect(screen.getByText('2 cups Flour')).toBeInTheDocument();
+    expect(screen.queryByText('Salt')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText('Next →'));
+    expect(screen.getByText('Bake at 350°F')).toBeInTheDocument();
+    expect(screen.getByText('Salt')).toBeInTheDocument();
+    expect(screen.queryByText('2 cups Flour')).not.toBeInTheDocument();
+  });
+
+  test('gathers unreferenced ingredients under Mise en place on the first step (#643)', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/recipes/:id', () =>
+        HttpResponse.json({
+          ...makeRecipeDetail({
+            instructions: [
+              {
+                id: 'ins-1',
+                recipeVersionId: 'version-uuid-1',
+                stepNumber: 1,
+                body: 'Mix dry ingredients',
+                estimatedDurationMin: null,
+                ingredientReferences: ['i-1'],
+              },
+              {
+                id: 'ins-2',
+                recipeVersionId: 'version-uuid-1',
+                stepNumber: 2,
+                body: 'Bake at 350°F',
+                estimatedDurationMin: null,
+                ingredientReferences: [],
+              },
+            ],
+          }),
+          communityRating: null,
+          viewerRating: null,
+          viewerRatingIsStale: false,
+        }),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/recipes/:recipeId/cook"
+          element={<CookingModePage />}
+        />
+      </Routes>,
+      {route: '/recipes/recipe-uuid-1/cook'},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Mix dry ingredients')).toBeInTheDocument();
+    });
+    // Salt is referenced by no step: it gathers on step 1 alongside
+    // step 1's own Flour, and step 2 (no references) shows no panel.
+    expect(screen.getByText('Mise en place')).toBeInTheDocument();
+    expect(screen.getByText('2 cups Flour')).toBeInTheDocument();
+    expect(screen.getByText('Salt')).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Next →'));
+    expect(screen.getByText('Bake at 350°F')).toBeInTheDocument();
+    expect(screen.queryByText('Salt')).not.toBeInTheDocument();
+    expect(screen.queryByText('2 cups Flour')).not.toBeInTheDocument();
   });
 
   test('shows scaled ingredients when servings are provided', async () => {
