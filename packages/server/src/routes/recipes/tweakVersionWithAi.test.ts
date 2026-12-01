@@ -11,6 +11,7 @@ import {nockAnthropicMessage} from '../../test/mockNockAnthropic.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {mockBillingPlan} from '../../test/mockBilling.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -94,8 +95,8 @@ describe('POST /recipes/:id/versions/ai', () => {
       .send({prompt: 'make this pasta creamier and easier to follow'});
 
     expect(res.status).toBe(201);
-    expect(res.body.versionId).toBe('version-uuid-2');
-    expect(res.body.version.title).toBe('Improved Pasta');
+    expect(responseBody(res).versionId).toBe('version-uuid-2');
+    expect(responseBody(res).version.title).toBe('Improved Pasta');
   });
 
   test('returns 404 when recipe is not found', async () => {
@@ -141,7 +142,7 @@ describe('POST /recipes/:id/versions/ai', () => {
       .send({prompt: 'make this pasta creamier and easier to follow'});
 
     expect(res.status).toBe(404);
-    expect(res.body.error).toBe('Active version not found');
+    expect(responseBody(res).error).toBe('Active version not found');
   });
 
   test('propagates unexpected AI parsing errors', async () => {
@@ -252,7 +253,7 @@ describe('POST /recipes/:id/versions/ai import errors', () => {
       .send({prompt: 'make this pasta creamier and easier to follow'});
 
     expect(res.status).toBe(422);
-    expect(res.body.error).toBe('servings is required');
+    expect(responseBody(res).error).toBe('servings is required');
   });
 });
 
@@ -276,6 +277,6 @@ describe('AI quota 402', () => {
       .send({prompt: 'make this pasta creamier and easier to follow'});
 
     expect(res.status).toBe(402);
-    expect(res.body.error).toBe('ai_quota_exhausted');
+    expect(responseBody(res).error).toBe('ai_quota_exhausted');
   });
 });

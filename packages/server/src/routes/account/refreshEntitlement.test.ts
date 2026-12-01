@@ -5,6 +5,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -151,14 +152,14 @@ describe('POST /api/account/entitlement/refresh', () => {
     delete process.env['PADDLE_API_KEY'];
     const res = await postRefresh();
     expect(res.status).toBe(500);
-    expect(res.body).toEqual({error: 'billing not configured'});
+    expect(responseBody(res)).toEqual({error: 'billing not configured'});
     expect(fetchUrls).toHaveLength(0);
   });
 
   test('returns the current entitlement when Paddle has no customer', async () => {
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('free');
+    expect(responseBody(res).plan).toBe('free');
     expect(fetchUrls.some(url => url.includes('/customers?email='))).toBe(true);
     expect(fetchUrls.some(url => url.includes('/subscriptions?'))).toBe(false);
   });
@@ -168,9 +169,9 @@ describe('POST /api/account/entitlement/refresh', () => {
     subscriptionsForCustomer = {data: [paddleSub()]};
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('plus');
-    expect(res.body.status).toBe('active');
-    expect(res.body.paddleCustomerId).toBe('ctm_999');
+    expect(responseBody(res).plan).toBe('plus');
+    expect(responseBody(res).status).toBe('active');
+    expect(responseBody(res).paddleCustomerId).toBe('ctm_999');
     const insert = mockQuery.mock.calls.find(args =>
       args[0].includes('insert into subscriptions'),
     );
@@ -193,7 +194,7 @@ describe('POST /api/account/entitlement/refresh', () => {
     subscriptionsForCustomer = {data: [paddleSub()]};
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('plus');
+    expect(responseBody(res).plan).toBe('plus');
     expect(fetchUrls.some(url => url.includes('/customers?email='))).toBe(
       false,
     );
@@ -210,7 +211,7 @@ describe('POST /api/account/entitlement/refresh', () => {
     };
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('plus');
+    expect(responseBody(res).plan).toBe('plus');
     const insert = mockQuery.mock.calls.find(args =>
       args[0].includes('insert into subscriptions'),
     );
@@ -223,7 +224,7 @@ describe('POST /api/account/entitlement/refresh', () => {
     planForPrice = null;
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('free');
+    expect(responseBody(res).plan).toBe('free');
     const insert = mockQuery.mock.calls.find(args =>
       args[0].includes('insert into subscriptions'),
     );
@@ -268,14 +269,14 @@ describe('POST /api/account/entitlement/refresh', () => {
     };
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('plus');
+    expect(responseBody(res).plan).toBe('plus');
   });
 
   test('returns the current entitlement when the customer match has no usable id', async () => {
     customersByEmail = {data: [{id: 42}]};
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('free');
+    expect(responseBody(res).plan).toBe('free');
   });
 
   test('returns 502 when the subscriptions payload is malformed', async () => {
@@ -298,7 +299,7 @@ describe('POST /api/account/entitlement/refresh', () => {
     subscriptionsForCustomer = {data: [paddleSub({status: 'weird'})]};
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('free');
+    expect(responseBody(res).plan).toBe('free');
   });
 
   test('treats missing or unparseable period ends as oldest in a tie', async () => {
@@ -336,7 +337,7 @@ describe('POST /api/account/entitlement/refresh', () => {
     planPricesError = 'db exploded';
     const res = await postRefresh();
     expect(res.status).toBe(500);
-    expect(res.body).toEqual({error: 'failed to refresh subscription status'});
+    expect(responseBody(res)).toEqual({error: 'failed to refresh subscription status'});
   });
 
   test('a failed write for the active candidate never falls through to a canceled one', async () => {
@@ -365,7 +366,7 @@ describe('POST /api/account/entitlement/refresh', () => {
     });
     const res = await postRefresh();
     expect(res.status).toBe(500);
-    expect(res.body).toEqual({error: 'failed to refresh subscription status'});
+    expect(responseBody(res)).toEqual({error: 'failed to refresh subscription status'});
     // Only the preferred active candidate was attempted; the
     // historical canceled subscription was never written over it.
     expect(insertAttempts).toBe(1);
@@ -375,14 +376,14 @@ describe('POST /api/account/entitlement/refresh', () => {
     customersByEmail = {data: {unexpected: true}};
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('free');
+    expect(responseBody(res).plan).toBe('free');
   });
 
   test('returns the current entitlement when the customer id is empty', async () => {
     customersByEmail = {data: [{id: ''}]};
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('free');
+    expect(responseBody(res).plan).toBe('free');
   });
 
   test('ranks an unrecognized status below every known status', async () => {
@@ -392,7 +393,7 @@ describe('POST /api/account/entitlement/refresh', () => {
     };
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('plus');
+    expect(responseBody(res).plan).toBe('plus');
     const insert = mockQuery.mock.calls.find(args =>
       args[0].includes('insert into subscriptions'),
     );
@@ -404,7 +405,7 @@ describe('POST /api/account/entitlement/refresh', () => {
     subscriptionsForCustomer = {data: [paddleSub({items: undefined})]};
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('free');
+    expect(responseBody(res).plan).toBe('free');
   });
 
   test('skips a subscription whose first item is empty', async () => {
@@ -412,7 +413,7 @@ describe('POST /api/account/entitlement/refresh', () => {
     subscriptionsForCustomer = {data: [paddleSub({items: [null]})]};
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('free');
+    expect(responseBody(res).plan).toBe('free');
   });
 
   test('stamps the upsert with Paddle updated_at, not local time', async () => {
@@ -431,7 +432,7 @@ describe('POST /api/account/entitlement/refresh', () => {
     };
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('plus');
+    expect(responseBody(res).plan).toBe('plus');
     const insert = mockQuery.mock.calls.find(args =>
       args[0].includes('insert into subscriptions'),
     );
@@ -511,8 +512,8 @@ describe('POST /api/account/entitlement/refresh', () => {
     };
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('plus');
-    expect(res.body.status).toBe('active');
+    expect(responseBody(res).plan).toBe('plus');
+    expect(responseBody(res).status).toBe('active');
     const insert = mockQuery.mock.calls.find(args =>
       args[0].includes('insert into subscriptions'),
     );
@@ -555,7 +556,7 @@ describe('POST /api/account/entitlement/refresh', () => {
     };
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.status).toBe('cancelled');
+    expect(responseBody(res).status).toBe('cancelled');
     expect(
       mockQuery.mock.calls.some(args =>
         args[0].includes('insert into subscriptions'),
@@ -579,7 +580,7 @@ describe('POST /api/account/entitlement/refresh', () => {
     };
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('free');
+    expect(responseBody(res).plan).toBe('free');
     expect(
       mockQuery.mock.calls.some(args =>
         args[0].includes('insert into subscriptions'),
@@ -632,7 +633,7 @@ describe('POST /api/account/entitlement/refresh', () => {
     };
     const res = await postRefresh();
     expect(res.status).toBe(502);
-    expect(res.body).toEqual({error: 'failed to refresh subscription status'});
+    expect(responseBody(res)).toEqual({error: 'failed to refresh subscription status'});
     expect(listCalls).toBe(2);
     expect(
       mockQuery.mock.calls.some(args =>
@@ -663,7 +664,7 @@ describe('POST /api/account/entitlement/refresh', () => {
     paddleStatus = 503;
     const res = await postRefresh();
     expect(res.status).toBe(502);
-    expect(res.body).toEqual({error: 'failed to refresh subscription status'});
+    expect(responseBody(res)).toEqual({error: 'failed to refresh subscription status'});
   });
 
   test('a recovered past_due subscription does not restart its grace period', async () => {
@@ -727,7 +728,7 @@ describe('POST /api/account/entitlement/refresh', () => {
     // Delinquency began with the unpaid period 8 days ago, so the
     // 7-day grace has already expired: free, not a fresh grace window.
     expect(inserted?.[9]).toBe(periodStart);
-    expect(res.body.plan).toBe('free');
+    expect(responseBody(res).plan).toBe('free');
   });
 
   test('re-fetches and re-ranks when the top candidate is canceled mid-refresh', async () => {
@@ -848,8 +849,8 @@ describe('POST /api/account/entitlement/refresh', () => {
     };
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('plus');
-    expect(res.body.status).toBe('active');
+    expect(responseBody(res).plan).toBe('plus');
+    expect(responseBody(res).status).toBe('active');
     expect(listCalls).toBe(2);
     const insert = mockQuery.mock.calls.find(args =>
       args[0].includes('insert into subscriptions'),
@@ -925,8 +926,8 @@ describe('POST /api/account/entitlement/refresh', () => {
     };
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('plus');
-    expect(res.body.status).toBe('active');
+    expect(responseBody(res).plan).toBe('plus');
+    expect(responseBody(res).status).toBe('active');
     expect(listCalls).toBe(2);
     expect(
       mockQuery.mock.calls.some(args =>
@@ -1044,8 +1045,8 @@ describe('POST /api/account/entitlement/refresh', () => {
     };
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('plus');
-    expect(res.body.status).toBe('active');
+    expect(responseBody(res).plan).toBe('plus');
+    expect(responseBody(res).status).toBe('active');
     expect(
       mockQuery.mock.calls.some(args =>
         args[0].includes('insert into subscriptions'),
@@ -1110,8 +1111,8 @@ describe('POST /api/account/entitlement/refresh', () => {
     };
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('plus');
-    expect(res.body.status).toBe('active');
+    expect(responseBody(res).plan).toBe('plus');
+    expect(responseBody(res).status).toBe('active');
     expect(
       mockQuery.mock.calls.some(args =>
         args[0].includes('insert into subscriptions'),
@@ -1244,7 +1245,7 @@ describe('POST /api/account/entitlement/refresh', () => {
     const res = await postRefresh();
     expect(res.status).toBe(200);
     expect(listCalls).toBe(2);
-    expect(res.body.status).toBe('cancelled');
+    expect(responseBody(res).status).toBe('cancelled');
     const insert = mockQuery.mock.calls.find(args =>
       args[0].includes('insert into subscriptions'),
     );
@@ -1341,8 +1342,8 @@ describe('POST /api/account/entitlement/refresh', () => {
     });
     const res = await postRefresh();
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('plus');
-    expect(res.body.status).toBe('active');
+    expect(responseBody(res).plan).toBe('plus');
+    expect(responseBody(res).status).toBe('active');
     expect(
       mockQuery.mock.calls.some(args =>
         args[0].includes('insert into subscriptions'),
@@ -1363,6 +1364,6 @@ describe('POST /api/account/entitlement/refresh', () => {
     paddleStatus = 503;
     const res = await postRefresh();
     expect(res.status).toBe(502);
-    expect(res.body).toEqual({error: 'failed to refresh subscription status'});
+    expect(responseBody(res)).toEqual({error: 'failed to refresh subscription status'});
   });
 });

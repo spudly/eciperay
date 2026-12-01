@@ -13,6 +13,7 @@ import {
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {mockBillingMetered, mockBillingPlan} from '../../test/mockBilling.js';
+import {responseBody} from '../../test/responseBody.js';
 import {logger} from '../../lib/logger.js';
 
 type ServerLogAttributes = Record<string, string | number | boolean>;
@@ -100,9 +101,9 @@ describe('POST /recipes/import/url', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({url: 'https://recipe.example.com/'});
     expect(res.status).toBe(201);
-    expect(res.body.title).toBe('Pasta');
-    expect(res.body.servings).toBe(4);
-    expect(res.body.userId).toBe('user-uuid-1');
+    expect(responseBody(res).title).toBe('Pasta');
+    expect(responseBody(res).servings).toBe(4);
+    expect(responseBody(res).userId).toBe('user-uuid-1');
   });
 
   test('rewrites the source description and never assigns the source photo (#609 tranche 2)', async () => {
@@ -185,7 +186,7 @@ describe('POST /recipes/import/url', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({url: 'https://recipe.example.com/blocked'});
     expect(res.status).toBe(201);
-    expect(res.body.title).toBe('Pasta');
+    expect(responseBody(res).title).toBe('Pasta');
   });
 
   test('falls back to Crawlbase only after the direct fetches fail (#476)', async () => {
@@ -212,7 +213,7 @@ describe('POST /recipes/import/url', () => {
         .set('Authorization', 'Bearer valid-token')
         .send({url: 'https://recipe.example.com/blocked'});
       expect(res.status).toBe(201);
-      expect(res.body.title).toBe('Pasta');
+      expect(responseBody(res).title).toBe('Pasta');
       expect(crawlbase.isDone()).toBe(true);
     } finally {
       if (previous === undefined) {
@@ -243,8 +244,8 @@ describe('POST /recipes/import/url', () => {
         .set('Authorization', 'Bearer valid-token')
         .send({url: 'https://recipe.example.com/blocked'});
       expect(res.status).toBe(422);
-      expect(JSON.stringify(res.body)).not.toContain('test-crawlbase-token');
-      expect(JSON.stringify(res.body)).not.toContain('crawlbase');
+      expect(JSON.stringify(responseBody(res))).not.toContain('test-crawlbase-token');
+      expect(JSON.stringify(responseBody(res))).not.toContain('crawlbase');
     } finally {
       if (previous === undefined) {
         delete process.env['CRAWLBASE_TOKEN'];
@@ -278,7 +279,7 @@ describe('POST /recipes/import/url', () => {
         .send({url: 'https://recipe.example.com/blocked'});
       expect(crawlbase.isDone()).toBe(true);
       expect(res.status).toBe(422);
-      expect(res.body.error).toContain("couldn't fetch that page");
+      expect(responseBody(res).error).toContain("couldn't fetch that page");
     } finally {
       if (previous === undefined) {
         delete process.env['CRAWLBASE_TOKEN'];
@@ -332,7 +333,7 @@ describe('POST /recipes/import/url', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({url: 'https://recipe.example.com/plain'});
     expect(res.status).toBe(201);
-    expect(res.body.title).toBe('AI Parsed Pasta');
+    expect(responseBody(res).title).toBe('AI Parsed Pasta');
   });
 
   test('returns 409 with the duplicate warning when the recipe already exists (#296)', async () => {
@@ -347,12 +348,12 @@ describe('POST /recipes/import/url', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({url: 'https://recipe.example.com/'});
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('duplicate_recipe');
-    expect(res.body.duplicate).toEqual({
+    expect(responseBody(res).error).toBe('duplicate_recipe');
+    expect(responseBody(res).duplicate).toEqual({
       recipeId: 'recipe-uuid-9',
       title: 'Pasta',
     });
-    expect(res.body.message).toContain('already exists in your library');
+    expect(responseBody(res).message).toContain('already exists in your library');
     const insertCall = mockQuery.mock.calls.find(args =>
       String(args[0]).includes('insert into recipes'),
     );
@@ -388,7 +389,7 @@ describe('POST /recipes/import/url', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({url: 'https://recipe.example.com/plain'});
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('duplicate_recipe');
+    expect(responseBody(res).error).toBe('duplicate_recipe');
     // The parse succeeded, so its AI call stays charged: no refund on the
     // duplicate path, or repeated duplicate imports would bypass the
     // monthly quota entirely (#296).
@@ -419,7 +420,7 @@ describe('POST /recipes/import/url', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({url: 'https://recipe.example.com/', allowDuplicate: true});
     expect(res.status).toBe(201);
-    expect(res.body.title).toBe('Pasta');
+    expect(responseBody(res).title).toBe('Pasta');
   });
 
   test('returns 400 when URL is invalid', async () => {
@@ -442,7 +443,7 @@ describe('POST /recipes/import/url', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({url: 'https://recipe.example.com/'});
     expect(res.status).toBe(402);
-    expect(res.body).toEqual({error: 'recipe_limit', used: 50, limit: 50});
+    expect(responseBody(res)).toEqual({error: 'recipe_limit', used: 50, limit: 50});
   });
 
   test('returns 402 from the atomic recheck when the cap is hit mid-import', async () => {
@@ -457,7 +458,7 @@ describe('POST /recipes/import/url', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({url: 'https://recipe.example.com/'});
     expect(res.status).toBe(402);
-    expect(res.body).toEqual({error: 'recipe_limit', used: 50, limit: 50});
+    expect(responseBody(res)).toEqual({error: 'recipe_limit', used: 50, limit: 50});
   });
 
   test('returns 402 from the early cap check without fetching the page', async () => {
@@ -470,7 +471,7 @@ describe('POST /recipes/import/url', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({url: 'https://recipe.example.com/'});
     expect(res.status).toBe(402);
-    expect(res.body).toEqual({error: 'recipe_limit', used: 50, limit: 50});
+    expect(responseBody(res)).toEqual({error: 'recipe_limit', used: 50, limit: 50});
   });
 
   test('returns 401 without auth token', async () => {
@@ -489,7 +490,7 @@ describe('POST /recipes/import/url', () => {
       .set('Authorization', 'Bearer <redacted>')
       .send({url: 'https://recipe.example.com/bad'});
     expect(res.status).toBe(422);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       error:
         "We couldn't fetch that page \u2014 the site may be blocking imports. Try pasting the recipe text instead.",
     });
@@ -515,7 +516,7 @@ describe('POST /recipes/import/url', () => {
       .send({url: 'https://recipe.example.com/unavailable'});
     fetchSpy.mockRestore();
     expect(res.status).toBe(422);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       error:
         "We couldn't fetch that page \u2014 the site may be blocking imports. Try pasting the recipe text instead.",
     });
@@ -549,7 +550,7 @@ describe('POST /recipes/import/url', () => {
     expect(botCancel).toHaveBeenCalledTimes(1);
     expect(retryCancel).toHaveBeenCalledTimes(1);
     expect(res.status).toBe(422);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       error:
         "We couldn't fetch that page \u2014 the site may be blocking imports. Try pasting the recipe text instead.",
     });
@@ -573,7 +574,7 @@ describe('POST /recipes/import/url', () => {
       .send({url: 'https://recipe.example.com/down'});
     fetchSpy.mockRestore();
     expect(res.status).toBe(422);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       error:
         "We couldn't fetch that page \u2014 the site may be blocking imports. Try pasting the recipe text instead.",
     });
@@ -646,7 +647,7 @@ describe('POST /recipes/import/url', () => {
       .set('Authorization', 'Bearer <redacted>')
       .send({url: 'https://recipe.example.com/plain'});
     expect(res.status).toBe(422);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       error: "Sorry, we weren't able to find the recipe on that page.",
     });
     // The parse stage logs its outcome token-free (#497 review round).
@@ -893,6 +894,6 @@ describe('POST /recipes/import/url', () => {
       .set('Authorization', 'Bearer <redacted>')
       .send({url: 'https://recipe.example.com/plain'});
     expect(res.status).toBe(502);
-    expect(res.body).toEqual({error: 'AI service error'});
+    expect(responseBody(res)).toEqual({error: 'AI service error'});
   });
 });

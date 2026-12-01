@@ -7,6 +7,7 @@ import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {mockBillingMetered, mockBillingPlan} from '../../test/mockBilling.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -27,7 +28,7 @@ describe('POST /recipes/ai/generate-description', () => {
         cookTimeMin: 15,
       });
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       description: 'A hearty pasta with fresh basil and garlic.',
     });
   });
@@ -62,7 +63,7 @@ describe('POST /recipes/ai/generate-description', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({title: 'Pasta'});
     expect(res.status).toBe(502);
-    expect(res.body.error).toBe('Claude unavailable');
+    expect(responseBody(res).error).toBe('Claude unavailable');
   });
 
   test('returns 502 for non-error failures', async () => {
@@ -76,7 +77,7 @@ describe('POST /recipes/ai/generate-description', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({title: 'Pasta'});
     expect(res.status).toBe(502);
-    expect(res.body.error).toBe('Description generation failed');
+    expect(responseBody(res).error).toBe('Description generation failed');
   });
 });
 

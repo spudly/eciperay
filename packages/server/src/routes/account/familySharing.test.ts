@@ -4,6 +4,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -35,7 +36,7 @@ describe('/account/family-sharing (#617)', () => {
       .get('/api/account/family-sharing')
       .set('Authorization', 'Bearer <redacted>');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual([
+    expect(responseBody(res)).toEqual([
       {
         ownerUserId: 'user-uuid-1',
         recipientUserId: 'viewer-uuid',
@@ -68,8 +69,8 @@ describe('/account/family-sharing (#617)', () => {
       .set('Authorization', 'Bearer <redacted>')
       .send({email: 'viewer@example.com'});
     expect(res.status).toBe(201);
-    expect(res.body.recipientUserId).toBe('viewer-uuid');
-    expect(res.body.recipientEmail).toBe('viewer@example.com');
+    expect(responseBody(res).recipientUserId).toBe('viewer-uuid');
+    expect(responseBody(res).recipientEmail).toBe('viewer@example.com');
   });
 
   test('POST with an unknown email returns a clear error', async () => {
@@ -80,7 +81,7 @@ describe('/account/family-sharing (#617)', () => {
       .set('Authorization', 'Bearer <redacted>')
       .send({email: 'nobody@example.com'});
     expect(res.status).toBe(404);
-    expect(res.body.error).toMatch(/no account found/i);
+    expect(responseBody(res).error).toMatch(/no account found/i);
   });
 
   test('POST with an invalid email fails validation', async () => {

@@ -5,6 +5,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -41,7 +42,7 @@ describe('GET /tags', () => {
       .get('/api/tags')
       .set('Authorization', AUTH);
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(1);
+    expect(responseBody(res)).toHaveLength(1);
   });
 
   test('returns 401 without auth token', async () => {
@@ -59,7 +60,7 @@ describe('POST /tags', () => {
       .set('Authorization', AUTH)
       .send({name: 'Lunch'});
     expect(res.status).toBe(201);
-    expect(res.body.name).toBe('Lunch');
+    expect(responseBody(res).name).toBe('Lunch');
   });
 });
 
@@ -74,7 +75,7 @@ describe('PATCH /tags/:id', () => {
       .set('Authorization', AUTH)
       .send({name: 'Weeknight dinners'});
     expect(res.status).toBe(200);
-    expect(res.body.name).toBe('Weeknight dinners');
+    expect(responseBody(res).name).toBe('Weeknight dinners');
     const [sql, params] = mockQuery.mock.calls.find(([text]) =>
       String(text).includes('update tags'),
     )!;
@@ -166,7 +167,7 @@ describe('PATCH /tags/:id', () => {
       .patch(`/api/tags/${TAG_ID}`)
       .set('Authorization', AUTH);
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Nothing to update');
+    expect(responseBody(res).error).toBe('Nothing to update');
   });
 
   test('returns 500 when the update fails with a non-conflict error', async () => {
@@ -222,7 +223,7 @@ describe('admin gate (#621)', () => {
       .get('/api/tags')
       .set('Authorization', AUTH);
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(1);
+    expect(responseBody(res)).toHaveLength(1);
   });
 
   test('POST /tags returns 403 for a non-admin', async () => {
@@ -233,7 +234,7 @@ describe('admin gate (#621)', () => {
       .set('Authorization', AUTH)
       .send({name: 'Lunch'});
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({error: 'Admin access required'});
+    expect(responseBody(res)).toEqual({error: 'Admin access required'});
   });
 
   test('PATCH /tags/:id returns 403 for a non-admin', async () => {

@@ -4,6 +4,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -34,7 +35,7 @@ describe('/discovery (#622 tranche 1)', () => {
       .put('/api/discovery/saved/recipe-uuid-1')
       .set('Authorization', AUTH);
     expect(res.status).toBe(201);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       userId: 'user-uuid-1',
       recipeId: 'recipe-uuid-1',
       createdAt: '2026-11-21T00:00:00.000Z',
@@ -66,8 +67,8 @@ describe('/discovery (#622 tranche 1)', () => {
       .get('/api/discovery/hidden')
       .set('Authorization', AUTH);
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(1);
-    expect(res.body[0].title).toBe('Soup');
+    expect(responseBody(res)).toHaveLength(1);
+    expect(responseBody(res)[0].title).toBe('Soup');
   });
 
   test('POST show-less returns 201 with the entry', async () => {
@@ -85,7 +86,7 @@ describe('/discovery (#622 tranche 1)', () => {
       .post('/api/discovery/recipes/recipe-uuid-1/show-less')
       .set('Authorization', AUTH);
     expect(res.status).toBe(201);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       userId: 'user-uuid-1',
       sourceRecipeId: 'recipe-uuid-1',
       createdAt: '2026-11-23T00:00:00.000Z',
@@ -126,9 +127,9 @@ describe('/discovery (#622 tranche 1)', () => {
       .get('/api/discovery/show-less')
       .set('Authorization', AUTH);
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(1);
-    expect(res.body[0].title).toBe('Soup');
-    expect(res.body[0].sourceRecipeId).toBe('recipe-uuid-1');
+    expect(responseBody(res)).toHaveLength(1);
+    expect(responseBody(res)[0].title).toBe('Soup');
+    expect(responseBody(res)[0].sourceRecipeId).toBe('recipe-uuid-1');
   });
 
   test('PUT following yourself returns 400', async () => {
@@ -169,8 +170,8 @@ describe('/discovery (#622 tranche 1)', () => {
       .set('Authorization', AUTH)
       .send({signal: 'interest', dwellMs: 9000});
     expect(res.status).toBe(201);
-    expect(res.body.signal).toBe('interest');
-    expect(res.body.dwellMs).toBe(9000);
+    expect(responseBody(res).signal).toBe('interest');
+    expect(responseBody(res).dwellMs).toBe(9000);
   });
 
   test('GET feed maps rows with ranking facts', async () => {
@@ -214,9 +215,9 @@ describe('/discovery (#622 tranche 1)', () => {
       .get('/api/discovery/feed')
       .set('Authorization', AUTH);
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(1);
-    expect(res.body[0].discoveryScore).toBe(3);
-    expect(res.body[0].fromFollowee).toBe(true);
-    expect(res.body[0].savedByFollowee).toBe(false);
+    expect(responseBody(res)).toHaveLength(1);
+    expect(responseBody(res)[0].discoveryScore).toBe(3);
+    expect(responseBody(res)[0].fromFollowee).toBe(true);
+    expect(responseBody(res)[0].savedByFollowee).toBe(false);
   });
 });

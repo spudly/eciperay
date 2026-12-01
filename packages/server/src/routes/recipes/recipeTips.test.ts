@@ -8,6 +8,7 @@ import {createMockQuery} from '../../test/mockQuery.js';
 import {mockBillingPlan} from '../../test/mockBilling.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -88,7 +89,7 @@ describe('recipe tips (#635)', () => {
       expect(captured.updateParams?.[8]).toBe(
         '["Chill the dough","Rest 10 min"]',
       );
-      expect(res.body.tips).toEqual(['Chill the dough', 'Rest 10 min']);
+      expect(responseBody(res).tips).toEqual(['Chill the dough', 'Rest 10 min']);
     });
 
     test('clears tips when an empty list is sent', async () => {
@@ -103,7 +104,7 @@ describe('recipe tips (#635)', () => {
 
       expect(res.status).toBe(200);
       expect(captured.updateParams?.[8]).toBe('[]');
-      expect(res.body.tips).toEqual([]);
+      expect(responseBody(res).tips).toEqual([]);
     });
 
     test('preserves stored tips when the field is omitted', async () => {
@@ -119,7 +120,7 @@ describe('recipe tips (#635)', () => {
       expect(res.status).toBe(200);
       // Null param: the update's coalesce keeps the stored list.
       expect(captured.updateParams?.[8]).toBeNull();
-      expect(res.body.tips).toEqual(['Stored tip']);
+      expect(responseBody(res).tips).toEqual(['Stored tip']);
     });
 
     test('rejects more than 10 tips', async () => {
@@ -193,7 +194,7 @@ describe('recipe tips (#635)', () => {
       expect(findCallParams('insert into recipe_versions')[9]).toBe(
         '["Tip A","Tip B"]',
       );
-      expect(res.body.tips).toEqual(['Tip A', 'Tip B']);
+      expect(responseBody(res).tips).toEqual(['Tip A', 'Tip B']);
     });
   });
 
@@ -237,7 +238,7 @@ describe('recipe tips (#635)', () => {
       expect(findCallParams('insert into recipe_versions')[9]).toBe(
         '["Tip A"]',
       );
-      expect(res.body.tips).toEqual(['Tip A']);
+      expect(responseBody(res).tips).toEqual(['Tip A']);
     });
   });
 
@@ -311,7 +312,7 @@ describe('recipe tips (#635)', () => {
       expect(findCallParams('insert into recipe_versions')[9]).toBe(
         '["Stored tip"]',
       );
-      expect(res.body.tips).toEqual(['Stored tip']);
+      expect(responseBody(res).tips).toEqual(['Stored tip']);
     });
 
     test('branching from the active version stores the edited tips', async () => {
@@ -327,7 +328,7 @@ describe('recipe tips (#635)', () => {
       expect(findCallParams('insert into recipe_versions')[9]).toBe(
         '["New tip"]',
       );
-      expect(res.body.tips).toEqual(['New tip']);
+      expect(responseBody(res).tips).toEqual(['New tip']);
     });
   });
 

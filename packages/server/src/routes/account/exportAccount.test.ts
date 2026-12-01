@@ -4,6 +4,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -52,7 +53,7 @@ describe('GET /account/export', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({
+    expect(responseBody(res)).toMatchObject({
       formatVersion: 1,
       profile: {
         email: 'test@example.com',
@@ -76,7 +77,7 @@ describe('GET /account/export', () => {
       communityRatings: [],
       comments: [],
     });
-    expect(res.body.exportedAt).toBeTruthy();
+    expect(responseBody(res).exportedAt).toBeTruthy();
   });
 
   test('maps share grants, ratings, and comments', async () => {
@@ -146,7 +147,7 @@ describe('GET /account/export', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body.nutritionGoals).toEqual({
+    expect(responseBody(res).nutritionGoals).toEqual({
       caloriesMin: 1800,
       caloriesMax: 2200,
       proteinGMin: 150,
@@ -158,15 +159,15 @@ describe('GET /account/export', () => {
       satietyScoreMin: 70,
       satietyScoreMax: null,
     });
-    expect(res.body.familyShareGrants).toEqual([]);
-    expect(res.body.shareGrants).toEqual([
+    expect(responseBody(res).familyShareGrants).toEqual([]);
+    expect(responseBody(res).shareGrants).toEqual([
       {
         recipeId: 'recipe-uuid-1',
         grantedAt: '2024-01-02T00:00:00.000Z',
         via: 'link',
       },
     ]);
-    expect(res.body.communityRatings).toEqual([
+    expect(responseBody(res).communityRatings).toEqual([
       {
         recipeId: 'recipe-uuid-2',
         stars: 4,
@@ -174,7 +175,7 @@ describe('GET /account/export', () => {
         createdAt: '2024-01-03T00:00:00.000Z',
       },
     ]);
-    expect(res.body.comments).toEqual([
+    expect(responseBody(res).comments).toEqual([
       {
         id: 'comment-uuid-1',
         recipeId: 'recipe-uuid-3',
@@ -233,7 +234,7 @@ describe('GET /account/export', () => {
       .set('Authorization', 'Bearer <redacted>');
 
     expect(res.status).toBe(200);
-    expect(res.body.familyShareGrants).toEqual([
+    expect(responseBody(res).familyShareGrants).toEqual([
       {
         recipientUserId: 'viewer-uuid',
         recipientEmail: 'viewer@example.com',
@@ -251,7 +252,7 @@ describe('GET /account/export', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(404);
-    expect(res.body).toMatchObject({error: 'User not found'});
+    expect(responseBody(res)).toMatchObject({error: 'User not found'});
   });
 
   test('returns 401 without authorization', async () => {

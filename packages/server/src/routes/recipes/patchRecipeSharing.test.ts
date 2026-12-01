@@ -6,6 +6,7 @@ import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {mockBillingPlan} from '../../test/mockBilling.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -42,8 +43,8 @@ describe('PATCH /recipes/:id/sharing', () => {
       .send({visibility: 'unlisted', publishingConsent: true});
 
     expect(res.status).toBe(200);
-    expect(res.body.visibility).toBe('unlisted');
-    expect(res.body.shareToken).toEqual(expect.any(String));
+    expect(responseBody(res).visibility).toBe('unlisted');
+    expect(responseBody(res).shareToken).toEqual(expect.any(String));
   });
 
   test('requires publishing consent on first publish', async () => {
@@ -57,7 +58,7 @@ describe('PATCH /recipes/:id/sharing', () => {
       .send({visibility: 'public'});
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/consent/i);
+    expect(responseBody(res).error).toMatch(/consent/i);
   });
 
   test('403s a free user publishing to public', async () => {
@@ -70,7 +71,7 @@ describe('PATCH /recipes/:id/sharing', () => {
       .send({visibility: 'public', publishingConsent: true});
 
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       error: 'plan_required',
       requiredPlan: 'plus',
       plan: 'free',
@@ -88,7 +89,7 @@ describe('PATCH /recipes/:id/sharing', () => {
       .send({visibility: 'unlisted', publishingConsent: true});
 
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       error: 'plan_required',
       requiredPlan: 'plus',
       plan: 'free',
@@ -117,7 +118,7 @@ describe('PATCH /recipes/:id/sharing', () => {
       .send({visibility: 'private'});
 
     expect(res.status).toBe(200);
-    expect(res.body.visibility).toBe('private');
+    expect(responseBody(res).visibility).toBe('private');
   });
 
   test('switching back to private revokes share grants and issued share tokens', async () => {
@@ -195,8 +196,8 @@ describe('PATCH /recipes/:id/sharing', () => {
       .send({visibility: 'public'});
 
     expect(res.status).toBe(200);
-    expect(res.body.visibility).toBe('public');
-    expect(res.body.shareToken).toBeUndefined();
+    expect(responseBody(res).visibility).toBe('public');
+    expect(responseBody(res).shareToken).toBeUndefined();
   });
 
   test('does not return a new token when unlisted hash already exists', async () => {
@@ -227,7 +228,7 @@ describe('PATCH /recipes/:id/sharing', () => {
       .send({visibility: 'unlisted'});
 
     expect(res.status).toBe(200);
-    expect(res.body.shareToken).toBeUndefined();
+    expect(responseBody(res).shareToken).toBeUndefined();
   });
 
   test('returns 404 when visibility update affects no rows', async () => {

@@ -5,6 +5,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 import {
   buildSearchQuerySql,
@@ -37,8 +38,8 @@ describe('GET /recipes/shared-with-me', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(1);
-    expect(res.body[0].title).toBe('Shared Pasta');
+    expect(responseBody(res)).toHaveLength(1);
+    expect(responseBody(res)[0].title).toBe('Shared Pasta');
     expect(mockQuery).toHaveBeenCalledWith(LIST_SHARED_WITH_ME_SQL, [
       'user-uuid-1',
       25,

@@ -5,6 +5,7 @@ import type {QueryResult} from 'pg';
 import {makeQueryResult} from '../test/fixtures/queryResult.js';
 import {createMockQuery} from '../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../test/mockNockSupabase.js';
+import {responseBody} from '../test/responseBody.js';
 
 import {loadEntitlement, type EntitledRequest} from './loadEntitlement.js';
 import {requireAuth} from './requireAuth.js';
@@ -92,7 +93,7 @@ describe('loadEntitlement', () => {
     mockEntitlementQueries(null);
     const res = await authed(makeApp(), '/entitled');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       plan: 'free',
       status: null,
       aiUsed: 2,
@@ -107,16 +108,16 @@ describe('loadEntitlement', () => {
     mockEntitlementQueries(ACTIVE_ROW);
     const res = await authed(makeApp(), '/entitled');
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('plus');
-    expect(res.body.status).toBe('active');
-    expect(res.body.aiLimit).toBe(100);
-    expect(res.body.paddleCustomerId).toBe('ctm_1');
+    expect(responseBody(res).plan).toBe('plus');
+    expect(responseBody(res).status).toBe('active');
+    expect(responseBody(res).aiLimit).toBe(100);
+    expect(responseBody(res).paddleCustomerId).toBe('ctm_1');
   });
 
   test('keeps access for a cancelled subscription before period end', async () => {
     mockEntitlementQueries({...ACTIVE_ROW, status: 'cancelled'});
     const res = await authed(makeApp(), '/entitled');
-    expect(res.body.plan).toBe('plus');
+    expect(responseBody(res).plan).toBe('plus');
   });
 
   test('lazily downgrades a cancelled subscription after period end', async () => {
@@ -126,8 +127,8 @@ describe('loadEntitlement', () => {
       current_period_end: new Date(Date.now() - 1000).toISOString(),
     });
     const res = await authed(makeApp(), '/entitled');
-    expect(res.body.plan).toBe('free');
-    expect(res.body.status).toBe('cancelled');
+    expect(responseBody(res).plan).toBe('free');
+    expect(responseBody(res).status).toBe('cancelled');
   });
 
   test('keeps access during the past_due grace period', async () => {
@@ -137,7 +138,7 @@ describe('loadEntitlement', () => {
       past_due_since: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
     });
     const res = await authed(makeApp(), '/entitled');
-    expect(res.body.plan).toBe('plus');
+    expect(responseBody(res).plan).toBe('plus');
   });
 
   test('lazily downgrades after the past_due grace period', async () => {
@@ -147,8 +148,8 @@ describe('loadEntitlement', () => {
       past_due_since: new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString(),
     });
     const res = await authed(makeApp(), '/entitled');
-    expect(res.body.plan).toBe('free');
-    expect(res.body.status).toBe('past_due');
+    expect(responseBody(res).plan).toBe('free');
+    expect(responseBody(res).status).toBe('past_due');
   });
 });
 
@@ -184,7 +185,7 @@ describe('loadEntitlement with an entitlement override', () => {
     mockOverrideQueries('power', null);
     const res = await authed(makeApp(), '/entitled');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       plan: 'power',
       status: 'active',
       aiUsed: 2,
@@ -203,18 +204,18 @@ describe('loadEntitlement with an entitlement override', () => {
       plan: 'power',
     });
     const res = await authed(makeApp(), '/entitled');
-    expect(res.body.plan).toBe('plus');
-    expect(res.body.status).toBe('active');
-    expect(res.body.unlimited).toBe(true);
-    expect(res.body.paddleCustomerId).toBe('ctm_1');
-    expect(res.body.periodEndsAt).toBeNull();
+    expect(responseBody(res).plan).toBe('plus');
+    expect(responseBody(res).status).toBe('active');
+    expect(responseBody(res).unlimited).toBe(true);
+    expect(responseBody(res).paddleCustomerId).toBe('ctm_1');
+    expect(responseBody(res).periodEndsAt).toBeNull();
   });
 
   test('an unknown override plan value is ignored', async () => {
     mockOverrideQueries('enterprise', null);
     const res = await authed(makeApp(), '/entitled');
-    expect(res.body.plan).toBe('free');
-    expect(res.body.unlimited).toBeUndefined();
+    expect(responseBody(res).plan).toBe('free');
+    expect(responseBody(res).unlimited).toBeUndefined();
   });
 });
 
@@ -228,7 +229,7 @@ describe('requirePlan', () => {
     mockEntitlementQueries(null);
     const res = await authed(makeApp(), '/plus-only');
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       error: 'plan_required',
       requiredPlan: 'plus',
       plan: 'free',
@@ -240,12 +241,12 @@ describe('requirePlan', () => {
     mockEntitlementQueries(ACTIVE_ROW);
     const res = await authed(makeApp(), '/plus-only');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ok: true});
+    expect(responseBody(res)).toEqual({ok: true});
   });
 
   test('500s when loadEntitlement did not run first', async () => {
     const res = await request(makeApp()).get('/plan-without-entitlement');
     expect(res.status).toBe(500);
-    expect(res.body.error).toContain('loadEntitlement');
+    expect(responseBody(res).error).toContain('loadEntitlement');
   });
 });

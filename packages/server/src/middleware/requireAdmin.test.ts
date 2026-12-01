@@ -5,6 +5,7 @@ import type {QueryResult} from 'pg';
 import {makeQueryResult} from '../test/fixtures/queryResult.js';
 import {createMockQuery} from '../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../test/mockNockSupabase.js';
+import {responseBody} from '../test/responseBody.js';
 
 import {requireAdmin} from './requireAdmin.js';
 import {requireAuth} from './requireAuth.js';
@@ -67,14 +68,14 @@ describe('requireAdmin', () => {
     mockAdminLookup(true);
     const res = await authed(makeApp(), '/admin-only');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ok: true});
+    expect(responseBody(res)).toEqual({ok: true});
   });
 
   test('403s a non-admin user', async () => {
     mockAdminLookup(false);
     const res = await authed(makeApp(), '/admin-only');
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({error: 'Admin access required'});
+    expect(responseBody(res)).toEqual({error: 'Admin access required'});
   });
 
   test('403s when the user has no users row', async () => {
@@ -87,13 +88,13 @@ describe('requireAdmin', () => {
     mockAdminLookup(true);
     const res = await request(makeApp()).get('/admin-without-auth');
     expect(res.status).toBe(500);
-    expect(res.body.error).toContain('requireAuth must run before');
+    expect(responseBody(res).error).toContain('requireAuth must run before');
   });
 
   test('passes a database failure to the error handler', async () => {
     mockQuery.mockRejectedValue(new Error('database unavailable'));
     const res = await authed(makeApp(), '/admin-only');
     expect(res.status).toBe(500);
-    expect(res.body.error).toBe('database unavailable');
+    expect(responseBody(res).error).toBe('database unavailable');
   });
 });

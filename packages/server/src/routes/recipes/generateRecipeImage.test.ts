@@ -11,6 +11,7 @@ import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {mockBillingMetered, mockBillingPlan} from '../../test/mockBilling.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockGenerateImage =
   jest.fn<() => Promise<{imageBase64: string; contentType: string}>>();
@@ -50,7 +51,7 @@ describe('POST /recipes/ai/generate-image', () => {
         instructions: ['Boil pasta', 'Toss with basil'],
       });
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       imageBase64: 'aGVsbG8=',
       contentType: 'image/png',
     });
@@ -87,7 +88,7 @@ describe('POST /recipes/ai/generate-image', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({title: 'Pasta'});
     expect(res.status).toBe(502);
-    expect(res.body.error).toBe('Image generation failed. Please try again.');
+    expect(responseBody(res).error).toBe('Image generation failed. Please try again.');
   });
 
   test('returns a friendly error when Anthropic connection fails', async () => {
@@ -102,7 +103,7 @@ describe('POST /recipes/ai/generate-image', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({title: 'Pasta'});
     expect(res.status).toBe(502);
-    expect(res.body.error).toBe(
+    expect(responseBody(res).error).toBe(
       'Image generation is temporarily unavailable. Please try again.',
     );
   });
@@ -119,7 +120,7 @@ describe('POST /recipes/ai/generate-image', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({title: 'Pasta'});
     expect(res.status).toBe(502);
-    expect(res.body.error).toBe(
+    expect(responseBody(res).error).toBe(
       'Image generation is temporarily unavailable. Please try again.',
     );
   });
@@ -137,7 +138,7 @@ describe('POST /recipes/ai/generate-image', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({title: 'Pasta'});
     expect(res.status).toBe(502);
-    expect(res.body.error).toBe('Image generation is unavailable.');
+    expect(responseBody(res).error).toBe('Image generation is unavailable.');
   });
 
   test('returns friendly error for unexpected Claude response', async () => {
@@ -159,7 +160,7 @@ describe('POST /recipes/ai/generate-image', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({title: 'Pasta'});
     expect(res.status).toBe(502);
-    expect(res.body.error).toBe('Image generation failed. Please try again.');
+    expect(responseBody(res).error).toBe('Image generation failed. Please try again.');
   });
 
   test('returns friendly error when OpenAI image generation fails', async () => {
@@ -175,7 +176,7 @@ describe('POST /recipes/ai/generate-image', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({title: 'Pasta'});
     expect(res.status).toBe(502);
-    expect(res.body.error).toBe('Image generation failed. Please try again.');
+    expect(responseBody(res).error).toBe('Image generation failed. Please try again.');
   });
 
   test('returns 502 for non-error failures', async () => {
@@ -189,7 +190,7 @@ describe('POST /recipes/ai/generate-image', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({title: 'Pasta'});
     expect(res.status).toBe(502);
-    expect(res.body.error).toBe('Image generation failed. Please try again.');
+    expect(responseBody(res).error).toBe('Image generation failed. Please try again.');
   });
 });
 

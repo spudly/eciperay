@@ -1,6 +1,7 @@
 import {jest} from '@jest/globals';
 import request from 'supertest';
 
+import type {AutoImageRecipeContext} from '../../lib/autoGenerateRecipeImage.js';
 import {makeRecipeDetailRow} from '../../test/fixtures/recipeRow.js';
 import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
@@ -69,12 +70,12 @@ describe('POST /recipes/:id/import/accept', () => {
     expect(mockScheduleAutoGenerateRecipeImage).toHaveBeenCalledTimes(1);
     expect(mockScheduleAutoGenerateRecipeImage).toHaveBeenCalledWith(
       {
-        userId: expect.any(String),
+        userId: expect.any(String) as string,
         supabaseUid: 'user-uuid-1',
         recipe: expect.objectContaining({
           recipeId: 'recipe-uuid-1',
           imageUrl: null,
-        }),
+        }) as AutoImageRecipeContext,
       },
       mockQuery,
     );

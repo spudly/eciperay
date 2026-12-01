@@ -11,6 +11,7 @@ import {
 } from '../../test/mockNockAnthropic.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 import {
   mockBillingMetered,
   mockBillingPlan,
@@ -161,8 +162,8 @@ describe('POST /recipes/import/ai/sessions', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({prompt: PROMPT});
     expect(res.status).toBe(201);
-    expect(res.body.session.phase).toBe('planning');
-    expect(res.body.plan).toBe(PLAN_TEXT);
+    expect(responseBody(res).session.phase).toBe('planning');
+    expect(responseBody(res).plan).toBe(PLAN_TEXT);
   });
 
   test('returns 400 when prompt is too short', async () => {
@@ -211,7 +212,7 @@ describe('POST /recipes/import/ai/sessions/:sessionId/approve-plan', () => {
         sessionState = {
           ...sessionState,
           phase: 'preview_ready',
-          proposed_recipe: JSON.parse(IMPLEMENT_JSON),
+          proposed_recipe: JSON.parse(IMPLEMENT_JSON) as Record<string, unknown>,
         };
         return Promise.resolve(makeQueryResult([sessionState]));
       }
@@ -225,8 +226,8 @@ describe('POST /recipes/import/ai/sessions/:sessionId/approve-plan', () => {
       .set('Authorization', 'Bearer valid-token')
       .send();
     expect(res.status).toBe(200);
-    expect(res.body.session.phase).toBe('preview_ready');
-    expect(res.body.preview.title).toBe('Chocolate Chip Cookies');
+    expect(responseBody(res).session.phase).toBe('preview_ready');
+    expect(responseBody(res).preview.title).toBe('Chocolate Chip Cookies');
   });
 });
 
@@ -248,7 +249,7 @@ describe('POST /recipes/import/ai/sessions/:sessionId/create-recipe', () => {
       .set('Authorization', 'Bearer valid-token')
       .send();
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('No preview ready to save');
+    expect(responseBody(res).error).toBe('No preview ready to save');
   });
 });
 
@@ -265,7 +266,7 @@ describe('GET /recipes/import/ai/sessions/:sessionId', () => {
       .get(`/api/recipes/import/ai/sessions/${SESSION_ID}`)
       .set('Authorization', 'Bearer valid-token');
     expect(res.status).toBe(200);
-    expect(res.body.session.id).toBe(SESSION_ID);
+    expect(responseBody(res).session.id).toBe(SESSION_ID);
   });
 
   test('returns 404 when session not found', async () => {
@@ -325,7 +326,7 @@ describe('POST /recipes/import/ai/sessions/:sessionId/messages', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({content: FOLLOW_UP});
     expect(res.status).toBe(200);
-    expect(res.body.reply).toBe(REFINED_REPLY);
+    expect(responseBody(res).reply).toBe(REFINED_REPLY);
   });
 
   test('returns 409 when plan already approved', async () => {
@@ -375,7 +376,7 @@ describe('POST /recipes/import/ai/sessions/:sessionId/cancel', () => {
       .set('Authorization', 'Bearer valid-token')
       .send();
     expect(res.status).toBe(200);
-    expect(res.body.session.phase).toBe('cancelled');
+    expect(responseBody(res).session.phase).toBe('cancelled');
   });
 
   test('returns 409 when session already finished', async () => {
@@ -512,7 +513,7 @@ describe('create AI session error paths', () => {
       .set('Authorization', 'Bearer valid-token')
       .send();
     expect(res.status).toBe(502);
-    expect(res.body.error).toBe('AI implementation failed');
+    expect(responseBody(res).error).toBe('AI implementation failed');
   });
 
   test('returns 404 when cancelling missing session', async () => {
@@ -547,7 +548,7 @@ describe('AI quota 402s', () => {
       .send({prompt: PROMPT});
 
     expect(res.status).toBe(402);
-    expect(res.body.error).toBe('ai_quota_exhausted');
+    expect(responseBody(res).error).toBe('ai_quota_exhausted');
   });
 
   test('POST /ai/sessions/:id/messages 402s when quota is exhausted', async () => {
@@ -567,7 +568,7 @@ describe('AI quota 402s', () => {
       .send({content: FOLLOW_UP});
 
     expect(res.status).toBe(402);
-    expect(res.body.error).toBe('ai_quota_exhausted');
+    expect(responseBody(res).error).toBe('ai_quota_exhausted');
   });
   test('free users are 403 on every step of the AI session workflow', async () => {
     const steps: ['get' | 'post', string][] = [
@@ -584,7 +585,7 @@ describe('AI quota 402s', () => {
         .set('Authorization', 'Bearer <redacted>')
         .send({});
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({
+      expect(responseBody(res)).toEqual({
         error: 'plan_required',
         requiredPlan: 'plus',
         plan: 'free',
@@ -671,7 +672,7 @@ describe('create AI session implement prepare errors', () => {
       .set('Authorization', 'Bearer valid-token')
       .send();
     expect(res.status).toBe(422);
-    expect(res.body.error).toBe('invalid imported recipe');
+    expect(responseBody(res).error).toBe('invalid imported recipe');
   });
 });
 
@@ -754,8 +755,8 @@ describe('POST /recipes/import/ai/sessions/:sessionId/create-recipe (mocked save
       .send();
 
     expect(res.status).toBe(201);
-    expect(res.body.recipeId).toBe('recipe-uuid-1');
-    expect(res.body.session.phase).toBe('completed');
+    expect(responseBody(res).recipeId).toBe('recipe-uuid-1');
+    expect(responseBody(res).session.phase).toBe('completed');
   });
 });
 
@@ -779,7 +780,7 @@ describe('POST /recipes/import/ai/sessions/:sessionId/create-recipe errors', () 
       .set('Authorization', 'Bearer valid-token')
       .send();
     expect(res.status).toBe(422);
-    expect(res.body.error).toBe('invalid recipe');
+    expect(responseBody(res).error).toBe('invalid recipe');
   });
 });
 
@@ -803,7 +804,7 @@ describe('POST /recipes/import/ai/sessions/:sessionId/create-recipe not found', 
       .set('Authorization', 'Bearer valid-token')
       .send();
     expect(res.status).toBe(404);
-    expect(res.body.error).toBe('Recipe not found');
+    expect(responseBody(res).error).toBe('Recipe not found');
   });
 });
 

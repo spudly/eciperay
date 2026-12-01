@@ -7,6 +7,7 @@ import {makeQueryResult} from './test/fixtures/queryResult.js';
 import {createMockQuery} from './test/mockQuery.js';
 import {nockSupabaseGetUser} from './test/mockNockSupabase.js';
 import {lazyTestApp} from './test/lazyTestApp.js';
+import {responseBody} from './test/responseBody.js';
 
 /**
  * Wraps mockQuery.mockImplementation for SQL-routing mocks. The mock query type
@@ -104,7 +105,7 @@ describe('billing gating (Phase 1)', () => {
     mockGatingQueries(null);
     const res = await authed('get', '/api/meal-plans');
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       error: 'plan_required',
       requiredPlan: 'plus',
       plan: 'free',
@@ -122,7 +123,7 @@ describe('billing gating (Phase 1)', () => {
     mockGatingQueries(null, 50);
     const res = await authed('post', '/api/recipes').send(makeRecipeInput());
     expect(res.status).toBe(402);
-    expect(res.body).toEqual({error: 'recipe_limit', used: 50, limit: 50});
+    expect(responseBody(res)).toEqual({error: 'recipe_limit', used: 50, limit: 50});
   });
 
   test('POST /api/recipes passes a free user under the cap', async () => {
@@ -182,7 +183,7 @@ describe('billing gating (Phase 1)', () => {
     });
     const res = await authed('get', '/api/meal-plans');
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       error: 'plan_required',
       requiredPlan: 'plus',
       plan: 'free',
@@ -230,7 +231,7 @@ describe('AI quota 402s', () => {
       url: 'https://recipe.example.com/plain',
     });
     expect(res.status).toBe(402);
-    expect(res.body.error).toBe('ai_quota_exhausted');
+    expect(responseBody(res).error).toBe('ai_quota_exhausted');
   });
 
   test('POST /api/import/image 402s when AI quota is exhausted', async () => {
@@ -239,7 +240,7 @@ describe('AI quota 402s', () => {
       imageBase64: 'abc',
     });
     expect(res.status).toBe(402);
-    expect(res.body.error).toBe('ai_quota_exhausted');
+    expect(responseBody(res).error).toBe('ai_quota_exhausted');
   });
 
   test('POST /api/import/text 402s when AI quota is exhausted', async () => {
@@ -248,7 +249,7 @@ describe('AI quota 402s', () => {
       text: 'Pasta with tomato sauce. Boil pasta. Add sauce. Serve hot.',
     });
     expect(res.status).toBe(402);
-    expect(res.body.error).toBe('ai_quota_exhausted');
+    expect(responseBody(res).error).toBe('ai_quota_exhausted');
   });
 
   test('GET /api/ai/substitutions 402s when AI quota is exhausted', async () => {
@@ -258,7 +259,7 @@ describe('AI quota 402s', () => {
       '/api/recipes/recipe-uuid-1/ai/substitutions?missing=butter',
     );
     expect(res.status).toBe(402);
-    expect(res.body.error).toBe('ai_quota_exhausted');
+    expect(responseBody(res).error).toBe('ai_quota_exhausted');
   });
 
   test('POST /api/recipes/ai/generate-description 402s when quota exhausted', async () => {
@@ -268,7 +269,7 @@ describe('AI quota 402s', () => {
       '/api/recipes/ai/generate-description',
     ).send({title: 'Pasta'});
     expect(res.status).toBe(402);
-    expect(res.body.error).toBe('ai_quota_exhausted');
+    expect(responseBody(res).error).toBe('ai_quota_exhausted');
   });
 
   test('POST /api/recipes/ai/generate-image 402s when quota exhausted', async () => {
@@ -277,6 +278,6 @@ describe('AI quota 402s', () => {
       title: 'Pasta',
     });
     expect(res.status).toBe(402);
-    expect(res.body.error).toBe('ai_quota_exhausted');
+    expect(responseBody(res).error).toBe('ai_quota_exhausted');
   });
 });

@@ -6,6 +6,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -27,8 +28,8 @@ describe('GET /recipes/:id/versions', () => {
       recipeId,
       'user-uuid-1',
     ]);
-    expect(res.body).toHaveLength(1);
-    expect(res.body[0].derivedRole).toBe('active');
+    expect(responseBody(res)).toHaveLength(1);
+    expect(responseBody(res)[0].derivedRole).toBe('active');
   });
 
   test('returns 404 when recipe is not found', async () => {
@@ -40,7 +41,7 @@ describe('GET /recipes/:id/versions', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(404);
-    expect(res.body).toMatchObject({error: 'Recipe not found'});
+    expect(responseBody(res)).toMatchObject({error: 'Recipe not found'});
   });
 
   test('returns 404 for the literal "public" segment without querying the database', async () => {
@@ -49,7 +50,7 @@ describe('GET /recipes/:id/versions', () => {
       .get('/api/recipes/public/versions')
       .set('Authorization', 'Bearer valid-token');
     expect(res.status).toBe(404);
-    expect(res.body).toMatchObject({error: 'Recipe not found'});
+    expect(responseBody(res)).toMatchObject({error: 'Recipe not found'});
     expect(mockQuery).not.toHaveBeenCalled();
   });
 
@@ -59,7 +60,7 @@ describe('GET /recipes/:id/versions', () => {
       .get('/api/recipes/not-a-uuid/versions')
       .set('Authorization', 'Bearer valid-token');
     expect(res.status).toBe(404);
-    expect(res.body).toMatchObject({error: 'Recipe not found'});
+    expect(responseBody(res)).toMatchObject({error: 'Recipe not found'});
     expect(mockQuery).not.toHaveBeenCalled();
   });
 

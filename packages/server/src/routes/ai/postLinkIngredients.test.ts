@@ -9,6 +9,7 @@ import {
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {mockBillingMetered, mockBillingPlan} from '../../test/mockBilling.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -41,11 +42,11 @@ describe('POST /recipes/:id/ai/link-ingredients', () => {
       .set('Authorization', 'Bearer <redacted>')
       .send(BODY);
     expect(res.status).toBe(200);
-    expect(res.body.links).toEqual([
+    expect(responseBody(res).links).toEqual([
       {instructionId: 'step-1', ingredientIds: ['ing-onion']},
       {instructionId: 'step-2', ingredientIds: ['ing-onion', 'ing-carrot']},
     ]);
-    expect(res.body.unreferencedIngredientIds).toEqual([]);
+    expect(responseBody(res).unreferencedIngredientIds).toEqual([]);
   });
 
   test('returns 400 when ingredients or instructions are empty', async () => {
@@ -56,7 +57,7 @@ describe('POST /recipes/:id/ai/link-ingredients', () => {
       .set('Authorization', 'Bearer <redacted>')
       .send({ingredients: [], instructions: []});
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({
+    expect(responseBody(res)).toMatchObject({
       error: 'Provide non-empty ingredients and instructions arrays',
     });
   });
