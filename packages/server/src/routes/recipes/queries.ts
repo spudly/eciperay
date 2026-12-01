@@ -100,10 +100,18 @@ const assertReferencesBelongToVersion = async (
     ...new Set(instructions.flatMap(ins => ins.ingredientReferences ?? [])),
   ];
   if (referenced.length === 0) return;
-  const {rows} = await queryFn<{id: string}>(
+  const result = await queryFn<{id: string}>(
     'select id from ingredients where recipe_version_id = $1 and id = any($2)',
     [versionId, referenced],
   );
+  // Normalize the lookup result (#738): some query functions resolve with
+  // a pg QueryResult ({rows}), others with a bare rows array. Destructuring
+  // {rows} from a bare array left rows undefined and the save died with
+  // "rows.map is not a function" — a TypeError masking the real contract.
+  // Any other shape yields no rows, so a dangling reference still throws
+  // the explicit contract error below, never a TypeError.
+  const rawRows = Array.isArray(result) ? result : result?.rows;
+  const rows: {id: string}[] = Array.isArray(rawRows) ? rawRows : [];
   const found = new Set(rows.map(row => row.id));
   const dangling = referenced.filter(id => !found.has(id));
   if (dangling.length > 0) {
