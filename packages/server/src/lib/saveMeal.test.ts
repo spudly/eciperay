@@ -112,7 +112,7 @@ describe('saveNewMeal', () => {
       throw new Error(result.error);
     }
     const insert = mockQuery.mock.calls.find(([sql]) =>
-      String(sql).includes('insert into meal_recipes'),
+      sql.includes('insert into meal_recipes'),
     );
     // meal_recipes insert params: [mealId, recipeId, sortOrder, cook, eat].
     expect(insert?.[1]).toEqual([MEAL_ID, RECIPE_ID, 0, 3, 3]);
@@ -280,7 +280,7 @@ describe('replaceMeal', () => {
       status: 409,
     });
     const memberWrites = mockQuery.mock.calls.filter(([sql]) =>
-      /delete from meal_recipes|insert into meal_recipes/.test(String(sql)),
+      /delete from meal_recipes|insert into meal_recipes/.test(sql),
     );
     expect(memberWrites).toEqual([]);
   });
@@ -345,7 +345,7 @@ describe('replaceMeal', () => {
     // The UPDATE itself must compare at millisecond precision — with raw
     // equality the sub-millisecond stored value would match no row.
     const updateCall = mockQuery.mock.calls.find(([sql]) =>
-      String(sql).includes('update meals'),
+      sql.includes('update meals'),
     );
     expect(String(updateCall?.[0])).toContain(
       "date_trunc('milliseconds', updated_at) = ANY($5::timestamptz[])",
@@ -383,7 +383,7 @@ describe('replaceMeal', () => {
       status: 409,
     });
     const updates = mockQuery.mock.calls.filter(([sql]) =>
-      String(sql).includes('update meals'),
+      sql.includes('update meals'),
     );
     expect(updates).toEqual([]);
   });
@@ -444,7 +444,7 @@ const findCall = (
   mockQuery: ReturnType<typeof createMockQuery>,
   fragment: string,
 ) =>
-  mockQuery.mock.calls.find(([sql]) => String(sql).includes(fragment)) as
+  mockQuery.mock.calls.find(([sql]) => sql.includes(fragment)) as
     [string, unknown[]] | undefined;
 
 describe('direct ingredients (#362)', () => {
@@ -735,7 +735,7 @@ describe('direct ingredients (#362)', () => {
     let recipeMembers = 0;
     const mockQuery = createMockQuery();
     mockQuery.mockImplementation(((sql: string) => {
-      const text = String(sql);
+      const text = sql;
       if (text.includes('select id, updated_at from meals')) {
         return Promise.resolve(makeQueryResult([
           {id: MEAL_ID, updated_at: '2024-01-01T00:00:00.000Z'},
@@ -782,7 +782,7 @@ describe('direct ingredients (#362)', () => {
     expect(recipeMembers).toBe(1);
     expect(storedIngredientPresent).toBe(false);
     // Ordering proof: the lock is taken before the existence check.
-    const sqlSequence = mockQuery.mock.calls.map(([sql]) => String(sql));
+    const sqlSequence = mockQuery.mock.calls.map(([sql]) => sql);
     const lockAt = sqlSequence.findIndex(text => text.includes('for update'));
     const checkAt = sqlSequence.findIndex(text =>
       text.includes('select 1 from meal_ingredients'),
@@ -808,7 +808,7 @@ describe('direct ingredients (#362)', () => {
       status: 409,
     });
     const memberWrites = mockQuery.mock.calls.filter(([sql]) =>
-      /meal_ingredients|meal_recipes/.test(String(sql)),
+      /meal_ingredients|meal_recipes/.test(sql),
     );
     expect(memberWrites).toEqual([]);
     expect(anthropicCreateSpy).not.toHaveBeenCalled();

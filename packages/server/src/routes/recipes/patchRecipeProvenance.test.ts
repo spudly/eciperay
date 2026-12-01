@@ -25,7 +25,7 @@ describe('PATCH /recipes/:id/provenance (#609 tranche 3)', () => {
 
     expect(res.status).toBe(200);
     const updateCall = mockQuery.mock.calls.find(([sql]) =>
-      String(sql).includes('set provenance_source'),
+      sql.includes('set provenance_source'),
     );
     expect(updateCall?.[1]).toEqual([
       'recipe-uuid-1',

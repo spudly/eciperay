@@ -67,7 +67,7 @@ describe('POST /recipes/:id/sharing/share-link', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.shareToken).toEqual(expect.any(String));
-    const sqls = mockQuery.mock.calls.map(call => String(call[0]));
+    const sqls = mockQuery.mock.calls.map(call => call[0]);
     // Previously issued links keep working: the mint inserts into the
     // issued-token set and never deletes from it.
     expect(
@@ -79,7 +79,7 @@ describe('POST /recipes/:id/sharing/share-link', () => {
     // The update writes only the token hash, guarded on the visibility the
     // handler read — a concurrent visibility change is not overwritten.
     const updateCall = mockQuery.mock.calls.find(call =>
-      String(call[0]).includes('update recipes'),
+      call[0].includes('update recipes'),
     );
     expect(String(updateCall?.[0])).toContain('set share_token_hash');
     expect(String(updateCall?.[0])).not.toContain('set visibility');

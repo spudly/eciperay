@@ -98,7 +98,7 @@ describe('POST /recipes', () => {
     expect(res.status).toBe(201);
     const provenanceCall = mockQuery.mock.calls
       .slice(callsBefore)
-      .find(([sql]) => String(sql).includes('set provenance_source'));
+      .find(([sql]) => sql.includes('set provenance_source'));
     expect(provenanceCall?.[1]).toEqual([
       'recipe-uuid-1',
       'import_url',
@@ -126,7 +126,7 @@ describe('POST /recipes', () => {
     expect(res.status).toBe(201);
     const provenanceCall = mockQuery.mock.calls
       .slice(callsBefore)
-      .find(([sql]) => String(sql).includes('set provenance_source'));
+      .find(([sql]) => sql.includes('set provenance_source'));
     expect(provenanceCall?.[1]).toEqual([
       'recipe-uuid-1',
       'original',

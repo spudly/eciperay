@@ -392,7 +392,7 @@ describe('PUT /meal-plans/:id', () => {
     });
     const writes = mockQuery.mock.calls.filter(args =>
       /update meal_plans|delete from meal_plan_entries|insert into meal_plan_entries/.test(
-        String(args[0]),
+        args[0],
       ),
     );
     expect(writes).toEqual([]);

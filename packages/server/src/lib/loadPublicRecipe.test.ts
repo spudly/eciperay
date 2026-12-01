@@ -183,7 +183,7 @@ describe('loadPublicRecipe family sharing (#617)', () => {
       {id: '11111111-1111-4111-8111-111111111111', userId: 'viewer-uuid'},
       mockQuery,
     );
-    const calls = mockQuery.mock.calls.map(([sql]) => String(sql));
+    const calls = mockQuery.mock.calls.map(([sql]) => sql);
     expect(
       calls.some(sql => sql.includes('insert into recipe_share_grants')),
     ).toBe(false);

@@ -138,7 +138,7 @@ describe('PATCH /recipes/:id/sharing', () => {
       .send({visibility: 'private'});
 
     expect(res.status).toBe(200);
-    const sqls = mockQuery.mock.calls.map(call => String(call[0]));
+    const sqls = mockQuery.mock.calls.map(call => call[0]);
     expect(
       sqls.some(sql => sql.includes('delete from recipe_share_grants')),
     ).toBe(true);

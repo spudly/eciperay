@@ -119,7 +119,7 @@ describe('POST /recipes/:id/sharing/rotate-token', () => {
       .set('Authorization', 'Bearer <redacted>');
 
     expect(res.status).toBe(200);
-    const sqls = mockQuery.mock.calls.map(call => String(call[0]));
+    const sqls = mockQuery.mock.calls.map(call => call[0]);
     const deleteIdx = sqls.findIndex(sql =>
       sql.includes('delete from recipe_share_tokens'),
     );
