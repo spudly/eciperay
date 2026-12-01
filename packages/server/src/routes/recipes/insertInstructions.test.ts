@@ -139,18 +139,44 @@ describe('insertInstructions with a bare-array query function (#738)', () => {
   });
 });
 
-describe('cloneVersionChildren ingredient references (#643)', () => {
-  test('carries ingredient IDs and instruction references into the clone', async () => {
+describe('cloneVersionChildren ingredient references (#643, #737)', () => {
+  test('clones ingredients under fresh IDs instead of copying source IDs verbatim', async () => {
     const {calls, queryFn} = makeQueryFn([]);
     await cloneVersionChildren('source-1', 'target-1', queryFn);
-    const ingredientInsert = calls.find(c =>
-      c.sql.startsWith('insert into ingredients'),
-    );
-    expect(ingredientInsert?.sql).toContain('(id, recipe_version_id');
-    expect(ingredientInsert?.sql).toContain('select id, $2');
-    const instructionInsert = calls.find(c =>
-      c.sql.startsWith('insert into instructions'),
-    );
-    expect(instructionInsert?.sql).toContain('ingredient_references');
+    const cloneInsert = calls.find(c => c.sql.includes('insert into ingredients'));
+    expect(cloneInsert).toBeDefined();
+    // Fresh IDs are generated per cloned ingredient (#737: copying the
+    // source id verbatim violates ingredients_pkey).
+    expect(cloneInsert?.sql).toContain('gen_random_uuid()');
+    expect(cloneInsert?.sql).not.toContain('select id, $2');
+    expect(cloneInsert?.params).toEqual(['source-1', 'target-1']);
+  });
+
+  test('remaps instruction ingredient_references through the old -> new ID mapping', async () => {
+    const {calls, queryFn} = makeQueryFn([]);
+    await cloneVersionChildren('source-1', 'target-1', queryFn);
+    const cloneInsert = calls.find(c => c.sql.includes('insert into instructions'));
+    expect(cloneInsert).toBeDefined();
+    // The mapping CTE pairs each source ingredient id with its fresh id,
+    // and the instruction insert rewrites references through that mapping
+    // (preserving reference order) so they resolve to the cloned
+    // version's own ingredient IDs.
+    expect(cloneInsert?.sql).toContain('old_id');
+    expect(cloneInsert?.sql).toContain('new_id');
+    expect(cloneInsert?.sql).toContain('jsonb_array_elements_text');
+    expect(cloneInsert?.sql).toContain('ingredient_references');
+    // Ingredients and instructions clone in ONE statement, so the
+    // mapping cannot leak or be lost between queries.
+    expect(
+      calls.filter(c => c.sql.includes('insert into ingredients')),
+    ).toHaveLength(1);
+    expect(cloneInsert?.sql).toContain('insert into ingredients');
+  });
+
+  test('still clones tags for the target version', async () => {
+    const {calls, queryFn} = makeQueryFn([]);
+    await cloneVersionChildren('source-1', 'target-1', queryFn);
+    const tagInsert = calls.find(c => c.sql.startsWith('insert into recipe_tags'));
+    expect(tagInsert?.params).toEqual(['source-1', 'target-1']);
   });
 });

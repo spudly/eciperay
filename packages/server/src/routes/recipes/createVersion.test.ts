@@ -15,7 +15,8 @@ const mockCreateVersionFlow = () => {
     .mockResolvedValueOnce(makeQueryResult([makeRecipeDetailRow()]))
     .mockResolvedValueOnce(makeQueryResult([{max: 1}]))
     .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-2'}]))
-    .mockResolvedValueOnce(makeQueryResult([]))
+    // cloneVersionChildren: one combined ingredient+instruction clone
+    // statement (#737) plus the tag clone.
     .mockResolvedValueOnce(makeQueryResult([]))
     .mockResolvedValueOnce(makeQueryResult([]))
     .mockResolvedValue(
@@ -47,6 +48,34 @@ describe('POST /recipes/:id/versions', () => {
     expect(res.body.derivedRole).toBe('draft');
   });
 
+  test('clones children with fresh ingredient IDs and remapped references (#737 regression)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockCreateVersionFlow();
+
+    const res = await request(getApp())
+      .post('/api/recipes/recipe-uuid-1/versions')
+      .set('Authorization', 'Bearer <redacted>');
+
+    expect(res.status).toBe(201);
+    const sqlCalls = mockQuery.mock.calls.map(call => String(call[0]));
+    const clone = sqlCalls.find(sql => sql.includes('insert into ingredients'));
+    // The old verbatim copy (`select id, $2, ...`) reused source
+    // ingredient primary keys and violated ingredients_pkey whenever a
+    // version with ingredients was cloned.
+    expect(clone).toBeDefined();
+    expect(clone).not.toContain('select id, $2');
+    expect(clone).toContain('gen_random_uuid()');
+    // Instruction references are rewritten through the same mapping, so
+    // the cloned instructions resolve to the new version's own
+    // (fresh) ingredient IDs rather than the source version's.
+    expect(clone).toContain('insert into instructions');
+    expect(clone).toContain('jsonb_array_elements_text');
+    const cloneParams = mockQuery.mock.calls.find(call =>
+      String(call[0]).includes('insert into ingredients'),
+    )?.[1];
+    expect(cloneParams).toEqual(['version-uuid-1', 'version-uuid-2']);
+  });
+
 
   test('returns 404 when recipe is not found', async () => {
     nockSupabaseGetUser('user-uuid-1');
@@ -69,7 +98,6 @@ describe('POST /recipes/:id/versions', () => {
       .mockResolvedValueOnce(makeQueryResult([makeRecipeDetailRow()]))
       .mockResolvedValueOnce(makeQueryResult([{max: 1}]))
       .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-2'}]))
-      .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValue(makeQueryResult([]));

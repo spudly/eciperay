@@ -15,7 +15,8 @@ const mockStartImportEditsFlow = () => {
     .mockResolvedValueOnce(makeQueryResult([makeRecipeDetailRow()]))
     .mockResolvedValueOnce(makeQueryResult([{max: 1}]))
     .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-2'}]))
-    .mockResolvedValueOnce(makeQueryResult([]))
+    // cloneVersionChildren: one combined ingredient+instruction clone
+    // statement (#737) plus the tag clone.
     .mockResolvedValueOnce(makeQueryResult([]))
     .mockResolvedValueOnce(makeQueryResult([]))
     .mockResolvedValue(
@@ -86,7 +87,6 @@ describe('POST /recipes/:id/import/start-edits', () => {
       )
       .mockResolvedValueOnce(makeQueryResult([{max: 1}]))
       .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-2'}]))
-      .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([]));
