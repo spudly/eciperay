@@ -111,6 +111,24 @@ export default [
   // component-file extension).
   ...tailwind,
 
+  // ─── 0b. Scripts tests — dedicated ESLint tsconfig (#732 T0) ─────────────
+  // The root tsconfig excludes scripts/**/*.test.ts (they are not part of
+  // the app typecheck), so the project service cannot find them and every
+  // scripts test file failed with a parse error. scripts/tsconfig.eslint.json
+  // exists for exactly this scope but was referenced nowhere; wire it in
+  // here so the scripts tests parse and their real lint debt (burned down
+  // in #732 T5) is visible instead of masked.
+  {
+    files: ['scripts/**/*.test.ts'],
+    languageOptions: {
+      parserOptions: {
+        projectService: false,
+        project: './scripts/tsconfig.eslint.json',
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  },
+
   // ─── 1a. Console allowed — scripts and server bootstrap/migration ──────────
   // console.log is the appropriate output channel for CLI scripts and startup
   // messages. Route handlers and library code must not use console directly.
