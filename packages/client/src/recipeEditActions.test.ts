@@ -1,7 +1,6 @@
 import type {RecipeVersionSummary} from '@eciperay/types';
 
 import {
-  activationCandidates,
   canEditActiveRecipeMetadata,
   canEditDraftVersion,
 } from './recipeEditActions.js';
@@ -25,22 +24,6 @@ describe('recipeEditActions', () => {
       ...overrides,
     },
   ];
-
-  test('activationCandidates offers candidates and archived versions', () => {
-    const candidate = versions({
-      id: 'version-2',
-      derivedRole: 'candidate' as const,
-    });
-    const archived = versions({
-      id: 'version-0',
-      derivedRole: 'archived' as const,
-    });
-    const draft = versions({id: 'version-3', derivedRole: 'draft' as const});
-    const active = versions();
-    expect(
-      activationCandidates([...active, ...candidate, ...archived, ...draft]),
-    ).toEqual([...candidate, ...archived]);
-  });
 
   test('canEditDraftVersion reflects version isEditable', () => {
     expect(

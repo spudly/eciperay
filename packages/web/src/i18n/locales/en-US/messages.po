@@ -439,11 +439,6 @@ msgid "recipeSharing.copyLinkLabel"
 msgstr "Copy share link"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:299
-msgid "recipeDetail.couldNotActivateVersion"
-msgstr "Could not activate version"
-
-#. js-lingui-explicit-id
 #: src/pages/RecipeDetailHost.tsx:312
 msgid "recipeDetail.couldNotCreateVersion"
 msgstr "Could not create a new version"

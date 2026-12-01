@@ -41,7 +41,6 @@ const Harness = ({
       recipe={recipe}
       displayRecipe={displayRecipe}
       versions={versions}
-      selectedVersionId={selectedVersionId}
       onSelectVersion={setSelectedVersionId}
       currentServings={currentServings}
       scaleFactor={currentServings / displayRecipe.servings}
@@ -95,11 +94,12 @@ describe('RecipeDetailHost', () => {
     });
 
 
-    test('activates candidate versions and shows the action message', async () => {
+    test('restores a non-current version only after confirmation and shows the action message (#936)', async () => {
       const activate = vi
         .spyOn(eciperay.versions, 'activate')
         .mockResolvedValue(makeRecipeDetail());
       await renderHost({}, [
+        makeRecipeVersionSummary(),
         makeRecipeVersionSummary({
           id: 'v2',
           versionNumber: 2,
@@ -107,45 +107,92 @@ describe('RecipeDetailHost', () => {
           changeSummary: 'More spice',
         }),
       ]);
-      await userEvent.click(await screen.findByText('Activate'));
+      // The history row renders; pressing Restore opens the
+      // confirmation and restores nothing yet.
+      expect(await screen.findByText('v2 — More spice')).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Restore version 2'}),
+      );
+      expect(
+        await screen.findByText('Restore this version?'),
+      ).toBeInTheDocument();
+      expect(activate).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole('button', {name: 'Restore'}));
       expect(activate).toHaveBeenCalledWith('recipe-uuid-1', 'v2');
-      expect(await screen.findByText('Version activated')).toBeInTheDocument();
+      expect(await screen.findByText('Version restored')).toBeInTheDocument();
     });
 
-
-    test('offers re-activation for a previously active version (#417)', async () => {
-      const activate = vi
-        .spyOn(eciperay.versions, 'activate')
-        .mockResolvedValue(makeRecipeDetail());
+    test('marks the current version in the history and gives it no Restore action (#936)', async () => {
       await renderHost({}, [
+        makeRecipeVersionSummary({versionNumber: 2}),
         makeRecipeVersionSummary({
           id: 'v1',
           versionNumber: 1,
           derivedRole: 'archived',
         }),
       ]);
-      await userEvent.click(await screen.findByText('Activate'));
+      expect(await screen.findByText('Current')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', {name: 'Restore version 2'}),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('button', {name: 'Restore version 1'}),
+      ).toBeInTheDocument();
+    });
+
+
+    test('offers restore for a previously active version (#417)', async () => {
+      const activate = vi
+        .spyOn(eciperay.versions, 'activate')
+        .mockResolvedValue(makeRecipeDetail());
+      await renderHost({}, [
+        makeRecipeVersionSummary({versionNumber: 2}),
+        makeRecipeVersionSummary({
+          id: 'v1',
+          versionNumber: 1,
+          derivedRole: 'archived',
+        }),
+      ]);
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Restore version 1'}),
+      );
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Restore'}),
+      );
       expect(activate).toHaveBeenCalledWith('recipe-uuid-1', 'v1');
     });
 
 
-    test('does not offer activation for a draft version of an evolving recipe (#417)', async () => {
+    test('cancelling the restore confirmation restores nothing (#936)', async () => {
+      const activate = vi
+        .spyOn(eciperay.versions, 'activate')
+        .mockResolvedValue(makeRecipeDetail());
       await renderHost({}, [
+        makeRecipeVersionSummary(),
         makeRecipeVersionSummary({
           id: 'v2',
           versionNumber: 2,
           derivedRole: 'draft',
         }),
       ]);
-      expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
-      expect(screen.queryByText('Activate')).not.toBeInTheDocument();
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Restore version 2'}),
+      );
+      await userEvent.click(await screen.findByText('Cancel'));
+      await waitFor(() => {
+        expect(
+          screen.queryByText('Restore this version?'),
+        ).not.toBeInTheDocument();
+      });
+      expect(activate).not.toHaveBeenCalled();
     });
 
-    test('shows the server error when activating a candidate fails (#418)', async () => {
+    test('shows the server error in the restore confirmation when restoring fails (#418)', async () => {
       vi.spyOn(eciperay.versions, 'activate').mockRejectedValue(
         new Error('Server rejected the change'),
       );
       await renderHost({}, [
+        makeRecipeVersionSummary(),
         makeRecipeVersionSummary({
           id: 'v2',
           versionNumber: 2,
@@ -153,12 +200,19 @@ describe('RecipeDetailHost', () => {
           changeSummary: 'More spice',
         }),
       ]);
-      await userEvent.click(await screen.findByText('Activate'));
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Restore version 2'}),
+      );
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Restore'}),
+      );
+      // The failure surfaces inside the still-open dialog, not silently.
       expect(
         await screen.findByText(
-          'Could not activate version: Server rejected the change',
+          'Could not restore version: Server rejected the change',
         ),
       ).toBeInTheDocument();
+      expect(screen.getByText('Restore this version?')).toBeInTheDocument();
     });
 
 
@@ -180,7 +234,7 @@ describe('RecipeDetailHost', () => {
     test('a second action message is not cleared by the first message timer (#418)', async () => {
       vi.useFakeTimers({shouldAdvanceTime: true});
       const activate = vi
-        .spyOn(eciperay.versions, 'activate')
+        .spyOn(eciperay.recipes, 'putRating')
         .mockRejectedValue(new Error('first failure'));
       const patchStatus = vi
         .spyOn(eciperay.versions, 'create')
@@ -195,9 +249,13 @@ describe('RecipeDetailHost', () => {
             changeSummary: 'More spice',
           }),
         ]);
-        await user.click(await screen.findByText('Activate'));
+        await user.click(
+          await screen.findByRole('radio', {name: 'Rate 4 out of 5 stars'}),
+        );
         expect(
-          await screen.findByText('Could not activate version: first failure'),
+          await screen.findByText(
+            'Could not save your rating: first failure',
+          ),
         ).toBeInTheDocument();
         act(() => {
           vi.advanceTimersByTime(2000);
@@ -253,7 +311,6 @@ describe('RecipeDetailHost', () => {
           recipe={recipe}
           displayRecipe={recipe}
           versions={[makeRecipeVersionSummary()]}
-          selectedVersionId={recipe.versionId}
           onSelectVersion={onSelectVersion}
           currentServings={recipe.servings}
           scaleFactor={1}

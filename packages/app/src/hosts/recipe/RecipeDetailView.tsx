@@ -1,6 +1,5 @@
 /* eslint-disable max-lines -- detail host: every section's queries, mutations, and view-model mapping */
 import {
-  activationCandidates,
   canEditActiveRecipeMetadata,
   canEditDraftVersion,
   computeRecipeWarnings,
@@ -36,7 +35,6 @@ import {
   tagColorNameForHex,
   type RecipeDetailPageNutritionProps,
 } from '@spudly/ui';
-import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useState} from 'react';
@@ -57,8 +55,6 @@ type RecipeDetailViewProps = {
   recipe: RecipeDetail;
   displayRecipe: RecipeDetail;
   versions: RecipeVersionSummary[];
-  selectedVersionId: string;
-  onSelectVersion: (versionId: string) => void;
   currentServings: number;
   scaleFactor: number;
   onServingsChange: (servings: number) => void;
@@ -72,19 +68,21 @@ type RecipeDetailViewProps = {
  * renders the screen — pinned chrome above a single scroll view holding every
  * section (#71) — and this component is its app-side host. Everything the page
  * must not own stays here: the recipe/version queries' results are mapped to
- * the page's per-section view-models at this boundary (picker and candidate
- * labels formatted with the same helpers the old VersionPicker and
- * OverviewActions used, ingredient lines scaled by the app's formatter,
- * nutrition rows composed by the client's row builder), and every mutation
- * (activation, tweak-manually, rating, cook log) plus
+ * the page's per-section view-models at this boundary (version-history
+ * rows mapped from the versions query, ingredient lines scaled by the
+ * app's formatter, nutrition rows composed by the client's row
+ * builder), and every mutation (version restore, tweak-manually,
+ * rating, cook log) plus
  * the sharing and comments sections keep their state and API calls app-side —
  * sharing and comments cross as the page's data props (#438 Part 3; their host
  * logic lives in useRecipeSharingProps / useRecipeCommentsProps), and the
  * cook-log form enters through the page's form slot, rendered by the host
- * CookLogForm. The page's three confirmation-dialog props stay unpassed: this
- * host has no in-view dialogs — recipe deletion confirms through the screen's
- * RN Alert (useDeleteRecipe), cook-log deletion is not offered in the app, and
- * a nutrition refresh failure raises the RN Alert below — so the dialogs'
+ * CookLogForm. Of the page's confirmation-dialog props only
+ * `restoreConfirmation` is passed (#936): a version restore confirms
+ * in-view and its failure surfaces in the dialog. The others stay
+ * unpassed — recipe deletion confirms through the screen's RN Alert
+ * (useDeleteRecipe), cook-log deletion is not offered in the app, and
+ * a nutrition refresh failure raises the RN Alert below — so their
  * absence preserves the app's behavior.
  *
  * State lifetimes are mapped defensively: the tab components this page replaced
@@ -100,75 +98,6 @@ type RecipeDetailViewProps = {
  * shows as pending in the reopened form (the shared mutation's isPending)
  * instead of allowing a duplicate submit against an orphaned request.
  */
-
-const versionRoleLabel = (
-  i18n: I18n,
-  role: RecipeVersionSummary['derivedRole'],
-): string => {
-  switch (role) {
-    case 'active':
-      return i18n._({id: 'recipeDetail.versionRoleActive', message: 'Active'});
-    case 'archived':
-      return i18n._({
-        id: 'recipeDetail.versionRoleArchived',
-        message: 'Archived',
-      });
-    case 'draft':
-      return i18n._({id: 'recipeDetail.versionRoleDraft', message: 'Draft'});
-    case 'candidate':
-      return i18n._({
-        id: 'recipeDetail.versionRoleCandidate',
-        message: 'Candidate',
-      });
-  }
-};
-
-/**
- * The version picker's row label, formatted as the app's VersionPicker
- * formatted it ("v3 — Active: summary").
- */
-const versionPickerLabel = (
-  i18n: I18n,
-  version: RecipeVersionSummary,
-): string =>
-  version.changeSummary
-    ? i18n._({
-        id: 'recipeDetail.versionPickerLabelWithSummary',
-        message: 'v{versionNumber} — {roleLabel}: {summary}',
-        values: {
-          versionNumber: version.versionNumber,
-          roleLabel: versionRoleLabel(i18n, version.derivedRole),
-          summary: truncateChangeSummary(version.changeSummary),
-        },
-      })
-    : i18n._({
-        id: 'recipeDetail.versionPickerLabel',
-        message: 'v{versionNumber} — {roleLabel}',
-        values: {
-          versionNumber: version.versionNumber,
-          roleLabel: versionRoleLabel(i18n, version.derivedRole),
-        },
-      });
-
-/**
- * The activation candidate's label, formatted as the app's OverviewActions
- * formatted it ("v3: summary").
- */
-const candidateLabel = (i18n: I18n, version: RecipeVersionSummary): string =>
-  version.changeSummary
-    ? i18n._({
-        id: 'recipeDetail.candidateLabelWithSummary',
-        message: 'v{versionNumber}: {summary}',
-        values: {
-          versionNumber: version.versionNumber,
-          summary: truncateChangeSummary(version.changeSummary),
-        },
-      })
-    : i18n._({
-        id: 'recipeDetail.candidateLabel',
-        message: 'v{versionNumber}',
-        values: {versionNumber: version.versionNumber},
-      });
 
 /**
  * The scale string the page shows as selected for a base/current servings pair
@@ -193,8 +122,6 @@ export const RecipeDetailView = ({
   recipe,
   displayRecipe,
   versions,
-  selectedVersionId,
-  onSelectVersion,
   currentServings,
   scaleFactor,
   onServingsChange,
@@ -254,21 +181,49 @@ export const RecipeDetailView = ({
     ownerUserId: recipe.userId,
   });
 
-  // Lifecycle mutations (the old OverviewActions): candidate
-  // activation and tweak-manually version creation.
-  const activateMutation = useMutation({
+  // Lifecycle mutations (the old OverviewActions): version restore
+  // (#936) and tweak-manually version creation. A restore failure
+  // surfaces inside the restore confirmation dialog (the mutation
+  // previously had no onError at all, so a failure was silent).
+  const [restoringVersionId, setRestoringVersionId] = useState<string | null>(
+    null,
+  );
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const restoreMutation = useMutation({
     mutationFn: (versionId: string) =>
       eciperay.versions.activate(displayRecipe.id, versionId),
     onSuccess: () => {
+      setRestoringVersionId(null);
+      setRestoreError(null);
       void invalidate();
       showActionMessage(
         i18n._({
-          id: 'recipeDetail.versionActivated',
-          message: 'Version activated',
+          id: 'recipeDetail.versionRestored',
+          message: 'Version restored',
+        }),
+      );
+    },
+    onError: error => {
+      setRestoreError(
+        i18n._({
+          id: 'recipeDetail.couldNotRestoreVersion',
+          message: 'Could not restore version: {error}',
+          values: {
+            error:
+              error instanceof Error
+                ? error.message
+                : i18n._({
+                    id: 'recipeDetail.restoreVersionFailed',
+                    message: 'Restore failed',
+                  }),
+          },
         }),
       );
     },
   });
+  const restoringVersion = versions.find(
+    version => version.id === restoringVersionId,
+  );
   const tweakManualMutation = useMutation({
     mutationFn: () => eciperay.versions.create(displayRecipe.id),
     onSuccess: version => {
@@ -277,21 +232,12 @@ export const RecipeDetailView = ({
     },
   });
   const isEditable = true;
-  // Activation (#417): the shared client rule decides what the page
-  // offers; the server enforces the same rule.
-  const candidates = activationCandidates(versions);
-  const lifecycle =
-    isEditable || candidates.length > 0
-      ? {
-          isEditable,
-          isTweakPending: tweakManualMutation.isPending,
-          isActivationPending: activateMutation.isPending,
-          candidates: candidates.map(version => ({
-            id: version.id,
-            label: candidateLabel(i18n, version),
-          })),
-        }
-      : null;
+  const lifecycle = isEditable
+    ? {
+        isEditable,
+        isTweakPending: tweakManualMutation.isPending,
+      }
+    : null;
 
   // Ratings (the old RecipeRatingsSection): the community rating is
   // display data; the viewer's star input is controlled, with the
@@ -536,19 +482,98 @@ export const RecipeDetailView = ({
       ) : null}
       <RecipeDetailPage
         state="ready"
-      // Recipe status was removed in #610, but @spudly/ui 14's
+      // Recipe status was removed in #610, but @spudly/ui 15's
       // RecipeDetailPageOwnerReadyProps still requires a status string
       // (unknown values fall back to its "idea" badge). This prop goes
       // away when the DS drops status from RecipeDetailPage — the
       // design-system follow-up already noted on PR #641.
       status=""
-      versions={versions.map(version => ({
-        id: version.id,
-        label: versionPickerLabel(i18n, version),
-        versionNumber: version.versionNumber,
-      }))}
-      selectedVersionId={selectedVersionId}
-      onSelectVersion={onSelectVersion}
+      versionHistory={{
+        // Version history (#936, @spudly/ui 15): every version as a
+        // row in the History section, newest first (the page sorts),
+        // the active version marked current. Restore reports the
+        // version id only — the confirmation below opens from it and
+        // the restore mutation fires from its onConfirm, so nothing
+        // is restored unconfirmed.
+        versions: versions.map(version => ({
+          id: version.id,
+          versionNumber: version.versionNumber,
+          changeSummary: version.changeSummary
+            ? truncateChangeSummary(version.changeSummary)
+            : null,
+          dateLabel: new Date(version.createdAt).toLocaleDateString(
+            undefined,
+            {year: 'numeric', month: 'short', day: 'numeric'},
+          ),
+          isCurrent: version.id === recipe.versionId,
+        })),
+        onRestoreVersionPress: (versionId: string) => {
+          setRestoreError(null);
+          setRestoringVersionId(versionId);
+        },
+        isRestorePending: restoreMutation.isPending,
+      }}
+      restoreConfirmation={{
+        open: restoringVersion !== undefined,
+        onOpenChange: (open: boolean) => {
+          // While the restore is in flight, dismissal must not tear
+          // down the dialog's state under it.
+          if (!open && !restoreMutation.isPending) {
+            setRestoringVersionId(null);
+            setRestoreError(null);
+          }
+        },
+        title: i18n._({
+          id: 'recipeDetail.restoreVersionTitle',
+          message: 'Restore this version?',
+        }),
+        ...(restoringVersion
+          ? {
+              description: restoringVersion.changeSummary
+                ? i18n._({
+                    id: 'recipeDetail.restoreVersionDescriptionWithSummary',
+                    message:
+                      'v{versionNumber}: {summary} becomes the current version. Meal plans, shopping lists, and API reads will serve it.',
+                    values: {
+                      versionNumber: restoringVersion.versionNumber,
+                      summary: truncateChangeSummary(
+                        restoringVersion.changeSummary,
+                      ),
+                    },
+                  })
+                : i18n._({
+                    id: 'recipeDetail.restoreVersionDescription',
+                    message:
+                      'v{versionNumber} becomes the current version. Meal plans, shopping lists, and API reads will serve it.',
+                    values: {versionNumber: restoringVersion.versionNumber},
+                  }),
+            }
+          : {}),
+        error: restoreError,
+        confirmLabel: i18n._({
+          id: 'recipeDetail.restoreLabel',
+          message: 'Restore',
+        }),
+        confirmPendingLabel: i18n._({
+          id: 'recipeDetail.restoringLabel',
+          message: 'Restoring…',
+        }),
+        // Restoring is reversible (the current version stays in the
+        // history and can itself be restored), so the confirm is
+        // primary, not destructive (#936).
+        confirmTone: 'primary',
+        pending: restoreMutation.isPending,
+        onConfirm: () => {
+          if (restoringVersionId) {
+            setRestoreError(null);
+            restoreMutation.mutate(restoringVersionId);
+          }
+        },
+        cancelLabel: i18n._({
+          id: 'recipeDetail.cancelLabel',
+          message: 'Cancel',
+        }),
+      }}
       overview={{
         imageUrl: displayRecipe.imageUrl,
         title: displayRecipe.title,
@@ -622,9 +647,6 @@ export const RecipeDetailView = ({
           tweakManualMutation.mutate();
         },
         tweakAiHref: recipeTweakAiHref(recipe.id),
-        onActivateCandidatePress: (versionId: string) => {
-          activateMutation.mutate(versionId);
-        },
         tags: displayRecipe.tags.map(tag => ({
           id: tag.id,
           name: tag.name,

@@ -2,7 +2,7 @@ import {useAuth} from '@eciperay/client';
 import type {RecipeDetail, RecipeVersionSummary} from '@eciperay/types';
 import {fireEvent, userEvent, waitFor} from '@testing-library/react-native';
 import React, {useState} from 'react';
-import {Alert, Linking} from 'react-native';
+import {Alert, Linking, Pressable, Text} from 'react-native';
 
 import {
   makeCookLog,
@@ -44,14 +44,12 @@ const mockListComments = eciperay.recipes.listComments as jest.Mock;
 type Callbacks = {
   onDelete: jest.Mock;
   onViewVersion: jest.Mock;
-  onSelectVersion: jest.Mock;
   onEditVersion: jest.Mock;
 };
 
 const makeCallbacks = (): Callbacks => ({
   onDelete: jest.fn(),
   onViewVersion: jest.fn(),
-  onSelectVersion: jest.fn(),
   onEditVersion: jest.fn(),
 });
 
@@ -82,22 +80,32 @@ const Harness = ({
   const currentServings = servings ?? displayRecipe.servings;
 
   return (
-    <RecipeDetailView
-      recipe={recipe}
-      displayRecipe={displayRecipe}
-      versions={versions}
-      selectedVersionId={selectedVersionId}
-      onSelectVersion={versionId => {
-        setSelectedVersionId(versionId);
-        callbacks.onSelectVersion(versionId);
-      }}
-      currentServings={currentServings}
-      scaleFactor={currentServings / displayRecipe.servings}
-      onServingsChange={setServings}
-      onDelete={callbacks.onDelete}
-      onViewVersion={callbacks.onViewVersion}
-      onEditVersion={callbacks.onEditVersion}
-    />
+    <>
+      {versions
+        .filter(version => version.id !== selectedVersionId)
+        .map(version => (
+          <Pressable
+            key={version.id}
+            testID={`switch-display-${version.id}`}
+            onPress={() => {
+              setSelectedVersionId(version.id);
+            }}
+          >
+            <Text>{`switch-display-${version.id}`}</Text>
+          </Pressable>
+        ))}
+      <RecipeDetailView
+        recipe={recipe}
+        displayRecipe={displayRecipe}
+        versions={versions}
+        currentServings={currentServings}
+        scaleFactor={currentServings / displayRecipe.servings}
+        onServingsChange={setServings}
+        onDelete={callbacks.onDelete}
+        onViewVersion={callbacks.onViewVersion}
+        onEditVersion={callbacks.onEditVersion}
+      />
+    </>
   );
 };
 
@@ -227,71 +235,28 @@ describe('RecipeDetailView', () => {
     expect(getByLabelText('Share recipe')).toBeTruthy();
   });
 
-  test('renders the version-picker label from the en-XA Lingui catalog (#465)', async () => {
+  test('renders the version history rows: summary label, date fallback, current marker (#936)', async () => {
     const active = makeRecipeVersionSummary({
-      versionNumber: 3,
-      derivedRole: 'active',
-    });
-    const archived = makeRecipeVersionSummary({
-      id: 'version-uuid-2',
       versionNumber: 2,
-      derivedRole: 'archived',
-    });
-    const {findByText} = await renderView(
-      {},
-      [active, archived],
-      undefined,
-      'en-XA',
-    );
-    // The picker label interpolates the translated role label, so the
-    // en-XA role ("Active~") and the label's own trailing "~" both show.
-    expect(await findByText('v3 — Active~~')).toBeTruthy();
-  });
-
-  test('renders the version-picker summary label from the en-XA Lingui catalog (#465)', async () => {
-    const active = makeRecipeVersionSummary({
-      versionNumber: 3,
-      derivedRole: 'active',
       changeSummary: 'Less salt',
     });
     const archived = makeRecipeVersionSummary({
       id: 'version-uuid-2',
-      versionNumber: 2,
+      versionNumber: 1,
       derivedRole: 'archived',
     });
-    const {findByText} = await renderView(
+    const {findByText, getByLabelText, queryByLabelText} = await renderView(
       {},
       [active, archived],
-      undefined,
-      'en-XA',
     );
-    expect(await findByText('v3 — Active~: Less salt~')).toBeTruthy();
-  });
-
-  test('renders the activation-candidate labels from the en-XA Lingui catalog (#465)', async () => {
-    const candidateWithSummary = makeRecipeVersionSummary({
-      id: 'version-candidate-1',
-      versionNumber: 3,
-      derivedRole: 'candidate',
-      changeSummary: 'Less salt',
-    });
-    const candidateWithoutSummary = makeRecipeVersionSummary({
-      id: 'version-candidate-2',
-      versionNumber: 4,
-      derivedRole: 'candidate',
-    });
-    const {findByText} = await renderView(
-      {},
-      [
-        makeRecipeVersionSummary(),
-        candidateWithSummary,
-        candidateWithoutSummary,
-      ],
-      undefined,
-      'en-XA',
-    );
-    expect(await findByText('v3: Less salt~')).toBeTruthy();
-    expect(await findByText('v4~')).toBeTruthy();
+    // The row label is the DS's composition: the change summary when
+    // the version carries one, its date label otherwise.
+    expect(await findByText('v2 — Less salt')).toBeTruthy();
+    expect(await findByText('v1 — Jan 1, 2024')).toBeTruthy();
+    expect(await findByText('Current')).toBeTruthy();
+    // Only the non-current row carries a Restore action.
+    expect(getByLabelText('Restore version 1')).toBeTruthy();
+    expect(queryByLabelText('Restore version 2')).toBeNull();
   });
 
   test('tweak manually creates a version and hands it to onViewVersion', async () => {
@@ -306,27 +271,29 @@ describe('RecipeDetailView', () => {
   });
 
 
-  test('activates a candidate version and shows the action message', async () => {
+  test('restores a non-current version only after confirmation and shows the action message (#936)', async () => {
     const candidate = makeRecipeVersionSummary({
       id: 'version-candidate-1',
       versionNumber: 2,
       derivedRole: 'candidate',
       changeSummary: 'Better crust',
     });
-    const {recipe, findByText} = await renderView({}, [
-      makeRecipeVersionSummary(),
-      candidate,
-    ]);
-    expect(await findByText('Ready to activate')).toBeTruthy();
-    expect(await findByText('v2: Better crust')).toBeTruthy();
-    await fireEvent.press(await findByText('Activate'));
+    const {recipe, findByText, getByLabelText, getAllByText} =
+      await renderView({}, [makeRecipeVersionSummary(), candidate]);
+    expect(await findByText('v2 — Better crust')).toBeTruthy();
+    await fireEvent.press(getByLabelText('Restore version 2'));
+    // The confirmation opens first: nothing is restored yet.
+    expect(await findByText('Restore this version?')).toBeTruthy();
+    expect(mockActivateVersion).not.toHaveBeenCalled();
+    const restoreButtons = getAllByText('Restore');
+    await fireEvent.press(restoreButtons[restoreButtons.length - 1]);
     await waitFor(() => {
       expect(mockActivateVersion).toHaveBeenCalledWith(
         recipe.id,
         'version-candidate-1',
       );
     });
-    expect(await findByText('Version activated')).toBeTruthy();
+    expect(await findByText('Version restored')).toBeTruthy();
   });
 
 
@@ -340,14 +307,14 @@ describe('RecipeDetailView', () => {
       versionNumber: 2,
       derivedRole: 'archived',
     });
-    const {findByText, queryByText} = await renderView({}, [
+    const {findByText, queryByText, getByTestId} = await renderView({}, [
       makeRecipeVersionSummary(),
       archived,
     ]);
+    await findByText('Test Recipe');
     // Switch the display to the archived version: the create-draft chip
     // clones the active version, so it must not be offered from here.
-    await fireEvent.press(await findByText(/v1 — Active/));
-    await fireEvent.press(await findByText(/v2 — Archived/));
+    await fireEvent.press(getByTestId('switch-display-version-uuid-2'));
     expect(queryByText('Edit draft')).toBeNull();
   });
 
@@ -371,22 +338,6 @@ describe('RecipeDetailView', () => {
     expect(queryByText('Your rating')).toBeNull();
   });
 
-  test('selects a version from the picker sheet', async () => {
-    const archived = makeRecipeVersionSummary({
-      id: 'version-uuid-2',
-      versionNumber: 2,
-      derivedRole: 'archived',
-    });
-    const {callbacks, findByText} = await renderView({}, [
-      makeRecipeVersionSummary(),
-      archived,
-    ]);
-    await findByText('Test Recipe');
-    await fireEvent.press(await findByText(/v1 — Active/));
-    await fireEvent.press(await findByText(/v2 — Archived/));
-    expect(callbacks.onSelectVersion).toHaveBeenCalledWith('version-uuid-2');
-  });
-
   test('scales ingredients and runs the substitutions flow', async () => {
     mockSubstitutions.mockResolvedValue([
       {ingredient: 'Flour', suggestions: ['Rice flour', 'Oat flour']},
@@ -396,7 +347,7 @@ describe('RecipeDetailView', () => {
       versionNumber: 2,
       derivedRole: 'archived',
     });
-    const {findByText, queryByText} = await renderView({}, [
+    const {findByText, queryByText, getByTestId} = await renderView({}, [
       makeRecipeVersionSummary(),
       archived,
     ]);
@@ -413,8 +364,7 @@ describe('RecipeDetailView', () => {
     ).toBeTruthy();
     // Switching the displayed version resets the missing set: the marks
     // are per-version ingredient ids and must not leak across versions.
-    await fireEvent.press(await findByText(/v1 — Active/));
-    await fireEvent.press(await findByText(/v2 — Archived/));
+    await fireEvent.press(getByTestId('switch-display-version-uuid-2'));
     expect(await findByText('4 cups Flour')).toBeTruthy();
     expect(queryByText('Substitutions')).toBeNull();
   });
@@ -507,7 +457,7 @@ describe('RecipeDetailView', () => {
       versionNumber: 2,
       derivedRole: 'archived',
     });
-    const {findByText, queryByText} = await renderView({}, [
+    const {findByText, queryByText, getByTestId} = await renderView({}, [
       makeRecipeVersionSummary(),
       archived,
     ]);
@@ -515,8 +465,7 @@ describe('RecipeDetailView', () => {
     expect(await findByText('How did it go?')).toBeTruthy();
     // The form saves against the displayed version, so switching versions
     // closes it instead of retargeting the entry.
-    await fireEvent.press(await findByText(/v1 — Active/));
-    await fireEvent.press(await findByText(/v2 — Archived/));
+    await fireEvent.press(getByTestId('switch-display-version-uuid-2'));
     expect(await findByText('Log a cook')).toBeTruthy();
     expect(queryByText('How did it go?')).toBeNull();
   });
