@@ -9,6 +9,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 // #460 tranche 1: the former qualifier-segment files for this route
 // (putRecipe.draftLocked / .editable / .metadata / .metadataParse /
@@ -127,7 +128,7 @@ describe('PUT /recipes/:id', () => {
       );
 
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe(
+    expect(responseBody(res).error).toBe(
       'Ingredients and instructions are locked on this version',
     );
   });
@@ -152,7 +153,7 @@ describe('PUT /recipes/:id', () => {
       .set('Authorization', 'Bearer valid-token')
       .send(makeRecipeInput());
     expect(res.status).toBe(404);
-    expect(res.body.error).toBe('Recipe not found');
+    expect(responseBody(res).error).toBe('Recipe not found');
   });
 
   test('returns 404 when metadata save update affects no rows', async () => {
@@ -166,7 +167,7 @@ describe('PUT /recipes/:id', () => {
       .set('Authorization', 'Bearer valid-token')
       .send(makeRecipeInput());
     expect(res.status).toBe(404);
-    expect(res.body.error).toBe('Recipe not found');
+    expect(responseBody(res).error).toBe('Recipe not found');
   });
 
   test('returns 400 when body is invalid', async () => {
@@ -220,7 +221,7 @@ describe('PUT /recipes/:id non-editable draft guard', () => {
       .send(makeRecipeInput());
 
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe(
+    expect(responseBody(res).error).toBe(
       'Ingredients and instructions are locked on this version',
     );
   });
@@ -252,7 +253,7 @@ describe('PUT /recipes/:id editable save', () => {
       .send(makeRecipeInput({title: 'Updated Title'}));
 
     expect(res.status).toBe(200);
-    expect(res.body.title).toBe('Updated Title');
+    expect(responseBody(res).title).toBe('Updated Title');
   });
 });
 
@@ -277,7 +278,7 @@ describe('PUT /recipes/:id metadata save', () => {
       .send(makeRecipeInput({title: 'Metadata Updated'}));
 
     expect(res.status).toBe(200);
-    expect(res.body.title).toBe('Metadata Updated');
+    expect(responseBody(res).title).toBe('Metadata Updated');
   });
 });
 
@@ -306,7 +307,7 @@ describe('PUT /recipes/:id metadata parse guard', () => {
       .send(makeRecipeInput());
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('bad metadata');
+    expect(responseBody(res).error).toBe('bad metadata');
   });
 });
 
@@ -336,7 +337,7 @@ describe('PUT /recipes/:id save not found', () => {
       .send(makeRecipeInput());
 
     expect(res.status).toBe(404);
-    expect(res.body.error).toBe('Recipe not found');
+    expect(responseBody(res).error).toBe('Recipe not found');
   });
 });
 

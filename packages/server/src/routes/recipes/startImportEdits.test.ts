@@ -6,6 +6,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -46,9 +47,9 @@ describe('POST /recipes/:id/import/start-edits', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(201);
-    expect(res.body.versionNumber).toBe(2);
-    expect(res.body.createdVia).toBe('import_review');
-    expect(res.body.changeSummary).toBe('Import review edits');
+    expect(responseBody(res).versionNumber).toBe(2);
+    expect(responseBody(res).createdVia).toBe('import_review');
+    expect(responseBody(res).changeSummary).toBe('Import review edits');
   });
 
   test('returns 404 when recipe is not found', async () => {
@@ -96,6 +97,6 @@ describe('POST /recipes/:id/import/start-edits', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(500);
-    expect(res.body.error).toBe('Failed to fetch created version');
+    expect(responseBody(res).error).toBe('Failed to fetch created version');
   });
 });

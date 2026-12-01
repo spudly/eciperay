@@ -4,6 +4,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -37,7 +38,7 @@ describe('account nutrition goals routes', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       caloriesMin: 1800,
       caloriesMax: 2200,
       proteinGMin: 150,
@@ -87,8 +88,8 @@ describe('account nutrition goals routes', () => {
       });
 
     expect(res.status).toBe(200);
-    expect(res.body.satietyScoreMin).toBe(55);
-    expect(res.body.caloriesMax).toBe(1980);
+    expect(responseBody(res).satietyScoreMin).toBe(55);
+    expect(responseBody(res).caloriesMax).toBe(1980);
   });
 
   test('PUT returns 400 for invalid body', async () => {

@@ -6,6 +6,7 @@ import {makeRecipeDetailRow} from '../../test/fixtures/recipeRow.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -57,7 +58,7 @@ describe('POST /recipes/:id/comments', () => {
       .send({body: 'Great recipe!'});
 
     expect(res.status).toBe(201);
-    expect(res.body).toEqual(
+    expect(responseBody(res)).toEqual(
       expect.objectContaining({
         id: 'comment-uuid-1',
         body: 'Great recipe!',
@@ -134,6 +135,6 @@ describe('POST /recipes/:id/comments', () => {
       .send({body: 'Great recipe!'});
 
     expect(res.status).toBe(500);
-    expect(res.body.error).toMatch(/load comment/i);
+    expect(responseBody(res).error).toMatch(/load comment/i);
   });
 });

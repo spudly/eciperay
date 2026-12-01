@@ -169,7 +169,7 @@ describe('createApp', () => {
       method: 'GET',
       path: '/test-prod-error',
       message: 'production failure',
-      stack: expect.stringContaining('production failure'),
+      stack: expect.stringContaining('production failure') as string,
     });
     consoleError.mockRestore();
     if (previousNodeEnv === undefined) {
@@ -198,7 +198,7 @@ describe('createApp', () => {
     handleUnexpectedError(new Error('direct failure'), req, res, () => {});
     expect(loggerError).toHaveBeenCalledWith(
       {
-        err: expect.objectContaining({message: 'direct failure'}),
+        err: expect.objectContaining({message: 'direct failure'}) as Error,
         method: 'GET',
         path: '/direct-error',
       },

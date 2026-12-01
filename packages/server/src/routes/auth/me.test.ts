@@ -4,6 +4,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -26,7 +27,7 @@ describe('GET /auth/me', () => {
       .get('/api/auth/me')
       .set('Authorization', AUTH);
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       id: 'user-uuid-1',
       supabaseUid: 'supabase-uid-1',
       email: 'test@example.com',
@@ -45,7 +46,7 @@ describe('GET /auth/me', () => {
       .get('/api/auth/me')
       .set('Authorization', AUTH);
     expect(res.status).toBe(200);
-    expect(res.body.isAdmin).toBe(false);
+    expect(responseBody(res).isAdmin).toBe(false);
   });
 
   test('returns 404 when the user has no users row', async () => {

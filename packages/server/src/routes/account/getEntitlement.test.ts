@@ -5,6 +5,7 @@ import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {makeSubscriptionRow, mockBillingPlan} from '../../test/mockBilling.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -23,7 +24,7 @@ describe('GET /api/account/entitlement', () => {
       .set('Authorization', 'Bearer test-token');
 
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({
+    expect(responseBody(res)).toMatchObject({
       plan: 'plus',
       status: 'active',
       aiUsed: 0,
@@ -49,12 +50,12 @@ describe('GET /api/account/entitlement', () => {
       .set('Authorization', 'Bearer test-token');
 
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({
+    expect(responseBody(res)).toMatchObject({
       plan: 'plus',
       status: 'active',
       cancelAtPeriodEnd: true,
     });
-    expect(res.body.periodEndsAt).not.toBeNull();
+    expect(responseBody(res).periodEndsAt).not.toBeNull();
   });
 
   test('returns free entitlement without a subscription', async () => {
@@ -66,7 +67,7 @@ describe('GET /api/account/entitlement', () => {
       .set('Authorization', 'Bearer test-token');
 
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({
+    expect(responseBody(res)).toMatchObject({
       plan: 'free',
       aiUsed: 0,
       aiLimit: 5,

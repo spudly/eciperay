@@ -5,6 +5,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -39,8 +40,8 @@ describe('POST /recipes/:id/sharing/share-link', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body.shareToken).toEqual(expect.any(String));
-    expect(res.body.visibility).toBe('private');
+    expect(responseBody(res).shareToken).toEqual(expect.any(String));
+    expect(responseBody(res).visibility).toBe('private');
     // The visibility update preserves 'private' and stores a token hash.
     const updateCall = mockQuery.mock.calls[1];
     expect(updateCall?.[0]).toContain('share_token_hash');
@@ -66,7 +67,7 @@ describe('POST /recipes/:id/sharing/share-link', () => {
       .set('Authorization', 'Bearer <redacted>');
 
     expect(res.status).toBe(200);
-    expect(res.body.shareToken).toEqual(expect.any(String));
+    expect(responseBody(res).shareToken).toEqual(expect.any(String));
     const sqls = mockQuery.mock.calls.map(call => String(call[0]));
     // Previously issued links keep working: the mint inserts into the
     // issued-token set and never deletes from it.
@@ -112,8 +113,8 @@ describe('POST /recipes/:id/sharing/share-link', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body.shareToken).toEqual(expect.any(String));
-    expect(res.body.visibility).toBe('unlisted');
+    expect(responseBody(res).shareToken).toEqual(expect.any(String));
+    expect(responseBody(res).visibility).toBe('unlisted');
   });
 
   test('returns no token for a public recipe (its permalink needs none)', async () => {
@@ -131,8 +132,8 @@ describe('POST /recipes/:id/sharing/share-link', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body.shareToken).toBeUndefined();
-    expect(res.body.visibility).toBe('public');
+    expect(responseBody(res).shareToken).toBeUndefined();
+    expect(responseBody(res).visibility).toBe('public');
   });
 
   test('returns 404 for a non-owner mint attempt (#534)', async () => {

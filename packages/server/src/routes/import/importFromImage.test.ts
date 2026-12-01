@@ -11,6 +11,7 @@ import {
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {mockBillingMetered, mockBillingPlan} from '../../test/mockBilling.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -55,8 +56,8 @@ describe('POST /recipes/import/image', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({imageBase64: 'base64encodedimage=='});
     expect(res.status).toBe(201);
-    expect(res.body.title).toBe('Scanned Cake');
-    expect(res.body.servings).toBe(8);
+    expect(responseBody(res).title).toBe('Scanned Cake');
+    expect(responseBody(res).servings).toBe(8);
   });
 
   test('returns 409 with the duplicate warning when the recipe already exists (#296)', async () => {
@@ -94,12 +95,12 @@ describe('POST /recipes/import/image', () => {
       args[0].includes('update ai_usage'),
     );
     expect(refundCall).toBeUndefined();
-    expect(res.body.error).toBe('duplicate_recipe');
-    expect(res.body.duplicate).toEqual({
+    expect(responseBody(res).error).toBe('duplicate_recipe');
+    expect(responseBody(res).duplicate).toEqual({
       recipeId: 'recipe-uuid-9',
       title: 'Scanned Cake',
     });
-    expect(res.body.message).toContain('already exists in your library');
+    expect(responseBody(res).message).toContain('already exists in your library');
   });
 
   test('refunds the AI quota and rethrows when Claude vision fails', async () => {
@@ -133,7 +134,7 @@ describe('POST /recipes/import/image', () => {
       .set('Authorization', 'Bearer <redacted>')
       .send({imageBase64: 'base64encodedimage=='});
     expect(res.status).toBe(422);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       error: "Sorry, we couldn't find a recipe in that image.",
     });
   });

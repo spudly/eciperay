@@ -12,6 +12,7 @@ import {
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {mockBillingMetered, mockBillingPlan} from '../../test/mockBilling.js';
+import {responseBody} from '../../test/responseBody.js';
 
 import {duplicateRecipeBody} from './respondIfDuplicateImport.js';
 
@@ -77,7 +78,7 @@ describe('POST /recipes/import/text', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({text: 'Pasta\n\nIngredients:\n200g pasta\n\nBoil pasta.'});
     expect(res.status).toBe(201);
-    expect(res.body.title).toBe('Pasted Pasta');
+    expect(responseBody(res).title).toBe('Pasted Pasta');
   });
 
   test('returns 409 with the duplicate warning when the recipe already exists (#296)', async () => {
@@ -99,12 +100,12 @@ describe('POST /recipes/import/text', () => {
       args[0].includes('update ai_usage'),
     );
     expect(refundCall).toBeUndefined();
-    expect(res.body.error).toBe('duplicate_recipe');
-    expect(res.body.duplicate).toEqual({
+    expect(responseBody(res).error).toBe('duplicate_recipe');
+    expect(responseBody(res).duplicate).toEqual({
       recipeId: 'recipe-uuid-9',
       title: 'Pasted Pasta',
     });
-    expect(res.body.message).toContain('already exists in your library');
+    expect(responseBody(res).message).toContain('already exists in your library');
     // No second copy was saved.
     const insertCall = mockQuery.mock.calls.find(args =>
       String(args[0]).includes('insert into recipes'),
@@ -132,7 +133,7 @@ describe('POST /recipes/import/text', () => {
         allowDuplicate: true,
       });
     expect(res.status).toBe(201);
-    expect(res.body.title).toBe('Pasted Pasta');
+    expect(responseBody(res).title).toBe('Pasted Pasta');
   });
 
   test('refunds the AI quota and rethrows when Claude parsing fails', async () => {
@@ -192,7 +193,7 @@ describe('POST /recipes/import/text', () => {
         text: '<h1>Pasta</h1><img src="https://example.com/photo.jpg" /><p>Boil pasta.</p>',
       });
     expect(res.status).toBe(201);
-    expect(res.body.imageUrl).toBe(bucketUrl);
+    expect(responseBody(res).imageUrl).toBe(bucketUrl);
     expect(resolveImportedImageUrl).toHaveBeenCalledWith(
       'https://example.com/photo.jpg',
       'user-uuid-1',
@@ -211,7 +212,7 @@ describe('POST /recipes/import/text', () => {
         text: '<h1>Pasta</h1><p>Ingredients: 200g pasta</p><p>Boil pasta.</p>',
       });
     expect(res.status).toBe(201);
-    expect(res.body.title).toBe('Pasted Pasta');
+    expect(responseBody(res).title).toBe('Pasted Pasta');
   });
 
   test('returns 400 when text is empty', async () => {
@@ -243,7 +244,7 @@ describe('POST /recipes/import/text', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({text: '<div><img src="https://example.com/photo.jpg" /></div>'});
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe(
+    expect(responseBody(res).error).toBe(
       "Sorry, we couldn't find recipe text in what you pasted.",
     );
   });
@@ -261,7 +262,7 @@ describe('POST /recipes/import/text', () => {
       .set('Authorization', 'Bearer <redacted>')
       .send({text: 'Just some prose with no recipe in it at all.'});
     expect(res.status).toBe(422);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       error: "Sorry, we couldn't find a recipe in the text you pasted.",
     });
   });
@@ -288,7 +289,7 @@ describe('POST /recipes/import/text', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({text: `<h1>Pasta</h1><img src="${dataUrl}" /><p>Boil pasta.</p>`});
     expect(res.status).toBe(201);
-    expect(res.body.imageUrl).toBe(bucketUrl);
+    expect(responseBody(res).imageUrl).toBe(bucketUrl);
     expect(resolveImportedImageUrl).toHaveBeenCalledWith(
       dataUrl,
       'user-uuid-1',
@@ -304,7 +305,7 @@ describe('POST /recipes/import/text', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({text: 'a'.repeat(100_001)});
     expect(res.status).toBe(400);
-    expect(res.body.issues[0]?.path).toBe('text');
+    expect(responseBody(res).issues[0].path).toBe('text');
   });
 
   test('fails fast instead of hanging when the Claude parse never settles (#492)', async () => {
@@ -350,8 +351,8 @@ describe('POST /recipes/import/text', () => {
           text: '<h1>Pasta</h1><img src="https://example.com/photo.jpg" /><p>Boil pasta.</p>',
         });
       expect(res.status).toBe(201);
-      expect(res.body.title).toBe('Pasted Pasta');
-      expect(res.body.imageUrl ?? null).toBeNull();
+      expect(responseBody(res).title).toBe('Pasted Pasta');
+      expect(responseBody(res).imageUrl ?? null).toBeNull();
     } finally {
       delete process.env['IMPORT_TEXT_IMAGE_TIMEOUT_MS'];
     }
@@ -408,7 +409,7 @@ describe('POST /recipes/import/text', () => {
         .send({text: 'Pasta\n\nIngredients:\n200g pasta\n\nBoil pasta.'});
 
       expect(res.status).toBe(504);
-      expect(res.body.error).toContain('preparation timed out');
+      expect(responseBody(res).error).toContain('preparation timed out');
       const refundCall = mockQuery.mock.calls.find(args =>
         args[0].includes('update ai_usage'),
       );
@@ -448,7 +449,7 @@ describe('POST /recipes/import/text', () => {
         .send({text: 'Pasta\n\nIngredients:\n200g pasta\n\nBoil pasta.'});
 
       expect(res.status).toBe(201);
-      expect(res.body.title).toBe('Pasted Pasta');
+      expect(responseBody(res).title).toBe('Pasted Pasta');
     } finally {
       delete process.env['IMPORT_TEXT_SAVE_TIMEOUT_MS'];
     }
@@ -486,7 +487,7 @@ describe('POST /recipes/import/text', () => {
         .send({text: 'Pasta\n\nIngredients:\n200g pasta\n\nBoil pasta.'});
 
       expect(res.status).toBe(409);
-      expect(res.body).toEqual(duplicateRecipeBody({
+      expect(responseBody(res)).toEqual(duplicateRecipeBody({
         recipeId: 'recipe-uuid-9',
         title: 'Pasted Pasta',
       }));
@@ -510,7 +511,7 @@ describe('POST /recipes/import/text', () => {
         .send({text: 'Pasta\n\nIngredients:\n200g pasta\n\nBoil pasta.'});
 
       expect(res.status).toBe(504);
-      expect(res.body.error).toContain('save timed out');
+      expect(responseBody(res).error).toContain('save timed out');
     } finally {
       delete process.env['IMPORT_TEXT_SAVE_TIMEOUT_MS'];
     }
@@ -531,7 +532,7 @@ describe('POST /recipes/import/text', () => {
         .send({text: 'Pasta\n\nIngredients:\n200g pasta\n\nBoil pasta.'});
 
       expect(res.status).toBe(504);
-      expect(res.body.error).toContain('save timed out');
+      expect(responseBody(res).error).toContain('save timed out');
     } finally {
       delete process.env['IMPORT_TEXT_SAVE_TIMEOUT_MS'];
     }
@@ -597,7 +598,7 @@ describe('POST /recipes/import/text', () => {
         .send({text: 'Pasta\n\nIngredients:\n200g pasta\n\nBoil pasta.'});
 
       expect(res.status).toBe(504);
-      expect(res.body.error).toBe(
+      expect(responseBody(res).error).toBe(
         'Duplicate lookup timed out — please retry',
       );
       const insertCall = mockQuery.mock.calls.find(args =>
@@ -654,8 +655,8 @@ describe('POST /recipes/import/text', () => {
       // The recipe was already saved: a stalled post-image update
       // degrades to the saved detail without the image, never a 5xx.
       expect(res.status).toBe(201);
-      expect(res.body.title).toBe('Pasted Pasta');
-      expect(res.body.imageUrl ?? null).toBeNull();
+      expect(responseBody(res).title).toBe('Pasted Pasta');
+      expect(responseBody(res).imageUrl ?? null).toBeNull();
     } finally {
       delete process.env['IMPORT_TEXT_POST_IMAGE_TIMEOUT_MS'];
     }
@@ -684,8 +685,8 @@ describe('POST /recipes/import/text', () => {
         });
 
       expect(res.status).toBe(201);
-      expect(res.body.title).toBe('Pasted Pasta');
-      expect(res.body.imageUrl ?? null).toBeNull();
+      expect(responseBody(res).title).toBe('Pasted Pasta');
+      expect(responseBody(res).imageUrl ?? null).toBeNull();
     } finally {
       delete process.env['IMPORT_TEXT_POST_IMAGE_TIMEOUT_MS'];
     }

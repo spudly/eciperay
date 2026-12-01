@@ -5,6 +5,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {makeRecipeDetailRow} from '../../test/fixtures/recipeRow.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -45,8 +46,8 @@ describe('GET /public/recipes/:id/comments', () => {
     );
 
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(1);
-    expect(res.body[0]).toEqual(
+    expect(responseBody(res)).toHaveLength(1);
+    expect(responseBody(res)[0]).toEqual(
       expect.objectContaining({body: 'Looks great!', isStale: true}),
     );
   });

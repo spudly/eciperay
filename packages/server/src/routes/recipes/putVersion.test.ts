@@ -10,6 +10,7 @@ import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {RecipeNotFoundError} from '../../lib/saveRecipeFromInput.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -84,8 +85,8 @@ describe('PUT /recipes/:id/versions/:versionId', () => {
       .send(makeRecipeInput({title: 'Updated Draft'}));
 
     expect(res.status).toBe(200);
-    expect(res.body.derivedRole).toBe('draft');
-    expect(res.body.versionNumber).toBe(2);
+    expect(responseBody(res).derivedRole).toBe('draft');
+    expect(responseBody(res).versionNumber).toBe(2);
   });
 
 
@@ -107,7 +108,7 @@ describe('PUT /recipes/:id/versions/:versionId', () => {
       );
 
     expect(res.status).toBe(200);
-    expect(res.body.versionNumber).toBe(2);
+    expect(responseBody(res).versionNumber).toBe(2);
   });
 
   test('returns 404 when version is not found', async () => {

@@ -2,6 +2,7 @@ import {makeQueryResult} from '../test/fixtures/queryResult.js';
 import {makeRecipeDetailRow} from '../test/fixtures/recipeRow.js';
 import {createMockQuery} from '../test/mockQuery.js';
 
+import type {RecipeAccessRecord} from './recipeAccess.js';
 import {
   loadPublicReadableRecipeRow,
   loadReadableRecipeRow,
@@ -72,7 +73,7 @@ describe('loadPublicReadableRecipeRow', () => {
       mockQuery,
     );
 
-    expect(result).toEqual({status: 'ok', row, access: expect.any(Object)});
+    expect(result).toEqual({status: 'ok', row, access: expect.any(Object) as RecipeAccessRecord});
   });
 
   test('returns not_found for private recipes', async () => {

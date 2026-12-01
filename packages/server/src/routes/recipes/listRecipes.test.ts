@@ -4,6 +4,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 import {
   DEFAULT_RECIPE_LIST_LIMIT,
@@ -133,8 +134,8 @@ describe('GET /recipes', () => {
       .get('/api/recipes')
       .set('Authorization', 'Bearer valid-token');
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(1);
-    expect(res.body[0]).toMatchObject({
+    expect(responseBody(res)).toHaveLength(1);
+    expect(responseBody(res)[0]).toMatchObject({
       title: 'Test Recipe',
       imageUrl: null,
       cookTimeMin: 30,
@@ -264,7 +265,7 @@ describe('GET /recipes', () => {
       .query({sort: 'popular'})
       .set('Authorization', 'Bearer valid-token');
     expect(badSort.status).toBe(400);
-    expect(badSort.body.error).toMatch(/sort/i);
+    expect(responseBody(badSort).error).toMatch(/sort/i);
 
     nockSupabaseGetUser('user-uuid-1');
     const badDir = await request(getApp())
@@ -272,7 +273,7 @@ describe('GET /recipes', () => {
       .query({sortDir: 'sideways'})
       .set('Authorization', 'Bearer valid-token');
     expect(badDir.status).toBe(400);
-    expect(badDir.body.error).toMatch(/sortDir/i);
+    expect(responseBody(badDir).error).toMatch(/sortDir/i);
     expect(mockQuery).not.toHaveBeenCalled();
   });
 

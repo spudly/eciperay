@@ -8,6 +8,7 @@ import {nockAnthropicMessage} from '../../test/mockNockAnthropic.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {mockBillingPlan} from '../../test/mockBilling.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -65,7 +66,7 @@ describe('GET /recipes/:id/ai/nutrition', () => {
       .get('/api/recipes/recipe-uuid-1/ai/nutrition')
       .set('Authorization', 'Bearer valid-token');
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({
+    expect(responseBody(res)).toMatchObject({
       calories: 350,
       preparedWeightG: 800,
       satietyScore: 55,
@@ -104,9 +105,9 @@ describe('GET /recipes/:id/ai/nutrition', () => {
       .get('/api/recipes/recipe-uuid-1/ai/nutrition')
       .set('Authorization', 'Bearer valid-token');
     expect(res.status).toBe(200);
-    expect(res.body.calories).toBe(350);
-    expect(res.body).toHaveProperty('preparedWeightG');
-    expect(res.body).toHaveProperty('satietyScore');
+    expect(responseBody(res).calories).toBe(350);
+    expect(responseBody(res)).toHaveProperty('preparedWeightG');
+    expect(responseBody(res)).toHaveProperty('satietyScore');
   });
 
   test('returns 404 when recipe is not found', async () => {
@@ -188,7 +189,7 @@ describe('GET /recipes/:id/ai/nutrition', () => {
       .get('/api/recipes/recipe-uuid-1/ai/nutrition')
       .set('Authorization', 'Bearer valid-token');
     expect(res.status).toBe(200);
-    expect(res.body.calories).toBe(350);
+    expect(responseBody(res).calories).toBe(350);
   });
 
   test('accepts refresh=1 as a force-refresh flag', async () => {
@@ -283,6 +284,6 @@ describe('AI quota 402', () => {
       .set('Authorization', 'Bearer test-token');
 
     expect(res.status).toBe(402);
-    expect(res.body.error).toBe('ai_quota_exhausted');
+    expect(responseBody(res).error).toBe('ai_quota_exhausted');
   });
 });

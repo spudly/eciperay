@@ -6,6 +6,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -36,7 +37,7 @@ describe('POST /recipes/:id/versions/:versionId/activate', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body.versionId).toBe('version-uuid-1');
+    expect(responseBody(res).versionId).toBe('version-uuid-1');
   });
 
   test('updates the lineage slug to the activated version title', async () => {
@@ -102,7 +103,7 @@ describe('POST /recipes/:id/versions/:versionId/activate', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe(
+    expect(responseBody(res).error).toBe(
       'Draft versions cannot be activated directly \u2014 log a cook against the version',
     );
   });
@@ -167,7 +168,7 @@ describe('POST /recipes/:id/versions/:versionId/activate', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('This version is already active');
+    expect(responseBody(res).error).toBe('This version is already active');
   });
 
 

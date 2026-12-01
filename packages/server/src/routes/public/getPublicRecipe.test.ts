@@ -7,6 +7,7 @@ import {hashShareToken} from '../../lib/shareToken.js';
 import {INSERT_SHARE_GRANT_SQL} from '../../lib/shareGrant.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -38,14 +39,14 @@ describe('GET /public/recipes/:id', () => {
     );
 
     expect(res.status).toBe(200);
-    expect(res.body.recipe.id).toBe('recipe-uuid-1');
-    expect(res.body.recipe.visibility).toBe('public');
-    expect(res.body.recipe.userId).toBeUndefined();
-    expect(res.body.canonicalSlug).toBe('pasta');
-    expect(res.body.slugMismatch).toBeUndefined();
-    expect(res.body.communityRating).toBeNull();
-    expect(res.body.viewerRating).toBeNull();
-    expect(res.body.viewerRatingIsStale).toBe(false);
+    expect(responseBody(res).recipe.id).toBe('recipe-uuid-1');
+    expect(responseBody(res).recipe.visibility).toBe('public');
+    expect(responseBody(res).recipe.userId).toBeUndefined();
+    expect(responseBody(res).canonicalSlug).toBe('pasta');
+    expect(responseBody(res).slugMismatch).toBeUndefined();
+    expect(responseBody(res).communityRating).toBeNull();
+    expect(responseBody(res).viewerRating).toBeNull();
+    expect(responseBody(res).viewerRatingIsStale).toBe(false);
   });
 
   test('exposes the author display name resolved by the query', async () => {
@@ -62,7 +63,7 @@ describe('GET /public/recipes/:id', () => {
     );
 
     expect(res.status).toBe(200);
-    expect(res.body.recipe.authorDisplayName).toBe('Chef Alex');
+    expect(responseBody(res).recipe.authorDisplayName).toBe('Chef Alex');
   });
 
   test('returns slug mismatch hint when slug does not match', async () => {
@@ -75,8 +76,8 @@ describe('GET /public/recipes/:id', () => {
     );
 
     expect(res.status).toBe(200);
-    expect(res.body.canonicalSlug).toBe('pasta');
-    expect(res.body.slugMismatch).toBe(true);
+    expect(responseBody(res).canonicalSlug).toBe('pasta');
+    expect(responseBody(res).slugMismatch).toBe(true);
   });
 
   test('returns 404 for private recipes', async () => {
@@ -89,7 +90,7 @@ describe('GET /public/recipes/:id', () => {
     );
 
     expect(res.status).toBe(404);
-    expect(res.body.error).toMatch(/not found/i);
+    expect(responseBody(res).error).toMatch(/not found/i);
   });
 
   test('returns a private recipe with a valid share token (#534)', async () => {
@@ -106,8 +107,8 @@ describe('GET /public/recipes/:id', () => {
     );
 
     expect(res.status).toBe(200);
-    expect(res.body.recipe.visibility).toBe('private');
-    expect(res.body.recipe.userId).toBeUndefined();
+    expect(responseBody(res).recipe.visibility).toBe('private');
+    expect(responseBody(res).recipe.userId).toBeUndefined();
   });
 
   test('returns 404 for a private recipe with a bad share token (#534)', async () => {
@@ -178,7 +179,7 @@ describe('GET /public/recipes/:id', () => {
     );
 
     expect(res.status).toBe(404);
-    expect(res.body).toMatchObject({error: 'Recipe not found'});
+    expect(responseBody(res)).toMatchObject({error: 'Recipe not found'});
     expect(mockQuery).not.toHaveBeenCalled();
   });
 
@@ -197,7 +198,7 @@ describe('GET /public/recipes/:id', () => {
     );
 
     expect(res.status).toBe(403);
-    expect(res.body.error).toMatch(/denied/i);
+    expect(responseBody(res).error).toMatch(/denied/i);
   });
 
   test('returns 403 for unlisted recipe with invalid token', async () => {
@@ -231,9 +232,9 @@ describe('GET /public/recipes/:id', () => {
     );
 
     expect(res.status).toBe(200);
-    expect(res.body.recipe.visibility).toBe('unlisted');
-    expect(res.body.recipe.userId).toBeUndefined();
-    expect(res.body.slugMismatch).toBeUndefined();
+    expect(responseBody(res).recipe.visibility).toBe('unlisted');
+    expect(responseBody(res).recipe.userId).toBeUndefined();
+    expect(responseBody(res).slugMismatch).toBeUndefined();
   });
 
   test('records share grant when an authenticated user opens a public recipe', async () => {
@@ -306,6 +307,6 @@ describe('GET /public/recipes/:id', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body.recipe.visibility).toBe('unlisted');
+    expect(responseBody(res).recipe.visibility).toBe('unlisted');
   });
 });

@@ -163,7 +163,7 @@ describe('lookupAuthUserFromRequest', () => {
       status: 'unavailable',
     });
     expect(mockLoggerWarn).toHaveBeenCalledWith(
-      {err: expect.any(Error)},
+      {err: expect.any(Error) as Error},
       expect.any(String),
     );
   });
