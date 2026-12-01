@@ -167,7 +167,7 @@ describe('RecipeDetailScreen', () => {
     );
   });
 
-  test('switches to instructions, cook history, and nutrition tabs', async () => {
+  test('switches to instructions, history, and nutrition sections', async () => {
     mockListCookLogs.mockResolvedValue([makeCookLog()]);
     const {findByText} = await renderWithProviders(
       <RecipeDetailScreen {...stackProps} />,
@@ -175,7 +175,9 @@ describe('RecipeDetailScreen', () => {
     await findByText('Test Recipe');
     await fireEvent.press(await findByText('Instructions'));
     expect(await findByText('Mix dry ingredients')).toBeTruthy();
-    await fireEvent.press(await findByText('Cook History'));
+    // @spudly/ui 15 heads the combined version-history + cook-log
+    // section "History" (it was "Cook History" under the picker).
+    await fireEvent.press(await findByText('History'));
     expect(await findByText('Turned out great')).toBeTruthy();
     await fireEvent.press(await findByText('Nutrition'));
     expect(await findByText('250')).toBeTruthy();
@@ -194,7 +196,7 @@ describe('RecipeDetailScreen', () => {
     });
   });
 
-  test('loads alternate version when selected in picker', async () => {
+  test('loads alternate version named by the route param', async () => {
     const alternateVersionId = 'version-uuid-2';
     mockListVersions.mockResolvedValue([
       makeRecipeVersionSummary(),
@@ -212,15 +214,27 @@ describe('RecipeDetailScreen', () => {
         derivedRole: 'archived',
       }),
     );
-    const {findByText, getByText} = await renderWithProviders(
-      <RecipeDetailScreen {...stackProps} />,
+    // The version picker is gone in @spudly/ui 15 (#936): an alternate
+    // version reaches the screen only through its route param (the
+    // version editor's return path), exactly as the draft test above
+    // loads its version.
+    const routeParams: RecipesStackParamList['RecipeDetail'] = {
+      recipeId: 'recipe-uuid-1',
+      versionId: alternateVersionId,
+    };
+    const mockSetParams = jest.fn(
+      (updates: Partial<RecipesStackParamList['RecipeDetail']>) => {
+        Object.assign(routeParams, updates);
+      },
     );
-    await findByText('Test Recipe');
-    await fireEvent.press(await findByText(/v1 — Active/));
-    // Since #417 the archived version also appears under "Ready to
-    // activate" (re-activation), so the picker row is matched by its
-    // full picker label rather than any text containing "v2".
-    await fireEvent.press(getByText(/v2 — Archived/));
+    const altProps = makeStackProps<RecipesStackParamList, 'RecipeDetail'>(
+      'RecipeDetail',
+      routeParams,
+      {navigate: mockNavigate, setParams: mockSetParams},
+    );
+    const {findByText} = await renderWithProviders(
+      <RecipeDetailScreen {...altProps} />,
+    );
     expect(await findByText('Archived Recipe')).toBeTruthy();
     expect(mockGetVersion).toHaveBeenCalledWith(
       'recipe-uuid-1',

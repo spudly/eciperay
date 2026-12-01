@@ -1,19 +1,5 @@
 import type {RecipeVersionSummary} from '@eciperay/types';
 
-/**
- * The versions a recipe's detail page offers for direct activation (#417),
- * mirroring the server's rule (activateVersion): candidates (the cook-log
- * path) plus previously active (archived) versions, which stay
- * re-activatable. Both detail hosts (web and app) call this so the rule
- * cannot drift between them.
- */
-export const activationCandidates = (
-  versions: RecipeVersionSummary[],
-): RecipeVersionSummary[] =>
-  versions.filter(
-    v => v.derivedRole === 'candidate' || v.derivedRole === 'archived',
-  );
-
 export const canEditDraftVersion = (
   versionId: string,
   versions: RecipeVersionSummary[],

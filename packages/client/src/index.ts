@@ -58,7 +58,6 @@ export {
   type RecipeWarning,
 } from './recipeWarnings.js';
 export {
-  activationCandidates,
   canEditActiveRecipeMetadata,
   canEditDraftVersion,
 } from './recipeEditActions.js';

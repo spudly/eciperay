@@ -1,7 +1,7 @@
 import {buildRecipePageTitle, queryKeys} from '@eciperay/client';
 import * as ReactQuery from '@tanstack/react-query';
 import {vi} from 'vitest';
-import {act, fireEvent, screen, waitFor} from '@testing-library/react';
+import {act, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {http, HttpResponse} from 'msw';
 import {Route, Routes, useLocation} from 'react-router-dom';
@@ -257,7 +257,7 @@ describe('RecipeDetailPage', () => {
     expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
   });
 
-  test('loads an alternate selected version', async () => {
+  test('lists every version in the history, with a Restore action for non-current versions (#936)', async () => {
     server.use(
       http.get('http://localhost:8080/api/recipes/:id/versions', () =>
         HttpResponse.json([
@@ -269,19 +269,6 @@ describe('RecipeDetailPage', () => {
             title: 'Older version',
           }),
         ]),
-      ),
-      http.get(
-        'http://localhost:8080/api/recipes/:id/versions/:versionId',
-        ({params}) =>
-          HttpResponse.json(
-            makeRecipeVersionDetail({
-              id: params['versionId'] as string,
-              title:
-                params['versionId'] === 'version-uuid-2'
-                  ? 'Older version'
-                  : 'Test Recipe',
-            }),
-          ),
       ),
     );
     await renderWithProviders(
@@ -297,23 +284,17 @@ describe('RecipeDetailPage', () => {
       </Routes>,
       {route: '/recipes/recipe-uuid-1'},
     );
-    await waitFor(() => {
-      expect(
-        screen.getByRole('combobox', {name: 'Version'}),
-      ).toBeInTheDocument();
-    });
-    // The design-system SelectField is a trigger + listbox, not a
-    // native <select>: open it and pick the version by its row label.
-    // (In @spudly/ui 6.x the field's label element and an inner
-    // aria-labelled element both match a label-text query, so query
-    // the trigger by its combobox role.) fireEvent for the option:
-    // the listbox item carries pointer-events: none in jsdom, which
-    // userEvent refuses.
-    await userEvent.click(screen.getByRole('combobox', {name: 'Version'}));
-    fireEvent.click(await screen.findByRole('option', {name: 'v2 — Archived'}));
-    await waitFor(() => {
-      expect(screen.getByText('Older version')).toBeInTheDocument();
-    });
+    // No version picker remains (@spudly/ui 15): versions render as
+    // history rows, the current one marked, the other carrying its
+    // Restore action.
+    expect(
+      screen.queryByRole('combobox', {name: 'Version'}),
+    ).not.toBeInTheDocument();
+    expect(await screen.findByText('v2 — Jan 1, 2024')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {name: 'Restore version 2'}),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Current')).toBeInTheDocument();
   });
 
   test('selects version from versionId search param', async () => {

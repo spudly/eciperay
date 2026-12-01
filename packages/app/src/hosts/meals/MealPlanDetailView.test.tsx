@@ -1,5 +1,5 @@
 import {fireEvent} from '@testing-library/react-native';
-import {Linking} from 'react-native';
+import {Dimensions, Linking} from 'react-native';
 import type {
   AggregatedNutrition,
   MealPlanDetail,
@@ -143,19 +143,32 @@ describe('MealPlanDetailView', () => {
     // the week view replaces the flat list with a column per day of the
     // range, and the day's totals come from servings eaten.
     plan.entries = plan.entries.map(entry => ({...entry, day: '2026-10-19'}));
-    const {findByText} = await renderWithProviders(
-      <MealPlanDetailView
-        plan={plan}
-        {...handlers()}
-      />,
-    );
-    expect(await findByText('Monday')).toBeTruthy();
-    expect(await findByText('Tuesday')).toBeTruthy();
-    expect(await findByText('2026-10-19')).toBeTruthy();
-    // The day's Calories row comes from the host-provided dailyTotals:
-    // the meal entry's 300 cal scaled by its quantity of 2 (the recipe
-    // entry has no usable nutrition and contributes nothing).
-    expect(await findByText('600 cal')).toBeTruthy();
+    // @spudly/ui 15's page owns the tablet breakpoint (#941): below
+    // 768px it renders the day view instead, and the Jest window is
+    // narrower than that — widen it for this week-view test and
+    // restore it afterwards.
+    const originalWindow = Dimensions.get('window');
+    Dimensions.set({
+      window: {...originalWindow, width: 1024},
+      screen: {...originalWindow, width: 1024},
+    });
+    try {
+      const {findByText} = await renderWithProviders(
+        <MealPlanDetailView
+          plan={plan}
+          {...handlers()}
+        />,
+      );
+      expect(await findByText('Monday')).toBeTruthy();
+      expect(await findByText('Tuesday')).toBeTruthy();
+      expect(await findByText('2026-10-19')).toBeTruthy();
+      // The day's Calories row comes from the host-provided dailyTotals:
+      // the meal entry's 300 cal scaled by its quantity of 2 (the recipe
+      // entry has no usable nutrition and contributes nothing).
+      expect(await findByText('600 cal')).toBeTruthy();
+    } finally {
+      Dimensions.set({window: originalWindow, screen: originalWindow});
+    }
   });
 
   test('omits the date range unless the plan has both dates', async () => {

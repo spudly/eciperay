@@ -282,7 +282,6 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
         recipe={authedRecipe}
         displayRecipe={displayRecipe}
         versions={versions}
-        selectedVersionId={activeVersionId}
         onSelectVersion={setSelectedVersionId}
         currentServings={currentServings}
         scaleFactor={currentServings / displayRecipe.servings}

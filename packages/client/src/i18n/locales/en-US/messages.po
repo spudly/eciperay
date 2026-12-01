@@ -71,11 +71,6 @@ msgid "mealPlanDetail.goalBandAbove"
 msgstr "Above goal"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:101
-msgid "recipeDetail.versionRoleActive"
-msgstr "Active"
-
-#. js-lingui-explicit-id
 #: src/pages/useRecipeCommentsProps.ts:203
 msgid "recipeComments.composerPlaceholder"
 msgstr "Add a comment"
@@ -111,11 +106,6 @@ msgid "recipeForm.applyCrop"
 msgstr "Apply crop"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:103
-msgid "recipeDetail.versionRoleArchived"
-msgstr "Archived"
-
-#. js-lingui-explicit-id
 #: src/pages/MealPlanDetailPage.tsx:51
 msgid "mealPlanDetail.goalRangeAtLeast"
 msgstr "at least {min}"
@@ -144,11 +134,6 @@ msgstr "Calories"
 #: src/pages/RecipeFormHost.tsx:1489
 msgid "recipeForm.cancelCrop"
 msgstr "Cancel crop"
-
-#. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:110
-msgid "recipeDetail.versionRoleCandidate"
-msgstr "Candidate"
 
 #. js-lingui-explicit-id
 #: src/pages/auth/SignupPage.tsx:73
@@ -230,11 +215,6 @@ msgstr "Discard selected image"
 #: src/pages/useRecipeSharingProps.tsx:64
 msgid "recipeSharing.visibilityPublicDescription"
 msgstr "Out in the open — anyone can view it, and once it's past the idea stage, anyone can discover it and it may turn up in search results."
-
-#. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:108
-msgid "recipeDetail.versionRoleDraft"
-msgstr "Draft"
 
 #. js-lingui-explicit-id
 #: src/pages/TweakAiPage.tsx:122
@@ -631,31 +611,6 @@ msgid "recipeForm.pendingImageSaveError"
 msgstr "Use, crop, or discard the selected image before saving."
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:158
-msgid "recipeDetail.candidateLabel"
-msgstr "v{versionNumber}"
-
-#. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:135
-msgid "recipeDetail.versionPickerLabel"
-msgstr "v{versionNumber} — {roleLabel}"
-
-#. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:126
-msgid "recipeDetail.versionPickerLabelWithSummary"
-msgstr "v{versionNumber} — {roleLabel}: {summary}"
-
-#. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:150
-msgid "recipeDetail.candidateLabelWithSummary"
-msgstr "v{versionNumber}: {summary}"
-
-#. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:456
-msgid "recipeDetail.versionActivated"
-msgstr "Version activated"
-
-#. js-lingui-explicit-id
 #: src/pages/DiscoverPage.tsx:102
 #: src/pages/RecipesPage.tsx:639
 msgid "discover.errorMessage"
@@ -815,3 +770,51 @@ msgstr "Tip: {tip}"
 #: src/pages/RecipeFormHost.tsx:1321
 msgid "recipeForm.tipsHeading"
 msgstr "Tips"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeDetailHost.tsx
+#: src/hosts/recipe/RecipeDetailView.tsx
+msgid "recipeDetail.couldNotRestoreVersion"
+msgstr "Could not restore version: {error}"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeDetailHost.tsx
+#: src/hosts/recipe/RecipeDetailView.tsx
+msgid "recipeDetail.restoreLabel"
+msgstr "Restore"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeDetailHost.tsx
+#: src/hosts/recipe/RecipeDetailView.tsx
+msgid "recipeDetail.restoreVersionDescription"
+msgstr "v{versionNumber} becomes the current version. Meal plans, shopping lists, and API reads will serve it."
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeDetailHost.tsx
+#: src/hosts/recipe/RecipeDetailView.tsx
+msgid "recipeDetail.restoreVersionDescriptionWithSummary"
+msgstr "v{versionNumber}: {summary} becomes the current version. Meal plans, shopping lists, and API reads will serve it."
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeDetailHost.tsx
+#: src/hosts/recipe/RecipeDetailView.tsx
+msgid "recipeDetail.restoreVersionFailed"
+msgstr "Restore failed"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeDetailHost.tsx
+#: src/hosts/recipe/RecipeDetailView.tsx
+msgid "recipeDetail.restoreVersionTitle"
+msgstr "Restore this version?"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeDetailHost.tsx
+#: src/hosts/recipe/RecipeDetailView.tsx
+msgid "recipeDetail.restoringLabel"
+msgstr "Restoring…"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeDetailHost.tsx
+#: src/hosts/recipe/RecipeDetailView.tsx
+msgid "recipeDetail.versionRestored"
+msgstr "Version restored"

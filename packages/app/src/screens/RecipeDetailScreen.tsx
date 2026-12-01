@@ -123,8 +123,6 @@ export const RecipeDetailScreen = ({route, navigation}: DetailProps) => {
       recipe={recipe}
       displayRecipe={displayRecipe}
       versions={versions}
-      selectedVersionId={activeVersionId}
-      onSelectVersion={setSelectedVersionId}
       currentServings={currentServings}
       scaleFactor={scaleFactor}
       onServingsChange={setServings}
