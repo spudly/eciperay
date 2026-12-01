@@ -365,11 +365,11 @@ describe('createEciperayClient', () => {
       .mockResolvedValue({
         ok: true,
         status: 201,
-        json: async () => ({id: 'new'}),
+        json: () => Promise.resolve({id: 'new'}),
       });
     const api = createApiClient({
       baseUrl: 'http://localhost:8080',
-      getToken: async () => 't',
+      getToken: () => Promise.resolve('t'),
     });
     const client = createEciperayClient(api);
     await client.recipes.create({

@@ -23,7 +23,7 @@ const makeClient = () => {
     listPublicComments: jest.fn().mockResolvedValue([sampleComment]),
     createComment: jest.fn().mockResolvedValue(sampleComment),
     updateComment: jest.fn().mockResolvedValue(sampleComment),
-    deleteComment: jest.fn().mockResolvedValue(undefined),
+    deleteComment: jest.fn(() => Promise.resolve()),
   };
   return {client: {recipes} as unknown as EciperayClient, recipes};
 };
@@ -140,7 +140,7 @@ describe('useRecipeCommentsProps', () => {
     });
   });
 
-  test('reports loading while the query is in flight', async () => {
+  test('reports loading while the query is in flight', () => {
     const {client, recipes} = makeClient();
     recipes.listComments.mockImplementation(() => new Promise(() => {}));
     const {wrapper} = makeHookWrapper('user-uuid-1');

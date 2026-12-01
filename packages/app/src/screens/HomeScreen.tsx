@@ -4,18 +4,18 @@ import {
   formatServingsLabel,
   getDisplayRating,
   homeRecentlyViewedRecipesQueryOptions,
+  invalidateRecipeQueries,
   queryKeys,
 } from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import type {BottomTabScreenProps} from '@react-navigation/bottom-tabs';
 import {useFocusEffect} from '@react-navigation/native';
-import {useQuery, useQueryClient} from '@tanstack/react-query';
-import {useCallback, useState} from 'react';
-import type {RecipeDetail} from '@eciperay/types';
+import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useCallback, useEffect, useRef, useState} from 'react';
+import type {CookLogInput, RecipeDetail} from '@eciperay/types';
 
 import {HomePage} from '@spudly/ui';
 
-import {InlineCookLogForm} from '../hosts/recipes/RecipesListView';
 import {eciperay} from '../lib/api';
 import {
   addHref,
@@ -66,14 +66,59 @@ export const HomeScreen = (_props: Props) => {
   );
 
   // The row whose log-cook form is open (#532): pressing a row's
-  // stars in the DS page opens the form host-side under the page,
-  // reusing the Recipes list's inline form composition.
+  // stars in the DS page opens the form for that recipe. Since
+  // @spudly/ui 14.4.0 the DS HomePage renders ONE expanded form from
+  // the `cookLogForm` data prop (#930, following the #687 pattern on
+  // RecipesPage), so a single open recipe id is all the state there
+  // is — opening a second row's form closes the first. The host
+  // supplies only the open state, the mutation, and the form's data.
   const [openCookLogId, setOpenCookLogId] = useState<string | null>(null);
   const openRecipe = recipes.find(recipe => recipe.id === openCookLogId);
 
+  const closeCookLog = () => {
+    setOpenCookLogId(null);
+  };
+
+  // A form-session token, mirroring the Recipes list view: each
+  // opening of the form mints one, and a save carries the token of
+  // the form that submitted it. A save completing after its form was
+  // replaced must not close the replacement (invalidation always runs).
+  const openFormSessionRef = useRef(0);
+  const createCookLogMutation = useMutation({
+    mutationFn: ({
+      input,
+      recipe,
+    }: {
+      input: CookLogInput;
+      recipe: RecipeDetail;
+      session: number;
+    }) => eciperay.cookLogs.create(recipe.id, recipe.versionId, input),
+    onSuccess: async (_data, variables) => {
+      await invalidateRecipeQueries(
+        queryClient,
+        variables.recipe.id,
+        variables.recipe.versionId,
+      );
+      if (openFormSessionRef.current === variables.session) {
+        closeCookLog();
+      }
+    },
+  });
+
+  // Reconcile the open form with the rows actually in the list: when
+  // its recipe leaves the list, the form closes, so a recipe that
+  // later returns comes back closed.
+  useEffect(() => {
+    if (
+      openCookLogId !== null &&
+      !recipes.some(recipe => recipe.id === openCookLogId)
+    ) {
+      setOpenCookLogId(null);
+    }
+  }, [recipes, openCookLogId]);
+
   return (
-    <>
-      <HomePage
+    <HomePage
         title={i18n._({id: 'home.title', message: 'Welcome to Eciperay'})}
         subtitle={i18n._({
           id: 'home.subtitle',
@@ -106,21 +151,37 @@ export const HomeScreen = (_props: Props) => {
           imageUrl: recipe.imageUrl,
         }))}
         onLogCookPress={recipeId => {
+          openFormSessionRef.current += 1;
           setOpenCookLogId(recipeId);
         }}
+        cookLogForm={
+          openRecipe
+            ? {
+                recipeId: openRecipe.id,
+                notesPlaceholder:
+                  'Notes from this cook — what worked, what to change next time (optional)',
+                isPending: createCookLogMutation.isPending,
+                onSkip: () => {
+                  if (!createCookLogMutation.isPending) {
+                    closeCookLog();
+                  }
+                },
+                onSubmit: values => {
+                  createCookLogMutation.mutate({
+                    input: {
+                      authorStarRating: values.rating,
+                      notes: values.notes,
+                    },
+                    recipe: openRecipe,
+                    session: openFormSessionRef.current,
+                  });
+                },
+              }
+            : null
+        }
         browseHref={recipesHref}
         addHref={addHref}
         sharedWithMeHref={sharedWithMeHref}
       />
-      {openRecipe ? (
-        <InlineCookLogForm
-          key={openRecipe.id}
-          recipe={openRecipe}
-          onClose={() => {
-            setOpenCookLogId(null);
-          }}
-        />
-      ) : null}
-    </>
   );
 };

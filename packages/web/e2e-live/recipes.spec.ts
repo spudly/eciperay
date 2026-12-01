@@ -34,8 +34,11 @@ test.describe('live recipes', () => {
     });
 
     // The detail page is single-scroll (B7 C7): the ingredients render
-    // without selecting a tab.
-    await expect(page.getByText('CI Test Ingredient')).toBeVisible();
+    // without selecting a tab. Match the rendered ingredient line
+    // ("400 g CI Test Ingredient") exactly in substance: the bare name
+    // also appears in the unreferenced-ingredient warning, which makes
+    // getByText('CI Test Ingredient') a strict-mode violation.
+    await expect(page.getByText('400 g CI Test Ingredient')).toBeVisible();
 
     await openRecipeFromList(page, created.title);
   });

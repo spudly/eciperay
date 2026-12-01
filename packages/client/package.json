@@ -16,14 +16,14 @@
     "./test/fixtures/recipe": "./src/test/fixtures/recipe.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit --incremental",
+    "typecheck": "node ../../node_modules/typescript7/bin/tsc --noEmit --incremental",
     "test": "NODE_OPTIONS='--experimental-vm-modules --no-warnings' jest",
     "test:coverage": "NODE_OPTIONS='--experimental-vm-modules --no-warnings' jest --coverage"
   },
   "dependencies": {
     "@eciperay/types": "*",
     "@lingui/core": "^6.12.0",
-    "@spudly/ui": "^14.3.0",
+    "@spudly/ui": "^14.4.0",
     "zod": "^4.6.7"
   },
   "peerDependencies": {

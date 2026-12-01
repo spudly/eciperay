@@ -32,7 +32,6 @@ import {useLingui} from '@lingui/react';
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useRef, useState} from 'react';
 
-import {CookLogForm} from '../../components/CookLogForm';
 import {eciperay} from '../../lib/api';
 import {recipeHref} from '../../lib/deepLinks';
 
@@ -156,105 +155,6 @@ const toDiscoveryItem = (
  * presence).
  */
 
-/**
- * One row's inline cook-log form, rendered through the page's per-row accessory
- * slot. It mirrors RecipeListCard's form block — same mutation, same
- * invalidation, same close-on-success — with the open state lifted to the
- * view's open set instead of per-card state. The page wraps the accessory in
- * the same bottom-margin stack the card wrapped its form in.
- *
- * One card behavior needs explicit care here: the card's mutation lives in the
- * always-mounted card body, so cancelling mid-save merely hid the form — the
- * pending mutation (and its disabled Save) survived a close/reopen. This
- * component unmounts with the slot instead, so a cancel during a pending save
- * would orphan the in-flight request and let a reopened form save a duplicate.
- * Cancel is therefore inert while the save is pending: the form stays open
- * until the save settles (success closes it; an error re-enables Cancel).
- *
- * The same lifetime argument applies to the page's list virtualization: the
- * FlatList unmounts rows scrolled far off screen, and an unmounted card
- * returned closed because its open state died with it. The lifted set would
- * survive the unmount, so this form reconciles on the way out — its unmount
- * cleanup removes its id from the open set — and a row that scrolls back
- * returns closed, as the card did. (A save still in flight at unmount keeps the
- * card's own exposure: the request is not cancelled, only the form and its
- * state are gone; what the reconcile prevents is the row remounting with a
- * fresh empty form already open on top of it.)
- *
- * Completion has the mirror-image hazard: a save that resolves just before the
- * unmount parks in the awaited invalidation and finishes after a replacement
- * form has opened for the same recipe. The success close is therefore guarded
- * by this form's mounted lifetime, so a stale completion can never close the
- * replacement (invalidation itself always runs).
- *
- * Exported for the unmount-reconciliation tests; the view is its only
- * production caller.
- */
-export const InlineCookLogForm = ({
-  recipe,
-  onClose,
-}: {
-  recipe: RecipeDetail;
-  onClose: () => void;
-}) => {
-  const queryClient = useQueryClient();
-
-  const createMutation = useMutation({
-    mutationFn: (input: CookLogInput) =>
-      eciperay.cookLogs.create(recipe.id, recipe.versionId, input),
-    onSuccess: async () => {
-      await invalidateRecipeQueries(queryClient, recipe.id, recipe.versionId);
-      // The close is guarded by this form's mounted lifetime: the save
-      // can complete after this form was replaced (its row unmounted
-      // and the recipe was reopened while the invalidation above was
-      // still in flight), and an unguarded close would remove the
-      // replacement form's shared open flag and discard its draft.
-      // The card's callback only ever touched its own local state.
-      if (isMountedRef.current) {
-        onClose();
-      }
-    },
-  });
-
-  // The latest onClose, for the unmount cleanup below: the host passes a
-  // fresh closure on every render, so the cleanup cannot depend on the
-  // prop itself without firing on every render.
-  const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  });
-
-  // This form's mounted lifetime: set on mount, cleared by the unmount
-  // cleanup, which also reconciles the open flag (see the doc comment).
-  const isMountedRef = useRef(false);
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-      onCloseRef.current();
-    };
-  }, []);
-
-  return (
-    <CookLogForm
-      variant="light"
-      notesPlaceholder="Notes from this cook — what worked, what to change next time (optional)"
-      isPending={createMutation.isPending}
-      onSkip={() => {
-        if (!createMutation.isPending) {
-          onClose();
-        }
-      }}
-      onSubmit={values => {
-        createMutation.mutate({
-          authorStarRating: values.rating,
-          notes: values.notes,
-        });
-      }}
-    />
-  );
-};
-
 export const RecipesListView = ({
   isLoading,
   recipes,
@@ -289,8 +189,9 @@ export const RecipesListView = ({
   // The cook-log form's open state: DS 14's RecipesPage renders ONE
   // expanded form from the `cookLogForm` data prop (#687), so a single
   // open recipe id replaces the old per-row accessory set — opening a
-  // second row's form closes the first. (InlineCookLogForm above
-  // remains for the Home list, which is not a DS page.)
+  // second row's form closes the first. (The Home list adopted the
+  // same pattern in #722 via the DS HomePage's own `cookLogForm`
+  // prop, which retired the last local cook-log form.)
   const [openCookLogId, setOpenCookLogId] = useState<string | null>(null);
   const queryClient = useQueryClient();
 

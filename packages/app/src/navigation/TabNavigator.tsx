@@ -6,7 +6,6 @@ import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {useQuery} from '@tanstack/react-query';
 import {useTheme} from 'tamagui';
 
-import {Icon} from '../components/Icon';
 import {AddScreen} from '../screens/AddScreen';
 import {CookingModeScreen} from '../screens/CookingModeScreen';
 import {EditRecipeScreen} from '../screens/EditRecipeScreen';
@@ -37,8 +36,6 @@ import {TagsScreen} from '../screens/TagsScreen';
 import {TweakAiScreen} from '../screens/TweakAiScreen';
 import {eciperay} from '../lib/api';
 import {POSTHOG_KEY} from '../lib/env';
-
-import {tabIcons} from './tabIcons';
 
 import type {
   AddStackParamList,
@@ -214,21 +211,16 @@ export const TabNavigator = () => {
 
   return (
     <Tab.Navigator
-      screenOptions={({route}) => ({
+      screenOptions={{
         tabBarActiveTintColor: theme.primary.get(),
         tabBarInactiveTintColor: theme.textMuted.get(),
-        tabBarIcon: ({color, size}) => {
-          const iconName =
-            route.name in tabIcons ? tabIcons[route.name] : tabIcons.Profile;
-          return (
-            <Icon
-              name={iconName}
-              size={size}
-              color={color}
-            />
-          );
-        },
-      })}
+        // No tabBarIcon (#668): hosts no longer pick glyphs — DS
+        // surfaces select their own icons from semantic identity
+        // (DS #880), and @spudly/ui exports no tab-bar surface or
+        // icon for this react-navigation chrome, so the tabs render
+        // label-only from their route identity (the documented
+        // label-only default for tabs a DS surface does not map).
+      }}
     >
       <Tab.Screen
         name="Home"

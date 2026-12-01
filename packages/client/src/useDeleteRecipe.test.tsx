@@ -6,11 +6,11 @@ import {useDeleteRecipe} from './useDeleteRecipe.js';
 
 describe('useDeleteRecipe', () => {
   test('deletes, cleans history, and reports deletion', async () => {
-    const deleteFn = jest.fn().mockResolvedValue(undefined);
+    const deleteFn = jest.fn(() => Promise.resolve());
     const client = {
       recipes: {delete: deleteFn},
     } as unknown as EciperayClient;
-    const removeFromHistory = jest.fn().mockResolvedValue(undefined);
+    const removeFromHistory = jest.fn(() => Promise.resolve());
     const onDeleted = jest.fn();
     const {wrapper} = makeHookWrapper();
     const {result} = renderHook(

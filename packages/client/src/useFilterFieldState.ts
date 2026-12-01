@@ -19,14 +19,14 @@ export type RecipeListFilterValues = {
   sortDir: RecipeListSortDir;
 };
 
-const SORT_VALUES: readonly RecipeListSort[] = [
+const SORT_VALUES: ReadonlySet<RecipeListSort> = new Set([
   'newest',
   'rating',
   'satiety',
   'calories',
-];
+]);
 
-const SORT_DIR_VALUES: readonly RecipeListSortDir[] = ['asc', 'desc'];
+const SORT_DIR_VALUES: ReadonlySet<RecipeListSortDir> = new Set(['asc', 'desc']);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -63,13 +63,13 @@ export const parseRecipeListFilterValues = (
   }
   if (
     typeof raw['sort'] === 'string' &&
-    SORT_VALUES.includes(raw['sort'] as RecipeListSort)
+    SORT_VALUES.has(raw['sort'] as RecipeListSort)
   ) {
     values.sort = raw['sort'] as RecipeListSort;
   }
   if (
     typeof raw['sortDir'] === 'string' &&
-    SORT_DIR_VALUES.includes(raw['sortDir'] as RecipeListSortDir)
+    SORT_DIR_VALUES.has(raw['sortDir'] as RecipeListSortDir)
   ) {
     values.sortDir = raw['sortDir'] as RecipeListSortDir;
   }

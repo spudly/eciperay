@@ -142,6 +142,7 @@ describe('recipeListQuery', () => {
         limit: RECIPE_FORM_SEARCH_LIMIT,
         offset: 0,
       },
+      // eslint-disable-next-line unicorn/no-useless-undefined -- the assertion pins the absent signal argument
       undefined,
     );
   });
@@ -178,8 +179,8 @@ describe('recipeListQuery', () => {
     const older = makeListItem('older-soup');
     const list = jest
       .fn()
-      .mockImplementation(async (params?: {offset?: number}) =>
-        params?.offset === 0 ? firstPage : [older],
+      .mockImplementation((params?: {offset?: number}) =>
+        Promise.resolve(params?.offset === 0 ? firstPage : [older]),
       );
     const options = recipeFormSearchQueryOptions(list, 'Soup');
     const results = await options.queryFn();
@@ -197,6 +198,7 @@ describe('recipeListQuery', () => {
         limit: RECIPE_FORM_SEARCH_LIMIT,
         offset: 0,
       },
+      // eslint-disable-next-line unicorn/no-useless-undefined -- the assertion pins the absent signal argument
       undefined,
     );
     expect(list).toHaveBeenNthCalledWith(
@@ -208,6 +210,7 @@ describe('recipeListQuery', () => {
         limit: RECIPE_FORM_SEARCH_LIMIT,
         offset: RECIPE_FORM_SEARCH_LIMIT,
       },
+      // eslint-disable-next-line unicorn/no-useless-undefined -- the assertion pins the absent signal argument
       undefined,
     );
   });
@@ -228,8 +231,8 @@ describe('recipeListQuery', () => {
     const older = makeListItem('older-soup');
     const list = jest
       .fn()
-      .mockImplementation(async (params?: {offset?: number}) =>
-        params?.offset === 0 ? firstPage : [overlapping, older],
+      .mockImplementation((params?: {offset?: number}) =>
+        Promise.resolve(params?.offset === 0 ? firstPage : [overlapping, older]),
       );
     const options = recipeFormSearchQueryOptions(list, 'Soup');
     const results = await options.queryFn();
@@ -264,8 +267,8 @@ describe('recipeListQuery', () => {
     );
     const list = jest
       .fn()
-      .mockImplementation(async (params?: {offset?: number}) =>
-        params?.offset === 0 ? fullPage : [],
+      .mockImplementation((params?: {offset?: number}) =>
+        Promise.resolve(params?.offset === 0 ? fullPage : []),
       );
     const options = recipeFormSearchQueryOptions(list, 'Recipe');
     const results = await options.queryFn();
@@ -317,9 +320,9 @@ describe('recipeListQuery', () => {
     const fullPage = Array.from({length: RECIPE_FORM_SEARCH_LIMIT}, (_, i) =>
       makeListItem(String(i)),
     );
-    const list = jest.fn().mockImplementation(async () => {
+    const list = jest.fn().mockImplementation(() => {
       controller.abort();
-      return fullPage;
+      return Promise.resolve(fullPage);
     });
     const options = recipeFormSearchQueryOptions(list, 'Recipe');
     await expect(
@@ -379,17 +382,19 @@ describe('recipeListQuery', () => {
 
   test('builds home recently viewed query options from local history', async () => {
     const storage: RecipeViewHistoryStorage = {
-      getItem: async () =>
-        JSON.stringify([
-          {recipeId: 'recipe-b', viewedAt: 2},
-          {recipeId: 'recipe-a', viewedAt: 1},
-        ]),
-      setItem: async () => {},
-      removeItem: async () => {},
+      getItem: () =>
+        Promise.resolve(
+          JSON.stringify([
+            {recipeId: 'recipe-b', viewedAt: 2},
+            {recipeId: 'recipe-a', viewedAt: 1},
+          ]),
+        ),
+      setItem: () => Promise.resolve(),
+      removeItem: () => Promise.resolve(),
     };
     const getRecipe = jest
       .fn()
-      .mockImplementation(async (id: string) => makeListItem(id));
+      .mockImplementation((id: string) => Promise.resolve(makeListItem(id)));
     const options = homeRecentlyViewedRecipesQueryOptions(getRecipe, storage);
 
     expect(options.queryKey).toEqual([
@@ -418,11 +423,11 @@ describe('recipeListQuery', () => {
     await recordRecipeView(storage, 'recipe-a');
     await recordRecipeView(storage, 'recipe-b');
 
-    const getRecipe = jest.fn().mockImplementation(async (id: string) => {
+    const getRecipe = jest.fn().mockImplementation((id: string) => {
       if (id === 'recipe-b') {
-        throw new Error('not found');
+        return Promise.reject(new Error('not found'));
       }
-      return makeListItem(id);
+      return Promise.resolve(makeListItem(id));
     });
     const options = homeRecentlyViewedRecipesQueryOptions(getRecipe, storage);
     const recipes = await options.queryFn();
@@ -433,21 +438,21 @@ describe('recipeListQuery', () => {
 
   test('tolerates history cleanup failures when a fetch fails', async () => {
     const storage: RecipeViewHistoryStorage = {
-      getItem: async () =>
-        JSON.stringify([
-          {recipeId: 'recipe-b', viewedAt: 2},
-          {recipeId: 'recipe-a', viewedAt: 1},
-        ]),
-      setItem: async () => {
-        throw new Error('storage unavailable');
-      },
-      removeItem: async () => {},
+      getItem: () =>
+        Promise.resolve(
+          JSON.stringify([
+            {recipeId: 'recipe-b', viewedAt: 2},
+            {recipeId: 'recipe-a', viewedAt: 1},
+          ]),
+        ),
+      setItem: () => Promise.reject(new Error('storage unavailable')),
+      removeItem: () => Promise.resolve(),
     };
-    const getRecipe = jest.fn().mockImplementation(async (id: string) => {
+    const getRecipe = jest.fn().mockImplementation((id: string) => {
       if (id === 'recipe-b') {
-        throw new Error('not found');
+        return Promise.reject(new Error('not found'));
       }
-      return makeListItem(id);
+      return Promise.resolve(makeListItem(id));
     });
     const options = homeRecentlyViewedRecipesQueryOptions(getRecipe, storage);
 

@@ -93,13 +93,3 @@ body,
   flex-direction: column;
 }
 
-/* Cook-log notes placeholder color (the one style an inline style object
-   cannot express; variants keyed by CookLogForm's data-variant). */
-.cook-log-notes::placeholder {
-  color: #a3a3a3;
-}
-
-.cook-log-notes[data-variant='dark']::placeholder {
-  color: rgb(255 255 255 / 0.5);
-}
-

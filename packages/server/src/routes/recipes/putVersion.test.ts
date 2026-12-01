@@ -1,6 +1,8 @@
 import request from 'supertest';
 
 import {makeRecipeInput} from '../../test/fixtures/recipe.js';
+import {makeIngredientInput} from '../../test/fixtures/ingredient.js';
+import {makeInstructionInput} from '../../test/fixtures/instruction.js';
 import {makeRecipeDetailRow} from '../../test/fixtures/recipeRow.js';
 import {makeVersionDetailRow} from '../../test/fixtures/versionRow.js';
 import {makeQueryResult} from '../../test/fixtures/queryResult.js';
@@ -32,7 +34,17 @@ const mockPutVersionQueries = (
   } = {},
 ) => {
   let versionFetches = 0;
-  mockQuery.mockImplementation(((sql: string) => {
+  mockQuery.mockImplementation(((sql: string, params?: unknown[]) => {
+    if (sql.startsWith('select id from ingredients')) {
+      const wanted = (params?.[1] as string[] | undefined) ?? [];
+      return Promise.resolve(
+        makeQueryResult(
+          wanted
+            .filter(id => id === 'ingredient-uuid-1')
+            .map(id => ({id})),
+        ),
+      );
+    }
     if (sql.includes('cook_log_count')) {
       versionFetches += 1;
       if (options.finalVersionRow === null && versionFetches > 1) {
@@ -76,6 +88,27 @@ describe('PUT /recipes/:id/versions/:versionId', () => {
     expect(res.body.versionNumber).toBe(2);
   });
 
+
+  test('returns 200 when saving a version with ingredient links (#729 regression)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockPutVersionQueries();
+
+    const res = await request(getApp())
+      .put('/api/recipes/recipe-uuid-1/versions/version-uuid-2')
+      .set('Authorization', 'Bearer valid-token')
+      .send(
+        makeRecipeInput({
+          title: 'Updated Draft',
+          ingredients: [makeIngredientInput({id: 'ingredient-uuid-1'})],
+          instructions: [
+            makeInstructionInput({ingredientReferences: ['ingredient-uuid-1']}),
+          ],
+        }),
+      );
+
+    expect(res.status).toBe(200);
+    expect(res.body.versionNumber).toBe(2);
+  });
 
   test('returns 404 when version is not found', async () => {
     nockSupabaseGetUser('user-uuid-1');

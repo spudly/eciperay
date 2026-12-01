@@ -676,3 +676,142 @@ msgstr "Everything you’re cooking, all in one place~"
 msgid "recipes.ownTitle"
 msgstr "Your recipes~"
 
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:2042
+msgid "recipeForm.linkStepNoText"
+msgstr "(This step has no text yet)~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeDetailHost.tsx:646
+msgid "recipeWarnings.unmentionedIngredient"
+msgstr "{name} is on the ingredient list, but no step mentions it.~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:826
+msgid "recipeForm.linkIngredientsNeedsContent"
+msgstr "Add ingredient names and step text before suggesting links.~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1453
+msgid "recipeForm.addTip"
+msgstr "Add tip~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:2056
+msgid "recipeForm.linkStepPrompt"
+msgstr "Check the ingredients this step uses:~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:2151
+msgid "recipeForm.linkDone"
+msgstr "Done~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:858
+msgid "recipeForm.linkIngredientsError"
+msgstr "Failed to suggest ingredient links~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1148
+msgid "recipeForm.ingredientLinksHeading"
+msgstr "Ingredient links~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1161
+msgid "recipeForm.ingredientLinksIntro"
+msgstr "Link each step to the ingredients it uses so cook mode can show only what a step needs.~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1268
+msgid "recipeForm.linkIngredients"
+msgstr "Link ingredients~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1419
+msgid "recipeForm.moveTipDown"
+msgstr "Move tip {position} down~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1405
+msgid "recipeForm.moveTipUp"
+msgstr "Move tip {position} up~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:2134
+msgid "recipeForm.linkNextStep"
+msgstr "Next step~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1189
+msgid "recipeForm.stepLinkNone"
+msgstr "no ingredients linked~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1349
+msgid "recipeForm.tipsEmpty"
+msgstr "No tips yet.~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1225
+msgid "recipeForm.unreferencedIngredientsWarning"
+msgstr "Not linked to any step: {names}. Link them so cook mode does not miss them.~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:2121
+msgid "recipeForm.linkPreviousStep"
+msgstr "Previous step~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeDetailHost.tsx:706
+msgid "recipeWarnings.heading"
+msgstr "Recipe warnings~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1434
+msgid "recipeForm.removeTip"
+msgstr "Remove tip {position}~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1334
+msgid "recipeForm.tipsIntro"
+msgstr "Short tips shown at the bottom of the recipe, in the order listed. Up to 10 tips, 280 characters each.~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:2024
+msgid "recipeForm.linkStepHeading"
+msgstr "Step {step} of {total}~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1181
+msgid "recipeForm.stepLinkSummary"
+msgstr "Step {step}: {names}~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeDetailHost.tsx:652
+msgid "recipeWarnings.missingIngredient"
+msgstr "Step {stepNumber} mentions {name}, which is not on the ingredient list.~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1291
+msgid "recipeForm.suggestLinksWithAi"
+msgstr "Suggest links with AI~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1287
+msgid "recipeForm.suggestingLinks"
+msgstr "Suggesting links…~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1378
+msgid "recipeForm.tipFieldLabel"
+msgstr "Tip {position}~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeDetailHost.tsx:752
+msgid "recipeDetail.tipLabel"
+msgstr "Tip: {tip}~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1321
+msgid "recipeForm.tipsHeading"
+msgstr "Tips~"

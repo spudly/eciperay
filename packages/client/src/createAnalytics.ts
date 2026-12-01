@@ -112,7 +112,7 @@ const createCaptureException = (
     }
     adapter.captureException?.(error, {
       ...contextProperties,
-      ...(sanitized ?? {}),
+      ...sanitized,
     });
   };
 };
@@ -130,7 +130,7 @@ const createLog = (adapter: AnalyticsAdapter, context?: AnalyticsContext) => {
     }
     adapter.log?.(level, message, {
       ...contextProperties,
-      ...(attributes ?? {}),
+      ...attributes,
     });
   };
 };
