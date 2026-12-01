@@ -1,4 +1,8 @@
-import {computeRecipeWarnings, hasRecipeWarnings} from './recipeWarnings.js';
+import {
+  computeRecipeWarnings,
+  computeUnreferencedIngredientWarnings,
+  hasRecipeWarnings,
+} from './recipeWarnings.js';
 import {makeRecipeDetail} from './test/fixtures/recipe.js';
 
 const recipeWith = (
@@ -26,9 +30,29 @@ const recipeWith = (
     })),
   });
 
-describe('computeRecipeWarnings — unmentioned ingredients', () => {
-  test('warns for a listed ingredient no step mentions', () => {
-    const warnings = computeRecipeWarnings(
+describe('computeUnreferencedIngredientWarnings — stored links only', () => {
+  test('warns for a listed ingredient no instruction references, once the version has any references', () => {
+    const warnings = computeUnreferencedIngredientWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Flour'},
+          {id: 'i-2', name: 'Cocoa powder'},
+        ],
+        [
+          {
+            body: 'Whisk the flour into a dough.',
+            ingredientReferences: ['i-1'],
+          },
+        ],
+      ),
+    );
+    expect(warnings).toEqual([
+      {kind: 'unmentioned-ingredient', ingredientName: 'Cocoa powder'},
+    ]);
+  });
+
+  test('a legacy version with zero references anywhere never warns', () => {
+    const warnings = computeUnreferencedIngredientWarnings(
       recipeWith(
         [
           {id: 'i-1', name: 'Flour'},
@@ -37,13 +61,31 @@ describe('computeRecipeWarnings — unmentioned ingredients', () => {
         [{body: 'Whisk the flour into a dough.'}],
       ),
     );
+    expect(warnings).toEqual([]);
+  });
+
+  test('a text mention without a stored link still warns (the link is the gap)', () => {
+    const warnings = computeUnreferencedIngredientWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Flour'},
+          {id: 'i-2', name: 'Cocoa powder'},
+        ],
+        [
+          {
+            body: 'Whisk the flour and cocoa powder into a dough.',
+            ingredientReferences: ['i-1'],
+          },
+        ],
+      ),
+    );
     expect(warnings).toEqual([
       {kind: 'unmentioned-ingredient', ingredientName: 'Cocoa powder'},
     ]);
   });
 
   test('a stored link counts as a mention (collective reference)', () => {
-    const warnings = computeRecipeWarnings(
+    const warnings = computeUnreferencedIngredientWarnings(
       recipeWith(
         [{id: 'i-1', name: 'Flour'}],
         [{body: 'Add the dry ingredients.', ingredientReferences: ['i-1']}],
@@ -52,22 +94,60 @@ describe('computeRecipeWarnings — unmentioned ingredients', () => {
     expect(warnings).toEqual([]);
   });
 
-  test('plural and preparation-word tolerant mentions do not warn', () => {
-    const warnings = computeRecipeWarnings(
+  test('references naming no listed ingredient do not activate warnings', () => {
+    const warnings = computeUnreferencedIngredientWarnings(
       recipeWith(
-        [
-          {id: 'i-1', name: 'Finely chopped onion'},
-          {id: 'i-2', name: 'Tomatoes'},
-        ],
-        [{body: 'Saute the onions, then add the tomato.'}],
+        [{id: 'i-1', name: 'Flour'}],
+        [{body: 'Add flour.', ingredientReferences: ['i-dangling']}],
       ),
     );
     expect(warnings).toEqual([]);
   });
 
   test('unnamed draft rows never warn', () => {
+    const warnings = computeUnreferencedIngredientWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Flour'},
+          {id: 'i-2', name: '  '},
+        ],
+        [{body: 'Preheat the oven.', ingredientReferences: ['i-1']}],
+      ),
+    );
+    expect(warnings).toEqual([]);
+  });
+});
+
+describe('computeRecipeWarnings — unmentioned ingredients', () => {
+  test('kind (a) follows the stored-link rule through the combined computation', () => {
     const warnings = computeRecipeWarnings(
-      recipeWith([{id: 'i-1', name: '  '}], [{body: 'Preheat the oven.'}]),
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Flour'},
+          {id: 'i-2', name: 'Cocoa powder'},
+        ],
+        [
+          {
+            body: 'Whisk the flour into a dough.',
+            ingredientReferences: ['i-1'],
+          },
+        ],
+      ),
+    );
+    expect(warnings).toEqual([
+      {kind: 'unmentioned-ingredient', ingredientName: 'Cocoa powder'},
+    ]);
+  });
+
+  test('a link-less version draws no unmentioned warning even for ingredients its steps never name', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Flour'},
+          {id: 'i-2', name: 'Saffron'},
+        ],
+        [{body: 'Whisk the flour into a dough.'}],
+      ),
     );
     expect(warnings).toEqual([]);
   });
@@ -134,7 +214,13 @@ describe('hasRecipeWarnings', () => {
     ).toBe(false);
     expect(
       hasRecipeWarnings(
-        recipeWith([{id: 'i-1', name: 'Flour'}], [{body: 'Preheat.'}]),
+        recipeWith(
+          [
+            {id: 'i-1', name: 'Flour'},
+            {id: 'i-2', name: 'Cocoa powder'},
+          ],
+          [{body: 'Preheat.', ingredientReferences: ['i-1']}],
+        ),
       ),
     ).toBe(true);
   });
