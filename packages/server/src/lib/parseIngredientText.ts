@@ -82,7 +82,7 @@ const isPreparationQualifier = (segment: string): boolean => {
   }
   const words = normalized.split(/\s+/);
   const first = words[0] ?? '';
-  const last = words[words.length - 1] ?? '';
+  const last = words.at(-1) ?? '';
   return (
     PREPARATION_QUALIFIER_WORDS.has(first) ||
     PREPARATION_QUALIFIER_WORDS.has(last)
@@ -107,7 +107,7 @@ export const splitPreparationQualifier = (
   let qualifier: string | null = null;
   for (;;) {
     const commaIndex = currentName.lastIndexOf(',');
-    if (commaIndex < 0) {
+    if (commaIndex === -1) {
       break;
     }
     const head = currentName.slice(0, commaIndex).trim();
@@ -151,7 +151,7 @@ const FRACTION_CHARS = Object.keys(UNICODE_FRACTIONS).join('');
 // 4-5 plain fraction, 6-7 integer + unicode fraction, 8 unicode fraction
 // alone, 9 plain integer/decimal.
 const AMOUNT_PATTERN = new RegExp(
-  `^(?:(\\d+)\\s+(\\d+)\\/(\\d+)|(\\d+)\\/(\\d+)|(\\d+)\\s*([${FRACTION_CHARS}])|([${FRACTION_CHARS}])|(\\d+(?:\\.\\d+)?|\\.\\d+))(?![\\d.,%])`,
+  String.raw`^(?:(\d+)\s+(\d+)\/(\d+)|(\d+)\/(\d+)|(\d+)\s*([${FRACTION_CHARS}])|([${FRACTION_CHARS}])|(\d+(?:\.\d+)?|\.\d+))(?![\d.,%])`,
 );
 
 const RANGE_SEPARATOR_PATTERN = /^\s*(?:[-–—]\s*|to\s+)/i;

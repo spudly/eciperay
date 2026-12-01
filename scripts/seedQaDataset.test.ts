@@ -16,7 +16,7 @@ import {
 } from './seedQaDataset.ts';
 
 const seedAt = (index: number): SeedRecipe =>
-  QA_SEED_RECIPES[index] as SeedRecipe;
+  QA_SEED_RECIPES[index]!;
 
 const config: SeedConfig = {
   baseUrl: 'https://eciperay-next.fly.dev',

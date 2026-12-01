@@ -1,10 +1,11 @@
+import {makeQueryResult} from '../test/fixtures/queryResult.js';
+import {createMockQuery} from '../test/mockQuery.js';
+
 import {
   clearIssuedShareTokens,
   loadIssuedShareTokenHashes,
   recordIssuedShareToken,
 } from './issuedShareTokens.js';
-import {makeQueryResult} from '../test/fixtures/queryResult.js';
-import {createMockQuery} from '../test/mockQuery.js';
 
 const missingTableError = () =>
   Object.assign(new Error('relation "recipe_share_tokens" does not exist'), {

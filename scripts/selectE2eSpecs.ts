@@ -218,7 +218,7 @@ const globToRegExp = (glob: string): RegExp => {
     .map(part =>
       part
         .split('*')
-        .map(segment => segment.replace(/[.+^${}()|[\]\\]/gu, '\\$&'))
+        .map(segment => segment.replaceAll(/[.+^${}()|[\]\\]/gu, String.raw`\$&`))
         .join('[^/]*'),
     )
     .join('.*');
@@ -262,8 +262,8 @@ export const selectE2eSpecs = (changedFiles: string[]): SuiteSelection => {
     for (const area of AREA_MAPPINGS) {
       if (matchesAny(file, area.patterns)) {
         mapped = true;
-        area.mocked.forEach(spec => mocked.add(spec));
-        area.live.forEach(spec => live.add(spec));
+        for (const spec of area.mocked) mocked.add(spec);
+        for (const spec of area.live) live.add(spec);
       }
     }
     if (!mapped && FAIL_OPEN_PREFIXES.some(prefix => file.startsWith(prefix))) {

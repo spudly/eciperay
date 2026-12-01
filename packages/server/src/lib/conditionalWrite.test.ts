@@ -42,7 +42,7 @@ describe('updatedAtMatches', () => {
 
 describe('resolveExpectedUpdatedAts', () => {
   test('returns no tokens when the request carries no token', () => {
-    expect(resolveExpectedUpdatedAts(undefined, undefined)).toEqual([]);
+    expect(resolveExpectedUpdatedAts()).toEqual([]);
   });
 
   test('uses the body field when there is no header', () => {
@@ -62,10 +62,10 @@ describe('resolveExpectedUpdatedAts', () => {
 
   test('accepts bare and weak ETag header forms', () => {
     expect(
-      resolveExpectedUpdatedAts('2024-01-01T00:00:00.000Z', undefined),
+      resolveExpectedUpdatedAts('2024-01-01T00:00:00.000Z'),
     ).toEqual(['2024-01-01T00:00:00.000Z']);
     expect(
-      resolveExpectedUpdatedAts('W/"2024-01-01T00:00:00.000Z"', undefined),
+      resolveExpectedUpdatedAts('W/"2024-01-01T00:00:00.000Z"'),
     ).toEqual(['2024-01-01T00:00:00.000Z']);
   });
 
@@ -73,20 +73,19 @@ describe('resolveExpectedUpdatedAts', () => {
     expect(
       resolveExpectedUpdatedAts(
         '"2023-06-01T00:00:00.000Z", W/"2024-01-01T00:00:00.000Z"',
-        undefined,
       ),
     ).toEqual(['2023-06-01T00:00:00.000Z', '2024-01-01T00:00:00.000Z']);
   });
 
   test('treats an If-Match list containing * as no specific token', () => {
-    expect(resolveExpectedUpdatedAts('*', undefined)).toEqual([]);
+    expect(resolveExpectedUpdatedAts('*')).toEqual([]);
     expect(
-      resolveExpectedUpdatedAts('"2024-01-01T00:00:00.000Z", *', undefined),
+      resolveExpectedUpdatedAts('"2024-01-01T00:00:00.000Z", *'),
     ).toEqual([]);
   });
 
   test('keeps a quoted empty If-Match tag as a nonmatching candidate', () => {
-    expect(resolveExpectedUpdatedAts('""', undefined)).toEqual(['']);
+    expect(resolveExpectedUpdatedAts('""')).toEqual(['']);
     expect(resolveExpectedUpdatedAts('""', '2024-01-01T00:00:00.000Z')).toEqual(
       [''],
     );

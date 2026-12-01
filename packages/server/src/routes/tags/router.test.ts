@@ -27,14 +27,11 @@ const mockRouteQueries = (
   }) as never);
 };
 
-const mockAdminResult = (result: unknown) =>
-  mockRouteQueries(() => Promise.resolve(result), true);
+const mockAdminResult = (result: unknown) => { mockRouteQueries(() => Promise.resolve(result), true); };
 
-const mockAdminError = (error: unknown) =>
-  mockRouteQueries(() => Promise.reject(error), true);
+const mockAdminError = (error: unknown) => { mockRouteQueries(() => Promise.reject(error), true); };
 
-const mockNonAdmin = () =>
-  mockRouteQueries(() => Promise.resolve(makeQueryResult([makeTag()])), false);
+const mockNonAdmin = () => { mockRouteQueries(() => Promise.resolve(makeQueryResult([makeTag()])), false); };
 
 describe('GET /tags', () => {
   test('returns 200 with tag list', async () => {

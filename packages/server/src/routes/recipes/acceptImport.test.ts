@@ -24,7 +24,7 @@ jest.unstable_mockModule('../../lib/autoGenerateRecipeImage.js', () => ({
     ...args: Parameters<
       typeof actualAutoImageModule.scheduleAutoGenerateRecipeImage
     >
-  ) => mockScheduleAutoGenerateRecipeImage(...args),
+  ) => { mockScheduleAutoGenerateRecipeImage(...args); },
 }));
 
 const mockQuery = createMockQuery();

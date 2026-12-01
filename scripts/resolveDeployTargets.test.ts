@@ -20,7 +20,7 @@ import {
 
 // One commit record in `git log --name-only --pretty=format:%x1e%s` output.
 const logRecord = (subject: string, ...paths: string[]): string =>
-  `\x1e${subject}\n${paths.map(path => `\n${path}`).join('')}\n`;
+  `\u001E${subject}\n${paths.map(path => `\n${path}`).join('')}\n`;
 
 describe('parseCommitScopes', () => {
   test('parses a single scope', () => {

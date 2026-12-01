@@ -723,7 +723,7 @@ describe('saveMealPlan on the default query path (transactions)', () => {
     expect(result.plan.id).toBe(PLAN_ID);
     const sql = calledSql(client);
     expect(sql[0]).toBe('BEGIN');
-    expect(sql[sql.length - 1]).toBe('COMMIT');
+    expect(sql.at(-1)).toBe('COMMIT');
     expect(sql).not.toContain('ROLLBACK');
     expect(mockRelease).toHaveBeenCalledTimes(1);
     // No write escaped the transaction onto the shared pool.
@@ -759,7 +759,7 @@ describe('saveMealPlan on the default query path (transactions)', () => {
     expect(result.plan.id).toBe(PLAN_ID);
     const sql = calledSql(client);
     expect(sql[0]).toBe('BEGIN');
-    expect(sql[sql.length - 1]).toBe('COMMIT');
+    expect(sql.at(-1)).toBe('COMMIT');
     expect(sql).not.toContain('ROLLBACK');
     expect(mockRelease).toHaveBeenCalledTimes(1);
     expect(

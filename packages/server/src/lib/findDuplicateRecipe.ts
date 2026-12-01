@@ -5,6 +5,7 @@ import type {
 } from '@eciperay/types';
 
 import {query as defaultQuery} from '../db/query.js';
+
 import {parseIngredientText} from './parseIngredientText.js';
 
 type QueryFn = typeof defaultQuery;
@@ -113,7 +114,7 @@ type CandidateRow = {id: string; title: string; ingredients: unknown};
 // normalized equality for ASCII titles and additionally admits any raw
 // title containing a non-ASCII character — the exact JS comparison
 // below remains the authority for those rows.
-const CANDIDATE_RECIPES_SQL = `
+const CANDIDATE_RECIPES_SQL = String.raw`
   select r.id, rv.title,
     coalesce((
       select json_agg(
@@ -130,9 +131,9 @@ const CANDIDATE_RECIPES_SQL = `
   where r.user_id = $1
     and (
       lower(btrim(regexp_replace(
-        translate(rv.title, E'\\u00a0\\u1680\\u2000\\u2001\\u2002\\u2003\\u2004\\u2005\\u2006\\u2007\\u2008\\u2009\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff', repeat(' ', 19)),
-        '\\s+', ' ', 'g'))) = $2
-      or rv.title ~ '[^\\x00-\\x7F]'
+        translate(rv.title, E'\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff', repeat(' ', 19)),
+        '\s+', ' ', 'g'))) = $2
+      or rv.title ~ '[^\x00-\x7F]'
     )
   order by rv.created_at asc
 `;

@@ -73,7 +73,7 @@ describe('isHealthCheckUrl', () => {
   test('does not match other urls', () => {
     expect(isHealthCheckUrl('/api/recipes')).toBe(false);
     expect(isHealthCheckUrl('/api/healthz')).toBe(false);
-    expect(isHealthCheckUrl(undefined)).toBe(false);
+    expect(isHealthCheckUrl()).toBe(false);
   });
 });
 
@@ -87,7 +87,7 @@ describe('toLoggableUrl', () => {
   });
 
   test('returns an empty string for a missing url', () => {
-    expect(toLoggableUrl(undefined)).toBe('');
+    expect(toLoggableUrl()).toBe('');
   });
 });
 

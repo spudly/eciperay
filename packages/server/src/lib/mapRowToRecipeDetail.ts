@@ -228,7 +228,7 @@ export const mapRowToPublicRecipeDetail = (
   row: RecipeDetailRow,
 ): PublicRecipeDetail => {
   const {userId, ...recipe} = mapRowToRecipeDetail(row);
-  void userId;
+  userId;
   return {...recipe, authorDisplayName: row.author_display_name ?? null};
 };
 

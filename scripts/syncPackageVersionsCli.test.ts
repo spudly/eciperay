@@ -186,7 +186,7 @@ describe('runSyncPackageVersionsCli', () => {
 
   test('uses the real filesystem and console when all deps are omitted', () => {
     const root = join(import.meta.dirname, '..');
-    expect(() => runSyncPackageVersionsCli(root, ['--check'])).not.toThrow();
+    expect(() => { runSyncPackageVersionsCli(root, ['--check']); }).not.toThrow();
   });
 });
 

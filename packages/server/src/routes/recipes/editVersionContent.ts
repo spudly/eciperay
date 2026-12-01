@@ -1,4 +1,5 @@
 import type {Response} from 'express';
+import type {RecipeVersionInput} from '@eciperay/types';
 
 import {runTransactional} from '../../db/withTransaction.js';
 import {query as defaultQuery} from '../../db/query.js';
@@ -37,7 +38,6 @@ import {
   updateVersion,
 } from './versionQueries.js';
 
-import type {RecipeVersionInput} from '@eciperay/types';
 
 type QueryFn = typeof defaultQuery;
 

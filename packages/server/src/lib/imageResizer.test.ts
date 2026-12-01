@@ -17,7 +17,7 @@ describe('parseImageWidth', () => {
     expect(parseImageWidth('15')).toBeNull();
     expect(parseImageWidth('1601')).toBeNull();
     expect(parseImageWidth('abc')).toBeNull();
-    expect(parseImageWidth(undefined)).toBeNull();
+    expect(parseImageWidth()).toBeNull();
     expect(parseImageWidth(400)).toBeNull();
   });
 });
@@ -31,7 +31,7 @@ describe('helpers', () => {
     expect(isValidImageKey('/x')).toBe(false);
     expect(contentTypeForFormat('png')).toBe('image/png');
     expect(contentTypeForFormat('jpeg')).toBe('image/jpeg');
-    expect(contentTypeForFormat(undefined)).toBe('image/jpeg');
+    expect(contentTypeForFormat()).toBe('image/jpeg');
     expect(contentTypeForFormat('unknown')).toBe('image/jpeg');
   });
 

@@ -549,7 +549,7 @@ describe('POST /api/account/entitlement/refresh', () => {
       data: [
         paddleSub({
           id: 'sub_new',
-          updated_at: new Date(Date.now() - 3600_000).toISOString(),
+          updated_at: new Date(Date.now() - 3_600_000).toISOString(),
         }),
       ],
     };
@@ -764,7 +764,7 @@ describe('POST /api/account/entitlement/refresh', () => {
         return Promise.resolve(makeQueryResult([{plan: 'plus'}]));
       }
       if (text.includes('insert into subscriptions')) {
-        const p = params as unknown[];
+        const p = params!;
         dbRow = {
           ...dbRow,
           plan: p[1],
@@ -808,7 +808,7 @@ describe('POST /api/account/entitlement/refresh', () => {
         },
       });
     let listCalls = 0;
-    let currentList: Array<Record<string, unknown>> = [];
+    let currentList: Record<string, unknown>[] = [];
     global.fetch = async (url: unknown) => {
       const urlStr = String(url);
       if (urlStr.includes('paddle.com')) {
@@ -819,7 +819,7 @@ describe('POST /api/account/entitlement/refresh', () => {
             listCalls === 1
               ? {data: [subA('active', '2026-10-18T00:00:00.000Z'), subB()]}
               : {data: [subA('canceled', '2026-10-19T00:00:00.000Z'), subB()]};
-          currentList = payload.data as Array<Record<string, unknown>>;
+          currentList = payload.data;
           return {ok: true, status: 200, json: async () => payload} as Response;
         }
         if (urlStr.includes('/subscriptions/')) {
@@ -876,7 +876,7 @@ describe('POST /api/account/entitlement/refresh', () => {
       cancel_at_period_end: false,
       past_due_since: null,
     };
-    const listed: Array<Record<string, unknown>> = [
+    const listed: Record<string, unknown>[] = [
       paddleSub({
         id: 'sub_b',
         status: 'paused',
@@ -995,7 +995,7 @@ describe('POST /api/account/entitlement/refresh', () => {
         );
       }
       if (text.includes('insert into subscriptions')) {
-        const p = params as unknown[];
+        const p = params!;
         storedSub = {
           plan: p[1] as string,
           status: p[2] as string,
@@ -1165,7 +1165,7 @@ describe('POST /api/account/entitlement/refresh', () => {
         );
       }
       if (text.includes('insert into subscriptions')) {
-        const p = params as unknown[];
+        const p = params!;
         storedSub = {
           plan: p[1] as string,
           status: p[2] as string,
@@ -1318,7 +1318,7 @@ describe('POST /api/account/entitlement/refresh', () => {
         );
       }
       if (text.includes('insert into subscriptions')) {
-        const p = params as unknown[];
+        const p = params!;
         storedSub = {
           plan: p[1] as string,
           status: p[2] as string,

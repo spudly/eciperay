@@ -132,7 +132,7 @@ const compareFull = (
   specPre: string[] | null,
 ): number => {
   const core = compareParts(versionParts, specParts);
-  return core !== 0 ? core : comparePrereleases(versionPre, specPre);
+  return core === 0 ? comparePrereleases(versionPre, specPre) : core;
 };
 
 type PrimitiveComparator = {
@@ -265,7 +265,7 @@ const desugarToken = (token: string): Desugared => {
   const lower: PrimitiveComparator = {op: '>=', core: filled, pre};
   switch (op) {
     case '':
-    case '=':
+    case '=': {
       if (specified === 0) {
         return [];
       }
@@ -276,6 +276,7 @@ const desugarToken = (token: string): Desugared => {
         ];
       }
       return [{op: '=', core: filled, pre}];
+    }
     case '^': {
       if (specified === 0) {
         return [];
@@ -299,25 +300,30 @@ const desugarToken = (token: string): Desugared => {
       const bumpIndex = specified === 1 ? 0 : 1;
       return [lower, {op: '<', core: bumped(segments, bumpIndex), pre: ['0']}];
     }
-    case '>':
+    case '>': {
       return specified < 3
         ? [{op: '>=', core: bumped(segments, specified - 1), pre: null}]
         : [{op: '>', core: filled, pre}];
-    case '>=':
+    }
+    case '>=': {
       return specified < 3
         ? [{op: '>=', core: filled, pre: null}]
         : [{op: '>=', core: filled, pre}];
-    case '<':
+    }
+    case '<': {
       return specified < 3
         ? [{op: '<', core: filled, pre: ['0']}]
         : [{op: '<', core: filled, pre}];
-    case '<=':
+    }
+    case '<=': {
       return specified < 3
         ? [{op: '<', core: bumped(segments, specified - 1), pre: ['0']}]
         : [{op: '<=', core: filled, pre}];
+    }
     /* c8 ignore next 2 -- the regex only produces the handled operators; multi-character runs other than >= and <= are rejected above */
-    default:
+    default: {
       return 'not-judged';
+    }
   }
 };
 
@@ -369,16 +375,21 @@ const matchesComparator = (
     comparator.pre,
   );
   switch (comparator.op) {
-    case '<':
+    case '<': {
       return cmp < 0;
-    case '<=':
+    }
+    case '<=': {
       return cmp <= 0;
-    case '>':
+    }
+    case '>': {
       return cmp > 0;
-    case '>=':
+    }
+    case '>=': {
       return cmp >= 0;
-    case '=':
+    }
+    case '=': {
       return cmp === 0;
+    }
   }
 };
 
@@ -394,7 +405,7 @@ const satisfiesAlternative = (
   // ('>= 1.2.3', '^ 1.2') before tokenizing; join them first, or the
   // bare operator token is unparseable and the whole set would be
   // silently treated as not judged.
-  const joined = alternative.replace(
+  const joined = alternative.replaceAll(
     /(>=|<=|~>|~=|>|<|=|\^|~)\s+(?=[\dvxX*])/g,
     '$1',
   );
@@ -550,7 +561,7 @@ export const findLockfileDependencyMismatches = (
         : (JSON.parse(
             fs.readFileSync(join(root, workspace, 'package.json'), 'utf8'),
           ) as ManifestShape)
-    ) as ManifestShape;
+    );
     const directDeps = {
       ...manifest.dependencies,
       ...manifest.devDependencies,

@@ -21,7 +21,7 @@ jest.unstable_mockModule('./autoGenerateRecipeImage.js', () => ({
     ...args: Parameters<
       typeof actualAutoImageModule.scheduleAutoGenerateRecipeImage
     >
-  ) => mockScheduleAutoGenerateRecipeImage(...args),
+  ) => { mockScheduleAutoGenerateRecipeImage(...args); },
 }));
 
 const {RecipeNotFoundError, saveNewRecipeFromInput, saveRecipeFromInput} =
@@ -95,7 +95,7 @@ describe('saveRecipeFromInput', () => {
     );
     expect(result.title).toBe('Test Recipe');
     const touchCall = mockQuery.mock.calls.find(([sql]) =>
-      (sql as unknown as string).includes('update meals'),
+      (sql).includes('update meals'),
     );
     expect(touchCall).toBeDefined();
     expect(touchCall?.[0]).toContain(

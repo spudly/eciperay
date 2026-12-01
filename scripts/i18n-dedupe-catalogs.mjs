@@ -27,10 +27,10 @@ export const catalogPaths = (root) => ({
 const STRING_RE = /"((?:[^"\\]|\\.)*)"/g;
 
 const decodePoString = (raw) =>
-  raw.replace(/\\(.)/g, (_m, ch) => ({n: '\n', t: '\t', r: '\r', '"': '"', '\\': '\\'})[ch] ?? ch);
+  raw.replaceAll(/\\(.)/g, (_m, ch) => ({n: '\n', t: '\t', r: '\r', '"': '"', '\\': '\\'})[ch] ?? ch);
 
 const readField = (block, field) => {
-  const match = new RegExp(`^${field}\\s+("(?:[^"\\\\]|\\\\.)*"(?:\\n"(?:[^"\\\\]|\\\\.)*")*)`, 'm').exec(block);
+  const match = new RegExp(String.raw`^${field}\s+("(?:[^"\\]|\\.)*"(?:\n"(?:[^"\\]|\\.)*")*)`, 'm').exec(block);
   if (!match) return null;
   return [...match[1].matchAll(STRING_RE)].map((part) => decodePoString(part[1])).join('');
 };
@@ -56,7 +56,7 @@ export const parsePo = (text) => {
 };
 
 export const serializePo = ({header, entries}) =>
-  [header, ...entries.map((entry) => entry.block)].join('\n\n') + '\n';
+  `${[header, ...entries.map((entry) => entry.block)].join('\n\n')  }\n`;
 
 /**
  * The catalog-split invariant (#681): no msgid lives in the core catalog and
@@ -122,8 +122,8 @@ const main = () => {
       if (text !== readFileSync(paths[name](locale), 'utf8')) writeFileSync(paths[name](locale), text);
     }
     console.log(
-      `${locale}: core ${after.core.entries.length}, web ${after.web.entries.length}, app ${after.app.entries.length}` +
-        (after.moved.length ? ` (moved to core: ${after.moved.join(', ')})` : ''),
+      `${locale}: core ${after.core.entries.length}, web ${after.web.entries.length}, app ${after.app.entries.length}${ 
+        after.moved.length > 0 ? ` (moved to core: ${after.moved.join(', ')})` : ''}`,
     );
   }
 };

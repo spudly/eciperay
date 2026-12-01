@@ -57,7 +57,7 @@ export const resolveExpectedUpdatedAts = (
       .split(',')
       .map(candidate => candidate.trim())
       .filter(candidate => candidate.length > 0)
-      .map(candidate => candidate.replace(/^W\//, '').replace(/^"|"$/g, ''));
+      .map(candidate => candidate.replace(/^W\//, '').replaceAll(/^"|"$/g, ''));
     if (candidates.includes('*')) {
       return [];
     }

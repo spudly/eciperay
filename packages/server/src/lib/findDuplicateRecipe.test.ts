@@ -1,5 +1,6 @@
 import {makeQueryResult} from '../test/fixtures/queryResult.js';
 import {createMockQuery} from '../test/mockQuery.js';
+
 import {
   findDuplicateRecipe,
   ingredientListFingerprint,
@@ -317,7 +318,7 @@ describe('findDuplicateRecipe', () => {
     // to ASCII spaces instead of relying on PostgreSQL `\s` alone.
     const sql = String(mockQuery.mock.calls[0]?.[0]);
     expect(sql).toContain('translate');
-    expect(sql).toContain('\\u00a0');
+    expect(sql).toContain(String.raw`\u00a0`);
   });
 
   test('SQL pre-filter admits raw titles containing non-ASCII characters', async () => {
@@ -330,7 +331,7 @@ describe('findDuplicateRecipe', () => {
     // non-ASCII character and let the exact JS comparison decide.
     const sql = String(mockQuery.mock.calls[0]?.[0]);
     expect(sql).toContain('= $2');
-    expect(sql).toContain("or rv.title ~ '[^\\x00-\\x7F]'");
+    expect(sql).toContain(String.raw`or rv.title ~ '[^\x00-\x7F]'`);
   });
 
   test('matches a pre-split legacy candidate against the split re-import (#309)', async () => {

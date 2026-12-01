@@ -43,7 +43,7 @@ export const paddleApiGet = async (path: string): Promise<unknown> => {
     return null;
   }
   try {
-    return (await response.json()) as unknown;
+    return (await response.json());
   } catch (error) {
     serverLog('error', 'Paddle API response body unreadable', {
       path,
@@ -56,7 +56,7 @@ export const paddleApiGet = async (path: string): Promise<unknown> => {
 type PaddleCustomer = {id?: unknown; email?: unknown};
 
 const asCustomer = (value: unknown): PaddleCustomer =>
-  value && typeof value === 'object' ? (value as PaddleCustomer) : {};
+  value && typeof value === 'object' ? (value) : {};
 
 /** Email for a Paddle customer id, via the API. Null when unresolvable. */
 export const fetchPaddleCustomerEmail = async (
@@ -126,7 +126,7 @@ export const listPaddleSubscriptions = async (
     if (data.length < perPage) {
       return all;
     }
-    const lastRaw: unknown = data[data.length - 1];
+    const lastRaw: unknown = data.at(-1);
     const lastId =
       lastRaw !== null &&
       typeof lastRaw === 'object' &&
