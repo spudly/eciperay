@@ -30,6 +30,31 @@ const isUsersPkeyViolation = (error: unknown): boolean => {
   return pgError.code === '23505' && pgError.constraint === 'users_pkey';
 };
 
+const SELECT_USER_BY_SUPABASE_UID_SQL = `
+  select id, supabase_uid, email, display_name, is_admin, created_at
+  from users
+  where supabase_uid = $1
+`;
+
+// When the Supabase session-mode pooler is exhausted it rejects the
+// upsert with EMAXCONNSESSION (issue #736). That rejection says nothing
+// about whether the user exists: for a returning user the row is already
+// there and requireAuth only needs it resolved, not rewritten, so a
+// single lightweight select can serve the request. A genuine first
+// login has no row — the select comes back empty and the original
+// pooler error must propagate rather than silently skipping creation.
+const isPoolerExhaustionError = (error: unknown): boolean => {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+  const pgError = error as {code?: string; message?: string};
+  return (
+    pgError.code === 'EMAXCONNSESSION' ||
+    (typeof pgError.message === 'string' &&
+      pgError.message.includes('EMAXCONNSESSION'))
+  );
+};
+
 export const upsertUserRecord = async (
   {supabaseUid, email, displayName}: UpsertUserOptions,
   queryFn: QueryFn = defaultQuery,
@@ -37,6 +62,15 @@ export const upsertUserRecord = async (
   try {
     return await queryFn(UPSERT_USER_SQL, [supabaseUid, email, displayName]);
   } catch (error) {
+    if (isPoolerExhaustionError(error)) {
+      const existing = await queryFn(SELECT_USER_BY_SUPABASE_UID_SQL, [
+        supabaseUid,
+      ]);
+      if (existing.rows.length > 0) {
+        return existing;
+      }
+      throw error;
+    }
     if (!isUsersPkeyViolation(error)) {
       throw error;
     }
