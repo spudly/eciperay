@@ -215,8 +215,8 @@ describe('POST /billing/portal-link', () => {
     nockSupabaseGetUser('user-uuid-1');
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
     fetchCalls = [];
-    paddleBehavior = async () => {
-      throw new Error('paddle fetch not configured for this test');
+    paddleBehavior = () => {
+      return Promise.reject( new Error('paddle fetch not configured for this test'));
     };
     global.fetch = async (url: unknown, init?: unknown) => {
       const urlStr = String(url);
@@ -256,8 +256,8 @@ describe('POST /billing/portal-link', () => {
 
   test('returns 502 when the Paddle request throws', async () => {
     mockBillingPlan(mockQuery, 'plus');
-    paddleBehavior = async () => {
-      throw new Error('network down');
+    paddleBehavior = () => {
+      return Promise.reject( new Error('network down'));
     };
 
     const res = await postPortal();
@@ -268,7 +268,7 @@ describe('POST /billing/portal-link', () => {
 
   test('returns 502 when Paddle responds non-ok', async () => {
     mockBillingPlan(mockQuery, 'plus');
-    paddleBehavior = async () => ({ok: false, status: 500}) as Response;
+    paddleBehavior = () => Promise.resolve(({ok: false, status: 500}) as Response);
 
     const res = await postPortal();
 
@@ -278,9 +278,9 @@ describe('POST /billing/portal-link', () => {
 
   test('returns 502 when the Paddle request throws a non-Error', async () => {
     mockBillingPlan(mockQuery, 'plus');
-    paddleBehavior = async () => {
-      // eslint-disable-next-line @typescript-eslint/only-throw-error -- intentional non-Error throw covers portalLink catch branch
-      throw 'string failure';
+    paddleBehavior = () => {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error, @typescript-eslint/prefer-promise-reject-errors -- intentional non-Error throw covers portalLink catch branch
+      return Promise.reject( 'string failure');
     };
 
     const res = await postPortal();
@@ -291,8 +291,8 @@ describe('POST /billing/portal-link', () => {
 
   test('returns 502 on unexpected response shape', async () => {
     mockBillingPlan(mockQuery, 'plus');
-    paddleBehavior = async () =>
-      ({ok: true, json: async () => ({data: {}})}) as Response;
+    paddleBehavior = () =>
+      Promise.resolve(({ok: true, json: () => Promise.resolve(({data: {}}))}) as Response);
 
     const res = await postPortal();
 
@@ -302,13 +302,13 @@ describe('POST /billing/portal-link', () => {
 
   test('returns the portal URL on success', async () => {
     mockBillingPlan(mockQuery, 'plus');
-    paddleBehavior = async () =>
-      ({
+    paddleBehavior = () =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve(({
           data: {urls: {general: {overview: 'https://paddle.test/portal/abc'}}},
-        }),
-      }) as Response;
+        })),
+      }) as Response);
 
     const res = await postPortal();
 
@@ -677,7 +677,7 @@ describe('POST /billing/paddle-webhook event handling', () => {
       if (String(url).includes('/customers/ctm_123')) {
         return {
           ok: true,
-          json: async () => ({data: {email: 'buyer@example.com'}}),
+          json: () => Promise.resolve(({data: {email: 'buyer@example.com'}})),
         } as Response;
       }
       return realFetch(url as never);

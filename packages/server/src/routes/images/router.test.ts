@@ -10,26 +10,26 @@ const original = {buffer: Buffer.from('original-bytes'), contentType: 'image/jpe
 const resized = {buffer: Buffer.from('resized-bytes'), contentType: 'image/jpeg'};
 
 const makeStorage = (overrides: Partial<ImageStorage> = {}): ImageStorage => ({
-  download: async key =>
-    key.endsWith('__w400') ? null : original,
+  download: key =>
+    Promise.resolve(key.endsWith('__w400') ? null : original),
   upload: async () => {},
-  list: async () => [],
+  list: () => Promise.resolve([]),
   remove: async () => {},
   ...overrides,
 });
 
-const makeApp = (storage: ImageStorage, resize = async () => resized) =>
+const makeApp = (storage: ImageStorage, resize = () => Promise.resolve(resized)) =>
   express().use('/api/images', createImageResizerRouter({storage, resize}));
 
 describe('GET /api/images/resize', () => {
   test('cache hit serves variant without resizing or uploading', async () => {
-    const resize = jest.fn(async () => resized);
+    const resize = jest.fn(() => Promise.resolve(resized));
     const upload = jest.fn(async () => {});
     const storage = makeStorage({
-      download: async key =>
-        key.endsWith('__w400')
+      download: key =>
+        Promise.resolve(key.endsWith('__w400')
           ? {buffer: Buffer.from('cached'), contentType: 'image/png'}
-          : original,
+          : original),
       upload,
     });
     const res = await request(makeApp(storage, resize)).get(
@@ -87,14 +87,14 @@ describe('GET /api/images/resize', () => {
     const upload = jest.fn(async () => {});
     let current = original;
     const storage = makeStorage({
-      download: async key =>
-        key.endsWith('__w400') ? null : current,
+      download: key =>
+        Promise.resolve(key.endsWith('__w400') ? null : current),
       upload,
     });
-    const resize = async () => {
+    const resize = () => {
       // The image is replaced (and its variants invalidated) mid-resize.
       current = {buffer: Buffer.from('replacement-bytes'), contentType: 'image/jpeg'};
-      return resized;
+      return Promise.resolve(resized);
     };
     const res = await request(makeApp(storage, resize)).get(
       '/api/images/resize?path=user-1/recipe-1&w=400',
@@ -126,8 +126,8 @@ describe('GET /api/images/resize', () => {
 
   test('resize failure falls back to original bytes', async () => {
     const storage = makeStorage();
-    const resize = async () => {
-      throw new Error('sharp failed');
+    const resize = () => {
+      return Promise.reject( new Error('sharp failed'));
     };
     const res = await request(makeApp(storage, resize)).get(
       '/api/images/resize?path=user-1/recipe-1&w=400',
@@ -139,8 +139,8 @@ describe('GET /api/images/resize', () => {
 
   test('upload failure on miss is not fatal', async () => {
     const storage = makeStorage({
-      upload: async () => {
-        throw new Error('upload failed');
+      upload: () => {
+        return Promise.reject( new Error('upload failed'));
       },
     });
     const res = await request(makeApp(storage)).get(
@@ -151,7 +151,7 @@ describe('GET /api/images/resize', () => {
   });
 
   test('missing original returns 404', async () => {
-    const storage = makeStorage({download: async () => null});
+    const storage = makeStorage({download: () => Promise.resolve(null)});
     const res = await request(makeApp(storage)).get(
       '/api/images/resize?path=user-1/nope&w=400',
     );
@@ -160,9 +160,9 @@ describe('GET /api/images/resize', () => {
 
   test('download failure of original returns 404, variant download failure still resizes', async () => {
     const throwing = makeStorage({
-      download: async key => {
-        if (key.endsWith('__w400')) throw new Error('cache down');
-        return original;
+      download: key => {
+        if (key.endsWith('__w400')) return Promise.reject( new Error('cache down'));
+        return Promise.resolve(original);
       },
     });
     const res = await request(makeApp(throwing)).get(
@@ -172,8 +172,8 @@ describe('GET /api/images/resize', () => {
     expect(res.body.toString()).toBe('resized-bytes');
 
     const failing = makeStorage({
-      download: async () => {
-        throw new Error('storage down');
+      download: () => {
+        return Promise.reject( new Error('storage down'));
       },
     });
     const res2 = await request(makeApp(failing)).get(

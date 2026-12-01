@@ -202,8 +202,8 @@ describe('import handlers RecipeImportError handling', () => {
 // Former importHandlers.rethrow.test.ts.
 describe('import handlers unexpected errors', () => {
   beforeEach(() => {
-    mockSaveNewRecipeFromInput.mockImplementation(async () => {
-      throw new Error('save failed');
+    mockSaveNewRecipeFromInput.mockImplementation(() => {
+      return Promise.reject( new Error('save failed'));
     });
   });
 

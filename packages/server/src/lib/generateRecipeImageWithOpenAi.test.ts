@@ -19,10 +19,10 @@ const mockFetch = (options: MockFetchOptions = {}) => {
       .fn<typeof fetch>()
       .mockResolvedValueOnce({
         ok: true,
-        text: async () => '',
-        json: async () => ({
+        text: () => Promise.resolve(''),
+        json: () => Promise.resolve(({
           data: [{url: 'https://example.com/generated.png'}],
-        }),
+        })),
       } as Response)
       .mockResolvedValueOnce(options.dalleImageResponse as Response);
   }
@@ -31,11 +31,11 @@ const mockFetch = (options: MockFetchOptions = {}) => {
     .fn<typeof fetch>()
     .mockResolvedValue({
       ok: true,
-      text: async () => '',
-      json: async () => ({
+      text: () => Promise.resolve(''),
+      json: () => Promise.resolve(({
         data: [{b64_json: 'aGVsbG8='}],
         output_format: 'png',
-      }),
+      })),
       ...options,
     } as Response);
 };
@@ -105,7 +105,7 @@ describe('generateRecipeImageWithOpenAi', () => {
       dalleImageResponse: {
         ok: true,
         headers: new Headers(),
-        arrayBuffer: async () => Uint8Array.from([1]).buffer,
+        arrayBuffer: () => Promise.resolve(Uint8Array.from([1]).buffer),
       },
     });
     const result = await generateRecipeImageWithOpenAi('Pasta', fetchFn);
@@ -119,7 +119,7 @@ describe('generateRecipeImageWithOpenAi', () => {
       dalleImageResponse: {
         ok: true,
         headers: new Headers({'content-type': 'image/png'}),
-        arrayBuffer: async () => Uint8Array.from([1, 2, 3]).buffer,
+        arrayBuffer: () => Promise.resolve(Uint8Array.from([1, 2, 3]).buffer),
       },
     });
     const result = await generateRecipeImageWithOpenAi('Pasta', fetchFn);
@@ -135,7 +135,7 @@ describe('generateRecipeImageWithOpenAi', () => {
 
   test('throws when OpenAI returns an error response', async () => {
     process.env['OPENAI_API_KEY'] = 'test-key';
-    const fetchFn = mockFetch({ok: false, text: async () => 'rate limited'});
+    const fetchFn = mockFetch({ok: false, text: () => Promise.resolve('rate limited')});
     await expect(
       generateRecipeImageWithOpenAi('Pasta', fetchFn),
     ).rejects.toThrow('Image generation failed: rate limited');
@@ -143,7 +143,7 @@ describe('generateRecipeImageWithOpenAi', () => {
 
   test('throws when OpenAI returns no image data', async () => {
     process.env['OPENAI_API_KEY'] = 'test-key';
-    const fetchFn = mockFetch({json: async () => ({data: [{}]})});
+    const fetchFn = mockFetch({json: () => Promise.resolve(({data: [{}]}))});
     await expect(
       generateRecipeImageWithOpenAi('Pasta', fetchFn),
     ).rejects.toThrow('Image generation returned no image');
@@ -165,7 +165,7 @@ describe('generateRecipeImageWithOpenAi', () => {
       dalleImageResponse: {
         ok: true,
         headers: new Headers({'content-type': 'image/jpeg'}),
-        arrayBuffer: async () => new ArrayBuffer(0),
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)),
       },
     });
     await expect(
@@ -176,21 +176,21 @@ describe('generateRecipeImageWithOpenAi', () => {
   test('maps jpeg and webp output formats', async () => {
     process.env['OPENAI_API_KEY'] = 'test-key';
     const fetchFn = mockFetch({
-      json: async () => ({
+      json: () => Promise.resolve(({
         data: [{b64_json: 'aGVsbG8='}],
         output_format: 'jpeg',
-      }),
+      })),
     });
     const jpeg = await generateRecipeImageWithOpenAi('Pasta', fetchFn);
     expect(jpeg.contentType).toBe('image/jpeg');
 
     fetchFn.mockResolvedValueOnce({
       ok: true,
-      text: async () => '',
-      json: async () => ({
+      text: () => Promise.resolve(''),
+      json: () => Promise.resolve(({
         data: [{b64_json: 'aGVsbG8='}],
         output_format: 'webp',
-      }),
+      })),
     } as Response);
     const webp = await generateRecipeImageWithOpenAi('Pasta', fetchFn);
     expect(webp.contentType).toBe('image/webp');

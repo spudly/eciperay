@@ -225,8 +225,8 @@ describe('POST /recipes/:id/versions/ai', () => {
 // Former tweakVersionWithAi.importError.test.ts.
 describe('POST /recipes/:id/versions/ai import errors', () => {
   beforeEach(() => {
-    mockPrepareImportedRecipeInput.mockImplementation(async () => {
-      throw new RecipeImportError('servings is required');
+    mockPrepareImportedRecipeInput.mockImplementation(() => {
+      return Promise.reject( new RecipeImportError('servings is required'));
     });
   });
 

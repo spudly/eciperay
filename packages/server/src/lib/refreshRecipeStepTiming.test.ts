@@ -147,9 +147,9 @@ describe('refreshRecipeStepTiming failures', () => {
 
   test('marks failed when a non-error is thrown', async () => {
     const mockQuery = createMockQuery();
-    mockQuery.mockImplementation((async (sql: string) => {
+    mockQuery.mockImplementation(((sql: string) => {
       if (sql.includes('from recipe_versions rv')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {
             version_id: VERSION_ID,
             title: 'Soup',
@@ -157,19 +157,19 @@ describe('refreshRecipeStepTiming failures', () => {
             cook_time_min: null,
             step_timing_status: null,
           },
-        ]);
+        ]));
       }
       if (sql.includes("step_timing_status = 'pending'")) {
-        return makeQueryResult([]);
+        return Promise.resolve(makeQueryResult([]));
       }
       if (sql.includes('from instructions')) {
-        // eslint-disable-next-line @typescript-eslint/only-throw-error -- cover non-Error catch branch
-        throw 'boom';
+        // eslint-disable-next-line @typescript-eslint/only-throw-error, @typescript-eslint/prefer-promise-reject-errors -- cover non-Error catch branch
+        return Promise.reject( 'boom');
       }
       if (sql.includes("step_timing_status = 'failed'")) {
-        return makeQueryResult([]);
+        return Promise.resolve(makeQueryResult([]));
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
 
     await expect(refreshRecipeStepTiming(VERSION_ID, mockQuery)).rejects.toBe(

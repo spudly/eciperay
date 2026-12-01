@@ -16,14 +16,14 @@ const mockQuery = createMockQuery();
 // Stand-in for the source renderer so the loader's source branch can be
 // exercised without rendering the DS graph (the real source render is
 // covered by renderPublicRecipe.test.ts).
-const fakeSourceRender: PublicRecipeStreamRenderer = async (body, options) => {
+const fakeSourceRender: PublicRecipeStreamRenderer = (body, options) => {
   queueMicrotask(() => options.onShellReady?.());
-  return {
+  return Promise.resolve({
     pipe(dest: NodeJS.WritableStream) {
       dest.end(`<html><body>Source: ${body.recipe.title}</body></html>`);
       return dest;
     },
-  } as unknown as PipeableStream;
+  } as unknown as PipeableStream);
 };
 
 jest.unstable_mockModule('../../lib/renderPublicRecipe.js', () => ({

@@ -26,7 +26,7 @@ const originalFetch = globalThis.fetch;
 const originalApiKey = process.env['ANTHROPIC_API_KEY'];
 const originalFakeFlag = process.env['ECIPERAY_AI_FAKE'];
 
-globalThis.fetch = (async (
+globalThis.fetch = ((
   input: string | URL | Request,
   init?: RequestInit,
 ): Promise<Response> => {
@@ -36,7 +36,7 @@ globalThis.fetch = (async (
     init?.headers ?? (input instanceof Request ? input.headers : undefined),
   );
   captured.push({url, headers});
-  return new Response(
+  return Promise.resolve(new Response(
     JSON.stringify({
       id: 'msg_test_headers',
       type: 'message',
@@ -48,7 +48,7 @@ globalThis.fetch = (async (
       usage: {input_tokens: 1, output_tokens: 1},
     }),
     {status: 200, headers: {'content-type': 'application/json'}},
-  );
+  ));
 });
 
 process.env['ANTHROPIC_API_KEY'] = 'test-api-key';

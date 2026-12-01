@@ -29,13 +29,13 @@ describe('account personal access token routes', () => {
     mockBillingPlan(mockQuery, 'power');
     // Echo the inserted prefix so tokenPrefix matches the generated token.
     mockQuery.mockImplementationOnce(
-      async <T extends QueryResultRow>(
+      <T extends QueryResultRow>(
         _text: string,
         params?: unknown[],
       ): Promise<QueryResult<T>> =>
-        makeQueryResult([
+        Promise.resolve(makeQueryResult([
           {...tokenRow, token_prefix: params?.[3] as string},
-        ]) as unknown as QueryResult<T>,
+        ]) as unknown as QueryResult<T>),
     );
 
     const res = await request(getApp())

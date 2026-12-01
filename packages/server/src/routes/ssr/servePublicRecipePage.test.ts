@@ -11,35 +11,35 @@ import type {PublicRecipeStreamRenderer} from './servePublicRecipePage.js';
 
 const mockQuery = createMockQuery();
 
-const fakeRender: PublicRecipeStreamRenderer = async (body, options) => {
+const fakeRender: PublicRecipeStreamRenderer = (body, options) => {
   // Mirror react-dom/server: onShellReady fires after render returns,
   // and the handler pipes the stream into the response from there.
   queueMicrotask(() => options.onShellReady?.());
-  return {
+  return Promise.resolve({
     pipe(dest: NodeJS.WritableStream) {
       dest.end(`<html><body>${body.recipe.title}</body></html>`);
       return dest;
     },
-  } as unknown as PipeableStream;
+  } as unknown as PipeableStream);
 };
 
-const fakeShellErrorRender: PublicRecipeStreamRenderer = async (
+const fakeShellErrorRender: PublicRecipeStreamRenderer = (
   _body,
   options,
 ) => {
   queueMicrotask(() => options.onShellError?.(new Error('render failed')));
-  return {
+  return Promise.resolve({
     pipe(dest: NodeJS.WritableStream) {
       return dest;
     },
-  } as unknown as PipeableStream;
+  } as unknown as PipeableStream);
 };
 
-const fakeRejectingRender: PublicRecipeStreamRenderer = async () => {
-  throw new Error('warm-up render failed');
+const fakeRejectingRender: PublicRecipeStreamRenderer = () => {
+  return Promise.reject( new Error('warm-up render failed'));
 };
 
-const fakeOnErrorRender: PublicRecipeStreamRenderer = async (body, options) => {
+const fakeOnErrorRender: PublicRecipeStreamRenderer = (body, options) => {
   // Mirror a render error reported before the shell is ready: onError
   // fires first (the handler marks the response 500 + no-store), then the
   // recovered shell streams.
@@ -47,12 +47,12 @@ const fakeOnErrorRender: PublicRecipeStreamRenderer = async (body, options) => {
     options.onError?.(new Error('render error'), {componentStack: ''});
     options.onShellReady?.();
   });
-  return {
+  return Promise.resolve({
     pipe(dest: NodeJS.WritableStream) {
       dest.end(`<html><body>${body.recipe.title}</body></html>`);
       return dest;
     },
-  } as unknown as PipeableStream;
+  } as unknown as PipeableStream);
 };
 
 const buildApp = (render: PublicRecipeStreamRenderer = fakeRender) => {

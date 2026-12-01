@@ -54,8 +54,8 @@ describe('withTransaction', () => {
     const client = makeClient();
     mockConnect.mockResolvedValue(client);
     await expect(
-      withTransaction(async () => {
-        throw new Error('boom');
+      withTransaction(() => {
+        return Promise.reject( new Error('boom'));
       }),
     ).rejects.toThrow('boom');
     expect(client.query).toHaveBeenCalledWith('ROLLBACK', undefined);
@@ -68,7 +68,7 @@ describe('withTransaction', () => {
     mockRelease.mockImplementation(() => {
       throw new Error('release failed');
     });
-    await expect(withTransaction(async () => 'ok')).rejects.toThrow(
+    await expect(withTransaction(() => Promise.resolve('ok'))).rejects.toThrow(
       'release failed',
     );
   });
@@ -84,7 +84,7 @@ describe('withTransaction', () => {
     });
     const client = {query, release: mockRelease};
     mockConnect.mockResolvedValue(client);
-    await expect(withTransaction(async () => 'ok')).rejects.toThrow(
+    await expect(withTransaction(() => Promise.resolve('ok'))).rejects.toThrow(
       'begin failed',
     );
     expect(query).toHaveBeenCalledWith('ROLLBACK', undefined);
@@ -102,7 +102,7 @@ describe('withTransaction', () => {
     });
     const client = {query, release: mockRelease};
     mockConnect.mockResolvedValue(client);
-    await expect(withTransaction(async () => 'ok')).rejects.toThrow(
+    await expect(withTransaction(() => Promise.resolve('ok'))).rejects.toThrow(
       'commit failed',
     );
     expect(query).toHaveBeenCalledWith('ROLLBACK', undefined);
@@ -121,8 +121,8 @@ describe('withTransaction', () => {
     const client = {query, release: mockRelease};
     mockConnect.mockResolvedValue(client);
     await expect(
-      withTransaction(async () => {
-        throw new Error('callback failed');
+      withTransaction(() => {
+        return Promise.reject( new Error('callback failed'));
       }),
     ).rejects.toThrow('callback failed');
     expect(mockRelease).toHaveBeenCalled();
@@ -132,9 +132,9 @@ describe('withTransaction', () => {
     const client = makeClient();
     mockConnect.mockResolvedValue(client);
     await expect(
-      withTransaction(async () => {
-        // eslint-disable-next-line @typescript-eslint/only-throw-error -- verifies non-Error values propagate
-        throw 'boom';
+      withTransaction(() => {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error, @typescript-eslint/prefer-promise-reject-errors -- verifies non-Error values propagate
+        return Promise.reject( 'boom');
       }),
     ).rejects.toBe('boom');
     expect(client.query).toHaveBeenCalledWith('ROLLBACK', undefined);

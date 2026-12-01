@@ -15,8 +15,8 @@ const okJson = (body: unknown): Promise<unknown> =>
   Promise.resolve({
     ok: true,
     status: 200,
-    json: async () => body,
-    text: async () => JSON.stringify(body),
+    json: () => Promise.resolve(body),
+    text: () => Promise.resolve(JSON.stringify(body)),
   });
 
 beforeEach(() => {
@@ -58,7 +58,7 @@ test('paddleApiGet sends the bearer key to the sandbox base by default', async (
 test('paddleApiGet honours PADDLE_API_BASE and returns null on rejection', async () => {
   process.env['PADDLE_API_BASE'] = 'https://api.paddle.com';
   fetchImpl = () =>
-    Promise.resolve({ok: false, status: 404, text: async () => 'nope'});
+    Promise.resolve({ok: false, status: 404, text: () => Promise.resolve('nope')});
   await expect(paddleApiGet('/customers/ctm_x')).resolves.toBeNull();
   expect(fetchCalls[0]?.url).toBe('https://api.paddle.com/customers/ctm_x');
   delete process.env['PADDLE_API_BASE'];
@@ -76,8 +76,8 @@ test('paddleApiGet returns null when the body cannot be parsed', async () => {
     Promise.resolve({
       ok: true,
       status: 200,
-      json: async () => {
-        throw new Error('truncated body');
+      json: () => {
+        return Promise.reject( new Error('truncated body'));
       },
     });
   await expect(paddleApiGet('/customers/ctm_1')).resolves.toBeNull();
@@ -118,7 +118,7 @@ test('findPaddleCustomerIdByEmail returns the first customer id', async () => {
 
 test('findPaddleCustomerIdByEmail throws when the lookup request fails', async () => {
   fetchImpl = () =>
-    Promise.resolve({ok: false, status: 503, text: async () => 'err'});
+    Promise.resolve({ok: false, status: 503, text: () => Promise.resolve('err')});
   await expect(findPaddleCustomerIdByEmail('a@b.c')).rejects.toThrow(
     'Paddle customer lookup failed',
   );
@@ -152,7 +152,7 @@ test('listPaddleSubscriptions returns subscriptions and null on failure', async 
     {id: 'sub_1', status: 'active'},
   ]);
   fetchImpl = () =>
-    Promise.resolve({ok: false, status: 500, text: async () => 'err'});
+    Promise.resolve({ok: false, status: 500, text: () => Promise.resolve('err')});
   await expect(listPaddleSubscriptions('ctm_9')).resolves.toBeNull();
   fetchImpl = () => okJson({data: {}});
   await expect(listPaddleSubscriptions('ctm_9')).resolves.toBeNull();
@@ -186,7 +186,7 @@ test('listPaddleSubscriptions fails the whole list when a later page fails', asy
   }));
   fetchImpl = url => {
     if (url.includes('after=')) {
-      return Promise.resolve({ok: false, status: 503, text: async () => 'err'});
+      return Promise.resolve({ok: false, status: 503, text: () => Promise.resolve('err')});
     }
     return okJson({data: pageOne});
   };
@@ -246,7 +246,7 @@ test('fetchPaddleSubscriptionStatus returns the status or null', async () => {
     'canceled',
   );
   fetchImpl = () =>
-    Promise.resolve({ok: false, status: 404, text: async () => 'err'});
+    Promise.resolve({ok: false, status: 404, text: () => Promise.resolve('err')});
   await expect(fetchPaddleSubscriptionStatus('sub_7')).resolves.toBeNull();
   fetchImpl = () => okJson({data: {}});
   await expect(fetchPaddleSubscriptionStatus('sub_7')).resolves.toBeNull();

@@ -19,7 +19,7 @@ const makeFetchResponse = (buffer: Buffer, contentType: string, ok = true) => ({
   headers: {
     get: (name: string) => (name === 'content-type' ? contentType : null),
   },
-  arrayBuffer: async () => buffer,
+  arrayBuffer: () => Promise.resolve(buffer),
 });
 
 describe('uploadRecipeImageBuffer', () => {
@@ -252,7 +252,7 @@ describe('fetchImageAsBase64', () => {
       .mockResolvedValue({
         ok: false,
         headers: {get: () => null},
-        arrayBuffer: async () => Buffer.alloc(0),
+        arrayBuffer: () => Promise.resolve(Buffer.alloc(0)),
       } as unknown as Response);
     await expect(
       fetchImageAsBase64('https://example.com/missing.png', fetchFn),

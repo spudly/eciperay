@@ -11,32 +11,32 @@ import type {RecipesStreamRenderer} from './serveRecipesPage.js';
 
 const mockQuery = createMockQuery();
 
-const fakeRender: RecipesStreamRenderer = async (recipes, options) => {
+const fakeRender: RecipesStreamRenderer = (recipes, options) => {
   queueMicrotask(() => options.onShellReady?.());
-  return {
+  return Promise.resolve({
     pipe(dest: NodeJS.WritableStream) {
       dest.end(
         `<html><body>${recipes.map(recipe => recipe.title).join(', ')}</body></html>`,
       );
       return dest;
     },
-  } as unknown as PipeableStream;
+  } as unknown as PipeableStream);
 };
 
-const fakeShellErrorRender: RecipesStreamRenderer = async (
+const fakeShellErrorRender: RecipesStreamRenderer = (
   _recipes,
   options,
 ) => {
   queueMicrotask(() => options.onShellError?.(new Error('render failed')));
-  return {
+  return Promise.resolve({
     pipe(dest: NodeJS.WritableStream) {
       return dest;
     },
-  } as unknown as PipeableStream;
+  } as unknown as PipeableStream);
 };
 
-const fakeRejectingRender: RecipesStreamRenderer = async () => {
-  throw new Error('warm-up render failed');
+const fakeRejectingRender: RecipesStreamRenderer = () => {
+  return Promise.reject( new Error('warm-up render failed'));
 };
 
 const buildApp = (render: RecipesStreamRenderer = fakeRender) => {

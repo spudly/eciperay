@@ -10,16 +10,16 @@ type RecordedCall = {sql: string; params: unknown[]};
 // the #729 "rows.map is not a function" bug pass undetected.
 const makeQueryFn = (ingredientIds: string[]) => {
   const calls: RecordedCall[] = [];
-  const queryFn = async (sql: string, params: unknown[] = []) => {
+  const queryFn = (sql: string, params: unknown[] = []) => {
     calls.push({sql, params});
     if (sql.startsWith('select id from ingredients')) {
       const wanted = params[1] as string[];
       const rows = ingredientIds
         .filter(id => wanted.includes(id))
         .map(id => ({id}));
-      return {rows, rowCount: rows.length};
+      return Promise.resolve({rows, rowCount: rows.length});
     }
-    return {rows: [], rowCount: 0};
+    return Promise.resolve({rows: [], rowCount: 0});
   };
   return {calls, queryFn: queryFn as never};
 };
@@ -84,13 +84,13 @@ describe('insertInstructions ingredient references (#643)', () => {
 // with "rows.map is not a function".
 const makeBareArrayQueryFn = (ingredientIds: string[]) => {
   const calls: RecordedCall[] = [];
-  const queryFn = async (sql: string, params: unknown[] = []) => {
+  const queryFn = (sql: string, params: unknown[] = []) => {
     calls.push({sql, params});
     if (sql.startsWith('select id from ingredients')) {
       const wanted = params[1] as string[];
-      return ingredientIds.filter(id => wanted.includes(id)).map(id => ({id}));
+      return Promise.resolve(ingredientIds.filter(id => wanted.includes(id)).map(id => ({id})));
     }
-    return [];
+    return Promise.resolve([]);
   };
   return {calls, queryFn: queryFn as never};
 };

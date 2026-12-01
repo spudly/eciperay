@@ -232,11 +232,11 @@ describe('PUT /recipes/:id editable save', () => {
   beforeEach(() => {
     mockIsVersionEditable.mockImplementation(() => true);
     mockIsVersionContentLocked.mockImplementation(() => false);
-    mockSaveRecipeFromInput.mockImplementation(async () =>
-      makeRecipeDetail({title: 'Updated Title'}),
+    mockSaveRecipeFromInput.mockImplementation(() =>
+      Promise.resolve(makeRecipeDetail({title: 'Updated Title'})),
     );
-    mockSaveNewRecipeFromInput.mockImplementation(async () => {
-      throw new Error('not used in this test');
+    mockSaveNewRecipeFromInput.mockImplementation(() => {
+      return Promise.reject( new Error('not used in this test'));
     });
   });
 
@@ -260,8 +260,8 @@ describe('PUT /recipes/:id editable save', () => {
 // the version guards keep their real behavior.
 describe('PUT /recipes/:id metadata save', () => {
   beforeEach(() => {
-    mockSaveRecipeMetadata.mockImplementation(async () =>
-      makeRecipeDetail({title: 'Metadata Updated'}),
+    mockSaveRecipeMetadata.mockImplementation(() =>
+      Promise.resolve(makeRecipeDetail({title: 'Metadata Updated'})),
     );
   });
 
@@ -316,11 +316,11 @@ describe('PUT /recipes/:id save not found', () => {
   beforeEach(() => {
     mockIsVersionEditable.mockImplementation(() => true);
     mockIsVersionContentLocked.mockImplementation(() => false);
-    mockSaveRecipeFromInput.mockImplementation(async () => {
-      throw new RecipeNotFoundError();
+    mockSaveRecipeFromInput.mockImplementation(() => {
+      return Promise.reject( new RecipeNotFoundError());
     });
-    mockSaveNewRecipeFromInput.mockImplementation(async () => {
-      throw new Error('not used in this test');
+    mockSaveNewRecipeFromInput.mockImplementation(() => {
+      return Promise.reject( new Error('not used in this test'));
     });
   });
 
@@ -346,11 +346,11 @@ describe('PUT /recipes/:id save rethrow', () => {
   beforeEach(() => {
     mockIsVersionEditable.mockImplementation(() => true);
     mockIsVersionContentLocked.mockImplementation(() => false);
-    mockSaveRecipeFromInput.mockImplementation(async () => {
-      throw new Error('save failed');
+    mockSaveRecipeFromInput.mockImplementation(() => {
+      return Promise.reject( new Error('save failed'));
     });
-    mockSaveNewRecipeFromInput.mockImplementation(async () => {
-      throw new Error('not used in this test');
+    mockSaveNewRecipeFromInput.mockImplementation(() => {
+      return Promise.reject( new Error('not used in this test'));
     });
   });
 
