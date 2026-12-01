@@ -89,7 +89,8 @@ export const computeUnreferencedIngredientWarnings = (
   const listedIds = new Set(ingredients.map(ingredient => ingredient.id));
   const referencedIds = new Set(
     recipe.instructions.flatMap(instruction =>
-      instruction.ingredientReferences.filter(id =>
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- payloads from before #643 (and the web e2e fixtures) omit ingredientReferences, whatever the current type says; the pre-#643 computation tolerated the absent field and the list render must too
+      (instruction.ingredientReferences ?? []).filter(id =>
         listedIds.has(id),
       ),
     ),

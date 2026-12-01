@@ -51,6 +51,26 @@ describe('computeUnreferencedIngredientWarnings — stored links only', () => {
     ]);
   });
 
+  test('instructions omitting ingredientReferences entirely (pre-#643 payloads, web e2e fixtures) do not throw and never warn', () => {
+    const recipe = recipeWith(
+      [
+        {id: 'i-1', name: 'Flour'},
+        {id: 'i-2', name: 'Cocoa powder'},
+      ],
+      [{body: 'Whisk the flour into a dough.'}],
+    );
+    // recipeWith normalizes the field to []; strip it to mirror the
+    // payloads the list actually renders (this threw TypeError:
+    // reading 'filter' and blanked the recipe list — #752 e2e).
+    for (const instruction of recipe.instructions) {
+      (
+        instruction as unknown as {ingredientReferences?: string[]}
+      ).ingredientReferences = undefined;
+    }
+    expect(computeUnreferencedIngredientWarnings(recipe)).toEqual([]);
+    expect(hasRecipeWarnings(recipe)).toBe(false);
+  });
+
   test('a legacy version with zero references anywhere never warns', () => {
     const warnings = computeUnreferencedIngredientWarnings(
       recipeWith(
