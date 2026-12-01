@@ -58,6 +58,31 @@ const StarRating = z.union([
   z.literal(5),
 ]);
 
+/**
+ * Caller-declared recipe provenance (#609): the source type is required;
+ * the detail is optional metadata — send null for none (validated per
+ * source type in lib/recipeProvenance.ts).
+ */
+export const RecipeProvenanceSchema = z.object({
+  source: z.enum([
+    'original',
+    'ai_generated',
+    'import_url',
+    'import_cookbook_photo',
+    'import_text',
+    'import_bulk',
+    'shared_clone',
+    'other',
+  ]),
+  detail: z.string().nullable(),
+});
+
+export const RecipeVisibilitySchema = z.enum([
+  'private',
+  'unlisted',
+  'public',
+]);
+
 export const RecipeInputSchema = z.object({
   title: z.string().min(1),
   description: z.string().nullish(),
@@ -66,11 +91,16 @@ export const RecipeInputSchema = z.object({
   cookTimeMin: z.number().int().nonnegative().nullish(),
   imageUrl: z.url().nullish(),
   sourceUrl: z.url().nullish(),
+  provenance: RecipeProvenanceSchema.optional(),
+  visibility: RecipeVisibilitySchema.optional(),
   tips: RecipeTipsSchema.optional(),
   ingredients: z.array(IngredientInputSchema),
   instructions: z.array(InstructionInputSchema),
   tagIds: z.array(z.uuid()),
 });
+
+/** PATCH /recipes/:id/provenance body (#609 tranche 3). */
+export const RecipeProvenancePatchSchema = RecipeProvenanceSchema;
 
 export const RecipeMetadataInputSchema = z.object({
   title: z.string().min(1),

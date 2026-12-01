@@ -2,6 +2,7 @@ import {
   RecipeProvenanceError,
   defaultVisibilityForProvenance,
   deriveRecipeProvenance,
+  resolveExplicitProvenance,
 } from './recipeProvenance.js';
 
 describe('deriveRecipeProvenance (#609)', () => {
@@ -47,6 +48,71 @@ describe('deriveRecipeProvenance (#609)', () => {
     expect(
       deriveRecipeProvenance('import_image', {sourceUrl: null}, 'Joy of Cooking'),
     ).toEqual({source: 'import_cookbook_photo', detail: 'Joy of Cooking'});
+  });
+});
+
+describe('resolveExplicitProvenance (#609 tranche 3)', () => {
+  test('only the source type is required; detail is optional', () => {
+    expect(
+      resolveExplicitProvenance(
+        {source: 'original', detail: null},
+        {sourceUrl: null},
+      ),
+    ).toEqual({source: 'original', detail: null});
+    expect(
+      resolveExplicitProvenance(
+        {source: 'import_url', detail: null},
+        {sourceUrl: null},
+      ),
+    ).toEqual({source: 'import_url', detail: null});
+  });
+
+  test('a URL import detail falls back to the recipe sourceUrl', () => {
+    expect(
+      resolveExplicitProvenance(
+        {source: 'import_url', detail: null},
+        {sourceUrl: 'https://example.com/recipe'},
+      ),
+    ).toEqual({source: 'import_url', detail: 'https://example.com/recipe'});
+  });
+
+  test('a supplied website detail must be a valid http(s) URL', () => {
+    expect(() =>
+      resolveExplicitProvenance(
+        {source: 'import_url', detail: 'not a url'},
+        {sourceUrl: null},
+      ),
+    ).toThrow(RecipeProvenanceError);
+    expect(() =>
+      resolveExplicitProvenance(
+        {source: 'import_url', detail: 'ftp://example.com/x'},
+        {sourceUrl: null},
+      ),
+    ).toThrow(RecipeProvenanceError);
+  });
+
+  test('cookbook and other details are trimmed free text', () => {
+    expect(
+      resolveExplicitProvenance(
+        {source: 'import_cookbook_photo', detail: '  Joy of Cooking  '},
+        {sourceUrl: null},
+      ),
+    ).toEqual({source: 'import_cookbook_photo', detail: 'Joy of Cooking'});
+    expect(
+      resolveExplicitProvenance(
+        {source: 'other', detail: '   '},
+        {sourceUrl: null},
+      ),
+    ).toEqual({source: 'other', detail: null});
+  });
+
+  test('other sources carry no detail, mirroring the derived path', () => {
+    expect(
+      resolveExplicitProvenance(
+        {source: 'ai_generated', detail: 'ignored'},
+        {sourceUrl: null},
+      ),
+    ).toEqual({source: 'ai_generated', detail: null});
   });
 });
 

@@ -58,6 +58,55 @@ export const deriveRecipeProvenance = (
   return {source, detail: null};
 };
 
+/**
+ * Validate a caller-declared provenance record (#609 tranche 3 — the MCP
+ * create/update paths, where the caller states where a recipe came from
+ * instead of the server inferring it from the creation path).
+ *
+ * Stephen's settled #609 decision: only the source TYPE is required at
+ * creation; the detail is optional metadata. A detail that IS supplied
+ * is held to the same standard as the derived path above: a website
+ * source's detail must be a valid http(s) URL, cookbook/other details
+ * are trimmed free text, and every other source carries no detail. For
+ * `import_url`, an omitted detail falls back to the recipe's sourceUrl,
+ * mirroring `deriveRecipeProvenance`.
+ */
+export const resolveExplicitProvenance = (
+  provenance: RecipeProvenance,
+  input: Pick<RecipeInput, 'sourceUrl'>,
+): RecipeProvenance => {
+  if (provenance.source === 'import_url') {
+    const detail = provenance.detail ?? input.sourceUrl ?? null;
+    if (detail === null) {
+      return {source: provenance.source, detail: null};
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(detail);
+    } catch {
+      throw new RecipeProvenanceError(
+        'Provenance detail for a website source must be a valid URL',
+      );
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new RecipeProvenanceError(
+        'Provenance detail for a website source must be an http(s) URL',
+      );
+    }
+    return {source: provenance.source, detail};
+  }
+  if (
+    provenance.source === 'import_cookbook_photo' ||
+    provenance.source === 'other'
+  ) {
+    return {
+      source: provenance.source,
+      detail: provenance.detail?.trim() ? provenance.detail.trim() : null,
+    };
+  }
+  return {source: provenance.source, detail: null};
+};
+
 export const defaultVisibilityForProvenance = (
   provenance: RecipeProvenance,
 ): RecipeVisibility => {

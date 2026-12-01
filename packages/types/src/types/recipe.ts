@@ -84,6 +84,21 @@ export type RecipeInput = {
   cookTimeMin?: number | null;
   imageUrl?: string | null;
   sourceUrl?: string | null;
+  /**
+   * Explicit recipe-level provenance (#609 tranche 3, MCP create path).
+   * Only the source type is required; the detail is optional metadata
+   * (source URL for import_url — falling back to sourceUrl — cookbook
+   * identification for import_cookbook_photo, free text for other).
+   * Creation paths that infer provenance from how they run omit it and
+   * the server derives it from the creation path instead.
+   */
+  provenance?: RecipeProvenance;
+  /**
+   * Explicit visibility for a newly created recipe (#609 tranche 3).
+   * Omitted, the server applies the provenance-based default
+   * (public except shared clones and unattributed `other`).
+   */
+  visibility?: RecipeVisibility;
   /** Authored cooking tips (#635), in display order; omit to leave the stored tips unchanged on update. */
   tips?: string[];
   ingredients: IngredientInput[];
@@ -130,6 +145,24 @@ export type RecipeUpdatePatch = {
    * false: the edited version stays a draft. Not itself an update field.
    */
   activate?: boolean;
+  /**
+   * Recipe-level provenance to record (#609 tranche 3). Replaces the
+   * stored provenance record; applied through the provenance endpoint,
+   * not the version payloads. Not itself a version update field.
+   */
+  provenance?: RecipeProvenance;
+  /**
+   * Recipe visibility to set (#609 tranche 3), applied through the
+   * sharing endpoint with its plan and consent gates. Not itself a
+   * version update field.
+   */
+  visibility?: RecipeVisibility;
+  /**
+   * With a visibility change: the owner's publishing consent, required
+   * by the sharing endpoint the first time a private recipe is
+   * published. Forwarded only alongside `visibility`.
+   */
+  publishingConsent?: boolean;
 };
 
 export type RecipeSharingUpdateInput = {

@@ -3,6 +3,10 @@ import type {Response} from 'express';
 import {query as defaultQuery} from '../../db/query.js';
 import {quotaExhaustedBody, withRecipeCap} from '../../lib/aiMetering.js';
 import type {EntitledRequest} from '../../middleware/loadEntitlement.js';
+import {
+  RecipeProvenanceError,
+  resolveExplicitProvenance,
+} from '../../lib/recipeProvenance.js';
 import {saveNewRecipeFromInput} from '../../lib/saveRecipeFromInput.js';
 import {RecipeInputSchema, validate} from '../../lib/schemas.js';
 
@@ -16,6 +20,26 @@ export const createRecipe = async (
   const body = validate(RecipeInputSchema, req, res);
   if (!body.ok) {
     return;
+  }
+  // Caller-declared provenance (#609 tranche 3, MCP create): validate it
+  // here so a bad detail is a 400, not a failed save inside the cap
+  // transaction. The save path re-resolves and persists it.
+  if (body.data.provenance) {
+    try {
+      resolveExplicitProvenance(
+        {
+          source: body.data.provenance.source,
+          detail: body.data.provenance.detail ?? null,
+        },
+        body.data,
+      );
+    } catch (error) {
+      if (error instanceof RecipeProvenanceError) {
+        res.status(400).json({error: error.message});
+        return;
+      }
+      throw error;
+    }
   }
   // Free plan is capped at 50 recipes. Downgraded users keep everything —
   // creation 402s until they are back under the cap. The check and the
