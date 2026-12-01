@@ -9,6 +9,7 @@ import {
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {mockBillingMetered, mockBillingPlan} from '../../test/mockBilling.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -29,8 +30,8 @@ describe('GET /recipes/:id/ai/substitutions', () => {
       .get('/api/recipes/recipe-uuid-1/ai/substitutions?missing=butter')
       .set('Authorization', 'Bearer valid-token');
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(1);
-    expect(res.body[0].ingredient).toBe('butter');
+    expect(responseBody(res)).toHaveLength(1);
+    expect(responseBody(res)[0].ingredient).toBe('butter');
   });
 
   test('returns 400 when missing param is absent', async () => {
@@ -40,7 +41,7 @@ describe('GET /recipes/:id/ai/substitutions', () => {
       .get('/api/recipes/recipe-uuid-1/ai/substitutions')
       .set('Authorization', 'Bearer valid-token');
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({
+    expect(responseBody(res)).toMatchObject({
       error: 'Provide at least one missing ingredient',
     });
   });

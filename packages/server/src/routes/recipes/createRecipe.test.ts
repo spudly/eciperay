@@ -8,6 +8,7 @@ import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {mockBillingPlan} from '../../test/mockBilling.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -31,10 +32,10 @@ describe('POST /recipes', () => {
       .send(makeRecipeInput());
 
     expect(res.status).toBe(201);
-    expect(res.body.recipeId).toBe('recipe-uuid-1');
-    expect(res.body.versionId).toBeDefined();
-    expect(res.body.title).toBe('Test Recipe');
-    expect(res.body.userId).toBe('user-uuid-1');
+    expect(responseBody(res).recipeId).toBe('recipe-uuid-1');
+    expect(responseBody(res).versionId).toBeDefined();
+    expect(responseBody(res).title).toBe('Test Recipe');
+    expect(responseBody(res).userId).toBe('user-uuid-1');
   });
 
   test('creates recipe with null optional fields (covers ?? null branches)', async () => {
@@ -149,7 +150,7 @@ describe('POST /recipes', () => {
       );
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/http\(s\) URL/);
+    expect(responseBody(res).error).toMatch(/http\(s\) URL/);
   });
 
   test('returns 401 without auth token', async () => {

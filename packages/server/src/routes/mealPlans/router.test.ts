@@ -16,6 +16,7 @@ import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {mockBillingPlan} from '../../test/mockBilling.js';
+import {responseBody} from '../../test/responseBody.js';
 
 import {createMealPlansRouter} from './router.js';
 
@@ -43,7 +44,7 @@ describe('GET /meal-plans', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual([]);
+    expect(responseBody(res)).toEqual([]);
   });
 
   test('returns 401 without auth', async () => {
@@ -67,10 +68,10 @@ describe('GET /meal-plans/:id', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body.title).toBe('This week');
+    expect(responseBody(res).title).toBe('This week');
     // The updatedAt in the body is the optimistic-concurrency token for
     // PUT (#384); it is also exposed as the ETag for If-Match.
-    expect(res.body.updatedAt).toBe('2024-01-01T00:00:00.000Z');
+    expect(responseBody(res).updatedAt).toBe('2024-01-01T00:00:00.000Z');
     expect(res.headers['etag']).toBe('"2024-01-01T00:00:00.000Z"');
   });
 
@@ -149,7 +150,7 @@ describe('POST /meal-plans', () => {
       .send(mealPlanInput);
 
     expect(res.status).toBe(201);
-    expect(res.body.id).toBe(PLAN_ID);
+    expect(responseBody(res).id).toBe(PLAN_ID);
   });
 
   test('returns 400 for invalid body', async () => {
@@ -325,7 +326,7 @@ describe('PUT /meal-plans/:id', () => {
       .send(mealPlanInput);
 
     expect(res.status).toBe(200);
-    expect(res.body.id).toBe(PLAN_ID);
+    expect(responseBody(res).id).toBe(PLAN_ID);
   });
 
   test('updates meal plan when the If-Match token is current (#384)', async () => {
@@ -340,7 +341,7 @@ describe('PUT /meal-plans/:id', () => {
       .send(mealPlanInput);
 
     expect(res.status).toBe(200);
-    expect(res.body.id).toBe(PLAN_ID);
+    expect(responseBody(res).id).toBe(PLAN_ID);
   });
 
   test('updates meal plan when any If-Match candidate matches (#384)', async () => {
@@ -355,7 +356,7 @@ describe('PUT /meal-plans/:id', () => {
       .send(mealPlanInput);
 
     expect(res.status).toBe(200);
-    expect(res.body.id).toBe(PLAN_ID);
+    expect(responseBody(res).id).toBe(PLAN_ID);
   });
 
   test('updates meal plan when an If-Match list mixes a malformed and the current candidate (#384)', async () => {
@@ -370,7 +371,7 @@ describe('PUT /meal-plans/:id', () => {
       .send(mealPlanInput);
 
     expect(res.status).toBe(200);
-    expect(res.body.id).toBe(PLAN_ID);
+    expect(responseBody(res).id).toBe(PLAN_ID);
   });
 
   test('returns 409 and writes nothing when the If-Match token is stale (#384)', async () => {
@@ -387,7 +388,7 @@ describe('PUT /meal-plans/:id', () => {
       .send(mealPlanInput);
 
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       error: 'Meal plan has been modified since it was loaded',
     });
     const writes = mockQuery.mock.calls.filter(args =>
@@ -411,7 +412,7 @@ describe('PUT /meal-plans/:id', () => {
       .send({...mealPlanInput, expectedUpdatedAt: '2023-06-01T00:00:00.000Z'});
 
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       error: 'Meal plan has been modified since it was loaded',
     });
   });
@@ -427,7 +428,7 @@ describe('PUT /meal-plans/:id', () => {
       .send({...mealPlanInput, expectedUpdatedAt: '2024-01-01T00:00:00.000Z'});
 
     expect(res.status).toBe(200);
-    expect(res.body.id).toBe(PLAN_ID);
+    expect(responseBody(res).id).toBe(PLAN_ID);
   });
 
   test('returns 400 for invalid body', async () => {
@@ -587,7 +588,7 @@ describe('GET /meal-plans/:id/shopping-list', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body[0]?.name).toBe('Flour');
+    expect(responseBody(res)[0].name).toBe('Flour');
   });
 
   test('returns 404 when plan missing', async () => {

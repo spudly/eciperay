@@ -16,6 +16,7 @@ import {
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {mockBillingPlan} from '../../test/mockBilling.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -120,8 +121,8 @@ const IMPLEMENT_JSON = JSON.stringify({
   instructions: [{stepNumber: 1, body: 'Cook pasta with cream'}],
 });
 
-const makeProposedRecipe = () => ({
-  ...JSON.parse(IMPLEMENT_JSON),
+const makeProposedRecipe = (): Record<string, unknown> => ({
+  ...(JSON.parse(IMPLEMENT_JSON) as Record<string, unknown>),
   tagIds: [],
   imageUrl: null,
   sourceUrl: null,
@@ -272,8 +273,8 @@ describe('POST /recipes/:id/tweak-ai-sessions', () => {
       .send({prompt: PROMPT});
 
     expect(res.status).toBe(201);
-    expect(res.body.plan).toBe(PLAN_TEXT);
-    expect(res.body.session.phase).toBe('planning');
+    expect(responseBody(res).plan).toBe(PLAN_TEXT);
+    expect(responseBody(res).session.phase).toBe('planning');
   });
 
   test('returns 400 when prompt is too short', async () => {
@@ -318,7 +319,7 @@ describe('POST /recipes/:id/tweak-ai-sessions', () => {
       .send({prompt: PROMPT});
 
     expect(res.status).toBe(404);
-    expect(res.body.error).toBe('Active version not found');
+    expect(responseBody(res).error).toBe('Active version not found');
   });
 
   test('returns 502 when AI planning fails', async () => {
@@ -337,7 +338,7 @@ describe('POST /recipes/:id/tweak-ai-sessions', () => {
       .send({prompt: PROMPT});
 
     expect(res.status).toBe(502);
-    expect(res.body.error).toBe('AI planning failed');
+    expect(responseBody(res).error).toBe('AI planning failed');
   });
 
   test('returns 502 when Claude returns non-text content', async () => {
@@ -378,7 +379,7 @@ describe('GET /recipes/:id/tweak-ai-sessions/:sessionId', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body.session.id).toBe(SESSION_ID);
+    expect(responseBody(res).session.id).toBe(SESSION_ID);
   });
 
   test('returns 404 when session is not found', async () => {
@@ -448,7 +449,7 @@ describe('POST /recipes/:id/tweak-ai-sessions/:sessionId/messages', () => {
       .send({content: FOLLOW_UP});
 
     expect(res.status).toBe(200);
-    expect(res.body.reply).toBe(REFINED_REPLY);
+    expect(responseBody(res).reply).toBe(REFINED_REPLY);
   });
 
   test('returns 404 when session is not found', async () => {
@@ -524,7 +525,7 @@ describe('POST /recipes/:id/tweak-ai-sessions/:sessionId/approve-plan', () => {
           makeSessionRow({
             phase: 'preview_ready',
             approved_plan: PLAN_TEXT,
-            proposed_recipe: JSON.parse(IMPLEMENT_JSON),
+            proposed_recipe: JSON.parse(IMPLEMENT_JSON) as Record<string, unknown>,
           }),
         ]),
       );
@@ -536,9 +537,9 @@ describe('POST /recipes/:id/tweak-ai-sessions/:sessionId/approve-plan', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body.session.phase).toBe('preview_ready');
-    expect(res.body.preview.title).toBe('Improved Pasta');
-    expect(res.body.changeSummary).toContain('AI tweak');
+    expect(responseBody(res).session.phase).toBe('preview_ready');
+    expect(responseBody(res).preview.title).toBe('Improved Pasta');
+    expect(responseBody(res).changeSummary).toContain('AI tweak');
   });
 
   test('returns 404 when session is not found', async () => {
@@ -584,7 +585,7 @@ describe('POST /recipes/:id/tweak-ai-sessions/:sessionId/approve-plan', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(422);
-    expect(res.body.error).toBe('No plan to approve');
+    expect(responseBody(res).error).toBe('No plan to approve');
   });
 
   test('returns 502 when implementation fails during approve', async () => {
@@ -604,7 +605,7 @@ describe('POST /recipes/:id/tweak-ai-sessions/:sessionId/approve-plan', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(502);
-    expect(res.body.error).toBe('AI implementation failed');
+    expect(responseBody(res).error).toBe('AI implementation failed');
   });
 });
 
@@ -627,7 +628,7 @@ describe('POST /recipes/:id/tweak-ai-sessions/:sessionId/implement', () => {
           makeSessionRow({
             phase: 'preview_ready',
             approved_plan: PLAN_TEXT,
-            proposed_recipe: JSON.parse(IMPLEMENT_JSON),
+            proposed_recipe: JSON.parse(IMPLEMENT_JSON) as Record<string, unknown>,
           }),
         ]),
       );
@@ -639,8 +640,8 @@ describe('POST /recipes/:id/tweak-ai-sessions/:sessionId/implement', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body.preview.title).toBe('Improved Pasta');
-    expect(res.body.session.phase).toBe('preview_ready');
+    expect(responseBody(res).preview.title).toBe('Improved Pasta');
+    expect(responseBody(res).session.phase).toBe('preview_ready');
   });
 
   test('returns 404 when session is not found', async () => {
@@ -780,8 +781,8 @@ describe('POST /recipes/:id/tweak-ai-sessions/:sessionId/create-version', () => 
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(201);
-    expect(res.body.versionId).toBe('version-uuid-2');
-    expect(res.body.session.phase).toBe('completed');
+    expect(responseBody(res).versionId).toBe('version-uuid-2');
+    expect(responseBody(res).session.phase).toBe('completed');
   });
 
   test('uses default change summary when approved plan is missing', async () => {
@@ -928,7 +929,7 @@ describe('POST /recipes/:id/tweak-ai-sessions/:sessionId/cancel', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body.session.phase).toBe('cancelled');
+    expect(responseBody(res).session.phase).toBe('cancelled');
   });
 
   test('preserves existing proposed recipe when cancelling preview', async () => {
@@ -946,7 +947,7 @@ describe('POST /recipes/:id/tweak-ai-sessions/:sessionId/cancel', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body.session.proposedRecipe).toBeTruthy();
+    expect(responseBody(res).session.proposedRecipe).toBeTruthy();
   });
 
   test('returns 404 when session is not found', async () => {
@@ -1030,8 +1031,8 @@ describe('tweak AI session full conversational flow', () => {
       )
       .set('Authorization', 'Bearer valid-token');
     expect(approveRes.status).toBe(200);
-    expect(approveRes.body.session.phase).toBe('preview_ready');
-    expect(approveRes.body.preview.title).toBe('Improved Pasta');
+    expect(responseBody(approveRes).session.phase).toBe('preview_ready');
+    expect(responseBody(approveRes).preview.title).toBe('Improved Pasta');
 
     mockQuery.mockImplementation(((sql: string) => {
       if (sql.includes('from ai_tweak_sessions')) {
@@ -1081,7 +1082,7 @@ describe('tweak AI session full conversational flow', () => {
       )
       .set('Authorization', 'Bearer valid-token');
     expect(saveRes.status).toBe(201);
-    expect(saveRes.body.versionId).toBe('version-uuid-2');
+    expect(responseBody(saveRes).versionId).toBe('version-uuid-2');
   });
 });
 
@@ -1102,7 +1103,7 @@ describe('AI quota 402s', () => {
       .send({prompt: PROMPT});
 
     expect(res.status).toBe(402);
-    expect(res.body.error).toBe('ai_quota_exhausted');
+    expect(responseBody(res).error).toBe('ai_quota_exhausted');
   });
 
   test('POST /tweak-ai-sessions/:id/messages 402s when quota is exhausted', async () => {
@@ -1127,7 +1128,7 @@ describe('AI quota 402s', () => {
       .send({content: 'Make it creamier please'});
 
     expect(res.status).toBe(402);
-    expect(res.body.error).toBe('ai_quota_exhausted');
+    expect(responseBody(res).error).toBe('ai_quota_exhausted');
   });
 });
 
@@ -1173,7 +1174,7 @@ describe('POST /recipes/:id/tweak-ai-sessions/:sessionId/implement import errors
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(422);
-    expect(res.body.error).toBe('servings is required');
+    expect(responseBody(res).error).toBe('servings is required');
   });
 });
 
@@ -1400,8 +1401,8 @@ describe('#536 imported-recipe implement', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body.session.phase).toBe('preview_ready');
-    expect(res.body.preview.title).toBe('Improved Pasta');
+    expect(responseBody(res).session.phase).toBe('preview_ready');
+    expect(responseBody(res).preview.title).toBe('Improved Pasta');
     expect(anthropicCreateSpy).toHaveBeenCalledWith(
       expect.objectContaining({max_tokens: 16_384}),
     );
@@ -1428,7 +1429,7 @@ describe('#536 imported-recipe implement', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(502);
-    expect(res.body.error).toBe('Recipe too large to implement in one pass');
+    expect(responseBody(res).error).toBe('Recipe too large to implement in one pass');
     expect(mockServerLog).toHaveBeenCalledWith(
       'warn',
       'AI tweak implementation failed',
@@ -1453,7 +1454,7 @@ describe('#536 imported-recipe implement', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(502);
-    expect(res.body.error).toBe('AI implementation failed');
+    expect(responseBody(res).error).toBe('AI implementation failed');
     expect(mockServerLog).toHaveBeenCalledWith(
       'warn',
       'AI tweak implementation failed',

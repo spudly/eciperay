@@ -12,6 +12,7 @@ import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {mockBillingPlan} from '../../test/mockBilling.js';
+import {responseBody} from '../../test/responseBody.js';
 import {
   accessibleRecipeRow,
   mealRecipeRow,
@@ -44,7 +45,7 @@ describe('GET /meals', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual([]);
+    expect(responseBody(res)).toEqual([]);
   });
 
   test('returns 401 without auth', async () => {
@@ -68,10 +69,10 @@ describe('GET /meals/:id', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body.title).toBe('Sunday Dinner');
+    expect(responseBody(res).title).toBe('Sunday Dinner');
     // The updatedAt in the body is the optimistic-concurrency token for
     // PUT (#384); it is also exposed as the ETag for If-Match.
-    expect(res.body.updatedAt).toBe('2024-01-01T00:00:00.000Z');
+    expect(responseBody(res).updatedAt).toBe('2024-01-01T00:00:00.000Z');
     expect(res.headers['etag']).toBe('"2024-01-01T00:00:00.000Z"');
   });
 
@@ -96,7 +97,7 @@ describe('GET /meals/:id', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(404);
-    expect(res.body).toMatchObject({error: 'Meal not found'});
+    expect(responseBody(res)).toMatchObject({error: 'Meal not found'});
     // The entitlement middleware queries billing tables first; the point
     // is that no query ever looks up a meal by the non-UUID id (that is
     // what threw the Postgres uuid syntax error).
@@ -120,7 +121,7 @@ describe('GET /meals/:id', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(404);
-    expect(res.body).toMatchObject({error: 'Meal not found'});
+    expect(responseBody(res)).toMatchObject({error: 'Meal not found'});
     const mealLookups = mockQuery.mock.calls.filter(args =>
       args[0].includes('from meals'),
     );
@@ -149,7 +150,7 @@ describe('POST /meals', () => {
       .send(mealInput);
 
     expect(res.status).toBe(201);
-    expect(res.body.id).toBe(MEAL_ID);
+    expect(responseBody(res).id).toBe(MEAL_ID);
   });
 
   test('returns 400 when recipe is inaccessible', async () => {
@@ -220,7 +221,7 @@ describe('PUT /meals/:id', () => {
       .send(mealInput);
 
     expect(res.status).toBe(200);
-    expect(res.body.id).toBe(MEAL_ID);
+    expect(responseBody(res).id).toBe(MEAL_ID);
   });
 
   test('returns 404 when meal missing', async () => {
@@ -259,7 +260,7 @@ describe('PUT /meals/:id', () => {
       .send(mealInput);
 
     expect(res.status).toBe(200);
-    expect(res.body.id).toBe(MEAL_ID);
+    expect(responseBody(res).id).toBe(MEAL_ID);
   });
 
   test('updates meal when any If-Match candidate matches (#384)', async () => {
@@ -285,7 +286,7 @@ describe('PUT /meals/:id', () => {
       .send(mealInput);
 
     expect(res.status).toBe(200);
-    expect(res.body.id).toBe(MEAL_ID);
+    expect(responseBody(res).id).toBe(MEAL_ID);
   });
 
   test('updates meal when an If-Match list mixes a malformed and the current candidate (#384)', async () => {
@@ -311,7 +312,7 @@ describe('PUT /meals/:id', () => {
       .send(mealInput);
 
     expect(res.status).toBe(200);
-    expect(res.body.id).toBe(MEAL_ID);
+    expect(responseBody(res).id).toBe(MEAL_ID);
   });
 
   test('returns 409 and writes nothing when the If-Match token is stale (#384)', async () => {
@@ -328,7 +329,7 @@ describe('PUT /meals/:id', () => {
       .send(mealInput);
 
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       error: 'Meal has been modified since it was loaded',
     });
     const writes = mockQuery.mock.calls.filter(args =>
@@ -352,7 +353,7 @@ describe('PUT /meals/:id', () => {
       .send({...mealInput, expectedUpdatedAt: '2023-06-01T00:00:00.000Z'});
 
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({
+    expect(responseBody(res)).toEqual({
       error: 'Meal has been modified since it was loaded',
     });
   });
@@ -379,7 +380,7 @@ describe('PUT /meals/:id', () => {
       .send({...mealInput, expectedUpdatedAt: '2024-01-01T00:00:00.000Z'});
 
     expect(res.status).toBe(200);
-    expect(res.body.id).toBe(MEAL_ID);
+    expect(responseBody(res).id).toBe(MEAL_ID);
   });
 
   test('returns 400 when recipe is inaccessible', async () => {
@@ -506,7 +507,7 @@ describe('GET /meals/:id/cook-plan', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body.steps).toHaveLength(1);
+    expect(responseBody(res).steps).toHaveLength(1);
   });
 
   test('returns 404 when meal missing', async () => {

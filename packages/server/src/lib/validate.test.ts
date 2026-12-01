@@ -53,7 +53,7 @@ describe('validate', () => {
     expect(jsonMock).toHaveBeenCalledWith(
       expect.objectContaining({
         error: 'Validation failed',
-        issues: expect.any(Array),
+        issues: expect.any(Array) as unknown[],
       }),
     );
   });

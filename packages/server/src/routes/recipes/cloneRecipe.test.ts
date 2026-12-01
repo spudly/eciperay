@@ -8,6 +8,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -71,11 +72,11 @@ describe('POST /recipes/:id/clone', () => {
       .send({});
 
     expect(res.status).toBe(201);
-    expect(res.body.id).toBe('cloned-recipe-id');
-    expect(res.body.recipeId).toBe('cloned-recipe-id');
-    expect(res.body.clonedFromRecipeId).toBe('recipe-uuid-1');
-    expect(res.body.visibility).toBe('private');
-    expect(res.body.userId).toBe('user-uuid-1');
+    expect(responseBody(res).id).toBe('cloned-recipe-id');
+    expect(responseBody(res).recipeId).toBe('cloned-recipe-id');
+    expect(responseBody(res).clonedFromRecipeId).toBe('recipe-uuid-1');
+    expect(responseBody(res).visibility).toBe('private');
+    expect(responseBody(res).userId).toBe('user-uuid-1');
     expect(mockQuery).toHaveBeenCalledWith(HAS_SHARE_ACCESS_SQL, [
       'recipe-uuid-1',
       'user-uuid-1',
@@ -96,7 +97,7 @@ describe('POST /recipes/:id/clone', () => {
       .send({shareToken});
 
     expect(res.status).toBe(201);
-    expect(res.body.clonedFromRecipeId).toBe('recipe-uuid-1');
+    expect(responseBody(res).clonedFromRecipeId).toBe('recipe-uuid-1');
   });
 
   test('returns 403 for unlisted recipe without access', async () => {
@@ -122,7 +123,7 @@ describe('POST /recipes/:id/clone', () => {
       .send({});
 
     expect(res.status).toBe(403);
-    expect(res.body.error).toMatch(/denied/i);
+    expect(responseBody(res).error).toMatch(/denied/i);
   });
 
   test('returns 404 when recipe does not exist', async () => {
@@ -182,7 +183,7 @@ describe('POST /recipes/:id/clone', () => {
       .set('Authorization', 'Bearer <redacted>')
       .send({});
     expect(res.status).toBe(402);
-    expect(res.body).toEqual({error: 'recipe_limit', used: 50, limit: 50});
+    expect(responseBody(res)).toEqual({error: 'recipe_limit', used: 50, limit: 50});
   });
 
   test('propagates unexpected errors', async () => {

@@ -5,6 +5,8 @@ import {makeRecipeDetailRow} from '../test/fixtures/recipeRow.js';
 import {makeQueryResult} from '../test/fixtures/queryResult.js';
 import {createMockQuery} from '../test/mockQuery.js';
 
+import type {AutoImageRecipeContext} from './autoGenerateRecipeImage.js';
+
 // #535: saveNewRecipeFromInput schedules the auto-image trigger from the
 // shared save layer — capture the scheduler behind a mutable factory
 // (default: the real implementation, which is a no-op under Jest) so the
@@ -242,7 +244,7 @@ describe('saveNewRecipeFromInput', () => {
           recipeId: 'recipe-uuid-1',
           versionId: 'version-uuid-1',
           imageUrl: null,
-        }),
+        }) as AutoImageRecipeContext,
       },
       mockQuery,
     );

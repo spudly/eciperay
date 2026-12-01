@@ -6,6 +6,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -24,8 +25,8 @@ describe('POST /recipes/:id/versions/:versionId/cooks', () => {
       .send({authorStarRating: 5, notes: 'Delicious'});
 
     expect(res.status).toBe(201);
-    expect(res.body.authorStarRating).toBe(4);
-    expect(res.body.notes).toBe('Turned out great');
+    expect(responseBody(res).authorStarRating).toBe(4);
+    expect(responseBody(res).notes).toBe('Turned out great');
     expect(mockQuery).toHaveBeenCalledWith(
       expect.stringContaining('set star_rating = $3'),
       ['recipe-uuid-1', 'user-uuid-1', 5],
@@ -48,8 +49,8 @@ describe('POST /recipes/:id/versions/:versionId/cooks', () => {
       .send({});
 
     expect(res.status).toBe(201);
-    expect(res.body.authorStarRating).toBeNull();
-    expect(res.body.notes).toBeNull();
+    expect(responseBody(res).authorStarRating).toBeNull();
+    expect(responseBody(res).notes).toBeNull();
     expect(mockQuery).not.toHaveBeenCalledWith(
       expect.stringContaining('set star_rating = $3'),
       expect.anything(),

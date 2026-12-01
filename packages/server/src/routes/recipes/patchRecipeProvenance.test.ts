@@ -5,6 +5,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -46,7 +47,7 @@ describe('PATCH /recipes/:id/provenance (#609 tranche 3)', () => {
       .send({source: 'import_url', detail: 'ftp://example.com/soup'});
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/http\(s\) URL/);
+    expect(responseBody(res).error).toMatch(/http\(s\) URL/);
   });
 
   test('returns 404 when the recipe is not the caller’s', async () => {

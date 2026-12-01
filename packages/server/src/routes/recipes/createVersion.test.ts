@@ -6,6 +6,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -44,8 +45,8 @@ describe('POST /recipes/:id/versions', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(201);
-    expect(res.body.versionNumber).toBe(2);
-    expect(res.body.derivedRole).toBe('draft');
+    expect(responseBody(res).versionNumber).toBe(2);
+    expect(responseBody(res).derivedRole).toBe('draft');
   });
 
   test('clones children with fresh ingredient IDs and remapped references (#737 regression)', async () => {

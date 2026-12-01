@@ -9,6 +9,7 @@ import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {mockBillingPlan} from '../../test/mockBilling.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const fetchImageAsBase64 =
   jest.fn<() => Promise<{base64: string; contentType: string} | null>>();
@@ -62,10 +63,10 @@ describe('POST /recipes/export', () => {
       .send({recipeIds: [RECIPE_ID]});
 
     expect(res.status).toBe(200);
-    expect(res.body.formatVersion).toBe(1);
-    expect(res.body.recipes).toHaveLength(1);
-    expect(res.body.recipes[0].title).toBe('Test Recipe');
-    expect(res.body.recipes[0].tags[0].name).toBeDefined();
+    expect(responseBody(res).formatVersion).toBe(1);
+    expect(responseBody(res).recipes).toHaveLength(1);
+    expect(responseBody(res).recipes[0].title).toBe('Test Recipe');
+    expect(responseBody(res).recipes[0].tags[0].name).toBeDefined();
   });
 
   test('embeds recipe images when available', async () => {
@@ -94,7 +95,7 @@ describe('POST /recipes/export', () => {
     expect(fetchImageAsBase64).toHaveBeenCalledWith(
       'https://example.com/photo.jpg',
     );
-    expect(res.body.recipes[0].image).toEqual({
+    expect(responseBody(res).recipes[0].image).toEqual({
       base64: 'abc',
       contentType: 'image/jpeg',
     });
@@ -120,7 +121,7 @@ describe('POST /recipes/export', () => {
       .send({recipeIds: [RECIPE_ID]});
 
     expect(res.status).toBe(200);
-    expect(res.body.recipes[0].image).toBeUndefined();
+    expect(responseBody(res).recipes[0].image).toBeUndefined();
   });
 
   test('skips recipes that cannot be loaded', async () => {
@@ -135,7 +136,7 @@ describe('POST /recipes/export', () => {
       .send({recipeIds: [RECIPE_ID]});
 
     expect(res.status).toBe(200);
-    expect(res.body.recipes).toEqual([]);
+    expect(responseBody(res).recipes).toEqual([]);
   });
 
   test('returns 400 when recipeIds is empty', async () => {
@@ -178,9 +179,9 @@ describe('POST /recipes/import/bulk', () => {
       .send({formatVersion: 1, recipes: [exportRecord]});
 
     expect(res.status).toBe(201);
-    expect(res.body.created).toHaveLength(1);
-    expect(res.body.created[0].title).toBe('Test Recipe');
-    expect(res.body.errors).toEqual([]);
+    expect(responseBody(res).created).toHaveLength(1);
+    expect(responseBody(res).created[0].title).toBe('Test Recipe');
+    expect(responseBody(res).errors).toEqual([]);
   });
 
   test('imports recipe images when provided', async () => {
@@ -207,7 +208,7 @@ describe('POST /recipes/import/bulk', () => {
 
     expect(res.status).toBe(201);
     expect(resolveImportedImageUrl).toHaveBeenCalled();
-    expect(res.body.created).toHaveLength(1);
+    expect(responseBody(res).created).toHaveLength(1);
   });
 
   test('records per-recipe errors without failing the batch', async () => {
@@ -227,8 +228,8 @@ describe('POST /recipes/import/bulk', () => {
       .send({recipes: [exportRecord]});
 
     expect(res.status).toBe(201);
-    expect(res.body.created).toEqual([]);
-    expect(res.body.errors).toEqual([
+    expect(responseBody(res).created).toEqual([]);
+    expect(responseBody(res).errors).toEqual([
       {index: 0, title: exportRecord.title, message: 'save failed'},
     ]);
   });
@@ -244,7 +245,7 @@ describe('POST /recipes/import/bulk', () => {
       .send({recipes: [exportRecord]});
 
     expect(res.status).toBe(201);
-    expect(res.body.errors).toEqual([
+    expect(responseBody(res).errors).toEqual([
       {index: 0, title: exportRecord.title, message: 'Import failed'},
     ]);
   });

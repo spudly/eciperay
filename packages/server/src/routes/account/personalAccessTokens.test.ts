@@ -6,6 +6,7 @@ import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {mockBillingPlan} from '../../test/mockBilling.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -44,12 +45,12 @@ describe('account personal access token routes', () => {
       .send({name: 'Claude Desktop'});
 
     expect(res.status).toBe(201);
-    expect(res.body.name).toBe('Claude Desktop');
-    expect(res.body.tokenPrefix).toBe(res.body.token.slice(0, 12));
-    expect(res.body.token).toMatch(/^ecp_/);
-    expect(res.body.createdAt).toBe('2026-10-12T00:00:00.000Z');
-    expect(res.body).not.toHaveProperty('token_hash');
-    expect(res.body).not.toHaveProperty('user_id');
+    expect(responseBody(res).name).toBe('Claude Desktop');
+    expect(responseBody(res).tokenPrefix).toBe(responseBody(res).token.slice(0, 12));
+    expect(responseBody(res).token).toMatch(/^ecp_/);
+    expect(responseBody(res).createdAt).toBe('2026-10-12T00:00:00.000Z');
+    expect(responseBody(res)).not.toHaveProperty('token_hash');
+    expect(responseBody(res)).not.toHaveProperty('user_id');
   });
 
   test('POST returns 400 for a missing name', async () => {
@@ -98,7 +99,7 @@ describe('account personal access token routes', () => {
       .set('Authorization', 'Bearer <redacted>');
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual([
+    expect(responseBody(res)).toEqual([
       {
         id: 'token-uuid-1',
         name: 'Claude Desktop',
@@ -108,7 +109,7 @@ describe('account personal access token routes', () => {
         revokedAt: null,
       },
     ]);
-    expect(res.body[0]).not.toHaveProperty('token');
+    expect(responseBody(res)[0]).not.toHaveProperty('token');
   });
 
   test('DELETE /account/personal-access-tokens/:id revokes a token', async () => {
@@ -166,7 +167,7 @@ describe('account personal access token routes', () => {
       .set('Authorization', 'Bearer ecp_testtoken');
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual([]);
+    expect(responseBody(res)).toEqual([]);
   });
 
   test('a revoked personal access token is rejected', async () => {
@@ -202,8 +203,8 @@ describe('account personal access token routes', () => {
       .send({name: 'Claude Desktop'});
 
     expect(res.status).toBe(403);
-    expect(res.body.error).toBe('plan_required');
-    expect(res.body.requiredPlan).toBe('power');
+    expect(responseBody(res).error).toBe('plan_required');
+    expect(responseBody(res).requiredPlan).toBe('power');
   });
 
   test('GET lists tokens for a free-tier user (revocation is never gated)', async () => {
@@ -215,7 +216,7 @@ describe('account personal access token routes', () => {
       .set('Authorization', 'Bearer test-token');
 
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(1);
+    expect(responseBody(res)).toHaveLength(1);
   });
 
   test('DELETE revokes a token for a free-tier user', async () => {

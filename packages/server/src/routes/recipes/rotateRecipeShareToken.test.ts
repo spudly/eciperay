@@ -5,6 +5,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -43,8 +44,8 @@ describe('POST /recipes/:id/sharing/rotate-token', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body.shareToken).toEqual(expect.any(String));
-    expect(res.body.visibility).toBe('unlisted');
+    expect(responseBody(res).shareToken).toEqual(expect.any(String));
+    expect(responseBody(res).visibility).toBe('unlisted');
   });
 
   test('returns a new share token for private recipes, keeping them private (#534)', async () => {
@@ -73,8 +74,8 @@ describe('POST /recipes/:id/sharing/rotate-token', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body.shareToken).toEqual(expect.any(String));
-    expect(res.body.visibility).toBe('private');
+    expect(responseBody(res).shareToken).toEqual(expect.any(String));
+    expect(responseBody(res).visibility).toBe('private');
   });
 
   test('returns 409 when recipe is public', async () => {

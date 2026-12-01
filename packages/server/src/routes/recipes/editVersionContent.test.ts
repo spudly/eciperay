@@ -6,6 +6,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -184,9 +185,9 @@ describe('POST /recipes/:id/versions/:versionId/edit', () => {
       .send(editBody());
 
     expect(res.status).toBe(201);
-    expect(res.body.id).toBe('version-uuid-3');
-    expect(res.body.versionNumber).toBe(3);
-    expect(res.body.derivedRole).toBe('active');
+    expect(responseBody(res).id).toBe('version-uuid-3');
+    expect(responseBody(res).versionNumber).toBe(3);
+    expect(responseBody(res).derivedRole).toBe('active');
     expect(
       executed.some(sql => sql.includes('insert into recipe_versions')),
     ).toBe(true);
@@ -205,8 +206,8 @@ describe('POST /recipes/:id/versions/:versionId/edit', () => {
       .send(editBody({activate: false}));
 
     expect(res.status).toBe(201);
-    expect(res.body.id).toBe('version-uuid-3');
-    expect(res.body.derivedRole).toBe('draft');
+    expect(responseBody(res).id).toBe('version-uuid-3');
+    expect(responseBody(res).derivedRole).toBe('draft');
     expect(
       executed.some(sql => sql.includes('insert into recipe_versions')),
     ).toBe(true);
@@ -244,8 +245,8 @@ describe('POST /recipes/:id/versions/:versionId/edit', () => {
       .send(editBody({activate: true}));
 
     expect(res.status).toBe(201);
-    expect(res.body.id).toBe('version-uuid-3');
-    expect(res.body.derivedRole).toBe('active');
+    expect(responseBody(res).id).toBe('version-uuid-3');
+    expect(responseBody(res).derivedRole).toBe('active');
     expect(executed.some(sql => sql.includes(SET_ACTIVE_SQL))).toBe(true);
   });
 
@@ -259,7 +260,7 @@ describe('POST /recipes/:id/versions/:versionId/edit', () => {
       .send(editBody());
 
     expect(res.status).toBe(200);
-    expect(res.body.id).toBe('version-uuid-2');
+    expect(responseBody(res).id).toBe('version-uuid-2');
     expect(
       executed.some(sql => sql.includes('insert into recipe_versions')),
     ).toBe(false);
@@ -444,7 +445,7 @@ describe('POST /recipes/:id/versions/:versionId/edit', () => {
       .send(editBody());
 
     expect(res.status).toBe(409);
-    expect(res.body.error).toContain('Recipe changed since it was read');
+    expect(responseBody(res).error).toContain('Recipe changed since it was read');
   });
 
   test('returns 409 when the named version vanishes inside the transaction', async () => {
@@ -457,7 +458,7 @@ describe('POST /recipes/:id/versions/:versionId/edit', () => {
       .send(editBody());
 
     expect(res.status).toBe(409);
-    expect(res.body.error).toContain('Recipe changed since it was read');
+    expect(responseBody(res).error).toContain('Recipe changed since it was read');
   });
 
   test('returns 409 when a different version becomes active inside the transaction', async () => {
@@ -485,7 +486,7 @@ describe('POST /recipes/:id/versions/:versionId/edit', () => {
       .send(editBody());
 
     expect(res.status).toBe(409);
-    expect(res.body.error).toContain('The active version changed');
+    expect(responseBody(res).error).toContain('The active version changed');
   });
 
 
@@ -525,7 +526,7 @@ describe('POST /recipes/:id/versions/:versionId/edit', () => {
       .send(editBody());
 
     expect(res.status).toBe(500);
-    expect(res.body.error).toBe('Failed to fetch edited version');
+    expect(responseBody(res).error).toBe('Failed to fetch edited version');
   });
 
   test('returns 400 when the body is missing required fields', async () => {

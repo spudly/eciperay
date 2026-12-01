@@ -16,6 +16,7 @@ import {
   buildListPublicRecipesSql,
 } from '../recipes/sqlConstants.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -64,8 +65,8 @@ describe('GET /public/recipes', () => {
     const res = await request(getApp()).get('/api/public/recipes');
 
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(1);
-    expect(res.body[0]).toEqual({
+    expect(responseBody(res)).toHaveLength(1);
+    expect(responseBody(res)[0]).toEqual({
       id: 'recipe-public-1',
       slug: 'public-pasta',
       title: 'Public Pasta',
@@ -163,7 +164,7 @@ describe('GET /public/recipes', () => {
   test('returns 400 for invalid sort', async () => {
     const res = await request(getApp()).get('/api/public/recipes?sort=popular');
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/sort/i);
+    expect(responseBody(res).error).toMatch(/sort/i);
     expect(mockQuery).not.toHaveBeenCalled();
   });
 
@@ -172,7 +173,7 @@ describe('GET /public/recipes', () => {
       '/api/public/recipes?sortDir=sideways',
     );
     expect(badDir.status).toBe(400);
-    expect(badDir.body.error).toMatch(/sortDir/i);
+    expect(responseBody(badDir).error).toMatch(/sortDir/i);
 
     expect(mockQuery).not.toHaveBeenCalled();
   });

@@ -3,6 +3,7 @@ import express from 'express';
 import request from 'supertest';
 
 import type {ImageStorage} from '../../lib/imageResizer.js';
+import {responseBody} from '../../test/responseBody.js';
 
 import {createImageResizerRouter} from './router.js';
 
@@ -36,7 +37,7 @@ describe('GET /api/images/resize', () => {
       '/api/images/resize?path=user-1/recipe-1&w=400',
     );
     expect(res.status).toBe(200);
-    expect(res.body.toString()).toBe('cached');
+    expect(responseBody(res).toString()).toBe('cached');
     expect(res.headers['cache-control']).toBe(
       'public, max-age=31536000, immutable',
     );
@@ -51,7 +52,7 @@ describe('GET /api/images/resize', () => {
       '/api/images/resize?path=user-1/recipe-1&w=400',
     );
     expect(res.status).toBe(200);
-    expect(res.body.toString()).toBe('resized-bytes');
+    expect(responseBody(res).toString()).toBe('resized-bytes');
     expect(res.headers['cache-control']).toContain('immutable');
     // The response is sent before the cache upload, so wait a tick for it.
     await new Promise(resolve => setImmediate(resolve));
@@ -76,7 +77,7 @@ describe('GET /api/images/resize', () => {
       '/api/images/resize?path=user-1/recipe-1&w=400',
     );
     expect(res.status).toBe(200);
-    expect(res.body.toString()).toBe('resized-bytes');
+    expect(responseBody(res).toString()).toBe('resized-bytes');
     await new Promise(resolve => setImmediate(resolve));
     expect(upload).toHaveBeenCalled();
     releaseUpload();
@@ -133,7 +134,7 @@ describe('GET /api/images/resize', () => {
       '/api/images/resize?path=user-1/recipe-1&w=400',
     );
     expect(res.status).toBe(200);
-    expect(res.body.toString()).toBe('original-bytes');
+    expect(responseBody(res).toString()).toBe('original-bytes');
     expect(res.headers['cache-control']).toContain('immutable');
   });
 
@@ -147,7 +148,7 @@ describe('GET /api/images/resize', () => {
       '/api/images/resize?path=user-1/recipe-1&w=400',
     );
     expect(res.status).toBe(200);
-    expect(res.body.toString()).toBe('resized-bytes');
+    expect(responseBody(res).toString()).toBe('resized-bytes');
   });
 
   test('missing original returns 404', async () => {
@@ -169,7 +170,7 @@ describe('GET /api/images/resize', () => {
       '/api/images/resize?path=user-1/recipe-1&w=400',
     );
     expect(res.status).toBe(200);
-    expect(res.body.toString()).toBe('resized-bytes');
+    expect(responseBody(res).toString()).toBe('resized-bytes');
 
     const failing = makeStorage({
       download: () => {

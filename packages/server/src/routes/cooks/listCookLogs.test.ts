@@ -6,6 +6,7 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
+import {responseBody} from '../../test/responseBody.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -22,8 +23,8 @@ describe('GET /recipes/:id/versions/:versionId/cooks', () => {
       .set('Authorization', 'Bearer valid-token');
 
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(1);
-    expect(res.body[0].recipeVersionId).toBe('version-uuid-1');
+    expect(responseBody(res)).toHaveLength(1);
+    expect(responseBody(res)[0].recipeVersionId).toBe('version-uuid-1');
   });
 
   test('returns 404 when version is not found', async () => {
