@@ -3,6 +3,7 @@ import nock from 'nock';
 import {jest} from '@jest/globals';
 import request from 'supertest';
 
+import {makeFetchResponse} from '../../test/fetchResponse.js';
 import {makeRecipeDetailRow} from '../../test/fixtures/recipeRow.js';
 import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
@@ -505,7 +506,7 @@ describe('POST /recipes/import/url', () => {
       .spyOn(globalThis, 'fetch')
       .mockImplementation((input, init) => {
         if (typeof input === 'string' && input.includes('recipe.example.com')) {
-          return Promise.resolve({ok: false, status: 502} as Response);
+          return Promise.resolve(makeFetchResponse({ok: false, status: 502}));
         }
         return REAL_FETCH(input, init);
       });
