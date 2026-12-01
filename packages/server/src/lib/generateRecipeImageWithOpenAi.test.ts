@@ -1,5 +1,7 @@
 import {jest} from '@jest/globals';
 
+import {makeFetchResponse} from '../test/fetchResponse.js';
+
 import {generateRecipeImageWithOpenAi} from './generateRecipeImageWithOpenAi.js';
 
 type MockFetchResponse = Partial<Response> & {json?: () => Promise<unknown>};
@@ -17,19 +19,19 @@ const mockFetch = (options: MockFetchOptions = {}) => {
   if (isDalleFetchOptions(options)) {
     return jest
       .fn<typeof fetch>()
-      .mockResolvedValueOnce({
+      .mockResolvedValueOnce(makeFetchResponse({
         ok: true,
         text: () => Promise.resolve(''),
         json: () => Promise.resolve(({
           data: [{url: 'https://example.com/generated.png'}],
         })),
-      } as Response)
-      .mockResolvedValueOnce(options.dalleImageResponse as Response);
+      }))
+      .mockResolvedValueOnce(makeFetchResponse(options.dalleImageResponse));
   }
 
   return jest
     .fn<typeof fetch>()
-    .mockResolvedValue({
+    .mockResolvedValue(makeFetchResponse({
       ok: true,
       text: () => Promise.resolve(''),
       json: () => Promise.resolve(({
@@ -37,7 +39,7 @@ const mockFetch = (options: MockFetchOptions = {}) => {
         output_format: 'png',
       })),
       ...options,
-    } as Response);
+    }));
 };
 
 const parseRequestBody = (body: string | null | undefined) => {
@@ -184,14 +186,14 @@ describe('generateRecipeImageWithOpenAi', () => {
     const jpeg = await generateRecipeImageWithOpenAi('Pasta', fetchFn);
     expect(jpeg.contentType).toBe('image/jpeg');
 
-    fetchFn.mockResolvedValueOnce({
+    fetchFn.mockResolvedValueOnce(makeFetchResponse({
       ok: true,
       text: () => Promise.resolve(''),
       json: () => Promise.resolve(({
         data: [{b64_json: 'aGVsbG8='}],
         output_format: 'webp',
       })),
-    } as Response);
+    }));
     const webp = await generateRecipeImageWithOpenAi('Pasta', fetchFn);
     expect(webp.contentType).toBe('image/webp');
   });

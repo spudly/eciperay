@@ -1,6 +1,7 @@
 import request from 'supertest';
 import type {QueryResult} from 'pg';
 
+import {makeFetchResponse} from '../../test/fetchResponse.js';
 import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {createMockQuery} from '../../test/mockQuery.js';
@@ -125,11 +126,11 @@ describe('POST /api/account/entitlement/refresh', () => {
         const payload = urlStr.includes('/subscriptions?')
           ? subscriptionsForCustomer
           : customersByEmail;
-        return {
+        return makeFetchResponse({
           ok: paddleStatus === 200,
           status: paddleStatus,
           json: () => Promise.resolve(payload),
-        } as Response;
+        });
       }
       return realFetch(url as never, init as never);
     };
@@ -488,24 +489,24 @@ describe('POST /api/account/entitlement/refresh', () => {
     global.fetch = async (url: unknown, init?: unknown) => {
       const urlStr = String(url);
       if (urlStr.includes('/subscriptions/sub_new')) {
-        return {
+        return makeFetchResponse({
           ok: true,
           status: 200,
           json: () => Promise.resolve(({
             data: {status: 'active', updated_at: '2026-10-17T00:00:00.000Z'},
           })),
-        } as Response;
+        });
       }
       if (urlStr.includes('paddle.com')) {
         fetchUrls.push(urlStr);
         const payload = urlStr.includes('/subscriptions?')
           ? subscriptionsForCustomer
           : customersByEmail;
-        return {
+        return makeFetchResponse({
           ok: paddleStatus === 200,
           status: paddleStatus,
           json: () => Promise.resolve(payload),
-        } as Response;
+        });
       }
       return realFetch(url as never, init as never);
     };
@@ -612,21 +613,21 @@ describe('POST /api/account/entitlement/refresh', () => {
         if (urlStr.includes('/subscriptions?')) {
           listCalls += 1;
           if (listCalls === 1) {
-            return {
+            return makeFetchResponse({
               ok: true,
               status: 200,
               json: () => Promise.resolve(({
                 data: [paddleSub({updated_at: '2026-01-01T00:00:00.000Z'})],
               })),
-            } as Response;
+            });
           }
-          return {ok: false, status: 503, json: () => Promise.resolve(({}))} as Response;
+          return makeFetchResponse({ok: false, status: 503, json: () => Promise.resolve(({}))});
         }
-        return {
+        return makeFetchResponse({
           ok: true,
           status: 200,
           json: () => Promise.resolve(customersByEmail),
-        } as Response;
+        });
       }
       return realFetch(url as never, init as never);
     };
@@ -820,14 +821,14 @@ describe('POST /api/account/entitlement/refresh', () => {
               ? {data: [subA('active', '2026-10-18T00:00:00.000Z'), subB()]}
               : {data: [subA('canceled', '2026-10-19T00:00:00.000Z'), subB()]};
           currentList = payload.data;
-          return {ok: true, status: 200, json: () => Promise.resolve(payload)} as Response;
+          return makeFetchResponse({ok: true, status: 200, json: () => Promise.resolve(payload)});
         }
         if (urlStr.includes('/subscriptions/')) {
           // Single-subscription GET (the upsert's write-time live
           // verification): answer from the most recently served list.
           const id = urlStr.split('/subscriptions/')[1];
           const entry = currentList.find(s => s['id'] === id);
-          return {
+          return makeFetchResponse({
             ok: true,
             status: 200,
             json: () => Promise.resolve(({
@@ -836,13 +837,13 @@ describe('POST /api/account/entitlement/refresh', () => {
                 updated_at: entry?.['updated_at'],
               },
             })),
-          } as Response;
+          });
         }
-        return {
+        return makeFetchResponse({
           ok: true,
           status: 200,
           json: () => Promise.resolve(customersByEmail),
-        } as Response;
+        });
       }
       return realFetch(url as never);
     };
@@ -895,16 +896,16 @@ describe('POST /api/account/entitlement/refresh', () => {
         fetchUrls.push(urlStr);
         if (urlStr.includes('/subscriptions?')) {
           listCalls += 1;
-          return {
+          return makeFetchResponse({
             ok: true,
             status: 200,
             json: () => Promise.resolve(({data: listed})),
-          } as Response;
+          });
         }
         if (urlStr.includes('/subscriptions/')) {
           const id = urlStr.split('/subscriptions/')[1];
           const entry = listed.find(s => s['id'] === id);
-          return {
+          return makeFetchResponse({
             ok: true,
             status: 200,
             json: () => Promise.resolve(({
@@ -913,13 +914,13 @@ describe('POST /api/account/entitlement/refresh', () => {
                 updated_at: entry?.['updated_at'],
               },
             })),
-          } as Response;
+          });
         }
-        return {
+        return makeFetchResponse({
           ok: true,
           status: 200,
           json: () => Promise.resolve(customersByEmail),
-        } as Response;
+        });
       }
       return realFetch(url as never);
     };
@@ -1021,24 +1022,24 @@ describe('POST /api/account/entitlement/refresh', () => {
     global.fetch = async (url: unknown, init?: unknown) => {
       const urlStr = String(url);
       if (urlStr.includes('/subscriptions/sub_b')) {
-        return {
+        return makeFetchResponse({
           ok: true,
           status: 200,
           json: () => Promise.resolve(({
             data: {status: 'canceled', updated_at: '2026-10-09T00:00:00.000Z'},
           })),
-        } as Response;
+        });
       }
       if (urlStr.includes('paddle.com')) {
         fetchUrls.push(urlStr);
         const payload = urlStr.includes('/subscriptions?')
           ? subscriptionsForCustomer
           : customersByEmail;
-        return {
+        return makeFetchResponse({
           ok: paddleStatus === 200,
           status: paddleStatus,
           json: () => Promise.resolve(payload),
-        } as Response;
+        });
       }
       return realFetch(url as never, init as never);
     };
@@ -1087,24 +1088,24 @@ describe('POST /api/account/entitlement/refresh', () => {
     global.fetch = async (url: unknown, init?: unknown) => {
       const urlStr = String(url);
       if (urlStr.includes('/subscriptions/sub_a')) {
-        return {
+        return makeFetchResponse({
           ok: true,
           status: 200,
           json: () => Promise.resolve(({
             data: {status: 'canceled', updated_at: '2026-10-18T00:00:00.000Z'},
           })),
-        } as Response;
+        });
       }
       if (urlStr.includes('paddle.com')) {
         fetchUrls.push(urlStr);
         const payload = urlStr.includes('/subscriptions?')
           ? subscriptionsForCustomer
           : customersByEmail;
-        return {
+        return makeFetchResponse({
           ok: paddleStatus === 200,
           status: paddleStatus,
           json: () => Promise.resolve(payload),
-        } as Response;
+        });
       }
       return realFetch(url as never, init as never);
     };
@@ -1190,13 +1191,13 @@ describe('POST /api/account/entitlement/refresh', () => {
     global.fetch = async (url: unknown) => {
       const urlStr = String(url);
       if (urlStr.includes('/subscriptions/sub_a')) {
-        return {
+        return makeFetchResponse({
           ok: true,
           status: 200,
           json: () => Promise.resolve(({
             data: {status: 'canceled', updated_at: '2026-10-20T00:00:00.000Z'},
           })),
-        } as Response;
+        });
       }
       if (urlStr.includes('paddle.com')) {
         fetchUrls.push(urlStr);
@@ -1231,13 +1232,13 @@ describe('POST /api/account/entitlement/refresh', () => {
                     }),
                   ],
                 };
-          return {ok: true, status: 200, json: () => Promise.resolve(payload)} as Response;
+          return makeFetchResponse({ok: true, status: 200, json: () => Promise.resolve(payload)});
         }
-        return {
+        return makeFetchResponse({
           ok: true,
           status: 200,
           json: () => Promise.resolve(customersByEmail),
-        } as Response;
+        });
       }
       return realFetch(url as never);
     };

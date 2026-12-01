@@ -1,3 +1,6 @@
+import {IncomingMessage} from 'node:http';
+import {Socket} from 'node:net';
+
 import {jest} from '@jest/globals';
 import type {Request} from 'express';
 import type {User} from '@supabase/supabase-js';
@@ -24,23 +27,29 @@ const {extractBearerToken, getAuthUserFromRequest, lookupAuthUserFromRequest} =
 
 const user = {id: 'user-1', email: 'test@example.com'} as unknown as User;
 
-const authedReq = {headers: {authorization: 'Bearer token-123'}} as Request;
+const makeReq = (headers: Record<string, string>): Request => {
+  const req = new IncomingMessage(new Socket());
+  req.headers = headers;
+  return req as unknown as Request;
+};
+
+const authedReq = makeReq({authorization: 'Bearer token-123'});
 
 describe('extractBearerToken', () => {
   test('returns the bearer token when the header is valid', () => {
-    const req = {headers: {authorization: 'Bearer abc123'}} as Request;
+    const req = makeReq({authorization: 'Bearer abc123'});
     expect(extractBearerToken(req)).toBe('abc123');
   });
 
   test('returns null when the authorization header is missing', () => {
-    const req = {headers: {}} as Request;
+    const req = makeReq({});
     expect(extractBearerToken(req)).toBeNull();
   });
 });
 
 describe('getAuthUserFromRequest', () => {
   test('returns null when the request has no bearer token', async () => {
-    const req = {headers: {}} as Request;
+    const req = makeReq({});
     await expect(getAuthUserFromRequest(req)).resolves.toBeNull();
     expect(mockGetUser).not.toHaveBeenCalled();
   });
@@ -69,7 +78,7 @@ describe('getAuthUserFromRequest', () => {
 
 describe('lookupAuthUserFromRequest', () => {
   test('reports invalid when the request has no bearer token', async () => {
-    const req = {headers: {}} as Request;
+    const req = makeReq({});
     await expect(lookupAuthUserFromRequest(req)).resolves.toEqual({
       status: 'invalid',
     });

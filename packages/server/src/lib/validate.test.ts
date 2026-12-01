@@ -1,3 +1,6 @@
+import {IncomingMessage} from 'node:http';
+import {Socket} from 'node:net';
+
 import type {Request, Response} from 'express';
 import {jest} from '@jest/globals';
 import {z} from 'zod';
@@ -17,7 +20,11 @@ const makeRes = () => {
   return {status, json} as unknown as Response;
 };
 
-const makeReq = (body: unknown) => ({body}) as Request;
+const makeReq = (body: unknown) => {
+  const req = new IncomingMessage(new Socket()) as unknown as Request;
+  req.body = body;
+  return req;
+};
 
 describe('validate', () => {
   test('returns {ok: true, data} when body matches schema', () => {

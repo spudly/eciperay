@@ -1,8 +1,15 @@
+import {IncomingMessage} from 'node:http';
+import {Socket} from 'node:net';
+
 import type {Request} from 'express';
 
 import {getShareTokenFromQuery} from './getShareTokenFromQuery.js';
 
-const makeReq = (query: Request['query']): Request => ({query}) as Request;
+const makeReq = (query: Request['query']): Request => {
+  const req = new IncomingMessage(new Socket()) as unknown as Request;
+  req.query = query;
+  return req;
+};
 
 describe('getShareTokenFromQuery', () => {
   test('returns string token from t query param', () => {

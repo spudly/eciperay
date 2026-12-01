@@ -4,6 +4,7 @@ import {jest} from '@jest/globals';
 import request from 'supertest';
 import type {QueryResult} from 'pg';
 
+import {makeFetchResponse} from '../../test/fetchResponse.js';
 import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
@@ -268,7 +269,7 @@ describe('POST /billing/portal-link', () => {
 
   test('returns 502 when Paddle responds non-ok', async () => {
     mockBillingPlan(mockQuery, 'plus');
-    paddleBehavior = () => Promise.resolve(({ok: false, status: 500}) as Response);
+    paddleBehavior = () => Promise.resolve(makeFetchResponse({ok: false, status: 500}));
 
     const res = await postPortal();
 
@@ -292,7 +293,7 @@ describe('POST /billing/portal-link', () => {
   test('returns 502 on unexpected response shape', async () => {
     mockBillingPlan(mockQuery, 'plus');
     paddleBehavior = () =>
-      Promise.resolve(({ok: true, json: () => Promise.resolve(({data: {}}))}) as Response);
+      Promise.resolve(makeFetchResponse({ok: true, json: () => Promise.resolve(({data: {}}))}));
 
     const res = await postPortal();
 
@@ -303,12 +304,12 @@ describe('POST /billing/portal-link', () => {
   test('returns the portal URL on success', async () => {
     mockBillingPlan(mockQuery, 'plus');
     paddleBehavior = () =>
-      Promise.resolve(({
+      Promise.resolve(makeFetchResponse({
         ok: true,
         json: () => Promise.resolve(({
           data: {urls: {general: {overview: 'https://paddle.test/portal/abc'}}},
         })),
-      }) as Response);
+      }));
 
     const res = await postPortal();
 
@@ -675,10 +676,10 @@ describe('POST /billing/paddle-webhook event handling', () => {
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
     global.fetch = async (url: unknown) => {
       if (String(url).includes('/customers/ctm_123')) {
-        return {
+        return makeFetchResponse({
           ok: true,
           json: () => Promise.resolve(({data: {email: 'buyer@example.com'}})),
-        } as Response;
+        });
       }
       return realFetch(url as never);
     };
