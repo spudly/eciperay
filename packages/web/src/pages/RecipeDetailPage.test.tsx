@@ -1,7 +1,7 @@
 import {buildRecipePageTitle, queryKeys} from '@eciperay/client';
 import * as ReactQuery from '@tanstack/react-query';
 import {vi} from 'vitest';
-import {act, fireEvent, screen, waitFor} from '@testing-library/react';
+import {act, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {http, HttpResponse} from 'msw';
 import {Route, Routes, useLocation} from 'react-router-dom';

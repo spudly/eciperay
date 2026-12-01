@@ -493,7 +493,9 @@ describe('RecipeDetailHost', () => {
         ),
       );
       await renderHost();
-      expect(await screen.findByText(/2024/)).toBeInTheDocument();
+      // Scoped to the cook log's own date: the version-history row for
+      // the current version also renders a 2024 date label (#936).
+      expect(await screen.findByText(/Jan 15, 2024/)).toBeInTheDocument();
       expect(screen.queryByLabelText('4 stars')).not.toBeInTheDocument();
     });
   });
