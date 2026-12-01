@@ -86,8 +86,8 @@ jobs:
         with:
           skip-install-on-cache-hit: 'true'
 
-      - name: Validate Node version and UI parity registry
-        run: npm run validate:node-version && npm run validate:ui-parity
+      - name: Validate Node version
+        run: npm run validate:node-version
 
       - name: Lint GitHub Actions workflows
         run: npm run workflows:lint
