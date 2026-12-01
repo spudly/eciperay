@@ -212,6 +212,22 @@ describe('MealPlanDetailPage', () => {
     // render as columns.
     expect(screen.getByText('Thursday')).toBeInTheDocument();
     expect(screen.getByText('2026-01-01')).toBeInTheDocument();
+    // Week grid (#941, @spudly/ui 15 — #646 tranche 2): the fixture
+    // plan spans seven days, and at this (desktop) width the DS page
+    // renders all seven as columns of its fixed no-wrap grid — the
+    // host supplies the full week through `weekView` and the page
+    // owns the grid/breakpoint switch.
+    for (const weekday of [
+      'Friday',
+      'Saturday',
+      'Sunday',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+    ]) {
+      expect(screen.getByText(weekday)).toBeInTheDocument();
+    }
+    expect(screen.getByText('2026-01-07')).toBeInTheDocument();
     expect(screen.getByText('Calories · Weekly total')).toBeInTheDocument();
     expect(screen.getByText('500 cal')).toBeInTheDocument();
     expect(screen.getByText('Calories · Daily average')).toBeInTheDocument();

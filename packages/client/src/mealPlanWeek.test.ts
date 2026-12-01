@@ -274,6 +274,30 @@ describe('buildMealPlanWeekView (#539)', () => {
     expect(view?.days.every(day => day.entries.length === 0)).toBe(true);
   });
 
+  test('carries the full entry list for an over-limit day — the DS page truncates the grid column itself (#941)', () => {
+    // Six entries on one day exceeds the DS week grid's fixed
+    // per-column limit (4 in @spudly/ui 15): the builder must still
+    // return all six, because the page's day view (shown below the
+    // tablet breakpoint) renders every entry and only the grid
+    // column truncates, adding its own "+N more" line.
+    const entries = [0, 1, 2, 3, 4, 5].map(index =>
+      recipeEntry(`e${index}`, index, {day: '2026-11-16'}),
+    );
+    const view = buildMealPlanWeekView(
+      plan({startsOn: '2026-11-16', endsOn: null, entries}),
+      entry => entry,
+    );
+    expect(view?.days).toHaveLength(1);
+    expect(view?.days[0]?.entries.map(entry => entry.id)).toEqual([
+      'e0',
+      'e1',
+      'e2',
+      'e3',
+      'e4',
+      'e5',
+    ]);
+  });
+
   test('returns the week view when every entry can be grouped', () => {
     const view = buildMealPlanWeekView(
       plan({

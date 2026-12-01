@@ -171,6 +171,70 @@ describe('MealPlanDetailView', () => {
     }
   });
 
+  test('renders the single-day view below the tablet breakpoint, with day navigation (#941)', async () => {
+    // The Jest window is narrower than @spudly/ui 15's tablet
+    // breakpoint (768), so the DS page switches internally to the
+    // day view (#941, decision B): only the first day renders, and
+    // its Previous/Next navigation moves through the week without
+    // any host focus wiring (no inline editing is passed here).
+    const plan = makePlan();
+    plan.entries = plan.entries.map(entry => ({...entry, day: '2026-10-19'}));
+    const {findByText, queryByText} = await renderWithProviders(
+      <MealPlanDetailView plan={plan} {...handlers()} />,
+    );
+    expect(await findByText('Monday')).toBeTruthy();
+    expect(await findByText('Sunday Dinner')).toBeTruthy();
+    expect(queryByText('Tuesday')).toBeNull();
+    fireEvent.press(await findByText('Next day'));
+    expect(await findByText('Tuesday')).toBeTruthy();
+    expect(queryByText('Monday')).toBeNull();
+  });
+
+  test('truncates an over-limit day in the week grid with a "+N more" line (#941)', async () => {
+    // Six entries on the plan's first day, at desktop width: the
+    // DS week grid's fixed per-column limit (4) renders the first
+    // four and a "+2 more" line; the rest belong to the day view.
+    const plan = makePlan();
+    plan.entries = [0, 1, 2, 3, 4, 5].map(index => ({
+      type: 'recipe' as const,
+      id: `entry-recipe-${index}`,
+      recipeId: `recipe-${index}`,
+      sortOrder: index,
+      quantity: 1,
+      day: '2026-10-19',
+      servingsToCook: 4,
+      servingsToEat: 4,
+      title: `Grid Recipe ${index + 1}`,
+      imageUrl: null,
+      recipeServings: 4,
+      accessLost: false,
+      nutrition: null,
+      satietyScore: null,
+      nutritionStatus: null,
+      calories: null,
+      proteinG: null,
+      carbsG: null,
+      fatG: null,
+    }));
+    const originalWindow = Dimensions.get('window');
+    Dimensions.set({
+      window: {...originalWindow, width: 1024},
+      screen: {...originalWindow, width: 1024},
+    });
+    try {
+      const {findByText, queryByText} = await renderWithProviders(
+        <MealPlanDetailView plan={plan} {...handlers()} />,
+      );
+      expect(await findByText('Grid Recipe 1')).toBeTruthy();
+      expect(await findByText('Grid Recipe 4')).toBeTruthy();
+      expect(await findByText('+2 more')).toBeTruthy();
+      expect(queryByText('Grid Recipe 5')).toBeNull();
+      expect(queryByText('Grid Recipe 6')).toBeNull();
+    } finally {
+      Dimensions.set({window: originalWindow, screen: originalWindow});
+    }
+  });
+
   test('omits the date range unless the plan has both dates', async () => {
     const {queryByText} = await renderWithProviders(
       <MealPlanDetailView

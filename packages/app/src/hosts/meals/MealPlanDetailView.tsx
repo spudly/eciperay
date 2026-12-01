@@ -291,6 +291,12 @@ export const MealPlanDetailView = ({
       }
       nutritionLabel={nutritionLabel}
       weeklyTotals={buildWeeklyTotalsBand(plan.nutrition)}
+      // Week grid (DS #941, @spudly/ui 15 — #646 tranche 2): the
+      // page renders this as its fixed 7-column no-wrap grid
+      // at/above its tablet breakpoint (truncating each column at
+      // its DS-fixed limit with "+N more") and switches internally
+      // to the single-day view below it; the host supplies the full
+      // per-day entry lists and does not reimplement either.
       weekView={buildMealPlanWeekView(plan, toDetailEntry)}
       nutritionGoals={nutritionGoals}
       goalsSectionVisibility={goalsSectionVisibility}
