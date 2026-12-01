@@ -79,6 +79,66 @@ describe('insertInstructions ingredient references (#643)', () => {
   });
 });
 
+// #738 regression: a query function resolving with a bare rows array
+// (a non-QueryResult shape) instead of {rows} must not crash the save
+// with "rows.map is not a function".
+const makeBareArrayQueryFn = (ingredientIds: string[]) => {
+  const calls: RecordedCall[] = [];
+  const queryFn = async (sql: string, params: unknown[] = []) => {
+    calls.push({sql, params});
+    if (sql.startsWith('select id from ingredients')) {
+      const wanted = params[1] as string[];
+      return ingredientIds.filter(id => wanted.includes(id)).map(id => ({id}));
+    }
+    return [];
+  };
+  return {calls, queryFn: queryFn as never};
+};
+
+describe('insertInstructions with a bare-array query function (#738)', () => {
+  test('valid references insert successfully when the lookup returns a bare rows array', async () => {
+    const {calls, queryFn} = makeBareArrayQueryFn(['ing-1', 'ing-2']);
+    await insertInstructions(
+      'version-1',
+      [
+        {
+          stepNumber: 1,
+          body: 'Mix the flour and sugar.',
+          ingredientReferences: ['ing-1', 'ing-2'],
+        },
+      ],
+      queryFn,
+    );
+    const insert = calls.find(c => c.sql.startsWith('insert into instructions'));
+    expect(insert?.params).toEqual([
+      'version-1',
+      1,
+      'Mix the flour and sugar.',
+      '["ing-1","ing-2"]',
+    ]);
+  });
+
+  test('a dangling reference throws the explicit contract error, never a TypeError', async () => {
+    const {calls, queryFn} = makeBareArrayQueryFn(['ing-1']);
+    await expect(
+      insertInstructions(
+        'version-1',
+        [
+          {
+            stepNumber: 1,
+            body: 'Add the saffron.',
+            ingredientReferences: ['ing-999'],
+          },
+        ],
+        queryFn,
+      ),
+    ).rejects.toThrow('unknown ingredient ids: ing-999');
+    expect(
+      calls.some(c => c.sql.startsWith('insert into instructions')),
+    ).toBe(false);
+  });
+});
+
 describe('cloneVersionChildren ingredient references (#643, #737)', () => {
   test('clones ingredients under fresh IDs instead of copying source IDs verbatim', async () => {
     const {calls, queryFn} = makeQueryFn([]);
