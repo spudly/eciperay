@@ -100,10 +100,10 @@ const assertReferencesBelongToVersion = async (
     ...new Set(instructions.flatMap(ins => ins.ingredientReferences ?? [])),
   ];
   if (referenced.length === 0) return;
-  const rows = (await queryFn(
+  const {rows} = await queryFn<{id: string}>(
     'select id from ingredients where recipe_version_id = $1 and id = any($2)',
     [versionId, referenced],
-  )) as unknown as {id: string}[];
+  );
   const found = new Set(rows.map(row => row.id));
   const dangling = referenced.filter(id => !found.has(id));
   if (dangling.length > 0) {
