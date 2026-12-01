@@ -16,6 +16,12 @@ type SchemaRecipe = {
   'cookTime'?: string;
   'recipeIngredient'?: string[];
   'recipeInstructions'?: ({text?: string} | string)[];
+  // Deliberately NOT declared (#609 tranche 2): the schema.org `image`
+  // field names the source site's photograph, which is copyrighted and
+  // must never be assigned to the imported recipe. Nothing in this
+  // parser reads it, RecipeImport carries no source image, and
+  // recipeImportToInput leaves imageUrl null — the user can add their
+  // own photo later, and the auto-image flow supplies one meanwhile.
 };
 
 const parseDuration = (iso?: string): number | null => {
@@ -191,6 +197,11 @@ const parseWprmIngredients = (
 
 const toRecipeImport = (recipe: SchemaRecipe, $: CheerioAPI): RecipeImport => ({
   title: recipe.name ?? 'Imported Recipe',
+  // Structured fields only (#609 tranche 2): the page's headnote/intro
+  // narrative is never read here — the only prose carried over is the
+  // schema.org description, and the import pipeline's cleanup pass
+  // (cleanImportedRecipeDescription, via prepareImportedRecipeInput)
+  // rewrites it in different words or drops it before anything saves.
   description: recipe.description ?? null,
   servings: Number(recipe.recipeYield ?? 4) || 4,
   prepTimeMin: parseDuration(recipe.prepTime ?? ''),

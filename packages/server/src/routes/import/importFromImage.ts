@@ -24,7 +24,9 @@ import {respondIfDuplicateImport} from './respondIfDuplicateImport.js';
 type QueryFn = typeof defaultQuery;
 
 const SYSTEM_PROMPT = `You are a recipe OCR parser. Extract the recipe from the image and return
-ONLY valid JSON (no markdown):
+ONLY valid JSON (no markdown). For "description", describe the dish itself in your
+own words or use null — never transcribe stories, personal references, or other
+narrative prose printed around the recipe:
 {
   "title": string,
   "description": string | null,
@@ -115,6 +117,10 @@ export const importFromImage = async (
       recipe: {...parsed, sourceUrl: parsed.sourceUrl ?? null},
       userId: req.userId,
       queryFn,
+      // #609 tranche 2: a photographed recipe can carry the source's
+      // narrative prose in its description; it is rewritten or
+      // dropped, never saved verbatim.
+      cleanDescription: true,
     });
     // Duplicate warning (#296), same as the text import path: the
     // successful parse stays charged (no refund on the duplicate path),

@@ -105,6 +105,72 @@ describe('POST /recipes/import/url', () => {
     expect(res.body.userId).toBe('user-uuid-1');
   });
 
+  test('rewrites the source description and never assigns the source photo (#609 tranche 2)', async () => {
+    const HEADNOTE =
+      'My grandmother made this pasta every Sunday after church, and the whole neighborhood would drift in when they smelled it.';
+    const REWRITTEN = 'Pasta in a slow-simmered tomato and basil sauce.';
+    const htmlWithProse = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Pasta","description":${JSON.stringify(HEADNOTE)},
+"image":["https://recipe.example.com/copyrighted-photo.jpg"],
+"recipeYield":"4","recipeIngredient":["200g pasta"],
+"recipeInstructions":[{"text":"Boil water"}]}
+</script></head></html>`;
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com').get('/prose').reply(200, htmlWithProse);
+    // The one AI call on this path is the description rewrite pass
+    // (tag options are empty in the save flow, so no tag call follows).
+    nockAnthropicMessage(REWRITTEN);
+    mockSaveFlow();
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://recipe.example.com/prose'});
+    expect(res.status).toBe(201);
+    const versionInsert = mockQuery.mock.calls.find(args =>
+      String(args[0]).includes('insert into recipe_versions'),
+    );
+    expect(versionInsert).toBeDefined();
+    const params = versionInsert?.[1] as unknown[];
+    // Description saved is the rewritten dish description, never the
+    // source's headnote prose verbatim.
+    expect(params[3]).toBe(REWRITTEN);
+    expect(JSON.stringify(mockQuery.mock.calls)).not.toContain('grandmother');
+    // The source site's photograph is not assigned to the recipe.
+    expect(params[7]).toBeNull();
+    expect(JSON.stringify(mockQuery.mock.calls)).not.toContain(
+      'copyrighted-photo',
+    );
+  });
+
+  test('drops the description when the rewrite pass fails (#609 tranche 2)', async () => {
+    const HEADNOTE =
+      'My grandmother made this pasta every Sunday after church, and the whole neighborhood would drift in when they smelled it.';
+    const htmlWithProse = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Pasta","description":${JSON.stringify(HEADNOTE)},
+"recipeYield":"4","recipeIngredient":["200g pasta"],
+"recipeInstructions":[{"text":"Boil water"}]}
+</script></head></html>`;
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com').get('/prose').reply(200, htmlWithProse);
+    anthropicCreateSpy.mockRejectedValueOnce(new Error('provider down'));
+    mockSaveFlow();
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://recipe.example.com/prose'});
+    // The import still succeeds — with no description rather than the
+    // verbatim source prose.
+    expect(res.status).toBe(201);
+    const versionInsert = mockQuery.mock.calls.find(args =>
+      String(args[0]).includes('insert into recipe_versions'),
+    );
+    const params = versionInsert?.[1] as unknown[];
+    expect(params[3]).toBeNull();
+    expect(JSON.stringify(mockQuery.mock.calls)).not.toContain('grandmother');
+  });
+
   test('retries with browser headers when the site refuses the bot agent (#400)', async () => {
     nockSupabaseGetUser('user-uuid-1');
     nock('https://recipe.example.com')
