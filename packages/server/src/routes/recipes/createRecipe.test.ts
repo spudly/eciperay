@@ -80,6 +80,78 @@ describe('POST /recipes', () => {
     expect(res.status).toBe(400);
   });
 
+  test('persists caller-declared provenance with its default visibility (#609 tranche 3)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockCreateFlow();
+    const callsBefore = mockQuery.mock.calls.length;
+
+    const res = await request(getApp())
+      .post('/api/recipes')
+      .set('Authorization', 'Bearer <redacted>')
+      .send(
+        makeRecipeInput({
+          sourceUrl: 'https://example.com/soup',
+          provenance: {source: 'import_url', detail: null},
+        }),
+      );
+
+    expect(res.status).toBe(201);
+    const provenanceCall = mockQuery.mock.calls
+      .slice(callsBefore)
+      .find(([sql]) => String(sql).includes('set provenance_source'));
+    expect(provenanceCall?.[1]).toEqual([
+      'recipe-uuid-1',
+      'import_url',
+      // Detail omitted: falls back to the input's sourceUrl.
+      'https://example.com/soup',
+      'public',
+    ]);
+  });
+
+  test('an explicit visibility overrides the provenance default (#609 tranche 3)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockCreateFlow();
+    const callsBefore = mockQuery.mock.calls.length;
+
+    const res = await request(getApp())
+      .post('/api/recipes')
+      .set('Authorization', 'Bearer <redacted>')
+      .send(
+        makeRecipeInput({
+          provenance: {source: 'original', detail: null},
+          visibility: 'private',
+        }),
+      );
+
+    expect(res.status).toBe(201);
+    const provenanceCall = mockQuery.mock.calls
+      .slice(callsBefore)
+      .find(([sql]) => String(sql).includes('set provenance_source'));
+    expect(provenanceCall?.[1]).toEqual([
+      'recipe-uuid-1',
+      'original',
+      null,
+      'private',
+    ]);
+  });
+
+  test('returns 400 for a declared provenance detail that is not an http(s) URL', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockBillingPlan(mockQuery, 'plus');
+
+    const res = await request(getApp())
+      .post('/api/recipes')
+      .set('Authorization', 'Bearer <redacted>')
+      .send(
+        makeRecipeInput({
+          provenance: {source: 'import_url', detail: 'ftp://example.com/x'},
+        }),
+      );
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/http\(s\) URL/);
+  });
+
   test('returns 401 without auth token', async () => {
     const res = await request(getApp())
       .post('/api/recipes')

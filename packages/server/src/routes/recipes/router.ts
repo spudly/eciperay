@@ -30,6 +30,7 @@ import {listRecipeCommentsRoute} from './listRecipeComments.js';
 import {listRecipes} from './listRecipes.js';
 import {listSharedWithMe} from './listSharedWithMe.js';
 import {listVersions} from './listVersions.js';
+import {patchRecipeProvenance} from './patchRecipeProvenance.js';
 import {patchRecipeSharing} from './patchRecipeSharing.js';
 import {putRecipe} from './putRecipe.js';
 import {deleteRecipeRating, putRecipeRating} from './putRecipeRating.js';
@@ -117,6 +118,11 @@ export const createRecipesRouter = (queryFn: QueryFn) => {
     requireAuth,
     loadEntitlement(queryFn),
     (req, res) => patchRecipeSharing(e(req), res, queryFn),
+  );
+  // Provenance correction (#609 tranche 3): owner-only record keeping,
+  // no plan gate — recording where a recipe came from is not publishing.
+  router.patch('/:id/provenance', requireAuth, (req, res) =>
+    patchRecipeProvenance(a(req), res, queryFn),
   );
   // Obtaining a share link (#534): owner-only, no plan gate — minting a
   // link for a private recipe is not publishing, and gating the share

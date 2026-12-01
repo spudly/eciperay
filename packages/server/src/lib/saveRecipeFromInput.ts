@@ -28,6 +28,7 @@ import {
 import {
   defaultVisibilityForProvenance,
   deriveRecipeProvenance,
+  resolveExplicitProvenance,
 } from './recipeProvenance.js';
 
 import {
@@ -87,8 +88,15 @@ const createLineageWithVersion = async (
 ): Promise<CreateRecipeResult> => {
   // #609: every new recipe records its provenance at creation (derived
   // from the creation path; validated per type) and takes the
-  // public-by-default visibility for that provenance.
-  const provenance = deriveRecipeProvenance(createdVia, input, provenanceDetail);
+  // public-by-default visibility for that provenance. A caller-declared
+  // provenance (tranche 3, the MCP create path) is validated by the same
+  // per-type rules instead of the derivation, and an explicit visibility
+  // overrides the provenance-based default.
+  const provenance = input.provenance
+    ? resolveExplicitProvenance(input.provenance, input)
+    : deriveRecipeProvenance(createdVia, input, provenanceDetail);
+  const visibility =
+    input.visibility ?? defaultVisibilityForProvenance(provenance);
   const lineage = await insertLineage(
     userId,
     slugifyRecipeTitle(input.title),
@@ -110,7 +118,7 @@ const createLineageWithVersion = async (
     recipeId,
     provenance.source,
     provenance.detail,
-    defaultVisibilityForProvenance(provenance),
+    visibility,
   ]);
   await setActiveVersion(recipeId, versionId, queryFn);
   await insertIngredients(versionId, input.ingredients, queryFn);

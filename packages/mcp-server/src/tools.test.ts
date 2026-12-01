@@ -223,6 +223,97 @@ describe('update_recipe tool', () => {
     await client.close();
   });
 
+  test('a provenance-only update patches provenance without a PUT (#609 tranche 3)', async () => {
+    const calls: {url: string; method: string; body: unknown}[] = [];
+    globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+      calls.push({
+        url: String(url),
+        method: init?.method ?? 'GET',
+        body: init?.body ? JSON.parse(String(init.body)) : null,
+      });
+      const payload = {
+        ...storedRecipe,
+        provenance: {source: 'import_url', detail: 'https://example.com/x'},
+      };
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify(payload),
+        json: async () => payload,
+      } as Response;
+    }) as typeof fetch;
+
+    const client = await connectClient();
+    const result = await client.callTool({
+      name: 'update_recipe',
+      arguments: {
+        id: 'recipe-1',
+        provenanceSource: 'import_url',
+        provenanceDetail: 'https://example.com/x',
+      },
+    });
+    assert.notEqual(result.isError, true);
+    assert.deepEqual(calls, [
+      {
+        url: 'http://api.test/api/recipes/recipe-1/provenance',
+        method: 'PATCH',
+        body: {source: 'import_url', detail: 'https://example.com/x'},
+      },
+    ]);
+    await client.close();
+  });
+
+  test('a visibility update goes through the sharing endpoint with consent (#609 tranche 3)', async () => {
+    const calls: {url: string; method: string; body: unknown}[] = [];
+    globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+      calls.push({
+        url: String(url),
+        method: init?.method ?? 'GET',
+        body: init?.body ? JSON.parse(String(init.body)) : null,
+      });
+      const payload = {...storedRecipe, visibility: 'public'};
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify(payload),
+        json: async () => payload,
+      } as Response;
+    }) as typeof fetch;
+
+    const client = await connectClient();
+    const result = await client.callTool({
+      name: 'update_recipe',
+      arguments: {id: 'recipe-1', visibility: 'public', publishingConsent: true},
+    });
+    assert.notEqual(result.isError, true);
+    assert.deepEqual(calls, [
+      {
+        url: 'http://api.test/api/recipes/recipe-1/sharing',
+        method: 'PATCH',
+        body: {visibility: 'public', publishingConsent: true},
+      },
+    ]);
+    await client.close();
+  });
+
+  test('provenanceDetail without provenanceSource is an error', async () => {
+    globalThis.fetch = (async () =>
+      ({
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify(storedRecipe),
+        json: async () => storedRecipe,
+      }) as Response) as typeof fetch;
+
+    const client = await connectClient();
+    const result = await client.callTool({
+      name: 'update_recipe',
+      arguments: {id: 'recipe-1', provenanceDetail: 'Joy of Cooking'},
+    });
+    assert.equal(result.isError, true);
+    await client.close();
+  });
+
   test('an unknown recipe id surfaces an error instead of a silent no-op', async () => {
     globalThis.fetch = (async () =>
       ({
@@ -262,6 +353,7 @@ describe('create_recipe tool', () => {
   const createArgs = {
     title: 'Imported Soup',
     servings: 4,
+    provenanceSource: 'original',
     ingredients: [{name: 'water', quantity: 4, unit: 'cups'}],
     instructions: ['Boil'],
   };
@@ -276,6 +368,63 @@ describe('create_recipe tool', () => {
     assert.notEqual(result.isError, true);
     assert.equal(postBodies.length, 1);
     assert.equal(postBodies[0]?.['sourceUrl'], 'https://example.com/soup');
+    await client.close();
+  });
+
+  test('create forwards the declared provenance and visibility (#609 tranche 3)', async () => {
+    const postBodies = stubCreate();
+    const client = await connectClient();
+    const result = await client.callTool({
+      name: 'create_recipe',
+      arguments: {
+        ...createArgs,
+        provenanceSource: 'import_url',
+        sourceUrl: 'https://example.com/soup',
+        visibility: 'private',
+      },
+    });
+    assert.notEqual(result.isError, true);
+    assert.equal(postBodies.length, 1);
+    assert.deepEqual(postBodies[0]?.['provenance'], {
+      source: 'import_url',
+      detail: null,
+    });
+    assert.equal(postBodies[0]?.['visibility'], 'private');
+    await client.close();
+  });
+
+  test('create forwards a provenance detail when given', async () => {
+    const postBodies = stubCreate();
+    const client = await connectClient();
+    const result = await client.callTool({
+      name: 'create_recipe',
+      arguments: {
+        ...createArgs,
+        provenanceSource: 'import_cookbook_photo',
+        provenanceDetail: 'Joy of Cooking, 2019 edition',
+      },
+    });
+    assert.notEqual(result.isError, true);
+    assert.deepEqual(postBodies[0]?.['provenance'], {
+      source: 'import_cookbook_photo',
+      detail: 'Joy of Cooking, 2019 edition',
+    });
+    // No explicit visibility: the key is omitted so the server applies
+    // the provenance-based default.
+    assert.equal('visibility' in (postBodies[0] ?? {}), false);
+    await client.close();
+  });
+
+  test('create without a provenanceSource is rejected', async () => {
+    const postBodies = stubCreate();
+    const client = await connectClient();
+    const {provenanceSource: _omit, ...noProvenance} = createArgs;
+    const result = await client.callTool({
+      name: 'create_recipe',
+      arguments: noProvenance,
+    });
+    assert.equal(result.isError, true);
+    assert.equal(postBodies.length, 0);
     await client.close();
   });
 

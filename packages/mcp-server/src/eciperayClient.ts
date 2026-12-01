@@ -188,14 +188,59 @@ export const createClient = (config: EciperayClientConfig) => {
      * activation off, get_recipe still shows the previously active version.
      * Naming a non-active version routes even a metadata-only patch to that
      * version, so the edit lands on the version the caller named.
+     *
+     * Recipe-level fields (#609 tranche 3) — `provenance` and `visibility`
+     * — are not version fields: they are applied after any edit above,
+     * through the provenance endpoint and the sharing endpoint (with its
+     * plan and publishing-consent gates) respectively. A patch carrying
+     * only those fields skips the read-merge-PUT entirely.
      */
     updateRecipe: async (id: string, patch: RecipeUpdatePatch) => {
-      if (!hasRecipeUpdateFields(patch)) {
+      // Recipe-level fields (#609 tranche 3) are not version fields:
+      // provenance goes to its own endpoint and visibility to the
+      // sharing endpoint, after any version/metadata edit has landed.
+      const {provenance, visibility, publishingConsent, ...fields} = patch;
+      patch = fields;
+      if (
+        !hasRecipeUpdateFields(patch) &&
+        provenance === undefined &&
+        visibility === undefined
+      ) {
         throw new Error(
           'update_recipe requires at least one field to update; every field was omitted.',
         );
       }
       const path = `/recipes/${encodeURIComponent(id)}`;
+      const applyRecipeLevelFields = async (
+        result: unknown,
+      ): Promise<unknown> => {
+        let current = result;
+        if (provenance !== undefined) {
+          current = await request<unknown>(`${path}/provenance`, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              source: provenance.source,
+              detail: provenance.detail ?? null,
+            }),
+          });
+        }
+        if (visibility !== undefined) {
+          current = await request<unknown>(`${path}/sharing`, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              visibility,
+              ...(publishingConsent !== undefined
+                ? {publishingConsent}
+                : {}),
+            }),
+          });
+        }
+        return current;
+      };
+      if (!hasRecipeUpdateFields(patch)) {
+        // Provenance/visibility-only update: no read-merge-PUT needed.
+        return applyRecipeLevelFields(undefined);
+      }
       let current = await request<RecipeDetailForUpdate>(path);
       if (
         patch.versionId !== undefined &&
@@ -203,12 +248,14 @@ export const createClient = (config: EciperayClientConfig) => {
       ) {
         const targetPath = `${path}/versions/${encodeURIComponent(patch.versionId)}`;
         const target = await request<VersionDetailForUpdate>(targetPath);
-        return request<unknown>(`${targetPath}/edit`, {
-          method: 'POST',
-          body: JSON.stringify(
-            buildVersionEditPayload(target, patch, current.contentRevision),
-          ),
-        });
+        return applyRecipeLevelFields(
+          await request<unknown>(`${targetPath}/edit`, {
+            method: 'POST',
+            body: JSON.stringify(
+              buildVersionEditPayload(target, patch, current.contentRevision),
+            ),
+          }),
+        );
       }
       if (recipeContentChanged(current, patch)) {
         if (patch.versionId === undefined) {
@@ -216,16 +263,18 @@ export const createClient = (config: EciperayClientConfig) => {
             'update_recipe: changing ingredients, instructions, or tips requires versionId (the versionId from get_recipe), so the edit lands on the version you name. The changed content is written atomically to that version — a draft is edited in place; the active version is branched, leaving the original untouched — and becomes active only with activate: true (default false). No changes were written.',
           );
         }
-        return request<unknown>(
-          `${path}/versions/${encodeURIComponent(patch.versionId)}/edit`,
-          {
-            method: 'POST',
-            body: JSON.stringify({
-              ...buildRecipeUpdatePayload(current, patch),
-              activate: patch.activate ?? false,
-              expectedContentRevision: current.contentRevision,
-            }),
-          },
+        return applyRecipeLevelFields(
+          await request<unknown>(
+            `${path}/versions/${encodeURIComponent(patch.versionId)}/edit`,
+            {
+              method: 'POST',
+              body: JSON.stringify({
+                ...buildRecipeUpdatePayload(current, patch),
+                activate: patch.activate ?? false,
+                expectedContentRevision: current.contentRevision,
+              }),
+            },
+          ),
         );
       }
       for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -247,7 +296,7 @@ export const createClient = (config: EciperayClientConfig) => {
             method: 'PUT',
             body: JSON.stringify(buildRecipeUpdatePayload(fresh, patch)),
           });
-          return request<unknown>(path);
+          return applyRecipeLevelFields(await request<unknown>(path));
         }
         current = fresh;
         if (recipeContentChanged(current, patch)) {

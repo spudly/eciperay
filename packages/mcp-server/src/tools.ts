@@ -148,6 +148,25 @@ const mealPlanEntrySchema = z.union([
   }),
 ]);
 
+/**
+ * Recipe provenance sources (#609): the same taxonomy the server records
+ * in `recipes.provenance_source`. Only the source type is required at
+ * creation; the detail (source URL, cookbook identification, free text)
+ * is optional metadata.
+ */
+const provenanceSourceSchema = z.enum([
+  'original',
+  'ai_generated',
+  'import_url',
+  'import_cookbook_photo',
+  'import_text',
+  'import_bulk',
+  'shared_clone',
+  'other',
+]);
+
+const recipeVisibilitySchema = z.enum(['private', 'unlisted', 'public']);
+
 const ingredientSchema = z.object({
   name: z.string().min(1).describe('Ingredient name, e.g. "all-purpose flour"'),
   quantity: z
@@ -211,9 +230,25 @@ export const registerTools = (
     'create_recipe',
     {
       title: 'Create recipe',
-      description: 'Save a new recipe to your Eciperay collection.',
+      description:
+        'Save a new recipe to your Eciperay collection. Provenance is required: provenanceSource states where the recipe came from (only the type is required; provenanceDetail is optional metadata — the source URL for import_url, falling back to sourceUrl, the cookbook identification for import_cookbook_photo, free text for other). Visibility defaults from the provenance (public, except shared_clone and unattributed other, which stay private) unless visibility is given.',
       inputSchema: {
         title: z.string().min(1).describe('Recipe title'),
+        provenanceSource: provenanceSourceSchema.describe(
+          'Where this recipe came from: original (your own creation), ai_generated, import_url, import_cookbook_photo, import_text, import_bulk, shared_clone, or other',
+        ),
+        provenanceDetail: z
+          .string()
+          .nullable()
+          .optional()
+          .describe(
+            'Optional provenance detail: the source URL for import_url (defaults to sourceUrl), the cookbook identification (title/author) for import_cookbook_photo, or free text for other',
+          ),
+        visibility: recipeVisibilitySchema
+          .optional()
+          .describe(
+            'Visibility for the new recipe; omit for the provenance-based default (public except shared_clone and unattributed other)',
+          ),
         servings: z.number().int().positive().describe('Number of servings'),
         ingredients: z
           .array(ingredientSchema)
@@ -265,6 +300,13 @@ export const registerTools = (
           cookTimeMin: args.cookTimeMin ?? null,
           imageUrl: null,
           sourceUrl: args.sourceUrl ?? null,
+          provenance: {
+            source: args.provenanceSource,
+            detail: args.provenanceDetail ?? null,
+          },
+          ...(args.visibility !== undefined
+            ? {visibility: args.visibility}
+            : {}),
           tips: args.tips ?? [],
           ingredients: args.ingredients.map((ingredient, index) => ({
             sortOrder: index,
@@ -288,7 +330,7 @@ export const registerTools = (
     {
       title: 'Update recipe',
       description:
-        'Update an existing recipe in your Eciperay collection. Only the fields you provide change; omitted fields keep their stored values. Provide null for description, prepTimeMin, cookTimeMin, or sourceUrl to clear them. Only your own recipes can be updated. To change ingredients or instructions, also pass versionId (from get_recipe) naming the version to edit: the edit is applied atomically — an editable draft version is edited in place, while naming the active version branches a new version from it, leaving the named version untouched in history. Any metadata fields in the same call are applied to that same version. The edited version becomes active only when you also pass activate: true; by default it stays a draft and get_recipe keeps showing the previously active version. The result of a content edit is the edited version, including its id and versionNumber. Pass that id as versionId to edit the same version again. Metadata-only updates need versionId only when they should land on a specific draft version instead of the active one.',
+        'Update an existing recipe in your Eciperay collection. Only the fields you provide change; omitted fields keep their stored values. Provide null for description, prepTimeMin, cookTimeMin, or sourceUrl to clear them. Only your own recipes can be updated. To change ingredients or instructions, also pass versionId (from get_recipe) naming the version to edit: the edit is applied atomically — an editable draft version is edited in place, while naming the active version branches a new version from it, leaving the named version untouched in history. Any metadata fields in the same call are applied to that same version. The edited version becomes active only when you also pass activate: true; by default it stays a draft and get_recipe keeps showing the previously active version. The result of a content edit is the edited version, including its id and versionNumber. Pass that id as versionId to edit the same version again. Metadata-only updates need versionId only when they should land on a specific draft version instead of the active one. Provenance (provenanceSource/provenanceDetail) and visibility are recipe-level fields: they can be set on their own or alongside other fields, and do not need versionId.',
       inputSchema: {
         id: z.string().describe('Recipe id, from search_recipes'),
         versionId: z
@@ -346,6 +388,29 @@ export const registerTools = (
           .describe(
             'Original source URL, e.g. the page a recipe was imported from, or null to clear it',
           ),
+        provenanceSource: provenanceSourceSchema
+          .optional()
+          .describe(
+            'Record where this recipe came from (#609): original, ai_generated, import_url, import_cookbook_photo, import_text, import_bulk, shared_clone, or other. Replaces the stored provenance record; pair with provenanceDetail',
+          ),
+        provenanceDetail: z
+          .string()
+          .nullable()
+          .optional()
+          .describe(
+            'Provenance detail to record with provenanceSource: the source URL for import_url (defaults to the stored sourceUrl), the cookbook identification for import_cookbook_photo, free text for other; null records no detail',
+          ),
+        visibility: recipeVisibilitySchema
+          .optional()
+          .describe(
+            'Set the recipe visibility: private, unlisted, or public. Goes through the sharing flow — publishing is a Plus feature, and the first publish of a private recipe requires publishingConsent',
+          ),
+        publishingConsent: z
+          .boolean()
+          .optional()
+          .describe(
+            'With visibility: confirm publishing consent, required the first time a private recipe is made public or unlisted',
+          ),
         tips: z
           .array(z.string().max(280))
           .max(10)
@@ -359,10 +424,36 @@ export const registerTools = (
           .describe('Tag ids to attach to the recipe (replaces stored tags)'),
       },
     },
-    async ({id, versionId, activate, ingredients, instructions, ...fields}) =>
-      textResult(
+    async ({
+      id,
+      versionId,
+      activate,
+      ingredients,
+      instructions,
+      provenanceSource,
+      provenanceDetail,
+      visibility,
+      publishingConsent,
+      ...fields
+    }) => {
+      if (provenanceSource === undefined && provenanceDetail !== undefined) {
+        throw new Error(
+          'update_recipe: provenanceDetail requires provenanceSource — provenance is recorded as a source type plus its detail.',
+        );
+      }
+      return textResult(
         await client.updateRecipe(id, {
           ...fields,
+          ...(provenanceSource !== undefined
+            ? {
+                provenance: {
+                  source: provenanceSource,
+                  detail: provenanceDetail ?? null,
+                },
+              }
+            : {}),
+          ...(visibility !== undefined ? {visibility} : {}),
+          ...(publishingConsent !== undefined ? {publishingConsent} : {}),
           ...(versionId !== undefined ? {versionId} : {}),
           ...(activate !== undefined ? {activate} : {}),
           ...(ingredients !== undefined
@@ -386,7 +477,8 @@ export const registerTools = (
               }
             : {}),
         }),
-      ),
+      );
+    },
   );
 
   server.registerTool(
