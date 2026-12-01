@@ -46,11 +46,11 @@ describe('rewriteImportedDescription (#609 tranche 2)', () => {
     // (mock is typed with a zero-arg signature, so its recorded calls
     // need widening before the request argument can be read.)
     const request = (
-      create.mock.calls as unknown as {
-        system: string;
-        messages: {content: string}[];
-      }[]
-    )[0];
+      create.mock.calls as unknown as [
+        {system: string; messages: {content: string}[]},
+        unknown,
+      ][]
+    )[0]![0];
     expect(request.system).toContain('describing the dish itself');
     expect(request.messages[0]?.content).toContain('grandmother');
   });
