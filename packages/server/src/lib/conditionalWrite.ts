@@ -45,8 +45,8 @@ export const updatedAtMatches = (
  * backwards-compatible path).
  */
 export const resolveExpectedUpdatedAts = (
-  ifMatchHeader: string | undefined,
-  bodyExpectedUpdatedAt: string | undefined,
+  ifMatchHeader?: string,
+  bodyExpectedUpdatedAt?: string,
 ): string[] => {
   if (ifMatchHeader) {
     // Only raw empty segments are dropped: a quoted empty tag (`""`) is a

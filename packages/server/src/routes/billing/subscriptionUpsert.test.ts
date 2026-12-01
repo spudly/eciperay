@@ -2074,7 +2074,7 @@ describe('upsertSubscription', () => {
     await expect(
       upsertSubscription(webhookA, 'user-uuid-1', mockQuery),
     ).resolves.toBe('applied');
-    expect(row?.paddle_last_event_at).toBe('2026-10-19T12:00:00.000Z');
+    expect((row as Record<string, unknown> | null)?.['paddle_last_event_at']).toBe('2026-10-19T12:00:00.000Z');
 
     // sub_b replaces sub_a via refresh; sub_a becomes superseded
     // with the .000 clock. Snapshot replacements verify the
@@ -2102,8 +2102,8 @@ describe('upsertSubscription', () => {
     ).resolves.toBe('applied');
     global.fetch = realFetch;
     delete process.env['PADDLE_API_KEY'];
-    expect(row?.superseded_subscription_id).toBe('sub_a');
-    expect(row?.superseded_last_event_at).toBe('2026-10-19T12:00:00.000Z');
+    expect((row as Record<string, unknown> | null)?.['superseded_subscription_id']).toBe('sub_a');
+    expect((row as Record<string, unknown> | null)?.['superseded_last_event_at']).toBe('2026-10-19T12:00:00.000Z');
 
     // Refresh reselects the unchanged sub_a: its revision (.000)
     // equals the superseded clock (.000), so it applies — had the
@@ -2134,7 +2134,7 @@ describe('upsertSubscription', () => {
       global.fetch = realFetch;
       delete process.env['PADDLE_API_KEY'];
     }
-    expect(row?.paddle_subscription_id).toBe('sub_a');
+    expect((row as Record<string, unknown> | null)?.['paddle_subscription_id']).toBe('sub_a');
   });
 
   test('snapshot past_due seeds the grace clock from the period start', async () => {

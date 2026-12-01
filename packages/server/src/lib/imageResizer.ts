@@ -21,7 +21,7 @@ export type ImageStorage = {
 export const variantKeyFor = (key: string, width: number): string =>
   `${key}__w${width}`;
 
-export const parseImageWidth = (raw: unknown): number | null => {
+export const parseImageWidth = (raw?: unknown): number | null => {
   if (typeof raw !== 'string' || !/^\d+$/.test(raw)) {
     return null;
   }
@@ -52,7 +52,7 @@ const FORMAT_CONTENT_TYPES: Record<string, string> = {
   svg: 'image/svg+xml',
 };
 
-export const contentTypeForFormat = (format: string | undefined): string =>
+export const contentTypeForFormat = (format?: string): string =>
   (format && FORMAT_CONTENT_TYPES[format]) || 'image/jpeg';
 
 export type ResizeFn = (
