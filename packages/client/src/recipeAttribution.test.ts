@@ -30,6 +30,7 @@ describe('recipeAttribution (#609)', () => {
 
   test('returns undefined when there is no provenance to attribute', () => {
     expect(recipeAttribution(null)).toBeUndefined();
+    // eslint-disable-next-line unicorn/no-useless-undefined -- pins that an absent (undefined) provenance record yields no attribution
     expect(recipeAttribution(undefined)).toBeUndefined();
     expect(
       recipeAttribution({source: 'original', detail: null}),
