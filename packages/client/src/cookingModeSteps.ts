@@ -68,7 +68,7 @@ export const buildCookingModeSteps = (
 
   const referencedIds = new Set(
     steps.flatMap(step =>
-      (step.ingredientReferences ?? []).filter(id => byId.has(id)),
+      step.ingredientReferences.filter(id => byId.has(id)),
     ),
   );
 
@@ -97,7 +97,7 @@ export const buildCookingModeSteps = (
 
   return steps.map((step, index) => {
     const own = orderedIngredients.filter(ingredient =>
-      (step.ingredientReferences ?? []).includes(ingredient.id),
+      step.ingredientReferences.includes(ingredient.id),
     );
     if (index === 0 && unreferenced.length > 0) {
       // Mise en place: the first step gathers everything no step
