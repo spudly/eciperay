@@ -443,7 +443,7 @@ describe('replaceMealPlan', () => {
     });
     const entryWrites = mockQuery.mock.calls.filter(([sql]) =>
       /delete from meal_plan_entries|insert into meal_plan_entries/.test(
-        String(sql),
+        sql,
       ),
     );
     expect(entryWrites).toEqual([]);
@@ -510,7 +510,7 @@ describe('replaceMealPlan', () => {
     // The UPDATE itself must compare at millisecond precision — with raw
     // equality the sub-millisecond stored value would match no row.
     const updateCall = mockQuery.mock.calls.find(([sql]) =>
-      String(sql).includes('update meal_plans'),
+      sql.includes('update meal_plans'),
     );
     expect(String(updateCall?.[0])).toContain(
       "date_trunc('milliseconds', updated_at) = ANY($7::timestamptz[])",

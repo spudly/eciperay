@@ -108,7 +108,7 @@ describe('POST /recipes/import/text', () => {
     expect(responseBody(res).message).toContain('already exists in your library');
     // No second copy was saved.
     const insertCall = mockQuery.mock.calls.find(args =>
-      String(args[0]).includes('insert into recipes'),
+      args[0].includes('insert into recipes'),
     );
     expect(insertCall).toBeUndefined();
   });
@@ -563,7 +563,7 @@ describe('POST /recipes/import/text', () => {
       // had it run, it would have found the pre-existing copy and the
       // route would have answered the 409 warning instead of 504.
       const lookupCall = mockQuery.mock.calls.find(args =>
-        String(args[0]).includes('recipe_versions rv on rv.id'),
+        args[0].includes('recipe_versions rv on rv.id'),
       );
       expect(lookupCall).toBeUndefined();
     } finally {
@@ -602,7 +602,7 @@ describe('POST /recipes/import/text', () => {
         'Duplicate lookup timed out — please retry',
       );
       const insertCall = mockQuery.mock.calls.find(args =>
-        String(args[0]).includes('insert into recipes'),
+        args[0].includes('insert into recipes'),
       );
       expect(insertCall).toBeUndefined();
     } finally {

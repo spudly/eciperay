@@ -130,7 +130,7 @@ describe('POST /recipes/import/url', () => {
       .send({url: 'https://recipe.example.com/prose'});
     expect(res.status).toBe(201);
     const versionInsert = mockQuery.mock.calls.find(args =>
-      String(args[0]).includes('insert into recipe_versions'),
+      args[0].includes('insert into recipe_versions'),
     );
     expect(versionInsert).toBeDefined();
     const params = versionInsert?.[1]!;
@@ -166,7 +166,7 @@ describe('POST /recipes/import/url', () => {
     // verbatim source prose.
     expect(res.status).toBe(201);
     const versionInsert = mockQuery.mock.calls.find(args =>
-      String(args[0]).includes('insert into recipe_versions'),
+      args[0].includes('insert into recipe_versions'),
     );
     const params = versionInsert?.[1]!;
     expect(params[3]).toBeNull();
@@ -356,7 +356,7 @@ describe('POST /recipes/import/url', () => {
     });
     expect(responseBody(res).message).toContain('already exists in your library');
     const insertCall = mockQuery.mock.calls.find(args =>
-      String(args[0]).includes('insert into recipes'),
+      args[0].includes('insert into recipes'),
     );
     expect(insertCall).toBeUndefined();
   });
@@ -399,7 +399,7 @@ describe('POST /recipes/import/url', () => {
     );
     expect(refundCall).toBeUndefined();
     const insertCall = mockQuery.mock.calls.find(args =>
-      String(args[0]).includes('insert into recipes'),
+      args[0].includes('insert into recipes'),
     );
     expect(insertCall).toBeUndefined();
   });
