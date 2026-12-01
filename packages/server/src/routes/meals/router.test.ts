@@ -102,7 +102,7 @@ describe('GET /meals/:id', () => {
     // is that no query ever looks up a meal by the non-UUID id (that is
     // what threw the Postgres uuid syntax error).
     const mealLookups = mockQuery.mock.calls.filter(args =>
-      String(args[0]).includes('from meals'),
+      args[0].includes('from meals'),
     );
     expect(mealLookups).toEqual([]);
     expect(
@@ -123,7 +123,7 @@ describe('GET /meals/:id', () => {
     expect(res.status).toBe(404);
     expect(responseBody(res)).toMatchObject({error: 'Meal not found'});
     const mealLookups = mockQuery.mock.calls.filter(args =>
-      String(args[0]).includes('from meals'),
+      args[0].includes('from meals'),
     );
     expect(mealLookups).toEqual([]);
   });
@@ -334,7 +334,7 @@ describe('PUT /meals/:id', () => {
     });
     const writes = mockQuery.mock.calls.filter(args =>
       /update meals|delete from meal_recipes|insert into meal_recipes/.test(
-        String(args[0]),
+        args[0],
       ),
     );
     expect(writes).toEqual([]);

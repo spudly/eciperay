@@ -77,7 +77,7 @@ describe('PATCH /tags/:id', () => {
     expect(res.status).toBe(200);
     expect(responseBody(res).name).toBe('Weeknight dinners');
     const [sql, params] = mockQuery.mock.calls.find(([text]) =>
-      String(text).includes('update tags'),
+      text.includes('update tags'),
     )!;
     expect(sql).toContain('update tags set name = $1');
     expect(sql).toContain('user_id = $3');
@@ -96,7 +96,7 @@ describe('PATCH /tags/:id', () => {
       .send({name: 'Lunch', color: '#ef4444'});
     expect(res.status).toBe(200);
     const [sql, params] = mockQuery.mock.calls.find(([text]) =>
-      String(text).includes('update tags'),
+      text.includes('update tags'),
     )!;
     expect(sql).toContain('name = $1, color = $2');
     expect(params).toEqual(['Lunch', '#ef4444', TAG_ID, 'user-uuid-1']);
@@ -132,7 +132,7 @@ describe('PATCH /tags/:id', () => {
     expect(res.status).toBe(404);
     // Only the requireAdmin lookup ran; no tags query was issued.
     expect(mockQuery.mock.calls).toHaveLength(1);
-    expect(String(mockQuery.mock.calls[0]![0])).toContain('is_admin');
+    expect(mockQuery.mock.calls[0]![0]).toContain('is_admin');
   });
 
   test('returns 404 when tag is not found, not owned, or is a preset', async () => {

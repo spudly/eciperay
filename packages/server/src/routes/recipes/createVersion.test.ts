@@ -58,7 +58,7 @@ describe('POST /recipes/:id/versions', () => {
       .set('Authorization', 'Bearer <redacted>');
 
     expect(res.status).toBe(201);
-    const sqlCalls = mockQuery.mock.calls.map(call => String(call[0]));
+    const sqlCalls = mockQuery.mock.calls.map(call => call[0]);
     const clone = sqlCalls.find(sql => sql.includes('insert into ingredients'));
     // The old verbatim copy (`select id, $2, ...`) reused source
     // ingredient primary keys and violated ingredients_pkey whenever a
@@ -72,7 +72,7 @@ describe('POST /recipes/:id/versions', () => {
     expect(clone).toContain('insert into instructions');
     expect(clone).toContain('jsonb_array_elements_text');
     const cloneParams = mockQuery.mock.calls.find(call =>
-      String(call[0]).includes('insert into ingredients'),
+      call[0].includes('insert into ingredients'),
     )?.[1];
     expect(cloneParams).toEqual(['version-uuid-1', 'version-uuid-2']);
   });

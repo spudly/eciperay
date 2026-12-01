@@ -34,7 +34,7 @@ const draftVersionRow = (
 
 const findCallParams = (sqlFragment: string): unknown[] => {
   const call = mockQuery.mock.calls.find(([sql]) =>
-    String(sql).includes(sqlFragment),
+    sql.includes(sqlFragment),
   );
   return (call?.[1]!) ?? [];
 };

@@ -3,6 +3,7 @@ import nock from 'nock';
 import {jest} from '@jest/globals';
 import request from 'supertest';
 
+import {makeFetchResponse} from '../../test/fetchResponse.js';
 import {makeRecipeDetailRow} from '../../test/fixtures/recipeRow.js';
 import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
@@ -129,7 +130,7 @@ describe('POST /recipes/import/url', () => {
       .send({url: 'https://recipe.example.com/prose'});
     expect(res.status).toBe(201);
     const versionInsert = mockQuery.mock.calls.find(args =>
-      String(args[0]).includes('insert into recipe_versions'),
+      args[0].includes('insert into recipe_versions'),
     );
     expect(versionInsert).toBeDefined();
     const params = versionInsert?.[1]!;
@@ -165,7 +166,7 @@ describe('POST /recipes/import/url', () => {
     // verbatim source prose.
     expect(res.status).toBe(201);
     const versionInsert = mockQuery.mock.calls.find(args =>
-      String(args[0]).includes('insert into recipe_versions'),
+      args[0].includes('insert into recipe_versions'),
     );
     const params = versionInsert?.[1]!;
     expect(params[3]).toBeNull();
@@ -355,7 +356,7 @@ describe('POST /recipes/import/url', () => {
     });
     expect(responseBody(res).message).toContain('already exists in your library');
     const insertCall = mockQuery.mock.calls.find(args =>
-      String(args[0]).includes('insert into recipes'),
+      args[0].includes('insert into recipes'),
     );
     expect(insertCall).toBeUndefined();
   });
@@ -398,7 +399,7 @@ describe('POST /recipes/import/url', () => {
     );
     expect(refundCall).toBeUndefined();
     const insertCall = mockQuery.mock.calls.find(args =>
-      String(args[0]).includes('insert into recipes'),
+      args[0].includes('insert into recipes'),
     );
     expect(insertCall).toBeUndefined();
   });
@@ -505,7 +506,7 @@ describe('POST /recipes/import/url', () => {
       .spyOn(globalThis, 'fetch')
       .mockImplementation((input, init) => {
         if (typeof input === 'string' && input.includes('recipe.example.com')) {
-          return Promise.resolve({ok: false, status: 502} as Response);
+          return Promise.resolve(makeFetchResponse({ok: false, status: 502}));
         }
         return REAL_FETCH(input, init);
       });

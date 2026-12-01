@@ -1,3 +1,6 @@
+import {IncomingMessage, ServerResponse} from 'node:http';
+import {Socket} from 'node:net';
+
 import type {Response} from 'express';
 
 import {makeRecipeDetail} from '../../test/fixtures/recipe.js';
@@ -11,19 +14,25 @@ import {updateRecipe} from './updateRecipe.js';
 const mockQuery = createMockQuery();
 
 const makeRes = () => {
-  const res = {
+  // A real ServerResponse instance (an object literal cast to Response is
+  // what no-unsafe-class-instance-assignment rejects), with the express
+  // status/json surface the handler uses installed as own properties.
+  const res = new ServerResponse(
+    new IncomingMessage(new Socket()),
+  ) as unknown as Response & {statusCode: number; body: unknown};
+  Object.assign(res, {
     statusCode: 200,
-    body: undefined as unknown,
+    body: undefined,
     status(code: number) {
-      this.statusCode = code;
-      return this;
+      res.statusCode = code;
+      return res;
     },
     json(payload: unknown) {
-      this.body = payload;
-      return this;
+      res.body = payload;
+      return res;
     },
-  };
-  return res as Response & {statusCode: number; body: unknown};
+  });
+  return res;
 };
 
 const makeReq = (body: Record<string, unknown> = {}) =>
