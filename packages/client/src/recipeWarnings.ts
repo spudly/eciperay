@@ -89,7 +89,9 @@ export const computeUnreferencedIngredientWarnings = (
   const listedIds = new Set(ingredients.map(ingredient => ingredient.id));
   const referencedIds = new Set(
     recipe.instructions.flatMap(instruction =>
-      instruction.ingredientReferences.filter(id => listedIds.has(id)),
+      (instruction.ingredientReferences ?? []).filter(id =>
+        listedIds.has(id),
+      ),
     ),
   );
   if (referencedIds.size === 0) return [];
