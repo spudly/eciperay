@@ -13,9 +13,9 @@ const resized = {buffer: Buffer.from('resized-bytes'), contentType: 'image/jpeg'
 const makeStorage = (overrides: Partial<ImageStorage> = {}): ImageStorage => ({
   download: key =>
     Promise.resolve(key.endsWith('__w400') ? null : original),
-  upload: async () => {},
+  upload: () => Promise.resolve(),
   list: () => Promise.resolve([]),
-  remove: async () => {},
+  remove: () => Promise.resolve(),
   ...overrides,
 });
 
@@ -25,7 +25,7 @@ const makeApp = (storage: ImageStorage, resize = () => Promise.resolve(resized))
 describe('GET /api/images/resize', () => {
   test('cache hit serves variant without resizing or uploading', async () => {
     const resize = jest.fn(() => Promise.resolve(resized));
-    const upload = jest.fn(async () => {});
+    const upload = jest.fn(() => Promise.resolve());
     const storage = makeStorage({
       download: key =>
         Promise.resolve(key.endsWith('__w400')
@@ -46,7 +46,7 @@ describe('GET /api/images/resize', () => {
   });
 
   test('cache miss resizes, streams, and uploads variant', async () => {
-    const upload = jest.fn(async () => {});
+    const upload = jest.fn(() => Promise.resolve());
     const storage = makeStorage({upload});
     const res = await request(makeApp(storage)).get(
       '/api/images/resize?path=user-1/recipe-1&w=400',
@@ -64,7 +64,7 @@ describe('GET /api/images/resize', () => {
   });
 
   test('response is delivered before a deferred cache upload resolves', async () => {
-    let releaseUpload: () => void = () => {};
+    let releaseUpload: () => void = () => { /* Replaced by the deferred upload's resolver below. */ };
     const uploadPromise = new Promise<void>(resolve => {
       releaseUpload = resolve;
     });
@@ -85,7 +85,7 @@ describe('GET /api/images/resize', () => {
   });
 
   test('replacement during resize prevents stale variant publication', async () => {
-    const upload = jest.fn(async () => {});
+    const upload = jest.fn(() => Promise.resolve());
     let current = original;
     const storage = makeStorage({
       download: key =>

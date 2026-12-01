@@ -40,9 +40,9 @@ const mockServerLog =
   >();
 
 jest.unstable_mockModule('../../lib/posthogLogs.js', () => ({
-  initPostHogLogs: () => {},
+  initPostHogLogs: () => { /* Log pipeline is not under test here. */ },
   serverLog: mockServerLog,
-  shutdownPostHogLogs: async () => {},
+  shutdownPostHogLogs: () => Promise.resolve(),
 }));
 
 const mockPrepareImportedRecipeInput =

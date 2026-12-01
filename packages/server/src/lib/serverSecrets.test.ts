@@ -121,7 +121,7 @@ describe('logServerSecretsOnStartup', () => {
   test('logs environment on startup outside test mode', () => {
     const consoleInfo = jest
       .spyOn(console, 'info')
-      .mockImplementation(() => {});
+      .mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     process.env['NODE_ENV'] = 'production';
     delete process.env['POSTHOG_KEY'];
     process.env['ANTHROPIC_API_KEY'] = 'anthropic-key';
@@ -142,7 +142,7 @@ describe('logServerSecretsOnStartup', () => {
   test('does not log during tests', () => {
     const consoleInfo = jest
       .spyOn(console, 'info')
-      .mockImplementation(() => {});
+      .mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     process.env['NODE_ENV'] = 'test';
 
     logServerSecretsOnStartup();

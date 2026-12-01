@@ -74,7 +74,7 @@ describe('deleteResizedVariants', () => {
     return {
       removed,
       download: () => Promise.resolve(null),
-      upload: async () => {},
+      upload: () => Promise.resolve(),
       list: () => Promise.resolve(listed),
       remove: keys => {
         removed.push(keys);
