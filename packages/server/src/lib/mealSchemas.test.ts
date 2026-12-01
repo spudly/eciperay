@@ -165,7 +165,7 @@ describe('mealSchemas', () => {
     const parsed = MealInputSchema.parse({
       title: 'X',
       ingredients: [{name: 'Rice', calories: 999}],
-    } as unknown as Parameters<typeof MealInputSchema.parse>[0]);
+    });
     expect(parsed.ingredients?.[0]).toEqual({name: 'Rice'});
   });
 

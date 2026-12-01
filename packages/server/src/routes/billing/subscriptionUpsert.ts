@@ -281,17 +281,17 @@ export const upsertSubscription = async (
       ? options.knownSelectionState?.get(storedId)
       : undefined;
   const listedCurrentUpdatedMs =
-    listedCurrentState?.updatedAt != null
-      ? Date.parse(listedCurrentState.updatedAt)
-      : Number.NaN;
+    listedCurrentState?.updatedAt == null
+      ? Number.NaN
+      : Date.parse(listedCurrentState.updatedAt);
   const storedClockMs = (() => {
     const storedClock = normalizeTimestamp(existingRow?.paddle_last_event_at);
-    return storedClock !== null ? Date.parse(storedClock) : Number.NaN;
+    return storedClock === null ? Number.NaN : Date.parse(storedClock);
   })();
   const listedCurrentMappedStatus =
-    listedCurrentState?.status != null
-      ? mapPaddleStatus(listedCurrentState.status)
-      : null;
+    listedCurrentState?.status == null
+      ? null
+      : mapPaddleStatus(listedCurrentState.status);
   const currentSelectionChangedMidFlight =
     listedCurrentState !== undefined &&
     existingRow !== undefined &&
@@ -321,14 +321,14 @@ export const upsertSubscription = async (
     storedClockMs > listedCurrentUpdatedMs &&
     storedClockMs <= listedCurrentUpdatedMs + LEGACY_CLOCK_SKEW_MS;
   const currentSelectionChangedLive = async (): Promise<boolean> => {
-    const live = await fetchPaddleSubscriptionState(storedId as string);
+    const live = await fetchPaddleSubscriptionState(storedId!);
     if (live === null) {
       throw new Error(
         `Paddle live verification unavailable for subscription ${storedId}`,
       );
     }
     const liveUpdatedMs =
-      live.updatedAt !== null ? Date.parse(live.updatedAt) : Number.NaN;
+      live.updatedAt === null ? Number.NaN : Date.parse(live.updatedAt);
     return (
       live.status !== listedCurrentState?.status ||
       (!Number.isNaN(liveUpdatedMs) &&
@@ -445,7 +445,7 @@ export const upsertSubscription = async (
           );
         }
         const liveUpdatedMs =
-          live.updatedAt !== null ? Date.parse(live.updatedAt) : Number.NaN;
+          live.updatedAt === null ? Number.NaN : Date.parse(live.updatedAt);
         const movedPastSnapshot =
           live.status !== event.data.status ||
           (candidateAt !== null &&
@@ -467,7 +467,59 @@ export const upsertSubscription = async (
       }
       eventAt = candidateAt;
       recordSwap();
-    } else if (mappedStatus !== 'active') {
+    } else if (mappedStatus === 'active') {
+      // A genuinely newer live revision of the superseded
+      // subscription makes it current again.
+      const decision = shouldApplyEvent(
+        event,
+        existingRow.superseded_last_event_at,
+      );
+      if (!decision.apply) {
+        return 'stale';
+      }
+      // Promotion is a takeover: verify it against Paddle's live
+      // state, exactly like the untracked-subscription path. The
+      // superseded clock alone cannot see a cancellation whose
+      // webhook was lost — a delayed active revision would
+      // otherwise promote a subscription Paddle has since
+      // canceled, replacing the current one with an obsolete
+      // active plan. A confirmed non-active status, or a live
+      // revision newer than the event's, makes the event stale;
+      // unavailable verification throws so delivery stays
+      // retryable.
+      if (eventSubId !== null) {
+        const live = await fetchPaddleSubscriptionState(eventSubId);
+        if (live === null) {
+          throw new Error(
+            `Paddle live verification unavailable for subscription ${eventSubId}`,
+          );
+        }
+        const liveUpdatedAt = live.updatedAt;
+        const liveUpdatedMs =
+          liveUpdatedAt === null ? Number.NaN : Date.parse(liveUpdatedAt);
+        if (
+          mapPaddleStatus(live.status) !== 'active' ||
+          (decision.eventAt !== null &&
+            liveUpdatedAt !== null &&
+            !Number.isNaN(liveUpdatedMs) &&
+            liveUpdatedMs > Date.parse(decision.eventAt))
+        ) {
+          serverLog(
+            'warn',
+            'Paddle superseded promotion failed live verification',
+            {
+              eventType: event.event_type,
+              eventId: event.event_id,
+              subscriptionId: eventSubId,
+              liveStatus: live.status,
+            },
+          );
+          return 'stale';
+        }
+      }
+      eventAt = decision.eventAt;
+      recordSwap();
+    } else {
       // A canceled or past_due revision never promotes over the
       // current subscription: its clock advanced precisely because
       // it was canceled or went delinquent, so "newer" carries no
@@ -512,58 +564,6 @@ export const upsertSubscription = async (
         );
       }
       return 'applied';
-    } else {
-      // A genuinely newer live revision of the superseded
-      // subscription makes it current again.
-      const decision = shouldApplyEvent(
-        event,
-        existingRow.superseded_last_event_at,
-      );
-      if (!decision.apply) {
-        return 'stale';
-      }
-      // Promotion is a takeover: verify it against Paddle's live
-      // state, exactly like the untracked-subscription path. The
-      // superseded clock alone cannot see a cancellation whose
-      // webhook was lost — a delayed active revision would
-      // otherwise promote a subscription Paddle has since
-      // canceled, replacing the current one with an obsolete
-      // active plan. A confirmed non-active status, or a live
-      // revision newer than the event's, makes the event stale;
-      // unavailable verification throws so delivery stays
-      // retryable.
-      if (eventSubId !== null) {
-        const live = await fetchPaddleSubscriptionState(eventSubId);
-        if (live === null) {
-          throw new Error(
-            `Paddle live verification unavailable for subscription ${eventSubId}`,
-          );
-        }
-        const liveUpdatedAt = live.updatedAt;
-        const liveUpdatedMs =
-          liveUpdatedAt !== null ? Date.parse(liveUpdatedAt) : Number.NaN;
-        if (
-          mapPaddleStatus(live.status) !== 'active' ||
-          (decision.eventAt !== null &&
-            liveUpdatedAt !== null &&
-            !Number.isNaN(liveUpdatedMs) &&
-            liveUpdatedMs > Date.parse(decision.eventAt))
-        ) {
-          serverLog(
-            'warn',
-            'Paddle superseded promotion failed live verification',
-            {
-              eventType: event.event_type,
-              eventId: event.event_id,
-              subscriptionId: eventSubId,
-              liveStatus: live.status,
-            },
-          );
-          return 'stale';
-        }
-      }
-      eventAt = decision.eventAt;
-      recordSwap();
     }
   } else if (strictlyDifferent && options.snapshot === true) {
     // Snapshot replacement, decided against this write-time row (a
@@ -631,7 +631,7 @@ export const upsertSubscription = async (
       }
       const candidateAt = parseEventTime(event);
       const liveUpdatedMs =
-        live.updatedAt !== null ? Date.parse(live.updatedAt) : Number.NaN;
+        live.updatedAt === null ? Number.NaN : Date.parse(live.updatedAt);
       const movedPastSnapshot =
         live.status !== event.data.status ||
         (candidateAt !== null &&
@@ -765,7 +765,7 @@ export const upsertSubscription = async (
       // status says: drop it rather than restore the old price.
       const liveUpdatedAt = live.updatedAt;
       const liveUpdatedMs =
-        liveUpdatedAt !== null ? Date.parse(liveUpdatedAt) : Number.NaN;
+        liveUpdatedAt === null ? Number.NaN : Date.parse(liveUpdatedAt);
       if (
         decision.eventAt !== null &&
         liveUpdatedAt !== null &&

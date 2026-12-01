@@ -59,7 +59,7 @@ export const parseOptionalSearch = (value?: unknown): string | null => {
  */
 export const parseSearchQuery = (value?: unknown): string | null => {
   const parsed = parseOptionalSearch(value);
-  return parsed === null ? null : parsed.replace(/\s+/g, ' ');
+  return parsed === null ? null : parsed.replaceAll(/\s+/g, ' ');
 };
 
 export const parseLimit = (value?: unknown): number => {
@@ -143,7 +143,7 @@ export const parseRecipeListFilterParams = (
     // before; with no search the default stays 'newest'.
     sort: parseSort(
       req.query['sort'],
-      options?.defaultSort ?? (search !== null ? 'relevance' : 'newest'),
+      options?.defaultSort ?? (search === null ? 'newest' : 'relevance'),
     ),
     sortDir: parseSortDir(
       req.query['sortDir'],

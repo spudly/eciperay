@@ -247,10 +247,10 @@ export const parseSearchSyntax = (
  * Pairs with the `escape '\'` clause in the compiled SQL.
  */
 export const escapeLikePattern = (value: string): string =>
-  value.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
+  value.replaceAll('\\', '\\\\').replaceAll('%', String.raw`\%`).replaceAll('_', String.raw`\_`);
 
 const escapeRegExp = (value: string): string =>
-  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  value.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
 /**
  * Fuzzy / typo tolerance (#612). A positive, non-phrase free-text word of at
@@ -295,7 +295,7 @@ export const buildSearchQuerySql = (
     return `$${startIndex + values.length - 1}`;
   };
   const like = (column: string, param: string): string =>
-    `${column} ilike ${param} escape '\\'`;
+    String.raw`${column} ilike ${param} escape '\'`;
   const ingredientExists = (param: string): string =>
     `exists (select 1 from ingredients i where i.recipe_version_id = rv.id and ${like('i.name', param)})`;
   const tagExists = (param: string): string =>
@@ -358,14 +358,14 @@ export const buildSearchQuerySql = (
   // A 'false' alternative is dropped when others remain (false OR x = x);
   // it survives only when every alternative is false.
   const orGroup = (parts: (string | null)[]): string | null => {
-    if (parts.some(part => part === null)) {
+    if (parts.includes(null)) {
       return null;
     }
     const concrete = parts as string[];
     const nonFalse = concrete.filter(part => part !== 'false');
     const effective = nonFalse.length > 0 ? nonFalse : concrete;
     return effective.length === 1
-      ? (effective[0] as string)
+      ? (effective[0]!)
       : `(${effective.join(' or ')})`;
   };
 
@@ -438,7 +438,7 @@ export const relevanceScoreSql = (
   const patternParam = (value: string): string =>
     param(`%${escapeLikePattern(value)}%`);
   const like = (column: string, pattern: string): string =>
-    `${column} ilike ${pattern} escape '\\'`;
+    String.raw`${column} ilike ${pattern} escape '\'`;
   const ingredientExists = (pattern: string): string =>
     `exists (select 1 from ingredients i where i.recipe_version_id = rv.id and ${like('i.name', pattern)})`;
   const tagExists = (pattern: string): string =>
@@ -468,7 +468,7 @@ export const relevanceScoreSql = (
     const pattern = patternParam(term.value);
     const branches: string[] = [];
     if (!term.phrase) {
-      const wholeWord = param(`\\y${escapeRegExp(term.value)}\\y`);
+      const wholeWord = param(String.raw`\y${escapeRegExp(term.value)}\y`);
       branches.push(
         `when rv.title ~* ${wholeWord}::text then ${RELEVANCE_TITLE_WHOLE_WORD}`,
       );

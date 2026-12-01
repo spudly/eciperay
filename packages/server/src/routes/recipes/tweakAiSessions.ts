@@ -143,7 +143,7 @@ const errorLogAttributes = (error: unknown) => ({
 });
 
 const PLAN_MAX_TOKENS = 4096;
-const IMPLEMENT_MAX_TOKENS = 16384;
+const IMPLEMENT_MAX_TOKENS = 16_384;
 
 const callClaudeText = async (
   system: string,

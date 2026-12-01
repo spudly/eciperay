@@ -281,7 +281,7 @@ describe('findRootVersionMismatch', () => {
   });
 
   test('throws when the root version is missing', () => {
-    const fs = makeFs(repoFiles(undefined));
+    const fs = makeFs(repoFiles());
     expect(() => findRootVersionMismatch('/repo', fs)).toThrow(
       'Expected a string version in package.json',
     );

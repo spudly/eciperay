@@ -55,7 +55,7 @@ const toIngredient = (raw: string, i: number): IngredientInput => {
 const normalizeForMatch = (text: string): string =>
   text
     .toLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+    .replaceAll(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
     .trim();
 
 /**
@@ -90,7 +90,7 @@ const parseWprmIngredients = (
   // its ingredient names matching the selected recipe's parsed ingredient
   // names. When no card can be matched, fall back to the JSON-LD strings.
   const containers = $('.wprm-recipe-container').toArray();
-  const cardItems = containers.length
+  const cardItems = containers.length > 0
     ? containers.map(container =>
         $(container).find('.wprm-recipe-ingredient').toArray(),
       )

@@ -12,7 +12,7 @@ import {normalizeRecipeTips} from './recipeTips.js';
 describe('normalizeRecipeTips', () => {
   test('returns an empty list for null and undefined', () => {
     expect(normalizeRecipeTips(null)).toEqual([]);
-    expect(normalizeRecipeTips(undefined)).toEqual([]);
+    expect(normalizeRecipeTips()).toEqual([]);
   });
 
   test('trims entries, drops blanks, and preserves order', () => {
@@ -39,7 +39,7 @@ describe('mapRowToVersionDetail tips (#635)', () => {
     const detail = mapRowToVersionDetail({
       ...row,
       tips: undefined,
-    } as Parameters<typeof mapRowToVersionDetail>[0]);
+    });
     expect(detail.tips).toEqual([]);
   });
 });
@@ -57,7 +57,7 @@ describe('mapRowToRecipeDetail tips (#635 tranche 2)', () => {
     const detail = mapRowToRecipeDetail({
       ...row,
       tips: undefined,
-    } as Parameters<typeof mapRowToRecipeDetail>[0]);
+    });
     expect(detail.tips).toEqual([]);
   });
 });

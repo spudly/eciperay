@@ -25,12 +25,12 @@ import {
   updateRecipeSlug,
   updateVersion,
 } from '../routes/recipes/versionQueries.js';
+
 import {
   defaultVisibilityForProvenance,
   deriveRecipeProvenance,
   resolveExplicitProvenance,
 } from './recipeProvenance.js';
-
 import {
   autoImageContextFromDetail,
   scheduleAutoGenerateRecipeImage,

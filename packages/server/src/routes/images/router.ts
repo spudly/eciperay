@@ -84,7 +84,7 @@ export const handleResizeImage = async (
       } catch (error) {
         logger.warn({err: error, key}, 'Original image re-check failed; skipping variant cache upload');
       }
-      if (!current || !current.buffer.equals(original.buffer)) {
+      if (!current?.buffer.equals(original.buffer)) {
         logger.warn({key, variantKey}, 'Original image changed during resize; skipping stale variant cache upload');
         return;
       }

@@ -118,7 +118,7 @@ describe('saveRecipeMetadata', () => {
 
     expect(detail.title).toBe('Updated');
     const touchCall = mockQuery.mock.calls.find(([sql]) =>
-      (sql as unknown as string).includes('update meals'),
+      (sql).includes('update meals'),
     );
     expect(touchCall).toBeDefined();
     expect(touchCall?.[0]).toContain(
@@ -172,7 +172,7 @@ describe('saveRecipeMetadata', () => {
     ).rejects.toThrow('meal bump failed');
 
     const detailCall = mockQuery.mock.calls.find(([sql]) =>
-      (sql as unknown as string).includes('from recipes r'),
+      (sql).includes('from recipes r'),
     );
     expect(detailCall).toBeUndefined();
   });
@@ -283,7 +283,7 @@ describe('saveRecipeMetadata transaction', () => {
     expect(detail.title).toBe('Updated');
     const sql = calledSql(client);
     expect(sql[0]).toBe('BEGIN');
-    expect(sql[sql.length - 1]).toBe('COMMIT');
+    expect(sql.at(-1)).toBe('COMMIT');
     expect(sql).not.toContain('ROLLBACK');
     expect(sql.some(text => text.includes('update meals'))).toBe(true);
     expect(mockRelease).toHaveBeenCalledTimes(1);

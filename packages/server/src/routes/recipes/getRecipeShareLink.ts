@@ -5,7 +5,6 @@ import type {AuthedRequest} from '../../middleware/requireAuth.js';
 import {getParam} from '../../lib/getParam.js';
 import {mapRowToRecipeDetail} from '../../lib/mapRowToRecipeDetail.js';
 import {generateShareToken, hashShareToken} from '../../lib/shareToken.js';
-
 import {recordIssuedShareToken} from '../../lib/issuedShareTokens.js';
 
 import {GET_RECIPE_DETAIL_SQL} from './queries.js';

@@ -137,9 +137,9 @@ describe('parseSearchSyntax', () => {
 
 describe('escapeLikePattern', () => {
   test('escapes backslash, percent, and underscore literally', () => {
-    expect(escapeLikePattern('50%')).toBe('50\\%');
-    expect(escapeLikePattern('a_b')).toBe('a\\_b');
-    expect(escapeLikePattern('a\\b')).toBe('a\\\\b');
+    expect(escapeLikePattern('50%')).toBe(String.raw`50\%`);
+    expect(escapeLikePattern('a_b')).toBe(String.raw`a\_b`);
+    expect(escapeLikePattern(String.raw`a\b`)).toBe(String.raw`a\\b`);
   });
 });
 
@@ -160,7 +160,7 @@ describe('buildSearchQuerySql', () => {
     // 'garlic' is fuzzy-eligible (#612), so the raw word is bound again for
     // the similarity clauses.
     expect(values).toEqual(['%garlic%', 'garlic']);
-    expect(sql).toContain("rv.title ilike $12 escape '\\'");
+    expect(sql).toContain(String.raw`rv.title ilike $12 escape '\'`);
     expect(sql).toContain("coalesce(rv.description, '') ilike $12");
     expect(sql).toContain('exists (select 1 from ingredients i');
     expect(sql).toContain('i.name ilike $12');
@@ -180,7 +180,7 @@ describe('buildSearchQuerySql', () => {
       `similarity(i.name, $13::text) > ${FUZZY_SIMILARITY_THRESHOLD}`,
     );
     // The exact ILIKE condition is still present and ORed, never replaced.
-    expect(sql).toContain("rv.title ilike $12 escape '\\'");
+    expect(sql).toContain(String.raw`rv.title ilike $12 escape '\'`);
   });
 
   test('short words, phrases, negations, and qualifiers stay exact-only (#612)', () => {
@@ -312,8 +312,8 @@ describe('buildSearchQuerySql', () => {
       12,
       'mine',
     );
-    expect(values).toEqual(['%50\\%%', '%a\\_b%']);
-    expect(sql).toContain("escape '\\'");
+    expect(values).toEqual([String.raw`%50\%%`, String.raw`%a\_b%`]);
+    expect(sql).toContain(String.raw`escape '\'`);
   });
 });
 
@@ -331,9 +331,9 @@ describe('relevanceScoreSql (#612)', () => {
       12,
     );
     // Bind order: substring pattern, whole-word regex, raw word (similarity).
-    expect(values).toEqual(['%chicken%', '\\ychicken\\y', 'chicken']);
+    expect(values).toEqual(['%chicken%', String.raw`\ychicken\y`, 'chicken']);
     expect(sql).toContain('rv.title ~* $13::text then 100');
-    expect(sql).toContain("rv.title ilike $12 escape '\\' then 50");
+    expect(sql).toContain(String.raw`rv.title ilike $12 escape '\' then 50`);
     expect(sql).toContain('i.name ilike $12');
     expect(sql).toContain('then 30');
     expect(sql).toContain("coalesce(rv.description, '') ilike $12");
@@ -355,7 +355,7 @@ describe('relevanceScoreSql (#612)', () => {
       12,
     );
     expect(values).toEqual(['%soup%', '%garlic%']);
-    expect(sql).toContain("rv.title ilike $12 escape '\\' then 50");
+    expect(sql).toContain(String.raw`rv.title ilike $12 escape '\' then 50`);
     expect(sql).toContain('i.name ilike $13');
     expect(sql).toContain('then 30');
     expect(sql).not.toContain('similarity');

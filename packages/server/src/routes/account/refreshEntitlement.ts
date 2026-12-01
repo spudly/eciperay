@@ -152,7 +152,7 @@ export const refreshEntitlement = async (
   for (let pass = 0; pass < 2; pass += 1) {
     const candidates = [...subscriptions].sort((a, b) => {
       const byStatus = statusPriority(a) - statusPriority(b);
-      return byStatus !== 0 ? byStatus : periodEndMs(b) - periodEndMs(a);
+      return byStatus === 0 ? periodEndMs(b) - periodEndMs(a) : byStatus;
     });
     // What this pass's writes may legitimately replace: the ids in
     // THIS list, plus the subscription stored when the refresh
@@ -186,7 +186,7 @@ export const refreshEntitlement = async (
             typeof sub['id'] === 'string',
         )
         .map(sub => [
-          sub['id'],
+          sub.id,
           {
             status: sub['status'] as string | null,
             updatedAt: sub['updated_at'] as string | null,

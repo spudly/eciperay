@@ -49,62 +49,55 @@ describe('getPaddleConfig', () => {
 
 describe('assertPaddleConfig', () => {
   test('accepts sandbox mode with nothing configured', () => {
-    expect(() => assertPaddleConfig({})).not.toThrow();
+    expect(() => { assertPaddleConfig({}); }).not.toThrow();
   });
 
   test('accepts a fully configured production mode', () => {
-    expect(() =>
-      assertPaddleConfig({
+    expect(() => { assertPaddleConfig({
         PADDLE_ENVIRONMENT: 'production',
         PADDLE_API_KEY: 'live-key',
         PADDLE_WEBHOOK_SECRET: 'live-secret',
-      }),
+      }); },
     ).not.toThrow();
   });
 
   test('refuses production mode without the live API key and webhook secret', () => {
-    expect(() =>
-      assertPaddleConfig({PADDLE_ENVIRONMENT: 'production'}),
+    expect(() => { assertPaddleConfig({PADDLE_ENVIRONMENT: 'production'}); },
     ).toThrow(/PADDLE_API_KEY and PADDLE_WEBHOOK_SECRET are not set/);
-    expect(() =>
-      assertPaddleConfig({
+    expect(() => { assertPaddleConfig({
         PADDLE_ENVIRONMENT: 'production',
         PADDLE_API_KEY: 'live-key',
-      }),
+      }); },
     ).toThrow(/PADDLE_WEBHOOK_SECRET is not set/);
-    expect(() =>
-      assertPaddleConfig({
+    expect(() => { assertPaddleConfig({
         PADDLE_ENVIRONMENT: 'production',
         PADDLE_WEBHOOK_SECRET: 'live-secret',
-      }),
+      }); },
     ).toThrow(/PADDLE_API_KEY is not set/);
   });
 
   test('refuses production mode with a sandbox API base', () => {
-    expect(() =>
-      assertPaddleConfig({
+    expect(() => { assertPaddleConfig({
         PADDLE_ENVIRONMENT: 'production',
         PADDLE_API_KEY: 'live-key',
         PADDLE_WEBHOOK_SECRET: 'live-secret',
         PADDLE_API_BASE: 'https://sandbox-api.paddle.com',
-      }),
+      }); },
     ).toThrow(/points at the sandbox API/);
   });
 
   test('refuses production mode with a malformed API base', () => {
-    expect(() =>
-      assertPaddleConfig({
+    expect(() => { assertPaddleConfig({
         PADDLE_ENVIRONMENT: 'production',
         PADDLE_API_KEY: 'live-key',
         PADDLE_WEBHOOK_SECRET: 'live-secret',
         PADDLE_API_BASE: 'api.paddle.com',
-      }),
+      }); },
     ).toThrow(/is not a valid URL/);
   });
 
   test('refuses sandbox mode pointed at the live API base', () => {
-    expect(() =>
-      assertPaddleConfig({PADDLE_API_BASE: 'https://api.paddle.com'}),
+    expect(() => { assertPaddleConfig({PADDLE_API_BASE: 'https://api.paddle.com'}); },
     ).toThrow(/PADDLE_ENVIRONMENT is not "production"/);
   });
 });

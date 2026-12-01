@@ -45,8 +45,8 @@ export const updatedAtMatches = (
  * backwards-compatible path).
  */
 export const resolveExpectedUpdatedAts = (
-  ifMatchHeader: string | undefined,
-  bodyExpectedUpdatedAt: string | undefined,
+  ifMatchHeader?: string,
+  bodyExpectedUpdatedAt?: string,
 ): string[] => {
   if (ifMatchHeader) {
     // Only raw empty segments are dropped: a quoted empty tag (`""`) is a
@@ -57,7 +57,7 @@ export const resolveExpectedUpdatedAts = (
       .split(',')
       .map(candidate => candidate.trim())
       .filter(candidate => candidate.length > 0)
-      .map(candidate => candidate.replace(/^W\//, '').replace(/^"|"$/g, ''));
+      .map(candidate => candidate.replace(/^W\//, '').replaceAll(/^"|"$/g, ''));
     if (candidates.includes('*')) {
       return [];
     }

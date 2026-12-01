@@ -11,11 +11,11 @@ import {
 
 const removeElementById = (svg: string, id: string): string => {
   const selfClosing = new RegExp(
-    `<[a-zA-Z][\\w:-]*[^>]*\\bid="${id}"[^>]*/>`,
+    String.raw`<[a-zA-Z][\w:-]*[^>]*\bid="${id}"[^>]*/>`,
     'gu',
   );
   const withChildren = new RegExp(
-    `<([a-zA-Z][\\w:-]*)[^>]*\\bid="${id}"[^>]*>[\\s\\S]*?</\\1>`,
+    String.raw`<([a-zA-Z][\w:-]*)[^>]*\bid="${id}"[^>]*>[\s\S]*?</\1>`,
     'gu',
   );
   return svg.replaceAll(selfClosing, '').replaceAll(withChildren, '');
@@ -23,7 +23,7 @@ const removeElementById = (svg: string, id: string): string => {
 
 const unwrapStyleDisplayNone = (svg: string, id: string): string =>
   svg.replaceAll(
-    new RegExp(`(<[^>]*\\bid="${id}"[^>]*?)\\s*style="display:none"`, 'gu'),
+    new RegExp(String.raw`(<[^>]*\bid="${id}"[^>]*?)\s*style="display:none"`, 'gu'),
     '$1',
   );
 

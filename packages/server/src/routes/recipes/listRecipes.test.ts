@@ -166,10 +166,10 @@ describe('GET /recipes', () => {
       // Relevance score (the default sort while searching, #612): pattern,
       // whole-word regex, raw word.
       '%pasta%',
-      '\\ypasta\\y',
+      String.raw`\ypasta\y`,
       'pasta',
     ]);
-    const sql = mockQuery.mock.calls[mockQuery.mock.calls.length - 1]?.[0];
+    const sql = mockQuery.mock.calls.at(-1)?.[0];
     expect(sql).toContain('similarity(rv.title, $12::text)');
     expect(sql).toContain('desc, rv.updated_at desc, rv.id desc');
   });
@@ -182,7 +182,7 @@ describe('GET /recipes', () => {
       .query({search: 'chiken'})
       .set('Authorization', 'Bearer valid-token');
     expect(res.status).toBe(200);
-    const sql = mockQuery.mock.calls[mockQuery.mock.calls.length - 1]?.[0];
+    const sql = mockQuery.mock.calls.at(-1)?.[0];
     expect(sql).toContain('similarity(rv.title, $12::text) > 0.3');
     expect(sql).toContain('similarity(i.name, $12::text) > 0.3');
   });
@@ -195,7 +195,7 @@ describe('GET /recipes', () => {
       .query({search: 'pasta', sort: 'newest'})
       .set('Authorization', 'Bearer valid-token');
     expect(res.status).toBe(200);
-    const sql = mockQuery.mock.calls[mockQuery.mock.calls.length - 1]?.[0];
+    const sql = mockQuery.mock.calls.at(-1)?.[0];
     expect(sql).toContain('order by rv.updated_at desc, rv.id desc');
     expect(sql).not.toContain('~*');
     // Only the search condition's own fuzzy bind is present.
@@ -229,10 +229,10 @@ describe('GET /recipes', () => {
       '%Soup%',
       'Soup',
       '%First%',
-      '\\yFirst\\y',
+      String.raw`\yFirst\y`,
       'First',
       '%Soup%',
-      '\\ySoup\\y',
+      String.raw`\ySoup\y`,
       'Soup',
     ]);
   });
@@ -245,16 +245,16 @@ describe('GET /recipes', () => {
       .query({search: 'First Soup'})
       .set('Authorization', 'Bearer <redacted>');
     expect(res.status).toBe(200);
-    const sql = mockQuery.mock.calls[mockQuery.mock.calls.length - 1]?.[0];
+    const sql = mockQuery.mock.calls.at(-1)?.[0];
     // Each word compiles to its own parameterized condition that may match
     // the title, the description, or an ingredient name (#611 broadening
     // the #385 word-by-word title rule).
-    expect(sql).toContain("rv.title ilike $11 escape '\\'");
+    expect(sql).toContain(String.raw`rv.title ilike $11 escape '\'`);
     expect(sql).toContain("coalesce(rv.description, '') ilike $11");
     expect(sql).toContain('exists (select 1 from ingredients i');
     // $12 is the first word's raw fuzzy bind; the second word's pattern
     // follows at $13 (#612).
-    expect(sql).toContain("rv.title ilike $13 escape '\\'");
+    expect(sql).toContain(String.raw`rv.title ilike $13 escape '\'`);
   });
 
   test('returns 400 for invalid sort or sortDir', async () => {

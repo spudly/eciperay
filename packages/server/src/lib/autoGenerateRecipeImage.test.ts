@@ -25,7 +25,7 @@ const makeDeps = (): AutoGenerateRecipeImageDeps => ({
     .mockResolvedValue({ok: true, periodStart: '2026-11-01'}),
   refund: jest
     .fn<AutoGenerateRecipeImageDeps['refund']>()
-    .mockResolvedValue(undefined),
+    .mockResolvedValue(),
   resolveEntitlementFn: jest
     .fn<AutoGenerateRecipeImageDeps['resolveEntitlementFn']>()
     .mockResolvedValue({
@@ -273,14 +273,13 @@ describe('autoImageContextFromDetail', () => {
 describe('scheduleAutoGenerateRecipeImage', () => {
   test('is a no-op for a recipe that already has an image', () => {
     const mockQuery = createMockQuery();
-    expect(() =>
-      scheduleAutoGenerateRecipeImage(
+    expect(() => { scheduleAutoGenerateRecipeImage(
         {
           ...args,
           recipe: {...args.recipe, imageUrl: 'https://cdn.example/x.png'},
         },
         mockQuery,
-      ),
+      ); },
     ).not.toThrow();
     expect(mockQuery).not.toHaveBeenCalled();
   });

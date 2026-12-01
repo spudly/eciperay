@@ -6,7 +6,7 @@ export const makePublicRecipeResponse = (
   overrides: Partial<PublicRecipeResponse> = {},
 ): PublicRecipeResponse => {
   const {userId, ...detail} = makeRecipeDetail();
-  void userId;
+  userId;
   return {
     recipe: {...detail, authorDisplayName: null},
     canonicalSlug: detail.slug,

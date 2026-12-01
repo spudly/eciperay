@@ -10,7 +10,7 @@ export const MAX_RECIPE_TIPS = 10;
 export const MAX_RECIPE_TIP_LENGTH = 280;
 
 export const normalizeRecipeTips = (
-  tips: readonly string[] | null | undefined,
+  tips?: readonly string[] | null,
 ): string[] =>
   (tips ?? [])
     .map(tip => tip.trim())

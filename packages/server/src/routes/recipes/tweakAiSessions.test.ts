@@ -3,7 +3,6 @@ import type {Response} from 'express';
 import request from 'supertest';
 
 import {RecipeImportError} from '../../lib/recipeImportToInput.js';
-
 import {makeIngredient} from '../../test/fixtures/ingredient.js';
 import {makeInstruction} from '../../test/fixtures/instruction.js';
 import {makeRecipeDetailRow} from '../../test/fixtures/recipeRow.js';
@@ -1267,7 +1266,7 @@ describe('implementTweakAiSession parse errors', () => {
       throw new actualValidateModule.AiResponseParseError(
         new Error('invalid recipe shape'),
       );
-    }) as never);
+    }));
     mockExtractJsonFromAiText.mockImplementation((text: string) => text);
   });
 
@@ -1404,7 +1403,7 @@ describe('#536 imported-recipe implement', () => {
     expect(res.body.session.phase).toBe('preview_ready');
     expect(res.body.preview.title).toBe('Improved Pasta');
     expect(anthropicCreateSpy).toHaveBeenCalledWith(
-      expect.objectContaining({max_tokens: 16384}),
+      expect.objectContaining({max_tokens: 16_384}),
     );
   });
 
@@ -1418,7 +1417,7 @@ describe('#536 imported-recipe implement', () => {
       model: 'claude-sonnet-4-5',
       stop_reason: 'max_tokens',
       stop_sequence: null,
-      usage: {input_tokens: 10, output_tokens: 16384},
+      usage: {input_tokens: 10, output_tokens: 16_384},
     } as never);
     mockApproveContext();
 

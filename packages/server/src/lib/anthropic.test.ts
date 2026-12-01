@@ -49,7 +49,7 @@ globalThis.fetch = (async (
     }),
     {status: 200, headers: {'content-type': 'application/json'}},
   );
-}) as typeof fetch;
+});
 
 process.env['ANTHROPIC_API_KEY'] = 'test-api-key';
 delete process.env['ECIPERAY_AI_FAKE'];

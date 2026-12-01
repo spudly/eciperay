@@ -25,7 +25,7 @@
 
 export type PaddleEnvironmentName = 'sandbox' | 'production';
 
-export interface PaddleConfig {
+export type PaddleConfig = {
   environment: PaddleEnvironmentName;
   apiKey: string | undefined;
   webhookSecret: string | undefined;

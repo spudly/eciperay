@@ -182,7 +182,7 @@ describe('replaceMeal', () => {
       throw new Error(result.error);
     }
     const updateCall = mockQuery.mock.calls.find(([sql]) =>
-      (sql as unknown as string)
+      (sql)
         .replaceAll(/\s+/g, ' ')
         .includes('update meals set title'),
     );
@@ -917,7 +917,7 @@ describe('replaceMeal on the default query path (transactions)', () => {
     expect(result.meal.id).toBe(MEAL_ID);
     const sql = calledSql(client);
     expect(sql[0]).toBe('BEGIN');
-    expect(sql[sql.length - 1]).toBe('COMMIT');
+    expect(sql.at(-1)).toBe('COMMIT');
     expect(sql).not.toContain('ROLLBACK');
     const updateAt = sql.findIndex(text => text.includes('update meals'));
     const deleteAt = sql.findIndex(text =>
@@ -996,7 +996,7 @@ describe('replaceMeal on the default query path (transactions)', () => {
     });
     const sql = calledSql(client);
     expect(sql[0]).toBe('BEGIN');
-    expect(sql[sql.length - 1]).toBe('COMMIT');
+    expect(sql.at(-1)).toBe('COMMIT');
     const lockAt = sql.findIndex(text => text.includes('for update'));
     const checkAt = sql.findIndex(text =>
       text.includes('select 1 from meal_ingredients'),

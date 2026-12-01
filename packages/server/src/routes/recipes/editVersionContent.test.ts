@@ -229,7 +229,7 @@ describe('POST /recipes/:id/versions/:versionId/edit', () => {
     const insert = mockQuery.mock.calls.find(([sql]) =>
       String(sql).includes('insert into recipe_versions'),
     );
-    const insertParams = insert?.[1] as unknown[];
+    const insertParams = insert?.[1]!;
     // change_summary is the 12th insert parameter ($12) — tips is $10.
     expect(insertParams[11]).toBe('Make it spicier');
   });
@@ -404,7 +404,7 @@ describe('POST /recipes/:id/versions/:versionId/edit', () => {
     const insert = mockQuery.mock.calls.find(([sql]) =>
       String(sql).includes('insert into recipe_versions'),
     );
-    const insertParams = insert?.[1] as unknown[];
+    const insertParams = insert?.[1]!;
     // description, prepTimeMin, cookTimeMin land in the insert as nulls.
     expect(insertParams[3]).toBeNull();
     expect(insertParams[5]).toBeNull();
@@ -426,7 +426,7 @@ describe('POST /recipes/:id/versions/:versionId/edit', () => {
     const update = mockQuery.mock.calls.find(([sql]) =>
       String(sql).includes('update recipe_versions'),
     );
-    const updateParams = update?.[1] as unknown[];
+    const updateParams = update?.[1]!;
     // description, prepTimeMin, cookTimeMin land in the update as nulls.
     expect(updateParams[2]).toBeNull();
     expect(updateParams[4]).toBeNull();

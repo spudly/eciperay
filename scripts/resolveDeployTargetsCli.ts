@@ -12,7 +12,7 @@ const TAG_PATTERN = /^v\d/u;
 
 // Record separator printed before each commit subject so the parser can
 // attribute every --name-only file list to the commit that touched it.
-const RECORD_SEPARATOR = '\x1e';
+const RECORD_SEPARATOR = '\u001E';
 
 const RELEASE_COMMIT_PREFIX = 'chore(release):';
 

@@ -48,14 +48,14 @@ export const createLogger = (
 export const logger: Logger = createLogger();
 
 /** The health endpoint is polled constantly; keep it out of access logs. */
-export const isHealthCheckUrl = (url: string | undefined): boolean =>
+export const isHealthCheckUrl = (url?: string): boolean =>
   url === '/api/health' || (url?.startsWith('/api/health?') ?? false);
 
 /**
  * Access logs keep only the pathname: query strings can carry reusable secrets
  * (e.g. the `t` share token for unlisted recipes).
  */
-export const toLoggableUrl = (url: string | undefined): string => {
+export const toLoggableUrl = (url?: string): string => {
   if (!url) {
     return '';
   }

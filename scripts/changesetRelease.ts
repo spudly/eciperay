@@ -4,12 +4,12 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {
-  GROUP_VERSION_PACKAGE_JSON,
+  
   readGroupVersion,
-  syncRootVersion,
+  
 } from './syncPackageVersions.ts';
 
-export {readGroupVersion, syncRootVersion};
+
 
 export type ReleaseFs = {
   readFileSync: typeof readFileSync;
@@ -33,7 +33,7 @@ export type PublishResult = {
 // this script is the changesets/action publish step and only tags the
 // already-synced master commit. It runs from the repo root (the action's
 // publish cwd).
-export const VERSION_SOURCE_PACKAGE_JSON = GROUP_VERSION_PACKAGE_JSON;
+
 
 // Changelogs are searched in this order for the new version's section when
 // building the GitHub Release notes: the app package first, then the rest
@@ -175,3 +175,5 @@ export const maybeRunChangesetReleaseCli = (
 };
 
 maybeRunChangesetReleaseCli();
+
+export {GROUP_VERSION_PACKAGE_JSON as VERSION_SOURCE_PACKAGE_JSON, syncRootVersion, readGroupVersion} from './syncPackageVersions.ts';

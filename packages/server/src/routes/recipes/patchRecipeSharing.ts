@@ -8,7 +8,6 @@ import {mapRowToRecipeDetail} from '../../lib/mapRowToRecipeDetail.js';
 import {planRequiredBody} from '../../lib/plans.js';
 import {RecipeSharingPatchSchema, validate} from '../../lib/schemas.js';
 import {generateShareToken, hashShareToken} from '../../lib/shareToken.js';
-
 import {
   clearIssuedShareTokens,
   recordIssuedShareToken,

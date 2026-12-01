@@ -1,11 +1,9 @@
 import {makeQueryResult} from '../test/fixtures/queryResult.js';
 import {makeRecipeDetailRow} from '../test/fixtures/recipeRow.js';
 import {createMockQuery} from '../test/mockQuery.js';
-
-import {hashShareToken} from './shareToken.js';
-
 import {GET_PUBLIC_RECIPE_DETAIL_SQL} from '../routes/recipes/sqlConstants.js';
 
+import {hashShareToken} from './shareToken.js';
 import {loadPublicRecipe} from './loadPublicRecipe.js';
 
 const mockQuery = createMockQuery();

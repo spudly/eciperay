@@ -38,7 +38,7 @@ export const getMe = async (
     supabaseUid: row.supabase_uid,
     email: row.email,
     displayName: row.display_name,
-    isAdmin: row.is_admin === true,
+    isAdmin: row.is_admin,
     createdAt:
       row.created_at instanceof Date
         ? row.created_at.toISOString()

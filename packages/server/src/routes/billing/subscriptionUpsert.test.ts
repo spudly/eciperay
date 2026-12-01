@@ -205,7 +205,7 @@ describe('upsertSubscription', () => {
         json: async () => ({
           data: {status: 'active', updated_at: '2026-10-13T16:00:00.000Z'},
         }),
-      }) as Response) as typeof fetch;
+      }) as Response);
 
     // Stored row is a DIFFERENT subscription with a far-future event
     // clock: a snapshot candidate is its replacement, not a stale
@@ -332,7 +332,7 @@ describe('upsertSubscription', () => {
         return Promise.resolve(makeQueryResult([row]));
       }
       if (sql.includes('insert into subscriptions')) {
-        const p = params as unknown[];
+        const p = params!;
         row = {
           ...row,
           status: p[2] as string,
@@ -360,7 +360,7 @@ describe('upsertSubscription', () => {
         json: async () => ({
           data: {status: 'active', updated_at: '2026-10-17T00:00:00.000Z'},
         }),
-      }) as Response) as typeof fetch;
+      }) as Response);
     const replacement = makeEvent({
       occurred_at: '2026-10-17T00:00:00.000Z',
       data: {...makeEvent().data, id: 'sub_new'},
@@ -405,7 +405,7 @@ describe('upsertSubscription', () => {
         json: async () => ({
           data: {status: 'active', updated_at: '2026-10-19T00:00:00.000Z'},
         }),
-      }) as Response) as typeof fetch;
+      }) as Response);
     const revived = makeEvent({
       occurred_at: '2026-10-19T00:00:00.000Z',
       data: {...makeEvent().data, id: 'sub_old'},
@@ -431,7 +431,7 @@ describe('upsertSubscription', () => {
       ({
         ok: true,
         json: async () => ({data: {status: 'active'}}),
-      }) as Response) as typeof fetch;
+      }) as Response);
     try {
       mockQuery.mockImplementation(((sql: string) => {
         if (sql.includes('from plan_prices')) {
@@ -489,7 +489,7 @@ describe('upsertSubscription', () => {
         return Promise.resolve(makeQueryResult([row]));
       }
       if (sql.includes('insert into subscriptions')) {
-        const p = params as unknown[];
+        const p = params!;
         row = {
           ...row,
           status: p[2] as string,
@@ -517,7 +517,7 @@ describe('upsertSubscription', () => {
         json: async () => ({
           data: {status: 'active', updated_at: '2026-10-15T00:00:00.000Z'},
         }),
-      }) as Response) as typeof fetch;
+      }) as Response);
     try {
       const reselect = makeEvent({
         occurred_at: '2026-10-15T00:00:00.000Z',
@@ -567,7 +567,7 @@ describe('upsertSubscription', () => {
         return Promise.resolve(makeQueryResult([{}]));
       }
       if (sql.includes('insert into subscriptions')) {
-        const p = params as unknown[];
+        const p = params!;
         row = {
           ...row,
           status: p[2] as string,
@@ -622,7 +622,7 @@ describe('upsertSubscription', () => {
         json: async () => ({
           data: {status: 'active', updated_at: '2026-10-19T00:00:00.000Z'},
         }),
-      }) as Response) as typeof fetch;
+      }) as Response);
     const revivedOld = makeEvent({
       occurred_at: '2026-10-19T00:00:00.000Z',
       data: {...makeEvent().data, id: 'sub_old'},
@@ -654,7 +654,7 @@ describe('upsertSubscription', () => {
         return Promise.resolve(makeQueryResult([row]));
       }
       if (sql.includes('insert into subscriptions')) {
-        const p = params as unknown[];
+        const p = params!;
         row = {
           ...row,
           status: p[2] as string,
@@ -686,7 +686,7 @@ describe('upsertSubscription', () => {
         json: async () => ({
           data: {status: 'active', updated_at: '2026-10-10T00:00:00.000Z'},
         }),
-      }) as Response) as typeof fetch;
+      }) as Response);
 
     // A -> B -> C: after two replacements only B fits the superseded
     // slot; A is forgotten.
@@ -781,7 +781,7 @@ describe('upsertSubscription', () => {
         return Promise.resolve(makeQueryResult([row]));
       }
       if (sql.includes('insert into subscriptions')) {
-        const p = params as unknown[];
+        const p = params!;
         row = {
           ...row,
           status: p[2] as string,
@@ -815,7 +815,7 @@ describe('upsertSubscription', () => {
         json: async () => ({
           data: {status: 'active', updated_at: '2026-10-10T00:00:00.000Z'},
         }),
-      }) as Response) as typeof fetch;
+      }) as Response);
     await snapshotFor('sub_b', '2026-10-11T00:00:00.000Z');
     await snapshotFor('sub_c', '2026-10-14T00:00:00.000Z');
     expect(row.paddle_subscription_id).toBe('sub_c');
@@ -831,7 +831,7 @@ describe('upsertSubscription', () => {
       ({
         ok: true,
         json: async () => ({data: {status: 'canceled'}}),
-      }) as Response) as typeof fetch;
+      }) as Response);
     try {
       mockQuery.mockClear();
       const delayedActive = makeEvent({
@@ -858,7 +858,7 @@ describe('upsertSubscription', () => {
           ok: false,
           status: 503,
           json: async () => ({}),
-        }) as Response) as typeof fetch;
+        }) as Response);
       mockQuery.mockClear();
       await expect(
         upsertSubscription(delayedActive, 'user-uuid-1', mockQuery),
@@ -898,7 +898,7 @@ describe('upsertSubscription', () => {
         );
       }
       if (sql.includes('insert into subscriptions')) {
-        insertParams = params as unknown[];
+        insertParams = params!;
         return Promise.resolve(makeQueryResult([{}]));
       }
       return Promise.resolve(makeQueryResult([]));
@@ -912,7 +912,7 @@ describe('upsertSubscription', () => {
         : ({
             ok: true,
             json: async () => ({data: livePayload}),
-          } as Response)) as typeof fetch;
+          } as Response));
     try {
       const delayedActivation = makeEvent({
         occurred_at: '2026-10-17T00:00:00.000Z',
@@ -1001,7 +1001,7 @@ describe('upsertSubscription', () => {
         json: async () => ({
           data: {status: 'canceled', updated_at: '2026-10-18T00:00:00.000Z'},
         }),
-      }) as Response) as typeof fetch;
+      }) as Response);
     try {
       const snapshot = makeEvent({
         occurred_at: '2026-10-17T00:00:00.000Z',
@@ -1064,7 +1064,7 @@ describe('upsertSubscription', () => {
         json: async () => ({
           data: {status: 'active', updated_at: liveUpdatedAt},
         }),
-      }) as Response) as typeof fetch;
+      }) as Response);
     try {
       const delayed = makeEvent({
         occurred_at: '2026-10-17T00:00:00.000Z',
@@ -1135,7 +1135,7 @@ describe('upsertSubscription', () => {
         json: async () => ({
           data: {status: 'active', updated_at: '2026-10-18T12:00:00.000Z'},
         }),
-      }) as Response) as typeof fetch;
+      }) as Response);
     try {
       const reselect = makeEvent({
         occurred_at: '2026-10-18T12:00:00.100Z',
@@ -1275,7 +1275,7 @@ describe('upsertSubscription', () => {
       ({
         ok: true,
         json: async () => ({data: livePayload}),
-      }) as Response) as typeof fetch;
+      }) as Response);
     try {
       const delayed = makeEvent({
         occurred_at: '2026-10-17T00:00:00.000Z',
@@ -1392,7 +1392,7 @@ describe('upsertSubscription', () => {
         json: async () => ({
           data: {status: 'active', updated_at: '2026-10-12T00:00:00.000Z'},
         }),
-      }) as Response) as typeof fetch;
+      }) as Response);
     try {
       await expect(
         upsertSubscription(reselect, 'user-uuid-1', mockQuery, {
@@ -1445,7 +1445,7 @@ describe('upsertSubscription', () => {
       ({
         ok: true,
         json: async () => ({data: livePayload}),
-      }) as Response) as typeof fetch;
+      }) as Response);
     try {
       const reselect = makeEvent({
         occurred_at: '2026-10-15T00:00:00.000Z',
@@ -1481,7 +1481,7 @@ describe('upsertSubscription', () => {
           ok: false,
           status: 503,
           json: async () => ({}),
-        }) as Response) as typeof fetch;
+        }) as Response);
       await expect(
         upsertSubscription(reselect, 'user-uuid-1', mockQuery, {
           snapshot: true,
@@ -1495,7 +1495,7 @@ describe('upsertSubscription', () => {
           json: async () => ({
             data: {status: 'active', updated_at: '2026-10-15T00:00:00.000Z'},
           }),
-        }) as Response) as typeof fetch;
+        }) as Response);
       await expect(
         upsertSubscription(reselect, 'user-uuid-1', mockQuery, {
           snapshot: true,
@@ -1611,7 +1611,7 @@ describe('upsertSubscription', () => {
         json: async () => ({
           data: {status: 'canceled', updated_at: '2026-10-16T00:00:00.000Z'},
         }),
-      }) as Response) as typeof fetch;
+      }) as Response);
     try {
       await expect(
         upsertSubscription(canceledA, 'user-uuid-1', mockQuery, {
@@ -1658,7 +1658,7 @@ describe('upsertSubscription', () => {
         return {ok: false, status: 503, json: async () => ({})} as Response;
       }
       return {ok: true, json: async () => ({data: payload})} as Response;
-    }) as typeof fetch;
+    });
     const canceledA = makeEvent({
       occurred_at: '2026-10-16T00:00:00.000Z',
       data: {...makeEvent().data, id: 'sub_a', status: 'canceled'},
@@ -2047,7 +2047,7 @@ describe('upsertSubscription', () => {
         return Promise.resolve(makeQueryResult(row ? [row] : []));
       }
       if (sql.includes('insert into subscriptions')) {
-        const p = params as unknown[];
+        const p = params!;
         row = {
           status: p[2],
           past_due_since: p[9],
@@ -2074,7 +2074,7 @@ describe('upsertSubscription', () => {
     await expect(
       upsertSubscription(webhookA, 'user-uuid-1', mockQuery),
     ).resolves.toBe('applied');
-    expect(row?.['paddle_last_event_at']).toBe('2026-10-19T12:00:00.000Z');
+    expect((row as Record<string, unknown> | null)?.['paddle_last_event_at']).toBe('2026-10-19T12:00:00.000Z');
 
     // sub_b replaces sub_a via refresh; sub_a becomes superseded
     // with the .000 clock. Snapshot replacements verify the
@@ -2088,7 +2088,7 @@ describe('upsertSubscription', () => {
         json: async () => ({
           data: {status: 'active', updated_at: '2026-10-19T13:00:00.000Z'},
         }),
-      }) as Response) as typeof fetch;
+      }) as Response);
     await expect(
       upsertSubscription(
         makeEvent({
@@ -2102,8 +2102,8 @@ describe('upsertSubscription', () => {
     ).resolves.toBe('applied');
     global.fetch = realFetch;
     delete process.env['PADDLE_API_KEY'];
-    expect(row?.['superseded_subscription_id']).toBe('sub_a');
-    expect(row?.['superseded_last_event_at']).toBe('2026-10-19T12:00:00.000Z');
+    expect((row as Record<string, unknown> | null)?.['superseded_subscription_id']).toBe('sub_a');
+    expect((row as Record<string, unknown> | null)?.['superseded_last_event_at']).toBe('2026-10-19T12:00:00.000Z');
 
     // Refresh reselects the unchanged sub_a: its revision (.000)
     // equals the superseded clock (.000), so it applies — had the
@@ -2117,7 +2117,7 @@ describe('upsertSubscription', () => {
         json: async () => ({
           data: {status: 'active', updated_at: '2026-10-19T12:00:00.000Z'},
         }),
-      }) as Response) as typeof fetch;
+      }) as Response);
     try {
       await expect(
         upsertSubscription(
@@ -2134,7 +2134,7 @@ describe('upsertSubscription', () => {
       global.fetch = realFetch;
       delete process.env['PADDLE_API_KEY'];
     }
-    expect(row?.['paddle_subscription_id']).toBe('sub_a');
+    expect((row as Record<string, unknown> | null)?.['paddle_subscription_id']).toBe('sub_a');
   });
 
   test('snapshot past_due seeds the grace clock from the period start', async () => {
@@ -2230,7 +2230,7 @@ describe('upsertSubscription', () => {
         json: async () => ({
           data: {status: 'past_due', updated_at: '2026-10-17T00:00:00.000Z'},
         }),
-      }) as Response) as typeof fetch;
+      }) as Response);
     mockQuery.mockImplementation(
       mockWithPastDueRow('sub_old', '2026-10-18T00:00:00.000Z'),
     );
@@ -2330,7 +2330,7 @@ describe('upsertSubscription', () => {
         ok: false,
         status: 503,
         json: async () => ({}),
-      }) as Response) as typeof fetch;
+      }) as Response);
     try {
       const delayed = makeEvent({
         occurred_at: '2026-10-17T00:00:00.000Z',
@@ -2386,7 +2386,7 @@ describe('upsertSubscription', () => {
       ({
         ok: true,
         json: async () => ({data: {status: 'active'}}),
-      }) as Response) as typeof fetch;
+      }) as Response);
     try {
       const delayed = makeEvent({
         occurred_at: '2026-10-17T00:00:00.000Z',
@@ -2445,7 +2445,7 @@ describe('upsertSubscription', () => {
         ok: false,
         status: 503,
         json: async () => ({}),
-      }) as Response) as typeof fetch;
+      }) as Response);
     try {
       const snapshot = makeEvent({
         occurred_at: '2026-10-17T00:00:00.000Z',
@@ -2503,7 +2503,7 @@ describe('upsertSubscription', () => {
       ({
         ok: true,
         json: async () => ({data: {status: 'active'}}),
-      }) as Response) as typeof fetch;
+      }) as Response);
     try {
       const snapshot = makeEvent({
         occurred_at: '2026-10-17T00:00:00.000Z',
@@ -2559,7 +2559,7 @@ describe('upsertSubscription', () => {
       ({
         ok: true,
         json: async () => ({data: {status: 'active'}}),
-      }) as Response) as typeof fetch;
+      }) as Response);
     try {
       const reselect = makeEvent({
         occurred_at: '2026-10-15T00:00:00.000Z',
@@ -2663,7 +2663,7 @@ describe('upsertSubscription', () => {
         json: async () => ({
           data: {status: 'active', updated_at: '2026-10-17T00:00:01.000Z'},
         }),
-      }) as Response) as typeof fetch;
+      }) as Response);
     try {
       const unidentified = makeEvent({
         occurred_at: '2026-10-18T00:00:00.000Z',

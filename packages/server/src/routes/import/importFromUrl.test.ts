@@ -131,7 +131,7 @@ describe('POST /recipes/import/url', () => {
       String(args[0]).includes('insert into recipe_versions'),
     );
     expect(versionInsert).toBeDefined();
-    const params = versionInsert?.[1] as unknown[];
+    const params = versionInsert?.[1]!;
     // Description saved is the rewritten dish description, never the
     // source's headnote prose verbatim.
     expect(params[3]).toBe(REWRITTEN);
@@ -166,7 +166,7 @@ describe('POST /recipes/import/url', () => {
     const versionInsert = mockQuery.mock.calls.find(args =>
       String(args[0]).includes('insert into recipe_versions'),
     );
-    const params = versionInsert?.[1] as unknown[];
+    const params = versionInsert?.[1]!;
     expect(params[3]).toBeNull();
     expect(JSON.stringify(mockQuery.mock.calls)).not.toContain('grandmother');
   });

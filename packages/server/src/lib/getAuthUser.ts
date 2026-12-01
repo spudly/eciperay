@@ -2,6 +2,7 @@ import type {Request} from 'express';
 import type {User} from '@supabase/supabase-js';
 
 import {supabase} from '../supabase.js';
+
 import {logger} from './logger.js';
 
 export const extractBearerToken = (req: Request): string | null => {
@@ -53,11 +54,11 @@ export const lookupAuthUserFromRequest = async (
     const result = await supabase.auth.getUser(token);
     data = result.data;
     error = result.error;
-  } catch (thrown) {
+  } catch (error_) {
     // Log the cause (never the bearer token): without it, an auth outage
     // and a network failure are indistinguishable behind the caller's 503.
     logger.warn(
-      {err: thrown},
+      {err: error_},
       'Supabase getUser threw; auth lookup unavailable',
     );
     return {status: 'unavailable'};

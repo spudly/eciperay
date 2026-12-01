@@ -8,7 +8,7 @@ import {
 describe('withTimeout', () => {
   test('resolves with the operation result when it settles within the bound', async () => {
     await expect(
-      withTimeout(Promise.resolve('done'), 1_000, 'stage'),
+      withTimeout(Promise.resolve('done'), 1000, 'stage'),
     ).resolves.toBe('done');
   });
 
@@ -24,7 +24,7 @@ describe('withTimeout', () => {
 
   test('propagates a rejection that lands before the bound', async () => {
     await expect(
-      withTimeout(Promise.reject(new Error('boom')), 1_000, 'stage'),
+      withTimeout(Promise.reject(new Error('boom')), 1000, 'stage'),
     ).rejects.toThrow('boom');
   });
 });
@@ -36,7 +36,7 @@ describe('withTimeoutSignal', () => {
       withTimeoutSignal(signal => {
         seenSignal = signal;
         return Promise.resolve('done');
-      }, 1_000, 'stage'),
+      }, 1000, 'stage'),
     ).resolves.toBe('done');
     expect(seenSignal?.aborted).toBe(false);
   });
@@ -57,7 +57,7 @@ describe('withTimeoutSignal', () => {
     await expect(
       withTimeoutSignal(
         () => Promise.reject(new Error('boom')),
-        1_000,
+        1000,
         'stage',
       ),
     ).rejects.toThrow('boom');
@@ -72,7 +72,7 @@ describe('withTimeoutOrNull', () => {
 
   test('still rejects on a non-timeout error', async () => {
     await expect(
-      withTimeoutOrNull(Promise.reject(new Error('boom')), 1_000, 'stage'),
+      withTimeoutOrNull(Promise.reject(new Error('boom')), 1000, 'stage'),
     ).rejects.toThrow('boom');
   });
 });

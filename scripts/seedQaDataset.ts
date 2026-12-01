@@ -257,14 +257,14 @@ export const readSeedConfig = (
       `Missing required environment variables: ${missing.join(', ')}`,
     );
   }
-  const baseUrl = (env['QA_BASE_URL'] as string).replace(/\/+$/u, '');
+  const baseUrl = (env['QA_BASE_URL']!).replace(/\/+$/u, '');
   assertQaTarget(baseUrl);
   return {
     baseUrl,
-    supabaseUrl: (env['QA_SUPABASE_URL'] as string).replace(/\/+$/u, ''),
-    supabaseAnonKey: env['QA_SUPABASE_ANON_KEY'] as string,
-    email: env['QA_EMAIL'] as string,
-    password: env['QA_PASSWORD'] as string,
+    supabaseUrl: (env['QA_SUPABASE_URL']!).replace(/\/+$/u, ''),
+    supabaseAnonKey: env['QA_SUPABASE_ANON_KEY']!,
+    email: env['QA_EMAIL']!,
+    password: env['QA_PASSWORD']!,
   };
 };
 
@@ -313,9 +313,9 @@ export const listQaRecipeTitles = async (
   if (!response.ok) {
     throw new Error(`Listing QA recipes failed with HTTP ${response.status}.`);
   }
-  const body = (await response.json()) as unknown;
+  const body = (await response.json());
   if (!Array.isArray(body)) {
-    throw new Error('Listing QA recipes did not return an array.');
+    throw new TypeError('Listing QA recipes did not return an array.');
   }
   return body.map(item => (item as {title: string}).title);
 };
@@ -382,7 +382,7 @@ export const isDirectRun = (
 
 export const runSeedQaDatasetCli = async (
   env: Record<string, string | undefined> = process.env,
-  fetchFn: SeedFetch = fetch as SeedFetch,
+  fetchFn: SeedFetch = fetch,
 ): Promise<void> => {
   try {
     const config = readSeedConfig(env);

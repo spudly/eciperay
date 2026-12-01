@@ -32,7 +32,7 @@ describe('GET /api/images/resize', () => {
           : original,
       upload,
     });
-    const res = await request(makeApp(storage, resize as never)).get(
+    const res = await request(makeApp(storage, resize)).get(
       '/api/images/resize?path=user-1/recipe-1&w=400',
     );
     expect(res.status).toBe(200);
@@ -68,7 +68,7 @@ describe('GET /api/images/resize', () => {
       releaseUpload = resolve;
     });
     const upload = jest.fn(() => uploadPromise);
-    const storage = makeStorage({upload: upload as never});
+    const storage = makeStorage({upload});
     // If the handler awaited the upload before sending, this request could
     // only complete after releaseUpload() — it must complete while the
     // upload is still pending.
