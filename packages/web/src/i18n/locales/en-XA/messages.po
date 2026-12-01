@@ -6,6 +6,56 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #. js-lingui-explicit-id
+#: src/pages/useRecipeCommentsProps.ts:135
+msgid "recipeComments.couldNotDelete"
+msgstr "Could not delete comment~"
+
+#. js-lingui-explicit-id
+#: src/pages/useRecipeCommentsProps.ts:103
+msgid "recipeComments.couldNotPost"
+msgstr "Could not post comment~"
+
+#. js-lingui-explicit-id
+#: src/pages/useRecipeSharingProps.tsx:134
+msgid "recipeSharing.couldNotRotate"
+msgstr "Could not rotate the share link: {error}~"
+
+#. js-lingui-explicit-id
+#: src/pages/useRecipeCommentsProps.ts:120
+msgid "recipeComments.couldNotUpdate"
+msgstr "Could not update comment~"
+
+#. js-lingui-explicit-id
+#: src/pages/useRecipeSharingProps.tsx:110
+msgid "recipeSharing.couldNotUpdate"
+msgstr "Could not update sharing settings: {error}~"
+
+#. js-lingui-explicit-id
+#: src/pages/useRecipeSharingProps.tsx:276
+msgid "recipeSharing.permalinkCopied"
+msgstr "Permalink copied~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeDetailHost.tsx:261
+msgid "recipeDetail.cookLogRateLabel"
+msgstr "Rate {star} out of 5 stars~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeDetailHost.tsx:357
+msgid "recipeDetail.cookLogSaveLabel"
+msgstr "Save~"
+
+#. js-lingui-explicit-id
+#: src/pages/useRecipeSharingProps.tsx:252
+msgid "recipeSharing.linkCopied"
+msgstr "Share link copied~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeDetailHost.tsx:244
+msgid "recipeDetail.cookLogStarRatingLabel"
+msgstr "Star rating~"
+
+#. js-lingui-explicit-id
 #: src/pages/legal/termsOfServiceContent.ts:30
 msgid "termsOfService.agreementBodyEnd"
 msgstr " By creating an account or using Eciperay, you agree to these Terms of Service (\"Terms\"). If you do not agree, do not use the service.~"
@@ -170,7 +220,7 @@ msgid "legal.period"
 msgstr ".~"
 
 #. js-lingui-explicit-id
-#: src/pages/ProfilePage.tsx:53
+#: src/pages/ProfilePage.tsx:61
 msgid "profile.importFailed"
 msgstr "{count} failed.~"
 
@@ -180,17 +230,27 @@ msgid "profile.planLabel"
 msgstr "{plan} plan~"
 
 #. js-lingui-explicit-id
+#: src/pages/auth/SignupPage.tsx:76
+msgid "signup.confirmationBody"
+msgstr "A confirmation link is headed to {email} — confirm there, then sign in.~"
+
+#. js-lingui-explicit-id
 #: src/pages/legal/termsOfServiceContent.ts:132
 msgid "termsOfService.acceptableUseTitle"
 msgstr "Acceptable use~"
 
 #. js-lingui-explicit-id
-#: src/pages/ProfilePage.tsx:289
+#: src/pages/legal/legalDocumentData.ts:134
+msgid "legal.footerAccountColumnTitle"
+msgstr "Account~"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx:311
 msgid "profile.deleteAccountError"
 msgstr "Account deletion failed~"
 
 #. js-lingui-explicit-id
-#: src/pages/ProfilePage.tsx:257
+#: src/pages/ProfilePage.tsx:279
 msgid "profile.exportAccountError"
 msgstr "Account export failed~"
 
@@ -213,6 +273,11 @@ msgstr "Active~"
 #: src/components/profile/subscriptionData.ts:43
 msgid "profile.statusActiveRenews"
 msgstr "Active — renews {date}~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1208
+msgid "recipeForm.ingredientLinksEmpty"
+msgstr "Add ingredient names and steps first, then link them here.~"
 
 #. js-lingui-explicit-id
 #: src/pages/legal/termsOfServiceContent.ts:25
@@ -260,7 +325,7 @@ msgid "forgotPassword.backLabel"
 msgstr "Back to sign in~"
 
 #. js-lingui-explicit-id
-#: src/pages/auth/SignupPage.tsx:83
+#: src/pages/auth/SignupPage.tsx:82
 msgid "signup.backLabel"
 msgstr "Back to sign in~"
 
@@ -270,8 +335,8 @@ msgid "privacyPolicy.choicesCameraLabel"
 msgstr "Camera and photos:~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:1067
-#: src/pages/RecipeDetailHost.tsx:1111
+#: src/pages/RecipeDetailHost.tsx:917
+#: src/pages/RecipeDetailHost.tsx:961
 msgid "recipeDetail.cancelLabel"
 msgstr "Cancel~"
 
@@ -321,6 +386,11 @@ msgid "privacyPolicy.childrenTitle"
 msgstr "Children~"
 
 #. js-lingui-explicit-id
+#: src/pages/MarketingLandingPage.tsx:37
+msgid "landing.heroSubtitle"
+msgstr "Clip a recipe from anywhere, make it your own with a little AI help, and share the keepers with friends or the whole community.~"
+
+#. js-lingui-explicit-id
 #: src/pages/legal/privacyPolicyContent.ts:616
 msgid "privacyPolicy.choicesCommentsLabel"
 msgstr "Comments:~"
@@ -331,8 +401,8 @@ msgid "privacyPolicy.infoRatingsLabel"
 msgstr "Community ratings:~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:1054
-#: src/pages/RecipeDetailHost.tsx:1096
+#: src/pages/RecipeDetailHost.tsx:904
+#: src/pages/RecipeDetailHost.tsx:946
 msgid "recipeDetail.confirmDeleteLabel"
 msgstr "Confirm delete~"
 
@@ -347,7 +417,7 @@ msgid "privacyPolicy.contactTitle"
 msgstr "Contact us~"
 
 #. js-lingui-explicit-id
-#: src/pages/MarketingLandingPage.tsx:74
+#: src/pages/MarketingLandingPage.tsx:72
 msgid "landing.featureTwoTitle"
 msgstr "Cook with confidence~"
 
@@ -357,77 +427,59 @@ msgid "privacyPolicy.infoCookieLabel"
 msgstr "Cookie and consent preferences:~"
 
 #. js-lingui-explicit-id
-#: src/pages/useRecipeSharingProps.tsx:282
+#: src/pages/RecipeDetailHost.tsx:264
+#: src/pages/useRecipeSharingProps.test.tsx:43
 msgid "recipeSharing.copyPermalinkLabel"
 msgstr "Copy~"
 
 #. js-lingui-explicit-id
-#: src/pages/useRecipeSharingProps.tsx:258
+#: src/pages/RecipeDetailHost.tsx:260
+#: src/pages/useRecipeSharingProps.test.tsx:39
 msgid "recipeSharing.copyLinkLabel"
 msgstr "Copy share link~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:463
+#: src/pages/RecipeDetailHost.tsx:299
 msgid "recipeDetail.couldNotActivateVersion"
 msgstr "Could not activate version~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:476
+#: src/pages/RecipeDetailHost.tsx:312
 msgid "recipeDetail.couldNotCreateVersion"
 msgstr "Could not create a new version~"
 
 #. js-lingui-explicit-id
-#: src/pages/useRecipeCommentsProps.ts:135
-msgid "recipeComments.couldNotDelete"
-msgstr "Could not delete comment~"
-
-#. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:726
+#: src/pages/RecipeDetailHost.tsx:520
 msgid "recipeDetail.couldNotDeleteCookLogEntry"
 msgstr "Could not delete entry: {error}~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:567
+#: src/pages/RecipeDetailHost.tsx:361
 msgid "recipeDetail.couldNotDeleteRecipe"
 msgstr "Could not delete recipe: {error}~"
 
 #. js-lingui-explicit-id
-#: src/pages/useRecipeCommentsProps.ts:103
-msgid "recipeComments.couldNotPost"
-msgstr "Could not post comment~"
-
-#. js-lingui-explicit-id
-#: src/pages/useRecipeSharingProps.tsx:134
-msgid "recipeSharing.couldNotRotate"
-msgstr "Could not rotate the share link: {error}~"
-
-#. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:599
+#: src/pages/RecipeDetailHost.tsx:393
 msgid "recipeDetail.couldNotSaveRating"
 msgstr "Could not save your rating~"
 
 #. js-lingui-explicit-id
-#: src/pages/useRecipeCommentsProps.ts:120
-msgid "recipeComments.couldNotUpdate"
-msgstr "Could not update comment~"
+#: src/pages/legal/legalDocumentData.ts:141
+msgid "legal.footerCreateAccountLabel"
+msgstr "Create account~"
 
 #. js-lingui-explicit-id
-#: src/pages/useRecipeSharingProps.tsx:110
-msgid "recipeSharing.couldNotUpdate"
-msgstr "Could not update sharing settings: {error}~"
-
-#. js-lingui-explicit-id
-#: src/pages/RecipeFormHost.tsx:1404
+#: src/pages/RecipeFormHost.tsx:1894
 msgid "recipeForm.cropAreaLabel"
 msgstr "Crop area. Arrow keys move the crop area; Shift plus arrow keys resize it.~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeFormHost.tsx:1378
+#: src/pages/RecipeFormHost.tsx:1865
 msgid "recipeForm.cropInstructions"
 msgstr "Crop image — drag the box to move it, drag its corner to resize, or focus it and use the arrow keys (Shift + arrow keys resizes).~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeFormHost.tsx:1338
+#: src/pages/RecipeFormHost.tsx:1825
 msgid "recipeForm.cropDialogLabel"
 msgstr "Crop recipe image~"
 
@@ -437,38 +489,38 @@ msgid "privacyPolicy.retentionTitle"
 msgstr "Data retention and security~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:1048
+#: src/pages/RecipeDetailHost.tsx:898
 msgid "recipeDetail.deleteRecipeDescription"
 msgstr "Delete \"{title}\"?~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:1082
+#: src/pages/RecipeDetailHost.tsx:932
 msgid "recipeDetail.deleteCookLogTitle"
 msgstr "Delete cook log entry~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:1044
+#: src/pages/RecipeDetailHost.tsx:894
 msgid "recipeDetail.deleteRecipeTitle"
 msgstr "Delete recipe~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:1088
+#: src/pages/RecipeDetailHost.tsx:938
 msgid "recipeDetail.deleteCookLogDescription"
 msgstr "Delete the cook log from {date}?~"
 
 #. js-lingui-explicit-id
-#: src/pages/ProfilePage.tsx:270
+#: src/pages/ProfilePage.tsx:292
 msgid "profile.deleteAccountConfirm"
 msgstr "Delete your account and all associated data? This cannot be undone.~"
 
 #. js-lingui-explicit-id
-#: src/pages/ProfilePage.tsx:493
+#: src/pages/ProfilePage.tsx:716
 msgid "profile.deleteAccountPending"
 msgstr "Deleting account…~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:1058
-#: src/pages/RecipeDetailHost.tsx:1100
+#: src/pages/RecipeDetailHost.tsx:908
+#: src/pages/RecipeDetailHost.tsx:950
 msgid "recipeDetail.deletingLabel"
 msgstr "Deleting…~"
 
@@ -488,12 +540,17 @@ msgid "termsOfService.disclaimersTitle"
 msgstr "Disclaimers~"
 
 #. js-lingui-explicit-id
-#: src/pages/MarketingLandingPage.tsx:45
+#: src/pages/legal/legalDocumentData.ts:124
+msgid "legal.footerDiscoverLabel"
+msgstr "Discover~"
+
+#. js-lingui-explicit-id
+#: src/pages/MarketingLandingPage.tsx:43
 msgid "landing.discoverCta"
 msgstr "Discover public recipes~"
 
 #. js-lingui-explicit-id
-#: src/pages/DiscoverPage.tsx:91
+#: src/pages/RecipesPage.tsx:725
 msgid "discover.title"
 msgstr "Discover recipes~"
 
@@ -508,7 +565,7 @@ msgid "termsOfService.acceptableInterfere"
 msgstr "Do not interfere with or disrupt the service, including by automated scraping or abuse.~"
 
 #. js-lingui-explicit-id
-#: src/pages/legal/legalDocumentData.ts:120
+#: src/pages/legal/legalDocumentData.ts:168
 msgid "legal.doNotSellLabel"
 msgstr "Do Not Sell or Share My Personal Information~"
 
@@ -523,19 +580,9 @@ msgid "termsOfService.acceptableUnlawful"
 msgstr "Do not use the service for unlawful purposes.~"
 
 #. js-lingui-explicit-id
-#: src/pages/ProfilePage.tsx:476
-msgid "profile.accountDataDescription"
-msgstr "Take a copy of your profile, recipes, share grants, ratings, and comments with you — or permanently delete your account.~"
-
-#. js-lingui-explicit-id
 #: src/pages/TweakAiPage.tsx:43
 msgid "aiTweak.phaseCompletedLabel"
 msgstr "Draft saved.~"
-
-#. js-lingui-explicit-id
-#: src/pages/RecipeFormHost.tsx:1089
-msgid "recipeForm.imageEmptyMessage"
-msgstr "Every keeper deserves a photo — drag and drop one here, paste from your clipboard, browse or take a photo below, or generate one with AI~"
 
 #. js-lingui-explicit-id
 #: src/pages/legal/termsOfServiceContent.ts:44
@@ -558,7 +605,7 @@ msgid "termsOfService.disclaimersBody"
 msgstr "Eciperay is provided on an \"as is\" and \"as available\" basis without warranties of any kind, whether express or implied, including merchantability, fitness for a particular purpose, and non-infringement. We do not guarantee that the service will be uninterrupted, secure, or error-free.~"
 
 #. js-lingui-explicit-id
-#: src/pages/ConsentPreferencesPage.tsx:91
+#: src/pages/ConsentPreferencesPage.tsx:94
 msgid "consentPreferences.description"
 msgstr "Eciperay uses cookies and product analytics (PostHog) to improve the service, only with your consent. You can change your choice at any time here — changes take effect immediately, without reloading the page.~"
 
@@ -568,22 +615,37 @@ msgid "forgotPassword.confirmationTitle"
 msgstr "Email sent~"
 
 #. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1559
+msgid "recipeForm.imageEmptyMessage"
+msgstr "Every keeper deserves a photo — drag and drop one here, paste from your clipboard, browse or take a photo below, or generate one with AI~"
+
+#. js-lingui-explicit-id
+#: src/pages/MarketingLandingPage.tsx:33
+msgid "landing.heroTitle"
+msgstr "Every recipe you love, in one place — ready when you are~"
+
+#. js-lingui-explicit-id
 #: src/components/profile/subscriptionData.ts:67
 msgid "profile.statusExpired"
 msgstr "Expired~"
 
 #. js-lingui-explicit-id
-#: src/pages/ProfilePage.tsx:350
+#: src/pages/legal/legalDocumentData.ts:121
+msgid "legal.footerExploreColumnTitle"
+msgstr "Explore~"
+
+#. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx:372
 msgid "profile.exportRecipesError"
 msgstr "Export failed~"
 
 #. js-lingui-explicit-id
-#: src/pages/ProfilePage.tsx:462
+#: src/pages/ProfilePage.tsx:685
 msgid "profile.exportLabel"
 msgstr "Export selected ({count})~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:733
+#: src/pages/RecipeDetailHost.tsx:527
 msgid "recipeDetail.deleteCookLogEntryFailed"
 msgstr "Failed to delete entry~"
 
@@ -598,7 +660,7 @@ msgid "privacyPolicy.infoFeedbackShortcutLabel"
 msgstr "Feedback shortcut preference:~"
 
 #. js-lingui-explicit-id
-#: src/pages/ProfilePage.tsx:34
+#: src/pages/ProfilePage.tsx:42
 msgid "profile.importFileError"
 msgstr "File must contain a non-empty recipes array~"
 
@@ -608,7 +670,7 @@ msgid "profile.planFree"
 msgstr "Free~"
 
 #. js-lingui-explicit-id
-#: src/pages/MarketingLandingPage.tsx:56
+#: src/pages/MarketingLandingPage.tsx:54
 msgid "landing.mobileAppCta"
 msgstr "Get the mobile app~"
 
@@ -618,7 +680,15 @@ msgid "pay.homeLabel"
 msgstr "Go to Eciperay home~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:240
+#: src/pages/legal/legalDocumentData.ts:128
+msgid "legal.footerHomeLabel"
+msgstr "Home~"
+
+#. js-lingui-explicit-id
+#: src/pages/CookingModePage.tsx:168
+#: src/pages/HomePage.tsx:148
+#: src/pages/RecipeDetailHost.tsx:853
+#: src/pages/RecipesPage.tsx:608
 msgid "recipeDetail.cookLogHeading"
 msgstr "How did it go?~"
 
@@ -633,17 +703,17 @@ msgid "privacyPolicy.infoImagesLabel"
 msgstr "Images:~"
 
 #. js-lingui-explicit-id
-#: src/pages/ProfilePage.tsx:382
+#: src/pages/ProfilePage.tsx:407
 msgid "profile.importError"
 msgstr "Import failed~"
 
 #. js-lingui-explicit-id
-#: src/pages/MarketingLandingPage.tsx:63
+#: src/pages/MarketingLandingPage.tsx:61
 msgid "landing.featureOneTitle"
 msgstr "Import from anywhere~"
 
 #. js-lingui-explicit-id
-#: src/pages/ProfilePage.tsx:45
+#: src/pages/ProfilePage.tsx:53
 msgid "profile.importSummary"
 msgstr "Imported {count} recipe(s) — ready when you are.~"
 
@@ -651,6 +721,11 @@ msgstr "Imported {count} recipe(s) — ready when you are.~"
 #: src/pages/legal/privacyPolicyContent.ts:45
 msgid "privacyPolicy.informationTitle"
 msgstr "Information we collect~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1129
+msgid "recipeForm.ingredientLinksLabel"
+msgstr "Ingredient links~"
 
 #. js-lingui-explicit-id
 #: src/pages/legal/privacyPolicyContent.ts:27
@@ -663,42 +738,12 @@ msgid "termsOfService.lastUpdated"
 msgstr "June 18, 2026~"
 
 #. js-lingui-explicit-id
-#: src/pages/MarketingLandingPage.tsx:89
+#: src/pages/MarketingLandingPage.tsx:87
 msgid "landing.featureThreeDescription"
 msgstr "Keep a recipe to yourself, pass an unlisted link to a friend, or publish it for everyone — your call, every time.~"
 
 #. js-lingui-explicit-id
-#: src/pages/legal/legalDocumentData.ts:100
-msgid "legal.footerExploreColumnTitle"
-msgstr "Explore~"
-
-#. js-lingui-explicit-id
-#: src/pages/legal/legalDocumentData.ts:100
-msgid "legal.footerDiscoverLabel"
-msgstr "Discover~"
-
-#. js-lingui-explicit-id
-#: src/pages/legal/legalDocumentData.ts:100
-msgid "legal.footerHomeLabel"
-msgstr "Home~"
-
-#. js-lingui-explicit-id
-#: src/pages/legal/legalDocumentData.ts:100
-msgid "legal.footerAccountColumnTitle"
-msgstr "Account~"
-
-#. js-lingui-explicit-id
-#: src/pages/legal/legalDocumentData.ts:100
-msgid "legal.footerCreateAccountLabel"
-msgstr "Create account~"
-
-#. js-lingui-explicit-id
-#: src/pages/legal/legalDocumentData.ts:100
-msgid "legal.footerPricingLabel"
-msgstr "Pricing~"
-
-#. js-lingui-explicit-id
-#: src/pages/legal/legalDocumentData.ts:106
+#: src/pages/legal/legalDocumentData.ts:154
 msgid "legal.footerColumnTitle"
 msgstr "Legal~"
 
@@ -708,38 +753,48 @@ msgid "termsOfService.liabilityTitle"
 msgstr "Limitation of liability~"
 
 #. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1989
+msgid "recipeForm.linkStepDialogLabel"
+msgstr "Link ingredients for step {step}~"
+
+#. js-lingui-explicit-id
 #: src/pages/legal/privacyPolicyContent.ts:269
 msgid "privacyPolicy.infoInstallPromptLabel"
 msgstr "Mobile app install prompt:~"
 
 #. js-lingui-explicit-id
-#: src/pages/DiscoverPage.tsx:96
+#: src/pages/RecipesPage.tsx:732
 msgid "discover.emptyMessage"
 msgstr "No public recipes match that search — try a broader craving.~"
 
 #. js-lingui-explicit-id
-msgid "discover.emptyFeedMessage"
-msgstr "No public recipes yet — new dishes show up here as cooks share them.~"
-
-#. js-lingui-explicit-id
-msgid "discover.emptySearchTitle"
-msgstr "No public recipes match your search.~"
-
-#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx:742
 msgid "discover.emptyFilterMessage"
 msgstr "No public recipes match those filters — try broadening them.~"
 
 #. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx:583
 msgid "discover.emptyFilterTitle"
 msgstr "No public recipes match those filters.~"
 
 #. js-lingui-explicit-id
-#: src/pages/DiscoverPage.tsx:112
+#: src/pages/RecipesPage.tsx:574
+msgid "discover.emptySearchTitle"
+msgstr "No public recipes match your search.~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx:587
+#: src/pages/RecipesPage.tsx:747
+msgid "discover.emptyFeedMessage"
+msgstr "No public recipes yet — new dishes show up here as cooks share them.~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx:765
 msgid "discover.noRatingsLabel"
 msgstr "No ratings yet~"
 
 #. js-lingui-explicit-id
-#: src/pages/ProfilePage.tsx:454
+#: src/pages/ProfilePage.tsx:677
 msgid "profile.exportEmptyMessage"
 msgstr "No recipes match that search.~"
 
@@ -749,7 +804,7 @@ msgid "privacyPolicy.lastUpdated"
 msgstr "November 4, 2026~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:1128
+#: src/pages/RecipeDetailHost.tsx:978
 msgid "recipeDetail.okLabel"
 msgstr "OK~"
 
@@ -764,7 +819,7 @@ msgid "add.importUrlDescription"
 msgstr "Paste a recipe link~"
 
 #. js-lingui-explicit-id
-#: src/pages/MarketingLandingPage.tsx:67
+#: src/pages/MarketingLandingPage.tsx:65
 msgid "landing.featureOneDescription"
 msgstr "Paste a URL, snap a photo, or drop in your notes — AI turns the jumble into a proper recipe.~"
 
@@ -774,9 +829,9 @@ msgid "profile.statusPastDue"
 msgstr "Payment past due — update your payment method to keep your plan.~"
 
 #. js-lingui-explicit-id
-#: src/pages/useRecipeSharingProps.tsx:276
-msgid "recipeSharing.permalinkCopied"
-msgstr "Permalink copied~"
+#: src/pages/ProfilePage.tsx:632
+msgid "profile.transferHint"
+msgstr "Pick the recipes to export as JSON, then import them wherever you need them — tags come along.~"
 
 #. js-lingui-explicit-id
 #: src/components/profile/subscriptionData.ts:8
@@ -804,17 +859,22 @@ msgid "privacyPolicy.useAi"
 msgstr "Power AI-assisted recipe import, editing, and suggestions.~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeFormHost.tsx:926
+#: src/pages/RecipeFormHost.tsx:1042
 msgid "recipeForm.timesError"
 msgstr "Prep and cook times must be whole minutes, 0 or more.~"
 
 #. js-lingui-explicit-id
-#: src/pages/ProfilePage.tsx:485
+#: src/pages/ProfilePage.tsx:708
 msgid "profile.exportDataPending"
 msgstr "Preparing export…~"
 
 #. js-lingui-explicit-id
-#: src/pages/legal/legalDocumentData.ts:109
+#: src/pages/legal/legalDocumentData.ts:148
+msgid "legal.footerPricingLabel"
+msgstr "Pricing~"
+
+#. js-lingui-explicit-id
+#: src/pages/legal/legalDocumentData.ts:157
 #: src/pages/PrivacyPolicyPage.tsx:24
 msgid "privacyPolicy.title"
 msgstr "Privacy Policy~"
@@ -845,11 +905,6 @@ msgid "privacyPolicy.contactBodyStart"
 msgstr "Questions about this Privacy Policy? Email us at ~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:261
-msgid "recipeDetail.cookLogRateLabel"
-msgstr "Rate {star} out of 5 stars~"
-
-#. js-lingui-explicit-id
 #: src/pages/legal/privacyPolicyContent.ts:601
 msgid "privacyPolicy.choicesRatingsLabel"
 msgstr "Ratings:~"
@@ -870,12 +925,12 @@ msgid "privacyPolicy.infoRecipeContentLabel"
 msgstr "Recipe content:~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:574
+#: src/pages/RecipeDetailHost.tsx:368
 msgid "recipeDetail.recipeDeletionFailed"
 msgstr "Recipe deletion failed~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:871
+#: src/pages/RecipeDetailHost.tsx:687
 msgid "recipeDetail.recipeShared"
 msgstr "Recipe shared~"
 
@@ -905,37 +960,22 @@ msgid "privacyPolicy.useExperiments"
 msgstr "Run product experiments and roll out features gradually.~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:357
-msgid "recipeDetail.cookLogSaveLabel"
-msgstr "Save~"
-
-#. js-lingui-explicit-id
-#: src/pages/MarketingLandingPage.tsx:39
-msgid "landing.heroSubtitle"
-msgstr "Clip a recipe from anywhere, make it your own with a little AI help, and share the keepers with friends or the whole community.~"
-
-#. js-lingui-explicit-id
-#: src/pages/MarketingLandingPage.tsx:78
+#: src/pages/MarketingLandingPage.tsx:76
 msgid "landing.featureTwoDescription"
 msgstr "Scale servings up or down, keep every version, and cook step by step when your hands are busy.~"
 
 #. js-lingui-explicit-id
-#: src/pages/DiscoverPage.tsx:92
+#: src/pages/RecipesPage.tsx:726
 msgid "discover.searchPlaceholder"
 msgstr "Search public recipes…~"
 
 #. js-lingui-explicit-id
-#: src/pages/ProfilePage.tsx:417
+#: src/pages/ProfilePage.tsx:640
 msgid "profile.exportSearchPlaceholder"
 msgstr "Search recipes to export…~"
 
 #. js-lingui-explicit-id
-#: src/pages/ProfilePage.tsx:409
-msgid "profile.transferHint"
-msgstr "Pick the recipes to export as JSON, then import them wherever you need them — tags come along.~"
-
-#. js-lingui-explicit-id
-#: src/pages/RecipeFormHost.tsx:1232
+#: src/pages/RecipeFormHost.tsx:1716
 msgid "recipeForm.selectedImageLabel"
 msgstr "Selected recipe image~"
 
@@ -945,17 +985,12 @@ msgid "privacyPolicy.infoReplaysLabel"
 msgstr "Session replays:~"
 
 #. js-lingui-explicit-id
-#: src/pages/useRecipeSharingProps.tsx:252
-msgid "recipeSharing.linkCopied"
-msgstr "Share link copied~"
-
-#. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:867
+#: src/pages/RecipeDetailHost.tsx:683
 msgid "recipeDetail.shareLinkCopiedToClipboard"
 msgstr "Share link copied to clipboard~"
 
 #. js-lingui-explicit-id
-#: src/pages/MarketingLandingPage.tsx:85
+#: src/pages/MarketingLandingPage.tsx:83
 msgid "landing.featureThreeTitle"
 msgstr "Share on your terms~"
 
@@ -970,24 +1005,23 @@ msgid "privacyPolicy.choicesSharingLabel"
 msgstr "Sharing:~"
 
 #. js-lingui-explicit-id
-#: src/pages/legal/legalDocumentData.ts:154
+#: src/pages/legal/legalDocumentData.ts:137
+#: src/pages/legal/legalDocumentData.ts:202
 msgid "legal.signInLabel"
 msgstr "Sign in~"
 
 #. js-lingui-explicit-id
-#: src/pages/MarketingLandingPage.tsx:52
+#: src/pages/MarketingLandingPage.tsx:50
 msgid "landing.signUpCta"
 msgstr "Sign up free~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:334
+#: src/pages/CookingModePage.tsx:177
+#: src/pages/HomePage.tsx:157
+#: src/pages/RecipeDetailHost.tsx:862
+#: src/pages/RecipesPage.tsx:617
 msgid "recipeDetail.cookLogSkipLabel"
 msgstr "Skip~"
-
-#. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:244
-msgid "recipeDetail.cookLogStarRatingLabel"
-msgstr "Star rating~"
 
 #. js-lingui-explicit-id
 #: src/pages/legal/privacyPolicyContent.ts:370
@@ -1000,6 +1034,11 @@ msgid "privacyPolicy.tpSupabaseLabel"
 msgstr "Supabase~"
 
 #. js-lingui-explicit-id
+#: src/pages/ProfilePage.tsx:699
+msgid "profile.accountDataDescription"
+msgstr "Take a copy of your profile, recipes, share grants, ratings, and comments with you — or permanently delete your account.~"
+
+#. js-lingui-explicit-id
 #: src/pages/ImportImagePage.tsx:91
 msgid "importImage.takePhotoLabel"
 msgstr "Take a photo of a recipe~"
@@ -1010,13 +1049,13 @@ msgid "termsOfService.terminationTitle"
 msgstr "Termination~"
 
 #. js-lingui-explicit-id
-#: src/pages/legal/legalDocumentData.ts:113
+#: src/pages/legal/legalDocumentData.ts:161
 #: src/pages/TermsOfServicePage.tsx:24
 msgid "termsOfService.title"
 msgstr "Terms of Service~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeFormHost.tsx:437
+#: src/pages/RecipeFormHost.tsx:451
 msgid "recipeForm.previewLoadError"
 msgstr "That image could not be loaded — discard it and choose a different image.~"
 
@@ -1031,7 +1070,12 @@ msgid "privacyPolicy.thirdPartyTitle"
 msgstr "Third-party services~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeFormHost.tsx:906
+#: src/pages/RecipeFormHost.tsx:1302
+msgid "recipeForm.tipsLabel"
+msgstr "Tips~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1022
 msgid "recipeForm.titleServingsError"
 msgstr "Title is required, and servings must be a positive whole number.~"
 
@@ -1101,11 +1145,6 @@ msgid "privacyPolicy.retentionBody"
 msgstr "We retain your account and recipe data while your account is active. When you delete your account from the profile page, we remove your profile, recipes, comments, ratings, share grants, and other associated records from our application database. Public recipes you published are removed from Eciperay when your account is deleted, but copies may remain in third-party search indexes until those services refresh their caches. Analytics, error, and log data are kept for a limited period needed to operate, secure, and improve the service, after which it is deleted or aggregated. We use industry-standard safeguards through our infrastructure providers, but no method of transmission or storage is completely secure.~"
 
 #. js-lingui-explicit-id
-#: src/pages/auth/SignupPage.tsx:77
-msgid "signup.confirmationBody"
-msgstr "A confirmation link is headed to {email} — confirm there, then sign in.~"
-
-#. js-lingui-explicit-id
 #: src/pages/legal/privacyPolicyContent.ts:414
 msgid "privacyPolicy.thirdPartyIntro"
 msgstr "We use trusted service providers to operate Eciperay. They process data on our behalf only as needed to provide the service:~"
@@ -1116,7 +1155,7 @@ msgid "privacyPolicy.thirdPartyAiNote"
 msgstr "When you use AI features, relevant recipe context and your messages may be sent to Anthropic or OpenAI to generate responses. Do not submit sensitive personal information in recipe content or AI chats.~"
 
 #. js-lingui-explicit-id
-#: src/pages/ConsentPreferencesPage.tsx:96
+#: src/pages/ConsentPreferencesPage.tsx:99
 msgid "consentPreferences.hint"
 msgstr "Withdrawing consent removes your stored choice and turns analytics off until you make a new choice; the consent banner will ask again, as it does for a new visitor. See our Privacy Policy for what analytics collects when it is on.~"
 
@@ -1169,8 +1208,3 @@ msgstr "Your choices~"
 #: src/pages/legal/termsOfServiceContent.ts:95
 msgid "termsOfService.contentTitle"
 msgstr "Your content~"
-
-#. js-lingui-explicit-id
-#: src/pages/MarketingLandingPage.tsx:35
-msgid "landing.heroTitle"
-msgstr "Every recipe you love, in one place — ready when you are~"

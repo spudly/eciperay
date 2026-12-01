@@ -6,12 +6,12 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeForm.tsx:1255
+#: src/hosts/recipe/RecipeForm.tsx:1697
 msgid "recipeForm.moveUpLabel"
 msgstr "▲ Move"
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeForm.tsx:1233
+#: src/hosts/recipe/RecipeForm.tsx:1669
 msgid "recipeForm.moveLeftLabel"
 msgstr "◀ Move"
 
@@ -21,7 +21,7 @@ msgid "forgotPassword.confirmationBody"
 msgstr "A password reset link is on its way to your inbox."
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeForm.tsx:535
+#: src/hosts/recipe/RecipeForm.tsx:543
 msgid "recipeForm.cameraUnavailable"
 msgstr "Camera is unavailable on this device"
 
@@ -31,32 +31,32 @@ msgid "forgotPassword.confirmationTitle"
 msgstr "Check your email"
 
 #. js-lingui-explicit-id
-#: src/screens/auth/SignUpScreen.tsx:98
+#: src/screens/auth/SignUpScreen.tsx:108
 msgid "signup.confirmationBody"
 msgstr "Click the confirmation link we sent you, then sign in — almost there."
 
 #. js-lingui-explicit-id
-#: src/screens/MealEditScreen.tsx:78
+#: src/screens/MealEditScreen.tsx:77
 msgid "mealForm.loadMealError"
 msgstr "Could not load this meal: {error}"
 
 #. js-lingui-explicit-id
-#: src/screens/ProfileScreen.tsx:125
+#: src/screens/ProfileScreen.tsx:218
 msgid "profile.authorDisplayLoadError"
 msgstr "Could not load your author display settings: {error}"
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeForm.tsx:1194
+#: src/hosts/recipe/RecipeForm.tsx:1630
 msgid "recipeForm.cropAreaShort"
 msgstr "Crop area"
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeForm.tsx:1154
+#: src/hosts/recipe/RecipeForm.tsx:1590
 msgid "recipeForm.cropInstructionsNative"
 msgstr "Crop image — drag the box to move it, drag its corner to resize, or use the move and resize buttons."
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeForm.tsx:1120
+#: src/hosts/recipe/RecipeForm.tsx:1556
 msgid "recipeForm.discard"
 msgstr "Discard"
 
@@ -67,44 +67,54 @@ msgid "authNative.errorTitle"
 msgstr "Error"
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeForm.tsx:1277
+#: src/hosts/recipe/RecipeForm.tsx:1722
 msgid "recipeForm.growLabel"
 msgstr "Grow"
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeForm.tsx:1278
+#: src/hosts/recipe/RecipeForm.tsx:1723
 msgid "recipeForm.growCrop"
 msgstr "Grow crop area"
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeForm.tsx:1244
+#: src/hosts/recipe/RecipeForm.tsx:1683
 msgid "recipeForm.moveRightLabel"
 msgstr "Move ▶"
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeForm.tsx:1266
+#: src/hosts/recipe/RecipeForm.tsx:1708
 msgid "recipeForm.moveDownLabel"
 msgstr "Move ▼"
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeForm.tsx:1267
+#: src/hosts/recipe/RecipeForm.tsx:1712
 msgid "recipeForm.moveCropDown"
 msgstr "Move crop area down"
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeForm.tsx:1234
+#: src/hosts/recipe/RecipeForm.tsx:1673
 msgid "recipeForm.moveCropLeft"
 msgstr "Move crop area left"
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeForm.tsx:1245
+#: src/hosts/recipe/RecipeForm.tsx:1687
 msgid "recipeForm.moveCropRight"
 msgstr "Move crop area right"
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeForm.tsx:1256
+#: src/hosts/recipe/RecipeForm.tsx:1698
 msgid "recipeForm.moveCropUp"
 msgstr "Move crop area up"
+
+#. js-lingui-explicit-id
+#: src/hosts/recipe/RecipeForm.tsx:1260
+msgid "recipeForm.moveTipDownLabel"
+msgstr "Move down"
+
+#. js-lingui-explicit-id
+#: src/hosts/recipe/RecipeForm.tsx:1244
+msgid "recipeForm.moveTipUpLabel"
+msgstr "Move up"
 
 #. js-lingui-explicit-id
 #: src/screens/AddScreen.tsx:30
@@ -112,22 +122,29 @@ msgid "add.importUrlDescription"
 msgstr "Paste a link to any recipe website"
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeForm.tsx:1077
+#: src/hosts/recipe/RecipeForm.tsx:1507
 msgid "recipeForm.recipeImageTitle"
 msgstr "Recipe image"
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeForm.tsx:1210
+#: src/hosts/recipe/RecipeForm.tsx:1276
+msgid "recipeForm.removeTipLabel"
+msgstr "Remove"
+
+#. js-lingui-explicit-id
+#: src/hosts/recipe/RecipeForm.tsx:1646
 msgid "recipeForm.resizeCropHandle"
 msgstr "Resize crop area handle"
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeVisibilityControls.tsx:221
+#: src/hosts/recipe/RecipeDetailView.tsx:242
+#: src/hosts/recipe/useRecipeSharingProps.test.tsx:53
 msgid "recipeSharing.copyLinkLabel"
 msgstr "Share link"
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeVisibilityControls.tsx:239
+#: src/hosts/recipe/RecipeDetailView.tsx:246
+#: src/hosts/recipe/useRecipeSharingProps.test.tsx:57
 msgid "recipeSharing.copyPermalinkLabel"
 msgstr "Share permalink"
 
@@ -137,12 +154,12 @@ msgid "sharedWithMe.title"
 msgstr "Shared with me"
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeForm.tsx:1292
+#: src/hosts/recipe/RecipeForm.tsx:1737
 msgid "recipeForm.shrinkLabel"
 msgstr "Shrink"
 
 #. js-lingui-explicit-id
-#: src/hosts/recipe/RecipeForm.tsx:1293
+#: src/hosts/recipe/RecipeForm.tsx:1738
 msgid "recipeForm.shrinkCrop"
 msgstr "Shrink crop area"
 
@@ -152,7 +169,7 @@ msgid "authNative.signInFailedTitle"
 msgstr "Sign in failed"
 
 #. js-lingui-explicit-id
-#: src/screens/auth/SignUpScreen.tsx:102
+#: src/screens/auth/SignUpScreen.tsx:113
 msgid "authNative.signUpFailedTitle"
 msgstr "Sign up failed"
 
@@ -170,4 +187,3 @@ msgstr "Type your recipe from scratch"
 #: src/screens/auth/ResetPasswordScreen.tsx:32
 msgid "resetPassword.confirmationBody"
 msgstr "Your new password is set — use it to sign in from here on."
-
