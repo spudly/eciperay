@@ -20,6 +20,7 @@ import type {
   RecipeDetail,
   RecipeStarRating,
 } from '@eciperay/types';
+import {useLingui} from '@lingui/react';
 import {tagColorNameForHex} from '@spudly/ui';
 import {RecipeDetailPage} from '@spudly/ui';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
@@ -58,6 +59,7 @@ export type GuestRecipe = Pick<
   | 'tags'
   | 'ingredients'
   | 'instructions'
+  | 'tips'
 >;
 
 type RecipeGuestHostProps = {
@@ -105,6 +107,7 @@ export const RecipeGuestHost = ({
   publicList = false,
 }: RecipeGuestHostProps) => {
   const navigate = useNavigate();
+  const {i18n} = useLingui();
   const {session} = useAuth();
   const queryClient = useQueryClient();
   const id = recipe.id;
@@ -231,6 +234,21 @@ export const RecipeGuestHost = ({
         servingsLabel: String(currentServings),
         ...(recipe.prepTimeMin ? {prepTimeLabel: `${recipe.prepTimeMin}m`} : {}),
         ...(recipe.cookTimeMin ? {cookTimeLabel: `${recipe.cookTimeMin}m`} : {}),
+        // Tips (#635 final tranche): @spudly/ui 15's guest overview
+        // carries plural cookingTipLabels (DS #939, mirroring the owner
+        // overview's DS #918 prop) — one label per tip, each keeping
+        // its "Tip: " lead-in, in array order; omitted entirely when
+        // the version has none, so tipless recipes render no lines.
+        cookingTipLabels:
+          recipe.tips && recipe.tips.length > 0
+            ? recipe.tips.map(tip =>
+                i18n._({
+                  id: 'recipeDetail.tipLabel',
+                  message: 'Tip: {tip}',
+                  values: {tip},
+                }),
+              )
+            : undefined,
         tags: recipe.tags.map(tag => ({
           id: tag.id,
           name: tag.name,
