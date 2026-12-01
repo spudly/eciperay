@@ -1151,8 +1151,8 @@ const approvedSession = () => ({
 
 describe('POST /recipes/:id/tweak-ai-sessions/:sessionId/implement import errors', () => {
   beforeEach(() => {
-    mockPrepareImportedRecipeInput.mockImplementation(async () => {
-      throw new RecipeImportError('servings is required');
+    mockPrepareImportedRecipeInput.mockImplementation(() => {
+      return Promise.reject( new RecipeImportError('servings is required'));
     });
   });
 
@@ -1180,8 +1180,8 @@ describe('POST /recipes/:id/tweak-ai-sessions/:sessionId/implement import errors
 // Former tweakAiSessions.rethrow.test.ts.
 describe('POST /recipes/:id/tweak-ai-sessions/:sessionId/implement unexpected errors', () => {
   beforeEach(() => {
-    mockPrepareImportedRecipeInput.mockImplementation(async () => {
-      throw new Error('unexpected');
+    mockPrepareImportedRecipeInput.mockImplementation(() => {
+      return Promise.reject( new Error('unexpected'));
     });
   });
 

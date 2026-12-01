@@ -199,13 +199,13 @@ describe('upsertSubscription', () => {
     // the revision the snapshots claim.
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve(({
           data: {status: 'active', updated_at: '2026-10-13T16:00:00.000Z'},
-        }),
-      }) as Response);
+        })),
+      }) as Response));
 
     // Stored row is a DIFFERENT subscription with a far-future event
     // clock: a snapshot candidate is its replacement, not a stale
@@ -354,13 +354,13 @@ describe('upsertSubscription', () => {
     // sub_new active at the claimed revision.
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve(({
           data: {status: 'active', updated_at: '2026-10-17T00:00:00.000Z'},
-        }),
-      }) as Response);
+        })),
+      }) as Response));
     const replacement = makeEvent({
       occurred_at: '2026-10-17T00:00:00.000Z',
       data: {...makeEvent().data, id: 'sub_new'},
@@ -399,13 +399,13 @@ describe('upsertSubscription', () => {
     // Promoting a superseded subscription is verified live — stub
     // Paddle as confirming sub_old active at that revision.
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve(({
           data: {status: 'active', updated_at: '2026-10-19T00:00:00.000Z'},
-        }),
-      }) as Response);
+        })),
+      }) as Response));
     const revived = makeEvent({
       occurred_at: '2026-10-19T00:00:00.000Z',
       data: {...makeEvent().data, id: 'sub_old'},
@@ -427,11 +427,11 @@ describe('upsertSubscription', () => {
     // the new subscription is active.
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({data: {status: 'active'}}),
-      }) as Response);
+        json: () => Promise.resolve(({data: {status: 'active'}})),
+      }) as Response));
     try {
       mockQuery.mockImplementation(((sql: string) => {
         if (sql.includes('from plan_prices')) {
@@ -511,13 +511,13 @@ describe('upsertSubscription', () => {
     // sub_a active at the claimed revision.
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve(({
           data: {status: 'active', updated_at: '2026-10-15T00:00:00.000Z'},
-        }),
-      }) as Response);
+        })),
+      }) as Response));
     try {
       const reselect = makeEvent({
         occurred_at: '2026-10-15T00:00:00.000Z',
@@ -616,13 +616,13 @@ describe('upsertSubscription', () => {
     // stub Paddle as confirming sub_old active at that revision.
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve(({
           data: {status: 'active', updated_at: '2026-10-19T00:00:00.000Z'},
-        }),
-      }) as Response);
+        })),
+      }) as Response));
     const revivedOld = makeEvent({
       occurred_at: '2026-10-19T00:00:00.000Z',
       data: {...makeEvent().data, id: 'sub_old'},
@@ -680,13 +680,13 @@ describe('upsertSubscription', () => {
     // active at an older revision.
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve(({
           data: {status: 'active', updated_at: '2026-10-10T00:00:00.000Z'},
-        }),
-      }) as Response);
+        })),
+      }) as Response));
 
     // A -> B -> C: after two replacements only B fits the superseded
     // slot; A is forgotten.
@@ -809,13 +809,13 @@ describe('upsertSubscription', () => {
     // has not run — it deletes it too, which is idempotent.)
     const snapshotRealFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve(({
           data: {status: 'active', updated_at: '2026-10-10T00:00:00.000Z'},
-        }),
-      }) as Response);
+        })),
+      }) as Response));
     await snapshotFor('sub_b', '2026-10-11T00:00:00.000Z');
     await snapshotFor('sub_c', '2026-10-14T00:00:00.000Z');
     expect(row.paddle_subscription_id).toBe('sub_c');
@@ -827,11 +827,11 @@ describe('upsertSubscription', () => {
     // asks Paddle, which reports sub_a canceled: no promotion.
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({data: {status: 'canceled'}}),
-      }) as Response);
+        json: () => Promise.resolve(({data: {status: 'canceled'}})),
+      }) as Response));
     try {
       mockQuery.mockClear();
       const delayedActive = makeEvent({
@@ -853,12 +853,12 @@ describe('upsertSubscription', () => {
       // stale: a transient 503 says nothing about the subscription,
       // so the upsert throws and the webhook stays retryable rather
       // than recording the event and dropping a genuine takeover.
-      global.fetch = (async () =>
-        ({
+      global.fetch = (() =>
+        Promise.resolve(({
           ok: false,
           status: 503,
-          json: async () => ({}),
-        }) as Response);
+          json: () => Promise.resolve(({})),
+        }) as Response));
       mockQuery.mockClear();
       await expect(
         upsertSubscription(delayedActive, 'user-uuid-1', mockQuery),
@@ -906,13 +906,13 @@ describe('upsertSubscription', () => {
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
     let livePayload: {status: string; updated_at: string} | null = null;
-    global.fetch = (async () =>
-      livePayload === null
-        ? ({ok: false, status: 503, json: async () => ({})} as Response)
+    global.fetch = (() =>
+      Promise.resolve(livePayload === null
+        ? ({ok: false, status: 503, json: () => Promise.resolve(({}))} as Response)
         : ({
             ok: true,
-            json: async () => ({data: livePayload}),
-          } as Response));
+            json: () => Promise.resolve(({data: livePayload})),
+          } as Response)));
     try {
       const delayedActivation = makeEvent({
         occurred_at: '2026-10-17T00:00:00.000Z',
@@ -995,13 +995,13 @@ describe('upsertSubscription', () => {
     }) as typeof mockQuery);
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve(({
           data: {status: 'canceled', updated_at: '2026-10-18T00:00:00.000Z'},
-        }),
-      }) as Response);
+        })),
+      }) as Response));
     try {
       const snapshot = makeEvent({
         occurred_at: '2026-10-17T00:00:00.000Z',
@@ -1058,13 +1058,13 @@ describe('upsertSubscription', () => {
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
     let liveUpdatedAt = '2026-10-18T00:00:00.000Z';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve(({
           data: {status: 'active', updated_at: liveUpdatedAt},
-        }),
-      }) as Response);
+        })),
+      }) as Response));
     try {
       const delayed = makeEvent({
         occurred_at: '2026-10-17T00:00:00.000Z',
@@ -1129,13 +1129,13 @@ describe('upsertSubscription', () => {
     // still reporting sub_a active at its own revision (.000).
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve(({
           data: {status: 'active', updated_at: '2026-10-18T12:00:00.000Z'},
-        }),
-      }) as Response);
+        })),
+      }) as Response));
     try {
       const reselect = makeEvent({
         occurred_at: '2026-10-18T12:00:00.100Z',
@@ -1271,11 +1271,11 @@ describe('upsertSubscription', () => {
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
     let livePayload: Record<string, unknown> = {};
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({data: livePayload}),
-      }) as Response);
+        json: () => Promise.resolve(({data: livePayload})),
+      }) as Response));
     try {
       const delayed = makeEvent({
         occurred_at: '2026-10-17T00:00:00.000Z',
@@ -1386,13 +1386,13 @@ describe('upsertSubscription', () => {
     // claimed revision.
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve(({
           data: {status: 'active', updated_at: '2026-10-12T00:00:00.000Z'},
-        }),
-      }) as Response);
+        })),
+      }) as Response));
     try {
       await expect(
         upsertSubscription(reselect, 'user-uuid-1', mockQuery, {
@@ -1441,11 +1441,11 @@ describe('upsertSubscription', () => {
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
     let livePayload: Record<string, unknown> = {};
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({data: livePayload}),
-      }) as Response);
+        json: () => Promise.resolve(({data: livePayload})),
+      }) as Response));
     try {
       const reselect = makeEvent({
         occurred_at: '2026-10-15T00:00:00.000Z',
@@ -1476,12 +1476,12 @@ describe('upsertSubscription', () => {
       ).toBe(false);
       // Verification unavailable: throw, so refresh surfaces a
       // retryable error instead of installing unverified state.
-      global.fetch = (async () =>
-        ({
+      global.fetch = (() =>
+        Promise.resolve(({
           ok: false,
           status: 503,
-          json: async () => ({}),
-        }) as Response);
+          json: () => Promise.resolve(({})),
+        }) as Response));
       await expect(
         upsertSubscription(reselect, 'user-uuid-1', mockQuery, {
           snapshot: true,
@@ -1489,13 +1489,13 @@ describe('upsertSubscription', () => {
       ).rejects.toThrow('Paddle live verification unavailable');
       // Control: live state still active at exactly the snapshot's
       // revision — the reselection applies.
-      global.fetch = (async () =>
-        ({
+      global.fetch = (() =>
+        Promise.resolve(({
           ok: true,
-          json: async () => ({
+          json: () => Promise.resolve(({
             data: {status: 'active', updated_at: '2026-10-15T00:00:00.000Z'},
-          }),
-        }) as Response);
+          })),
+        }) as Response));
       await expect(
         upsertSubscription(reselect, 'user-uuid-1', mockQuery, {
           snapshot: true,
@@ -1605,13 +1605,13 @@ describe('upsertSubscription', () => {
     );
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve(({
           data: {status: 'canceled', updated_at: '2026-10-16T00:00:00.000Z'},
-        }),
-      }) as Response);
+        })),
+      }) as Response));
     try {
       await expect(
         upsertSubscription(canceledA, 'user-uuid-1', mockQuery, {
@@ -1651,13 +1651,13 @@ describe('upsertSubscription', () => {
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
     let liveById: Record<string, {status: string; updated_at: string} | null> =
       {};
-    global.fetch = (async (url: unknown) => {
+    global.fetch = ((url: unknown) => {
       const id = String(url).split('/subscriptions/')[1] ?? '';
       const payload = liveById[id];
       if (!payload) {
-        return {ok: false, status: 503, json: async () => ({})} as Response;
+        return Promise.resolve({ok: false, status: 503, json: () => Promise.resolve(({}))} as Response);
       }
-      return {ok: true, json: async () => ({data: payload})} as Response;
+      return Promise.resolve({ok: true, json: () => Promise.resolve(({data: payload}))} as Response);
     });
     const canceledA = makeEvent({
       occurred_at: '2026-10-16T00:00:00.000Z',
@@ -2082,13 +2082,13 @@ describe('upsertSubscription', () => {
     // reporting sub_b active at the claimed revision.
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve(({
           data: {status: 'active', updated_at: '2026-10-19T13:00:00.000Z'},
-        }),
-      }) as Response);
+        })),
+      }) as Response));
     await expect(
       upsertSubscription(
         makeEvent({
@@ -2111,13 +2111,13 @@ describe('upsertSubscription', () => {
     // and be rejected forever. Reselection verifies the candidate
     // live — stub Paddle as still reporting sub_a active at .000.
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve(({
           data: {status: 'active', updated_at: '2026-10-19T12:00:00.000Z'},
-        }),
-      }) as Response);
+        })),
+      }) as Response));
     try {
       await expect(
         upsertSubscription(
@@ -2224,13 +2224,13 @@ describe('upsertSubscription', () => {
     // at the claimed revision.
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve(({
           data: {status: 'past_due', updated_at: '2026-10-17T00:00:00.000Z'},
-        }),
-      }) as Response);
+        })),
+      }) as Response));
     mockQuery.mockImplementation(
       mockWithPastDueRow('sub_old', '2026-10-18T00:00:00.000Z'),
     );
@@ -2325,12 +2325,12 @@ describe('upsertSubscription', () => {
     }) as typeof mockQuery);
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: false,
         status: 503,
-        json: async () => ({}),
-      }) as Response);
+        json: () => Promise.resolve(({})),
+      }) as Response));
     try {
       const delayed = makeEvent({
         occurred_at: '2026-10-17T00:00:00.000Z',
@@ -2382,11 +2382,11 @@ describe('upsertSubscription', () => {
     }) as typeof mockQuery);
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({data: {status: 'active'}}),
-      }) as Response);
+        json: () => Promise.resolve(({data: {status: 'active'}})),
+      }) as Response));
     try {
       const delayed = makeEvent({
         occurred_at: '2026-10-17T00:00:00.000Z',
@@ -2440,12 +2440,12 @@ describe('upsertSubscription', () => {
     }) as typeof mockQuery);
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: false,
         status: 503,
-        json: async () => ({}),
-      }) as Response);
+        json: () => Promise.resolve(({})),
+      }) as Response));
     try {
       const snapshot = makeEvent({
         occurred_at: '2026-10-17T00:00:00.000Z',
@@ -2499,11 +2499,11 @@ describe('upsertSubscription', () => {
     }) as typeof mockQuery);
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({data: {status: 'active'}}),
-      }) as Response);
+        json: () => Promise.resolve(({data: {status: 'active'}})),
+      }) as Response));
     try {
       const snapshot = makeEvent({
         occurred_at: '2026-10-17T00:00:00.000Z',
@@ -2555,11 +2555,11 @@ describe('upsertSubscription', () => {
     }) as typeof mockQuery);
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({data: {status: 'active'}}),
-      }) as Response);
+        json: () => Promise.resolve(({data: {status: 'active'}})),
+      }) as Response));
     try {
       const reselect = makeEvent({
         occurred_at: '2026-10-15T00:00:00.000Z',
@@ -2657,13 +2657,13 @@ describe('upsertSubscription', () => {
     }) as typeof mockQuery);
     const realFetch = global.fetch;
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
-    global.fetch = (async () =>
-      ({
+    global.fetch = (() =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve(({
           data: {status: 'active', updated_at: '2026-10-17T00:00:01.000Z'},
-        }),
-      }) as Response);
+        })),
+      }) as Response));
     try {
       const unidentified = makeEvent({
         occurred_at: '2026-10-18T00:00:00.000Z',
@@ -2751,11 +2751,11 @@ describe('resolveSubscriptionUserId Paddle customer lookup', () => {
   test('resolves via the Paddle customer email when the customer is unknown locally', async () => {
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
     mockLookups({id: 'user-uuid-8'});
-    global.fetch = async () =>
-      ({
+    global.fetch = () =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({data: {email: 'buyer@example.com'}}),
-      }) as Response;
+        json: () => Promise.resolve(({data: {email: 'buyer@example.com'}})),
+      }) as Response);
     await expect(
       resolveSubscriptionUserId(makeEvent(), mockQuery),
     ).resolves.toBe('user-uuid-8');
@@ -2764,11 +2764,11 @@ describe('resolveSubscriptionUserId Paddle customer lookup', () => {
   test('returns null when the Paddle lookup finds no matching user', async () => {
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
     mockLookups(null);
-    global.fetch = async () =>
-      ({
+    global.fetch = () =>
+      Promise.resolve(({
         ok: true,
-        json: async () => ({data: {email: 'stranger@example.com'}}),
-      }) as Response;
+        json: () => Promise.resolve(({data: {email: 'stranger@example.com'}})),
+      }) as Response);
     await expect(
       resolveSubscriptionUserId(makeEvent(), mockQuery),
     ).resolves.toBeNull();
@@ -2777,8 +2777,8 @@ describe('resolveSubscriptionUserId Paddle customer lookup', () => {
   test('returns null when the Paddle customer has no email', async () => {
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
     mockLookups(null);
-    global.fetch = async () =>
-      ({ok: true, json: async () => ({data: {}})}) as Response;
+    global.fetch = () =>
+      Promise.resolve(({ok: true, json: () => Promise.resolve(({data: {}}))}) as Response);
     await expect(
       resolveSubscriptionUserId(makeEvent(), mockQuery),
     ).resolves.toBeNull();
@@ -2787,7 +2787,7 @@ describe('resolveSubscriptionUserId Paddle customer lookup', () => {
   test('returns null when the Paddle customer payload is empty', async () => {
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
     mockLookups(null);
-    global.fetch = async () => ({ok: true, json: async () => null}) as Response;
+    global.fetch = () => Promise.resolve(({ok: true, json: () => Promise.resolve(null)}) as Response);
     await expect(
       resolveSubscriptionUserId(makeEvent(), mockQuery),
     ).resolves.toBeNull();
@@ -2796,8 +2796,8 @@ describe('resolveSubscriptionUserId Paddle customer lookup', () => {
   test('returns null when Paddle rejects the customer request', async () => {
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
     mockLookups(null);
-    global.fetch = async () =>
-      ({ok: false, status: 404, json: async () => ({})}) as Response;
+    global.fetch = () =>
+      Promise.resolve(({ok: false, status: 404, json: () => Promise.resolve(({}))}) as Response);
     await expect(
       resolveSubscriptionUserId(makeEvent(), mockQuery),
     ).resolves.toBeNull();
@@ -2806,8 +2806,8 @@ describe('resolveSubscriptionUserId Paddle customer lookup', () => {
   test('returns null when the Paddle customer email is empty', async () => {
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
     mockLookups(null);
-    global.fetch = async () =>
-      ({ok: true, json: async () => ({data: {email: ''}})}) as Response;
+    global.fetch = () =>
+      Promise.resolve(({ok: true, json: () => Promise.resolve(({data: {email: ''}}))}) as Response);
     await expect(
       resolveSubscriptionUserId(makeEvent(), mockQuery),
     ).resolves.toBeNull();
@@ -2816,9 +2816,9 @@ describe('resolveSubscriptionUserId Paddle customer lookup', () => {
   test('returns null when the Paddle request rejects with a non-Error', async () => {
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
     mockLookups(null);
-    global.fetch = async () => {
-      // eslint-disable-next-line @typescript-eslint/only-throw-error -- exercising the non-Error catch path
-      throw 'network down';
+    global.fetch = () => {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error, @typescript-eslint/prefer-promise-reject-errors -- exercising the non-Error catch path
+      return Promise.reject( 'network down');
     };
     await expect(
       resolveSubscriptionUserId(makeEvent(), mockQuery),
@@ -2828,8 +2828,8 @@ describe('resolveSubscriptionUserId Paddle customer lookup', () => {
   test('returns null when the Paddle API request fails', async () => {
     process.env['PADDLE_API_KEY'] = 'test-paddle-key';
     mockLookups(null);
-    global.fetch = async () => {
-      throw new Error('network down');
+    global.fetch = () => {
+      return Promise.reject( new Error('network down'));
     };
     await expect(
       resolveSubscriptionUserId(makeEvent(), mockQuery),
@@ -2839,9 +2839,9 @@ describe('resolveSubscriptionUserId Paddle customer lookup', () => {
   test('returns null without calling Paddle when no API key is configured', async () => {
     mockLookups(null);
     let fetchCalled = false;
-    global.fetch = async () => {
+    global.fetch = () => {
       fetchCalled = true;
-      throw new Error('must not be called');
+      return Promise.reject( new Error('must not be called'));
     };
     await expect(
       resolveSubscriptionUserId(makeEvent(), mockQuery),

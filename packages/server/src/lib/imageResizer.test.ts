@@ -73,12 +73,14 @@ describe('deleteResizedVariants', () => {
     const removed: string[][] = [];
     return {
       removed,
-      download: async () => null,
+      download: () => Promise.resolve(null),
       upload: async () => {},
-      list: async () => listed,
-      remove: async keys => {
+      list: () => Promise.resolve(listed),
+      remove: keys => {
         removed.push(keys);
-      },
+      
+return Promise.resolve();
+},
     };
   };
 
@@ -100,8 +102,8 @@ describe('deleteResizedVariants', () => {
 
   test('storage errors are swallowed', async () => {
     const storage = makeStorage([]);
-    storage.list = async () => {
-      throw new Error('list failed');
+    storage.list = () => {
+      return Promise.reject( new Error('list failed'));
     };
     await expect(deleteResizedVariants('u/r', storage)).resolves.toEqual([]);
   });

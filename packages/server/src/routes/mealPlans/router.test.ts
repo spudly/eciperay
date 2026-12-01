@@ -95,24 +95,24 @@ describe('POST /meal-plans', () => {
   test('creates meal plan', async () => {
     nockSupabaseGetUser('user-uuid-1');
     mockBillingPlan(mockQuery, 'plus');
-    mockQuery.mockImplementation((async (sql: string) => {
+    mockQuery.mockImplementation(((sql: string) => {
       if (sql.includes('from recipes r')) {
-        return makeQueryResult([accessibleRecipeRow]);
+        return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
       }
       if (sql.includes('share_grants')) {
-        return emptyShareGrant;
+        return Promise.resolve(emptyShareGrant);
       }
       if (sql.includes('insert into meal_plans')) {
-        return makeQueryResult([{id: PLAN_ID}]);
+        return Promise.resolve(makeQueryResult([{id: PLAN_ID}]));
       }
       if (sql.includes('insert into meal_plan_entries')) {
-        return makeQueryResult([]);
+        return Promise.resolve(makeQueryResult([]));
       }
       if (sql.includes('from meal_plans') && sql.includes('where id =')) {
-        return makeQueryResult([mealPlanRow]);
+        return Promise.resolve(makeQueryResult([mealPlanRow]));
       }
       if (sql.includes('from meal_plan_entries')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {
             id: 'entry-1',
             meal_plan_id: PLAN_ID,
@@ -122,10 +122,10 @@ describe('POST /meal-plans', () => {
             recipe_id: RECIPE_ID,
             servings: 4,
           },
-        ]);
+        ]));
       }
       if (sql.includes('goal_calories')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {
             goal_calories_min: null,
             goal_calories_max: null,
@@ -138,9 +138,9 @@ describe('POST /meal-plans', () => {
             goal_satiety_score_min: null,
             goal_satiety_score_max: null,
           },
-        ]);
+        ]));
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
 
     const res = await request(getApp())
@@ -209,30 +209,30 @@ describe('PUT /meal-plans/:id', () => {
   // Full successful-replace mock whose stored plan carries the given
   // updated_at, for the optimistic-concurrency cases (#384).
   const installReplacePlanMock = (storedUpdatedAt: string) => {
-    mockQuery.mockImplementation((async (sql: string) => {
+    mockQuery.mockImplementation(((sql: string) => {
       if (sql.includes('select id, updated_at from meal_plans where id')) {
-        return makeQueryResult([{id: PLAN_ID, updated_at: storedUpdatedAt}]);
+        return Promise.resolve(makeQueryResult([{id: PLAN_ID, updated_at: storedUpdatedAt}]));
       }
       if (sql.includes('from recipes r')) {
-        return makeQueryResult([accessibleRecipeRow]);
+        return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
       }
       if (sql.includes('share_grants')) {
-        return emptyShareGrant;
+        return Promise.resolve(emptyShareGrant);
       }
       if (sql.includes('update meal_plans')) {
-        return {...makeQueryResult([]), rowCount: 1};
+        return Promise.resolve({...makeQueryResult([]), rowCount: 1});
       }
       if (
         sql.includes('delete from meal_plan_entries') ||
         sql.includes('insert into meal_plan_entries')
       ) {
-        return makeQueryResult([]);
+        return Promise.resolve(makeQueryResult([]));
       }
       if (sql.includes('from meal_plans') && sql.includes('where id =')) {
-        return makeQueryResult([mealPlanRow]);
+        return Promise.resolve(makeQueryResult([mealPlanRow]));
       }
       if (sql.includes('from meal_plan_entries')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {
             id: 'entry-1',
             meal_plan_id: PLAN_ID,
@@ -242,10 +242,10 @@ describe('PUT /meal-plans/:id', () => {
             recipe_id: RECIPE_ID,
             servings: 4,
           },
-        ]);
+        ]));
       }
       if (sql.includes('goal_calories')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {
             goal_calories_min: null,
             goal_calories_max: null,
@@ -258,37 +258,37 @@ describe('PUT /meal-plans/:id', () => {
             goal_satiety_score_min: null,
             goal_satiety_score_max: null,
           },
-        ]);
+        ]));
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
   };
 
   test('updates meal plan', async () => {
     nockSupabaseGetUser('user-uuid-1');
     mockBillingPlan(mockQuery, 'plus');
-    mockQuery.mockImplementation((async (sql: string) => {
+    mockQuery.mockImplementation(((sql: string) => {
       if (sql.includes('select id, updated_at from meal_plans where id')) {
-        return makeQueryResult([{id: PLAN_ID}]);
+        return Promise.resolve(makeQueryResult([{id: PLAN_ID}]));
       }
       if (sql.includes('from recipes r')) {
-        return makeQueryResult([accessibleRecipeRow]);
+        return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
       }
       if (sql.includes('share_grants')) {
-        return emptyShareGrant;
+        return Promise.resolve(emptyShareGrant);
       }
       if (
         sql.includes('update meal_plans') ||
         sql.includes('delete from meal_plan_entries') ||
         sql.includes('insert into meal_plan_entries')
       ) {
-        return makeQueryResult([]);
+        return Promise.resolve(makeQueryResult([]));
       }
       if (sql.includes('from meal_plans') && sql.includes('where id =')) {
-        return makeQueryResult([mealPlanRow]);
+        return Promise.resolve(makeQueryResult([mealPlanRow]));
       }
       if (sql.includes('from meal_plan_entries')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {
             id: 'entry-1',
             meal_plan_id: PLAN_ID,
@@ -298,10 +298,10 @@ describe('PUT /meal-plans/:id', () => {
             recipe_id: RECIPE_ID,
             servings: 4,
           },
-        ]);
+        ]));
       }
       if (sql.includes('goal_calories')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {
             goal_calories_min: null,
             goal_calories_max: null,
@@ -314,9 +314,9 @@ describe('PUT /meal-plans/:id', () => {
             goal_satiety_score_min: null,
             goal_satiety_score_max: null,
           },
-        ]);
+        ]));
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
 
     const res = await request(getApp())
@@ -535,12 +535,12 @@ describe('GET /meal-plans/:id/shopping-list', () => {
     nockSupabaseGetUser('user-uuid-1');
     mockBillingPlan(mockQuery, 'plus');
     installLoadMealPlanDetailRecipeMock(mockQuery);
-    mockQuery.mockImplementation((async (sql: string) => {
+    mockQuery.mockImplementation(((sql: string) => {
       if (sql.includes('from meal_plans') && sql.includes('where id =')) {
-        return makeQueryResult([mealPlanRow]);
+        return Promise.resolve(makeQueryResult([mealPlanRow]));
       }
       if (sql.includes('from meal_plan_entries')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {
             id: 'entry-1',
             meal_plan_id: PLAN_ID,
@@ -550,16 +550,16 @@ describe('GET /meal-plans/:id/shopping-list', () => {
             recipe_id: RECIPE_ID,
             servings: 4,
           },
-        ]);
+        ]));
       }
       if (sql.includes('from recipes r')) {
-        return makeQueryResult([accessibleRecipeRow]);
+        return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
       }
       if (sql.includes('share_grants')) {
-        return emptyShareGrant;
+        return Promise.resolve(emptyShareGrant);
       }
       if (sql.includes('goal_calories')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {
             goal_calories_min: null,
             goal_calories_max: null,
@@ -572,14 +572,14 @@ describe('GET /meal-plans/:id/shopping-list', () => {
             goal_satiety_score_min: null,
             goal_satiety_score_max: null,
           },
-        ]);
+        ]));
       }
       if (sql.includes('from ingredients')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {name: 'Flour', quantity: 2, unit: 'cups', is_optional: false},
-        ]);
+        ]));
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
 
     const res = await request(getApp())

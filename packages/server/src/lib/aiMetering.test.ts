@@ -76,7 +76,7 @@ describe('aiMetering quota accounting', () => {
   });
 
   test('withRecipeCap skips the check for unlimited plans', async () => {
-    const create = async () => 'created';
+    const create = () => Promise.resolve('created');
     const result = await withRecipeCap('user-1', 'power', mockQuery, create);
     expect(result).toEqual({ok: true, value: 'created'});
     expect(mockQuery).not.toHaveBeenCalled();
@@ -84,15 +84,15 @@ describe('aiMetering quota accounting', () => {
 
   test('withRecipeCap creates when under the cap', async () => {
     mockQuery.mockResolvedValueOnce(makeQueryResult([{count: '10'}]));
-    const create = async () => 'created';
+    const create = () => Promise.resolve('created');
     const result = await withRecipeCap('user-1', 'free', mockQuery, create);
     expect(result).toEqual({ok: true, value: 'created'});
   });
 
   test('withRecipeCap rejects when at the cap without creating', async () => {
     mockQuery.mockResolvedValueOnce(makeQueryResult([{count: '50'}]));
-    const create = async () => {
-      throw new Error('must not create');
+    const create = () => {
+      return Promise.reject( new Error('must not create'));
     };
     const result = await withRecipeCap('user-1', 'free', mockQuery, create);
     expect(result).toEqual({ok: false, used: 50, limit: 50});

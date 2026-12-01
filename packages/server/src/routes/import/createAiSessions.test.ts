@@ -639,8 +639,8 @@ describe('create AI session anthropic edge cases', () => {
 // Former createAiSessions.prepare.test.ts.
 describe('create AI session implement prepare errors', () => {
   beforeEach(() => {
-    mockPrepareImportedRecipeInput.mockImplementation(async () => {
-      throw new RecipeImportError('invalid imported recipe');
+    mockPrepareImportedRecipeInput.mockImplementation(() => {
+      return Promise.reject( new RecipeImportError('invalid imported recipe'));
     });
   });
 
@@ -678,8 +678,8 @@ describe('create AI session implement prepare errors', () => {
 // Former createAiSessions.prepareRethrow.test.ts.
 describe('create AI session implement prepare rethrow', () => {
   beforeEach(() => {
-    mockPrepareImportedRecipeInput.mockImplementation(async () => {
-      throw new Error('prepare failed');
+    mockPrepareImportedRecipeInput.mockImplementation(() => {
+      return Promise.reject( new Error('prepare failed'));
     });
   });
 
@@ -716,13 +716,13 @@ describe('create AI session implement prepare rethrow', () => {
 // Former createAiSessions.recipe.test.ts.
 describe('POST /recipes/import/ai/sessions/:sessionId/create-recipe (mocked save)', () => {
   beforeEach(() => {
-    mockSaveNewRecipeFromInput.mockImplementation(async () => ({
+    mockSaveNewRecipeFromInput.mockImplementation(() => Promise.resolve(({
       recipeId: 'recipe-uuid-1',
       versionId: 'version-uuid-1',
       recipe: makeRecipeDetail(),
-    }));
-    mockSaveRecipeFromInput.mockImplementation(async () => {
-      throw new Error('not used');
+    })));
+    mockSaveRecipeFromInput.mockImplementation(() => {
+      return Promise.reject( new Error('not used'));
     });
   });
 
@@ -762,11 +762,11 @@ describe('POST /recipes/import/ai/sessions/:sessionId/create-recipe (mocked save
 // Former createAiSessions.recipeErrors.test.ts.
 describe('POST /recipes/import/ai/sessions/:sessionId/create-recipe errors', () => {
   beforeEach(() => {
-    mockSaveNewRecipeFromInput.mockImplementation(async () => {
-      throw new RecipeImportError('invalid recipe');
+    mockSaveNewRecipeFromInput.mockImplementation(() => {
+      return Promise.reject( new RecipeImportError('invalid recipe'));
     });
-    mockSaveRecipeFromInput.mockImplementation(async () => {
-      throw new Error('not used');
+    mockSaveRecipeFromInput.mockImplementation(() => {
+      return Promise.reject( new Error('not used'));
     });
   });
 
@@ -786,11 +786,11 @@ describe('POST /recipes/import/ai/sessions/:sessionId/create-recipe errors', () 
 // Former createAiSessions.recipeNotFound.test.ts.
 describe('POST /recipes/import/ai/sessions/:sessionId/create-recipe not found', () => {
   beforeEach(() => {
-    mockSaveNewRecipeFromInput.mockImplementation(async () => {
-      throw new RecipeNotFoundError();
+    mockSaveNewRecipeFromInput.mockImplementation(() => {
+      return Promise.reject( new RecipeNotFoundError());
     });
-    mockSaveRecipeFromInput.mockImplementation(async () => {
-      throw new Error('not used');
+    mockSaveRecipeFromInput.mockImplementation(() => {
+      return Promise.reject( new Error('not used'));
     });
   });
 
@@ -810,11 +810,11 @@ describe('POST /recipes/import/ai/sessions/:sessionId/create-recipe not found', 
 // Former createAiSessions.recipeRethrow.test.ts.
 describe('POST /recipes/import/ai/sessions/:sessionId/create-recipe rethrow', () => {
   beforeEach(() => {
-    mockSaveNewRecipeFromInput.mockImplementation(async () => {
-      throw new Error('save boom');
+    mockSaveNewRecipeFromInput.mockImplementation(() => {
+      return Promise.reject( new Error('save boom'));
     });
-    mockSaveRecipeFromInput.mockImplementation(async () => {
-      throw new Error('not used');
+    mockSaveRecipeFromInput.mockImplementation(() => {
+      return Promise.reject( new Error('not used'));
     });
   });
 

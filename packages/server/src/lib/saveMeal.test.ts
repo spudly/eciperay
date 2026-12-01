@@ -249,24 +249,24 @@ describe('replaceMeal', () => {
 
   test('returns 409 and writes no members when the conditional update matches no row (#384)', async () => {
     const mockQuery = createMockQuery();
-    mockQuery.mockImplementation((async (sql: string) => {
+    mockQuery.mockImplementation(((sql: string) => {
       if (sql.includes('select id, updated_at from meals')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {id: MEAL_ID, updated_at: '2024-01-01T00:00:00.000Z'},
-        ]);
+        ]));
       }
       if (sql.includes('from recipes r')) {
-        return makeQueryResult([accessibleRecipeRow]);
+        return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
       }
       if (sql.includes('share_grants')) {
-        return emptyShareGrant;
+        return Promise.resolve(emptyShareGrant);
       }
       if (sql.includes('update meals')) {
         // A concurrent write landed after the early token check: the
         // version predicate no longer matches.
-        return {...makeQueryResult([]), rowCount: 0};
+        return Promise.resolve({...makeQueryResult([]), rowCount: 0});
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
 
     const result = await replaceMeal(
@@ -287,23 +287,23 @@ describe('replaceMeal', () => {
 
   test('matches a current token against a sub-millisecond stored timestamp (#384)', async () => {
     const mockQuery = createMockQuery();
-    mockQuery.mockImplementation((async (sql: string) => {
+    mockQuery.mockImplementation(((sql: string) => {
       if (sql.includes('select id, updated_at from meals')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {id: MEAL_ID, updated_at: '2024-01-01T00:00:00.123456Z'},
-        ]);
+        ]));
       }
       if (sql.includes('from recipes r')) {
-        return makeQueryResult([accessibleRecipeRow]);
+        return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
       }
       if (sql.includes('share_grants')) {
-        return emptyShareGrant;
+        return Promise.resolve(emptyShareGrant);
       }
       if (sql.includes('update meals')) {
-        return {...makeQueryResult([]), rowCount: 1};
+        return Promise.resolve({...makeQueryResult([]), rowCount: 1});
       }
       if (sql.includes('from meals') && sql.includes('where id =')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {
             id: MEAL_ID,
             user_id: USER_ID,
@@ -316,14 +316,14 @@ describe('replaceMeal', () => {
             // stored version has advanced past the token that was sent.
             updated_at: new Date('2024-01-01T00:00:00.124456Z'),
           },
-        ]);
+        ]));
       }
       if (sql.includes('from meal_recipes')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {meal_id: MEAL_ID, recipe_id: RECIPE_ID, sort_order: 0, servings: 4},
-        ]);
+        ]));
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
 
     // The API token carries millisecond precision (.123Z) while the
@@ -361,13 +361,13 @@ describe('replaceMeal', () => {
 
   test('returns 409 and writes nothing for an empty If-Match tag (#384)', async () => {
     const mockQuery = createMockQuery();
-    mockQuery.mockImplementation((async (sql: string) => {
+    mockQuery.mockImplementation(((sql: string) => {
       if (sql.includes('select id, updated_at from meals')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {id: MEAL_ID, updated_at: '2024-01-01T00:00:00.000Z'},
-        ]);
+        ]));
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
 
     // `If-Match: ""` resolves to a single empty candidate: a precondition
@@ -390,22 +390,22 @@ describe('replaceMeal', () => {
 
   test('propagates unexpected errors from the replace writes', async () => {
     const mockQuery = createMockQuery();
-    mockQuery.mockImplementation((async (sql: string) => {
+    mockQuery.mockImplementation(((sql: string) => {
       if (sql.includes('select id, updated_at from meals')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {id: MEAL_ID, updated_at: '2024-01-01T00:00:00.000Z'},
-        ]);
+        ]));
       }
       if (sql.includes('from recipes r')) {
-        return makeQueryResult([accessibleRecipeRow]);
+        return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
       }
       if (sql.includes('share_grants')) {
-        return emptyShareGrant;
+        return Promise.resolve(emptyShareGrant);
       }
       if (sql.includes('update meals')) {
-        throw new Error('db down');
+        return Promise.reject( new Error('db down'));
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
 
     await expect(
@@ -734,34 +734,34 @@ describe('direct ingredients (#362)', () => {
     let storedIngredientPresent = true;
     let recipeMembers = 0;
     const mockQuery = createMockQuery();
-    mockQuery.mockImplementation((async (sql: string) => {
+    mockQuery.mockImplementation(((sql: string) => {
       const text = String(sql);
       if (text.includes('select id, updated_at from meals')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {id: MEAL_ID, updated_at: '2024-01-01T00:00:00.000Z'},
-        ]);
+        ]));
       }
       if (text.includes('for update')) {
         // The concurrent replacement commits while this writer waits
         // for the lock: the ingredient is gone, a recipe member remains.
         storedIngredientPresent = false;
         recipeMembers = 1;
-        return makeQueryResult([{id: MEAL_ID}]);
+        return Promise.resolve(makeQueryResult([{id: MEAL_ID}]));
       }
       if (text.includes('select 1 from meal_ingredients')) {
-        return storedIngredientPresent
+        return Promise.resolve(storedIngredientPresent
           ? makeQueryResult([{exists: 1}])
-          : makeQueryResult([]);
+          : makeQueryResult([]));
       }
       if (text.includes('delete from meal_recipes')) {
         recipeMembers = 0;
-        return makeQueryResult([]);
+        return Promise.resolve(makeQueryResult([]));
       }
       if (text.includes('delete from meal_ingredients')) {
         storedIngredientPresent = false;
-        return makeQueryResult([]);
+        return Promise.resolve(makeQueryResult([]));
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
 
     const result = await replaceMeal(

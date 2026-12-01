@@ -35,33 +35,33 @@ describe('buildMealCookPlan', () => {
 
   test('builds cook plan from ready recipes', async () => {
     const mockQuery = createMockQuery();
-    mockQuery.mockImplementation((async (sql: string) => {
+    mockQuery.mockImplementation(((sql: string) => {
       if (sql.includes('from meals') && sql.includes('where id =')) {
-        return makeQueryResult([mealRow]);
+        return Promise.resolve(makeQueryResult([mealRow]));
       }
       if (sql.includes('from meal_recipes')) {
-        return makeQueryResult([mealRecipeRow]);
+        return Promise.resolve(makeQueryResult([mealRecipeRow]));
       }
       if (sql.includes('from recipes r')) {
-        return makeQueryResult([accessibleRecipeRow]);
+        return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
       }
       if (sql.includes('share_grants')) {
-        return emptyShareGrant;
+        return Promise.resolve(emptyShareGrant);
       }
       if (
         sql.includes('from instructions') &&
         sql.includes('estimated_duration_min')
       ) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {
             id: 'instr-1',
             step_number: 1,
             body: 'Simmer',
             estimated_duration_min: 10,
           },
-        ]);
+        ]));
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
 
     const result = await buildMealCookPlan(MEAL_ID, USER_ID, mockQuery);
@@ -76,30 +76,30 @@ describe('buildMealCookPlan', () => {
 
   test('defaults missing instruction durations to five minutes', async () => {
     const mockQuery = createMockQuery();
-    mockQuery.mockImplementation((async (sql: string) => {
+    mockQuery.mockImplementation(((sql: string) => {
       if (sql.includes('from meals') && sql.includes('where id =')) {
-        return makeQueryResult([mealRow]);
+        return Promise.resolve(makeQueryResult([mealRow]));
       }
       if (sql.includes('from meal_recipes')) {
-        return makeQueryResult([mealRecipeRow]);
+        return Promise.resolve(makeQueryResult([mealRecipeRow]));
       }
       if (sql.includes('from recipes r')) {
-        return makeQueryResult([accessibleRecipeRow]);
+        return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
       }
       if (sql.includes('share_grants')) {
-        return emptyShareGrant;
+        return Promise.resolve(emptyShareGrant);
       }
       if (sql.includes('estimated_duration_min')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {
             id: 'instr-1',
             step_number: 1,
             body: 'Simmer',
             estimated_duration_min: null,
           },
-        ]);
+        ]));
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
 
     const result = await buildMealCookPlan(MEAL_ID, USER_ID, mockQuery);
@@ -165,29 +165,29 @@ describe('buildMealCookPlan', () => {
   test('returns 409 when the recipe disappears between the timing check and the reload', async () => {
     const mockQuery = createMockQuery();
     let recipeLoads = 0;
-    mockQuery.mockImplementation((async (sql: string) => {
+    mockQuery.mockImplementation(((sql: string) => {
       if (sql.includes('from meals') && sql.includes('where id =')) {
-        return makeQueryResult([mealRow]);
+        return Promise.resolve(makeQueryResult([mealRow]));
       }
       if (sql.includes('from meal_recipes')) {
-        return makeQueryResult([mealRecipeRow]);
+        return Promise.resolve(makeQueryResult([mealRecipeRow]));
       }
       if (sql.includes('from meal_ingredients')) {
-        return makeQueryResult([]);
+        return Promise.resolve(makeQueryResult([]));
       }
       if (sql.includes('from recipes r')) {
         recipeLoads += 1;
         // Loads: (1) meal detail member, (2) cook plan's first load —
         // both succeed; (3) the reload after the timing check finds the
         // recipe gone.
-        return recipeLoads < 3
+        return Promise.resolve(recipeLoads < 3
           ? makeQueryResult([accessibleRecipeRow])
-          : makeQueryResult([]);
+          : makeQueryResult([]));
       }
       if (sql.includes('share_grants')) {
-        return emptyShareGrant;
+        return Promise.resolve(emptyShareGrant);
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
 
     const result = await buildMealCookPlan(MEAL_ID, USER_ID, mockQuery);
@@ -200,25 +200,25 @@ describe('buildMealCookPlan', () => {
 
   test('returns 502 when no steps can be built', async () => {
     const mockQuery = createMockQuery();
-    mockQuery.mockImplementation((async (sql: string) => {
+    mockQuery.mockImplementation(((sql: string) => {
       if (sql.includes('from meals') && sql.includes('where id =')) {
-        return makeQueryResult([mealRow]);
+        return Promise.resolve(makeQueryResult([mealRow]));
       }
       if (sql.includes('from meal_recipes')) {
-        return makeQueryResult([mealRecipeRow]);
+        return Promise.resolve(makeQueryResult([mealRecipeRow]));
       }
       if (sql.includes('from recipes r')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {...accessibleRecipeRow, step_timing_status: 'failed'},
-        ]);
+        ]));
       }
       if (sql.includes('share_grants')) {
-        return {...makeQueryResult([]), rowCount: 0};
+        return Promise.resolve({...makeQueryResult([]), rowCount: 0});
       }
       if (sql.includes('estimated_duration_min')) {
-        return makeQueryResult([]);
+        return Promise.resolve(makeQueryResult([]));
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
 
     const result = await buildMealCookPlan(MEAL_ID, USER_ID, mockQuery);
@@ -231,23 +231,23 @@ describe('buildMealCookPlan', () => {
   test('still includes steps when step timing refresh throws', async () => {
     nockAnthropicMessage('not-json');
     const mockQuery = createMockQuery();
-    mockQuery.mockImplementation((async (sql: string) => {
+    mockQuery.mockImplementation(((sql: string) => {
       if (sql.includes('from meals') && sql.includes('where id =')) {
-        return makeQueryResult([mealRow]);
+        return Promise.resolve(makeQueryResult([mealRow]));
       }
       if (sql.includes('from meal_recipes')) {
-        return makeQueryResult([mealRecipeRow]);
+        return Promise.resolve(makeQueryResult([mealRecipeRow]));
       }
       if (sql.includes('from recipes r')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {...accessibleRecipeRow, step_timing_status: null},
-        ]);
+        ]));
       }
       if (sql.includes('share_grants')) {
-        return emptyShareGrant;
+        return Promise.resolve(emptyShareGrant);
       }
       if (sql.includes('from recipe_versions rv')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {
             version_id: accessibleRecipeRow.version_id,
             title: 'Soup',
@@ -255,18 +255,18 @@ describe('buildMealCookPlan', () => {
             cook_time_min: null,
             step_timing_status: null,
           },
-        ]);
+        ]));
       }
       if (sql.includes('from instructions') && sql.includes('step_number')) {
-        return makeQueryResult([{id: 'i1', step_number: 1, body: 'Chop'}]);
+        return Promise.resolve(makeQueryResult([{id: 'i1', step_number: 1, body: 'Chop'}]));
       }
       if (sql.includes('update recipe_versions')) {
-        return makeQueryResult([]);
+        return Promise.resolve(makeQueryResult([]));
       }
       if (sql.includes('update instructions')) {
-        return makeQueryResult([]);
+        return Promise.resolve(makeQueryResult([]));
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
 
     const result = await buildMealCookPlan(MEAL_ID, USER_ID, mockQuery);
@@ -285,19 +285,19 @@ describe('buildMealCookPlan', () => {
     const recipeB = '00000000-0000-4000-8000-000000000099';
     const versionB = '00000000-0000-4000-8000-000000000098';
     const mockQuery = createMockQuery();
-    mockQuery.mockImplementation((async (sql: string, params?: unknown[]) => {
+    mockQuery.mockImplementation(((sql: string, params?: unknown[]) => {
       if (sql.includes('from meals') && sql.includes('where id =')) {
-        return makeQueryResult([mealRow]);
+        return Promise.resolve(makeQueryResult([mealRow]));
       }
       if (sql.includes('from meal_recipes')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           mealRecipeRow,
           {...mealRecipeRow, recipe_id: recipeB, sort_order: 1},
-        ]);
+        ]));
       }
       if (sql.includes('from recipes r')) {
         const recipeId = params?.[0] as string;
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           recipeId === recipeB
             ? {
                 ...accessibleRecipeRow,
@@ -307,15 +307,15 @@ describe('buildMealCookPlan', () => {
                 step_timing_status: 'failed',
               }
             : accessibleRecipeRow,
-        ]);
+        ]));
       }
       if (sql.includes('share_grants')) {
-        return emptyShareGrant;
+        return Promise.resolve(emptyShareGrant);
       }
       if (sql.includes('estimated_duration_min')) {
         const versionId = params?.[0] as string;
         if (versionId === versionB) {
-          return makeQueryResult([
+          return Promise.resolve(makeQueryResult([
             {
               id: 'instr-b1',
               step_number: 1,
@@ -328,9 +328,9 @@ describe('buildMealCookPlan', () => {
               body: 'Add mushrooms and salt, simmer 15 minutes.',
               estimated_duration_min: 15,
             },
-          ]);
+          ]));
         }
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {
             id: 'instr-a1',
             step_number: 1,
@@ -343,9 +343,9 @@ describe('buildMealCookPlan', () => {
             body: 'Add tomatoes and simmer.',
             estimated_duration_min: 10,
           },
-        ]);
+        ]));
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
 
     const result = await buildMealCookPlan(MEAL_ID, USER_ID, mockQuery);
@@ -375,45 +375,45 @@ describe('buildMealCookPlan', () => {
     const recipeB = '00000000-0000-4000-8000-000000000099';
     const mockQuery = createMockQuery();
     const recipeBLoads = new Map<string, number>();
-    mockQuery.mockImplementation((async (sql: string, params?: unknown[]) => {
+    mockQuery.mockImplementation(((sql: string, params?: unknown[]) => {
       if (sql.includes('from meals') && sql.includes('where id =')) {
-        return makeQueryResult([mealRow]);
+        return Promise.resolve(makeQueryResult([mealRow]));
       }
       if (sql.includes('from meal_recipes')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           mealRecipeRow,
           {...mealRecipeRow, recipe_id: recipeB, sort_order: 1},
-        ]);
+        ]));
       }
       if (sql.includes('from recipes r')) {
         const recipeId = params?.[0] as string;
         const loads = (recipeBLoads.get(recipeId) ?? 0) + 1;
         recipeBLoads.set(recipeId, loads);
         if (recipeId === recipeB && loads > 1) {
-          return makeQueryResult([
+          return Promise.resolve(makeQueryResult([
             {...accessibleRecipeRow, id: recipeB, step_timing_status: 'failed'},
-          ]);
+          ]));
         }
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           recipeId === recipeB
             ? {...accessibleRecipeRow, id: recipeB}
             : accessibleRecipeRow,
-        ]);
+        ]));
       }
       if (sql.includes('share_grants')) {
-        return emptyShareGrant;
+        return Promise.resolve(emptyShareGrant);
       }
       if (sql.includes('estimated_duration_min')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {
             id: 'instr-1',
             step_number: 1,
             body: 'Simmer',
             estimated_duration_min: 10,
           },
-        ]);
+        ]));
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
 
     const result = await buildMealCookPlan(MEAL_ID, USER_ID, mockQuery);

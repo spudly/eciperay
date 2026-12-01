@@ -118,7 +118,7 @@ describe('logServerSecretsOnStartup', () => {
     await shutdownPostHogLogs();
   });
 
-  test('logs environment on startup outside test mode', async () => {
+  test('logs environment on startup outside test mode', () => {
     const consoleInfo = jest
       .spyOn(console, 'info')
       .mockImplementation(() => {});

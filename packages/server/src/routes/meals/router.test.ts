@@ -464,9 +464,9 @@ describe('GET /meals/:id/cook-plan', () => {
   test('returns cook plan', async () => {
     nockSupabaseGetUser('user-uuid-1');
     mockBillingPlan(mockQuery, 'plus');
-    mockQuery.mockImplementation((async (sql: string) => {
+    mockQuery.mockImplementation(((sql: string) => {
       if (sql.includes('from meals') && sql.includes('where id =')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {
             id: MEAL_ID,
             user_id: 'user-uuid-1',
@@ -475,30 +475,30 @@ describe('GET /meals/:id/cook-plan', () => {
             created_at: '2024-01-01T00:00:00.000Z',
             updated_at: '2024-01-01T00:00:00.000Z',
           },
-        ]);
+        ]));
       }
       if (sql.includes('from meal_recipes')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {meal_id: MEAL_ID, recipe_id: RECIPE_ID, sort_order: 0, servings: 4},
-        ]);
+        ]));
       }
       if (sql.includes('from recipes r')) {
-        return makeQueryResult([accessibleRecipeRow]);
+        return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
       }
       if (sql.includes('share_grants')) {
-        return emptyShareGrant;
+        return Promise.resolve(emptyShareGrant);
       }
       if (sql.includes('estimated_duration_min')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {
             id: 'instr-1',
             step_number: 1,
             body: 'Simmer',
             estimated_duration_min: 10,
           },
-        ]);
+        ]));
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
 
     const res = await request(getApp())
@@ -546,9 +546,9 @@ describe('GET /meals/:id/cook-plan', () => {
   test('returns 502 when cook plan cannot be built', async () => {
     nockSupabaseGetUser('user-uuid-1');
     mockBillingPlan(mockQuery, 'plus');
-    mockQuery.mockImplementation((async (sql: string) => {
+    mockQuery.mockImplementation(((sql: string) => {
       if (sql.includes('from meals') && sql.includes('where id =')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {
             id: MEAL_ID,
             user_id: 'user-uuid-1',
@@ -557,25 +557,25 @@ describe('GET /meals/:id/cook-plan', () => {
             created_at: '2024-01-01T00:00:00.000Z',
             updated_at: '2024-01-01T00:00:00.000Z',
           },
-        ]);
+        ]));
       }
       if (sql.includes('from meal_recipes')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {meal_id: MEAL_ID, recipe_id: RECIPE_ID, sort_order: 0, servings: 4},
-        ]);
+        ]));
       }
       if (sql.includes('from recipes r')) {
-        return makeQueryResult([
+        return Promise.resolve(makeQueryResult([
           {...accessibleRecipeRow, step_timing_status: 'failed'},
-        ]);
+        ]));
       }
       if (sql.includes('share_grants')) {
-        return emptyShareGrant;
+        return Promise.resolve(emptyShareGrant);
       }
       if (sql.includes('estimated_duration_min')) {
-        return makeQueryResult([]);
+        return Promise.resolve(makeQueryResult([]));
       }
-      return makeQueryResult([]);
+      return Promise.resolve(makeQueryResult([]));
     }) as typeof mockQuery);
 
     const res = await request(getApp())
