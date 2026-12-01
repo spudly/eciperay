@@ -44,7 +44,10 @@ describe('versionQueries tips (#635)', () => {
       {...baseOptions, tips: ['  Chill the dough  ', '', '   ', 'Rest 10 min']},
       mockQuery,
     );
-    const params = mockQuery.mock.calls[0]?.[1]!;
+    const params = mockQuery.mock.calls[0]?.[1];
+    if (!params) {
+      throw new Error('expected query params');
+    }
     expect(params[9]).toBe('["Chill the dough","Rest 10 min"]');
   });
 
@@ -52,7 +55,10 @@ describe('versionQueries tips (#635)', () => {
     const mockQuery = createMockQuery();
     mockQuery.mockResolvedValue(makeQueryResult([{id: 'version-uuid-1'}]));
     await insertVersion(baseOptions, mockQuery);
-    const params = mockQuery.mock.calls[0]?.[1]!;
+    const params = mockQuery.mock.calls[0]?.[1];
+    if (!params) {
+      throw new Error('expected query params');
+    }
     expect(params[9]).toBe('[]');
   });
 
@@ -74,7 +80,10 @@ describe('versionQueries tips (#635)', () => {
       {...baseOptions, tips: ['New tip']},
       mockQuery,
     );
-    const params = mockQuery.mock.calls[0]?.[1]!;
+    const params = mockQuery.mock.calls[0]?.[1];
+    if (!params) {
+      throw new Error('expected query params');
+    }
     expect(params[8]).toBe('["New tip"]');
   });
 
@@ -82,7 +91,10 @@ describe('versionQueries tips (#635)', () => {
     const mockQuery = createMockQuery();
     mockQuery.mockResolvedValue(makeQueryResult([{id: 'version-uuid-1'}]));
     await updateVersion('version-uuid-1', {...baseOptions, tips: []}, mockQuery);
-    const params = mockQuery.mock.calls[0]?.[1]!;
+    const params = mockQuery.mock.calls[0]?.[1];
+    if (!params) {
+      throw new Error('expected query params');
+    }
     expect(params[8]).toBe('[]');
   });
 
@@ -90,7 +102,10 @@ describe('versionQueries tips (#635)', () => {
     const mockQuery = createMockQuery();
     mockQuery.mockResolvedValue(makeQueryResult([{id: 'version-uuid-1'}]));
     await updateVersion('version-uuid-1', baseOptions, mockQuery);
-    const params = mockQuery.mock.calls[0]?.[1]!;
+    const params = mockQuery.mock.calls[0]?.[1];
+    if (!params) {
+      throw new Error('expected query params');
+    }
     expect(params[8]).toBeNull();
   });
 });

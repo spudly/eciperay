@@ -561,7 +561,10 @@ describe('POST /billing/paddle-webhook event handling', () => {
     if (!call) {
       throw new Error('expected subscription upsert');
     }
-    const params = call[1]!;
+    const params = call[1];
+    if (!params) {
+      throw new Error('expected subscription upsert params');
+    }
     expect(params[2]).toBe('past_due');
     expect(typeof params[9]).toBe('string');
   });
@@ -589,7 +592,10 @@ describe('POST /billing/paddle-webhook event handling', () => {
     if (!call) {
       throw new Error('expected subscription upsert');
     }
-    const params = call[1]!;
+    const params = call[1];
+    if (!params) {
+      throw new Error('expected subscription upsert params');
+    }
     expect(params[9]).toBe('2024-01-01T00:00:00Z');
   });
 
@@ -1139,7 +1145,11 @@ describe('POST /billing/paddle-webhook branch coverage', () => {
       throw new Error('expected subscription upsert');
     }
     // wasPastDue with null past_due_since -> ?? null branch -> null
-    expect(upsert[1]![9]).toBeNull();
+    const upsertParams = upsert[1];
+    if (!upsertParams) {
+      throw new Error('expected subscription upsert params');
+    }
+    expect(upsertParams[9]).toBeNull();
   });
 
   test('upserts with nulls when optional event fields are missing', async () => {
@@ -1157,7 +1167,10 @@ describe('POST /billing/paddle-webhook branch coverage', () => {
     if (!upsert) {
       throw new Error('expected subscription upsert');
     }
-    const params = upsert[1]!;
+    const params = upsert[1];
+    if (!params) {
+      throw new Error('expected subscription upsert params');
+    }
     // customer_id, id, billing period start/end all null
     expect(params[3]).toBeNull();
     expect(params[4]).toBeNull();
