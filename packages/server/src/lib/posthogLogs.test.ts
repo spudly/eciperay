@@ -23,8 +23,8 @@ describe('posthogLogs', () => {
   test('falls back to console logging when PostHog is disabled', () => {
     delete process.env['POSTHOG_KEY'];
     process.env['NODE_ENV'] = 'development';
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-    const debugSpy = jest.spyOn(console, 'debug').mockImplementation(() => {});
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
+    const debugSpy = jest.spyOn(console, 'debug').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     initPostHogLogs();
     serverLog('error', 'failed', {code: 500});
     serverLog('trace', 'trace message');
@@ -37,7 +37,7 @@ describe('posthogLogs', () => {
   test('skips console logging in test mode when PostHog is disabled', () => {
     process.env['POSTHOG_KEY'] = '';
     process.env['NODE_ENV'] = 'test';
-    const debugSpy = jest.spyOn(console, 'debug').mockImplementation(() => {});
+    const debugSpy = jest.spyOn(console, 'debug').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     serverLog('trace', 'hidden');
     expect(debugSpy).not.toHaveBeenCalled();
     debugSpy.mockRestore();
@@ -60,9 +60,9 @@ describe('posthogLogs', () => {
     process.env['POSTHOG_KEY'] = 'phc_test';
     process.env['POSTHOG_HOST'] = 'https://us.i.posthog.com/';
     process.env['NODE_ENV'] = 'development';
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
-    const infoSpy = jest.spyOn(console, 'info').mockImplementation(() => {});
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
+    const infoSpy = jest.spyOn(console, 'info').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     initPostHogLogs();
     serverLog('error', 'failed', {code: 500});
     serverLog('warn', 'careful');

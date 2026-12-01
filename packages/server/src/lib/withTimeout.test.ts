@@ -13,7 +13,7 @@ describe('withTimeout', () => {
   });
 
   test('rejects with StageTimeoutError when the operation never settles', async () => {
-    const never = new Promise<string>(() => {});
+    const never = new Promise<string>(() => { /* Never settles: the timeout path is under test. */ });
     await expect(withTimeout(never, 20, 'stuck stage')).rejects.toThrow(
       StageTimeoutError,
     );
@@ -43,7 +43,7 @@ describe('withTimeoutSignal', () => {
 
   test('aborts the signal when the operation never settles', async () => {
     let seenSignal: AbortSignal | undefined;
-    const never = new Promise<string>(() => {});
+    const never = new Promise<string>(() => { /* Never settles: the timeout path is under test. */ });
     await expect(
       withTimeoutSignal(signal => {
         seenSignal = signal;
@@ -66,7 +66,7 @@ describe('withTimeoutSignal', () => {
 
 describe('withTimeoutOrNull', () => {
   test('resolves null when the operation never settles', async () => {
-    const never = new Promise<string>(() => {});
+    const never = new Promise<string>(() => { /* Never settles: the timeout path is under test. */ });
     await expect(withTimeoutOrNull(never, 20, 'optional stage')).resolves.toBeNull();
   });
 

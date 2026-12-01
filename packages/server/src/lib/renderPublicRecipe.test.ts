@@ -41,7 +41,7 @@ describe('renderStreamToHtml', () => {
     // React logs the render error; keep the test output clean.
     const consoleError = jest
       .spyOn(console, 'error')
-      .mockImplementation(() => {});
+      .mockImplementation(() => { /* Swallow React's render-error logging. */ });
     try {
       // Without the helper's onError rejection, React recovers inside the
       // Suspense boundary and this resolves with fallback HTML instead of

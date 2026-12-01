@@ -159,7 +159,7 @@ describe('createApp', () => {
     await shutdownPostHogLogs();
     const consoleError = jest
       .spyOn(console, 'error')
-      .mockImplementation(() => {});
+      .mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     const app = withTestRoute('/test-prod-error', () => {
       throw new Error('production failure');
     });
@@ -187,7 +187,7 @@ describe('createApp', () => {
   test('logs unexpected errors through the app logger when req.log is absent', () => {
     const loggerError = jest
       .spyOn(logger, 'error')
-      .mockImplementation(() => {});
+      .mockImplementation(() => { /* Swallow logger output; assertions inspect the spy. */ });
     const status = jest.fn().mockReturnThis();
     const json = jest.fn();
     const req = {
@@ -195,7 +195,7 @@ describe('createApp', () => {
       originalUrl: '/direct-error?t=share-secret',
     } as never;
     const res = {headersSent: false, status, json} as never;
-    handleUnexpectedError(new Error('direct failure'), req, res, () => {});
+    handleUnexpectedError(new Error('direct failure'), req, res, () => { /* Terminal handler: no next middleware. */ });
     expect(loggerError).toHaveBeenCalledWith(
       {
         err: expect.objectContaining({message: 'direct failure'}) as Error,
@@ -215,7 +215,7 @@ describe('createApp', () => {
     await shutdownPostHogLogs();
     const consoleError = jest
       .spyOn(console, 'error')
-      .mockImplementation(() => {});
+      .mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     const app = withTestRoute(
       '/test-prod-unknown-error',
       (_req, _res, next) => {

@@ -316,7 +316,7 @@ describe('POST /recipes/import/text', () => {
       // refundAiCall's UPDATE after the timed-out provider call.
       mockQuery.mockResolvedValueOnce(makeQueryResult([]));
       anthropicCreateSpy.mockImplementationOnce(
-        () => new Promise<never>(() => {}) as never,
+        () => new Promise<never>(() => { /* Never settles: the timeout path is under test. */ }) as never,
       );
 
       const res = await request(getApp())
@@ -339,7 +339,7 @@ describe('POST /recipes/import/text', () => {
     process.env['IMPORT_TEXT_IMAGE_TIMEOUT_MS'] = '50';
     try {
       resolveImportedImageUrl.mockImplementationOnce(
-        () => new Promise<never>(() => {}),
+        () => new Promise<never>(() => { /* Never settles: the timeout path is under test. */ }),
       );
       nockSupabaseGetUser('user-uuid-1');
       nockAnthropicMessage(CLAUDE_RESPONSE);
@@ -398,7 +398,7 @@ describe('POST /recipes/import/text', () => {
       mockBillingMetered(mockQuery, 'plus');
       // Preparation's first step (listTagOptionsForUser) never settles.
       mockQuery.mockImplementationOnce(
-        () => new Promise<never>(() => {}),
+        () => new Promise<never>(() => { /* Never settles: the timeout path is under test. */ }),
       );
       // refundAiCall's UPDATE after the timed-out preparation.
       mockQuery.mockResolvedValueOnce(makeQueryResult([]));
@@ -466,7 +466,7 @@ describe('POST /recipes/import/text', () => {
       // Duplicate check (#296): no candidates in the user's library.
       .mockResolvedValueOnce(makeQueryResult([]))
       // The save's first query never settles.
-      .mockImplementationOnce(() => new Promise<never>(() => {}));
+      .mockImplementationOnce(() => new Promise<never>(() => { /* Never settles: the timeout path is under test. */ }));
     lookup(mockQuery);
   };
 
@@ -548,7 +548,7 @@ describe('POST /recipes/import/text', () => {
         .mockResolvedValueOnce(makeQueryResult([]))
         // No pre-save duplicate check with allowDuplicate, so the
         // save's first (never-settling) query is next.
-        .mockImplementationOnce(() => new Promise<never>(() => {}));
+        .mockImplementationOnce(() => new Promise<never>(() => { /* Never settles: the timeout path is under test. */ }));
 
       const res = await request(getApp())
         .post('/api/recipes/import/text')
@@ -643,7 +643,7 @@ describe('POST /recipes/import/text', () => {
       nockAnthropicMessage(CLAUDE_RESPONSE);
       mockFlowThroughSave();
       // setVersionImageUrl never settles.
-      mockQuery.mockImplementationOnce(() => new Promise<never>(() => {}));
+      mockQuery.mockImplementationOnce(() => new Promise<never>(() => { /* Never settles: the timeout path is under test. */ }));
 
       const res = await request(getApp())
         .post('/api/recipes/import/text')
@@ -675,7 +675,7 @@ describe('POST /recipes/import/text', () => {
         // setVersionImageUrl succeeds...
         .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-1'}]))
         // ...but the refreshed detail query never settles.
-        .mockImplementationOnce(() => new Promise<never>(() => {}));
+        .mockImplementationOnce(() => new Promise<never>(() => { /* Never settles: the timeout path is under test. */ }));
 
       const res = await request(getApp())
         .post('/api/recipes/import/text')

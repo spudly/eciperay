@@ -26,9 +26,9 @@ const mockServerLog = jest.fn<
 // logger; mock it so tests can assert both pipelines carry the import
 // outcomes (#497 review round). Route modules load lazily, after mocks.
 jest.unstable_mockModule('../../lib/posthogLogs.js', () => ({
-  initPostHogLogs: () => {},
+  initPostHogLogs: () => { /* Log pipeline is not under test here. */ },
   serverLog: mockServerLog,
-  shutdownPostHogLogs: async () => {},
+  shutdownPostHogLogs: () => Promise.resolve(),
 }));
 
 const mockQuery = createMockQuery();

@@ -126,7 +126,7 @@ describe('resolveImportedImageUrl', () => {
   test('returns null within the bound when the storage upload never settles (#492)', async () => {
     const uploadFn = jest
       .fn<() => Promise<string>>()
-      .mockImplementation(() => new Promise<string>(() => {}));
+      .mockImplementation(() => new Promise<string>(() => { /* Never settles: the timeout path is under test. */ }));
     const dataUrl = `data:image/png;base64,${Buffer.from('pixels').toString('base64')}`;
     await expect(
       resolveImportedImageUrl(dataUrl, 'user-uuid-1', 'recipe-uuid-1', {
