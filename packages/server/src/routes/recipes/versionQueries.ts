@@ -227,19 +227,38 @@ export const cloneVersionChildren = async (
   targetVersionId: string,
   queryFn: QueryFn,
 ) => {
-  // Ingredient IDs are carried over verbatim so instruction
-  // ingredient_references (#643) keep pointing at the cloned version's
-  // own ingredients instead of dangling at the source version's rows.
+  // Cloned ingredients must receive FRESH ids: ingredients.id is the
+  // table's sole primary key, so copying source ids verbatim collides
+  // with the source rows still in the table (ingredients_pkey, #737).
+  // One statement builds an old -> new id mapping, inserts the cloned
+  // ingredients under the new ids, and inserts the cloned instructions
+  // with each ingredient_references entry rewritten through the mapping
+  // (#643) so references point at the cloned version's own ingredients
+  // instead of dangling at the source version's rows. References to
+  // ingredients outside the source version cannot be remapped and are
+  // dropped. Doing this in a single statement keeps the mapping inside
+  // the caller's transaction with no cross-query state.
   await queryFn(
-    `insert into ingredients (id, recipe_version_id, sort_order, name, quantity, unit, notes, is_optional)
-     select id, $2, sort_order, name, quantity, unit, notes, is_optional
-     from ingredients where recipe_version_id = $1`,
-    [sourceVersionId, targetVersionId],
-  );
-  await queryFn(
-    `insert into instructions (recipe_version_id, step_number, body, ingredient_references)
-     select $2, step_number, body, ingredient_references
-     from instructions where recipe_version_id = $1`,
+    `with mapping as (
+       select id as old_id, gen_random_uuid() as new_id,
+              sort_order, name, quantity, unit, notes, is_optional
+       from ingredients where recipe_version_id = $1
+     ),
+     cloned_ingredients as (
+       insert into ingredients (id, recipe_version_id, sort_order, name, quantity, unit, notes, is_optional)
+       select new_id, $2, sort_order, name, quantity, unit, notes, is_optional
+       from mapping
+       returning id
+     )
+     insert into instructions (recipe_version_id, step_number, body, ingredient_references)
+     select $2, ins.step_number, ins.body,
+            coalesce((
+              select jsonb_agg(to_jsonb(m.new_id::text) order by ref.ord)
+              from jsonb_array_elements_text(ins.ingredient_references)
+                     with ordinality as ref(old_id, ord)
+              join mapping m on m.old_id::text = ref.old_id
+            ), '[]'::jsonb)
+     from instructions ins where ins.recipe_version_id = $1`,
     [sourceVersionId, targetVersionId],
   );
   await queryFn(
