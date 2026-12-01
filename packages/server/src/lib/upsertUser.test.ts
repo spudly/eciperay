@@ -10,6 +10,14 @@ const makeUniqueViolation = (constraint: string) =>
     {code: '23505', constraint},
   );
 
+const makePoolerExhaustionError = () =>
+  Object.assign(
+    new Error(
+      '(EMAXCONNSESSION) max clients reached in session mode - max clients are limited to pool_size: 15',
+    ),
+    {code: 'EMAXCONNSESSION'},
+  );
+
 describe('upsertUserRecord', () => {
   test('inserts user with supabase uid as primary key', async () => {
     const mockQuery = createMockQuery();
@@ -89,6 +97,76 @@ describe('upsertUserRecord', () => {
         mockQuery,
       ),
     ).rejects.toBe(violation);
+    expect(mockQuery).toHaveBeenCalledTimes(1);
+  });
+
+  test('returns the existing row when the upsert hits pooler exhaustion and the user already exists', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockRejectedValueOnce(makePoolerExhaustionError())
+      .mockResolvedValue(makeQueryResult([makeUser()]));
+
+    const result = await upsertUserRecord(
+      {
+        supabaseUid: 'user-uuid-1',
+        email: 'test@example.com',
+        displayName: 'Test User',
+      },
+      mockQuery,
+    );
+
+    expect(result.rows).toEqual([makeUser()]);
+    expect(mockQuery).toHaveBeenCalledTimes(2);
+    expect(mockQuery).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining('where supabase_uid = $1'),
+      ['user-uuid-1'],
+    );
+    expect(mockQuery.mock.calls[1]?.[0]).not.toContain('insert into users');
+  });
+
+  test('rethrows the original pooler error when the upsert hits pooler exhaustion and no user row exists', async () => {
+    const mockQuery = createMockQuery();
+    const poolerError = makePoolerExhaustionError();
+    mockQuery
+      .mockRejectedValueOnce(poolerError)
+      .mockResolvedValue(makeQueryResult([]));
+
+    await expect(
+      upsertUserRecord(
+        {
+          supabaseUid: 'user-uuid-1',
+          email: 'test@example.com',
+          displayName: 'Test User',
+        },
+        mockQuery,
+      ),
+    ).rejects.toBe(poolerError);
+    expect(mockQuery).toHaveBeenCalledTimes(2);
+    expect(mockQuery).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining('where supabase_uid = $1'),
+      ['user-uuid-1'],
+    );
+  });
+
+  test('does not issue a fallback lookup for non-pooler errors', async () => {
+    const mockQuery = createMockQuery();
+    const failure = Object.assign(new Error('some other database error'), {
+      code: 'XX000',
+    });
+    mockQuery.mockRejectedValue(failure);
+
+    await expect(
+      upsertUserRecord(
+        {
+          supabaseUid: 'user-uuid-1',
+          email: 'test@example.com',
+          displayName: 'Test User',
+        },
+        mockQuery,
+      ),
+    ).rejects.toBe(failure);
     expect(mockQuery).toHaveBeenCalledTimes(1);
   });
 
