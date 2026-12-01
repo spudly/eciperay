@@ -1,6 +1,7 @@
 import {load} from 'cheerio';
 
 import {parseSchemaOrg} from './parseSchemaOrg.js';
+import {recipeImportToInput} from './recipeImportToInput.js';
 
 const makeHtml = (json: string) =>
   `<html><head><script type="application/ld+json">${json}</script></head></html>`;
@@ -21,6 +22,28 @@ describe('parseSchemaOrg', () => {
     expect(result?.title).toBe('Pasta');
     expect(result?.servings).toBe(4);
     expect(result?.ingredients).toHaveLength(1);
+  });
+
+  test('does not carry over the source site photograph (#609 tranche 2)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Pasta',
+        'image': ['https://recipe.example.com/copyrighted-photo.jpg'],
+        'recipeYield': '4',
+        'recipeIngredient': ['200g pasta'],
+        'recipeInstructions': [{text: 'Boil water'}],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result).not.toBeNull();
+    expect(JSON.stringify(result)).not.toContain('copyrighted-photo');
+    // The input built from the parse leaves imageUrl null: the saved
+    // recipe gets no source photo (the user can add their own later).
+    if (!result) {
+      throw new Error('expected a parse result');
+    }
+    expect(recipeImportToInput(result).imageUrl).toBeNull();
   });
 
   test('returns null when no JSON-LD script tags are present', () => {

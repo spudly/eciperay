@@ -18,6 +18,7 @@ and return ONLY valid JSON matching this exact shape (no markdown, no explanatio
   "ingredients": [{"sortOrder": number, "name": string, "quantity": number|null, "unit": string|null, "notes": string|null, "isOptional": false}],
   "instructions": [{"stepNumber": number, "body": string}]
 }
+Extract structured recipe fields only: do not reproduce the page's intro, headnote, or blog narrative anywhere in the output. For "description", describe the dish itself in your own words (its key ingredients, flavors, and how it is served) — never copy the source's wording, stories, personal references, or mentions of the author or site.
 Preserve the original ingredient and instruction order from the source text. Number ingredients with sortOrder starting at 0 and steps starting at 1 in sequence.
 Put each ingredient's preparation qualifier (words like chopped, diced, minced, divided, or "to taste" that follow the ingredient name after a comma) in that ingredient's "notes" field, never appended to its "name": for example, "3 carrots, chopped" becomes {"name": "carrots", "quantity": 3, "unit": null, "notes": "chopped"}.
 If the source text does not include a description, write a brief appetizing 1-2 sentence summary based on the recipe contents.`;

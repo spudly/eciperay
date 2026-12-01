@@ -141,6 +141,10 @@ export const importFromText = async (
             userId: req.userId,
             queryFn,
             signal,
+            // #609 tranche 2: pasted text can carry the source's
+            // narrative prose; its description is rewritten or
+            // dropped, never saved verbatim.
+            cleanDescription: true,
           }),
         prepareTimeoutMs(),
         'imported recipe preparation',

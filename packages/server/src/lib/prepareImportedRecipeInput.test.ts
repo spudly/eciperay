@@ -53,6 +53,85 @@ describe('prepareImportedRecipeInput', () => {
     expect(input.tagIds).toEqual(['tag-dinner']);
   });
 
+  test('rewrites the description when cleanDescription is set (#609 tranche 2)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValueOnce(
+      makeQueryResult([{id: 'tag-dinner', name: 'Dinner'}]),
+    );
+    const create = jest
+      .fn<() => Promise<{content: {type: string; text: string}[]}>>()
+      // First call: the description rewrite pass. Second: tag selection.
+      .mockResolvedValueOnce({
+        content: [{type: 'text', text: 'A rich, slow-simmered tomato pasta.'}],
+      })
+      .mockResolvedValueOnce({
+        content: [{type: 'text', text: JSON.stringify(['Dinner'])}],
+      });
+    const input = await prepareImportedRecipeInput({
+      recipe: {
+        ...recipe,
+        description:
+          'My grandmother made this every Sunday after church for the whole neighborhood.',
+      },
+      userId: 'user-uuid-1',
+      queryFn: mockQuery,
+      client: {messages: {create}} as never,
+      cleanDescription: true,
+    });
+    expect(input.description).toBe('A rich, slow-simmered tomato pasta.');
+    expect(input.tagIds).toEqual(['tag-dinner']);
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  test('drops the description when the rewrite fails and cleanDescription is set (#609 tranche 2)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValueOnce(
+      makeQueryResult([{id: 'tag-dinner', name: 'Dinner'}]),
+    );
+    const create = jest
+      .fn<() => Promise<{content: {type: string; text: string}[]}>>()
+      // First call (rewrite) fails; the fallback drops the description
+      // rather than saving verbatim source prose. Tag selection still runs.
+      .mockRejectedValueOnce(new Error('provider unavailable'))
+      .mockResolvedValueOnce({
+        content: [{type: 'text', text: JSON.stringify(['Dinner'])}],
+      });
+    const input = await prepareImportedRecipeInput({
+      recipe: {
+        ...recipe,
+        description:
+          'My grandmother made this every Sunday after church for the whole neighborhood.',
+      },
+      userId: 'user-uuid-1',
+      queryFn: mockQuery,
+      client: {messages: {create}} as never,
+      cleanDescription: true,
+    });
+    expect(input.description).toBeNull();
+    expect(input.tagIds).toEqual(['tag-dinner']);
+  });
+
+  test('leaves the description untouched when cleanDescription is not set', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValueOnce(
+      makeQueryResult([{id: 'tag-dinner', name: 'Dinner'}]),
+    );
+    const create = jest
+      .fn<() => Promise<{content: {type: string; text: string}[]}>>()
+      .mockResolvedValue({
+        content: [{type: 'text', text: JSON.stringify(['Dinner'])}],
+      });
+    const input = await prepareImportedRecipeInput({
+      recipe: {...recipe, description: "The user's own words."},
+      userId: 'user-uuid-1',
+      queryFn: mockQuery,
+      client: {messages: {create}} as never,
+    });
+    expect(input.description).toBe("The user's own words.");
+    // Only the tag-selection call happened — no rewrite pass.
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
   test('forwards an active signal to the provider request via tag selection', async () => {
     const mockQuery = createMockQuery();
     mockQuery.mockResolvedValueOnce(

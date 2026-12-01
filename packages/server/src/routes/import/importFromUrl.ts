@@ -376,6 +376,13 @@ export const importFromUrl = async (
           userId: req.userId,
           queryFn: q,
           options: {sourceUrl: url},
+          // #609 tranche 2: the source page's narrative prose (above
+          // all its description) is rewritten or dropped, never saved
+          // verbatim. The source site's photograph is likewise never
+          // assigned: neither parser maps a source image (see
+          // parseSchemaOrg), so the saved recipe's imageUrl stays null
+          // and the auto-image flow supplies one later.
+          cleanDescription: true,
         });
         // Duplicate warning (#296): checked inside the cap callback so a
         // warned import never saves; the match rides out as a sentinel
