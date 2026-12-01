@@ -45,7 +45,7 @@ ESLint rule `eciperay-ui/no-classname-outside-components` enforces this in CI.
 | Color/font token                           | `@eciperay/theme/theme.css`                                     |
 | Shared visual pattern used by both mirrors | `@eciperay/theme/components.css` as `ui-*`                      |
 | UI on both platforms                       | Same path in `app` + `web` `src/components/`                    |
-| UI on one platform only                    | That package + `PLATFORM_ONLY` in `scripts/uiParityRegistry.ts` |
+| UI on one platform only                    | That package only (host bindings/plumbing)                      |
 
 **Never** put Tailwind class strings in `@eciperay/client` — Tailwind will not
 compile them for app/web.
@@ -102,28 +102,6 @@ When adding a reusable widget:
 2. Add `ui-*` classes to `packages/theme/components.css` when styling is shared
 3. Implement app + web mirrors under `components/ui/`
 4. Add Vitest tests on web (`ComponentName.test.tsx` colocated)
-5. Register in `MIRROR_PAIRS`
-
-## UI parity registry
-
-[`scripts/uiParityRegistry.ts`](../../scripts/uiParityRegistry.ts) is the source
-of truth:
-
-- `MIRROR_PAIRS` — must exist in both packages; CI fails if only one side
-  changes
-- `PLATFORM_ONLY` — single-platform components; **every entry needs `reason`**
-
-When adding a platform-only component:
-
-```ts
-{
-  path: 'AppShell.tsx',
-  platform: 'web',
-  reason: 'Web top-nav shell; app uses React Navigation.',
-}
-```
-
-Run `npm run validate:ui-parity` locally.
 
 ## Loading components (reference)
 
@@ -149,17 +127,12 @@ do not register new `.demo` properties or showcase loaders. (A few legacy
 `.demo` expandos remain on components that were never showcase-driven; leave
 them alone.)
 
-When a component is in `MIRROR_PAIRS`, register it in `MIRROR_PAIRS` only and
-run `npm run validate:ui-parity`.
-
 ## PR checklist
 
 - [ ] Mirrored? Updated app **and** web
-- [ ] Platform-only? `PLATFORM_ONLY` + `reason`
 - [ ] Props? Shared type in client
 - [ ] Styling? `components.css` with `@apply`, not duplicated strings
 - [ ] Tests on both sides for behavior parity
-- [ ] New/changed mirror registered in `MIRROR_PAIRS`? (Showcase retired — no
-      catalog, loaders, or `.demo` registration)
+- [ ] Showcase retired — no catalog, loaders, or `.demo` registration
 
 See also [CONTRIBUTING.md](../../CONTRIBUTING.md).

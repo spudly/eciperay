@@ -8,8 +8,8 @@ npx lint-staged --relative
 #   versions pinned in package.json/package-lock.json.
 # - The scripts suite's triggers mirror isScriptsAffectingFile +
 #   isAllAffectingFile in scripts/affectedFiles.ts, plus .github/workflows/
-#   (its tests assert against ci.yml), the app/web component trees
-#   (checkMirrorPairs validates the real trees), per-package jest /
+#   (its tests assert against ci.yml), the app/web component trees,
+#   per-package jest /
 #   coverage configs (packageCoveragePatterns reads them), the Node
 #   version inputs validateNodeVersion reads (.nvmrc, every package.json's
 #   engines field, .github/actions/ci-setup/action.yml), and the logo

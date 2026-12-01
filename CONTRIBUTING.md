@@ -18,7 +18,7 @@ for agent-oriented guidelines.
 | Hooks, validators, API, copy, shared props types | `@eciperay/client`                                                    |
 | Design tokens + shared `ui-*` CSS classes        | `@eciperay/theme`                                                     |
 | Reusable UI on both platforms                    | Mirror in `packages/app` and `packages/web` (same path + export name) |
-| Platform-only UI                                 | One package only, registered in `scripts/uiParityRegistry.ts`         |
+| Platform-only UI                                 | One package only (host bindings and plumbing)                         |
 
 **Screens and pages must not use `className`.** All styling (including spacing
 passed as props) belongs in `src/components/`. ESLint enforces this for
@@ -57,15 +57,11 @@ When a component exists on both platforms:
 
 ### Platform-only components
 
-If a component intentionally exists on one platform only, add it to
-`PLATFORM_ONLY` in [`scripts/uiParityRegistry.ts`](scripts/uiParityRegistry.ts)
-with a **required `reason`**. Examples:
-
-- Good: `"Web top-nav shell; app uses React Navigation tab bar."`
-- Bad: `"Web only"` or an empty reason
-
-Temporary gaps must name the follow-up (e.g. pending web mirror) and be removed
-once parity is added.
+A component that intentionally exists on one platform only lives in that
+package alone — host bindings and plumbing (drag bindings, the PageHead
+family, guards, route composition) have no counterpart to mirror. Anything
+user-facing belongs in the design system (`@spudly/ui`) or shared through
+`@eciperay/client` instead of growing a second platform-specific copy.
 
 ### Component showcase (development)
 
@@ -77,12 +73,8 @@ now — components are previewed via `@spudly/ui` stories, not via co-located
 ### PR checklist (UI changes)
 
 - [ ] Mirrored component? Updated both `packages/app` and `packages/web`
-- [ ] New platform-only component? Added to `PLATFORM_ONLY` with `reason`
 - [ ] Props changed? Updated shared type in `@eciperay/client`
 - [ ] Shared styling changed? Updated `@eciperay/theme/components.css`
 - [ ] Manually checked loading/empty/error on both platforms (for visible UI)
 - [ ] No `className` in screens/pages/navigation — styling lives in components
       only
-
-CI runs `npm run validate:ui-parity` to enforce the registry and mirror-pair
-rules.
