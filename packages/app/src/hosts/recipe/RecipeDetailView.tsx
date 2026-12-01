@@ -13,6 +13,7 @@ import {
   nutritionFacts,
   queryKeys,
   RECIPE_SCALE_MULTIPLIERS,
+  recipeAttribution,
   recipeCategoryLabel,
   servingsForMultiplier,
   sortIngredientsByOrder,
@@ -578,6 +579,13 @@ export const RecipeDetailView = ({
         imageUrl: displayRecipe.imageUrl,
         title: displayRecipe.title,
         description: displayRecipe.description,
+        // Attribution (#609): @spudly/ui 15.1's overview carries the
+        // attribution data prop (DS #945) — the client's mapping of
+        // the recipe's provenance record (linked source name for a
+        // URL import, identification text for a cookbook/other
+        // import); undefined for every other provenance, so
+        // non-imported recipes render no attribution line.
+        attribution: recipeAttribution(displayRecipe.provenance),
         servingsLabel: String(currentServings),
         categoryLabel: recipeCategoryLabel(displayRecipe.tags),
         totalTimeLabel: formatTotalTimeLabel(

@@ -8,6 +8,7 @@ import {
   MOBILE_APP_INSTALL_URL,
   queryKeys,
   RECIPE_SCALE_MULTIPLIERS,
+  recipeAttribution,
   resizedImageUrl,
   servingsForMultiplier,
   sortIngredientsByOrder,
@@ -57,6 +58,7 @@ export type GuestRecipe = Pick<
   | 'cookTimeMin'
   | 'imageUrl'
   | 'tags'
+  | 'provenance'
   | 'ingredients'
   | 'instructions'
   | 'tips'
@@ -231,6 +233,14 @@ export const RecipeGuestHost = ({
         imageUrl: resizedImageUrl(recipe.imageUrl, 1200),
         title: recipe.title,
         description: recipe.description,
+        // Attribution (#609): @spudly/ui 15.1's guest overview carries
+        // the attribution data prop (DS #945) — the client's mapping
+        // of the recipe's provenance record (linked source name for a
+        // URL import, identification text for a cookbook/other
+        // import); undefined for every other provenance, so
+        // non-imported recipes render no attribution line. This is
+        // the public surface the #609 plan requires attribution on.
+        attribution: recipeAttribution(recipe.provenance),
         servingsLabel: String(currentServings),
         ...(recipe.prepTimeMin ? {prepTimeLabel: `${recipe.prepTimeMin}m`} : {}),
         ...(recipe.cookTimeMin ? {cookTimeLabel: `${recipe.cookTimeMin}m`} : {}),
