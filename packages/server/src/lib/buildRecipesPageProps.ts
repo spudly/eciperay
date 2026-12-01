@@ -54,7 +54,10 @@ const recipesFooter: NonNullable<RecipesPageProps['footer']> = {
   socialLinks: [],
 };
 
-const noop = () => {};
+const noop = () => {
+  // Intentionally inert: intent callbacks do nothing in server-rendered
+  // HTML; the hydrated web host re-renders with the live callbacks.
+};
 
 const formatAuthorName = (authorDisplayName: string | null): string | null => {
   const trimmed = authorDisplayName?.trim();
