@@ -20,6 +20,7 @@ export {
   servingsForMultiplier,
   resolveRecipeServings,
   scaleFactorFromServings,
+  sortIngredientsByInstructionUse,
   sortIngredientsByOrder,
 } from './recipeScaling.js';
 export {
@@ -45,6 +46,7 @@ export {
   formIngredientLinkId,
   ingredientRowIdForKey,
   orderedIngredientReferences,
+  sortFormIngredientsByInstructionUse,
   toggleIngredientReference,
   unreferencedFormIngredients,
   withInstructionReferences,

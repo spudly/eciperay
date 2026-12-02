@@ -16,7 +16,7 @@ import {
   recipeAttribution,
   recipeCategoryLabel,
   servingsForMultiplier,
-  sortIngredientsByOrder,
+  sortIngredientsByInstructionUse,
   truncateChangeSummary,
   useAuth,
   useRecipeCommentsProps,
@@ -685,7 +685,7 @@ export const RecipeDetailView = ({
           setScaleSelection({baseServings, servings: nextServings, value});
           onServingsChange(nextServings);
         },
-        ingredients: sortIngredientsByOrder(displayRecipe.ingredients).map(
+        ingredients: sortIngredientsByInstructionUse(displayRecipe.ingredients, displayRecipe.instructions).map(
           ingredient => ({
             id: ingredient.id,
             label: formatScaledIngredientLine(ingredient, scaleFactor),

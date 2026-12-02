@@ -5,6 +5,7 @@ import {
   resolveRecipeServings,
   scaleFactorFromServings,
   servingsForMultiplier,
+  sortIngredientsByInstructionUse,
   sortIngredientsByOrder,
 } from './recipeScaling.js';
 
@@ -71,5 +72,53 @@ describe('sortIngredientsByOrder', () => {
         {sortOrder: 0, name: 'Flour'},
       ]).map(ingredient => ingredient.name),
     ).toEqual(['Flour', 'Salt']);
+  });
+});
+
+describe('sortIngredientsByInstructionUse', () => {
+  const ing = (id: string, sortOrder: number) => ({id, sortOrder});
+  const step = (stepNumber: number, ingredientReferences: string[]) => ({
+    stepNumber,
+    ingredientReferences,
+  });
+
+  test('orders by first-use step, keeping sortOrder within a step', () => {
+    const ingredients = [ing('flour', 0), ing('sugar', 1), ing('salt', 2)];
+    const instructions = [
+      step(2, ['flour']),
+      step(1, ['salt', 'sugar']),
+    ];
+    expect(
+      sortIngredientsByInstructionUse(ingredients, instructions).map(
+        i => i.id,
+      ),
+    ).toEqual(['sugar', 'salt', 'flour']);
+  });
+
+  test('unreferenced ingredients keep their sortOrder position after referenced ones', () => {
+    const ingredients = [ing('flour', 0), ing('sugar', 1), ing('salt', 2)];
+    expect(
+      sortIngredientsByInstructionUse(ingredients, [step(1, ['salt'])]).map(
+        i => i.id,
+      ),
+    ).toEqual(['salt', 'flour', 'sugar']);
+  });
+
+  test('no links at all keeps the plain sortOrder list', () => {
+    const ingredients = [ing('sugar', 1), ing('flour', 0)];
+    expect(
+      sortIngredientsByInstructionUse(ingredients, [step(1, [])]).map(
+        i => i.id,
+      ),
+    ).toEqual(['flour', 'sugar']);
+  });
+
+  test('references naming no ingredient are ignored', () => {
+    const ingredients = [ing('flour', 0), ing('sugar', 1)];
+    expect(
+      sortIngredientsByInstructionUse(ingredients, [
+        step(1, ['missing', 'sugar']),
+      ]).map(i => i.id),
+    ).toEqual(['sugar', 'flour']);
   });
 });

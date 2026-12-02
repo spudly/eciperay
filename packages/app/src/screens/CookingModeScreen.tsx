@@ -6,7 +6,7 @@ import {
   queryKeys,
   resolveRecipeServings,
   scaleFactorFromServings,
-  sortIngredientsByOrder,
+  sortIngredientsByInstructionUse,
 } from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -186,7 +186,7 @@ export const CookingModeScreen = ({route, navigation}: CookingProps) => {
                         message: 'Ingredients (scaled to {label})',
                         values: {label: formatServingsLabel(servings)},
                       }),
-                lines: sortIngredientsByOrder(displayRecipe.ingredients).map(
+                lines: sortIngredientsByInstructionUse(displayRecipe.ingredients, displayRecipe.instructions).map(
                   ingredient =>
                     formatScaledIngredientLine(ingredient, scaleFactor),
                 ),
