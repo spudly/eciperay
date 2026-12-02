@@ -141,9 +141,21 @@ export const computeRecipeWarnings = (
   const warnedTerms = new Set<string>();
   for (const instruction of instructions) {
     const stepForms = formsOf(tokenize(instruction.body));
+    // A collective term used in this step ("the cheeses") refers to
+    // the group as a whole — kind 3 warns on it, so the same noun
+    // must not ALSO warn here as a missing ingredient (#768 fix
+    // round: "the cheeses" with cheddar listed double-warned as
+    // missing "cheese" + collective "cheeses").
+    const stepRawTokens = new Set(tokenize(instruction.body));
+    const collectiveForms = new Set(
+      collectiveEntries
+        .filter(entry => entry.tokens.every(token => stepRawTokens.has(token)))
+        .flatMap(entry => [...formsOf(entry.tokens)]),
+    );
     for (const entry of lexiconEntries) {
       if (warnedTerms.has(entry.name)) continue;
       if (!allTokensPresent(entry.tokens, stepForms)) continue;
+      if (entry.tokens.every(token => collectiveForms.has(token))) continue;
       if (lexiconTermCovered(entry.tokens, listedTokenSets)) continue;
       warnedTerms.add(entry.name);
       warnings.push({
