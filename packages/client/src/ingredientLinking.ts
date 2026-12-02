@@ -77,13 +77,13 @@ export const sortFormIngredientsByInstructionUse = (
   instructions: FormInstructionRow[],
 ): FormIngredientRow[] => {
   const firstUseStep = new Map<string, number>();
-  instructions.forEach((instruction, stepIndex) => {
+  for (const [stepIndex, instruction] of instructions.entries()) {
     for (const id of instruction.ingredientReferences ?? []) {
       if (!firstUseStep.has(id)) {
         firstUseStep.set(id, stepIndex);
       }
     }
-  });
+  }
   if (firstUseStep.size === 0) {
     return ingredients;
   }

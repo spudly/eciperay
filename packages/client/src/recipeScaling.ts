@@ -78,13 +78,13 @@ export const sortIngredientsByInstructionUse = <
   const knownIds = new Set(baseline.map(ingredient => ingredient.id));
   const firstUseStep = new Map<string, number>();
   const steps = [...instructions].sort((a, b) => a.stepNumber - b.stepNumber);
-  steps.forEach((step, stepIndex) => {
-    for (const id of step.ingredientReferences) {
+  for (const [stepIndex, step] of steps.entries()) {
+    for (const id of step.ingredientReferences ?? []) {
       if (knownIds.has(id) && !firstUseStep.has(id)) {
         firstUseStep.set(id, stepIndex);
       }
     }
-  });
+  }
   if (firstUseStep.size === 0) {
     return baseline;
   }
