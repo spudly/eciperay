@@ -1,5 +1,6 @@
 import {queryKeys} from '@eciperay/client';
 import {act, screen, waitFor} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {http, HttpResponse} from 'msw';
 import {Route, Routes} from 'react-router-dom';
 
@@ -198,25 +199,33 @@ describe('MealPlanDetailPage', () => {
       'href',
       `/meal-plans/${PLAN_ID}/shopping-list`,
     );
-    expect(
-      screen.getByRole('link', {name: /Meal · Sunday Dinner/}),
-    ).toHaveAttribute('href', `/meals/${MEAL_ID}`);
-    // The recipe entry shows both servings numbers (#363), and the
-    // weekly band renders the eaten totals + daily averages for this
+    // Month cells show entry titles only (#954): the fixture's
+    // entries fall back to the plan's first day (2026-01-01) and
+    // render as titles in that day's cell — the full entry rows
+    // (links, subtitles) live in the day view, entered below.
+    expect(screen.getByText('Sunday Dinner')).toBeInTheDocument();
+    expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    // The weekly band renders the eaten totals + daily averages for this
     // seven-day plan (500 total / 71 per day in the fixture).
-    expect(
-      screen.getByText('Qty 1 · Servings to cook: 4 · Servings to eat: 2'),
-    ).toBeInTheDocument();
     // Week view (#539 / DS #660): the undated entries fall back to the
     // plan's first day (2026-01-01, a Thursday) and the range's days
     // render as columns.
-    expect(screen.getByText('Thursday')).toBeInTheDocument();
+    expect(screen.getAllByText('Thursday').length).toBeGreaterThan(0);
     expect(screen.getByText('2026-01-01')).toBeInTheDocument();
-    // Week grid (#941, @spudly/ui 15 — #646 tranche 2): the fixture
-    // plan spans seven days, and at this (desktop) width the DS page
-    // renders all seven as columns of its fixed no-wrap grid — the
-    // host supplies the full week through `weekView` and the page
-    // owns the grid/breakpoint switch.
+    // Month grid (DS #954, @spudly/ui 16 — #646 tranche 3): the
+    // fixture plan is dated, so the host supplies `monthView` for
+    // its anchor month and the DS page renders the month grid
+    // instead of the week grid — the month label, the Previous /
+    // Next month buttons (host-owned navigation through
+    // `onMonthChange`), and week rows of day cells whose weekday
+    // headings repeat across the month's weeks.
+    expect(screen.getByText('January 2026')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {name: 'Previous month'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {name: 'Next month'}),
+    ).toBeInTheDocument();
     for (const weekday of [
       'Friday',
       'Saturday',
@@ -225,13 +234,30 @@ describe('MealPlanDetailPage', () => {
       'Tuesday',
       'Wednesday',
     ]) {
-      expect(screen.getByText(weekday)).toBeInTheDocument();
+      expect(screen.getAllByText(weekday).length).toBeGreaterThan(0);
     }
     expect(screen.getByText('2026-01-07')).toBeInTheDocument();
     expect(screen.getByText('Calories · Weekly total')).toBeInTheDocument();
     expect(screen.getByText('500 cal')).toBeInTheDocument();
     expect(screen.getByText('Calories · Daily average')).toBeInTheDocument();
     expect(screen.getByText('71 cal')).toBeInTheDocument();
+    // Day selection in the month grid routes through
+    // `onFocusedDayChange` into the day view (#954): the grid's
+    // first Thursday cell is 2026-01-01 (the grid starts Sunday
+    // 2025-12-28), the day both fixture entries fall back to.
+    const viewDayButtons = screen.getAllByRole('button', {
+      name: 'View Thursday on its own',
+    });
+    await userEvent.click(viewDayButtons[0]!);
+    // The day view renders the day's full entry rows: the meal
+    // entry is a real link (#248) and the recipe entry shows both
+    // servings numbers (#363).
+    expect(
+      screen.getByRole('link', {name: /Meal · Sunday Dinner/}),
+    ).toHaveAttribute('href', `/meals/${MEAL_ID}`);
+    expect(
+      screen.getByText('Qty 1 · Servings to cook: 4 · Servings to eat: 2'),
+    ).toBeInTheDocument();
     // The meal entry's subtitle counts recipes only (#498): the
     // fixture meal has 2 members (1 recipe + 1 direct ingredient) and
     // must read "1 recipe" (singular), not "2 recipes".

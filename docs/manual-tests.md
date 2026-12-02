@@ -668,6 +668,18 @@ via Meals case 1 and do not delete it until this section is done.)
    and shows per-day totals computed from servings eaten; an entry with no day
    appears under the plan's first day. A plan with no dates at all keeps the
    flat entry list. Repeat in the native app.
+10. **Month view (#646 tranche 3, DS #954).** At a desktop/tablet width, open
+    a dated plan. **Expected:** the detail's Entries section renders the month
+    grid for the plan's anchor month — the month label (e.g. "October 2026")
+    and Previous/Next month buttons above week rows of day cells; each cell
+    shows its day's entry titles (at most four, then a "+N more" line) and
+    empty days read "No entries". Previous/Next month moves the grid by one
+    month and back. Selecting a day that carries entries (or is in the plan's
+    range) opens that day in the day view, whose Previous/Next day navigation
+    walks the plan's days and whose full entry rows render. A plan with no
+    dates at all keeps the flat entry list. Below the tablet breakpoint the
+    detail shows the single-day view starting at the plan's first day, as in
+    case 9. Repeat in the native app.
 
 **Run when:**
 `packages/app/src/screens/{MealPlanDetail,MealPlanEdit}Screen.tsx`,
@@ -686,6 +698,7 @@ routes, `packages/server/src/lib/saveMealPlan.ts`,
 `packages/server/src/db/migrations/024_nutrition_goal_ranges.sql`,
 `packages/server/src/db/migrations/025_eat_servings_fractional.sql`,
 `packages/client/src/mealPlanWeek.ts`,
+`packages/client/src/mealPlanMonth.ts`,
 `packages/server/src/routes/recipes/{listFilterParams,searchQuery,sqlConstants}.ts`,
 `packages/server/src/db/migrations/031_search_trgm.sql`,
 `packages/server/src/db/migrations/028_meal_plan_entry_day.sql`.
