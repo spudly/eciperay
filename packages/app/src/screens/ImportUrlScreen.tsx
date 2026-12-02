@@ -9,9 +9,11 @@ import type {AddStackParamList} from '../navigation/types';
 
 type Props = NativeStackScreenProps<AddStackParamList, 'ImportUrl'>;
 
-export const ImportUrlScreen = ({navigation}: Props) => {
+export const ImportUrlScreen = ({navigation, route}: Props) => {
   const {i18n} = useLingui();
-  const [url, setUrl] = useState('');
+  // A URL shared into the app (#749) pre-loads the field; the user can
+  // still edit it before submitting, exactly like a typed URL.
+  const [url, setUrl] = useState(route.params?.sharedUrl ?? '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // URL that already drew the duplicate warning (#296): submitting the

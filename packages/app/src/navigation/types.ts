@@ -17,9 +17,11 @@ export type RecipesStackParamList = {
 export type AddStackParamList = {
   AddScreen: undefined;
   ManualEntry: undefined;
-  ImportUrl: undefined;
-  ImportImage: undefined;
-  ImportText: undefined;
+  // Import screens take optional params only from the share-intent
+  // router (#749): plain navigation from AddScreen passes none.
+  ImportUrl: {sharedUrl?: string} | undefined;
+  ImportImage: {sharedImagePaths?: string[]} | undefined;
+  ImportText: {sharedText?: string} | undefined;
   GenerateAi: undefined;
   ImportReview: {recipeId: string};
 };

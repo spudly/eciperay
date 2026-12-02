@@ -1,0 +1,105 @@
+import {
+  classifySharePayload,
+  clearPendingSharePayload,
+  holdPendingSharePayload,
+  peekPendingSharePayload,
+  takePendingSharePayload,
+} from './shareIntent';
+
+describe('classifySharePayload', () => {
+  test('classifies bare URL text as a url import', () => {
+    expect(classifySharePayload({text: 'https://example.com/recipe'})).toEqual(
+      {kind: 'url', url: 'https://example.com/recipe'},
+    );
+  });
+
+  test('trims surrounding whitespace around a bare URL', () => {
+    expect(
+      classifySharePayload({text: '  https://example.com/recipe\n'}),
+    ).toEqual({kind: 'url', url: 'https://example.com/recipe'});
+  });
+
+  test('classifies text containing a URL plus prose as a text import', () => {
+    const text = 'Try this one: https://example.com/recipe — it is great';
+    expect(classifySharePayload({text})).toEqual({kind: 'text', text});
+  });
+
+  test('classifies multiple images as an image import', () => {
+    const files = [
+      {mimeType: 'image/jpeg', path: '/cache/a.jpg'},
+      {mimeType: 'image/png', path: '/cache/b.png'},
+    ];
+    expect(classifySharePayload({files})).toEqual({kind: 'image', files});
+  });
+
+  test('an image wins over accompanying text', () => {
+    const files = [{mimeType: 'image/jpeg', path: '/cache/a.jpg'}];
+    expect(
+      classifySharePayload({files, text: 'https://example.com/recipe'}),
+    ).toEqual({kind: 'image', files});
+  });
+
+  test('classifies a file with an unknown mime type as an image', () => {
+    const files = [{path: '/cache/a'}];
+    expect(classifySharePayload({files})).toEqual({kind: 'image', files});
+  });
+
+  test('ignores files whose mime type is known and not an image', () => {
+    expect(
+      classifySharePayload({
+        files: [{mimeType: 'application/pdf', path: '/cache/a.pdf'}],
+        text: 'Pasta\n\nBoil water.',
+      }),
+    ).toEqual({kind: 'text', text: 'Pasta\n\nBoil water.'});
+  });
+
+  test('classifies empty payloads as none', () => {
+    expect(classifySharePayload({})).toEqual({kind: 'none'});
+    expect(classifySharePayload({text: '   ', webUrl: null, files: []})).toEqual(
+      {kind: 'none'},
+    );
+  });
+
+  test('classifies the webUrl field as a url import', () => {
+    expect(
+      classifySharePayload({
+        webUrl: 'https://example.com/recipe',
+        text: 'https://example.com/recipe',
+      }),
+    ).toEqual({kind: 'url', url: 'https://example.com/recipe'});
+  });
+
+  test('classifies plain recipe text as a text import', () => {
+    expect(classifySharePayload({text: 'Pasta\n\nBoil water.'})).toEqual({
+      kind: 'text',
+      text: 'Pasta\n\nBoil water.',
+    });
+  });
+
+  test('does not treat a non-http(s) bare token as a url import', () => {
+    expect(classifySharePayload({text: 'ftp://example.com/recipe'})).toEqual({
+      kind: 'text',
+      text: 'ftp://example.com/recipe',
+    });
+  });
+});
+
+describe('pending share payload store', () => {
+  beforeEach(() => {
+    clearPendingSharePayload();
+  });
+
+  test('holds a payload until it is taken exactly once', () => {
+    const payload = {kind: 'text', text: 'Pasta'} as const;
+    holdPendingSharePayload(payload);
+    expect(peekPendingSharePayload()).toEqual(payload);
+    expect(takePendingSharePayload()).toEqual(payload);
+    expect(takePendingSharePayload()).toBeNull();
+  });
+
+  test('holding a none payload clears the store', () => {
+    holdPendingSharePayload({kind: 'text', text: 'Pasta'});
+    holdPendingSharePayload({kind: 'none'});
+    expect(peekPendingSharePayload()).toBeNull();
+  });
+});

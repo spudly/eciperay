@@ -69,6 +69,22 @@
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="${authDeepLinkScheme}" />
         </intent-filter>
+        <!-- System share target (#749 tranche 1): other apps can share
+             text/URLs and images into Eciperay. expo-share-intent reads
+             the delivered intent and the app routes it to the matching
+             import screen. These filters mirror the expo-share-intent
+             plugin config in app.json so a future prebuild keeps them. -->
+        <intent-filter>
+            <action android:name="android.intent.action.SEND" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="text/plain" />
+            <data android:mimeType="image/*" />
+        </intent-filter>
+        <intent-filter>
+            <action android:name="android.intent.action.SEND_MULTIPLE" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="image/*" />
+        </intent-filter>
       </activity>
     </application>
 </manifest>

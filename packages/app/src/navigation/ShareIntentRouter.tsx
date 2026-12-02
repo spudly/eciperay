@@ -1,0 +1,140 @@
+import {useAuth} from '@eciperay/client';
+import type {NavigationContainerRef} from '@react-navigation/native';
+import {useShareIntent} from 'expo-share-intent';
+import {useEffect, useRef} from 'react';
+import type {RefObject} from 'react';
+
+import {
+  classifySharePayload,
+  holdPendingSharePayload,
+  peekPendingSharePayload,
+  takePendingSharePayload,
+} from '../lib/shareIntent';
+import type {ClassifiedSharePayload} from '../lib/shareIntent';
+
+import type {RootStackParamList} from './types';
+
+type ShareIntentRouterProps = {
+  navigationRef: RefObject<NavigationContainerRef<RootStackParamList> | null>;
+  isNavigationReady: boolean;
+};
+
+// Routes a classified share into the Add tab's matching import screen.
+// The nested navigate names the root stack's Main (tab navigator), the
+// Add tab, and finally the import screen inside the Add stack.
+const navigateToShareTarget = (
+  navigationRef: ShareIntentRouterProps['navigationRef'],
+  payload: ClassifiedSharePayload,
+): boolean => {
+  const navigation = navigationRef.current;
+  if (!navigation || !navigation.isReady()) {
+    return false;
+  }
+  // The Main branch only exists while a session is signed in; dispatching
+  // before it mounts would drop the share, so the caller retries.
+  const hasMainBranch = (navigation.getRootState()?.routes ?? []).some(
+    route => route.name === 'Main',
+  );
+  if (!hasMainBranch) {
+    return false;
+  }
+  if (payload.kind === 'url') {
+    navigation.navigate('Main', {
+      screen: 'Add',
+      params: {screen: 'ImportUrl', params: {sharedUrl: payload.url}},
+    });
+  } else if (payload.kind === 'text') {
+    navigation.navigate('Main', {
+      screen: 'Add',
+      params: {screen: 'ImportText', params: {sharedText: payload.text}},
+    });
+  } else if (payload.kind === 'image') {
+    navigation.navigate('Main', {
+      screen: 'Add',
+      params: {
+        screen: 'ImportImage',
+        params: {
+          sharedImagePaths: payload.files
+            .map(file => file.path)
+            .filter((path): path is string => Boolean(path)),
+        },
+      },
+    });
+  }
+  return true;
+};
+
+// Consumes expo-share-intent (#749 tranche 1): a share that arrives
+// while signed in routes straight to the matching import screen; a
+// share that arrives signed out is classified, held in memory (see
+// lib/shareIntent), and routed once the session appears — the Auth
+// stack stays on screen in the meantime.
+export const ShareIntentRouter = ({
+  navigationRef,
+  isNavigationReady,
+}: ShareIntentRouterProps) => {
+  const {session} = useAuth();
+  const {hasShareIntent, shareIntent, resetShareIntent} = useShareIntent();
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!hasShareIntent) {
+      return;
+    }
+    const payload = classifySharePayload({
+      text: shareIntent.text,
+      webUrl: shareIntent.webUrl,
+      files: shareIntent.files,
+    });
+    // Clear the native intent as soon as it is classified so it is
+    // never delivered twice; the classified payload is what lives on.
+    resetShareIntent();
+    if (payload.kind === 'none') {
+      return;
+    }
+    if (!session) {
+      holdPendingSharePayload(payload);
+      return;
+    }
+    if (!navigateToShareTarget(navigationRef, payload)) {
+      // Navigation (or the Main branch) is not up yet — hold the
+      // payload and let the session effect below deliver it.
+      holdPendingSharePayload(payload);
+    }
+  }, [hasShareIntent, shareIntent, resetShareIntent, session, navigationRef]);
+
+  useEffect(() => {
+    if (!session || !isNavigationReady) {
+      return;
+    }
+    if (peekPendingSharePayload() === null) {
+      return;
+    }
+    let attempts = 0;
+    const deliver = () => {
+      const payload = peekPendingSharePayload();
+      if (payload === null) {
+        return;
+      }
+      if (navigateToShareTarget(navigationRef, payload)) {
+        takePendingSharePayload();
+        return;
+      }
+      attempts += 1;
+      // The Main branch mounts in the same commit as the session; a
+      // few short retries cover the mount lag without polling forever.
+      if (attempts < 5) {
+        retryTimerRef.current = setTimeout(deliver, 250);
+      }
+    };
+    deliver();
+    return () => {
+      if (retryTimerRef.current !== null) {
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    };
+  }, [session, isNavigationReady, navigationRef]);
+
+  return null;
+};

@@ -9,7 +9,7 @@ import type {AddStackParamList} from '../navigation/types';
 
 type Props = NativeStackScreenProps<AddStackParamList, 'ImportText'>;
 
-export const ImportTextScreen = ({navigation}: Props) => {
+export const ImportTextScreen = ({navigation, route}: Props) => {
   const {i18n} = useLingui();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +44,9 @@ export const ImportTextScreen = ({navigation}: Props) => {
 
   return (
     <ImportTextPage
+      // Text shared into the app (#749) pre-loads the page's field via
+      // the DS page's initialText prop (DS #956).
+      initialText={route.params?.sharedText}
       loading={loading}
       error={error}
       onSubmit={text => {

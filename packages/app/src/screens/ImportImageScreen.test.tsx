@@ -2,6 +2,7 @@ import React from 'react';
 import {Alert} from 'react-native';
 import {fireEvent, waitFor} from '@testing-library/react-native';
 import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
+import ReactNativeBlobUtil from 'react-native-blob-util';
 
 import {makeRecipeDetail} from '../__tests__/fixtures/recipe';
 import {makeStackProps, renderWithProviders} from '../__tests__/testUtils';
@@ -87,6 +88,28 @@ describe('ImportImageScreen', () => {
       expect(mockNavigate).toHaveBeenCalledWith('ImportReview', {
         recipeId: 'img-1',
       });
+    });
+  });
+
+  test('reads and imports a shared image from route params (#749)', async () => {
+    const mockReadFile = jest.fn().mockResolvedValue('sharedbase64');
+    (ReactNativeBlobUtil.fs as unknown as {readFile?: jest.Mock}).readFile =
+      mockReadFile;
+    const sharedProps = makeStackProps<AddStackParamList, 'ImportImage'>(
+      'ImportImage',
+      {sharedImagePaths: ['file:///cache/shared.jpg', '/cache/second.jpg']},
+      {navigate: mockNavigate},
+    );
+    await renderWithProviders(<ImportImageScreen {...sharedProps} />);
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('ImportReview', {
+        recipeId: 'img-1',
+      });
+    });
+    // file:// is stripped, and only the first shared image is imported.
+    expect(mockReadFile).toHaveBeenCalledWith('/cache/shared.jpg', 'base64');
+    expect(mockImportImage).toHaveBeenCalledWith('sharedbase64', {
+      allowDuplicate: false,
     });
   });
 
