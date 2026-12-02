@@ -62,6 +62,33 @@ describe('EditVersionScreen', () => {
     });
   });
 
+  test('names the edit via the edit-name field and saves it as the change summary (#610)', async () => {
+    mockGet.mockResolvedValue(
+      makeRecipeVersionDetail({
+        derivedRole: 'draft',
+        isEditable: true,
+        changeSummary: 'Less sugar',
+      }),
+    );
+    const {findByLabelText, findByText, getByText} =
+      await renderWithProviders(<EditVersionScreen {...stackProps} />);
+    const nameField = await findByLabelText('Edit name (optional)');
+    expect(
+      await findByText(
+        'For version history only — this name is not part of the public recipe.',
+      ),
+    ).toBeTruthy();
+    await fireEvent.changeText(nameField, 'Even less sugar');
+    await fireEvent.press(getByText('Save Draft'));
+    await waitFor(() => {
+      expect(mockPut).toHaveBeenCalledWith(
+        'recipe-uuid-1',
+        VERSION_ID,
+        expect.objectContaining({changeSummary: 'Even less sugar'}),
+      );
+    });
+  });
+
   test('shows change summary for drafts', async () => {
     mockGet.mockResolvedValue(
       makeRecipeVersionDetail({
