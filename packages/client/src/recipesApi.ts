@@ -6,6 +6,7 @@ import type {
   RecipeCommentInput,
   RecipeDetail,
   RecipeExportBundle,
+  RecipeProvenance,
   RecipeInput,
   RecipeRatingInput,
   RecipeRatingSummary,
@@ -93,6 +94,11 @@ export const createRecipesApi = (client: ApiClient) => ({
   acceptImport: (id: string) =>
     client.fetch<RecipeDetail>(`/recipes/${id}/import/accept`, {
       method: 'POST',
+    }),
+  patchProvenance: (id: string, provenance: RecipeProvenance) =>
+    client.fetch<RecipeDetail>(`/recipes/${id}/provenance`, {
+      method: 'PATCH',
+      body: JSON.stringify(provenance),
     }),
   clone: (id: string, opts?: {shareToken?: string}) =>
     client.fetch<RecipeDetail & CreateRecipeResult>(`/recipes/${id}/clone`, {

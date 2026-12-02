@@ -25,6 +25,7 @@ jest.mock('@eciperay/client', () => {
 
 const mockGet = eciperay.recipes.get as jest.Mock;
 const mockAcceptImport = eciperay.recipes.acceptImport as jest.Mock;
+const mockPatchProvenance = eciperay.recipes.patchProvenance as jest.Mock;
 const mockStartImportEdits = eciperay.versions.startImportEdits as jest.Mock;
 const mockParentNavigate = jest.fn();
 const mockGetParent = jest.fn().mockReturnValue({navigate: mockParentNavigate});
@@ -45,8 +46,14 @@ const addStackReset = {
 
 describe('ImportReviewScreen', () => {
   beforeEach(() => {
-    mockGet.mockResolvedValue(makeRecipeDetail());
+    mockGet.mockResolvedValue(
+      makeRecipeDetail({
+        provenance: {source: 'import_url', detail: 'https://example.com'},
+      }),
+    );
     mockAcceptImport.mockResolvedValue(makeRecipeDetail());
+    mockPatchProvenance.mockReset();
+    mockPatchProvenance.mockResolvedValue(makeRecipeDetail());
     mockStartImportEdits.mockResolvedValue({
       id: 'version-draft-2',
       versionNumber: 2,
@@ -76,6 +83,38 @@ describe('ImportReviewScreen', () => {
     expect(mockDispatch).toHaveBeenCalledWith(
       expect.objectContaining(addStackReset),
     );
+  });
+
+  test('does not re-save provenance that matches the stored record', async () => {
+    const {findByText, getByText} = await renderWithProviders(
+      <ImportReviewScreen {...stackProps} />,
+    );
+    expect(await findByText('Review Import')).toBeTruthy();
+    await fireEvent.press(getByText('Looks good'));
+    await waitFor(() => {
+      expect(mockAcceptImport).toHaveBeenCalledWith('recipe-uuid-1');
+    });
+    expect(mockPatchProvenance).not.toHaveBeenCalled();
+  });
+
+  test('blocks accept until a cookbook provenance value is entered', async () => {
+    mockGet.mockResolvedValue(
+      makeRecipeDetail({
+        provenance: {source: 'import_cookbook_photo', detail: null},
+      }),
+    );
+    const {findByText, getByText} = await renderWithProviders(
+      <ImportReviewScreen {...stackProps} />,
+    );
+    expect(await findByText('Review Import')).toBeTruthy();
+    await fireEvent.press(getByText('Looks good'));
+    expect(
+      await findByText(
+        'Enter the cookbook this recipe came from before saving.',
+      ),
+    ).toBeTruthy();
+    expect(mockAcceptImport).not.toHaveBeenCalled();
+    expect(mockPatchProvenance).not.toHaveBeenCalled();
   });
 
   test('shows error when accept fails', async () => {

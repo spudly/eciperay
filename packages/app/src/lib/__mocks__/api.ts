@@ -9,6 +9,7 @@ export const eciperay = {
     delete: jest.fn(),
     clone: jest.fn(),
     acceptImport: jest.fn(),
+    patchProvenance: jest.fn(),
     putRating: jest.fn(),
     deleteRating: jest.fn(),
     listComments: jest.fn().mockResolvedValue([]),

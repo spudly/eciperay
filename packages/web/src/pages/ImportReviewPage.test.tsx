@@ -12,10 +12,12 @@ const LocationProbe = () => {
   return <div data-testid="location">{location.pathname}</div>;
 };
 
-const {mockAcceptImport, mockStartImportEdits} = vi.hoisted(() => ({
-  mockAcceptImport: vi.fn(),
-  mockStartImportEdits: vi.fn(),
-}));
+const {mockAcceptImport, mockPatchProvenance, mockStartImportEdits} =
+  vi.hoisted(() => ({
+    mockAcceptImport: vi.fn(),
+    mockPatchProvenance: vi.fn(),
+    mockStartImportEdits: vi.fn(),
+  }));
 
 vi.mock('../lib/api.js', () => ({
   eciperay: {
@@ -45,11 +47,16 @@ vi.mock('../lib/api.js', () => ({
         tags: [],
         tagIds: [],
         imageUrl: null,
-        sourceUrl: null,
+        sourceUrl: 'https://example.com/imported-pasta',
+        provenance: {
+          source: 'import_url',
+          detail: 'https://example.com/imported-pasta',
+        },
         createdVia: 'url',
         isContentLocked: true,
       })),
       acceptImport: mockAcceptImport,
+      patchProvenance: mockPatchProvenance,
     },
     versions: {startImportEdits: mockStartImportEdits},
   },
@@ -58,6 +65,8 @@ vi.mock('../lib/api.js', () => ({
 describe('ImportReviewPage', () => {
   beforeEach(() => {
     mockAcceptImport.mockReset();
+    mockPatchProvenance.mockReset();
+    mockPatchProvenance.mockResolvedValue({id: 'recipe-uuid-1'});
     mockStartImportEdits.mockReset();
     mockAcceptImport.mockResolvedValue({id: 'recipe-uuid-1'});
     mockStartImportEdits.mockResolvedValue({
@@ -106,6 +115,70 @@ describe('ImportReviewPage', () => {
     expect(screen.getByTestId('location')).toHaveTextContent(
       '/recipes/recipe-uuid-1/imported-pasta',
     );
+  });
+
+  test('does not re-save provenance that matches the stored record', async () => {
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/import/review/:recipeId"
+          element={<ImportReviewPage />}
+        />
+      </Routes>,
+      {route: '/import/review/recipe-uuid-1'},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Imported Pasta')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('button', {name: 'Looks good'}));
+    await waitFor(() => {
+      expect(mockAcceptImport).toHaveBeenCalledWith('recipe-uuid-1');
+    });
+    expect(mockPatchProvenance).not.toHaveBeenCalled();
+  });
+
+  test('blocks accept until a cookbook provenance value is entered', async () => {
+    const {eciperay} = await import('../lib/api.js');
+    vi.mocked(eciperay.recipes.get).mockResolvedValueOnce({
+      id: 'recipe-uuid-1',
+      recipeId: 'recipe-uuid-1',
+      versionId: 'version-uuid-1',
+      versionNumber: 1,
+      title: 'Imported Pasta',
+      description: 'Tasty',
+      servings: 4,
+      prepTimeMin: 10,
+      cookTimeMin: 20,
+      ingredients: [],
+      instructions: [],
+      tags: [],
+      tagIds: [],
+      imageUrl: null,
+      sourceUrl: null,
+      provenance: {source: 'import_cookbook_photo', detail: null},
+      createdVia: 'image',
+      isContentLocked: true,
+    } as never);
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/import/review/:recipeId"
+          element={<ImportReviewPage />}
+        />
+      </Routes>,
+      {route: '/import/review/recipe-uuid-1'},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Imported Pasta')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('button', {name: 'Looks good'}));
+    expect(
+      await screen.findByText(
+        'Enter the cookbook this recipe came from before saving.',
+      ),
+    ).toBeInTheDocument();
+    expect(mockAcceptImport).not.toHaveBeenCalled();
+    expect(mockPatchProvenance).not.toHaveBeenCalled();
   });
 
   test('shows error when accept fails', async () => {
