@@ -7,6 +7,7 @@ import {
 import {EditVersionPage as EditVersionShell} from '@spudly/ui';
 import {useLingui} from '@lingui/react';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
+import {useState} from 'react';
 import {useNavigate, useParams} from 'react-router-dom';
 import type {RecipeVersionInput} from '@eciperay/types';
 
@@ -34,8 +35,18 @@ export const EditVersionPage = () => {
     enabled: recipeId.length > 0 && parentVersionId.length > 0,
   });
 
+  // #610 named edits (DS #964): the shell's edit-name field is
+  // controlled here; null means untouched, so the field shows the
+  // draft's existing summary until the user edits it.
+  const [editName, setEditName] = useState<string | null>(null);
+  const editNameValue = editName ?? version?.changeSummary ?? '';
+
   const handleSubmit = async (input: RecipeVersionInput) => {
-    await eciperay.versions.put(recipeId, versionId, input);
+    const trimmed = editNameValue.trim();
+    await eciperay.versions.put(recipeId, versionId, {
+      ...input,
+      changeSummary: trimmed.length > 0 ? trimmed : null,
+    });
     await invalidateRecipeQueries(queryClient, recipeId, versionId);
     void navigate(`${buildRecipePath({id: recipeId})}?versionId=${versionId}`);
   };
@@ -57,6 +68,8 @@ export const EditVersionPage = () => {
       parentVersionNumber={parentVersion?.versionNumber}
       notEditable={!version.isEditable}
       backHref={buildRecipePath({id: recipeId})}
+      editName={editNameValue}
+      onEditNameChange={setEditName}
     >
       <RecipeFormHost
         initial={recipeVersionDetailToInput(version)}

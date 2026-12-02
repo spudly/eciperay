@@ -72,6 +72,51 @@ describe('EditVersionPage', () => {
     });
   });
 
+  test('names the edit via the edit-name field and saves it as the change summary (#610)', async () => {
+    let submittedBody: {changeSummary?: string | null} | undefined;
+    server.use(
+      http.get(
+        'http://localhost:8080/api/recipes/:id/versions/:versionId',
+        () =>
+          HttpResponse.json(
+            makeRecipeVersionDetail({
+              id: 'version-draft-1',
+              derivedRole: 'draft',
+              isEditable: true,
+              versionNumber: 2,
+              changeSummary: 'Manual tweak',
+            }),
+          ),
+      ),
+      http.put(
+        'http://localhost:8080/api/recipes/:id/versions/:versionId',
+        async ({request}) => {
+          submittedBody = (await request.json()) as {
+            changeSummary?: string | null;
+          };
+          return HttpResponse.json(
+            makeRecipeVersionDetail({id: 'version-draft-1'}),
+          );
+        },
+      ),
+    );
+    await renderEditVersion();
+    const nameField = await screen.findByLabelText('Edit name (optional)');
+    expect(nameField).toHaveValue('Manual tweak');
+    expect(
+      screen.getByText(
+        'For version history only — this name is not part of the public recipe.',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.clear(nameField);
+    await userEvent.type(nameField, 'Fixed seasoning');
+    await userEvent.click(screen.getByText('Save Draft'));
+    await waitFor(() => {
+      expect(screen.getByText('Saved')).toBeInTheDocument();
+    });
+    expect(submittedBody?.changeSummary).toBe('Fixed seasoning');
+  });
+
   test('renders draft editor without a change summary', async () => {
     server.use(
       http.get(
