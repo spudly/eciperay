@@ -75,7 +75,7 @@ const applyMoveEntryEdit = (
   const fromIndex = entries.findIndex(
     entry => mealPlanEntryClientKey(entry) === edit.clientKey,
   );
-  const moving = fromIndex !== -1 ? entries[fromIndex] : undefined;
+  const moving = fromIndex === -1 ? undefined : entries[fromIndex];
   if (!moving) {
     return entries;
   }
@@ -101,7 +101,7 @@ const applyMoveEntryEdit = (
       lastOfDay = index;
     }
   }
-  const insertAt = lastOfDay !== -1 ? lastOfDay + 1 : rest.length;
+  const insertAt = lastOfDay === -1 ? rest.length : lastOfDay + 1;
   return [...rest.slice(0, insertAt), moved, ...rest.slice(insertAt)];
 };
 
