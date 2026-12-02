@@ -3,6 +3,7 @@ import {
   buildMealInputWithMemberServings,
   buildMealInputWithoutMember,
   errorMessage,
+  groupMealPlanEntriesByDay,
   mealPlanEntryClientKey,
   queryKeys,
   recipeFormSearchQueryOptions,
@@ -158,6 +159,34 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
     planMutation.mutate(edit);
   };
 
+  // "Move to day…" picker (#646, tranche 4): on native this is
+  // the primary cross-day path (the approved plan, open
+  // question 3 — Samsung removed mobile drag over exactly this;
+  // long-press drag is scoped out of this tranche because the
+  // DS page renders its own lists and react-native-draggable-
+  // flatlist can only own a host-rendered FlatList — the same
+  // limitation the app's recipe form documents). Picking a day
+  // performs the same moveEntry plan edit a web day drop
+  // resolves to.
+  const [isMovePickerOpen, setMovePickerOpen] = useState(false);
+  const moveDays = useMemo(
+    () => groupMealPlanEntriesByDay(plan).map(group => group.day),
+    [plan],
+  );
+  const moveEntries = useMemo(
+    () =>
+      plan.entries.map(entry => ({
+        clientKey: mealPlanEntryClientKey(entry),
+        title: entry.title,
+        day: entry.day ?? moveDays[0] ?? null,
+      })),
+    [plan, moveDays],
+  );
+  const moveEntryToDay = (clientKey: string, day: string) => {
+    setMovePickerOpen(false);
+    runPlanEdit({type: 'moveEntry', clientKey, targetDay: day});
+  };
+
   const handlers = {
     onAddMealToDay: (day: {id: string}) => {
       setSearchText('');
@@ -288,6 +317,16 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
 
   return {
     handlers,
+    isMovePickerOpen,
+    openMovePicker: () => {
+      setMovePickerOpen(true);
+    },
+    closeMovePicker: () => {
+      setMovePickerOpen(false);
+    },
+    moveDays,
+    moveEntries,
+    moveEntryToDay,
     editingError,
     focusedDayId,
     mealDetailsByMealId,
