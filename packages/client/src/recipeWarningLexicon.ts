@@ -106,6 +106,43 @@ export const lexiconEntries = MISSING_INGREDIENT_LEXICON.map(name => ({
   tokens: ingredientNameTokens(name),
 })).sort((a, b) => b.tokens.length - a.tokens.length);
 
+/**
+ * Collective terms (#768): words and phrases that refer to a group of
+ * ingredients without naming any of them ("add the spices", "the
+ * cheeses", "the dry ingredients"). Stephen's rule (2026-12-02,
+ * revising the #768 plan): a step should name each ingredient
+ * individually, so ANY collective reference warns — the detection is
+ * deliberately broad because the warning is advisory. Tokens are the
+ * raw step-text tokens (no preparation/qualifier stripping): these
+ * entries match instruction prose, not ingredient names.
+ */
+const COLLECTIVE_TERMS: readonly string[] = [
+  'aromatics',
+  'cheeses',
+  'dry ingredients',
+  'fruits',
+  'herbs',
+  'ingredients',
+  'liquid ingredients',
+  'liquids',
+  'meats',
+  'nuts',
+  'remaining ingredients',
+  'seasonings',
+  'spice blend',
+  'spice mix',
+  'spice mixture',
+  'spices',
+  'vegetables',
+  'veggies',
+  'wet ingredients',
+];
+
+export const collectiveEntries = COLLECTIVE_TERMS.map(name => ({
+  name,
+  tokens: name.split(' '),
+})).sort((a, b) => b.tokens.length - a.tokens.length);
+
 /** True when a listed ingredient's name covers a lexicon term (or vice versa). */
 export const lexiconTermCovered = (
   termTokens: string[],

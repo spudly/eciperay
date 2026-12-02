@@ -225,6 +225,64 @@ describe('computeRecipeWarnings — missing ingredients', () => {
   });
 });
 
+describe('computeRecipeWarnings — collective mentions (#768)', () => {
+  test('warns for a step referring to a group collectively', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Cumin'},
+          {id: 'i-2', name: 'Paprika'},
+        ],
+        [{body: 'Add the spices and stir.'}],
+      ),
+    );
+    expect(warnings).toEqual([
+      {kind: 'collective-mention', term: 'spices', stepNumber: 1},
+    ]);
+  });
+
+  test('warns once per term, at the first step using it', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [{id: 'i-1', name: 'Cheddar'}],
+        [
+          {body: 'Grate the cheddar.'},
+          {body: 'Melt the cheeses in a pan.'},
+          {body: 'Serve the cheeses warm.'},
+        ],
+      ),
+    );
+    expect(warnings).toEqual([
+      {kind: 'collective-mention', term: 'cheeses', stepNumber: 2},
+    ]);
+  });
+
+  test('a specific phrase suppresses the generic term in the same step', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [{id: 'i-1', name: 'Flour'}],
+        [{body: 'Whisk the dry ingredients together.'}],
+      ),
+    );
+    expect(warnings).toEqual([
+      {kind: 'collective-mention', term: 'dry ingredients', stepNumber: 1},
+    ]);
+  });
+
+  test('individually named ingredients do not warn', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Cumin'},
+          {id: 'i-2', name: 'Cheddar cheese'},
+        ],
+        [{body: 'Add the cumin, then fold in the cheddar cheese.'}],
+      ),
+    );
+    expect(warnings).toEqual([]);
+  });
+});
+
 describe('hasRecipeWarnings', () => {
   test('mirrors computeRecipeWarnings emptiness', () => {
     expect(

@@ -590,15 +590,25 @@ export const RecipeDetailHost = ({
             '{name} is on the ingredient list, but no step mentions it.',
           values: {name: warning.ingredientName},
         })
-      : i18n._({
-          id: 'recipeWarnings.missingIngredient',
-          message:
-            'Step {stepNumber} mentions {name}, which is not on the ingredient list.',
-          values: {
-            stepNumber: warning.stepNumber,
-            name: warning.ingredientName,
-          },
-        }),
+      : warning.kind === 'missing-ingredient'
+        ? i18n._({
+            id: 'recipeWarnings.missingIngredient',
+            message:
+              'Step {stepNumber} mentions {name}, which is not on the ingredient list.',
+            values: {
+              stepNumber: warning.stepNumber,
+              name: warning.ingredientName,
+            },
+          })
+        : i18n._({
+            id: 'recipeWarnings.collectiveMention',
+            message:
+              'Step {stepNumber} refers to {term} collectively — name each ingredient in the step instead.',
+            values: {
+              stepNumber: warning.stepNumber,
+              term: warning.term,
+            },
+          }),
   );
 
   const canEditDraft = canEditDraftVersion(displayRecipe.versionId, versions);
