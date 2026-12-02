@@ -1,4 +1,4 @@
-import type {Ingredient} from '@eciperay/types';
+import type {Ingredient, Instruction} from '@eciperay/types';
 
 import {scaleQuantity} from './scaleQuantity.js';
 
@@ -53,6 +53,53 @@ export const isActiveScaleMultiplier = (
 export const sortIngredientsByOrder = <T extends {sortOrder: number}>(
   ingredients: T[],
 ): T[] => [...ingredients].sort((a, b) => a.sortOrder - b.sortOrder);
+
+/**
+ * Auto-sort by first use in the instructions (#643 amendment tranche,
+ * Stephen's 2026-11-21 plan of record): ingredients are ordered by the
+ * step that references them (ties within a step keep the canonical
+ * `sortOrder`, which is also the order references are stored in), so
+ * the list reads in the order the cook actually reaches for things. Ingredients no step
+ * references keep their relative `sortOrder` position after every
+ * referenced ingredient — the same unreferenced-after-referenced
+ * placement the cook-mode mise en place semantics use. A recipe with
+ * no stored links at all therefore keeps its plain `sortOrder` list
+ * exactly as before. This is presentation / order-of-record only: the
+ * flat list itself stays canonical for scaling, shopping, and
+ * nutrition, which keep consuming it unsorted-by-use.
+ */
+export const sortIngredientsByInstructionUse = <
+  T extends {id: string; sortOrder: number},
+>(
+  ingredients: T[],
+  instructions: Pick<Instruction, 'stepNumber' | 'ingredientReferences'>[],
+): T[] => {
+  const baseline = sortIngredientsByOrder(ingredients);
+  const knownIds = new Set(baseline.map(ingredient => ingredient.id));
+  const firstUseStep = new Map<string, number>();
+  const steps = [...instructions].sort((a, b) => a.stepNumber - b.stepNumber);
+  for (const [stepIndex, step] of steps.entries()) {
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- payloads from before #643 (and the web e2e fixtures) omit ingredientReferences, whatever the current type says; the detail render must tolerate the absent field instead of crashing
+    for (const id of step.ingredientReferences ?? []) {
+      if (knownIds.has(id) && !firstUseStep.has(id)) {
+        firstUseStep.set(id, stepIndex);
+      }
+    }
+  }
+  if (firstUseStep.size === 0) {
+    return baseline;
+  }
+  return baseline
+    .map((ingredient, index) => ({ingredient, index}))
+    .sort((a, b) => {
+      const stepA =
+        firstUseStep.get(a.ingredient.id) ?? Number.POSITIVE_INFINITY;
+      const stepB =
+        firstUseStep.get(b.ingredient.id) ?? Number.POSITIVE_INFINITY;
+      return stepA - stepB || a.index - b.index;
+    })
+    .map(entry => entry.ingredient);
+};
 
 export const formatScaledIngredientLine = (
   ingredient: Pick<Ingredient, 'quantity' | 'unit' | 'name'>,

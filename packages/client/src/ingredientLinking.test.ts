@@ -2,6 +2,7 @@ import {
   applyIngredientLinkProposal,
   formIngredientLinkId,
   ingredientRowIdForKey,
+  sortFormIngredientsByInstructionUse,
   toggleIngredientReference,
   unreferencedFormIngredients,
   withInstructionReferences,
@@ -132,5 +133,35 @@ describe('applyIngredientLinkProposal', () => {
       // Steps the proposal omits keep their current references.
       ['i-salt'],
     ]);
+  });
+});
+
+describe('sortFormIngredientsByInstructionUse', () => {
+  test('orders rows by first use, unreferenced rows last in their relative order', () => {
+    const rows = sortFormIngredientsByInstructionUse(ingredients, [
+      instruction({key: 's-1', ingredientReferences: ['i-salt']}),
+      instruction({key: 's-2', ingredientReferences: ['i-flour']}),
+    ]);
+    expect(rows.map(row => row.key)).toEqual([
+      'k-salt',
+      'k-flour',
+      'k-sugar',
+      'k-draft',
+    ]);
+  });
+
+  test('resolves references to unsaved rows by their row key', () => {
+    const rows = sortFormIngredientsByInstructionUse(ingredients, [
+      instruction({key: 's-1', ingredientReferences: ['k-sugar']}),
+    ]);
+    expect(rows[0]?.key).toBe('k-sugar');
+  });
+
+  test('returns the rows unchanged when nothing is referenced', () => {
+    expect(
+      sortFormIngredientsByInstructionUse(ingredients, [
+        instruction({key: 's-1', ingredientReferences: []}),
+      ]),
+    ).toBe(ingredients);
   });
 });

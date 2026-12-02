@@ -11,7 +11,7 @@ import {
   recipeAttribution,
   resizedImageUrl,
   servingsForMultiplier,
-  sortIngredientsByOrder,
+  sortIngredientsByInstructionUse,
   useAuth,
   useRecipeCommentsProps,
   type RecipeScaleMultiplier,
@@ -302,7 +302,7 @@ export const RecipeGuestHost = ({
           setScaleSelection({baseServings, servings: nextServings, value});
           setServings(nextServings);
         },
-        ingredients: sortIngredientsByOrder(recipe.ingredients).map(
+        ingredients: sortIngredientsByInstructionUse(recipe.ingredients, recipe.instructions).map(
           ingredient => ({
             id: ingredient.id,
             label: formatScaledIngredientLine(ingredient, scaleFactor),

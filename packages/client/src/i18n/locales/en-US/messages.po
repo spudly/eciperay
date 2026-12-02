@@ -472,11 +472,6 @@ msgid "home.emptyMessage"
 msgstr "Nothing here yet — recipes you peek at will line up here for next time."
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeFormHost.tsx:1153
-msgid "recipeForm.reorderIngredient"
-msgstr "Reorder ingredient {position}"
-
-#. js-lingui-explicit-id
 #: src/pages/RecipeFormHost.tsx:1184
 msgid "recipeForm.reorderStep"
 msgstr "Reorder step {position}"

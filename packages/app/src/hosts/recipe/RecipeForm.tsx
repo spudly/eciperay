@@ -5,6 +5,7 @@ import {
   ensureIngredientRowKeys,
   ensureInstructionRowKeys,
   formIngredientLinkId,
+  sortFormIngredientsByInstructionUse,
   toggleIngredientReference,
   unreferencedFormIngredients,
   withInstructionReferences,
@@ -895,10 +896,12 @@ export const RecipeForm = ({
     ingredients: contentLocked
       ? initial.ingredients
       : toRecipeInputIngredients(
-          ingredients.map(ingredient => ({
-            ...ingredient,
-            quantity: toQuantity(ingredient.quantity),
-          })),
+          sortFormIngredientsByInstructionUse(ingredients, instructions).map(
+            ingredient => ({
+              ...ingredient,
+              quantity: toQuantity(ingredient.quantity),
+            }),
+          ),
         ),
     instructions: contentLocked
       ? initial.instructions
@@ -1414,7 +1417,12 @@ export const RecipeForm = ({
           },
         }}
         ingredients={{
-          rows: ingredients.map(ingredient => ({
+          // Auto-sort (#643 amendment): rows display in first-use
+          // order, matching the order buildInput saves.
+          rows: sortFormIngredientsByInstructionUse(
+            ingredients,
+            instructions,
+          ).map(ingredient => ({
             key: ingredient.key,
             quantity:
               ingredient.quantity === null ? '' : String(ingredient.quantity),
@@ -1451,11 +1459,10 @@ export const RecipeForm = ({
               createEmptyIngredientRow(prev.length),
             ]);
           },
-          // DS 14 renders the list itself from this data prop (#683);
-          // the host drag handle has no DraggableFlatList container to
-          // bind to in this contract (the web host binds dnd-kit the
-          // same way), so no renderDragHandle is passed on native —
-          // drag reorder in the form is a DS follow-up.
+          // DS 14 renders the list itself from this data prop (#683).
+          // No renderDragHandle is passed on native: ingredient
+          // drag-reordering is removed (#643 amendment) — the list
+          // auto-sorts by first use in the instructions.
         }}
         instructions={{
           rows: instructions.map(instruction => ({

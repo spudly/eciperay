@@ -1,7 +1,7 @@
 import {formatCommunityRatingLabel} from '@eciperay/client/recipeEngagement';
 import {
   formatScaledIngredientLine,
-  sortIngredientsByOrder,
+  sortIngredientsByInstructionUse,
 } from '@eciperay/client/recipeScaling';
 import type {PublicRecipeResponse} from '@eciperay/types';
 import {tagColorNameForHex, type PublicRecipePageProps} from '@spudly/ui';
@@ -84,7 +84,7 @@ export const buildPublicRecipePageProps = (
       // scale by construction (the web host derives the same value).
       scaleValue: '1',
       onScaleChange: noop,
-      ingredients: sortIngredientsByOrder(recipe.ingredients).map(
+      ingredients: sortIngredientsByInstructionUse(recipe.ingredients, recipe.instructions).map(
         ingredient => ({
           id: ingredient.id,
           label: formatScaledIngredientLine(ingredient, 1),

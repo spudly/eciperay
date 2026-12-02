@@ -7,6 +7,7 @@ import {
   ensureInstructionRowKeys,
   formIngredientLinkId,
   ingredientRowIdForKey,
+  sortFormIngredientsByInstructionUse,
   toggleIngredientReference,
   unreferencedFormIngredients,
   withInstructionReferences,
@@ -136,9 +137,11 @@ const toQuantity = (value: number | string | null): number | null => {
  * `ingredients` / `instructions` data props (B7 T5, eciperay#555: the DS list
  * views render the rows and list chrome from data; the dnd-kit drag container
  * stays web-side per Stephen's 2026-11-09 boundary on design-system#130 — one
- * DndContext wraps the page, each row's sortable activator binds through the
- * views' renderDragHandle as SortableDragHandle, and a drag-end crosses back to
- * the owning list as a new rows array via sortableDrag.ts). The route pages
+ * DndContext wraps the page, each instruction row's sortable activator binds
+ * through the view's renderDragHandle as SortableDragHandle, and a drag-end
+ * crosses back to the instruction list as a new rows array via
+ * sortableDrag.ts. Ingredient rows carry no drag handle: the list
+ * auto-sorts by first use in the instructions (#643 amendment). The route pages
  * wrap this host in the DS shell pages (EditRecipePage / EditVersionPage /
  * ManualEntryPage).
  */
@@ -865,25 +868,31 @@ export const RecipeFormHost = ({
     }
   };
 
-  // One drag container for both lists (B7 T5): the DS page
-  // renders both list views, so a single DndContext wraps the
-  // page and the drag-end routes to the list that owns the
-  // active row's key; a drop over the other list's rows finds
-  // no target index in the owning list and is ignored by
-  // handleKeyedDragEnd. Row keys are unique across both lists
-  // (createFormRowKey), so one SortableContext carries all ids.
+  // One drag container for the instruction list (B7 T5): the DS
+  // page renders both list views, so a single DndContext wraps
+  // the page and the drag-end applies to the instruction rows.
+  // Ingredient rows are NOT draggable (#643 amendment): they
+  // auto-sort by first use in the instructions, so the
+  // SortableContext carries only instruction row keys.
   const dragSensors = useSensors(
     useSensor(PointerSensor, {activationConstraint: {distance: 5}}),
     useSensor(KeyboardSensor, {coordinateGetter: sortableKeyboardCoordinates}),
   );
 
   const handleFormDragEnd = (event: DragEndEvent) => {
-    if (ingredients.some(row => row.key === event.active.id)) {
-      handleKeyedDragEnd(event, ingredients, setIngredients);
-    } else if (instructions.some(row => row.key === event.active.id)) {
+    if (instructions.some(row => row.key === event.active.id)) {
       handleKeyedDragEnd(event, instructions, setInstructions);
     }
   };
+
+  // Ingredient auto-sort (#643 amendment): rows display and save
+  // in first-use order; unreferenced rows keep their position
+  // after the referenced ones. Drag-reordering ingredients is
+  // gone — this order replaces it.
+  const orderedIngredients = sortFormIngredientsByInstructionUse(
+    ingredients,
+    instructions,
+  );
 
   const buildInput = (): RecipeInput => ({
     title,
@@ -901,7 +910,7 @@ export const RecipeFormHost = ({
     ingredients: contentLocked
       ? initial.ingredients
       : toRecipeInputIngredients(
-          ingredients.map(ingredient => ({
+          orderedIngredients.map(ingredient => ({
             ...ingredient,
             quantity: toQuantity(ingredient.quantity),
           })),
@@ -1464,10 +1473,7 @@ export const RecipeFormHost = ({
         onDragEnd={handleFormDragEnd}
       >
         <SortableContext
-          items={[
-            ...ingredients.map(row => row.key),
-            ...instructions.map(row => row.key),
-          ]}
+          items={instructions.map(row => row.key)}
           strategy={verticalListSortingStrategy}
         >
           <RecipeFormPage
@@ -1578,7 +1584,7 @@ export const RecipeFormHost = ({
               },
             }}
             ingredients={{
-              rows: ingredients.map(ingredient => ({
+              rows: orderedIngredients.map(ingredient => ({
                 key: ingredient.key,
                 quantity:
                   ingredient.quantity === null
@@ -1629,17 +1635,9 @@ export const RecipeFormHost = ({
                   createEmptyIngredientRow(prev.length),
                 ]);
               },
-              renderDragHandle: (row, index, grip) => (
-                <SortableDragHandle
-                  grip={grip}
-                  rowKey={row.key}
-                  label={i18n._({
-                    id: 'recipeForm.reorderIngredient',
-                    message: 'Reorder ingredient {position}',
-                    values: {position: index + 1},
-                  })}
-                />
-              ),
+              // No renderDragHandle for ingredients (#643
+              // amendment): the list auto-sorts by first use in
+              // the instructions, so there is nothing to drag.
             }}
             instructions={{
               rows: instructions.map(instruction => ({

@@ -61,6 +61,46 @@ export const toggleIngredientReference = (
   return orderedIngredientReferences(ingredients, [...current]);
 };
 
+/**
+ * The form's ingredient rows in auto-sort order (#643 amendment
+ * tranche): the order of first use across the instruction rows (in
+ * their current step order; ties within a step keep list order), with
+ * unreferenced rows keeping their relative position after every
+ * referenced row — mirroring sortIngredientsByInstructionUse for
+ * persisted recipes. The edit form displays rows in this order and
+ * saves them in this order (sortOrder is re-stamped from the array
+ * position on save), which is what replaces drag-and-drop reordering
+ * of the ingredient list.
+ */
+export const sortFormIngredientsByInstructionUse = (
+  ingredients: FormIngredientRow[],
+  instructions: FormInstructionRow[],
+): FormIngredientRow[] => {
+  const firstUseStep = new Map<string, number>();
+  for (const [stepIndex, instruction] of instructions.entries()) {
+    for (const id of instruction.ingredientReferences ?? []) {
+      if (!firstUseStep.has(id)) {
+        firstUseStep.set(id, stepIndex);
+      }
+    }
+  }
+  if (firstUseStep.size === 0) {
+    return ingredients;
+  }
+  return ingredients
+    .map((ingredient, index) => ({ingredient, index}))
+    .sort((a, b) => {
+      const stepA =
+        firstUseStep.get(formIngredientLinkId(a.ingredient)) ??
+        Number.POSITIVE_INFINITY;
+      const stepB =
+        firstUseStep.get(formIngredientLinkId(b.ingredient)) ??
+        Number.POSITIVE_INFINITY;
+      return stepA - stepB || a.index - b.index;
+    })
+    .map(entry => entry.ingredient);
+};
+
 /** Set one instruction row's references (by row key); other rows pass through. */
 export const withInstructionReferences = (
   instructions: FormInstructionRow[],
