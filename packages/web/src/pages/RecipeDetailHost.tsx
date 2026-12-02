@@ -654,12 +654,6 @@ export const RecipeDetailHost = ({
       ) : null}
       <RecipeDetailPage
         state="ready"
-      // Recipe status was removed in #610, but @spudly/ui 15's
-      // RecipeDetailPageOwnerReadyProps still requires a status string
-      // (unknown values fall back to its "idea" badge). This prop goes
-      // away when the DS drops status from RecipeDetailPage — the
-      // design-system follow-up already noted on PR #641.
-      status=""
       versionHistory={{
         // Version history (#936, @spudly/ui 15): every version as a
         // row in the History section, newest first (the page sorts),
