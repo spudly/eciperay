@@ -159,31 +159,37 @@ describe('MealPlanDetailView', () => {
     ).toBeTruthy();
   });
 
-  test('renders the week view with per-day totals for dated entries (#539)', async () => {
+  test('renders the month view for dated entries at desktop width (#646 tranche 3, DS #954)', async () => {
     const plan = makePlan();
     // Pin both entries to the plan's first day (2026-10-19, a Monday):
-    // the week view replaces the flat list with a column per day of the
-    // range, and the day's totals come from servings eaten.
+    // the host supplies the month model for the plan's anchor month
+    // and the DS page renders its month grid instead of the week
+    // grid at/above the tablet breakpoint.
     plan.entries = plan.entries.map(entry => ({...entry, day: '2026-10-19'}));
-    // @spudly/ui 15's page owns the tablet breakpoint (#941): below
+    // @spudly/ui's page owns the tablet breakpoint (#941): below
     // 768px it renders the day view instead, and the Jest window is
-    // narrower than that — widen it for this week-view test and
+    // narrower than that — widen it for this month-view test and
     // restore it afterwards.
     const originalWindow = setWindowWidth(1024);
     try {
-      const {findByText} = await renderWithProviders(
+      const {findAllByText, findByText} = await renderWithProviders(
         <MealPlanDetailView
           plan={plan}
           {...handlers()}
         />,
       );
-      expect(await findByText('Monday')).toBeTruthy();
-      expect(await findByText('Tuesday')).toBeTruthy();
+      // The month label and the host-owned month navigation.
+      expect(await findByText('October 2026')).toBeTruthy();
+      expect(await findByText('Previous month')).toBeTruthy();
+      expect(await findByText('Next month')).toBeTruthy();
+      // Weekday headings repeat across the month's week rows, and
+      // the plan's day cell carries its date line and entry titles
+      // (month cells show titles only — totals and full rows live
+      // in the day view, asserted by the day-view test below).
+      expect((await findAllByText('Monday')).length).toBeGreaterThan(0);
+      expect((await findAllByText('Tuesday')).length).toBeGreaterThan(0);
       expect(await findByText('2026-10-19')).toBeTruthy();
-      // The day's Calories row comes from the host-provided dailyTotals:
-      // the meal entry's 300 cal scaled by its quantity of 2 (the recipe
-      // entry has no usable nutrition and contributes nothing).
-      expect(await findByText('600 cal')).toBeTruthy();
+      expect(await findByText('Sunday Dinner')).toBeTruthy();
     } finally {
       restoreWindow(originalWindow);
     }
@@ -207,6 +213,10 @@ describe('MealPlanDetailView', () => {
           <MealPlanDetailView plan={plan} {...handlers()} />,
         );
       expect(await findByText('Monday')).toBeTruthy();
+      // The day's Calories row comes from the host-provided dailyTotals:
+      // the meal entry's 300 cal scaled by its quantity of 2 (the recipe
+      // entry has no usable nutrition and contributes nothing).
+      expect(await findByText('600 cal')).toBeTruthy();
       // Entry rows are links whose visible title text is split
       // across the kind prefix and the title, so findByText on the
       // bare title never matches; the row is found by its title
@@ -221,10 +231,11 @@ describe('MealPlanDetailView', () => {
     }
   });
 
-  test('truncates an over-limit day in the week grid with a "+N more" line (#941)', async () => {
+  test('truncates an over-limit day in the month grid with a "+N more" line (#954)', async () => {
     // Six entries on the plan's first day, at desktop width: the
-    // DS week grid's fixed per-column limit (4) renders the first
-    // four and a "+2 more" line; the rest belong to the day view.
+    // DS month grid's fixed per-cell limit (4, the week grid's
+    // limit) renders the first four titles and a "+2 more" line;
+    // the rest belong to the day view.
     const plan = makePlan();
     plan.entries = [0, 1, 2, 3, 4, 5].map(index => ({
       type: 'recipe' as const,
@@ -249,18 +260,17 @@ describe('MealPlanDetailView', () => {
     }));
     const originalWindow = setWindowWidth(1024);
     try {
-      const {findByLabelText, findByText, queryByLabelText} =
-        await renderWithProviders(
-          <MealPlanDetailView plan={plan} {...handlers()} />,
-        );
-      // As above, entry rows are found by title label, not by
-      // findByText on the bare title — the bare-title absence
-      // checks would pass vacuously even if the row rendered.
-      expect(await findByLabelText(/Grid Recipe 1/)).toBeTruthy();
-      expect(await findByLabelText(/Grid Recipe 4/)).toBeTruthy();
+      const {findByText, queryByText} = await renderWithProviders(
+        <MealPlanDetailView plan={plan} {...handlers()} />,
+      );
+      // Month cells render entry titles as plain text (no link
+      // rows), so titles are found by text here, unlike the week
+      // grid's link rows in the day view.
+      expect(await findByText('Grid Recipe 1')).toBeTruthy();
+      expect(await findByText('Grid Recipe 4')).toBeTruthy();
       expect(await findByText('+2 more')).toBeTruthy();
-      expect(queryByLabelText(/Grid Recipe 5/)).toBeNull();
-      expect(queryByLabelText(/Grid Recipe 6/)).toBeNull();
+      expect(queryByText('Grid Recipe 5')).toBeNull();
+      expect(queryByText('Grid Recipe 6')).toBeNull();
     } finally {
       restoreWindow(originalWindow);
     }

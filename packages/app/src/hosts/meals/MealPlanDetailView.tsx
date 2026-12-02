@@ -1,8 +1,11 @@
 import {
+  buildMealPlanMonthView,
   buildMealPlanWeekView,
   buildWeeklyTotalsBand,
   formatSimpleNutrition,
   mealPlanEntryClientKey,
+  mealPlanMonthForDay,
+  shiftMealPlanMonth,
 } from '@eciperay/client';
 import type {
   MealPlanDetail,
@@ -11,6 +14,7 @@ import type {
 } from '@eciperay/types';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
+import {useState} from 'react';
 import {
   MealPlanDetailPage,
   type MealPlanDetailPageEntry,
@@ -279,6 +283,38 @@ export const MealPlanDetailView = ({
   };
   const entries: MealPlanDetailPageEntry[] = plan.entries.map(toDetailEntry);
 
+  // Month view (DS #954, @spudly/ui 16 — #646 tranche 3): the
+  // host owns the month model and its navigation. The displayed
+  // month starts at the plan's anchor month (its start, else its
+  // first dated entry) and shifts by whole months as the DS
+  // page reports Previous/Next month intents through
+  // onMonthChange — the DS never computes dates. When the month
+  // builder can build a grid, the DS page renders it instead of
+  // the week grid (the page's own precedence), so the month grid
+  // is the desktop overview. The week view is still supplied
+  // alongside: the page resolves the day view against the week
+  // days first, which keeps every plan day focusable from the
+  // grid (grouped days cover all dated entries and the plan's
+  // range) and keeps the phone day view starting at the plan's
+  // first day. Day selection in the grid routes through the
+  // inline-editing hook's existing `onFocusedDayChange` handler
+  // below. A plan with no day anchor gets no month navigation
+  // (the builder returns null; the page keeps its week grid /
+  // flat entry list).
+  const [monthShift, setMonthShift] = useState(0);
+  const anchorDay =
+    plan.startsOn ?? plan.entries.find(entry => entry.day)?.day;
+  const monthView = anchorDay
+    ? buildMealPlanMonthView(
+        plan,
+        toDetailEntry,
+        shiftMealPlanMonth(mealPlanMonthForDay(anchorDay), monthShift),
+      )
+    : null;
+  const onMonthChange = (direction: 'previous' | 'next') => {
+    setMonthShift(shift => shift + (direction === 'next' ? 1 : -1));
+  };
+
   return (
     <MealPlanDetailPage
       state="ready"
@@ -298,6 +334,8 @@ export const MealPlanDetailView = ({
       // to the single-day view below it; the host supplies the full
       // per-day entry lists and does not reimplement either.
       weekView={buildMealPlanWeekView(plan, toDetailEntry)}
+      monthView={monthView}
+      {...(monthView ? {onMonthChange} : {})}
       nutritionGoals={nutritionGoals}
       goalsSectionVisibility={goalsSectionVisibility}
       goalsHref={goalsHref}

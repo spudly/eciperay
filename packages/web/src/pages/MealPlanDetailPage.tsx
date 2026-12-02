@@ -1,10 +1,14 @@
 import {
+  buildMealPlanMonthView,
   buildMealPlanWeekView,
   buildRecipePath,
   buildWeeklyTotalsBand,
   formatSimpleNutrition,
   mealPlanEntryClientKey,
+  mealPlanMonthForDay,
   queryKeys,
+  shiftMealPlanMonth,
+  type MealPlanMonthRef,
 } from '@eciperay/client';
 import type {
   MealPlanDetail,
@@ -19,6 +23,7 @@ import {
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
 import {useQuery} from '@tanstack/react-query';
+import {useState} from 'react';
 import {useParams} from 'react-router-dom';
 
 import {MealPlanEntryPicker} from '../components/MealPlanEntryPicker.js';
@@ -100,6 +105,10 @@ const planDetailViewProps = (
   plan: MealPlanDetail,
   planId: string,
   inlineEditing?: MealPlanInlineEditing,
+  monthNav?: {
+    displayedMonth: MealPlanMonthRef;
+    onMonthChange: (direction: 'previous' | 'next') => void;
+  },
 ) => {
   const nutritionLabel = formatSimpleNutrition(plan.nutrition) ?? undefined;
 
@@ -214,6 +223,22 @@ const planDetailViewProps = (
   };
   const entries: MealPlanDetailPageEntry[] = plan.entries.map(toDetailEntry);
 
+  // Month view (DS #954, @spudly/ui 16 — #646 tranche 3): the
+  // host owns the month model and its navigation. When the
+  // month builder can build a grid for the displayed month, the
+  // DS page renders it instead of the week grid (the page's own
+  // precedence), so the month grid is the desktop overview. The
+  // week view is still supplied alongside: the page resolves
+  // the day view against the week days first, which keeps every
+  // plan day focusable from the grid (grouped days cover all
+  // dated entries and the plan's range) and keeps the phone
+  // day view starting at the plan's first day. Day selection in
+  // the grid routes through the inline-editing hook's existing
+  // `onFocusedDayChange` handler below.
+  const monthView = monthNav
+    ? buildMealPlanMonthView(plan, toDetailEntry, monthNav.displayedMonth)
+    : null;
+
   return {
     state: 'ready' as const,
     title: plan.title,
@@ -237,6 +262,10 @@ const planDetailViewProps = (
     // single-day view below it; the host supplies the full per-day
     // entry lists and does not reimplement either behavior.
     weekView: buildMealPlanWeekView(plan, toDetailEntry),
+    monthView,
+    ...(monthView && monthNav
+      ? {onMonthChange: monthNav.onMonthChange}
+      : {}),
     nutritionGoals,
     goalsSectionVisibility,
     goalsHref: '/profile',
@@ -317,10 +346,31 @@ const MealPlanDetailContent = ({
 }) => {
   const {i18n} = useLingui();
   const inlineEditing = useMealPlanInlineEditing(plan);
+  // Month navigation (#646 tranche 3): the displayed month
+  // starts at the plan's anchor month (its start, else its first
+  // dated entry) and shifts by whole months as the DS page
+  // reports Previous/Next month intents through onMonthChange —
+  // the DS never computes dates. A plan with no day anchor gets
+  // no month navigation (its month builder returns null and the
+  // page keeps its flat entry list).
+  const [monthShift, setMonthShift] = useState(0);
+  const anchorDay =
+    plan.startsOn ?? plan.entries.find(entry => entry.day)?.day;
+  const monthNav = anchorDay
+    ? {
+        displayedMonth: shiftMealPlanMonth(
+          mealPlanMonthForDay(anchorDay),
+          monthShift,
+        ),
+        onMonthChange: (direction: 'previous' | 'next') => {
+          setMonthShift(shift => shift + (direction === 'next' ? 1 : -1));
+        },
+      }
+    : undefined;
   return (
     <>
       <MealPlanDetailPageView
-        {...planDetailViewProps(i18n, plan, planId, inlineEditing)}
+        {...planDetailViewProps(i18n, plan, planId, inlineEditing, monthNav)}
       />
       {inlineEditing.picker ? (
         <MealPlanEntryPicker

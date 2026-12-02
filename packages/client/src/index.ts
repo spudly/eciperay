@@ -404,6 +404,13 @@ export {
   type MealPlanDayGroup,
 } from './mealPlanWeek.js';
 export {
+  buildMealPlanMonthView,
+  mealPlanMonthForDay,
+  mealPlanMonthLabel,
+  shiftMealPlanMonth,
+  type MealPlanMonthRef,
+} from './mealPlanMonth.js';
+export {
   DEBOUNCED_VALUE_DELAY_MS,
   useDebouncedValue,
 } from './useDebouncedValue.js';
