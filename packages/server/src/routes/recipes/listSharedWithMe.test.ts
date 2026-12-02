@@ -12,10 +12,7 @@ import {
   parseSearchSyntax,
   relevanceScoreSql,
 } from './searchQuery.js';
-import {
-  buildListSharedWithMeSql,
-  buildListSharedWithMeSql,
-} from './sqlConstants.js';
+import {buildListSharedWithMeSql} from './sqlConstants.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});

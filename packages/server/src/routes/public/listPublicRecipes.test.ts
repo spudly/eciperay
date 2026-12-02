@@ -11,10 +11,7 @@ import {
   parseSearchSyntax,
   relevanceScoreSql,
 } from '../recipes/listFilterParams.js';
-import {
-  buildListPublicRecipesSql,
-  buildListPublicRecipesSql,
-} from '../recipes/sqlConstants.js';
+import {buildListPublicRecipesSql} from '../recipes/sqlConstants.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {responseBody} from '../../test/responseBody.js';
 
