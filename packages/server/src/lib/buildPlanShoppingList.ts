@@ -138,7 +138,7 @@ export const buildPlanShoppingList = async (
     }
     // Leftover entries cook nothing (#540): they contribute no
     // ingredients to buy, however many servings are eaten.
-    if (entry.type === 'recipe' && entry.servingsToCook === 0) {
+    if (entry.servingsToCook === 0) {
       continue;
     }
     const recipe = await loadAccessibleRecipe(entry.recipeId, userId, queryFn);

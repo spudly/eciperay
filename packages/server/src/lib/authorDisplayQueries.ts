@@ -55,7 +55,7 @@ export const updateAuthorDisplaySettings = async (
   const trimmed = settings.displayName?.trim();
   const result = await queryFn(AUTHOR_DISPLAY_UPDATE_SQL, [
     userId,
-    trimmed ? trimmed : null,
+    trimmed || null,
     settings.showOnPublicRecipes,
   ]);
   const row = result.rows[0] as AuthorDisplayRow | undefined;

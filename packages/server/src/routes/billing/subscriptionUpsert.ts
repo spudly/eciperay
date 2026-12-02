@@ -281,7 +281,8 @@ export const upsertSubscription = async (
       ? options.knownSelectionState?.get(storedId)
       : undefined;
   const listedCurrentUpdatedMs =
-    listedCurrentState?.updatedAt == null
+    listedCurrentState?.updatedAt === null ||
+    listedCurrentState?.updatedAt === undefined
       ? Number.NaN
       : Date.parse(listedCurrentState.updatedAt);
   const storedClockMs = (() => {
@@ -289,7 +290,8 @@ export const upsertSubscription = async (
     return storedClock === null ? Number.NaN : Date.parse(storedClock);
   })();
   const listedCurrentMappedStatus =
-    listedCurrentState?.status == null
+    listedCurrentState?.status === null ||
+    listedCurrentState?.status === undefined
       ? null
       : mapPaddleStatus(listedCurrentState.status);
   const currentSelectionChangedMidFlight =
@@ -398,7 +400,7 @@ export const upsertSubscription = async (
             eventId: event.event_id,
             subscriptionId: eventSubId,
             /* c8 ignore next -- storedId is non-null in this branch: isSupersededSubscription requires positivelyDifferent ids */
-            currentSubscriptionId: storedId ?? 'unknown',
+            currentSubscriptionId: storedId,
           },
         );
         return 'stale';
@@ -420,7 +422,7 @@ export const upsertSubscription = async (
             eventId: event.event_id,
             subscriptionId: eventSubId,
             /* c8 ignore next -- storedId is non-null here: the ambiguous window requires a listed state, which requires a stored id */
-            currentSubscriptionId: storedId ?? 'unknown',
+            currentSubscriptionId: storedId,
           },
         );
         return 'stale';
@@ -446,33 +448,31 @@ export const upsertSubscription = async (
       // the caller's re-fetch re-ranks fresh data. If Paddle cannot
       // be checked at all, throw (the caller surfaces a retryable
       // error) rather than install unverified state.
-      if (eventSubId !== null) {
-        const live = await fetchPaddleSubscriptionState(eventSubId);
-        if (live === null) {
-          throw new Error(
-            `Paddle live verification unavailable for subscription ${eventSubId}`,
-          );
-        }
-        const liveUpdatedMs =
-          live.updatedAt === null ? Number.NaN : Date.parse(live.updatedAt);
-        const movedPastSnapshot =
-          live.status !== event.data.status ||
-          (candidateAt !== null &&
-            !Number.isNaN(liveUpdatedMs) &&
-            liveUpdatedMs > Date.parse(candidateAt));
-        if (movedPastSnapshot) {
-          serverLog(
-            'warn',
-            'Paddle snapshot reselection superseded by live state',
-            {
-              eventType: event.event_type,
-              eventId: event.event_id,
-              subscriptionId: eventSubId,
-              liveStatus: live.status,
-            },
-          );
-          return 'stale';
-        }
+      const live = await fetchPaddleSubscriptionState(eventSubId);
+      if (live === null) {
+        throw new Error(
+          `Paddle live verification unavailable for subscription ${eventSubId}`,
+        );
+      }
+      const liveUpdatedMs =
+        live.updatedAt === null ? Number.NaN : Date.parse(live.updatedAt);
+      const movedPastSnapshot =
+        live.status !== event.data.status ||
+        (candidateAt !== null &&
+          !Number.isNaN(liveUpdatedMs) &&
+          liveUpdatedMs > Date.parse(candidateAt));
+      if (movedPastSnapshot) {
+        serverLog(
+          'warn',
+          'Paddle snapshot reselection superseded by live state',
+          {
+            eventType: event.event_type,
+            eventId: event.event_id,
+            subscriptionId: eventSubId,
+            liveStatus: live.status,
+          },
+        );
+        return 'stale';
       }
       eventAt = candidateAt;
       recordSwap();
@@ -496,35 +496,33 @@ export const upsertSubscription = async (
       // revision newer than the event's, makes the event stale;
       // unavailable verification throws so delivery stays
       // retryable.
-      if (eventSubId !== null) {
-        const live = await fetchPaddleSubscriptionState(eventSubId);
-        if (live === null) {
-          throw new Error(
-            `Paddle live verification unavailable for subscription ${eventSubId}`,
-          );
-        }
-        const liveUpdatedAt = live.updatedAt;
-        const liveUpdatedMs =
-          liveUpdatedAt === null ? Number.NaN : Date.parse(liveUpdatedAt);
-        if (
-          mapPaddleStatus(live.status) !== 'active' ||
-          (decision.eventAt !== null &&
-            liveUpdatedAt !== null &&
-            !Number.isNaN(liveUpdatedMs) &&
-            liveUpdatedMs > Date.parse(decision.eventAt))
-        ) {
-          serverLog(
-            'warn',
-            'Paddle superseded promotion failed live verification',
-            {
-              eventType: event.event_type,
-              eventId: event.event_id,
-              subscriptionId: eventSubId,
-              liveStatus: live.status,
-            },
-          );
-          return 'stale';
-        }
+      const live = await fetchPaddleSubscriptionState(eventSubId);
+      if (live === null) {
+        throw new Error(
+          `Paddle live verification unavailable for subscription ${eventSubId}`,
+        );
+      }
+      const liveUpdatedAt = live.updatedAt;
+      const liveUpdatedMs =
+        liveUpdatedAt === null ? Number.NaN : Date.parse(liveUpdatedAt);
+      if (
+        mapPaddleStatus(live.status) !== 'active' ||
+        (decision.eventAt !== null &&
+          liveUpdatedAt !== null &&
+          !Number.isNaN(liveUpdatedMs) &&
+          liveUpdatedMs > Date.parse(decision.eventAt))
+      ) {
+        serverLog(
+          'warn',
+          'Paddle superseded promotion failed live verification',
+          {
+            eventType: event.event_type,
+            eventId: event.event_id,
+            subscriptionId: eventSubId,
+            liveStatus: live.status,
+          },
+        );
+        return 'stale';
       }
       eventAt = decision.eventAt;
       recordSwap();
@@ -731,8 +729,7 @@ export const upsertSubscription = async (
     if (
       options.snapshot !== true &&
       positivelyDifferent &&
-      mappedStatus === 'active' &&
-      eventSubId !== null
+      mappedStatus === 'active'
     ) {
       // An untracked subscription claiming the row with a live
       // status: verify it against Paddle's current state before

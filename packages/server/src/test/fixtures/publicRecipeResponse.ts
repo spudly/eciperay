@@ -5,8 +5,7 @@ import {makeRecipeDetail} from './recipe.js';
 export const makePublicRecipeResponse = (
   overrides: Partial<PublicRecipeResponse> = {},
 ): PublicRecipeResponse => {
-  const {userId, ...detail} = makeRecipeDetail();
-  userId;
+  const {userId: _userId, ...detail} = makeRecipeDetail();
   return {
     recipe: {...detail, authorDisplayName: null},
     canonicalSlug: detail.slug,

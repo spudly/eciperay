@@ -307,12 +307,11 @@ export const createTweakAiSession = async (
 
   let plan: string;
   try {
-    plan = (
-      await callClaudeText(
-        PLAN_SYSTEM,
-        `Recipe and cook logs:\n${context}\n\nUser request: ${body.data.prompt}`,
-      )
-    ).text;
+    const planResult = await callClaudeText(
+      PLAN_SYSTEM,
+      `Recipe and cook logs:\n${context}\n\nUser request: ${body.data.prompt}`,
+    );
+    plan = planResult.text;
   } catch (error) {
     serverLog('warn', 'AI tweak planning failed', {
       recipeId,
@@ -385,12 +384,11 @@ export const sendTweakAiMessage = async (
     .join('\n\n');
   let reply: string;
   try {
-    reply = (
-      await callClaudeText(
-        PLAN_SYSTEM,
-        `Recipe and cook logs:\n${context}\n\nConversation so far:\n${priorMessages}\n\nUser: ${body.data.content}`,
-      )
-    ).text;
+    const replyResult = await callClaudeText(
+      PLAN_SYSTEM,
+      `Recipe and cook logs:\n${context}\n\nConversation so far:\n${priorMessages}\n\nUser: ${body.data.content}`,
+    );
+    reply = replyResult.text;
   } catch (error) {
     serverLog('warn', 'AI tweak planning failed', {
       sessionId,

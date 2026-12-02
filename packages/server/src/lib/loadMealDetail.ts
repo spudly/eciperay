@@ -103,7 +103,9 @@ type MealIngredientRow = {
 const eatServings = (
   value: number | string | null | undefined,
   servingsToCook: number,
-): number => (value == null ? servingsToCook : Number(value));
+): number => (value === null || value === undefined
+    ? servingsToCook
+    : Number(value));
 
 const toIngredientMember = (row: MealIngredientRow): MealIngredientMember => ({
   name: row.name,

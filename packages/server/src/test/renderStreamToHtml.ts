@@ -27,7 +27,7 @@ export const renderStreamToHtml = async (
   new Promise<string>((resolve, reject) => {
     const chunks: string[] = [];
     const output = new Writable({
-      write(chunk, _encoding, callback) {
+      write(chunk: Buffer, _encoding, callback) {
         chunks.push(chunk.toString());
         callback();
       },

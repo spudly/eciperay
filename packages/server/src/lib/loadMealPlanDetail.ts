@@ -188,7 +188,7 @@ export const loadMealPlanDetail = async (
     // numeric as a string); a stored 0 is a real value (eats none) and
     // only a null falls back to servings-to-cook.
     const servingsToEat =
-      row.servings_to_eat == null
+      row.servings_to_eat === null || row.servings_to_eat === undefined
         ? servingsToCook
         : Number(row.servings_to_eat);
     // Plan nutrition is what the owner eats (#363): scale the entry's

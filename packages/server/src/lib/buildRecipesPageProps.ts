@@ -61,7 +61,7 @@ const noop = () => {
 
 const formatAuthorName = (authorDisplayName: string | null): string | null => {
   const trimmed = authorDisplayName?.trim();
-  return trimmed ? trimmed : null;
+  return trimmed || null;
 };
 
 export const buildRecipesPageProps = (

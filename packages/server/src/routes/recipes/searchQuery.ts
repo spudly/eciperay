@@ -283,6 +283,51 @@ const NUMERIC_COLUMNS: Record<SearchNumericField, string> = {
  * placeholder order. Every user value travels as a bind parameter with its `%`
  * / `_` / `\` characters escaped, never interpolated into the SQL.
  */
+const like = (column: string, param: string): string =>
+  String.raw`${column} ilike ${param} escape '\'`;
+
+const ingredientExists = (param: string): string =>
+  `exists (select 1 from ingredients i where i.recipe_version_id = rv.id and ${like('i.name', param)})`;
+
+const tagExists = (param: string): string =>
+  `exists (select 1 from recipe_tags srt join tags st on st.id = srt.tag_id where srt.recipe_version_id = rv.id and ${like('st.name', param)})`;
+
+const fieldCondition = (field: SearchTextField, param: string): string => {
+  switch (field) {
+    case 'title': {
+      return like('rv.title', param);
+    }
+    case 'description': {
+      return like(`coalesce(rv.description, '')`, param);
+    }
+    case 'ingredient': {
+      return ingredientExists(param);
+    }
+    case 'tag': {
+      return tagExists(param);
+    }
+  }
+};
+
+const maybeNegate = (condition: string, negated: boolean): string =>
+  negated ? `not (${condition})` : condition;
+
+// OR a token's alternatives into one condition: `null` = no constraint.
+// A 'false' alternative is dropped when others remain (false OR x = x);
+// it survives only when every alternative is false.
+const orGroup = (parts: (string | null)[]): string | null => {
+  if (parts.includes(null)) {
+    return null;
+  }
+  const concrete = parts as string[];
+  const nonFalse = concrete.filter(part => part !== 'false');
+  const effective = nonFalse.length > 0 ? nonFalse : concrete;
+  const only = effective[0];
+  return effective.length === 1 && only !== undefined
+    ? only
+    : `(${effective.join(' or ')})`;
+};
+
 export const buildSearchQuerySql = (
   parsed: ParsedSearchQuery,
   startIndex: number,
@@ -294,31 +339,6 @@ export const buildSearchQuerySql = (
     values.push(`%${escapeLikePattern(value)}%`);
     return `$${startIndex + values.length - 1}`;
   };
-  const like = (column: string, param: string): string =>
-    String.raw`${column} ilike ${param} escape '\'`;
-  const ingredientExists = (param: string): string =>
-    `exists (select 1 from ingredients i where i.recipe_version_id = rv.id and ${like('i.name', param)})`;
-  const tagExists = (param: string): string =>
-    `exists (select 1 from recipe_tags srt join tags st on st.id = srt.tag_id where srt.recipe_version_id = rv.id and ${like('st.name', param)})`;
-  const fieldCondition = (field: SearchTextField, param: string): string => {
-    switch (field) {
-      case 'title': {
-        return like('rv.title', param);
-      }
-      case 'description': {
-        return like(`coalesce(rv.description, '')`, param);
-      }
-      case 'ingredient': {
-        return ingredientExists(param);
-      }
-      case 'tag': {
-        return tagExists(param);
-      }
-    }
-  };
-  const maybeNegate = (condition: string, negated: boolean): string =>
-    negated ? `not (${condition})` : condition;
-
   for (const term of parsed.freeText) {
     const param = patternParam(term.value);
     const condition = `(${like('rv.title', param)} or ${like(`coalesce(rv.description, '')`, param)} or ${ingredientExists(param)})`;
@@ -354,22 +374,6 @@ export const buildSearchQuerySql = (
     }
     return value === scope ? null : 'false';
   };
-  // OR a token's alternatives into one condition: `null` = no constraint.
-  // A 'false' alternative is dropped when others remain (false OR x = x);
-  // it survives only when every alternative is false.
-  const orGroup = (parts: (string | null)[]): string | null => {
-    if (parts.includes(null)) {
-      return null;
-    }
-    const concrete = parts as string[];
-    const nonFalse = concrete.filter(part => part !== 'false');
-    const effective = nonFalse.length > 0 ? nonFalse : concrete;
-    const only = effective[0];
-    return effective.length === 1 && only !== undefined
-      ? only
-      : `(${effective.join(' or ')})`;
-  };
-
   for (const scopeTerm of parsed.scopes) {
     const group = orGroup(scopeTerm.values.map(scopeCondition));
     if (group === null) {
@@ -438,29 +442,6 @@ export const relevanceScoreSql = (
   };
   const patternParam = (value: string): string =>
     param(`%${escapeLikePattern(value)}%`);
-  const like = (column: string, pattern: string): string =>
-    String.raw`${column} ilike ${pattern} escape '\'`;
-  const ingredientExists = (pattern: string): string =>
-    `exists (select 1 from ingredients i where i.recipe_version_id = rv.id and ${like('i.name', pattern)})`;
-  const tagExists = (pattern: string): string =>
-    `exists (select 1 from recipe_tags srt join tags st on st.id = srt.tag_id where srt.recipe_version_id = rv.id and ${like('st.name', pattern)})`;
-  const fieldCondition = (field: SearchTextField, pattern: string): string => {
-    switch (field) {
-      case 'title': {
-        return like('rv.title', pattern);
-      }
-      case 'description': {
-        return like(`coalesce(rv.description, '')`, pattern);
-      }
-      case 'ingredient': {
-        return ingredientExists(pattern);
-      }
-      case 'tag': {
-        return tagExists(pattern);
-      }
-    }
-  };
-
   const terms: string[] = [];
   for (const term of parsed.freeText) {
     if (term.negated) {

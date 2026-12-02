@@ -63,6 +63,15 @@ export const toLoggableUrl = (url?: string): string => {
   return queryStart === -1 ? url : url.slice(0, queryStart);
 };
 
+type SerializedRequestForLog = {
+  id?: unknown;
+  method: string;
+  url: string;
+  headers: Record<string, string | undefined>;
+  remoteAddress?: string;
+  remotePort?: number;
+};
+
 export const createHttpLogger = (log: Logger) =>
   pinoHttp({
     logger: log,
@@ -72,21 +81,21 @@ export const createHttpLogger = (log: Logger) =>
       // (id, method, url, headers, remoteAddress, remotePort). The url
       // keeps only the pathname, and Referer is stripped the same way:
       // it carries the page URL, which can hold a `t` share token.
-      req: req => {
+      req: (req: SerializedRequestForLog) => {
         const headers = {...req.headers};
-        if (headers.referer) {
-          headers.referer = toLoggableUrl(headers.referer);
+        if (headers['referer']) {
+          headers['referer'] = toLoggableUrl(headers['referer']);
         }
-        if (headers.referrer) {
-          headers.referrer = toLoggableUrl(headers.referrer);
+        if (headers['referrer']) {
+          headers['referrer'] = toLoggableUrl(headers['referrer']);
         }
         return {
-          id: (req as {id?: unknown}).id,
+          id: req.id,
           method: req.method,
           url: toLoggableUrl(req.url),
           headers,
-          remoteAddress: (req as {remoteAddress?: string}).remoteAddress,
-          remotePort: (req as {remotePort?: number}).remotePort,
+          remoteAddress: req.remoteAddress,
+          remotePort: req.remotePort,
         };
       },
     },

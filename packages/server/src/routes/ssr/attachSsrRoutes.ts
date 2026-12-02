@@ -38,8 +38,8 @@ const loadRenderer = async (): Promise<PublicRecipeStreamRenderer> => {
     };
     return bundle.renderPublicRecipeStreamDeterministic;
   }
-  return (await import('../../lib/renderPublicRecipe.js'))
-    .renderPublicRecipeStreamDeterministic;
+  const sourceModule = await import('../../lib/renderPublicRecipe.js');
+  return sourceModule.renderPublicRecipeStreamDeterministic;
 };
 
 /**
@@ -60,8 +60,8 @@ const loadRecipesRenderer = async (): Promise<RecipesStreamRenderer> => {
     };
     return bundle.renderRecipesStreamDeterministic;
   }
-  return (await import('../../lib/renderRecipes.js'))
-    .renderRecipesStreamDeterministic;
+  const sourceModule = await import('../../lib/renderRecipes.js');
+  return sourceModule.renderRecipesStreamDeterministic;
 };
 
 /**

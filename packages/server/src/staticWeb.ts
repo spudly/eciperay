@@ -1,4 +1,5 @@
-import {existsSync, readFile} from 'node:fs';
+import {existsSync} from 'node:fs';
+import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -35,20 +36,25 @@ export const attachWebStatic = (app: Express, distDir = WEB_DIST_DIR): void => {
     // head components consume, so the two never fork.
     if (req.path === CONSENT_PREFERENCES_PATH) {
       const head = buildPublicPageHead('', CONSENT_PREFERENCES_PATH);
-      readFile(path.join(distDir, 'index.html'), 'utf8', (error, html) => {
-        if (error || !head || !html.includes('</head>')) {
+      void readFile(path.join(distDir, 'index.html'), 'utf8').then(
+        html => {
+          if (!head || !html.includes('</head>')) {
+            res.sendFile(path.join(distDir, 'index.html'), next);
+            return;
+          }
+          res
+            .type('html')
+            .send(
+              html.replace(
+                '</head>',
+                `  <meta name="robots" content="${head.robots}" />\n  </head>`,
+              ),
+            );
+        },
+        () => {
           res.sendFile(path.join(distDir, 'index.html'), next);
-          return;
-        }
-        res
-          .type('html')
-          .send(
-            html.replace(
-              '</head>',
-              `  <meta name="robots" content="${head.robots}" />\n  </head>`,
-            ),
-          );
-      });
+        },
+      );
       return;
     }
     res.sendFile(path.join(distDir, 'index.html'), next);

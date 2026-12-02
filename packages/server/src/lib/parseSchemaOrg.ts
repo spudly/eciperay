@@ -78,6 +78,16 @@ const ingredientNamesMatch = (a: string, b: string): boolean => {
  * keeps WPRM's own unit classification, e.g. "medium" or "handful"). When a
  * page carries that markup, prefer it over the JSON-LD ingredient strings.
  */
+// Comparison-only normalization: split the trailing preparation
+// qualifier off BOTH sides, regardless of notes. parseIngredientText
+// keeps the qualifier in the name when its notes already carry a
+// quantity range ("1-2 tbsp honey, divided" -> name "honey, divided",
+// notes "1-2"), so comparing a rendered name split with null notes
+// against the raw parsed name would reject a card that matches.
+// Range-note preservation stays in the returned ingredients, below.
+const comparisonName = (name: string): string =>
+  splitPreparationQualifier(name, null).name;
+
 const parseWprmIngredients = (
   $: CheerioAPI,
   recipe: SchemaRecipe,
@@ -95,15 +105,6 @@ const parseWprmIngredients = (
         $(container).find('.wprm-recipe-ingredient').toArray(),
       )
     : [$('.wprm-recipe-ingredient').toArray()];
-  // Comparison-only normalization: split the trailing preparation
-  // qualifier off BOTH sides, regardless of notes. parseIngredientText
-  // keeps the qualifier in the name when its notes already carry a
-  // quantity range ("1-2 tbsp honey, divided" -> name "honey, divided",
-  // notes "1-2"), so comparing a rendered name split with null notes
-  // against the raw parsed name would reject a card that matches.
-  // Range-note preservation stays in the returned ingredients, below.
-  const comparisonName = (name: string): string =>
-    splitPreparationQualifier(name, null).name;
   const expectedNames = (expected ?? []).map(raw =>
     comparisonName(parseIngredientText(raw).name),
   );
