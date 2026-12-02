@@ -7,13 +7,13 @@ import {
   mealPlanEntryDragId,
   mealPlanEntryEditForDragIds,
   mealPlanEntryEditForDrop,
-  mealPlanDragOutcomeForDragIds,
   mealPlanMealDropId,
   mealPlanMemberDragId,
   parseMealPlanDropId,
   parseMealPlanEntryDragId,
   parseMealPlanMemberDragId,
 } from './mealPlanDrag.js';
+import {mealPlanDragOutcomeForDragIds} from './mealPlanDragOutcome.js';
 import {
   applyMealPlanEdit,
   buildMealPlanInputFromDetail,
