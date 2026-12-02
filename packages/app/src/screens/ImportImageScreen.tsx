@@ -1,9 +1,10 @@
 import {isDuplicateRecipeError, useAnalytics} from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Alert} from 'react-native';
 
+import ReactNativeBlobUtil from 'react-native-blob-util';
 import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
 
 import {ImportImagePage} from '@spudly/ui';
@@ -18,7 +19,7 @@ type Props = NativeStackScreenProps<AddStackParamList, 'ImportImage'>;
 
 type PickSource = 'camera' | 'library';
 
-export const ImportImageScreen = ({navigation}: Props) => {
+export const ImportImageScreen = ({navigation, route}: Props) => {
   const {i18n} = useLingui();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +33,9 @@ export const ImportImageScreen = ({navigation}: Props) => {
     string | null
   >(null);
   const analytics = useAnalytics();
+  // The shared image (#749) is auto-imported once per mount: the guard
+  // keeps a re-render from re-reading and re-submitting the same file.
+  const sharedImportStartedRef = useRef(false);
 
   const submitImage = async (base64: string, allowDuplicate: boolean) => {
     const recipe = await eciperay.import.importImage(base64, {allowDuplicate});
@@ -56,6 +60,62 @@ export const ImportImageScreen = ({navigation}: Props) => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    const sharedImagePaths = route.params?.sharedImagePaths;
+    if (!sharedImagePaths || sharedImagePaths.length === 0) {
+      return;
+    }
+    if (sharedImportStartedRef.current) {
+      return;
+    }
+    sharedImportStartedRef.current = true;
+
+    // The import pipeline takes one image per import, so a multi-image
+    // share imports the first image only; chaining the rest is a
+    // follow-up (#749 tranche 1 scope).
+    const firstPath = sharedImagePaths[0].replace(/^file:\/\//, '');
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    void (async () => {
+      let sharedBase64: string | null = null;
+      try {
+        sharedBase64 = await ReactNativeBlobUtil.fs.readFile(
+          firstPath,
+          'base64',
+        );
+        if (cancelled) {
+          return;
+        }
+        await submitImage(sharedBase64, false);
+      } catch (error_) {
+        if (cancelled) {
+          return;
+        }
+        const message = error_ instanceof Error ? error_.message : i18n._({id: 'import.failed', message: 'Import failed'});
+        setError(message);
+        if (isDuplicateRecipeError(error_) && sharedBase64 !== null) {
+          // Same duplicate handling as the picker path: retain the
+          // capture so "Import anyway" resubmits it with the override,
+          // and show the warning inline rather than as a failure alert.
+          setDuplicateWarnedCapture(sharedBase64);
+          return;
+        }
+        Alert.alert(i18n._({id: 'import.failed', message: 'Import failed'}), message);
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // submitImage is re-created per render; the started-ref guard above
+    // is what makes this run exactly once, so it stays out of the deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route.params?.sharedImagePaths, i18n]);
 
   const handlePick = async (source: PickSource) => {
     // A retained warned capture is discarded only once a replacement

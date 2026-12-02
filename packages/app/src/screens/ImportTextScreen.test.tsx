@@ -56,6 +56,25 @@ describe('ImportTextScreen', () => {
     });
   });
 
+  test('pre-loads shared text from route params and imports it (#749)', async () => {
+    mockImportText.mockResolvedValue(makeRecipeDetail({id: 'imported-shared'}));
+    const sharedProps = makeStackProps<AddStackParamList, 'ImportText'>(
+      'ImportText',
+      {sharedText: 'Shared Pasta\n\nBoil water.'},
+      {navigate: mockNavigate},
+    );
+    const {getByDisplayValue, getByText} = await renderWithProviders(
+      <ImportTextScreen {...sharedProps} />,
+    );
+    expect(getByDisplayValue('Shared Pasta\n\nBoil water.')).toBeTruthy();
+    await fireEvent.press(getByText('Import'));
+    await waitFor(() => {
+      expect(mockImportText).toHaveBeenCalledWith('Shared Pasta\n\nBoil water.', {
+        allowDuplicate: false,
+      });
+    });
+  });
+
   test('warns on a duplicate, then imports anyway on resubmit (#296)', async () => {
     const duplicateError = Object.assign(
       new Error(

@@ -44,6 +44,26 @@ describe('ImportUrlScreen', () => {
     });
   });
 
+  test('pre-loads a shared URL from route params and imports it (#749)', async () => {
+    mockImportUrl.mockResolvedValue(makeRecipeDetail({id: 'imported-shared'}));
+    const sharedProps = makeStackProps<AddStackParamList, 'ImportUrl'>(
+      'ImportUrl',
+      {sharedUrl: 'https://example.com/shared-recipe'},
+      {navigate: mockNavigate},
+    );
+    const {getByDisplayValue, getByText} = await renderWithProviders(
+      <ImportUrlScreen {...sharedProps} />,
+    );
+    expect(getByDisplayValue('https://example.com/shared-recipe')).toBeTruthy();
+    await fireEvent.press(getByText('Import'));
+    await waitFor(() => {
+      expect(mockImportUrl).toHaveBeenCalledWith(
+        'https://example.com/shared-recipe',
+        {allowDuplicate: false},
+      );
+    });
+  });
+
   test('shows the generic error from the en-XA Lingui catalog on non-Error failure (#465)', async () => {
     mockImportUrl.mockRejectedValue('nope');
     const {getByPlaceholderText, getByText, findByText} =

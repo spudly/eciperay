@@ -1,1 +1,1 @@
-{"name": "Eciperay", "scheme": "com.eciperay"}
+{"name":"Eciperay","plugins":[["expo-share-intent",{"androidIntentFilters":["text/*","image/*"],"androidMultiIntentFilters":["image/*"]}]],"scheme":"com.eciperay"}
