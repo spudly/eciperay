@@ -403,6 +403,19 @@ export {
   saveMealPlanEdit,
   type MealPlanEntryEdit,
 } from './mealPlanInlineEdits.js';
+export {
+  buildMealInputsForMemberMove,
+  buildWrappedMealInput,
+  mealPlanDayDropId,
+  mealPlanEntryDragId,
+  mealPlanEntryEditForDragIds,
+  mealPlanEntryEditForDrop,
+  mealPlanMealDropId,
+  parseMealPlanDropId,
+  parseMealPlanEntryDragId,
+  type MealPlanDropTarget,
+  type MealPlanWrappedMember,
+} from './mealPlanDrag.js';
 export {useMealPlanEditForm} from './useMealPlanEditForm.js';
 export {
   buildMealPlanDayTotals,

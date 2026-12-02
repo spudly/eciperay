@@ -6,6 +6,7 @@ import type {
 
 import {mealPlanEntryKey} from './mealUiHelpers.js';
 import {isConflictError} from './mealEditInputs.js';
+import {buildMealPlanInputFromDetail} from './mealPlanInput.js';
 
 /**
  * Inline meal plan editing (#646, tranche 1): the pure core of
@@ -41,7 +42,68 @@ export type MealPlanEntryEdit =
       servingsToCook: number;
       servingsToEat: number;
     }
-  | {type: 'moveToDay'; clientKey: string; day: string | null};
+  | {type: 'moveToDay'; clientKey: string; day: string | null}
+  | {
+      type: 'moveEntry';
+      clientKey: string;
+      targetDay: string | null;
+      /** Insert relative to this entry (in the array AFTER the
+       * moving entry is removed); omit to append to the target
+       * day. Drag-and-drop (#646, tranche 4) resolves drops on an
+       * entry to this form — see mealPlanDrag.ts. */
+      targetClientKey?: string | null;
+      placement?: 'before' | 'after';
+    };
+
+/**
+ * Apply a `moveEntry` edit (#646, tranche 4): remove the keyed
+ * entry, retarget its day, and re-insert it — before/after the
+ * target entry when one is named, otherwise after the last
+ * entry already on the target day (or at the very end when the
+ * day has none). Array order IS plan order (the whole-plan PUT
+ * re-inserts in input order), and grouping preserves array
+ * order within a day, so this one splice is both the cross-day
+ * move and the within-day reorder. An unknown key (or a target
+ * key that vanished) degrades to the day append rather than
+ * losing the entry — the 409 rebase replays this edit onto a
+ * refetched plan whose keys may have shifted.
+ */
+const applyMoveEntryEdit = (
+  entries: MealPlanEntry[],
+  edit: Extract<MealPlanEntryEdit, {type: 'moveEntry'}>,
+): MealPlanEntry[] => {
+  const fromIndex = entries.findIndex(
+    entry => mealPlanEntryClientKey(entry) === edit.clientKey,
+  );
+  const moving = fromIndex === -1 ? undefined : entries[fromIndex];
+  if (!moving) {
+    return entries;
+  }
+  const rest = entries.filter((_, index) => index !== fromIndex);
+  const moved: MealPlanEntry = {...moving, day: edit.targetDay};
+  if (edit.targetClientKey && edit.targetClientKey !== edit.clientKey) {
+    const targetIndex = rest.findIndex(
+      entry => mealPlanEntryClientKey(entry) === edit.targetClientKey,
+    );
+    if (targetIndex !== -1) {
+      const insertAt =
+        edit.placement === 'after' ? targetIndex + 1 : targetIndex;
+      return [
+        ...rest.slice(0, insertAt),
+        moved,
+        ...rest.slice(insertAt),
+      ];
+    }
+  }
+  let lastOfDay = -1;
+  for (const [index, entry] of rest.entries()) {
+    if (entry.day === edit.targetDay) {
+      lastOfDay = index;
+    }
+  }
+  const insertAt = lastOfDay === -1 ? rest.length : lastOfDay + 1;
+  return [...rest.slice(0, insertAt), moved, ...rest.slice(insertAt)];
+};
 
 /** Apply one edit to a plan's entries, returning a new array
  * (the input plan is not mutated). Edits address entries by
@@ -54,6 +116,9 @@ export const applyMealPlanEntryEdit = (
 ): MealPlanEntry[] => {
   if (edit.type === 'add') {
     return [...entries, edit.entry];
+  }
+  if (edit.type === 'moveEntry') {
+    return applyMoveEntryEdit(entries, edit);
   }
   return entries.map(entry => {
     if (mealPlanEntryClientKey(entry) !== edit.clientKey) {
@@ -95,35 +160,6 @@ export const applyMealPlanEdit = (
 });
 
 /**
- * Rebuild the whole-plan PUT input from a plan detail: title,
- * notes, and dates ride along unchanged; entries map in array
- * order (the server re-inserts in input order, so array order
- * IS the plan order), each carrying its `day`. The plan's
- * current `updatedAt` becomes `expectedUpdatedAt` — the
- * optimistic-concurrency token the server checks.
- */
-export const buildMealPlanInputFromDetail = (
-  plan: MealPlanDetail,
-): MealPlanInput => ({
-  title: plan.title,
-  notes: plan.notes,
-  startsOn: plan.startsOn,
-  endsOn: plan.endsOn,
-  expectedUpdatedAt: plan.updatedAt,
-  entries: plan.entries.map(entry =>
-    entry.type === 'meal'
-      ? {mealId: entry.mealId, quantity: entry.quantity, day: entry.day}
-      : {
-          recipeId: entry.recipeId,
-          quantity: entry.quantity,
-          servingsToCook: entry.servingsToCook,
-          servingsToEat: entry.servingsToEat,
-          day: entry.day,
-        },
-  ),
-});
-
-/**
  * Save one inline plan edit with the tranche-1 409 protocol:
  * apply the edit to the in-memory plan, rebuild the input, and
  * PUT it. On a 409 the plan changed elsewhere — refetch it,
@@ -160,3 +196,5 @@ export {
   buildMealInputWithoutMember,
   saveMealEdit,
 } from './mealEditInputs.js';
+
+export {buildMealPlanInputFromDetail} from './mealPlanInput.js';
