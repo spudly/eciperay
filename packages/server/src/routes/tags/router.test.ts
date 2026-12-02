@@ -30,7 +30,7 @@ const mockRouteQueries = (
 
 const mockAdminResult = (result: unknown) => { mockRouteQueries(() => Promise.resolve(result), true); };
 
-const mockAdminError = (error: unknown) => { mockRouteQueries(() => Promise.reject(error), true); };
+const mockAdminError = (error: Error) => { mockRouteQueries(() => Promise.reject(error), true); };
 
 const mockNonAdmin = () => { mockRouteQueries(() => Promise.resolve(makeQueryResult([makeTag()])), false); };
 

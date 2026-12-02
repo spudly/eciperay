@@ -433,7 +433,7 @@ describe('POST /recipes/import/text', () => {
         // window, inside the second (settlement) window.
         .mockImplementationOnce(
           async <T extends QueryResultRow>(): Promise<QueryResult<T>> => {
-            await new Promise(resolve => setTimeout(resolve, 150));
+            await new Promise(resolve => { setTimeout(resolve, 150); });
             return makeQueryResult([
               {id: 'recipe-uuid-1'},
             ]) as unknown as QueryResult<T>;
@@ -585,7 +585,7 @@ describe('POST /recipes/import/text', () => {
         // write a 409 after that response.
         .mockImplementationOnce(
           async <T extends QueryResultRow>(): Promise<QueryResult<T>> => {
-            await new Promise(resolve => setTimeout(resolve, 100));
+            await new Promise(resolve => { setTimeout(resolve, 100); });
             return makeQueryResult([
               DUPLICATE_CANDIDATE_ROW,
             ]) as unknown as QueryResult<T>;

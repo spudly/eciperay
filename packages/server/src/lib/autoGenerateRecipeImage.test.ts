@@ -317,8 +317,8 @@ describe('scheduleAutoGenerateRecipeImage', () => {
 
       captured[0]?.();
       // Let the deferred async run settle.
-      await new Promise(resolve => originalSetImmediate(resolve));
-      await new Promise(resolve => originalSetImmediate(resolve));
+      await new Promise(resolve => { originalSetImmediate(resolve); });
+      await new Promise(resolve => { originalSetImmediate(resolve); });
       expect(mockQuery).toHaveBeenCalledWith(
         expect.stringContaining('auto_image_attempted_at is null'),
         ['recipe-uuid-1'],

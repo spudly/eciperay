@@ -1969,6 +1969,7 @@ describe('upsertSubscription', () => {
       superseded_last_event_at: '2026-10-16T00:00:00.000Z' as string | null,
     };
     const snapshot = {...stored};
+    let supersededSql: string | undefined;
     mockQuery.mockImplementation(((sql: string, params?: unknown[]) => {
       if (sql.includes('from plan_prices')) {
         return Promise.resolve(makeQueryResult([{plan: 'plus'}]));
@@ -1977,7 +1978,7 @@ describe('upsertSubscription', () => {
         return Promise.resolve(makeQueryResult([snapshot]));
       }
       if (sql.includes('set superseded_last_event_at')) {
-        expect(sql).toContain('greatest(');
+        supersededSql = sql;
         const candidate = params?.[1] as string;
         const current = stored.superseded_last_event_at;
         stored.superseded_last_event_at =
@@ -2001,6 +2002,7 @@ describe('upsertSubscription', () => {
     await expect(
       upsertSubscription(older, 'user-uuid-1', mockQuery),
     ).resolves.toBe('applied');
+    expect(supersededSql).toContain('greatest(');
     expect(stored.superseded_last_event_at).toBe('2026-10-18T00:00:00.000Z');
   });
 
@@ -2015,6 +2017,8 @@ describe('upsertSubscription', () => {
     // superseded identity, so the write matches zero rows (modeled
     // here by the insert returning none) and the upsert throws —
     // the refresh 500s and the retry re-reads the canceled state.
+    let insertedSql: string | undefined;
+    let insertedParams: unknown[] | undefined;
     mockQuery.mockImplementation(((sql: string, params?: unknown[]) => {
       if (sql.includes('from plan_prices')) {
         return Promise.resolve(makeQueryResult([{plan: 'plus'}]));
@@ -2035,13 +2039,10 @@ describe('upsertSubscription', () => {
       }
       if (sql.includes('insert into subscriptions')) {
         // The predicate binds the SELECT-time state: current id,
-        // current clock, superseded id, superseded clock.
-        expect(sql).toContain('paddle_last_event_at is not distinct from');
-        expect(sql).toContain('superseded_last_event_at is not distinct from');
-        expect(params?.[13]).toBe('sub_123');
-        expect(params?.[14]).toBe('2026-10-17T00:00:00.000Z');
-        expect(params?.[15]).toBe('sub_old');
-        expect(params?.[16]).toBe('2026-10-16T00:00:00.000Z');
+        // current clock, superseded id, superseded clock. Captured
+        // here and asserted after the upsert, below.
+        insertedSql = sql;
+        insertedParams = params;
         return Promise.resolve(makeQueryResult([]));
       }
       return Promise.resolve(makeQueryResult([]));
@@ -2054,6 +2055,12 @@ describe('upsertSubscription', () => {
     await expect(
       upsertSubscription(snapshot, 'user-uuid-1', mockQuery, {snapshot: true}),
     ).rejects.toThrow('raced a subscription replacement');
+    expect(insertedSql).toContain('paddle_last_event_at is not distinct from');
+    expect(insertedSql).toContain('superseded_last_event_at is not distinct from');
+    expect(insertedParams?.[13]).toBe('sub_123');
+    expect(insertedParams?.[14]).toBe('2026-10-17T00:00:00.000Z');
+    expect(insertedParams?.[15]).toBe('sub_old');
+    expect(insertedParams?.[16]).toBe('2026-10-16T00:00:00.000Z');
   });
 
   test('webhook writes stamp the entity updated_at; snapshot reselect compares the same clock', async () => {
