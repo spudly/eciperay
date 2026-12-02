@@ -99,7 +99,7 @@ describe('buildMealPlanMonthView (#646 tranche 3, DS #954)', () => {
     const days = flatDays(requireView(view));
     expect(days[0]?.id).toBe('2026-11-01');
     expect(days[0]?.label).toBe('Sunday');
-    expect(days[days.length - 1]?.id).toBe('2026-12-05');
+    expect(days.at(-1)?.id).toBe('2026-12-05');
   });
 
   test('places entries on their days, in plan order, with per-day totals', () => {

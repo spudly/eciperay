@@ -74,6 +74,38 @@ test.describe('live meal plans', () => {
     // "Add <title>" whose text carries the DS kind prefix
     // ("Recipe · <title>"). Picking it performs the add and closes the
     // panel; quantity defaults to 1 — what this spec wants.
+    // Since #646 tranche 3 the dated detail page opens on the DS
+    // month grid, where a day's "Add recipe" action does not render:
+    // enter the plan's first day (today) through its month cell first.
+    // The cell's "View <weekday> on its own" button repeats weekly, so
+    // pick the one in today's week row of the grid (the grid starts on
+    // the Sunday of the week containing the 1st of today's month).
+    const monthGridStart = new Date(
+      startsOn.getFullYear(),
+      startsOn.getMonth(),
+      1,
+    );
+    monthGridStart.setDate(
+      monthGridStart.getDate() - monthGridStart.getDay(),
+    );
+    const gridWeek = Math.floor(
+      (Date.UTC(
+        startsOn.getFullYear(),
+        startsOn.getMonth(),
+        startsOn.getDate(),
+      ) -
+        Date.UTC(
+          monthGridStart.getFullYear(),
+          monthGridStart.getMonth(),
+          monthGridStart.getDate(),
+        )) /
+        (7 * 24 * 60 * 60 * 1000),
+    );
+    const weekday = startsOn.toLocaleDateString('en-US', {weekday: 'long'});
+    await page
+      .getByRole('button', {name: `View ${weekday} on its own`})
+      .nth(gridWeek)
+      .click();
     await page.getByRole('button', {name: 'Add recipe'}).first().click();
     // The picker's search field is labeled "Search recipes to add" —
     // the AppShell header search carries the plain "Search recipes"
