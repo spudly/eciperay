@@ -230,6 +230,12 @@ const planDetailViewProps = (
     // Week view (#539 / DS #660): entries grouped by their day with
     // per-day totals from servings eaten; null when the plan has no
     // day anchor, in which case the page keeps its flat entry list.
+    // Week grid (DS #941, @spudly/ui 15 — #646 tranche 2): the page
+    // renders this as its fixed 7-column no-wrap grid at/above its
+    // tablet breakpoint (truncating each column at its DS-fixed
+    // limit with "+N more") and switches internally to the
+    // single-day view below it; the host supplies the full per-day
+    // entry lists and does not reimplement either behavior.
     weekView: buildMealPlanWeekView(plan, toDetailEntry),
     nutritionGoals,
     goalsSectionVisibility,

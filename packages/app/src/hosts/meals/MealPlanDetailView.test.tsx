@@ -5,7 +5,7 @@ import type {
   MealPlanDetail,
   MealPlanNutrition,
 } from '@eciperay/types';
-import React from 'react';
+import React, {act} from 'react';
 
 import {renderWithProviders} from '../../__tests__/testUtils';
 
@@ -99,6 +99,28 @@ const TEST_GOALS_HREF = 'app://profile';
 const TEST_EDIT_HREF = 'app://meal-plans/plan-1/edit';
 const TEST_SHOPPING_LIST_HREF = 'app://meal-plans/plan-1/shopping-list';
 
+// @spudly/ui's page reads the width through useWindowDimensions(),
+// which subscribes to Dimensions change events: setting the width
+// must happen inside act() so the change event is processed without
+// act(...) warnings, and it must happen before render so the page's
+// first render already sees the intended breakpoint side.
+const setWindowWidth = (width: number) => {
+  const originalWindow = Dimensions.get('window');
+  act(() => {
+    Dimensions.set({
+      window: {...originalWindow, width},
+      screen: {...originalWindow, width},
+    });
+  });
+  return originalWindow;
+};
+
+const restoreWindow = (originalWindow: ReturnType<typeof Dimensions.get>) => {
+  act(() => {
+    Dimensions.set({window: originalWindow, screen: originalWindow});
+  });
+};
+
 const handlers = () => ({
   editHref: TEST_EDIT_HREF,
   shoppingListHref: TEST_SHOPPING_LIST_HREF,
@@ -147,11 +169,7 @@ describe('MealPlanDetailView', () => {
     // 768px it renders the day view instead, and the Jest window is
     // narrower than that — widen it for this week-view test and
     // restore it afterwards.
-    const originalWindow = Dimensions.get('window');
-    Dimensions.set({
-      window: {...originalWindow, width: 1024},
-      screen: {...originalWindow, width: 1024},
-    });
+    const originalWindow = setWindowWidth(1024);
     try {
       const {findByText} = await renderWithProviders(
         <MealPlanDetailView
@@ -167,7 +185,84 @@ describe('MealPlanDetailView', () => {
       // entry has no usable nutrition and contributes nothing).
       expect(await findByText('600 cal')).toBeTruthy();
     } finally {
-      Dimensions.set({window: originalWindow, screen: originalWindow});
+      restoreWindow(originalWindow);
+    }
+  });
+
+  test('renders the single-day view below the tablet breakpoint, with day navigation (#941)', async () => {
+    // The Jest window is narrower than @spudly/ui 15's tablet
+    // breakpoint (768), so the DS page switches internally to the
+    // day view (#941, decision B): only the first day renders, and
+    // its Previous/Next navigation moves through the week without
+    // any host focus wiring (no inline editing is passed here).
+    const plan = makePlan();
+    plan.entries = plan.entries.map(entry => ({...entry, day: '2026-10-19'}));
+    // Pin the width explicitly below the breakpoint instead of
+    // relying on the Jest default, so a width leaked by another
+    // test cannot silently flip this one to the week grid.
+    const originalWindow = setWindowWidth(375);
+    try {
+      const {findByLabelText, findByText, queryByText} =
+        await renderWithProviders(
+          <MealPlanDetailView plan={plan} {...handlers()} />,
+        );
+      expect(await findByText('Monday')).toBeTruthy();
+      // Entry rows are links whose visible title text is split
+      // across the kind prefix and the title, so findByText on the
+      // bare title never matches; the row is found by its title
+      // label instead (the convention the entry tests below use).
+      expect(await findByLabelText(/Sunday Dinner/)).toBeTruthy();
+      expect(queryByText('Tuesday')).toBeNull();
+      fireEvent.press(await findByText('Next day'));
+      expect(await findByText('Tuesday')).toBeTruthy();
+      expect(queryByText('Monday')).toBeNull();
+    } finally {
+      restoreWindow(originalWindow);
+    }
+  });
+
+  test('truncates an over-limit day in the week grid with a "+N more" line (#941)', async () => {
+    // Six entries on the plan's first day, at desktop width: the
+    // DS week grid's fixed per-column limit (4) renders the first
+    // four and a "+2 more" line; the rest belong to the day view.
+    const plan = makePlan();
+    plan.entries = [0, 1, 2, 3, 4, 5].map(index => ({
+      type: 'recipe' as const,
+      id: `entry-recipe-${index}`,
+      recipeId: `recipe-${index}`,
+      sortOrder: index,
+      quantity: 1,
+      day: '2026-10-19',
+      servingsToCook: 4,
+      servingsToEat: 4,
+      title: `Grid Recipe ${index + 1}`,
+      imageUrl: null,
+      recipeServings: 4,
+      accessLost: false,
+      nutrition: null,
+      satietyScore: null,
+      nutritionStatus: null,
+      calories: null,
+      proteinG: null,
+      carbsG: null,
+      fatG: null,
+    }));
+    const originalWindow = setWindowWidth(1024);
+    try {
+      const {findByLabelText, findByText, queryByLabelText} =
+        await renderWithProviders(
+          <MealPlanDetailView plan={plan} {...handlers()} />,
+        );
+      // As above, entry rows are found by title label, not by
+      // findByText on the bare title — the bare-title absence
+      // checks would pass vacuously even if the row rendered.
+      expect(await findByLabelText(/Grid Recipe 1/)).toBeTruthy();
+      expect(await findByLabelText(/Grid Recipe 4/)).toBeTruthy();
+      expect(await findByText('+2 more')).toBeTruthy();
+      expect(queryByLabelText(/Grid Recipe 5/)).toBeNull();
+      expect(queryByLabelText(/Grid Recipe 6/)).toBeNull();
+    } finally {
+      restoreWindow(originalWindow);
     }
   });
 
