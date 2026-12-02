@@ -121,6 +121,7 @@ describe('importReviewProvenance (#609)', () => {
       }),
     ).toBe(false);
     expect(isServerDerivedProvenance(null)).toBe(false);
+    // eslint-disable-next-line unicorn/no-useless-undefined -- pins that an absent (undefined) provenance record needs a declaration
     expect(isServerDerivedProvenance(undefined)).toBe(false);
   });
 });
