@@ -397,7 +397,8 @@ export const listMealPlansForUser = async (
       const accessLost = !raw || !canRead(raw);
       const servingsToCook = row.servings ?? raw?.servings ?? 1;
       const servingsToEat =
-        row.servings_to_eat === null
+        (row.servings_to_eat === null ||
+          row.servings_to_eat === undefined)
           ? servingsToCook
           : Number(row.servings_to_eat);
       const nutrition = raw

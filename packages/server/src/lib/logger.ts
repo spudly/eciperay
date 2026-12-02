@@ -83,11 +83,11 @@ export const createHttpLogger = (log: Logger) =>
       // it carries the page URL, which can hold a `t` share token.
       req: (req: SerializedRequestForLog) => {
         const headers = {...req.headers};
-        if (headers.referer) {
-          headers.referer = toLoggableUrl(headers.referer);
+        if (headers['referer']) {
+          headers['referer'] = toLoggableUrl(headers['referer']);
         }
-        if (headers.referrer) {
-          headers.referrer = toLoggableUrl(headers.referrer);
+        if (headers['referrer']) {
+          headers['referrer'] = toLoggableUrl(headers['referrer']);
         }
         return {
           id: req.id,

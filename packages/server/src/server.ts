@@ -15,7 +15,7 @@ import {requirePlan} from './middleware/requirePlan.js';
 import {query as defaultQuery} from './db/query.js';
 import {assertPaddleConfig} from './lib/paddleConfig.js';
 import {attachPostHogExpress, captureServerException} from './lib/posthog.js';
-import {httpLogger, toLoggableUrl} from './lib/logger.js';
+import {httpLogger, logger, toLoggableUrl} from './lib/logger.js';
 import {initPostHogLogs, serverLog} from './lib/posthogLogs.js';
 import {logServerSecretsOnStartup} from './lib/serverSecrets.js';
 import {AiResponseParseError} from './lib/validate.js';
@@ -156,7 +156,7 @@ export const handleUnexpectedError = (
   captureServerException(err);
   // Always log to stdout via pino — independent of POSTHOG_KEY, so a 500
   // is never invisible in the local terminal (issue #79).
-  req.log.error(
+  (req.log ?? logger).error(
     {err, method: req.method, path: toLoggableUrl(req.originalUrl)},
     'Unhandled server error',
   );
