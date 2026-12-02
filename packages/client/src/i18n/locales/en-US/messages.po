@@ -742,6 +742,11 @@ msgid "recipeWarnings.missingIngredient"
 msgstr "Step {stepNumber} mentions {name}, which is not on the ingredient list."
 
 #. js-lingui-explicit-id
+#: src/pages/RecipeDetailHost.tsx:652
+msgid "recipeWarnings.collectiveMention"
+msgstr "Step {stepNumber} refers to {term} collectively — name each ingredient in the step instead."
+
+#. js-lingui-explicit-id
 #: src/pages/RecipeFormHost.tsx:1291
 msgid "recipeForm.suggestLinksWithAi"
 msgstr "Suggest links with AI"

@@ -1,6 +1,7 @@
 import type {RecipeDetail} from '@eciperay/types';
 
 import {
+  collectiveEntries,
   lexiconEntries,
   lexiconTermCovered,
 } from './recipeWarningLexicon.js';
@@ -17,7 +18,7 @@ import {
  *
  * Recipe owners see warnings about a recipe whenever they view it,
  * and recipe lists show a very small warning indicator on the
- * card/row. Two warning kinds:
+ * card/row. Three warning kinds:
  *
  * 1. `unmentioned-ingredient` — an ingredient on the list that no
  *    instruction references. Computed from stored data only
@@ -38,11 +39,18 @@ import {
  *    deterministic floor, reusing the tokenization/normalization
  *    that mirrors the server matcher's
  *    (`packages/server/src/lib/matchInstructionIngredients.ts`).
- *    Mentions the lexicon cannot see (collective/pronoun references
- *    such as "the vegetables") are the AI linking pass's layer: it
- *    already runs at generate/import/save (tranche 2b) and persists
- *    its result as stored links, which kind 1 consumes — no new
- *    runtime AI call is made here.
+ *    Mentions the lexicon cannot see (pronoun references) are the AI
+ *    linking pass's layer: it already runs at generate/import/save
+ *    (tranche 2b) and persists its result as stored links, which
+ *    kind 1 consumes — no new runtime AI call is made here.
+ * 3. `collective-mention` — an instruction referring to ingredients
+ *    collectively ("add the spices", "the cheeses", "the dry
+ *    ingredients") instead of naming each one (#768; Stephen's
+ *    2026-12-02 revision of that issue's plan: do not try to resolve
+ *    collective mentions to ingredients — warn on them). Detected
+ *    against the collective-term list in the lexicon module; one
+ *    warning per term, at the first step using it. The warning is
+ *    advisory, so detection is deliberately broad.
  *
  * Pure and host-shared so the web and app detail pages and lists
  * cannot drift on what counts as a warning.
@@ -59,6 +67,13 @@ export type RecipeWarning =
       /** The mentioned ingredient's lexicon display name. */
       ingredientName: string;
       /** 1-based step number of the first step mentioning it. */
+      stepNumber: number;
+    }
+  | {
+      kind: 'collective-mention';
+      /** The collective term as written, e.g. "spices". */
+      term: string;
+      /** 1-based step number of the first step using the term. */
       stepNumber: number;
     };
 
@@ -134,6 +149,43 @@ export const computeRecipeWarnings = (
       warnings.push({
         kind: 'missing-ingredient',
         ingredientName: entry.name,
+        stepNumber: instruction.stepNumber,
+      });
+    }
+  }
+
+  // Kind 3: a step referring to ingredients collectively instead of
+  // naming each one (#768). One warning per term, at its first step.
+  // A specific phrase ("dry ingredients") suppresses the generic
+  // term it contains ("ingredients") in the same step — one warning
+  // per collective reference, not two.
+  const warnedCollectiveTerms = new Set<string>();
+  for (const instruction of instructions) {
+    // Collective terms match as written (no singularization): "add
+    // the cheese" names one ingredient and must not warn, while "add
+    // the cheeses" refers to the group.
+    const stepTokens = new Set(tokenize(instruction.body));
+    const matched = collectiveEntries.filter(
+      entry =>
+        !warnedCollectiveTerms.has(entry.name) &&
+        entry.tokens.every(token => stepTokens.has(token)),
+    );
+    const specificTokens = new Set(
+      matched
+        .filter(entry => entry.tokens.length > 1)
+        .flatMap(entry => entry.tokens),
+    );
+    for (const entry of matched) {
+      if (
+        entry.tokens.length === 1 &&
+        specificTokens.has(entry.tokens[0] ?? '')
+      ) {
+        continue;
+      }
+      warnedCollectiveTerms.add(entry.name);
+      warnings.push({
+        kind: 'collective-mention',
+        term: entry.name,
         stepNumber: instruction.stepNumber,
       });
     }
