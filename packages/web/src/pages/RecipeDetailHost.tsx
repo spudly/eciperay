@@ -41,7 +41,6 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useRef, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 
-import {RecipeWarningsBanner} from '../components/recipe/RecipeWarningsBanner.js';
 import {eciperay} from '../lib/api.js';
 import {printRecipe} from '../lib/printRecipe.js';
 import {recipeViewHistoryStorage} from '../lib/recipeViewHistoryStorage.js';
@@ -643,17 +642,23 @@ export const RecipeDetailHost = ({
 
   return (
     <>
-      {recipeWarningLines.length > 0 ? (
-        <RecipeWarningsBanner
-          heading={i18n._({
-            id: 'recipeWarnings.heading',
-            message: 'Recipe warnings',
-          })}
-          lines={recipeWarningLines}
-        />
-      ) : null}
       <RecipeDetailPage
         state="ready"
+        // Recipe-owner warnings (#643, DS #948): the page renders
+        // them as a warning Alert above the overview from this data
+        // prop; absent/empty renders nothing. Replaces the former
+        // host-rendered RecipeWarningsBanner (deleted).
+        warnings={
+          recipeWarningLines.length > 0
+            ? {
+                heading: i18n._({
+                  id: 'recipeWarnings.heading',
+                  message: 'Recipe warnings',
+                }),
+                lines: recipeWarningLines,
+              }
+            : null
+        }
       versionHistory={{
         // Version history (#936, @spudly/ui 15): every version as a
         // row in the History section, newest first (the page sorts),

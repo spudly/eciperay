@@ -4,6 +4,7 @@ import {
   IMPORT_REVIEW_PROVENANCE_OPTIONS,
   initialImportReviewProvenance,
   isSameProvenance,
+  isServerDerivedProvenance,
   queryKeys,
   recipeDetailToInput,
   recipePreviewViewData,
@@ -47,6 +48,12 @@ export const ImportReviewPage = () => {
   }
 
   const saveProvenance = async () => {
+    // Provenance the creation path already determined (e.g. a text
+    // import) needs no declaration — unless the user actively picked
+    // a type in the form, which is then resolved normally below.
+    if (!selection.typeId && isServerDerivedProvenance(recipe?.provenance)) {
+      return;
+    }
     const resolved = resolveImportReviewProvenance(selection);
     if ('error' in resolved) {
       throw new Error(resolved.error);

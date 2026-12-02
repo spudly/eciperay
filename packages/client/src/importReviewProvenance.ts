@@ -56,9 +56,11 @@ export type ImportReviewProvenanceSelection = {
  * The review form's initial selection, derived from the recipe's
  * stored provenance: a mappable stored source pre-selects its type,
  * with the stored detail (falling back to the recipe's source URL
- * for website imports) as the value. Any other stored source (or no
- * record) starts unselected — the user must declare a provenance
- * type before the import can be confirmed.
+ * for website imports) as the value. Any other stored source starts
+ * unselected, but needs no declaration either: the creation path
+ * already determined it (see isServerDerivedProvenance). Only a
+ * missing record starts unselected AND requires a declaration
+ * before the import can be confirmed.
  */
 export const initialImportReviewProvenance = (
   provenance: RecipeProvenance | null | undefined,
@@ -119,8 +121,32 @@ export const resolveImportReviewProvenance = (
   return {provenance: {source, detail}};
 };
 
+/**
+ * Whether the stored provenance was fully determined by the creation
+ * path itself (text/bulk import, AI generation, an original recipe):
+ * the source is not one the review form can declare, and it is
+ * already truthful, so confirming the import must neither demand a
+ * cookbook/website/other declaration nor overwrite the record with
+ * one. (Caught by the live e2e text-import flow on PR #764: the
+ * review confirm blocked a pasted-text import whose stored source is
+ * `import_text`.)
+ */
+export const isServerDerivedProvenance = (
+  provenance: RecipeProvenance | null | undefined,
+): boolean => {
+  if (!provenance) {
+    return false;
+  }
+  return !TYPE_ID_BY_SOURCE[provenance.source];
+};
+
 /** Whether a resolved record differs from the stored one (no save needed when it does not). */
 export const isSameProvenance = (
   a: RecipeProvenance,
   b: RecipeProvenance | null | undefined,
-): boolean => Boolean(b) && a.source === b?.source && a.detail === b?.detail;
+): boolean => {
+  if (!b) {
+    return false;
+  }
+  return a.source === b.source && a.detail === b.detail;
+};

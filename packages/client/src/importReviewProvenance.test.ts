@@ -2,6 +2,7 @@ import {
   IMPORT_REVIEW_PROVENANCE_OPTIONS,
   initialImportReviewProvenance,
   isSameProvenance,
+  isServerDerivedProvenance,
   resolveImportReviewProvenance,
 } from './importReviewProvenance.js';
 
@@ -98,5 +99,28 @@ describe('importReviewProvenance (#609)', () => {
     expect(isSameProvenance({source: 'other', detail: 'Grandma'}, null)).toBe(
       false,
     );
+  });
+
+  test('creation-path-determined provenance needs no declaration', () => {
+    expect(
+      isServerDerivedProvenance({source: 'import_text', detail: null}),
+    ).toBe(true);
+    expect(
+      isServerDerivedProvenance({source: 'ai_generated', detail: null}),
+    ).toBe(true);
+    expect(
+      isServerDerivedProvenance({
+        source: 'import_url',
+        detail: 'https://example.com/r',
+      }),
+    ).toBe(false);
+    expect(
+      isServerDerivedProvenance({
+        source: 'import_cookbook_photo',
+        detail: null,
+      }),
+    ).toBe(false);
+    expect(isServerDerivedProvenance(null)).toBe(false);
+    expect(isServerDerivedProvenance(undefined)).toBe(false);
   });
 });

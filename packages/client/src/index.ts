@@ -347,6 +347,7 @@ export {
   IMPORT_REVIEW_PROVENANCE_OPTIONS,
   initialImportReviewProvenance,
   isSameProvenance,
+  isServerDerivedProvenance,
   resolveImportReviewProvenance,
   type ImportReviewProvenanceSelection,
 } from './importReviewProvenance.js';
