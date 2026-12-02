@@ -11,10 +11,7 @@ import {
   parseSearchSyntax,
   relevanceScoreSql,
 } from '../recipes/listFilterParams.js';
-import {
-  LIST_PUBLIC_RECIPES_SQL,
-  buildListPublicRecipesSql,
-} from '../recipes/sqlConstants.js';
+import {buildListPublicRecipesSql} from '../recipes/sqlConstants.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {responseBody} from '../../test/responseBody.js';
 
@@ -88,7 +85,7 @@ describe('GET /public/recipes', () => {
       fiberG: null,
       communityRating: {average: 4.5, count: 2, hasStaleRatings: false},
     });
-    expect(mockQuery).toHaveBeenCalledWith(LIST_PUBLIC_RECIPES_SQL, [
+    expect(mockQuery).toHaveBeenCalledWith(buildListPublicRecipesSql('newest', 'desc'), [
       DEFAULT_RECIPE_LIST_LIMIT,
       0,
       ...emptyFilterBinds,
@@ -147,7 +144,7 @@ describe('GET /public/recipes', () => {
   test('caps limit at 500', async () => {
     mockQuery.mockResolvedValue(makeQueryResult([]));
     await request(getApp()).get('/api/public/recipes?limit=9999');
-    expect(mockQuery).toHaveBeenCalledWith(LIST_PUBLIC_RECIPES_SQL, [
+    expect(mockQuery).toHaveBeenCalledWith(buildListPublicRecipesSql('newest', 'desc'), [
       MAX_RECIPE_LIST_LIMIT,
       0,
       ...emptyFilterBinds,
@@ -158,7 +155,7 @@ describe('GET /public/recipes', () => {
   test('leaves search conditions to the compiled search query (#611)', () => {
     // With no search terms the builder adds no search conditions; the
     // endpoint appends the parsed query's conditions instead.
-    expect(LIST_PUBLIC_RECIPES_SQL).not.toContain('search_token');
+    expect(buildListPublicRecipesSql('newest', 'desc')).not.toContain('search_token');
   });
 
   test('returns 400 for invalid sort', async () => {

@@ -67,7 +67,7 @@ test('paddleApiGet honours PADDLE_API_BASE and returns null on rejection', async
 test('paddleApiGet returns null when fetch throws', async () => {
   fetchImpl = () => Promise.reject(new Error('network down'));
   await expect(paddleApiGet('/customers/ctm_1')).resolves.toBeNull();
-  fetchImpl = () => Promise.reject('plain string failure');
+  fetchImpl = () => Promise.reject(new Error('plain string failure'));
   await expect(paddleApiGet('/customers/ctm_1')).resolves.toBeNull();
 });
 
@@ -85,7 +85,7 @@ test('paddleApiGet returns null when the body cannot be parsed', async () => {
     Promise.resolve({
       ok: true,
       status: 200,
-      json: () => Promise.reject('non-error body failure'),
+      json: () => Promise.reject(new Error('non-error body failure')),
     });
   await expect(paddleApiGet('/customers/ctm_1')).resolves.toBeNull();
 });

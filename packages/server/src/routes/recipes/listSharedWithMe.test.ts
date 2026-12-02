@@ -12,10 +12,7 @@ import {
   parseSearchSyntax,
   relevanceScoreSql,
 } from './searchQuery.js';
-import {
-  buildListSharedWithMeSql,
-  LIST_SHARED_WITH_ME_SQL,
-} from './sqlConstants.js';
+import {buildListSharedWithMeSql} from './sqlConstants.js';
 
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
@@ -40,7 +37,7 @@ describe('GET /recipes/shared-with-me', () => {
     expect(res.status).toBe(200);
     expect(responseBody(res)).toHaveLength(1);
     expect(responseBody(res)[0].title).toBe('Shared Pasta');
-    expect(mockQuery).toHaveBeenCalledWith(LIST_SHARED_WITH_ME_SQL, [
+    expect(mockQuery).toHaveBeenCalledWith(buildListSharedWithMeSql('newest', 'desc'), [
       'user-uuid-1',
       25,
       5,
@@ -134,7 +131,7 @@ describe('GET /recipes/shared-with-me', () => {
   });
 
   test('leaves search conditions to the compiled search query (#611)', () => {
-    expect(LIST_SHARED_WITH_ME_SQL).not.toContain('search_token');
+    expect(buildListSharedWithMeSql('newest', 'desc')).not.toContain('search_token');
   });
 
   test('returns 400 for invalid filter params', async () => {

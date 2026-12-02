@@ -21,7 +21,7 @@ const captureStream = () => {
   });
   const lines = async (): Promise<Record<string, unknown>[]> => {
     // pino writes asynchronously; give pending writes a tick to flush.
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => { setImmediate(resolve); });
     return chunks
       .join('')
       .split('\n')

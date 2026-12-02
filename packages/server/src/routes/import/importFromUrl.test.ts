@@ -843,7 +843,7 @@ describe('POST /recipes/import/url', () => {
     const fetchSpy = jest
       .spyOn(globalThis, 'fetch')
       .mockImplementation((input, init) => {
-        if (String(input).startsWith('https://api.crawlbase.com')) {
+        if (String(input instanceof Request ? input.url : input).startsWith('https://api.crawlbase.com')) {
           return Promise.reject(
             new DOMException('The operation timed out', 'TimeoutError'),
           );

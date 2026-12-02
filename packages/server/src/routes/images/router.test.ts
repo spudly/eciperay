@@ -55,7 +55,7 @@ describe('GET /api/images/resize', () => {
     expect(responseBody(res).toString()).toBe('resized-bytes');
     expect(res.headers['cache-control']).toContain('immutable');
     // The response is sent before the cache upload, so wait a tick for it.
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => { setImmediate(resolve); });
     expect(upload).toHaveBeenCalledWith(
       'user-1/recipe-1__w400',
       resized.buffer,
@@ -78,10 +78,10 @@ describe('GET /api/images/resize', () => {
     );
     expect(res.status).toBe(200);
     expect(responseBody(res).toString()).toBe('resized-bytes');
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => { setImmediate(resolve); });
     expect(upload).toHaveBeenCalled();
     releaseUpload();
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => { setImmediate(resolve); });
   });
 
   test('replacement during resize prevents stale variant publication', async () => {
@@ -101,7 +101,7 @@ describe('GET /api/images/resize', () => {
       '/api/images/resize?path=user-1/recipe-1&w=400',
     );
     expect(res.status).toBe(200);
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => { setImmediate(resolve); });
     expect(upload).not.toHaveBeenCalled();
   });
 

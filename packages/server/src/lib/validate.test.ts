@@ -32,7 +32,7 @@ describe('validate', () => {
     const res = makeRes();
     const result = validate(TestSchema, req, res);
     expect(result).toEqual({ok: true, data: {name: 'Alice'}});
-    expect(res.status).not.toHaveBeenCalled();
+    expect((res.status as jest.Mock).mock.calls).toHaveLength(0);
   });
 
   test('calls res.status(400).json and returns {ok: false} when body is invalid', () => {
@@ -40,7 +40,7 @@ describe('validate', () => {
     const res = makeRes();
     const result = validate(TestSchema, req, res);
     expect(result).toEqual({ok: false});
-    expect(res.status).toHaveBeenCalledWith(400);
+    expect((res.status as jest.Mock).mock.calls).toEqual([[400]]);
   });
 
   test('400 response includes error and issues fields', () => {

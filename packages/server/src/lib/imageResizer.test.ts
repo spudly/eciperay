@@ -36,7 +36,8 @@ describe('helpers', () => {
   });
 
   test('sharpResize resizes a real png without enlargement', async () => {
-    const sharp = (await import('sharp')).default;
+    const sharpModule = await import('sharp');
+    const sharp = sharpModule.default;
     const input = await sharp({
       create: {width: 100, height: 50, channels: 3, background: '#888888'},
     })
@@ -47,11 +48,13 @@ describe('helpers', () => {
     const meta = await sharp(out.buffer).metadata();
     expect(meta.width).toBe(50);
     const notEnlarged = await sharpResize(input, 1600);
-    expect((await sharp(notEnlarged.buffer).metadata()).width).toBe(100);
+    const notEnlargedMeta = await sharp(notEnlarged.buffer).metadata();
+    expect(notEnlargedMeta.width).toBe(100);
   });
 
   test('sharpResize applies EXIF orientation before resizing', async () => {
-    const sharp = (await import('sharp')).default;
+    const sharpModule = await import('sharp');
+    const sharp = sharpModule.default;
     // Stored pixels are 100x50, but EXIF orientation 6 means the image
     // displays rotated: its oriented dimensions are 50 wide x 100 tall.
     const input = await sharp({

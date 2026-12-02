@@ -51,7 +51,7 @@ describe('POST /api/account/entitlement/refresh', () => {
   let subscriptionsForCustomer: unknown;
   let paddleStatus: number;
   let fetchUrls: string[];
-  let planPricesError: unknown;
+  let planPricesError: Error | undefined;
 
   const postRefresh = () =>
     request(getApp())
@@ -335,7 +335,7 @@ describe('POST /api/account/entitlement/refresh', () => {
     // entitlement (or worse, a lower-ranked candidate) as refreshed.
     customersByEmail = {data: [{id: 'ctm_999'}]};
     subscriptionsForCustomer = {data: [paddleSub()]};
-    planPricesError = 'db exploded';
+    planPricesError = new Error('db exploded');
     const res = await postRefresh();
     expect(res.status).toBe(500);
     expect(responseBody(res)).toEqual({error: 'failed to refresh subscription status'});
@@ -938,7 +938,7 @@ describe('POST /api/account/entitlement/refresh', () => {
         args[0].includes('insert into subscriptions'),
       ),
     ).toBe(false);
-    expect(storedSub?.paddle_subscription_id).toBe('sub_b');
+    expect(storedSub.paddle_subscription_id).toBe('sub_b');
   });
 
   test('an unpriced active candidate is not replaced by a canceled one', async () => {

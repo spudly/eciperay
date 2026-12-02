@@ -179,6 +179,14 @@ export default [
     rules: {'react-native/no-raw-text': 'off'},
   },
 
+  // ─── 9b. Server TSX — web SSR, not React Native ───────────────────────────
+  // packages/server renders web HTML (renderServerPage and its tests);
+  // the react-native raw-text rule does not apply to web elements there.
+  {
+    files: ['packages/server/**/*.tsx'],
+    rules: {'react-native/no-raw-text': 'off'},
+  },
+
   // ─── 10a. UI — className only inside src/components ───────────────────────
   // Stays local until the design-system rule (spudly/design-system#119)
   // exists; page components must not apply styling directly.
