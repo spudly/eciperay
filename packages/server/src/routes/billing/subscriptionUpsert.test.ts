@@ -333,7 +333,10 @@ describe('upsertSubscription', () => {
         return Promise.resolve(makeQueryResult([row]));
       }
       if (sql.includes('insert into subscriptions')) {
-        const p = params!;
+        if (!params) {
+          throw new Error('expected subscription insert params');
+        }
+        const p = params;
         row = {
           ...row,
           status: p[2] as string,
@@ -490,7 +493,10 @@ describe('upsertSubscription', () => {
         return Promise.resolve(makeQueryResult([row]));
       }
       if (sql.includes('insert into subscriptions')) {
-        const p = params!;
+        if (!params) {
+          throw new Error('expected subscription insert params');
+        }
+        const p = params;
         row = {
           ...row,
           status: p[2] as string,
@@ -568,7 +574,10 @@ describe('upsertSubscription', () => {
         return Promise.resolve(makeQueryResult([{}]));
       }
       if (sql.includes('insert into subscriptions')) {
-        const p = params!;
+        if (!params) {
+          throw new Error('expected subscription insert params');
+        }
+        const p = params;
         row = {
           ...row,
           status: p[2] as string,
@@ -655,7 +664,10 @@ describe('upsertSubscription', () => {
         return Promise.resolve(makeQueryResult([row]));
       }
       if (sql.includes('insert into subscriptions')) {
-        const p = params!;
+        if (!params) {
+          throw new Error('expected subscription insert params');
+        }
+        const p = params;
         row = {
           ...row,
           status: p[2] as string,
@@ -782,7 +794,10 @@ describe('upsertSubscription', () => {
         return Promise.resolve(makeQueryResult([row]));
       }
       if (sql.includes('insert into subscriptions')) {
-        const p = params!;
+        if (!params) {
+          throw new Error('expected subscription insert params');
+        }
+        const p = params;
         row = {
           ...row,
           status: p[2] as string,
@@ -899,7 +914,10 @@ describe('upsertSubscription', () => {
         );
       }
       if (sql.includes('insert into subscriptions')) {
-        insertParams = params!;
+        if (!params) {
+          throw new Error('expected subscription insert params');
+        }
+        insertParams = params;
         return Promise.resolve(makeQueryResult([{}]));
       }
       return Promise.resolve(makeQueryResult([]));
@@ -2048,7 +2066,10 @@ describe('upsertSubscription', () => {
         return Promise.resolve(makeQueryResult(row ? [row] : []));
       }
       if (sql.includes('insert into subscriptions')) {
-        const p = params!;
+        if (!params) {
+          throw new Error('expected subscription insert params');
+        }
+        const p = params;
         row = {
           status: p[2],
           past_due_since: p[9],

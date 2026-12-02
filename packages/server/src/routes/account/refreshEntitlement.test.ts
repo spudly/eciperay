@@ -766,7 +766,10 @@ describe('POST /api/account/entitlement/refresh', () => {
         return Promise.resolve(makeQueryResult([{plan: 'plus'}]));
       }
       if (text.includes('insert into subscriptions')) {
-        const p = params!;
+        if (!params) {
+          throw new Error('expected subscription insert params');
+        }
+        const p = params;
         dbRow = {
           ...dbRow,
           plan: p[1],
@@ -997,7 +1000,10 @@ describe('POST /api/account/entitlement/refresh', () => {
         );
       }
       if (text.includes('insert into subscriptions')) {
-        const p = params!;
+        if (!params) {
+          throw new Error('expected subscription insert params');
+        }
+        const p = params;
         storedSub = {
           plan: p[1] as string,
           status: p[2] as string,
@@ -1167,7 +1173,10 @@ describe('POST /api/account/entitlement/refresh', () => {
         );
       }
       if (text.includes('insert into subscriptions')) {
-        const p = params!;
+        if (!params) {
+          throw new Error('expected subscription insert params');
+        }
+        const p = params;
         storedSub = {
           plan: p[1] as string,
           status: p[2] as string,
@@ -1320,7 +1329,10 @@ describe('POST /api/account/entitlement/refresh', () => {
         );
       }
       if (text.includes('insert into subscriptions')) {
-        const p = params!;
+        if (!params) {
+          throw new Error('expected subscription insert params');
+        }
+        const p = params;
         storedSub = {
           plan: p[1] as string,
           status: p[2] as string,

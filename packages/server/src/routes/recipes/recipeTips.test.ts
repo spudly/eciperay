@@ -36,7 +36,7 @@ const findCallParams = (sqlFragment: string): unknown[] => {
   const call = mockQuery.mock.calls.find(([sql]) =>
     sql.includes(sqlFragment),
   );
-  return (call?.[1]!) ?? [];
+  return call?.[1] ?? [];
 };
 
 describe('recipe tips (#635)', () => {

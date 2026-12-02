@@ -230,7 +230,10 @@ describe('POST /recipes/:id/versions/:versionId/edit', () => {
     const insert = mockQuery.mock.calls.find(([sql]) =>
       sql.includes('insert into recipe_versions'),
     );
-    const insertParams = insert?.[1]!;
+    const insertParams = insert?.[1];
+    if (!insertParams) {
+      throw new Error('expected recipe_versions insert params');
+    }
     // change_summary is the 12th insert parameter ($12) — tips is $10.
     expect(insertParams[11]).toBe('Make it spicier');
   });
@@ -405,7 +408,10 @@ describe('POST /recipes/:id/versions/:versionId/edit', () => {
     const insert = mockQuery.mock.calls.find(([sql]) =>
       sql.includes('insert into recipe_versions'),
     );
-    const insertParams = insert?.[1]!;
+    const insertParams = insert?.[1];
+    if (!insertParams) {
+      throw new Error('expected recipe_versions insert params');
+    }
     // description, prepTimeMin, cookTimeMin land in the insert as nulls.
     expect(insertParams[3]).toBeNull();
     expect(insertParams[5]).toBeNull();
@@ -427,7 +433,10 @@ describe('POST /recipes/:id/versions/:versionId/edit', () => {
     const update = mockQuery.mock.calls.find(([sql]) =>
       sql.includes('update recipe_versions'),
     );
-    const updateParams = update?.[1]!;
+    const updateParams = update?.[1];
+    if (!updateParams) {
+      throw new Error('expected recipe_versions update params');
+    }
     // description, prepTimeMin, cookTimeMin land in the update as nulls.
     expect(updateParams[2]).toBeNull();
     expect(updateParams[4]).toBeNull();

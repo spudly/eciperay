@@ -45,12 +45,16 @@ describe('rewriteImportedDescription (#609 tranche 2)', () => {
     // The pass is asked for the dish only, with the source prose as input.
     // (mock is typed with a zero-arg signature, so its recorded calls
     // need widening before the request argument can be read.)
-    const request = (
+    const firstCall = (
       create.mock.calls as unknown as [
         {system: string; messages: {content: string}[]},
         unknown,
       ][]
-    )[0]![0];
+    )[0];
+    if (!firstCall) {
+      throw new Error('expected the rewrite pass to be called');
+    }
+    const request = firstCall[0];
     expect(request.system).toContain('describing the dish itself');
     expect(request.messages[0]?.content).toContain('grandmother');
   });
