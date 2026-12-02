@@ -1,5 +1,17 @@
 import {fileURLToPath} from 'node:url';
 
+import {QA_SEED_RECIPES} from './seedQaRecipes.ts';
+import {seedQaDataset} from './seedQaApi.ts';
+
+export {QA_SEED_RECIPES} from './seedQaRecipes.ts';
+export {
+  type SeedResult,
+  createQaRecipe,
+  listQaRecipeTitles,
+  seedQaDataset,
+  signInToQaAccount,
+} from './seedQaApi.ts';
+
 // Seed pass for the QA dataset (issue #234): starter content for the
 // dedicated QA account, created through the app's own API so the dataset
 // holds real, app-shaped data for QA sweeps and manual test runs.
@@ -41,154 +53,6 @@ export type SeedRecipe = {
   instructions: SeedInstruction[];
   tagIds: string[];
 };
-
-// Every seeded title carries the QA data prefix from the QA protocol, so
-// seed content is always recognisable (and removable) in the account. The
-// set is deliberately small: one everyday recipe for list/detail/servings
-// flows, one scalable recipe for scaling and cook-log flows, and one
-// minimal recipe for search and empty-state contrasts.
-export const QA_SEED_RECIPES: SeedRecipe[] = [
-  {
-    title: 'QA — Weeknight Tomato Pasta',
-    description:
-      'Seed recipe for QA sweeps: recipe list, detail, and servings flows.',
-    servings: 4,
-    prepTimeMin: 10,
-    cookTimeMin: 20,
-    ingredients: [
-      {
-        sortOrder: 0,
-        name: 'spaghetti',
-        quantity: 12,
-        unit: 'oz',
-        notes: null,
-        isOptional: false,
-      },
-      {
-        sortOrder: 1,
-        name: 'crushed tomatoes',
-        quantity: 28,
-        unit: 'oz',
-        notes: 'one can',
-        isOptional: false,
-      },
-      {
-        sortOrder: 2,
-        name: 'garlic cloves',
-        quantity: 3,
-        unit: null,
-        notes: 'minced',
-        isOptional: false,
-      },
-      {
-        sortOrder: 3,
-        name: 'parmesan',
-        quantity: null,
-        unit: null,
-        notes: 'to serve',
-        isOptional: true,
-      },
-    ],
-    instructions: [
-      {stepNumber: 1, body: 'Boil salted water and cook the spaghetti.'},
-      {
-        stepNumber: 2,
-        body: 'Simmer the tomatoes with the garlic for 15 minutes.',
-      },
-      {stepNumber: 3, body: 'Toss the pasta through the sauce and serve.'},
-    ],
-    tagIds: [],
-  },
-  {
-    title: 'QA — Scaling Test Pancakes',
-    description:
-      'Seed recipe for QA sweeps: servings scaling and cook-log flows.',
-    servings: 2,
-    prepTimeMin: 5,
-    cookTimeMin: 10,
-    ingredients: [
-      {
-        sortOrder: 0,
-        name: 'flour',
-        quantity: 1.5,
-        unit: 'cups',
-        notes: null,
-        isOptional: false,
-      },
-      {
-        sortOrder: 1,
-        name: 'milk',
-        quantity: 1.25,
-        unit: 'cups',
-        notes: null,
-        isOptional: false,
-      },
-      {
-        sortOrder: 2,
-        name: 'egg',
-        quantity: 1,
-        unit: null,
-        notes: null,
-        isOptional: false,
-      },
-      {
-        sortOrder: 3,
-        name: 'baking powder',
-        quantity: 3.5,
-        unit: 'tsp',
-        notes: null,
-        isOptional: false,
-      },
-    ],
-    instructions: [
-      {stepNumber: 1, body: 'Whisk the dry ingredients in a large bowl.'},
-      {stepNumber: 2, body: 'Whisk in the milk and egg until just combined.'},
-      {
-        stepNumber: 3,
-        body: 'Griddle ladles of batter until golden on both sides.',
-      },
-    ],
-    tagIds: [],
-  },
-  {
-    title: 'QA — Simple Garden Salad',
-    description: 'Seed recipe for QA sweeps: search and filtering flows.',
-    servings: 2,
-    prepTimeMin: 10,
-    cookTimeMin: 0,
-    ingredients: [
-      {
-        sortOrder: 0,
-        name: 'romaine hearts',
-        quantity: 2,
-        unit: null,
-        notes: 'chopped',
-        isOptional: false,
-      },
-      {
-        sortOrder: 1,
-        name: 'olive oil',
-        quantity: 2,
-        unit: 'tbsp',
-        notes: null,
-        isOptional: false,
-      },
-      {
-        sortOrder: 2,
-        name: 'lemon',
-        quantity: 1,
-        unit: null,
-        notes: 'juiced',
-        isOptional: false,
-      },
-    ],
-    instructions: [
-      {stepNumber: 1, body: 'Chop the romaine and place it in a bowl.'},
-      {stepNumber: 2, body: 'Dress with the olive oil and lemon juice.'},
-    ],
-    tagIds: [],
-  },
-];
 
 export type SeedConfig = {
   baseUrl: string;
@@ -278,98 +142,6 @@ export const planSeedRecipes = (
   return seeds.filter(seed => !existing.has(seed.title));
 };
 
-export const signInToQaAccount = async (
-  config: SeedConfig,
-  fetchFn: SeedFetch,
-): Promise<string> => {
-  const response = await fetchFn(
-    `${config.supabaseUrl}/auth/v1/token?grant_type=password`,
-    {
-      method: 'POST',
-      headers: {
-        'apikey': config.supabaseAnonKey,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({email: config.email, password: config.password}),
-    },
-  );
-  if (!response.ok) {
-    throw new Error(`QA sign-in failed with HTTP ${response.status}.`);
-  }
-  const body = (await response.json()) as {access_token?: unknown};
-  if (typeof body.access_token !== 'string' || body.access_token === '') {
-    throw new Error('QA sign-in response did not include an access token.');
-  }
-  return body.access_token;
-};
-
-export const listQaRecipeTitles = async (
-  config: SeedConfig,
-  accessToken: string,
-  fetchFn: SeedFetch,
-): Promise<string[]> => {
-  const response = await fetchFn(`${config.baseUrl}/api/recipes?limit=500`, {
-    method: 'GET',
-    headers: {Authorization: `Bearer ${accessToken}`},
-  });
-  if (!response.ok) {
-    throw new Error(`Listing QA recipes failed with HTTP ${response.status}.`);
-  }
-  const body = (await response.json());
-  if (!Array.isArray(body)) {
-    throw new TypeError('Listing QA recipes did not return an array.');
-  }
-  return body.map(item => (item as {title: string}).title);
-};
-
-export const createQaRecipe = async (
-  config: SeedConfig,
-  accessToken: string,
-  recipe: SeedRecipe,
-  fetchFn: SeedFetch,
-): Promise<void> => {
-  const response = await fetchFn(`${config.baseUrl}/api/recipes`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(recipe),
-  });
-  if (!response.ok) {
-    throw new Error(
-      `Creating seed recipe "${recipe.title}" failed with HTTP ${response.status}.`,
-    );
-  }
-};
-
-export type SeedResult = {created: string[]; skipped: string[]};
-
-export const seedQaDataset = async (
-  config: SeedConfig,
-  fetchFn: SeedFetch,
-): Promise<SeedResult> => {
-  const accessToken = await signInToQaAccount(config, fetchFn);
-  const existingTitles = await listQaRecipeTitles(config, accessToken, fetchFn);
-  const planned = planSeedRecipes(existingTitles);
-  const plannedTitles = new Set(planned.map(seed => seed.title));
-  const skipped = QA_SEED_RECIPES.filter(
-    seed => !plannedTitles.has(seed.title),
-  ).map(seed => seed.title);
-  const created: string[] = [];
-  for (const recipe of planned) {
-    await createQaRecipe(config, accessToken, recipe, fetchFn);
-    created.push(recipe.title);
-    console.log(`Seeded "${recipe.title}".`);
-  }
-  for (const title of skipped) {
-    console.log(`Skipped "${title}" (already exists).`);
-  }
-  console.log(
-    `QA seed complete: ${created.length} created, ${skipped.length} skipped.`,
-  );
-  return {created, skipped};
-};
 
 export const isDirectRun = (
   argv: string[] = process.argv,
