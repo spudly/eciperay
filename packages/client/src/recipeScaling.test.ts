@@ -113,6 +113,16 @@ describe('sortIngredientsByInstructionUse', () => {
     ).toEqual(['flour', 'sugar']);
   });
 
+  test('steps whose payload omits ingredientReferences are tolerated', () => {
+    const ingredients = [ing('sugar', 1), ing('flour', 0)];
+    const legacyStep = {stepNumber: 1} as unknown as ReturnType<typeof step>;
+    expect(
+      sortIngredientsByInstructionUse(ingredients, [legacyStep]).map(
+        i => i.id,
+      ),
+    ).toEqual(['flour', 'sugar']);
+  });
+
   test('references naming no ingredient are ignored', () => {
     const ingredients = [ing('flour', 0), ing('sugar', 1)];
     expect(

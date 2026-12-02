@@ -79,7 +79,8 @@ export const sortIngredientsByInstructionUse = <
   const firstUseStep = new Map<string, number>();
   const steps = [...instructions].sort((a, b) => a.stepNumber - b.stepNumber);
   for (const [stepIndex, step] of steps.entries()) {
-    for (const id of step.ingredientReferences) {
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- payloads from before #643 (and the web e2e fixtures) omit ingredientReferences, whatever the current type says; the detail render must tolerate the absent field instead of crashing
+    for (const id of step.ingredientReferences ?? []) {
       if (knownIds.has(id) && !firstUseStep.has(id)) {
         firstUseStep.set(id, stepIndex);
       }
