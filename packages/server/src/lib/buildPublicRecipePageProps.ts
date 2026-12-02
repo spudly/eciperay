@@ -42,7 +42,9 @@ const publicRecipeFooter: NonNullable<PublicRecipePageProps['footer']> = {
 
 // Intent callbacks are inert in server HTML: the hydrated web host
 // re-renders the page with the live callbacks on mount.
-const noop = () => {};
+const noop = () => {
+  // Intentionally inert: see the comment above.
+};
 
 export const buildPublicRecipePageProps = (
   body: PublicRecipeResponse,

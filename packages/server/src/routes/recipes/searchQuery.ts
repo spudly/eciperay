@@ -364,8 +364,9 @@ export const buildSearchQuerySql = (
     const concrete = parts as string[];
     const nonFalse = concrete.filter(part => part !== 'false');
     const effective = nonFalse.length > 0 ? nonFalse : concrete;
-    return effective.length === 1
-      ? (effective[0]!)
+    const only = effective[0];
+    return effective.length === 1 && only !== undefined
+      ? only
       : `(${effective.join(' or ')})`;
   };
 

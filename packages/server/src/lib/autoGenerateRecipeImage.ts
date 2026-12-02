@@ -202,7 +202,10 @@ export const autoGenerateRecipeImage = async (
       // explicit generate route).
       await deps
         .refund(args.userId, queryFn, periodStart)
-        .catch(() => {});
+        .catch(() => {
+          // Best effort: a failed refund must not mask the original
+          // provider failure, which is logged below either way.
+        });
     }
     serverLog('warn', 'Auto recipe image generation failed', {
       recipeId: recipe.recipeId,

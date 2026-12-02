@@ -152,13 +152,19 @@ const fetchDirect = async (url: string): Promise<string> => {
     );
   }
   // Release the refused response's connection for reuse before retrying.
-  await response.body?.cancel().catch(() => {});
+  await response.body?.cancel().catch(() => {
+    // Best effort: releasing the connection must never mask the
+    // fetch outcome that follows.
+  });
   const retry = await fetch(url, {
     headers: BROWSER_HEADERS,
     signal: AbortSignal.timeout(10_000),
   });
   if (!retry.ok) {
-    await retry.body?.cancel().catch(() => {});
+    await retry.body?.cancel().catch(() => {
+      // Best effort: releasing the connection must never mask the
+      // fetch outcome that follows.
+    });
     throw new FetchFailure(
       `Failed to fetch ${url}: ${retry.status}`,
       retry.status,
@@ -211,7 +217,10 @@ const fetchViaCrawlbase = async (url: string): Promise<CrawlbaseResult> => {
   const originalStatus = originalStatusOf(response.headers);
   const originalFailed = originalStatus !== null && originalStatus >= 400;
   if (!response.ok || originalFailed) {
-    await response.body?.cancel().catch(() => {});
+    await response.body?.cancel().catch(() => {
+      // Best effort: releasing the connection must never mask the
+      // fetch outcome that follows.
+    });
     const status = originalFailed ? originalStatus : response.status;
     throw new FetchFailure(
       `Failed to fetch ${url}: ${status}`,

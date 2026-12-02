@@ -321,7 +321,16 @@ export const upsertSubscription = async (
     storedClockMs > listedCurrentUpdatedMs &&
     storedClockMs <= listedCurrentUpdatedMs + LEGACY_CLOCK_SKEW_MS;
   const currentSelectionChangedLive = async (): Promise<boolean> => {
-    const live = await fetchPaddleSubscriptionState(storedId!);
+    if (storedId === null) {
+      // Unreachable: this check runs only inside the ambiguous window,
+      // which requires a listed state, which requires a stored id.
+      // Guarded rather than asserted so a violated invariant fails
+      // loudly instead of querying Paddle for a null subscription.
+      throw new Error(
+        'Paddle live verification requires a stored subscription id',
+      );
+    }
+    const live = await fetchPaddleSubscriptionState(storedId);
     if (live === null) {
       throw new Error(
         `Paddle live verification unavailable for subscription ${storedId}`,
