@@ -699,6 +699,8 @@ routes, `packages/server/src/lib/saveMealPlan.ts`,
 `packages/server/src/db/migrations/025_eat_servings_fractional.sql`,
 `packages/client/src/mealPlanWeek.ts`,
 `packages/client/src/mealPlanMonth.ts`,
+`packages/client/src/mealPlanDrag.ts`,
+`packages/client/src/mealPlanInlineEdits.ts`,
 `packages/server/src/routes/recipes/{listFilterParams,searchQuery,sqlConstants}.ts`,
 `packages/server/src/db/migrations/031_search_trgm.sql`,
 `packages/server/src/db/migrations/028_meal_plan_entry_day.sql`.

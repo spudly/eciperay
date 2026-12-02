@@ -41,7 +41,68 @@ export type MealPlanEntryEdit =
       servingsToCook: number;
       servingsToEat: number;
     }
-  | {type: 'moveToDay'; clientKey: string; day: string | null};
+  | {type: 'moveToDay'; clientKey: string; day: string | null}
+  | {
+      type: 'moveEntry';
+      clientKey: string;
+      targetDay: string | null;
+      /** Insert relative to this entry (in the array AFTER the
+       * moving entry is removed); omit to append to the target
+       * day. Drag-and-drop (#646, tranche 4) resolves drops on an
+       * entry to this form — see mealPlanDrag.ts. */
+      targetClientKey?: string | null;
+      placement?: 'before' | 'after';
+    };
+
+/**
+ * Apply a `moveEntry` edit (#646, tranche 4): remove the keyed
+ * entry, retarget its day, and re-insert it — before/after the
+ * target entry when one is named, otherwise after the last
+ * entry already on the target day (or at the very end when the
+ * day has none). Array order IS plan order (the whole-plan PUT
+ * re-inserts in input order), and grouping preserves array
+ * order within a day, so this one splice is both the cross-day
+ * move and the within-day reorder. An unknown key (or a target
+ * key that vanished) degrades to the day append rather than
+ * losing the entry — the 409 rebase replays this edit onto a
+ * refetched plan whose keys may have shifted.
+ */
+const applyMoveEntryEdit = (
+  entries: MealPlanEntry[],
+  edit: Extract<MealPlanEntryEdit, {type: 'moveEntry'}>,
+): MealPlanEntry[] => {
+  const fromIndex = entries.findIndex(
+    entry => mealPlanEntryClientKey(entry) === edit.clientKey,
+  );
+  const moving = fromIndex >= 0 ? entries[fromIndex] : undefined;
+  if (!moving) {
+    return entries;
+  }
+  const rest = entries.filter((_, index) => index !== fromIndex);
+  const moved: MealPlanEntry = {...moving, day: edit.targetDay};
+  if (edit.targetClientKey && edit.targetClientKey !== edit.clientKey) {
+    const targetIndex = rest.findIndex(
+      entry => mealPlanEntryClientKey(entry) === edit.targetClientKey,
+    );
+    if (targetIndex >= 0) {
+      const insertAt =
+        edit.placement === 'after' ? targetIndex + 1 : targetIndex;
+      return [
+        ...rest.slice(0, insertAt),
+        moved,
+        ...rest.slice(insertAt),
+      ];
+    }
+  }
+  let lastOfDay = -1;
+  rest.forEach((entry, index) => {
+    if (entry.day === edit.targetDay) {
+      lastOfDay = index;
+    }
+  });
+  const insertAt = lastOfDay >= 0 ? lastOfDay + 1 : rest.length;
+  return [...rest.slice(0, insertAt), moved, ...rest.slice(insertAt)];
+};
 
 /** Apply one edit to a plan's entries, returning a new array
  * (the input plan is not mutated). Edits address entries by
@@ -54,6 +115,9 @@ export const applyMealPlanEntryEdit = (
 ): MealPlanEntry[] => {
   if (edit.type === 'add') {
     return [...entries, edit.entry];
+  }
+  if (edit.type === 'moveEntry') {
+    return applyMoveEntryEdit(entries, edit);
   }
   return entries.map(entry => {
     if (mealPlanEntryClientKey(entry) !== edit.clientKey) {
