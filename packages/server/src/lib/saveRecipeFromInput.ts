@@ -79,13 +79,14 @@ const SET_PROVENANCE_SQL = `
   where id = $1
 `;
 
-const createLineageWithVersion = async (
-  input: RecipeInput,
-  userId: string,
-  createdVia: VersionCreatedVia,
-  queryFn: QueryFn,
-  provenanceDetail?: string | null,
-): Promise<CreateRecipeResult> => {
+const createLineageWithVersion = async (opts: {
+  input: RecipeInput;
+  userId: string;
+  createdVia: VersionCreatedVia;
+  queryFn: QueryFn;
+  provenanceDetail?: string | null;
+}): Promise<CreateRecipeResult> => {
+  const {input, userId, createdVia, queryFn, provenanceDetail} = opts;
   // #609: every new recipe records its provenance at creation (derived
   // from the creation path; validated per type) and takes the
   // public-by-default visibility for that provenance. A caller-declared
@@ -173,13 +174,13 @@ const saveRecipe = async (
     );
     return {recipeId: opts.recipeId, versionId: opts.versionId};
   }
-  return createLineageWithVersion(
-    opts.input,
-    opts.userId,
-    opts.createdVia ?? 'manual',
+  return createLineageWithVersion({
+    input: opts.input,
+    userId: opts.userId,
+    createdVia: opts.createdVia ?? 'manual',
     queryFn,
-    opts.provenanceDetail,
-  );
+    provenanceDetail: opts.provenanceDetail,
+  });
 };
 
 export const saveRecipeFromInput = async (
@@ -208,7 +209,13 @@ export const saveNewRecipeFromInput = async (
   queryFn: QueryFn,
 ): Promise<CreateRecipeResult & {recipe: RecipeDetail}> => {
   const ids = await runTransactional(queryFn, q =>
-    createLineageWithVersion(opts.input, opts.userId, opts.createdVia, q, opts.provenanceDetail),
+    createLineageWithVersion({
+      input: opts.input,
+      userId: opts.userId,
+      createdVia: opts.createdVia,
+      queryFn: q,
+      provenanceDetail: opts.provenanceDetail,
+    }),
   );
   scheduleNutritionRefresh(ids.versionId, queryFn);
   const detail = await queryFn(GET_RECIPE_DETAIL_SQL, [

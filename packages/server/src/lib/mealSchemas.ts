@@ -62,7 +62,7 @@ export const MealInputSchema = z
       data.ingredients === undefined ||
       data.recipes.length + data.ingredients.length >= 1,
     {
-      message: 'A meal must contain at least one recipe or ingredient',
+      error: 'A meal must contain at least one recipe or ingredient',
       path: ['recipes'],
     },
   );
@@ -110,7 +110,7 @@ const isCalendarDate = (value: string): boolean => {
 const MealPlanDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine(isCalendarDate, {message: 'Must be a real calendar date'});
+  .refine(isCalendarDate, {error: 'Must be a real calendar date'});
 
 export const MealPlanEntryInputSchema = z.union([
   z.object({
@@ -153,7 +153,7 @@ export const MealPlanInputSchema = z
       !isCalendarDate(data.startsOn) ||
       !isCalendarDate(data.endsOn) ||
       data.endsOn >= data.startsOn,
-    {message: 'endsOn must be on or after startsOn', path: ['endsOn']},
+    {error: 'endsOn must be on or after startsOn', path: ['endsOn']},
   );
 
 const NUTRITION_GOAL_RANGE_FIELDS = [

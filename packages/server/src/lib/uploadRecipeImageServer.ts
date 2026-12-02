@@ -69,13 +69,18 @@ type ResolveImportedImageDeps = {
  */
 export const IMPORTED_IMAGE_TIMEOUT_MS = 15_000;
 
+type ResolveImportedImageWithinBoundOptions = {
+  candidate: string;
+  supabaseUid: string;
+  recipeId: string;
+  uploadFn: UploadBufferFn;
+  fetchFn: FetchFn;
+};
+
 const resolveImportedImageUrlWithinBound = async (
-  candidate: string,
-  supabaseUid: string,
-  recipeId: string,
-  uploadFn: UploadBufferFn,
-  fetchFn: FetchFn,
+  opts: ResolveImportedImageWithinBoundOptions,
 ): Promise<string | null> => {
+  const {candidate, supabaseUid, recipeId, uploadFn, fetchFn} = opts;
   if (candidate.startsWith('http://') || candidate.startsWith('https://')) {
     const downloaded = await downloadRemoteImage(candidate, fetchFn);
     if (!downloaded) {
@@ -106,13 +111,13 @@ export const resolveImportedImageUrl = async (
   }: ResolveImportedImageDeps = {},
 ): Promise<string | null> =>
   withTimeoutOrNull(
-    resolveImportedImageUrlWithinBound(
+    resolveImportedImageUrlWithinBound({
       candidate,
       supabaseUid,
       recipeId,
       uploadFn,
       fetchFn,
-    ),
+    }),
     timeoutMs,
     'imported image resolution',
   );

@@ -35,10 +35,7 @@ export const installLoadMealDetailMock = (
     .mockResolvedValueOnce(emptyShareGrant);
 };
 
-export const installLoadMealPlanDetailRecipeMock = (
-  mockQuery: ReturnType<typeof createMockQuery>,
-) => {
-  mockQuery.mockImplementation((async (sql: string) => {
+const mealPlanDetailRecipeMockResult = (sql: string) => {
     if (sql.includes('from meal_plans') && sql.includes('where id =')) {
       return makeQueryResult([mealPlanRow]);
     }
@@ -71,8 +68,16 @@ export const installLoadMealPlanDetailRecipeMock = (
     if (sql.includes('from meal_recipes')) {
       return makeQueryResult([mealRecipeRow]);
     }
-    return makeQueryResult([]);
-  }) as typeof mockQuery);
+  return makeQueryResult([]);
+};
+
+export const installLoadMealPlanDetailRecipeMock = (
+  mockQuery: ReturnType<typeof createMockQuery>,
+) => {
+  mockQuery.mockImplementation(((sql: string) =>
+    Promise.resolve(
+      mealPlanDetailRecipeMockResult(sql),
+    )) as typeof mockQuery);
 };
 
 export const mealInput = {

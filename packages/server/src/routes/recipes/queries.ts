@@ -72,16 +72,23 @@ export const insertIngredients = (
     ),
   );
 
-const insertInstruction = (
-  versionId: string,
-  stepNumber: number,
-  body: string,
-  ingredientReferences: string[],
-  queryFn: QueryFn,
-) =>
-  queryFn(
+type InsertInstructionOptions = {
+  versionId: string;
+  stepNumber: number;
+  body: string;
+  ingredientReferences: string[];
+  queryFn: QueryFn;
+};
+
+const insertInstruction = (opts: InsertInstructionOptions) =>
+  opts.queryFn(
     'insert into instructions (recipe_version_id, step_number, body, ingredient_references) values ($1,$2,$3,$4)',
-    [versionId, stepNumber, body, JSON.stringify(ingredientReferences)],
+    [
+      opts.versionId,
+      opts.stepNumber,
+      opts.body,
+      JSON.stringify(opts.ingredientReferences),
+    ],
   );
 
 /**
@@ -110,7 +117,7 @@ const assertReferencesBelongToVersion = async (
   // "rows.map is not a function" — a TypeError masking the real contract.
   // Any other shape yields no rows, so a dangling reference still throws
   // the explicit contract error below, never a TypeError.
-  const rawRows = Array.isArray(result) ? result : result?.rows;
+  const rawRows = Array.isArray(result) ? result : result.rows;
   const rows: {id: string}[] = Array.isArray(rawRows) ? rawRows : [];
   const found = new Set(rows.map(row => row.id));
   const dangling = referenced.filter(id => !found.has(id));
@@ -129,13 +136,13 @@ export const insertInstructions = async (
   await assertReferencesBelongToVersion(versionId, instructions, queryFn);
   await Promise.all(
     instructions.map(ins =>
-      insertInstruction(
+      insertInstruction({
         versionId,
-        ins.stepNumber,
-        ins.body,
-        ins.ingredientReferences ?? [],
+        stepNumber: ins.stepNumber,
+        body: ins.body,
+        ingredientReferences: ins.ingredientReferences ?? [],
         queryFn,
-      ),
+      }),
     ),
   );
 };

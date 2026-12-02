@@ -74,7 +74,7 @@ export const supabaseImageStorage: ImageStorage = {
     const {data, error} = await supabase.storage
       .from(RECIPE_IMAGES_BUCKET)
       .download(key);
-    if (error || !data) {
+    if (error) {
       return null;
     }
     return {
@@ -107,7 +107,7 @@ export const supabaseImageStorage: ImageStorage = {
         // look like "no variants to delete".
         throw error;
       }
-      if (!data || data.length === 0) {
+      if (data.length === 0) {
         break;
       }
       entries.push(...data);
@@ -130,7 +130,7 @@ export const supabaseImageStorage: ImageStorage = {
     }
   },
 };
-/* c8 ignore stop */
+/* c8 ignore stop -- live Supabase adapter; route/lib tests inject a fake */
 
 /** Delete every cached `__w*` variant of `key`. Errors are logged, not fatal. */
 export const deleteResizedVariants = async (

@@ -45,10 +45,10 @@ type IngredientForDuplicateMatch = Pick<
 const splitLegacyIngredient = (
   ingredient: IngredientForDuplicateMatch,
 ): IngredientForDuplicateMatch => {
-  if (ingredient.quantity !== null && ingredient.quantity !== undefined) {
+  if (ingredient.quantity !== null) {
     return ingredient;
   }
-  if (ingredient.unit !== null && ingredient.unit !== undefined) {
+  if (ingredient.unit !== null) {
     return ingredient;
   }
   const parsed = parseIngredientText(ingredient.name);

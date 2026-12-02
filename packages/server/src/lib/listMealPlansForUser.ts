@@ -176,7 +176,9 @@ const timestampString = (value: string | Date): string =>
 const eatServings = (
   value: number | string | null | undefined,
   servingsToCook: number,
-): number => (value == null ? servingsToCook : Number(value));
+): number => (value === null || value === undefined
+    ? servingsToCook
+    : Number(value));
 
 // Mirrors loadMealDetail's toIngredientMember.
 const toIngredientMember = (row: MealIngredientRow): MealIngredientMember => ({
@@ -395,7 +397,7 @@ export const listMealPlansForUser = async (
       const accessLost = !raw || !canRead(raw);
       const servingsToCook = row.servings ?? raw?.servings ?? 1;
       const servingsToEat =
-        row.servings_to_eat == null
+        row.servings_to_eat === null
           ? servingsToCook
           : Number(row.servings_to_eat);
       const nutrition = raw

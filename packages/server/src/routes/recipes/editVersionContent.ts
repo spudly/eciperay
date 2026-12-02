@@ -182,8 +182,11 @@ export const editVersionContent = async (
       // Re-read and re-verify inside the transaction: the pre-transaction
       // reads above decided the 404s, but eligibility must hold at write
       // time, not at read time.
-      const freshRow = (await q(GET_RECIPE_DETAIL_SQL, [recipeId, req.userId]))
-        .rows[0];
+      const freshResult = await q(GET_RECIPE_DETAIL_SQL, [
+        recipeId,
+        req.userId,
+      ]);
+      const freshRow = freshResult.rows[0];
       if (!freshRow) {
         throw new VersionEditConflictError(
           'Recipe changed since it was read; re-read the recipe and retry the edit.',
