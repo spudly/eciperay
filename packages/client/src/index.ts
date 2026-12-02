@@ -53,9 +53,11 @@ export {
 } from './ingredientLinking.js';
 export {
   computeRecipeWarnings,
+  computeUnreferencedIngredientWarnings,
   hasRecipeWarnings,
   RECIPE_WARNING_INDICATOR,
   type RecipeWarning,
+  type UnmentionedIngredientWarning,
 } from './recipeWarnings.js';
 export {
   canEditActiveRecipeMetadata,

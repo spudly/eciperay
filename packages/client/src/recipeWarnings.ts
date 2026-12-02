@@ -19,23 +19,30 @@ import {
  * and recipe lists show a very small warning indicator on the
  * card/row. Two warning kinds:
  *
- * 1. `unmentioned-ingredient` — an ingredient on the list that the
- *    instructions never mention. An ingredient counts as mentioned
- *    when a step links it (`ingredientReferences`, tranches 1–2: the
- *    AI linking pass links collective/pronoun references text
- *    matching cannot see) OR when its name is mentioned in a step's
- *    text (the deterministic mention rule below, mirroring the
- *    server matcher's normalization in
- *    `packages/server/src/lib/matchInstructionIngredients.ts`).
- *    Counting both keeps legacy recipes with no stored links from
- *    warning on every ingredient their steps plainly name.
+ * 1. `unmentioned-ingredient` — an ingredient on the list that no
+ *    instruction references. Computed from stored data only
+ *    (`computeUnreferencedIngredientWarnings` below): an ingredient
+ *    whose id appears in no instruction's `ingredientReferences`.
+ *    Stored links are the source of truth once linking has run
+ *    (tranches 1–2: the deterministic matcher + the AI linking pass
+ *    at generate/import/save populate them, and the editor's linking
+ *    UI corrects them) — a text mention without a link is exactly
+ *    the gap this warning prompts the owner to fix. A version with
+ *    NO references at all (the legacy, never-linked library) never
+ *    warns this way, matching cook mode's fallback semantics in
+ *    `buildCookingModeSteps`: absent data is not a warning.
  * 2. `missing-ingredient` — an instruction mentioning an ingredient
  *    that is not on the list. Detected against a curated lexicon of
  *    common ingredient names: a lexicon term appearing in a step's
  *    text warns unless a listed ingredient covers it. This is the
- *    deterministic floor; the AI linking pass at generate/import/save
- *    time (tranche 2b) remains the layer that understands collective
- *    and pronoun references.
+ *    deterministic floor, reusing the tokenization/normalization
+ *    that mirrors the server matcher's
+ *    (`packages/server/src/lib/matchInstructionIngredients.ts`).
+ *    Mentions the lexicon cannot see (collective/pronoun references
+ *    such as "the vegetables") are the AI linking pass's layer: it
+ *    already runs at generate/import/save (tranche 2b) and persists
+ *    its result as stored links, which kind 1 consumes — no new
+ *    runtime AI call is made here.
  *
  * Pure and host-shared so the web and app detail pages and lists
  * cannot drift on what counts as a warning.
@@ -57,6 +64,45 @@ export type RecipeWarning =
 
 type WarnableRecipe = Pick<RecipeDetail, 'ingredients' | 'instructions'>;
 
+export type UnmentionedIngredientWarning = Extract<
+  RecipeWarning,
+  {kind: 'unmentioned-ingredient'}
+>;
+
+/**
+ * Warning kind (a), from stored data only (#643 warnings tranche):
+ * the listed ingredients whose id appears in no instruction's
+ * `ingredientReferences`.
+ *
+ * A version with no references at all returns no warnings — the
+ * legacy fallback shared with cook mode (`buildCookingModeSteps`):
+ * a never-linked version has absent data, not unmentioned
+ * ingredients. References naming no ingredient of the version are
+ * ignored, exactly as cook mode ignores dangling references.
+ */
+export const computeUnreferencedIngredientWarnings = (
+  recipe: WarnableRecipe,
+): UnmentionedIngredientWarning[] => {
+  const ingredients = recipe.ingredients.filter(
+    ingredient => ingredient.name.trim().length > 0,
+  );
+  const listedIds = new Set(ingredients.map(ingredient => ingredient.id));
+  const referencedIds = new Set(
+    recipe.instructions.flatMap(instruction =>
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- payloads from before #643 (and the web e2e fixtures) omit ingredientReferences, whatever the current type says; the pre-#643 computation tolerated the absent field and the list render must too
+      (instruction.ingredientReferences ?? []).filter(id =>
+        listedIds.has(id),
+      ),
+    ),
+  );
+  if (referencedIds.size === 0) return [];
+  return ingredients
+    .filter(ingredient => !referencedIds.has(ingredient.id))
+    .map(ingredient => ({
+      kind: 'unmentioned-ingredient' as const,
+      ingredientName: ingredient.name,
+    }));
+};
 
 export const computeRecipeWarnings = (
   recipe: WarnableRecipe,
@@ -69,24 +115,9 @@ export const computeRecipeWarnings = (
     (a, b) => a.stepNumber - b.stepNumber,
   );
 
-  const referencedIds = new Set(
-    instructions.flatMap(instruction => instruction.ingredientReferences),
-  );
-  const allStepForms = formsOf(
-    instructions.flatMap(instruction => tokenize(instruction.body)),
-  );
-
-  // Kind 1: listed but never mentioned (by link or by text).
-  for (const ingredient of ingredients) {
-    if (referencedIds.has(ingredient.id)) continue;
-    const tokens = ingredientNameTokens(ingredient.name);
-    if (!allTokensPresent(tokens, allStepForms)) {
-      warnings.push({
-        kind: 'unmentioned-ingredient',
-        ingredientName: ingredient.name,
-      });
-    }
-  }
+  // Kind 1: listed but referenced by no instruction (stored links
+  // only; a link-less version never warns — see the helper above).
+  warnings.push(...computeUnreferencedIngredientWarnings(recipe));
 
   // Kind 2: mentioned in a step but not on the list.
   const listedTokenSets = ingredients.map(ingredient =>
