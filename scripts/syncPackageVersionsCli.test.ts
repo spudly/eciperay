@@ -59,7 +59,10 @@ describe('runSyncPackageVersionsCli', () => {
     runSyncPackageVersionsCli('/repo', [], deps);
     expect(exits).toEqual([]);
     expect(logs.join('\n')).toContain('Synced 2');
-    expect(JSON.parse(files['/repo/package-lock.json'] ?? '').version).toBe(
+    expect(
+      (JSON.parse(files['/repo/package-lock.json'] ?? '') as {version: string})
+        .version,
+    ).toBe(
       '1.0.0',
     );
   });
@@ -74,7 +77,9 @@ describe('runSyncPackageVersionsCli', () => {
     runSyncPackageVersionsCli('/repo', ['--sync-root'], deps);
     expect(exits).toEqual([]);
     expect(logs.join('\n')).toContain('Synced the root version to 1.34.0.');
-    expect(JSON.parse(files['/repo/package.json'] ?? '').version).toBe(
+    expect(
+      (JSON.parse(files['/repo/package.json'] ?? '') as {version: string}).version,
+    ).toBe(
       '1.34.0',
     );
     const lock = JSON.parse(files['/repo/package-lock.json'] ?? '') as {

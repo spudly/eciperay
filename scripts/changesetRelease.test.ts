@@ -131,7 +131,9 @@ describe('syncRootVersion', () => {
     const files = releaseFiles();
     const fs = makeFs(files);
     syncRootVersion('/repo', '1.34.0', fs);
-    expect(JSON.parse(files['/repo/package.json']).version).toBe('1.34.0');
+    expect(
+      (JSON.parse(files['/repo/package.json']) as {version: string}).version,
+    ).toBe('1.34.0');
     const lock = JSON.parse(files['/repo/package-lock.json']) as {
       version: string;
       packages: Record<string, {version: string}>;
@@ -239,7 +241,9 @@ describe('publishChangesetRelease', () => {
       tag: 'v1.34.0',
     });
     expect(calls).toHaveLength(1);
-    expect(JSON.parse(files['/repo/package.json']).version).toBe('1.33.0');
+    expect(
+      (JSON.parse(files['/repo/package.json']) as {version: string}).version,
+    ).toBe('1.33.0');
     log.mockRestore();
   });
 
@@ -356,7 +360,7 @@ describe('runChangesetReleaseCli', () => {
     runChangesetReleaseCli(root, exec);
     const rootPkg = JSON.parse(
       readFileSync(join(root, 'package.json'), 'utf8'),
-    );
+    ) as {version: string};
     expect(rootPkg.version).toBe('1.34.0');
     expect(log).toHaveBeenCalledWith('Published v1.34.0.');
     expect(calls).toContainEqual(['git', 'tag', 'v1.34.0']);

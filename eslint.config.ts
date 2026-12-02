@@ -134,12 +134,20 @@ export default [
   // messages. Route handlers and library code must not use console directly.
   {
     files: [
-      'scripts/**/*.ts',
+      'scripts/**/*.{ts,mjs}',
       'packages/server/src/server.ts',
       'packages/server/src/db/migrate.ts',
       'packages/mcp-server/src/index.ts',
     ],
     rules: {'no-console': 'off'},
+  },
+
+  // Node globals for .mjs scripts: the shared config's node section is
+  // scoped to TypeScript server paths, so plain .mjs CLI scripts would
+  // otherwise report console/process as undefined.
+  {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {globals: {console: 'readonly', process: 'readonly'}},
   },
 
   // ─── 8b. import-x — web/client (Vite workspace resolution) ───────────────

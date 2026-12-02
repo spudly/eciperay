@@ -56,7 +56,7 @@
     "start:server": "npm run start --workspace=packages/server",
     "postinstall": "patch-package",
     "prepare": "husky",
-    "i18n:dedupe": "node scripts/i18n-dedupe-catalogs.mjs"
+    "i18n:dedupe": "node scripts/i18nDedupeCatalogs.mjs"
   },
   "lint-staged": {
     "*.{js,jsx,cjs,mjs,mts,cts,ts,tsx}": [

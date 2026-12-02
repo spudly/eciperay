@@ -15,8 +15,13 @@ import {
   type SeedRecipe,
 } from './seedQaDataset.ts';
 
-const seedAt = (index: number): SeedRecipe =>
-  QA_SEED_RECIPES[index]!;
+const seedAt = (index: number): SeedRecipe => {
+  const recipe = QA_SEED_RECIPES[index];
+  if (!recipe) {
+    throw new Error(`missing seed recipe at index ${index}`);
+  }
+  return recipe;
+};
 
 const config: SeedConfig = {
   baseUrl: 'https://eciperay-next.fly.dev',
@@ -227,7 +232,7 @@ describe('createQaRecipe', () => {
 });
 
 const makeSeedFetch = (existingTitles: string[]): SeedFetch =>
-  jest.fn<SeedFetch>((url, init) => {
+  jest.fn<SeedFetch>((url: string, init: {method: string}) => {
     if (url.includes('/auth/v1/token')) {
       return Promise.resolve(
         jsonResponse(true, 200, {access_token: 'token-123'}),
@@ -313,7 +318,10 @@ describe('runSeedQaDatasetCli', () => {
   test('reports a non-Error failure and sets the exit code', async () => {
     const error = jest.spyOn(console, 'error').mockImplementation(() => {});
     const previousExitCode = process.exitCode;
-    const fetchFn = jest.fn<SeedFetch>(() => Promise.reject('boom'));
+    const fetchFn = jest.fn<SeedFetch>(() =>
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the test deliberately rejects with a non-Error to cover the CLI's non-Error failure path
+      Promise.reject('boom'),
+    );
     await runSeedQaDatasetCli(env, fetchFn);
     expect(error).toHaveBeenCalledWith('QA seed failed: boom');
     expect(process.exitCode).toBe(1);

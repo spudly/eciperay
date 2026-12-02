@@ -18,7 +18,7 @@ catalogs and never moves to core.
 The client package ships `.po` data only (no Lingui dependency); each host's
 existing pipeline compiles it (Vite plugin on web, Metro transformer on app).
 
-After running `i18n:extract` in either host, `scripts/i18n-dedupe-catalogs.mjs`
+After running `i18n:extract` in either host, `scripts/i18nDedupeCatalogs.mjs`
 (wired into both hosts' `i18n:extract` scripts, and runnable from the root as
 `npm run i18n:dedupe`) moves any msgid that extraction recreated identically
 in both host catalogs into core and removes host copies of core msgids. The
