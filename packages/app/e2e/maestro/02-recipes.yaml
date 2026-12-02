@@ -8,10 +8,18 @@
 # — no search field, no filter controls, no recipe cards — in a build
 # that compiled fine. If that failure mode returns, the assertions below
 # fail: the search field, the Filters control, both fixture recipe
-# cards, and — mirroring the add-and-assert sequence in
-# RecipesListView.test.tsx — each add-filter control and the select
-# (label + selected value) that adding it renders must all be present
-# in the real native render.
+# cards, and each add-filter control and the select (label + selected
+# value) that adding it renders must all be present in the real native
+# render.
+#
+# #773: DS 16 removed recipe status entirely (DS #955, adopted in
+# eciperay #610 tranche 4), so there is no Status filter anymore — the
+# flow no longer asserts one. The chooser buttons render their visible
+# label only ("Sort", "Ingredient", …) in the Android hierarchy; the
+# "Add <label> filter" string is the accessibility label and does not
+# appear as text (verified against the 2026-12-02 CI hierarchy dump
+# from run 46928714016, which showed Ingredient / Calories / Satiety /
+# Sort and no Status button), so the flow selects by visible label.
 appId: com.eciperay
 ---
 - launchApp:
@@ -22,20 +30,12 @@ appId: com.eciperay
 - assertVisible: "E2E Weeknight Pasta"
 - assertVisible: "E2E Garden Salad"
 # The add-filter controls live inside the collapsed Filters chooser —
-# they are not in the hierarchy until it opens (verified against the
-# 2026-11-03 CI hierarchy dump: the closed screen exposes only the
-# search field, the Filters button, and the cards). Adding a filter
-# renders its select inline and closes the chooser, so the sort filter
-# is added through a second open — the same sequence the Jest test
-# runs.
+# they are not in the hierarchy until it opens. Adding a filter renders
+# its control inline and closes the chooser.
 - tapOn: "Filters"
-- assertVisible: "Add Status filter"
-- assertVisible: "Add Sort filter"
-- tapOn: "Add Status filter"
-- assertVisible: "Status"
-- assertVisible: "All statuses"
-- tapOn: "Filters"
-- tapOn: "Add Sort filter"
+- assertVisible: "Ingredient"
+- assertVisible: "Sort"
+- tapOn: "Sort"
 - assertVisible: "Sort by"
 - assertVisible: "Newest"
 - assertVisible: "Order"
