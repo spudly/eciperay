@@ -93,7 +93,8 @@ describe('ImportImageScreen', () => {
 
   test('reads and imports a shared image from route params (#749)', async () => {
     const mockReadFile = jest.fn().mockResolvedValue('sharedbase64');
-    (ReactNativeBlobUtil.fs as {readFile?: jest.Mock}).readFile = mockReadFile;
+    (ReactNativeBlobUtil.fs as unknown as {readFile?: jest.Mock}).readFile =
+      mockReadFile;
     const sharedProps = makeStackProps<AddStackParamList, 'ImportImage'>(
       'ImportImage',
       {sharedImagePaths: ['file:///cache/shared.jpg', '/cache/second.jpg']},
