@@ -413,11 +413,17 @@ export {
   mealPlanEntryEditForDragIds,
   mealPlanEntryEditForDrop,
   mealPlanMealDropId,
+  mealPlanMemberDragId,
   parseMealPlanDropId,
   parseMealPlanEntryDragId,
+  parseMealPlanMemberDragId,
   type MealPlanDropTarget,
   type MealPlanWrappedMember,
 } from './mealPlanDrag.js';
+export {
+  mealPlanDragOutcomeForDragIds,
+  type MealPlanDragOutcome,
+} from './mealPlanDragOutcome.js';
 export {useMealPlanEditForm} from './useMealPlanEditForm.js';
 export {
   buildMealPlanDayTotals,

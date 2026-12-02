@@ -8,9 +8,12 @@ import {
   mealPlanEntryEditForDragIds,
   mealPlanEntryEditForDrop,
   mealPlanMealDropId,
+  mealPlanMemberDragId,
   parseMealPlanDropId,
   parseMealPlanEntryDragId,
+  parseMealPlanMemberDragId,
 } from './mealPlanDrag.js';
+import {mealPlanDragOutcomeForDragIds} from './mealPlanDragOutcome.js';
 import {
   applyMealPlanEdit,
   buildMealPlanInputFromDetail,
@@ -378,5 +381,146 @@ describe('buildWrappedMealInput', () => {
         },
       ],
     });
+  });
+});
+
+describe('mealPlanMemberDragId / parseMealPlanMemberDragId', () => {
+  test('round-trips a source entry key containing colons', () => {
+    const sourceKey = keyOf([mealEntry('a')], 0);
+    const id = mealPlanMemberDragId(sourceKey, 'r-9');
+    expect(parseMealPlanMemberDragId(id)).toEqual({
+      sourceEntryClientKey: sourceKey,
+      recipeId: 'r-9',
+    });
+  });
+
+  test('rejects foreign and malformed ids', () => {
+    expect(parseMealPlanMemberDragId('entry:meal:m-a@2026-10-19')).toBeNull();
+    expect(parseMealPlanMemberDragId('member:')).toBeNull();
+    expect(parseMealPlanMemberDragId('member:meal:m-a@2026-10-19:')).toBeNull();
+  });
+});
+
+describe('mealPlanDragOutcomeForDragIds', () => {
+  const entries = [
+    mealEntry('a'),
+    mealEntry('b', {day: '2026-10-20'}),
+    recipeEntry('c', {day: '2026-10-20'}),
+  ];
+
+  test('an entry dropped on a day resolves to the plan edit', () => {
+    expect(
+      mealPlanDragOutcomeForDragIds(
+        entries,
+        mealPlanEntryDragId(keyOf(entries, 2)),
+        mealPlanDayDropId('2026-10-19'),
+      ),
+    ).toEqual({
+      kind: 'planEdit',
+      edit: {
+        type: 'moveEntry',
+        clientKey: keyOf(entries, 2),
+        targetDay: '2026-10-19',
+      },
+    });
+  });
+
+  test('a recipe entry dropped on a meal entry joins the meal', () => {
+    expect(
+      mealPlanDragOutcomeForDragIds(
+        entries,
+        mealPlanEntryDragId(keyOf(entries, 2)),
+        mealPlanMealDropId(keyOf(entries, 0)),
+      ),
+    ).toEqual({
+      kind: 'recipeEntryToMeal',
+      entryClientKey: keyOf(entries, 2),
+      mealEntryClientKey: keyOf(entries, 0),
+    });
+  });
+
+  test('a meal entry dropped on a meal entry is a no-op', () => {
+    expect(
+      mealPlanDragOutcomeForDragIds(
+        entries,
+        mealPlanEntryDragId(keyOf(entries, 0)),
+        mealPlanMealDropId(keyOf(entries, 1)),
+      ),
+    ).toBeNull();
+  });
+
+  test('a member dropped on another meal entry moves between meals', () => {
+    const active = mealPlanMemberDragId(keyOf(entries, 0), 'r-1');
+    expect(
+      mealPlanDragOutcomeForDragIds(
+        entries,
+        active,
+        mealPlanMealDropId(keyOf(entries, 1)),
+      ),
+    ).toEqual({
+      kind: 'memberMove',
+      sourceEntryClientKey: keyOf(entries, 0),
+      targetEntryClientKey: keyOf(entries, 1),
+      recipeId: 'r-1',
+    });
+    // The entry drop id of a meal entry resolves the same way.
+    expect(
+      mealPlanDragOutcomeForDragIds(
+        entries,
+        active,
+        mealPlanEntryDragId(keyOf(entries, 1)),
+      ),
+    ).toEqual({
+      kind: 'memberMove',
+      sourceEntryClientKey: keyOf(entries, 0),
+      targetEntryClientKey: keyOf(entries, 1),
+      recipeId: 'r-1',
+    });
+  });
+
+  test('a member dropped on a day wraps onto that day', () => {
+    expect(
+      mealPlanDragOutcomeForDragIds(
+        entries,
+        mealPlanMemberDragId(keyOf(entries, 0), 'r-1'),
+        mealPlanDayDropId('2026-10-21'),
+      ),
+    ).toEqual({
+      kind: 'memberToDay',
+      sourceEntryClientKey: keyOf(entries, 0),
+      recipeId: 'r-1',
+      day: '2026-10-21',
+    });
+  });
+
+  test('a member dropped on its own meal or a recipe entry is a no-op', () => {
+    const active = mealPlanMemberDragId(keyOf(entries, 0), 'r-1');
+    expect(
+      mealPlanDragOutcomeForDragIds(
+        entries,
+        active,
+        mealPlanMealDropId(keyOf(entries, 0)),
+      ),
+    ).toBeNull();
+    expect(
+      mealPlanDragOutcomeForDragIds(
+        entries,
+        active,
+        mealPlanEntryDragId(keyOf(entries, 2)),
+      ),
+    ).toBeNull();
+  });
+
+  test('no drop target or foreign ids resolve to null', () => {
+    expect(
+      mealPlanDragOutcomeForDragIds(
+        entries,
+        mealPlanEntryDragId(keyOf(entries, 0)),
+        null,
+      ),
+    ).toBeNull();
+    expect(
+      mealPlanDragOutcomeForDragIds(entries, 'bogus', 'also-bogus'),
+    ).toBeNull();
   });
 });

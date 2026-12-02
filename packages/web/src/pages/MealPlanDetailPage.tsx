@@ -4,7 +4,11 @@ import {
   buildRecipePath,
   buildWeeklyTotalsBand,
   formatSimpleNutrition,
+  mealPlanDayDropId,
   mealPlanEntryClientKey,
+  mealPlanEntryDragId,
+  mealPlanMealDropId,
+  mealPlanMemberDragId,
   mealPlanMonthForDay,
   queryKeys,
   shiftMealPlanMonth,
@@ -23,10 +27,28 @@ import {
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
 import {useQuery} from '@tanstack/react-query';
-import {useState} from 'react';
+import {useState, type ReactNode} from 'react';
 import {useParams} from 'react-router-dom';
 
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  rectIntersection,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+} from '@dnd-kit/core';
+
+import {
+  MealPlanDayDropTarget,
+  MealPlanDragHandle,
+  MealPlanEntryDropTarget,
+} from '../components/MealPlanDrag.js';
 import {MealPlanEntryPicker} from '../components/MealPlanEntryPicker.js';
+import {MealPlanMovePicker} from '../components/MealPlanMovePicker.js';
 import {RouteErrorView} from '../components/RouteErrorView.js';
 import {eciperay} from '../lib/api.js';
 import {
@@ -109,6 +131,7 @@ const planDetailViewProps = (
     displayedMonth: MealPlanMonthRef;
     onMonthChange: (direction: 'previous' | 'next') => void;
   },
+  dragState?: {activeId: string | null; overId: string | null},
 ) => {
   const nutritionLabel = formatSimpleNutrition(plan.nutrition) ?? undefined;
 
@@ -194,6 +217,11 @@ const planDetailViewProps = (
       return {
         id: clientKey,
         kind: 'meal',
+        isDropTarget: dragState ? dragState.activeId !== null : undefined,
+        isDropActive: dragState
+          ? dragState.overId === mealPlanEntryDragId(clientKey) ||
+            dragState.overId === mealPlanMealDropId(clientKey)
+          : undefined,
         targetId: entry.mealId,
         href: `/meals/${entry.mealId}`,
         title: entry.title,
@@ -211,6 +239,10 @@ const planDetailViewProps = (
     return {
       id: clientKey,
       kind: 'recipe',
+      isDropTarget: dragState ? dragState.activeId !== null : undefined,
+      isDropActive: dragState
+        ? dragState.overId === mealPlanEntryDragId(clientKey)
+        : undefined,
       targetId: entry.recipeId,
       href: buildRecipePath({id: entry.recipeId, title: entry.title}),
       title: entry.title,
@@ -235,9 +267,34 @@ const planDetailViewProps = (
   // day view starting at the plan's first day. Day selection in
   // the grid routes through the inline-editing hook's existing
   // `onFocusedDayChange` handler below.
-  const monthView = monthNav
+  const monthViewRaw = monthNav
     ? buildMealPlanMonthView(plan, toDetailEntry, monthNav.displayedMonth)
     : null;
+  // Drop-target state (#646, tranche 4): while a drag is active
+  // every day/entry is a drop target; the one under the pointer
+  // is active. The DS renders the outline/highlight from these
+  // fields — the host only reports them.
+  const withDayDropState = <
+    TDay extends {id: string; entries: MealPlanDetailPageEntry[]},
+  >(
+    day: TDay,
+  ): TDay => ({
+    ...day,
+    isDropTarget: dragState ? dragState.activeId !== null : undefined,
+    isDropActive: dragState
+      ? dragState.overId === mealPlanDayDropId(day.id)
+      : undefined,
+  });
+  const weekViewRaw = buildMealPlanWeekView(plan, toDetailEntry);
+  const weekView = weekViewRaw
+    ? {...weekViewRaw, days: weekViewRaw.days.map(withDayDropState)}
+    : weekViewRaw;
+  const monthView = monthViewRaw
+    ? {
+        ...monthViewRaw,
+        weeks: monthViewRaw.weeks.map(week => week.map(withDayDropState)),
+      }
+    : monthViewRaw;
 
   return {
     state: 'ready' as const,
@@ -261,7 +318,7 @@ const planDetailViewProps = (
     // limit with "+N more") and switches internally to the
     // single-day view below it; the host supplies the full per-day
     // entry lists and does not reimplement either behavior.
-    weekView: buildMealPlanWeekView(plan, toDetailEntry),
+    weekView,
     monthView,
     ...(monthView && monthNav
       ? {onMonthChange: monthNav.onMonthChange}
@@ -277,6 +334,54 @@ const planDetailViewProps = (
           editingError: inlineEditing.editingError,
           focusedDayId: inlineEditing.focusedDayId,
           ...inlineEditing.handlers,
+          // Drag-and-drop (#646, tranche 4 — DS #965 render
+          // props): the DS grip wrapped in the host's dnd-kit
+          // activator, and the day/entry wrappers registering
+          // the host's droppable nodes. Entry/member drag ids
+          // are the shared client core's encodings.
+          renderEntryDragHandle: (
+            entry: MealPlanDetailPageEntry,
+            grip: ReactNode,
+          ) => (
+            <MealPlanDragHandle
+              dragId={mealPlanEntryDragId(entry.id)}
+              label={`Drag ${entry.title}`}
+              grip={grip}
+            />
+          ),
+          renderMemberDragHandle: (
+            entry: MealPlanDetailPageEntry,
+            member: NonNullable<MealPlanDetailPageEntry['members']>[number],
+            grip: ReactNode,
+          ) =>
+            member.targetId ? (
+              <MealPlanDragHandle
+                dragId={mealPlanMemberDragId(entry.id, member.targetId)}
+                label={`Drag ${member.title}`}
+                grip={grip}
+              />
+            ) : (
+              grip
+            ),
+          renderDayDropTarget: (
+            day: {id: string},
+            children: ReactNode,
+          ) => (
+            <MealPlanDayDropTarget dayId={day.id}>
+              {children}
+            </MealPlanDayDropTarget>
+          ),
+          renderEntryDropTarget: (
+            entry: MealPlanDetailPageEntry,
+            children: ReactNode,
+          ) => (
+            <MealPlanEntryDropTarget
+              clientKey={entry.id}
+              isMeal={entry.kind === 'meal'}
+            >
+              {children}
+            </MealPlanEntryDropTarget>
+          ),
         }
       : {}),
   };
@@ -354,6 +459,35 @@ const MealPlanDetailContent = ({
   // no month navigation (its month builder returns null and the
   // page keeps its flat entry list).
   const [monthShift, setMonthShift] = useState(0);
+  // Drag state (#646, tranche 4): the active/over ids feed the
+  // DS drop-target outline/highlight through planDetailViewProps;
+  // drag-end resolves through the inline-editing hook into the
+  // shared client drag core.
+  const [activeDragId, setActiveDragId] = useState<string | null>(null);
+  const [overDragId, setOverDragId] = useState<string | null>(null);
+  const dragSensors = useSensors(
+    useSensor(PointerSensor, {activationConstraint: {distance: 5}}),
+    useSensor(KeyboardSensor),
+  );
+  const handleDragStart = (event: DragStartEvent) => {
+    setActiveDragId(String(event.active.id));
+    setOverDragId(null);
+  };
+  const handleDragOver = (event: DragOverEvent) => {
+    setOverDragId(event.over ? String(event.over.id) : null);
+  };
+  const handleDragEnd = (event: DragEndEvent) => {
+    inlineEditing.handleDragEnd(
+      String(event.active.id),
+      event.over ? String(event.over.id) : null,
+    );
+    setActiveDragId(null);
+    setOverDragId(null);
+  };
+  const handleDragCancel = () => {
+    setActiveDragId(null);
+    setOverDragId(null);
+  };
   const anchorDay =
     plan.startsOn ?? plan.entries.find(entry => entry.day)?.day;
   const monthNav = anchorDay
@@ -369,9 +503,36 @@ const MealPlanDetailContent = ({
     : undefined;
   return (
     <>
-      <MealPlanDetailPageView
-        {...planDetailViewProps(i18n, plan, planId, inlineEditing, monthNav)}
-      />
+      <DndContext
+        sensors={dragSensors}
+        collisionDetection={rectIntersection}
+        onDragStart={handleDragStart}
+        onDragOver={handleDragOver}
+        onDragEnd={handleDragEnd}
+        onDragCancel={handleDragCancel}
+      >
+        <MealPlanDetailPageView
+          {...planDetailViewProps(i18n, plan, planId, inlineEditing, monthNav, {
+            activeId: activeDragId,
+            overId: overDragId,
+          })}
+        />
+      </DndContext>
+      <button
+        type="button"
+        onClick={inlineEditing.openMovePicker}
+        aria-label="Move an entry to another day"
+      >
+        Move to day…
+      </button>
+      {inlineEditing.isMovePickerOpen ? (
+        <MealPlanMovePicker
+          entries={inlineEditing.moveEntries}
+          days={inlineEditing.moveDays}
+          onMove={inlineEditing.moveEntryToDay}
+          onClose={inlineEditing.closeMovePicker}
+        />
+      ) : null}
       {inlineEditing.picker ? (
         <MealPlanEntryPicker
           request={inlineEditing.picker}

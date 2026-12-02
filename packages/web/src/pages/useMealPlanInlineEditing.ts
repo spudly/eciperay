@@ -2,13 +2,18 @@ import {
   buildMealInputWithAddedRecipe,
   buildMealInputWithMemberServings,
   buildMealInputWithoutMember,
+  buildMealInputsForMemberMove,
+  buildWrappedMealInput,
   errorMessage,
+  groupMealPlanEntriesByDay,
+  mealPlanDragOutcomeForDragIds,
   mealPlanEntryClientKey,
   queryKeys,
   recipeFormSearchQueryOptions,
   saveMealEdit,
   saveMealPlanEdit,
   useDebouncedValue,
+  type MealPlanDragOutcome,
   type MealPlanEntryEdit,
 } from '@eciperay/client';
 import type {MealPlanDetail, MealPlanEntry} from '@eciperay/types';
@@ -158,6 +163,184 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
     planMutation.mutate(edit);
   };
 
+  // Drag-and-drop (#646, tranche 4): the page host's DndContext
+  // reports raw drag ids; the shared client core resolves them
+  // to one outcome. Plan-shaped outcomes ride the plan mutation
+  // above; meal-content outcomes (a recipe entry joining a meal,
+  // a member moving between meals, a member wrapping onto a day)
+  // are multi-write meals-API flows, orchestrated here in an
+  // order that never loses the dragged item: the destination
+  // write lands before the source removal.
+  const dragMutation = useMutation({
+    mutationFn: async (
+      outcome: Exclude<MealPlanDragOutcome, {kind: 'planEdit'}>,
+    ): Promise<MealPlanDetail | null> => {
+      if (outcome.kind === 'recipeEntryToMeal') {
+        const recipeEntry = plan.entries.find(
+          entry =>
+            mealPlanEntryClientKey(entry) === outcome.entryClientKey &&
+            entry.type === 'recipe',
+        );
+        const mealEntry = plan.entries.find(
+          entry =>
+            mealPlanEntryClientKey(entry) === outcome.mealEntryClientKey &&
+            entry.type === 'meal',
+        );
+        if (!recipeEntry || recipeEntry.type !== 'recipe' || !mealEntry || mealEntry.type !== 'meal') {
+          return null;
+        }
+        const freshMeal = await api.meals.get(mealEntry.mealId);
+        await saveMealEdit({
+          meal: freshMeal,
+          buildInput: meal =>
+            buildMealInputWithAddedRecipe(meal, recipeEntry.recipeId, {
+              servingsToCook: recipeEntry.servingsToCook,
+              servingsToEat: recipeEntry.servingsToEat,
+            }),
+          put: (id, input) => api.meals.put(id, input),
+          refetch: id => api.meals.get(id),
+        });
+        return saveMealPlanEdit({
+          plan,
+          edit: {type: 'delete', clientKey: outcome.entryClientKey},
+          put: (id, input) => api.mealPlans.put(id, input),
+          refetch: id => api.mealPlans.get(id),
+        });
+      }
+      if (outcome.kind === 'memberMove') {
+        const sourceEntry = plan.entries.find(
+          entry =>
+            mealPlanEntryClientKey(entry) === outcome.sourceEntryClientKey &&
+            entry.type === 'meal',
+        );
+        const targetEntry = plan.entries.find(
+          entry =>
+            mealPlanEntryClientKey(entry) === outcome.targetEntryClientKey &&
+            entry.type === 'meal',
+        );
+        if (!sourceEntry || sourceEntry.type !== 'meal' || !targetEntry || targetEntry.type !== 'meal') {
+          return null;
+        }
+        const [source, target] = await Promise.all([
+          api.meals.get(sourceEntry.mealId),
+          api.meals.get(targetEntry.mealId),
+        ]);
+        const inputs = buildMealInputsForMemberMove(
+          source,
+          target,
+          outcome.recipeId,
+        );
+        if (!inputs) {
+          return null;
+        }
+        await api.meals.put(target.id, inputs.targetInput);
+        await api.meals.put(source.id, inputs.sourceInput);
+        return null;
+      }
+      // memberToDay: wrap the member in a new meal on the day.
+      const sourceEntry = plan.entries.find(
+        entry =>
+          mealPlanEntryClientKey(entry) === outcome.sourceEntryClientKey &&
+          entry.type === 'meal',
+      );
+      if (!sourceEntry || sourceEntry.type !== 'meal') {
+        return null;
+      }
+      const source = await api.meals.get(sourceEntry.mealId);
+      const member = source.members.find(
+        candidate => candidate.recipeId === outcome.recipeId,
+      );
+      if (!member) {
+        return null;
+      }
+      const created = await api.meals.create(
+        buildWrappedMealInput({
+          title: member.title,
+          member: {
+            kind: 'recipe',
+            recipeId: member.recipeId,
+            servingsToCook: member.servingsToCook,
+            servingsToEat: member.servingsToEat,
+          },
+        }),
+      );
+      const savedPlan = await saveMealPlanEdit({
+        plan,
+        edit: {
+          type: 'add',
+          entry: {
+            type: 'meal',
+            id: '',
+            mealId: created.id,
+            sortOrder: plan.entries.length,
+            quantity: 1,
+            day: outcome.day,
+            title: created.title,
+            memberCount: created.members.length,
+            recipeCount: created.members.length,
+            nutrition: null,
+          },
+        },
+        put: (id, input) => api.mealPlans.put(id, input),
+        refetch: id => api.mealPlans.get(id),
+      });
+      await api.meals.put(
+        source.id,
+        buildMealInputWithoutMember(source, outcome.recipeId),
+      );
+      return savedPlan;
+    },
+    onSuccess: saved => {
+      setEditingError(null);
+      void queryClient.invalidateQueries({queryKey: queryKeys.meals()});
+      invalidatePlan(saved ?? undefined);
+    },
+    onError: error => {
+      setEditingError(errorMessage(error));
+      invalidatePlan();
+    },
+  });
+
+  const handleDragEnd = (activeId: string, overId: string | null) => {
+    const outcome = mealPlanDragOutcomeForDragIds(
+      plan.entries,
+      activeId,
+      overId,
+    );
+    if (!outcome) {
+      return;
+    }
+    setEditingError(null);
+    if (outcome.kind === 'planEdit') {
+      planMutation.mutate(outcome.edit);
+    } else {
+      dragMutation.mutate(outcome);
+    }
+  };
+
+  // "Move to day…" picker (#646, tranche 4): the non-drag
+  // alternative every drag action needs — the host renders the
+  // picker panel; picking a day performs the same moveEntry edit
+  // a day drop resolves to.
+  const [isMovePickerOpen, setMovePickerOpen] = useState(false);
+  const moveDays = useMemo(
+    () => groupMealPlanEntriesByDay(plan).map(group => group.day),
+    [plan],
+  );
+  const moveEntries = useMemo(
+    () =>
+      plan.entries.map(entry => ({
+        clientKey: mealPlanEntryClientKey(entry),
+        title: entry.title,
+        day: entry.day ?? moveDays[0] ?? null,
+      })),
+    [plan, moveDays],
+  );
+  const moveEntryToDay = (clientKey: string, day: string) => {
+    setMovePickerOpen(false);
+    runPlanEdit({type: 'moveEntry', clientKey, targetDay: day});
+  };
+
   const handlers = {
     onAddMealToDay: (day: {id: string}) => {
       setSearchText('');
@@ -288,10 +471,22 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
 
   return {
     handlers,
+    handleDragEnd,
+    isMovePickerOpen,
+    openMovePicker: () => {
+      setMovePickerOpen(true);
+    },
+    closeMovePicker: () => {
+      setMovePickerOpen(false);
+    },
+    moveDays,
+    moveEntries,
+    moveEntryToDay,
     editingError,
     focusedDayId,
     mealDetailsByMealId,
-    isSaving: planMutation.isPending || mealMutation.isPending,
+    isSaving:
+      planMutation.isPending || mealMutation.isPending || dragMutation.isPending,
     picker,
     closePicker: () => {
       setPicker(null);

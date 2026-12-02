@@ -4,8 +4,12 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {MealPlanDetailPage} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
 
+import {Pressable} from 'react-native';
+import {Text} from 'tamagui';
+
 import {MealPlanDetailView} from '../hosts/meals/MealPlanDetailView';
 import {MealPlanEntryPicker} from '../hosts/meals/MealPlanEntryPicker';
+import {MealPlanMovePicker} from '../hosts/meals/MealPlanMovePicker';
 import {useMealPlanInlineEditing} from '../hosts/meals/useMealPlanInlineEditing';
 import {eciperay} from '../lib/api';
 import {
@@ -68,6 +72,21 @@ const MealPlanDetailContent = ({
         }
         inlineEditing={inlineEditing}
       />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Move an entry to another day"
+        onPress={inlineEditing.openMovePicker}
+      >
+        <Text>Move to day…</Text>
+      </Pressable>
+      {inlineEditing.isMovePickerOpen ? (
+        <MealPlanMovePicker
+          entries={inlineEditing.moveEntries}
+          days={inlineEditing.moveDays}
+          onMove={inlineEditing.moveEntryToDay}
+          onClose={inlineEditing.closeMovePicker}
+        />
+      ) : null}
       {inlineEditing.picker ? (
         <MealPlanEntryPicker
           request={inlineEditing.picker}

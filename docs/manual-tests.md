@@ -680,6 +680,22 @@ via Meals case 1 and do not delete it until this section is done.)
     dates at all keeps the flat entry list. Below the tablet breakpoint the
     detail shows the single-day view starting at the plan's first day, as in
     case 9. Repeat in the native app.
+11. **Drag-and-drop and Move to day… (#646 tranche 4, DS #965).** On web, open
+    a dated plan with entries on at least two days and at least one meal with
+    recipe members. Drag an entry by its grip handle onto another day.
+    **Expected:** the entry lands at the end of that day and the move survives
+    a reload. Drag an entry onto another entry: it inserts immediately before
+    it. Drag a standalone recipe entry onto a meal entry: the recipe joins
+    that meal (its member list grows) and the standalone entry leaves the
+    plan. Drag a meal's member by its grip onto a different meal entry: the
+    member moves between the meals. Drag a member onto a day: it appears
+    there as a new meal with that recipe as its sole member, and leaves its
+    source meal. Keyboard-drag an entry with the grip focused (Space to lift,
+    arrows to move, Space to drop) as the pointer-free path. Then use the
+    "Move to day…" button under the detail: pick an entry and a different
+    day. **Expected:** the entry moves to that day without any dragging. In
+    the native app, use "Move to day…" the same way (native has no drag in
+    this tranche — the picker is its cross-day path).
 
 **Run when:**
 `packages/app/src/screens/{MealPlanDetail,MealPlanEdit}Screen.tsx`,
@@ -701,6 +717,10 @@ routes, `packages/server/src/lib/saveMealPlan.ts`,
 `packages/client/src/mealPlanMonth.ts`,
 `packages/client/src/mealPlanDrag.ts`,
 `packages/client/src/mealPlanInlineEdits.ts`,
+`packages/web/src/components/MealPlanDrag.tsx`,
+`packages/web/src/components/MealPlanMovePicker.tsx`,
+`packages/web/src/pages/useMealPlanInlineEditing.ts`,
+`packages/app/src/hosts/meals/MealPlanMovePicker.tsx`,
 `packages/server/src/routes/recipes/{listFilterParams,searchQuery,sqlConstants}.ts`,
 `packages/server/src/db/migrations/031_search_trgm.sql`,
 `packages/server/src/db/migrations/028_meal_plan_entry_day.sql`.

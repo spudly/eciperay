@@ -193,3 +193,37 @@ export const buildMealInputsForMemberMove = (
 };
 
 export {buildWrappedMealInput, type MealPlanWrappedMember} from './mealPlanWrap.js';
+
+/**
+ * The drag id for one meal member (a recipe inside a meal
+ * entry): the source entry's client key plus the recipe id,
+ * behind a `member:` prefix. Members are addressed by recipe id
+ * because that is how the meals API addresses them
+ * (`buildMealInputsForMemberMove`); the source entry key rides
+ * along so a drop can find both meals from the drag ids alone.
+ * The recipe id is the segment after the LAST colon — entry
+ * client keys contain their own colons (`meal:<id>@<day>`), and
+ * recipe ids never do.
+ */
+export const mealPlanMemberDragId = (
+  sourceEntryClientKey: string,
+  recipeId: string,
+): string => `member:${sourceEntryClientKey}:${recipeId}`;
+
+/** Parse a member drag id back to its parts; null for foreign ids. */
+export const parseMealPlanMemberDragId = (
+  id: string,
+): {sourceEntryClientKey: string; recipeId: string} | null => {
+  if (!id.startsWith('member:')) {
+    return null;
+  }
+  const rest = id.slice('member:'.length);
+  const splitAt = rest.lastIndexOf(':');
+  if (splitAt <= 0 || splitAt === rest.length - 1) {
+    return null;
+  }
+  return {
+    sourceEntryClientKey: rest.slice(0, splitAt),
+    recipeId: rest.slice(splitAt + 1),
+  };
+};
