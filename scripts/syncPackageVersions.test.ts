@@ -317,7 +317,9 @@ describe('syncRootVersionToGroupVersion', () => {
     const fs = makeFs(files);
     expect(readGroupVersion('/repo', fs)).toBe('1.34.0');
     expect(syncRootVersionToGroupVersion('/repo', fs)).toBe('1.34.0');
-    expect(JSON.parse(files['/repo/package.json']).version).toBe('1.34.0');
+    expect(
+      (JSON.parse(files['/repo/package.json']) as {version: string}).version,
+    ).toBe('1.34.0');
     const lock = JSON.parse(files['/repo/package-lock.json']) as {
       version: string;
       packages: Record<string, {version: string}>;
