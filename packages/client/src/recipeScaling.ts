@@ -79,7 +79,7 @@ export const sortIngredientsByInstructionUse = <
   const firstUseStep = new Map<string, number>();
   const steps = [...instructions].sort((a, b) => a.stepNumber - b.stepNumber);
   for (const [stepIndex, step] of steps.entries()) {
-    for (const id of step.ingredientReferences ?? []) {
+    for (const id of step.ingredientReferences) {
       if (knownIds.has(id) && !firstUseStep.has(id)) {
         firstUseStep.set(id, stepIndex);
       }
