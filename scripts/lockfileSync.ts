@@ -538,10 +538,11 @@ export const resolutionCandidates = (
 
 export const findLockfileDependencyMismatches = (
   root: string,
-  fs: Pick<SyncFs, 'readFileSync'> = {readFileSync},
+  fs: Pick<SyncFs, 'readFileSync'> | undefined = undefined,
 ): LockfileSyncMismatch[] => {
+  const fsImpl = fs ?? {readFileSync};
   const rootManifest = JSON.parse(
-    fs.readFileSync(join(root, 'package.json'), 'utf8'),
+    fsImpl.readFileSync(join(root, 'package.json'), 'utf8'),
   ) as ManifestShape;
   const workspaces = Array.isArray(rootManifest.workspaces)
     ? rootManifest.workspaces.filter(
@@ -549,7 +550,7 @@ export const findLockfileDependencyMismatches = (
       )
     : [];
   const lock = JSON.parse(
-    fs.readFileSync(join(root, 'package-lock.json'), 'utf8'),
+    fsImpl.readFileSync(join(root, 'package-lock.json'), 'utf8'),
   ) as {packages?: LockfilePackages};
   const packages: LockfilePackages = lock.packages ?? {};
 
@@ -559,7 +560,7 @@ export const findLockfileDependencyMismatches = (
       workspace === ''
         ? rootManifest
         : (JSON.parse(
-            fs.readFileSync(join(root, workspace, 'package.json'), 'utf8'),
+            fsImpl.readFileSync(join(root, workspace, 'package.json'), 'utf8'),
           ) as ManifestShape)
     );
     const directDeps = {
@@ -626,13 +627,14 @@ export type DependencyOverrideMismatch = {
 // here; only the root babel-plugin-istanbul chain is.
 export const findTestExcludeOverrideMismatches = (
   root: string,
-  fs: Pick<SyncFs, 'readFileSync'> = {readFileSync},
+  fs: Pick<SyncFs, 'readFileSync'> | undefined = undefined,
 ): DependencyOverrideMismatch[] => {
+  const fsImpl = fs ?? {readFileSync};
   const manifest = JSON.parse(
-    fs.readFileSync(join(root, 'package.json'), 'utf8'),
+    fsImpl.readFileSync(join(root, 'package.json'), 'utf8'),
   ) as {overrides?: Record<string, string>};
   const lock = JSON.parse(
-    fs.readFileSync(join(root, 'package-lock.json'), 'utf8'),
+    fsImpl.readFileSync(join(root, 'package-lock.json'), 'utf8'),
   ) as {packages?: Record<string, {version?: string} | undefined>};
   const packages = lock.packages ?? {};
   const mismatches: DependencyOverrideMismatch[] = [];

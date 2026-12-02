@@ -17,7 +17,7 @@ const config: LinguiConfig = {
       // translatable source (the catalog folder itself), so
       // `lingui extract` never assigns host messages to the core
       // catalog — core membership is managed by
-      // scripts/i18n-dedupe-catalogs.mjs after extraction.
+      // scripts/i18nDedupeCatalogs.mjs after extraction.
       path: '<rootDir>/../client/src/i18n/locales/{locale}/messages',
       include: ['../client/src/i18n'],
     },

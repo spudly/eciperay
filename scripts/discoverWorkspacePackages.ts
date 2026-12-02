@@ -12,10 +12,17 @@ export const SKIPPED_DIRS = new Set([
   '.turbo',
 ]);
 
+// The readdirSync surface is the structural minimum the discovery walk
+// uses (entry name + directory test), not the full fs overload set: the
+// real fs Dirent satisfies it, and test doubles can supply plain entries
+// without fabricating class instances.
 export type DiscoverFs = {
   existsSync: typeof existsSync;
   readFileSync: typeof readFileSync;
-  readdirSync: typeof readdirSync;
+  readdirSync: (
+    path: string,
+    options: {withFileTypes: true},
+  ) => {name: string; isDirectory: () => boolean}[];
 };
 
 export const hasLintableFiles = (dir: string, fs: DiscoverFs): boolean => {

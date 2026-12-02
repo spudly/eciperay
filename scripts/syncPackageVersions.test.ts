@@ -161,7 +161,10 @@ describe('syncLockfileWorkspaceVersions', () => {
     const files = makeRepoFiles('0.9.0', '1.9.0');
     const fixed = syncLockfileWorkspaceVersions('/repo', makeFs(files));
     expect(fixed).toHaveLength(3);
-    const lock = JSON.parse(files['/repo/package-lock.json'] ?? '');
+    const lock = JSON.parse(files['/repo/package-lock.json'] ?? '') as {
+      version: string;
+      packages: Record<string, {version: string}>;
+    };
     expect(lock.version).toBe('1.0.0');
     expect(lock.packages[''].version).toBe('1.0.0');
     expect(lock.packages['packages/app'].version).toBe('2.0.0');
@@ -179,7 +182,10 @@ describe('syncLockfileWorkspaceVersions', () => {
 
   test('throws when a workspace entry is missing from the lockfile', () => {
     const files = makeRepoFiles('1.0.0', '2.0.0');
-    const lock = JSON.parse(files['/repo/package-lock.json'] ?? '');
+    const lock = JSON.parse(files['/repo/package-lock.json'] ?? '') as {
+      version: string;
+      packages: Record<string, {version: string}>;
+    };
     delete lock.packages['packages/app'];
     files['/repo/package-lock.json'] = JSON.stringify(lock, null, 2);
     expect(() => syncLockfileWorkspaceVersions('/repo', makeFs(files))).toThrow(

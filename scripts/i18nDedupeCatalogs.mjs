@@ -110,11 +110,13 @@ export const dedupeCatalogs = ({core, web, app}) => {
   };
 };
 
+const readCatalog = (path) => parsePo(readFileSync(path, 'utf8'));
+
 const main = () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const paths = catalogPaths(root);
   for (const locale of LOCALES) {
-    const read = (path) => parsePo(readFileSync(path, 'utf8'));
+    const read = readCatalog;
     const before = {core: read(paths.core(locale)), web: read(paths.web(locale)), app: read(paths.app(locale))};
     const after = dedupeCatalogs(before);
     for (const name of ['core', 'web', 'app']) {

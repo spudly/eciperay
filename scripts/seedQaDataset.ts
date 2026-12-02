@@ -257,14 +257,16 @@ export const readSeedConfig = (
       `Missing required environment variables: ${missing.join(', ')}`,
     );
   }
-  const baseUrl = (env['QA_BASE_URL']!).replace(/\/+$/u, '');
+  // The missing check above guarantees every REQUIRED_ENV entry is set.
+  const required = (name: string): string => env[name] as string;
+  const baseUrl = required('QA_BASE_URL').replace(/\/+$/u, '');
   assertQaTarget(baseUrl);
   return {
     baseUrl,
-    supabaseUrl: (env['QA_SUPABASE_URL']!).replace(/\/+$/u, ''),
-    supabaseAnonKey: env['QA_SUPABASE_ANON_KEY']!,
-    email: env['QA_EMAIL']!,
-    password: env['QA_PASSWORD']!,
+    supabaseUrl: required('QA_SUPABASE_URL').replace(/\/+$/u, ''),
+    supabaseAnonKey: required('QA_SUPABASE_ANON_KEY'),
+    email: required('QA_EMAIL'),
+    password: required('QA_PASSWORD'),
   };
 };
 
