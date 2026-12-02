@@ -43,6 +43,10 @@ describe('createEciperayClient', () => {
       visibility: 'unlisted',
       publishingConsent: true,
     });
+    await client.recipes.patchProvenance('r1', {
+      source: 'import_cookbook_photo',
+      detail: 'The Weeknight Cookbook',
+    });
     await client.recipes.rotateShareToken('r1');
     await client.recipes.getShareLink('r1');
     await client.recipes.delete('r1');
@@ -91,6 +95,13 @@ describe('createEciperayClient', () => {
       '/recipes/r1/sharing',
       expect.objectContaining({method: 'PATCH'}),
     );
+    expect(api.fetch).toHaveBeenCalledWith('/recipes/r1/provenance', {
+      method: 'PATCH',
+      body: JSON.stringify({
+        source: 'import_cookbook_photo',
+        detail: 'The Weeknight Cookbook',
+      }),
+    });
     expect(api.fetch).toHaveBeenCalledWith(
       '/recipes/r1/sharing/rotate-token',
       expect.objectContaining({method: 'POST'}),

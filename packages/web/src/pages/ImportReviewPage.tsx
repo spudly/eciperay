@@ -1,11 +1,18 @@
 import {
   buildRecipePath,
   errorMessage,
+  IMPORT_REVIEW_PROVENANCE_OPTIONS,
+  initialImportReviewProvenance,
+  isSameProvenance,
+  isServerDerivedProvenance,
   queryKeys,
   recipeDetailToInput,
   recipePreviewViewData,
+  resolveImportReviewProvenance,
+  type ImportReviewProvenanceSelection,
 } from '@eciperay/client';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useState} from 'react';
 import {useNavigate, useParams} from 'react-router-dom';
 
 import {ImportReviewPage as ImportReviewPageView} from '@spudly/ui';
@@ -23,8 +30,44 @@ export const ImportReviewPage = () => {
     enabled: recipeId.length > 0,
   });
 
+  // #609: provenance is declared on the review step and saved on
+  // confirm — the shared client mapping resolves the selection to
+  // the stored record (cookbook = free-text cookbook name, no
+  // lookup) and validates it before either confirm action runs.
+  const [selection, setSelection] =
+    useState<ImportReviewProvenanceSelection>({
+      typeId: undefined,
+      value: '',
+    });
+  const [seededFor, setSeededFor] = useState<string | null>(null);
+  if (recipe && seededFor !== recipeId) {
+    setSeededFor(recipeId);
+    setSelection(
+      initialImportReviewProvenance(recipe.provenance, recipe.sourceUrl),
+    );
+  }
+
+  const saveProvenance = async () => {
+    // Provenance the creation path already determined (e.g. a text
+    // import) needs no declaration — unless the user actively picked
+    // a type in the form, which is then resolved normally below.
+    if (!selection.typeId && isServerDerivedProvenance(recipe?.provenance)) {
+      return;
+    }
+    const resolved = resolveImportReviewProvenance(selection);
+    if ('error' in resolved) {
+      throw new Error(resolved.error);
+    }
+    if (!isSameProvenance(resolved.provenance, recipe?.provenance)) {
+      await eciperay.recipes.patchProvenance(recipeId, resolved.provenance);
+    }
+  };
+
   const acceptMutation = useMutation({
-    mutationFn: () => eciperay.recipes.acceptImport(recipeId),
+    mutationFn: async () => {
+      await saveProvenance();
+      return eciperay.recipes.acceptImport(recipeId);
+    },
     onSuccess: async accepted => {
       await queryClient.invalidateQueries({
         queryKey: queryKeys.recipe(recipeId),
@@ -34,7 +77,10 @@ export const ImportReviewPage = () => {
   });
 
   const startEditsMutation = useMutation({
-    mutationFn: () => eciperay.versions.startImportEdits(recipeId),
+    mutationFn: async () => {
+      await saveProvenance();
+      return eciperay.versions.startImportEdits(recipeId);
+    },
     onSuccess: async version => {
       await queryClient.invalidateQueries({
         queryKey: queryKeys.recipe(recipeId),
@@ -73,6 +119,15 @@ export const ImportReviewPage = () => {
       }}
       onStartEdits={() => {
         startEditsMutation.mutate();
+      }}
+      provenanceOptions={IMPORT_REVIEW_PROVENANCE_OPTIONS}
+      provenanceTypeId={selection.typeId}
+      onProvenanceTypeChange={typeId => {
+        setSelection(current => ({...current, typeId}));
+      }}
+      provenanceValue={selection.value}
+      onProvenanceValueChange={value => {
+        setSelection(current => ({...current, value}));
       }}
     />
   );
