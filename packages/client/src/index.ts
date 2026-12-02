@@ -342,6 +342,7 @@ export {
   STALE_COMMUNITY_RATING_HINT,
   STALE_VIEWER_RATING_HINT,
 } from './recipeEngagement.js';
+export {recipeAttribution} from './recipeAttribution.js';
 export {
   formatCondensedNutritionParts,
   formatDiscoveryListMeta,
