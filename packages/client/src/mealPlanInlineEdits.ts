@@ -6,6 +6,7 @@ import type {
 
 import {mealPlanEntryKey} from './mealUiHelpers.js';
 import {isConflictError} from './mealEditInputs.js';
+import {buildMealPlanInputFromDetail} from './mealPlanInput.js';
 
 /**
  * Inline meal plan editing (#646, tranche 1): the pure core of
@@ -74,7 +75,7 @@ const applyMoveEntryEdit = (
   const fromIndex = entries.findIndex(
     entry => mealPlanEntryClientKey(entry) === edit.clientKey,
   );
-  const moving = fromIndex >= 0 ? entries[fromIndex] : undefined;
+  const moving = fromIndex !== -1 ? entries[fromIndex] : undefined;
   if (!moving) {
     return entries;
   }
@@ -84,7 +85,7 @@ const applyMoveEntryEdit = (
     const targetIndex = rest.findIndex(
       entry => mealPlanEntryClientKey(entry) === edit.targetClientKey,
     );
-    if (targetIndex >= 0) {
+    if (targetIndex !== -1) {
       const insertAt =
         edit.placement === 'after' ? targetIndex + 1 : targetIndex;
       return [
@@ -95,12 +96,12 @@ const applyMoveEntryEdit = (
     }
   }
   let lastOfDay = -1;
-  rest.forEach((entry, index) => {
+  for (const [index, entry] of rest.entries()) {
     if (entry.day === edit.targetDay) {
       lastOfDay = index;
     }
-  });
-  const insertAt = lastOfDay >= 0 ? lastOfDay + 1 : rest.length;
+  }
+  const insertAt = lastOfDay !== -1 ? lastOfDay + 1 : rest.length;
   return [...rest.slice(0, insertAt), moved, ...rest.slice(insertAt)];
 };
 
@@ -159,35 +160,6 @@ export const applyMealPlanEdit = (
 });
 
 /**
- * Rebuild the whole-plan PUT input from a plan detail: title,
- * notes, and dates ride along unchanged; entries map in array
- * order (the server re-inserts in input order, so array order
- * IS the plan order), each carrying its `day`. The plan's
- * current `updatedAt` becomes `expectedUpdatedAt` — the
- * optimistic-concurrency token the server checks.
- */
-export const buildMealPlanInputFromDetail = (
-  plan: MealPlanDetail,
-): MealPlanInput => ({
-  title: plan.title,
-  notes: plan.notes,
-  startsOn: plan.startsOn,
-  endsOn: plan.endsOn,
-  expectedUpdatedAt: plan.updatedAt,
-  entries: plan.entries.map(entry =>
-    entry.type === 'meal'
-      ? {mealId: entry.mealId, quantity: entry.quantity, day: entry.day}
-      : {
-          recipeId: entry.recipeId,
-          quantity: entry.quantity,
-          servingsToCook: entry.servingsToCook,
-          servingsToEat: entry.servingsToEat,
-          day: entry.day,
-        },
-  ),
-});
-
-/**
  * Save one inline plan edit with the tranche-1 409 protocol:
  * apply the edit to the in-memory plan, rebuild the input, and
  * PUT it. On a 409 the plan changed elsewhere — refetch it,
@@ -224,3 +196,5 @@ export {
   buildMealInputWithoutMember,
   saveMealEdit,
 } from './mealEditInputs.js';
+
+export {buildMealPlanInputFromDetail} from './mealPlanInput.js';
