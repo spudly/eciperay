@@ -146,6 +146,7 @@ export const MealEditScreen = ({route, navigation}: Props) => {
 
   const handleSelectRecipe = (recipeId: string) => {
     const recipe = searchResults.find(item => item.id === recipeId);
+    /* istanbul ignore next -- the picker only offers unselected results from the current search results, so this guard cannot fire from the UI */
     if (!recipe || selectedRecipes.some(item => item.id === recipeId)) {
       return;
     }
@@ -255,6 +256,7 @@ export const MealEditScreen = ({route, navigation}: Props) => {
           }));
         }}
         onSubmit={() => {
+          /* istanbul ignore next -- the form's save action cannot be submitted while a meal load has failed (the failed-load test presses Save and the mutation never fires), so this guard is defensive only */
           if (mealLoadFailed) {
             // Never submit the empty form over a meal that failed to
             // load — the full-replace save would wipe its stored

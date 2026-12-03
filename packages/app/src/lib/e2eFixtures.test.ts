@@ -83,6 +83,39 @@ describe('e2e fixture API client', () => {
   test('settles unlisted GET paths as an empty list', async () => {
     await expect(createFixtureApiClient().fetch('/meals')).resolves.toEqual([]);
   });
+
+  test('serves the fixture user on the auth-me route', async () => {
+    await expect(createFixtureApiClient().fetch('/auth/me')).resolves.toEqual(
+      {
+        id: E2E_FIXTURE_USER_ID,
+        supabaseUid: E2E_FIXTURE_USER_ID,
+        email: 'e2e@eciperay.invalid',
+        displayName: null,
+        isAdmin: false,
+        createdAt: '2024-01-01T00:00:00.000Z',
+      },
+    );
+  });
+
+  test('rejects version lists for an unknown recipe id as a 404', async () => {
+    await expect(
+      createFixtureApiClient().fetch('/recipes/no-such-recipe/versions'),
+    ).rejects.toMatchObject({status: 404, code: 'not_found'});
+  });
+
+  test('rejects nutrition for an unknown recipe id as a 404', async () => {
+    await expect(
+      createFixtureApiClient().fetch('/recipes/no-such-recipe/ai/nutrition'),
+    ).rejects.toMatchObject({status: 404, code: 'not_found'});
+  });
+
+  test('serves empty substitutions for any recipe', async () => {
+    await expect(
+      createFixtureApiClient().fetch(
+        '/recipes/e2e-recipe-pasta/ai/substitutions',
+      ),
+    ).resolves.toEqual([]);
+  });
 });
 
 describe('e2e fixture Supabase client', () => {
@@ -92,6 +125,28 @@ describe('e2e fixture Supabase client', () => {
     expect(error).toBeNull();
     expect(data.session?.access_token).toBe('e2e-fixture-access-token');
     expect(data.session?.user.id).toBe(E2E_FIXTURE_USER_ID);
+  });
+
+  test('reports the fixture user from getUser', async () => {
+    const supabase = createFixtureSupabaseClient();
+    const {data, error} = await supabase.auth.getUser();
+    expect(error).toBeNull();
+    expect(data.user?.id).toBe(E2E_FIXTURE_USER_ID);
+    expect(data.user?.email).toBe('e2e@eciperay.invalid');
+  });
+
+  test('signs out without an error', async () => {
+    const supabase = createFixtureSupabaseClient();
+    await expect(supabase.auth.signOut()).resolves.toEqual({error: null});
+  });
+
+  test('the subscription callback is a callable no-op', () => {
+    const supabase = createFixtureSupabaseClient();
+    const {data} = supabase.auth.onAuthStateChange(jest.fn());
+    const subscription = data.subscription as unknown as {
+      callback: () => unknown;
+    };
+    expect(subscription.callback()).toBeUndefined();
   });
 
   test('auth state subscription is inert and unsubscribable', () => {

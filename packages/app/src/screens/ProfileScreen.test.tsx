@@ -34,6 +34,8 @@ const mockGetAuthorDisplay = eciperay.account.getAuthorDisplay as jest.Mock;
 const mockPutAuthorDisplay = eciperay.account.putAuthorDisplay as jest.Mock;
 const mockListFamilySharing = eciperay.account
   .listFamilySharing as jest.Mock;
+const mockCreateFamilySharing = eciperay.account
+  .createFamilySharing as jest.Mock;
 const mockDeleteFamilySharing = eciperay.account
   .deleteFamilySharing as jest.Mock;
 const mockListShowLess = eciperay.discovery.listShowLess as jest.Mock;
@@ -83,7 +85,16 @@ describe('ProfileScreen', () => {
     });
     mockPutAuthorDisplay.mockImplementation(async settings => settings);
     mockListFamilySharing.mockResolvedValue([]);
+    mockCreateFamilySharing.mockResolvedValue({
+      ownerUserId: 'user-uuid-1',
+      recipientUserId: 'recipient-uuid-2',
+      recipientEmail: 'new@example.com',
+      recipientDisplayName: null,
+      createdAt: '2026-11-20T00:00:00.000Z',
+    });
+    mockDeleteFamilySharing.mockResolvedValue(undefined);
     mockListShowLess.mockResolvedValue([]);
+    mockUndoShowLess.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -258,5 +269,156 @@ describe('ProfileScreen', () => {
     await waitFor(() => {
       expect(mockUndoShowLess).toHaveBeenCalledWith('recipe-1');
     });
+  });
+
+  test('shows the author display save error, then clears it on a successful save', async () => {
+    mockPutAuthorDisplay.mockRejectedValueOnce(
+      new Error('Author save failed'),
+    );
+    const {findByText, queryByText} = await renderProfileScreen();
+    await fireEvent.press(await findByText('Save author display'));
+    expect(await findByText('Author save failed')).toBeTruthy();
+
+    // The default mock resolves: a successful save clears the error
+    // (the mutation's onSuccess arm).
+    await fireEvent.press(await findByText('Save author display'));
+    await waitFor(() => {
+      expect(mockPutAuthorDisplay).toHaveBeenCalledTimes(2);
+      expect(queryByText('Author save failed')).toBeNull();
+    });
+  });
+
+  test('shows the show-less undo error, then clears it on a successful undo', async () => {
+    mockListShowLess.mockResolvedValue([
+      {
+        userId: 'user-uuid-1',
+        sourceRecipeId: 'recipe-1',
+        createdAt: '2026-11-20T00:00:00.000Z',
+        title: 'Tomato Soup',
+      },
+    ]);
+    mockUndoShowLess.mockRejectedValueOnce(new Error('Undo failed'));
+    const {findByText, queryByText} = await renderProfileScreen();
+    expect(await findByText('Tomato Soup')).toBeTruthy();
+    await fireEvent.press(await findByText('Undo'));
+    expect(await findByText('Undo failed')).toBeTruthy();
+
+    await fireEvent.press(await findByText('Undo'));
+    await waitFor(() => {
+      expect(mockUndoShowLess).toHaveBeenCalledTimes(2);
+      expect(queryByText('Undo failed')).toBeNull();
+    });
+  });
+
+  test('adds a family sharing grant with the trimmed email and clears the field on success', async () => {
+    const {findByPlaceholderText, getByPlaceholderText, findByText} =
+      await renderProfileScreen();
+    const field = await findByPlaceholderText('family@example.com');
+    await fireEvent.changeText(field, '  new@example.com  ');
+    await fireEvent.press(await findByText('Add family sharing'));
+    await waitFor(() => {
+      expect(mockCreateFamilySharing).toHaveBeenCalledWith('new@example.com');
+    });
+    // onSuccess cleared the email state.
+    await waitFor(() => {
+      expect(getByPlaceholderText('family@example.com').props.value ?? '').toBe(
+        '',
+      );
+    });
+  });
+
+  test('does not add a family sharing grant for a whitespace-only email', async () => {
+    const {findByPlaceholderText, findByText} = await renderProfileScreen();
+    const field = await findByPlaceholderText('family@example.com');
+    await fireEvent.changeText(field, '   ');
+    await fireEvent.press(await findByText('Add family sharing'));
+    expect(mockCreateFamilySharing).not.toHaveBeenCalled();
+  });
+
+  test('shows the family add error and clears it when the email is edited', async () => {
+    mockCreateFamilySharing.mockRejectedValueOnce(
+      new Error('No account found for that email address'),
+    );
+    const {findByPlaceholderText, findByText, queryByText} =
+      await renderProfileScreen();
+    const field = await findByPlaceholderText('family@example.com');
+    await fireEvent.changeText(field, 'nobody@example.com');
+    await fireEvent.press(await findByText('Add family sharing'));
+    expect(
+      await findByText('No account found for that email address'),
+    ).toBeTruthy();
+
+    // Editing the address clears the stale mutation error
+    // (onEmailChange's setFamilyError(null)).
+    await fireEvent.changeText(field, 'nobody2@example.com');
+    await waitFor(() => {
+      expect(
+        queryByText('No account found for that email address'),
+      ).toBeNull();
+    });
+  });
+
+  test('labels a grant without a display name by its email alone in the remove confirmation', async () => {
+    mockListFamilySharing.mockResolvedValue([
+      {
+        ownerUserId: 'user-uuid-1',
+        recipientUserId: 'recipient-uuid-1',
+        recipientEmail: 'brother@example.com',
+        recipientDisplayName: null,
+        createdAt: '2026-11-20T00:00:00.000Z',
+      },
+    ]);
+    const alertSpy = jest.spyOn(Alert, 'alert');
+    const {findByText} = await renderProfileScreen();
+    expect(await findByText('brother@example.com')).toBeTruthy();
+    await fireEvent.press(await findByText('Remove'));
+    expect(alertSpy).toHaveBeenCalledWith(
+      'Remove family sharing',
+      expect.stringContaining(
+        'Remove family sharing for brother@example.com?',
+      ),
+      expect.any(Array),
+    );
+    const buttons = alertSpy.mock.calls[0]?.[2] as
+      | {text?: string; onPress?: () => void}[]
+      | undefined;
+    buttons?.find(button => button.text === 'Remove')?.onPress?.();
+    await waitFor(() => {
+      expect(mockDeleteFamilySharing).toHaveBeenCalledWith('recipient-uuid-1');
+    });
+  });
+
+  test('shows the family sharing load error when the grants fail to load', async () => {
+    mockListFamilySharing.mockRejectedValue(new Error('offline'));
+    const {findByText} = await renderProfileScreen();
+    expect(
+      await findByText(
+        'Could not load your family sharing designations: offline',
+      ),
+    ).toBeTruthy();
+  });
+
+  test('shows the family remove error when deletion fails', async () => {
+    mockListFamilySharing.mockResolvedValue([
+      {
+        ownerUserId: 'user-uuid-1',
+        recipientUserId: 'recipient-uuid-1',
+        recipientEmail: 'sister@example.com',
+        recipientDisplayName: 'Sister',
+        createdAt: '2026-11-20T00:00:00.000Z',
+      },
+    ]);
+    mockDeleteFamilySharing.mockRejectedValueOnce(
+      new Error('Remove failed'),
+    );
+    const alertSpy = jest.spyOn(Alert, 'alert');
+    const {findByText} = await renderProfileScreen();
+    expect(await findByText('Sister (sister@example.com)')).toBeTruthy();
+    await fireEvent.press(await findByText('Remove'));
+    const buttons = alertSpy.mock.calls[0]?.[2] as
+      | {text?: string; onPress?: () => void}[]
+      | undefined;
+    buttons?.find(button => button.text === 'Remove')?.onPress?.();
+    expect(await findByText('Remove failed')).toBeTruthy();
   });
 });

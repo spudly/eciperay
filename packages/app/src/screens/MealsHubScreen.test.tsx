@@ -74,6 +74,64 @@ describe('MealsHubScreen', () => {
     expect(await findByLabelText('This week, 0 entries')).toBeTruthy();
   });
 
+  test('renders plan date range and nutrition in hub subtitles', async () => {
+    const nutrition = {
+      calories: 500,
+      proteinG: 30,
+      carbsG: 40,
+      fatG: 10,
+      fiberG: 5,
+      sugarG: 8,
+      sodiumMg: 900,
+      preparedWeightG: 800,
+      satietyScore: 50,
+      status: 'ready',
+      perDay: null,
+    };
+    mockListMeals.mockResolvedValue([
+      {
+        id: mealId,
+        userId: 'user-uuid-1',
+        title: 'Sunday Dinner',
+        notes: null,
+        memberCount: 2,
+        recipeCount: 1,
+        nutrition,
+        createdAt: '2024-01-01T00:00:00.000Z',
+        updatedAt: '2024-01-01T00:00:00.000Z',
+      },
+    ]);
+    mockListPlans.mockResolvedValue([
+      {
+        id: planId,
+        userId: 'user-uuid-1',
+        title: 'This week',
+        notes: null,
+        startsOn: '2026-01-01',
+        endsOn: '2026-01-07',
+        entryCount: 2,
+        nutrition,
+        goalProgress: null,
+        createdAt: '2024-01-01T00:00:00.000Z',
+        updatedAt: '2024-01-01T00:00:00.000Z',
+      },
+    ]);
+    const {findByLabelText, findByRole} = await renderWithProviders(
+      <MealsHubScreen />,
+    );
+    expect(
+      await findByLabelText(
+        'This week, 2 entries · 2026-01-01 – 2026-01-07 · 500 cal · 30g protein · 40g carbs · 35g net carbs · 10g fat · satiety 50',
+      ),
+    ).toBeTruthy();
+    await fireEvent.press(await findByRole('tab', {name: 'Meals'}));
+    expect(
+      await findByLabelText(
+        'Sunday Dinner, 1 recipe · 500 cal · 30g protein · 40g carbs · 35g net carbs · 10g fat · satiety 50',
+      ),
+    ).toBeTruthy();
+  });
+
   test('renders meals from API', async () => {
     const {findByLabelText, findByRole, findByText} =
       await renderWithProviders(<MealsHubScreen />);

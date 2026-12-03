@@ -246,3 +246,73 @@ describe('ImportReviewScreen', () => {
     expect(mockDispatch).not.toHaveBeenCalled();
   });
 });
+
+describe('ImportReviewScreen provenance arms (#787 tranche C)', () => {
+  beforeEach(() => {
+    mockGet.mockResolvedValue(
+      makeRecipeDetail({
+        provenance: {source: 'import_url', detail: 'https://example.com'},
+      }),
+    );
+    mockAcceptImport.mockResolvedValue(makeRecipeDetail());
+    mockPatchProvenance.mockReset();
+    mockPatchProvenance.mockResolvedValue(makeRecipeDetail());
+  });
+
+  test('accepts a server-derived provenance without patching it', async () => {
+    mockGet.mockResolvedValue(
+      makeRecipeDetail({
+        provenance: {source: 'import_text', detail: null},
+      }),
+    );
+    const {findByText, getByText} = await renderWithProviders(
+      <ImportReviewScreen {...stackProps} />,
+    );
+    expect(await findByText('Review Import')).toBeTruthy();
+    await fireEvent.press(getByText('Looks good'));
+    await waitFor(() => {
+      expect(mockAcceptImport).toHaveBeenCalledWith('recipe-uuid-1');
+    });
+    expect(mockPatchProvenance).not.toHaveBeenCalled();
+  });
+
+  test('patches provenance when the value is edited before accepting', async () => {
+    const {findByText, getByDisplayValue, getByText} =
+      await renderWithProviders(<ImportReviewScreen {...stackProps} />);
+    expect(await findByText('Review Import')).toBeTruthy();
+    await fireEvent.changeText(
+      getByDisplayValue('https://example.com'),
+      'https://other.example.com',
+    );
+    await fireEvent.press(getByText('Looks good'));
+    await waitFor(() => {
+      expect(mockPatchProvenance).toHaveBeenCalledWith('recipe-uuid-1', {
+        source: 'import_url',
+        detail: 'https://other.example.com',
+      });
+    });
+    expect(mockAcceptImport).toHaveBeenCalledWith('recipe-uuid-1');
+  });
+
+  test('patches provenance when the type is changed before accepting', async () => {
+    const {findByText, getByText, getByDisplayValue} =
+      await renderWithProviders(<ImportReviewScreen {...stackProps} />);
+    expect(await findByText('Review Import')).toBeTruthy();
+    await fireEvent.press(getByText('Website'));
+    await fireEvent.press(await findByText('Cookbook'));
+    // The type change keeps the entered value; replacing it under the
+    // Cookbook type resolves to a cookbook provenance record.
+    await fireEvent.changeText(
+      getByDisplayValue('https://example.com'),
+      'My Cookbook',
+    );
+    await fireEvent.press(getByText('Looks good'));
+    await waitFor(() => {
+      expect(mockPatchProvenance).toHaveBeenCalledWith('recipe-uuid-1', {
+        source: 'import_cookbook_photo',
+        detail: 'My Cookbook',
+      });
+    });
+    expect(mockAcceptImport).toHaveBeenCalledWith('recipe-uuid-1');
+  });
+});

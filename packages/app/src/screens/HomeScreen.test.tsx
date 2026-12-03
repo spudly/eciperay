@@ -1,13 +1,16 @@
 import React from 'react';
 import {Alert, Linking} from 'react-native';
-import {fireEvent, waitFor} from '@testing-library/react-native';
+import {act, fireEvent, waitFor} from '@testing-library/react-native';
 import {
   HOME_RECENT_RECIPE_COUNT,
   queryKeys,
   recordRecipeView,
 } from '@eciperay/client';
 
-import {makeRecipeDetail} from '../__tests__/fixtures/recipe';
+import {
+  makeCookLog,
+  makeRecipeDetail,
+} from '../__tests__/fixtures/recipe';
 import {
   makeQueryClient,
   makeTabProps,
@@ -55,6 +58,7 @@ jest.mock('@react-navigation/native', () => {
 
 const mockGet = eciperay.recipes.get as jest.Mock;
 const mockDelete = eciperay.recipes.delete as jest.Mock;
+const mockCreateCookLog = eciperay.cookLogs.create as jest.Mock;
 const mockNavigate = jest.fn();
 
 const homeProps = makeTabProps<RootTabParamList, 'Home'>('Home', undefined, {
@@ -68,6 +72,7 @@ describe('HomeScreen', () => {
       makeRecipeDetail({id: 'recipe-1', title: 'Soup'}),
     );
     mockDelete.mockImplementation(async () => {});
+    mockCreateCookLog.mockResolvedValue(makeCookLog());
     mockNavigate.mockReset();
     jest.spyOn(Alert, 'alert');
     jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
@@ -187,5 +192,224 @@ describe('HomeScreen', () => {
     expect(await findByLabelText('Recipe recipe-2')).toBeTruthy();
     expect(queryByLabelText('Recipe recipe-1')).toBeNull();
     expect(mockGet).toHaveBeenCalledTimes(HOME_RECENT_RECIPE_COUNT);
+  });
+});
+
+/**
+ * Cook-log flow on the recently-viewed rows (#532): the DS HomePage
+ * renders the row's stars as the log-cook control (unrated: "Log a
+ * cook of {title}"; rated: "..., rated {rating} out of 5 stars") and
+ * ONE expanded form from the host's `cookLogForm` data prop. These
+ * mirror the RecipesListView cook-log tests for the Home host: its
+ * onSkip pending guard, its session-token save close, and its
+ * reconcile effect that closes the form when the recipe leaves the
+ * recently-viewed list.
+ */
+describe('HomeScreen cook-log flow', () => {
+  beforeEach(() => {
+    mockStorageMap.clear();
+    mockCreateCookLog.mockResolvedValue(makeCookLog());
+    mockGet.mockResolvedValue(
+      makeRecipeDetail({id: 'recipe-1', title: 'Soup'}),
+    );
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test('renders the cook time in the row subtitle and opens the form from the unrated row control', async () => {
+    mockGet.mockResolvedValue(
+      makeRecipeDetail({id: 'recipe-1', title: 'Soup', cookTimeMin: 45}),
+    );
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-1');
+    const {findByLabelText, findByText, queryByText} = await renderWithProviders(
+      <HomeScreen {...homeProps} />,
+      makeQueryClient(),
+    );
+
+    // The subtitle arm: a recipe with cookTimeMin set renders the
+    // "· N min" segment in its row subtitle (the row's accessible
+    // name carries title + subtitle together).
+    expect(
+      await findByLabelText('Soup, 4 servings · 45 min · Satiety —'),
+    ).toBeTruthy();
+    expect(queryByText('How did it go?')).toBeNull();
+
+    await fireEvent.press(await findByLabelText('Log a cook of Soup'));
+    expect(await findByText('How did it go?')).toBeTruthy();
+  });
+
+  test('opens the form from a rated recipe’s stars', async () => {
+    mockGet.mockResolvedValue(
+      makeRecipeDetail({
+        id: 'recipe-1',
+        title: 'Soup',
+        communityRating: {average: 4.5, count: 3, hasStaleRatings: false},
+      }),
+    );
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-1');
+    const {findByLabelText, findByText} = await renderWithProviders(
+      <HomeScreen {...homeProps} />,
+      makeQueryClient(),
+    );
+
+    await fireEvent.press(
+      await findByLabelText('Log a cook of Soup, rated 4.5 out of 5 stars'),
+    );
+    expect(await findByText('How did it go?')).toBeTruthy();
+  });
+
+  test('saves the cook log through the form and closes it', async () => {
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-1');
+    const {findByLabelText, findByText, queryByText} =
+      await renderWithProviders(<HomeScreen {...homeProps} />, makeQueryClient());
+
+    await fireEvent.press(await findByLabelText('Log a cook of Soup'));
+    await fireEvent.press(await findByText('Save'));
+
+    const recipe = makeRecipeDetail({id: 'recipe-1', title: 'Soup'});
+    await waitFor(() => {
+      expect(mockCreateCookLog).toHaveBeenCalledWith(
+        recipe.id,
+        recipe.versionId,
+        {authorStarRating: null, notes: null},
+      );
+    });
+    // The save carried the open form's session token, so its success
+    // closes that form.
+    await waitFor(() => {
+      expect(queryByText('How did it go?')).toBeNull();
+    });
+    expect(await findByLabelText('Log a cook of Soup')).toBeTruthy();
+  });
+
+  test('Skip closes the form when no save is pending', async () => {
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-1');
+    const {findByLabelText, findByText, queryByText} =
+      await renderWithProviders(<HomeScreen {...homeProps} />, makeQueryClient());
+
+    await fireEvent.press(await findByLabelText('Log a cook of Soup'));
+    await fireEvent.press(await findByText('Skip'));
+
+    await waitFor(() => {
+      expect(queryByText('How did it go?')).toBeNull();
+    });
+    expect(mockCreateCookLog).not.toHaveBeenCalled();
+  });
+
+  test('a pending save cannot be skipped away — Skip is guarded until the save settles', async () => {
+    let resolveCreate: (cookLog: ReturnType<typeof makeCookLog>) => void =
+      () => undefined;
+    mockCreateCookLog.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveCreate = resolve;
+        }),
+    );
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-1');
+    const {findByLabelText, findByText, queryByText} =
+      await renderWithProviders(<HomeScreen {...homeProps} />, makeQueryClient());
+
+    await fireEvent.press(await findByLabelText('Log a cook of Soup'));
+    await fireEvent.press(await findByText('Save'));
+    expect(mockCreateCookLog).toHaveBeenCalledTimes(1);
+
+    // The form's onSkip checks the mutation's pending state: while
+    // the save is in flight, Skip must NOT close the form.
+    await fireEvent.press(await findByText('Skip'));
+    expect(queryByText('How did it go?')).toBeTruthy();
+    expect(mockCreateCookLog).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveCreate(makeCookLog());
+    });
+    await waitFor(() => {
+      expect(queryByText('How did it go?')).toBeNull();
+    });
+  });
+
+  test('omits the cook-time segment from the subtitle when the recipe has no cook time', async () => {
+    mockGet.mockResolvedValue(
+      makeRecipeDetail({id: 'recipe-1', title: 'Soup', cookTimeMin: null}),
+    );
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-1');
+    const {findByLabelText} = await renderWithProviders(
+      <HomeScreen {...homeProps} />,
+      makeQueryClient(),
+    );
+    expect(
+      await findByLabelText('Soup, 4 servings · Satiety —'),
+    ).toBeTruthy();
+  });
+
+  test('a save completing after its form was replaced does not close the replacement form', async () => {
+    const soup = makeRecipeDetail({id: 'recipe-1', title: 'Soup'});
+    const stew = makeRecipeDetail({id: 'recipe-2', title: 'Stew'});
+    mockGet.mockImplementation(async (id: string) =>
+      id === 'recipe-2' ? stew : soup,
+    );
+    let resolveCreate: (cookLog: ReturnType<typeof makeCookLog>) => void =
+      () => undefined;
+    mockCreateCookLog.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveCreate = resolve;
+        }),
+    );
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-1');
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-2');
+    const {findByLabelText, findByText, queryByText} =
+      await renderWithProviders(<HomeScreen {...homeProps} />, makeQueryClient());
+
+    // Start Soup's save, then replace its form with Stew's before
+    // the save lands: each opening mints a new form-session token.
+    await fireEvent.press(await findByLabelText('Log a cook of Soup'));
+    await fireEvent.press(await findByText('Save'));
+    expect(mockCreateCookLog).toHaveBeenCalledTimes(1);
+    await fireEvent.press(await findByLabelText('Log a cook of Stew'));
+    expect(await findByText('How did it go?')).toBeTruthy();
+
+    await act(async () => {
+      resolveCreate(makeCookLog());
+    });
+    // Soup's save carried the old session token, so it must not
+    // close Stew's replacement form.
+    expect(queryByText('How did it go?')).toBeTruthy();
+  });
+
+  test('the form closes when its recipe leaves the list and stays closed when it returns', async () => {
+    const soup = makeRecipeDetail({id: 'recipe-1', title: 'Soup'});
+    const stew = makeRecipeDetail({id: 'recipe-2', title: 'Stew'});
+    mockGet.mockImplementation(async (id: string) =>
+      id === 'recipe-2' ? stew : soup,
+    );
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-1');
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-2');
+    const client = makeQueryClient();
+    const {findByLabelText, findByText, queryByText} =
+      await renderWithProviders(<HomeScreen {...homeProps} />, client);
+
+    await fireEvent.press(await findByLabelText('Log a cook of Soup'));
+    expect(await findByText('How did it go?')).toBeTruthy();
+
+    // The recipe leaves the recently-viewed list (query data no
+    // longer contains it): the reconcile effect closes its form.
+    await act(async () => {
+      client.setQueryData(queryKeys.recipes('home-recently-viewed'), [stew]);
+    });
+    await waitFor(() => {
+      expect(queryByText('How did it go?')).toBeNull();
+    });
+
+    // And when the recipe returns, it comes back closed.
+    await act(async () => {
+      client.setQueryData(queryKeys.recipes('home-recently-viewed'), [
+        stew,
+        soup,
+      ]);
+    });
+    expect(queryByText('How did it go?')).toBeNull();
+    expect(await findByLabelText('Log a cook of Soup')).toBeTruthy();
   });
 });

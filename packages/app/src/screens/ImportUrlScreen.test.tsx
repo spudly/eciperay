@@ -64,6 +64,41 @@ describe('ImportUrlScreen', () => {
     });
   });
 
+  test('resubmits with allowDuplicate after a duplicate warning (#296)', async () => {
+    const duplicateError = new Error('That recipe already exists') as Error & {
+      code?: string;
+    };
+    duplicateError.code = 'duplicate_recipe';
+    mockImportUrl
+      .mockRejectedValueOnce(duplicateError)
+      .mockResolvedValue(makeRecipeDetail({id: 'imported-copy'}));
+    const {getByPlaceholderText, getByText, findByText} =
+      await renderWithProviders(<ImportUrlScreen {...stackProps} />);
+    await fireEvent.changeText(
+      getByPlaceholderText('https://example.com/recipe'),
+      'https://example.com/recipe',
+    );
+    await fireEvent.press(getByText('Import'));
+    expect(await findByText('That recipe already exists')).toBeTruthy();
+    // Re-entering the same URL must not clear the duplicate warning:
+    // the resubmit still carries allowDuplicate.
+    await fireEvent.changeText(
+      getByPlaceholderText('https://example.com/recipe'),
+      'https://example.com/recipe',
+    );
+    await fireEvent.press(getByText('Import'));
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('ImportReview', {
+        recipeId: 'imported-copy',
+      });
+    });
+    expect(mockImportUrl).toHaveBeenNthCalledWith(
+      2,
+      'https://example.com/recipe',
+      {allowDuplicate: true},
+    );
+  });
+
   test('shows the generic error from the en-XA Lingui catalog on non-Error failure (#465)', async () => {
     mockImportUrl.mockRejectedValue('nope');
     const {getByPlaceholderText, getByText, findByText} =

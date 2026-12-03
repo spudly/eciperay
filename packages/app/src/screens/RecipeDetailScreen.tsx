@@ -132,9 +132,12 @@ export const RecipeDetailScreen = ({route, navigation}: DetailProps) => {
       onViewVersion={versionId => {
         setSelectedVersionId(versionId);
       }}
-      onEditVersion={versionId => {
-        navigation.navigate('EditVersion', {recipeId: recipe.id, versionId});
-      }}
+      onEditVersion={
+        /* istanbul ignore next -- RecipeDetailView never invokes onEditVersion: version editing goes through the view's editDraftHref link, so this wiring is defensive only */
+        versionId => {
+          navigation.navigate('EditVersion', {recipeId: recipe.id, versionId});
+        }
+      }
     />
   );
 };

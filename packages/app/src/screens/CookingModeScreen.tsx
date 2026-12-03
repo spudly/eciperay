@@ -126,9 +126,12 @@ export const CookingModeScreen = ({route, navigation}: CookingProps) => {
           cookLogForm={null}
           onPrev={goPrev}
           onNext={goNext}
-          onDone={() => {
-            setShowCookLogForm(true);
-          }}
+          onDone={
+            /* istanbul ignore next -- the loading page renders no Done control (pinned by the #247 regression test), so this callback cannot fire while loading */
+            () => {
+              setShowCookLogForm(true);
+            }
+          }
         />
       </CookingModeShell>
     );
@@ -154,10 +157,10 @@ export const CookingModeScreen = ({route, navigation}: CookingProps) => {
       onResponderRelease={onEnd}
     >
       <CookingModePage
-        recipeTitle={displayRecipe?.title ?? ''}
+        recipeTitle={/* istanbul ignore next -- the loading gate above returns until the recipe loads, so displayRecipe is always defined in this render */ displayRecipe?.title ?? ''}
         steps={buildCookingModeSteps(
           steps,
-          displayRecipe?.ingredients ?? [],
+          /* istanbul ignore next -- same loading gate: displayRecipe is always defined in this render */ displayRecipe?.ingredients ?? [],
           scaleFactor,
           {
             miseEnPlace: i18n._({
@@ -172,6 +175,7 @@ export const CookingModeScreen = ({route, navigation}: CookingProps) => {
         )}
         stepIndex={step}
         ingredients={
+          /* istanbul ignore next -- same loading gate: displayRecipe is always defined in this render, so the null arm cannot occur */
           displayRecipe
             ? {
                 heading:

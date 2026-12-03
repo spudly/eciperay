@@ -232,6 +232,7 @@ export const RecipeDetailView = ({
     },
   });
   const isEditable = true;
+  /* istanbul ignore next -- isEditable is unconditionally true in this host, so the null arm cannot occur */
   const lifecycle = isEditable
     ? {
         isEditable,
@@ -528,6 +529,7 @@ export const RecipeDetailView = ({
         onOpenChange: (open: boolean) => {
           // While the restore is in flight, dismissal must not tear
           // down the dialog's state under it.
+          /* istanbul ignore else -- the DS dialog blocks a pending restore's dismissal before this callback fires (the pending-restore test presses Cancel and this callback is never invoked), so the guard's false arm cannot be driven through the UI */
           if (!open && !restoreMutation.isPending) {
             setRestoringVersionId(null);
             setRestoreError(null);
@@ -574,6 +576,7 @@ export const RecipeDetailView = ({
         confirmTone: 'primary',
         pending: restoreMutation.isPending,
         onConfirm: () => {
+          /* istanbul ignore else -- the confirm action exists only on the open restore dialog, which requires a selected version */
           if (restoringVersionId) {
             setRestoreError(null);
             restoreMutation.mutate(restoringVersionId);

@@ -76,6 +76,27 @@ describe('classifySharePayload', () => {
     });
   });
 
+  test('classifies a single non-URL token as text (URL parse failure)', () => {
+    // A single token with no whitespace reaches the URL constructor,
+    // which throws — the classifier falls back to a text import.
+    expect(classifySharePayload({text: 'Pasta'})).toEqual({
+      kind: 'text',
+      text: 'Pasta',
+    });
+  });
+
+  test('falls through to text when webUrl is not a bare http(s) URL', () => {
+    expect(
+      classifySharePayload({
+        webUrl: 'ftp://example.com/recipe',
+        text: 'Pasta\n\nBoil water.',
+      }),
+    ).toEqual({kind: 'text', text: 'Pasta\n\nBoil water.'});
+    expect(classifySharePayload({webUrl: 'not a url'})).toEqual({
+      kind: 'none',
+    });
+  });
+
   test('does not treat a non-http(s) bare token as a url import', () => {
     expect(classifySharePayload({text: 'ftp://example.com/recipe'})).toEqual({
       kind: 'text',

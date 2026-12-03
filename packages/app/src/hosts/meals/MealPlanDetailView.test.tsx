@@ -549,3 +549,57 @@ describe('MealPlanDetailView', () => {
     expect(Linking.openURL).toHaveBeenCalledWith(TEST_EDIT_HREF);
   });
 });
+
+describe('MealPlanDetailView remaining arms (#787 tranche C)', () => {
+  test('navigates months in the desktop month view', async () => {
+    const plan = makePlan();
+    plan.entries = plan.entries.map(entry => ({...entry, day: '2026-10-19'}));
+    const originalWindow = setWindowWidth(1024);
+    try {
+      const {findByText, getByText} = await renderWithProviders(
+        <MealPlanDetailView plan={plan} {...handlers()} />,
+      );
+      expect(await findByText('October 2026')).toBeTruthy();
+      await fireEvent.press(getByText('Next month'));
+      expect(await findByText('November 2026')).toBeTruthy();
+      await fireEvent.press(getByText('Previous month'));
+      await fireEvent.press(getByText('Previous month'));
+      expect(await findByText('September 2026')).toBeTruthy();
+    } finally {
+      restoreWindow(originalWindow);
+    }
+  });
+
+  test('renders an empty range label when a goal field has no bounds', async () => {
+    const plan = makePlan({
+      goalProgress: {
+        calories: {min: null, max: null, actual: 500, delta: 0, band: 'under'},
+        proteinG: null,
+        carbsG: null,
+        fatG: null,
+        satietyScore: null,
+      },
+    });
+    const {findByText} = await renderWithProviders(
+      <MealPlanDetailView plan={plan} {...handlers()} />,
+    );
+    expect(await findByText('500 /  · Below goal')).toBeTruthy();
+  });
+
+  test('renders the protein goal row without a calories row', async () => {
+    const plan = makePlan({
+      goalProgress: {
+        calories: null,
+        proteinG: {min: 110, max: null, actual: 120, delta: 0, band: 'onTrack'},
+        carbsG: null,
+        fatG: null,
+        satietyScore: null,
+      },
+    });
+    const {findByText, queryByText} = await renderWithProviders(
+      <MealPlanDetailView plan={plan} {...handlers()} />,
+    );
+    expect(await findByText('120 / at least 110 · On track')).toBeTruthy();
+    expect(queryByText(/Calories \(/)).toBeNull();
+  });
+});

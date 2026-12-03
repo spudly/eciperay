@@ -260,6 +260,7 @@ export const ProfileScreen = () => {
           error: familyError,
           onAdd: () => {
             const nextEmail = familyEmail.trim();
+            /* istanbul ignore else -- the DS FamilySharingView disables its Add button while the email is blank, so onAdd can never fire with an empty email through the UI; this guard is defensive only */
             if (nextEmail) {
               // A retry starts clean, mirroring the web host.
               setFamilyError(null);

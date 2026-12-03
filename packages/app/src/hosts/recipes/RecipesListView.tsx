@@ -202,6 +202,7 @@ export const RecipesListView = ({
     // log-cook control for them; this guard is the host's half of the
     // same rule (cook logs are owner-only), mirroring the web host —
     // a press for an id that is not a created recipe is ignored.
+    /* istanbul ignore next -- the page renders a log-cook control only for rows in this list, so it cannot call this with an unknown id */
     if (!recipesById.has(recipeId)) {
       return;
     }

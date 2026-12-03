@@ -163,6 +163,100 @@ describe('MealDetailScreen', () => {
     ).toBeTruthy();
   });
 
+  test('renders ingredient rows with no quantity and with a unit-less quantity', async () => {
+    const baseIngredient = {
+      quantity: null,
+      unit: null,
+      sortOrder: 0,
+      servingsToCook: 2,
+      servingsToEat: 2,
+      fiberG: null,
+      sugarG: null,
+      sodiumMg: null,
+      preparedWeightG: null,
+      satietyScore: null,
+      nutritionStatus: null,
+      calories: null,
+      proteinG: null,
+      carbsG: null,
+      fatG: null,
+    };
+    mockGet.mockResolvedValue({
+      id: mealId,
+      userId: 'user-uuid-1',
+      title: 'Sunday Dinner',
+      notes: null,
+      memberCount: 2,
+      recipeCount: 0,
+      nutrition: null,
+      createdAt: '2024-01-01T00:00:00.000Z',
+      updatedAt: '2024-01-01T00:00:00.000Z',
+      members: [],
+      ingredients: [
+        {...baseIngredient, name: 'Salt to taste'},
+        {
+          ...baseIngredient,
+          name: 'Eggs',
+          sortOrder: 1,
+          quantity: 3,
+        },
+      ],
+    });
+    const {findByText} = await renderWithProviders(
+      <MealDetailScreen {...stackProps} />,
+    );
+    expect(await findByText('Salt to taste')).toBeTruthy();
+    expect(await findByText('Eggs')).toBeTruthy();
+    expect(
+      await findByText('3 · Servings to cook: 2 · Servings to eat: 2'),
+    ).toBeTruthy();
+  });
+
+  test('shows net carbs on an ingredient line when fiber is known (#613)', async () => {
+    mockGet.mockResolvedValue({
+      id: mealId,
+      userId: 'user-uuid-1',
+      title: 'Sunday Dinner',
+      notes: null,
+      memberCount: 1,
+      recipeCount: 0,
+      nutrition: null,
+      createdAt: '2024-01-01T00:00:00.000Z',
+      updatedAt: '2024-01-01T00:00:00.000Z',
+      members: [],
+      ingredients: [
+        {
+          name: 'Protein shake',
+          quantity: 1,
+          unit: 'bottle',
+          sortOrder: 0,
+          servingsToCook: 2,
+          servingsToEat: 2,
+          fiberG: 1,
+          sugarG: null,
+          sodiumMg: null,
+          preparedWeightG: null,
+          satietyScore: null,
+          nutritionStatus: 'ready',
+          calories: 150,
+          proteinG: 30,
+          carbsG: 3,
+          fatG: 1,
+        },
+      ],
+    });
+    const {findByText} = await renderWithProviders(
+      <MealDetailScreen {...stackProps} />,
+    );
+    // Net carbs = (3g carbs − 1g fiber) × 2 servings to eat = 4g,
+    // rendered beside the 6g total carbs.
+    expect(
+      await findByText(
+        '1 bottle · Servings to cook: 2 · Servings to eat: 2 · 300 cal · 60g protein · 6g carbs · 4g net carbs · 2g fat',
+      ),
+    ).toBeTruthy();
+  });
+
   test('renders direct-ingredient servings from the en-XA catalog (#465)', async () => {
     mockGet.mockResolvedValue({
       id: mealId,

@@ -1,8 +1,18 @@
-import {useAuth} from '@eciperay/client';
-import type {RecipeDetail, RecipeVersionSummary} from '@eciperay/types';
-import {fireEvent, userEvent, waitFor} from '@testing-library/react-native';
+import {useAuth, WEB_APP_BASE_URL} from '@eciperay/client';
+import type {
+  RecipeDetail,
+  RecipeRatingSummary,
+  RecipeVersionSummary,
+} from '@eciperay/types';
+import {
+  act,
+  fireEvent,
+  userEvent,
+  waitFor,
+} from '@testing-library/react-native';
 import React, {useState} from 'react';
-import {Alert, Linking, Pressable, Text} from 'react-native';
+import {Alert, Linking, Pressable, Share, Text} from 'react-native';
+import Print from 'react-native-print';
 
 import {
   makeCookLog,
@@ -35,6 +45,13 @@ const mockNutrition = eciperay.ai.nutrition as jest.Mock;
 const mockListCookLogs = eciperay.cookLogs.list as jest.Mock;
 const mockCreateCookLog = eciperay.cookLogs.create as jest.Mock;
 const mockListComments = eciperay.recipes.listComments as jest.Mock;
+const mockDeleteRating = eciperay.recipes.deleteRating as jest.Mock;
+// The api mock's recipes surface predates getShareLink; attach the mock
+// here (test-file only) so the share-press token flow can be driven.
+const mockGetShareLink = jest.fn();
+(
+  eciperay.recipes as unknown as Record<string, jest.Mock>
+).getShareLink = mockGetShareLink;
 
 // The view's remaining screen callbacks: navigation left the prop
 // surface with @spudly/ui 1.15.0 (#248) — the overview's navigation
@@ -81,6 +98,18 @@ const Harness = ({
 
   return (
     <>
+      <Pressable
+        testID="external-servings-6"
+        onPress={() => {
+          // A servings change that bypasses the view's own servings /
+          // scale callbacks (the screen resetting servings on a version
+          // switch): the host must re-derive the scale selection from
+          // the servings that actually apply.
+          setServings(6);
+        }}
+      >
+        <Text>external-servings-6</Text>
+      </Pressable>
       {versions
         .filter(version => version.id !== selectedVersionId)
         .map(version => (
@@ -110,13 +139,16 @@ const Harness = ({
 };
 
 const renderView = async (
-  overrides: Partial<RecipeDetail> = {},
+  overrides: Partial<RecipeDetail & RecipeRatingSummary> = {},
   versions: RecipeVersionSummary[] = [makeRecipeVersionSummary()],
   initialServings?: number,
   locale?: 'en-XA',
 ) => {
   const callbacks = makeCallbacks();
-  const recipe = makeRecipeDetail(overrides);
+  const recipe = makeRecipeDetail(
+    overrides as Partial<RecipeDetail>,
+  ) as RecipeDetail & RecipeRatingSummary;
+  Object.assign(recipe, overrides);
   const utils = await renderWithProviders(
     <Harness
       recipe={recipe}
@@ -186,6 +218,11 @@ describe('RecipeDetailView', () => {
     mockActivateVersion.mockResolvedValue(undefined);
     mockPutRating.mockResolvedValue({});
     mockCreateCookLog.mockResolvedValue({});
+    mockDeleteRating.mockResolvedValue({});
+    mockGetShareLink.mockResolvedValue({shareToken: 'share-token-123'});
+    jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({action: 'sharedAction', activityType: undefined});
   });
 
   test('shows the version tips under Start Cooking (#635)', async () => {
@@ -537,5 +574,348 @@ describe('RecipeDetailView', () => {
     // The previously loaded estimate is not discarded on failure.
     expect(await findByText('250')).toBeTruthy();
     expect(await findByText('Refresh')).toBeTruthy();
+  });
+
+  test('the sharing panel permalink action hands the URL to the RN Share sheet', async () => {
+    const {findByText} = await renderView({visibility: 'public'});
+    await fireEvent.press(await findByText('Share permalink'));
+    expect(Share.share).toHaveBeenCalledWith({
+      message: `${WEB_APP_BASE_URL}/recipe/recipe-uuid-1/test-recipe`,
+    });
+  });
+
+  test('a restore failure that is not an Error falls back to the generic message', async () => {
+    mockActivateVersion.mockRejectedValue('restore exploded');
+    const candidate = makeRecipeVersionSummary({
+      id: 'version-candidate-1',
+      versionNumber: 2,
+      derivedRole: 'candidate',
+      changeSummary: 'Better crust',
+    });
+    const {findByText, getByLabelText, getAllByText} = await renderView({}, [
+      makeRecipeVersionSummary(),
+      candidate,
+    ]);
+    await fireEvent.press(getByLabelText('Restore version 2'));
+    expect(await findByText('Restore this version?')).toBeTruthy();
+    const restoreButtons = getAllByText('Restore');
+    await fireEvent.press(restoreButtons[restoreButtons.length - 1]);
+    expect(
+      await findByText('Could not restore version: Restore failed'),
+    ).toBeTruthy();
+  });
+
+  test('cancelling the restore confirmation closes it without restoring', async () => {
+    const candidate = makeRecipeVersionSummary({
+      id: 'version-candidate-1',
+      versionNumber: 2,
+      derivedRole: 'candidate',
+      changeSummary: 'Better crust',
+    });
+    const {findByText, queryByText, getByLabelText, getByText} =
+      await renderView({}, [makeRecipeVersionSummary(), candidate]);
+    await fireEvent.press(getByLabelText('Restore version 2'));
+    expect(await findByText('Restore this version?')).toBeTruthy();
+    await fireEvent.press(getByText('Cancel'));
+    await waitFor(() => {
+      expect(queryByText('Restore this version?')).toBeNull();
+    });
+    expect(mockActivateVersion).not.toHaveBeenCalled();
+  });
+
+  test('pressing the current viewer star again clears the rating', async () => {
+    const {recipe, findByText, getByLabelText} = await renderView({
+      viewerRating: 4,
+      viewerRatingIsStale: false,
+    });
+    expect(await findByText('Your rating')).toBeTruthy();
+    await fireEvent.press(getByLabelText('Rate 4 out of 5 stars'));
+    await waitFor(() => {
+      expect(mockDeleteRating).toHaveBeenCalledWith(recipe.id);
+    });
+    expect(mockPutRating).not.toHaveBeenCalled();
+  });
+
+  test('pressing a missing ingredient again un-marks it and drops the substitutions', async () => {
+    mockSubstitutions.mockResolvedValue([
+      {ingredient: 'Flour', suggestions: ['Rice flour', 'Oat flour']},
+    ]);
+    const {findByText, queryByText} = await renderView();
+    await fireEvent.press(await findByText('2 cups Flour'));
+    expect(await findByText('Substitutions')).toBeTruthy();
+    await fireEvent.press(await findByText('2 cups Flour'));
+    await waitFor(() => {
+      expect(queryByText('Substitutions')).toBeNull();
+    });
+  });
+
+  test('re-derives the scale when servings change outside the scale controls', async () => {
+    const utils = await renderView();
+    const {findByText, getByTestId, getByText} = utils;
+    await findByText('Test Recipe');
+    await fireEvent.press(getByTestId('external-servings-6'));
+    // 6 servings against a base of 4 is a 1.5 ratio with no preset, so
+    // the custom chip carries the re-derived value and the flour
+    // rescales by the same factor.
+    expect(await findByText('1.5×')).toBeTruthy();
+    expect(await findByText('3 cups Flour')).toBeTruthy();
+    expect(scaleSelected({getByText}, '½×')).toBe(false);
+  });
+
+  test('print press prints the displayed recipe', async () => {
+    const {findByText, getByLabelText} = await renderView();
+    await findByText('Test Recipe');
+    await fireEvent.press(getByLabelText('Print recipe'));
+    expect(Print.print).toHaveBeenCalledWith({
+      html: expect.stringContaining('Test Recipe'),
+    });
+  });
+
+  test('share press on a public recipe shares the permalink without minting a token', async () => {
+    const {recipe, findByText, getByLabelText} = await renderView({
+      visibility: 'public',
+    });
+    await findByText('Test Recipe');
+    await fireEvent.press(getByLabelText('Share recipe'));
+    const url = `${WEB_APP_BASE_URL}/recipe/${recipe.id}/test-recipe`;
+    await waitFor(() => {
+      expect(Share.share).toHaveBeenCalledWith(
+        expect.objectContaining({title: 'Test Recipe', message: url, url}),
+      );
+    });
+    expect(mockGetShareLink).not.toHaveBeenCalled();
+  });
+
+  test('share press on a private recipe mints a share token first', async () => {
+    const {recipe, findByText, getByLabelText} = await renderView();
+    await findByText('Test Recipe');
+    await fireEvent.press(getByLabelText('Share recipe'));
+    await waitFor(() => {
+      expect(mockGetShareLink).toHaveBeenCalledWith(recipe.id);
+    });
+    const url = `${WEB_APP_BASE_URL}/recipe/${recipe.id}/test-recipe?t=share-token-123`;
+    await waitFor(() => {
+      expect(Share.share).toHaveBeenCalledWith(
+        expect.objectContaining({message: url, url}),
+      );
+    });
+  });
+
+  test('a failed share press alerts instead of sharing', async () => {
+    mockGetShareLink.mockRejectedValue(new Error('no link'));
+    const {findByText, getByLabelText} = await renderView();
+    await findByText('Test Recipe');
+    await fireEvent.press(getByLabelText('Share recipe'));
+    await waitFor(() => {
+      expect(Alert.alert).toHaveBeenCalledWith('Could not share recipe');
+    });
+    expect(Share.share).not.toHaveBeenCalled();
+  });
+
+  test('maps the recipe tags into the overview', async () => {
+    const {getAllByText} = await renderView({
+      tags: [
+        {
+          id: 'tag-1',
+          userId: 'user-uuid-1',
+          name: 'Dinner',
+          color: '#6366f1',
+          isPreset: false,
+        },
+        {
+          id: 'tag-2',
+          userId: 'user-uuid-1',
+          name: 'Spicy',
+          color: '#ef4444',
+          isPreset: false,
+        },
+      ],
+    });
+    expect(getAllByText('Dinner').length).toBeGreaterThan(0);
+    expect(getAllByText('Spicy').length).toBeGreaterThan(0);
+  });
+
+  test('skipping the cook-log form closes it without saving', async () => {
+    const {findByText, queryByText} = await renderView();
+    await fireEvent.press(await findByText('Log a cook'));
+    expect(await findByText('How did it go?')).toBeTruthy();
+    await fireEvent.press(await findByText('Skip'));
+    expect(await findByText('Log a cook')).toBeTruthy();
+    expect(queryByText('How did it go?')).toBeNull();
+    expect(mockCreateCookLog).not.toHaveBeenCalled();
+  });
+});
+
+describe('RecipeDetailView remaining arms (#787 tranche C residuals)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    jest.spyOn(Alert, 'alert').mockReturnValue(undefined);
+    mockUseAuth.mockReturnValue({
+      session: {user: {id: 'user-uuid-1', email: 'test@example.com'}},
+    });
+    mockListComments.mockResolvedValue([]);
+    mockListCookLogs.mockResolvedValue([]);
+    mockNutrition.mockResolvedValue(nutritionFixture);
+    mockSubstitutions.mockResolvedValue([]);
+    mockCreateVersion.mockResolvedValue(
+      makeRecipeVersionSummary({id: 'version-draft-1'}),
+    );
+    mockActivateVersion.mockResolvedValue(undefined);
+    mockPutRating.mockResolvedValue({});
+    mockCreateCookLog.mockResolvedValue({});
+    mockDeleteRating.mockResolvedValue({});
+    mockGetShareLink.mockResolvedValue({shareToken: 'share-token-123'});
+    jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({action: 'sharedAction', activityType: undefined});
+  });
+
+  test('a restore failure with a real Error shows its message', async () => {
+    mockActivateVersion.mockRejectedValue(new Error('Version is locked'));
+    const candidate = makeRecipeVersionSummary({
+      id: 'version-candidate-1',
+      versionNumber: 2,
+      derivedRole: 'candidate',
+      changeSummary: 'Better crust',
+    });
+    const {findByText, getByLabelText, getAllByText} = await renderView({}, [
+      makeRecipeVersionSummary(),
+      candidate,
+    ]);
+    await fireEvent.press(getByLabelText('Restore version 2'));
+    expect(await findByText('Restore this version?')).toBeTruthy();
+    const restoreButtons = getAllByText('Restore');
+    await fireEvent.press(restoreButtons[restoreButtons.length - 1]);
+    expect(
+      await findByText('Could not restore version: Version is locked'),
+    ).toBeTruthy();
+  });
+
+  test('the restore dialog uses the summary-less description when the version has no summary', async () => {
+    const candidate = makeRecipeVersionSummary({
+      id: 'version-candidate-1',
+      versionNumber: 2,
+      derivedRole: 'candidate',
+      changeSummary: null,
+    });
+    const {findByText, getByLabelText} = await renderView({}, [
+      makeRecipeVersionSummary(),
+      candidate,
+    ]);
+    await fireEvent.press(getByLabelText('Restore version 2'));
+    expect(
+      await findByText(/v2 becomes the current version/),
+    ).toBeTruthy();
+  });
+
+  test('a pending restore cannot be dismissed', async () => {
+    let resolveActivate!: () => void;
+    mockActivateVersion.mockImplementation(
+      () =>
+        new Promise<void>(resolve => {
+          resolveActivate = resolve;
+        }),
+    );
+    const candidate = makeRecipeVersionSummary({
+      id: 'version-candidate-1',
+      versionNumber: 2,
+      derivedRole: 'candidate',
+      changeSummary: 'Better crust',
+    });
+    const {findByText, queryByText, getByLabelText, getAllByText, getByText} =
+      await renderView({}, [makeRecipeVersionSummary(), candidate]);
+    await fireEvent.press(getByLabelText('Restore version 2'));
+    expect(await findByText('Restore this version?')).toBeTruthy();
+    const restoreButtons = getAllByText('Restore');
+    await fireEvent.press(restoreButtons[restoreButtons.length - 1]);
+    await waitFor(() => {
+      expect(mockActivateVersion).toHaveBeenCalled();
+    });
+    await fireEvent.press(getByText('Cancel'));
+    // Dismissal is blocked while the restore is in flight.
+    expect(queryByText('Restore this version?')).toBeTruthy();
+    await act(async () => {
+      resolveActivate();
+    });
+    expect(await findByText('Version restored')).toBeTruthy();
+  });
+
+  test('renders without prep or cook times when both are absent', async () => {
+    const {findByText, queryByText} = await renderView({
+      prepTimeMin: null,
+      cookTimeMin: null,
+    });
+    expect(await findByText('Test Recipe')).toBeTruthy();
+    expect(queryByText(/min •/)).toBeNull();
+  });
+
+  test('renders the prep and cook time labels', async () => {
+    const {findByText} = await renderView({});
+    // The signed-in overview composes the host's prep (15m) and cook
+    // (30m) labels into the total-time badge; the separate Prep/Cook
+    // parts only render in the DS guest overview, which this host
+    // never drives.
+    expect(await findByText(/45 min/)).toBeTruthy();
+  });
+
+  test('warns the owner about an ingredient no step references', async () => {
+    const {findByText} = await renderView({
+      instructions: [
+        {
+          id: 'ins-1',
+          recipeVersionId: VERSION_ID,
+          stepNumber: 1,
+          body: 'Mix dry ingredients',
+          estimatedDurationMin: null,
+          ingredientReferences: ['i-1'],
+        },
+        {
+          id: 'ins-2',
+          recipeVersionId: VERSION_ID,
+          stepNumber: 2,
+          body: 'Bake at 350°F',
+          estimatedDurationMin: null,
+          ingredientReferences: [],
+        },
+      ],
+    });
+    expect(
+      await findByText(
+        /is on the ingredient list, but no step mentions it\./,
+        {},
+        {timeout: 5000},
+      ),
+    ).toBeTruthy();
+  });
+
+  test('warns the owner about a step mentioning an unlisted ingredient', async () => {
+    const {findByText} = await renderView({
+      instructions: [
+        {
+          id: 'ins-1',
+          recipeVersionId: VERSION_ID,
+          stepNumber: 1,
+          body: 'Mix dry ingredients',
+          estimatedDurationMin: null,
+          ingredientReferences: ['i-1', 'i-2'],
+        },
+        {
+          id: 'ins-2',
+          recipeVersionId: VERSION_ID,
+          stepNumber: 2,
+          body: 'Fold in the vanilla extract.',
+          estimatedDurationMin: null,
+          ingredientReferences: [],
+        },
+      ],
+    });
+    expect(
+      await findByText(
+        /mentions vanilla extract, which is not on the ingredient list\./,
+        {},
+        {timeout: 5000},
+      ),
+    ).toBeTruthy();
   });
 });
