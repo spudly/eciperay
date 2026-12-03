@@ -2,6 +2,7 @@ import type {Session} from '@supabase/supabase-js';
 
 import {createAuthSessionRejectedError} from './AuthProvider.js';
 import {
+  classifySessionRejection,
   isInvalidOrExpiredTokenError,
   isNetworkError,
   NETWORK_SYNC_RETRY_DELAY_MS,
@@ -227,6 +228,23 @@ export const createAuthSessionLifecycle = (
           // the obsolete failure instead of signing the new session out.
           return;
         }
+        // Telemetry for the #805 investigation: record WHY this session
+        // was rejected before it is wiped, so the next post-deploy
+        // sign-out names its cause. Classified reason + API status/code
+        // only — never the token or any credential — and logged (not
+        // captured as an exception) because a rejection is an expected
+        // lifecycle event. The server-side lookup logs the underlying
+        // Supabase error name/status for the same rejection.
+        const rejection = classifySessionRejection(error);
+        analytics.log('warn', 'auth session rejected: signing out', {
+          rejection_reason: rejection.reason,
+          ...(rejection.status !== undefined
+            ? {api_status: rejection.status}
+            : {}),
+          ...(rejection.errorCode !== undefined
+            ? {api_error_code: rejection.errorCode}
+            : {}),
+        });
         // Token expiry is an expected lifecycle event, not an error: end in
         // the normal signed-out flow instead of surfacing an unhandled
         // rejection. Signing out clears the stored Supabase session, which
