@@ -10,20 +10,34 @@ import type {RecipeInput} from '@eciperay/types';
 import React from 'react';
 import {act, fireEvent, waitFor} from '@testing-library/react-native';
 
+import {manipulateAsync} from 'expo-image-manipulator';
+
 import {
   makeRecipeDetail,
   makeRecipeVersionDetail,
 } from '../../__tests__/fixtures/recipe';
 import {makeQueryClient, renderWithProviders} from '../../__tests__/testUtils';
 import {eciperay} from '../../lib/api';
+import {
+  confirmPhotoLibraryAccess,
+  ensureCameraPermission,
+} from '../../lib/androidPermissions';
 
 import {RecipeForm} from './RecipeForm';
 
 jest.mock('../../lib/api', () => ({
   eciperay: {
     tags: {list: jest.fn()},
-    ai: {generateImage: jest.fn(), generateDescription: jest.fn()},
+    ai: {
+      generateImage: jest.fn(),
+      generateDescription: jest.fn(),
+      linkIngredients: jest.fn(),
+    },
   },
+}));
+jest.mock('expo-image-manipulator', () => ({
+  manipulateAsync: jest.fn(),
+  SaveFormat: {JPEG: 'jpeg', PNG: 'png'},
 }));
 jest.mock('../../lib/supabase', () => ({supabase: {}}));
 jest.mock('react-native-image-picker', () => ({
@@ -55,6 +69,10 @@ const mockUploadRecipeImageFromBase64 =
   uploadRecipeImageFromBase64 as jest.Mock;
 const mockRevertVersionScalar = revertVersionScalar as jest.Mock;
 const mockUseAuth = useAuth as jest.Mock;
+const mockLinkIngredients = eciperay.ai.linkIngredients as jest.Mock;
+const mockManipulate = manipulateAsync as jest.Mock;
+const mockConfirmLibrary = confirmPhotoLibraryAccess as jest.Mock;
+const mockCameraPermission = ensureCameraPermission as jest.Mock;
 
 type OnSubmit = (
   input: RecipeInput,
@@ -1073,5 +1091,839 @@ describe('RecipeForm', () => {
         undefined,
       );
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// #787 Tranche B: coverage for the RecipeForm areas the original suite never
+// reached — the camera/library picker guards and error mapping, the pending
+// image + crop modals (incl. PanResponder handlers and nudge buttons), the
+// ingredient-linking section / walk-through modal / AI proposal flow,
+// content-locked rendering, the tags queryFn, and empty parent summaries.
+// ---------------------------------------------------------------------------
+
+const pickedAsset = {
+  uri: 'file://recipe.png',
+  base64: btoa('pixels'),
+  type: 'image/png',
+  fileSize: 6,
+  width: 1200,
+  height: 900,
+};
+
+describe('RecipeForm (#787 tranche B)', () => {
+  const {launchImageLibrary, launchCamera} = require('react-native-image-picker');
+
+  beforeEach(() => {
+    mockUseAuth.mockReturnValue({
+      session: {user: {id: 'user-1'}},
+      isLoading: false,
+    });
+    mockListTags.mockResolvedValue([]);
+    mockUploadRecipeImageFromBase64.mockReset();
+    mockUploadRecipeImageFromBase64.mockResolvedValue(
+      'https://cdn.example/recipe.png',
+    );
+    mockConfirmLibrary.mockReset();
+    mockConfirmLibrary.mockResolvedValue(true);
+    mockCameraPermission.mockReset();
+    mockCameraPermission.mockResolvedValue(true);
+    launchImageLibrary.mockReset();
+    launchCamera.mockReset();
+    mockLinkIngredients.mockReset();
+    mockManipulate.mockReset();
+    mockManipulate.mockResolvedValue({
+      uri: 'file://cropped.png',
+      base64: btoa('cropped'),
+      width: 1200,
+      height: 900,
+    });
+  });
+
+
+  // Walk from a rendered element inside a Modal up to the Modal instance
+  // itself and invoke its onRequestClose (the hardware-back path).
+  const requestCloseFrom = async (
+    utils: {
+      getByText: (t: string) => {props: Record<string, unknown>; parent: unknown};
+      getByLabelText: (t: string) => {props: Record<string, unknown>; parent: unknown};
+    },
+    text: string,
+    byLabel = false,
+  ) => {
+    let el: {props: Record<string, unknown>; parent: unknown} | null =
+      byLabel ? utils.getByLabelText(text) : utils.getByText(text);
+    while (el && typeof el.props.onRequestClose !== 'function') {
+      el = el.parent as typeof el;
+    }
+    if (!el) {
+      throw new Error(`No Modal ancestor found for "${text}"`);
+    }
+    const onRequestClose = el.props.onRequestClose as () => void;
+    await act(async () => {
+      onRequestClose();
+    });
+  };
+
+  const pickImage = async (utils: {getByText: (t: string) => unknown}) => {
+    launchImageLibrary.mockResolvedValue({assets: [pickedAsset]});
+    await fireEvent.press(utils.getByText('Browse images') as never);
+  };
+
+  test('fetches tags through the component queryFn when not prefetched', async () => {
+    mockListTags.mockResolvedValue([
+      {id: 'tag-1', userId: null, name: 'Dinner', color: null, isPreset: false},
+    ]);
+    const {findByText} = await renderWithProviders(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+      makeQueryClient(),
+    );
+    await waitFor(() => {
+      expect(mockListTags).toHaveBeenCalled();
+    });
+    expect(await findByText('Dinner')).toBeTruthy();
+  });
+
+  test('takes a photo with the camera and uses it', async () => {
+    launchCamera.mockResolvedValue({assets: [pickedAsset]});
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Take photo'));
+    await fireEvent.press(await utils.findByText('Use image'));
+    await waitFor(() => {
+      expect(mockUploadRecipeImageFromBase64).toHaveBeenCalledWith(
+        expect.anything(),
+        pickedAsset.base64,
+        'image/png',
+        expect.objectContaining({recipeId: 'recipe-uuid-1'}),
+      );
+    });
+  });
+
+  test('does not launch the camera when permission is denied', async () => {
+    mockCameraPermission.mockResolvedValue(false);
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Take photo'));
+    expect(launchCamera).not.toHaveBeenCalled();
+    expect(utils.queryByText('Use image')).toBeNull();
+  });
+
+  test('does not launch the library when access is not confirmed', async () => {
+    mockConfirmLibrary.mockResolvedValue(false);
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Browse images'));
+    expect(launchImageLibrary).not.toHaveBeenCalled();
+  });
+
+  test('ignores a cancelled pick and a pick with no usable asset', async () => {
+    launchImageLibrary.mockResolvedValueOnce({didCancel: true});
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Browse images'));
+    expect(utils.queryByText('Use image')).toBeNull();
+    launchImageLibrary.mockResolvedValueOnce({assets: []});
+    await fireEvent.press(utils.getByText('Browse images'));
+    expect(utils.queryByText('Use image')).toBeNull();
+    launchImageLibrary.mockResolvedValueOnce({assets: [{type: 'image/png'}]});
+    await fireEvent.press(utils.getByText('Browse images'));
+    expect(utils.queryByText('Use image')).toBeNull();
+  });
+
+  test('maps picker error codes to catalog messages', async () => {
+    launchImageLibrary.mockResolvedValueOnce({
+      errorCode: 'camera_unavailable',
+    });
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Browse images'));
+    expect(
+      await utils.findByText('Camera is unavailable on this device'),
+    ).toBeTruthy();
+    launchImageLibrary.mockResolvedValueOnce({errorCode: 'permission'});
+    await fireEvent.press(utils.getByText('Browse images'));
+    expect(await utils.findByText('Failed to read image')).toBeTruthy();
+  });
+
+  test('reports picker launch failures', async () => {
+    launchImageLibrary.mockRejectedValueOnce(new Error('Picker exploded'));
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Browse images'));
+    expect(await utils.findByText('Picker exploded')).toBeTruthy();
+    launchImageLibrary.mockRejectedValueOnce('picker died');
+    await fireEvent.press(utils.getByText('Browse images'));
+    expect(await utils.findByText('Failed to read image')).toBeTruthy();
+  });
+
+  test('serializes picker launches while one is in flight (#446)', async () => {
+    let resolveLaunch: (value: unknown) => void = () => {};
+    launchImageLibrary.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveLaunch = resolve;
+        }),
+    );
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Browse images'));
+    await fireEvent.press(utils.getByText('Browse images'));
+    await fireEvent.press(utils.getByText('Take photo'));
+    expect(launchImageLibrary).toHaveBeenCalledTimes(1);
+    expect(launchCamera).not.toHaveBeenCalled();
+    await act(async () => {
+      resolveLaunch({didCancel: true});
+    });
+  });
+
+  test('discards a pending selection via the modal request-close', async () => {
+    const utils = await renderForm(
+      <RecipeForm
+        initial={{
+          title: 'New Recipe',
+          servings: 4,
+          ingredients: [],
+          instructions: [],
+          tagIds: [],
+        }}
+        submitLabel="Create"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await pickImage(utils);
+    expect(await utils.findByText('Use image')).toBeTruthy();
+    await requestCloseFrom(utils, 'Use image');
+    await waitFor(() => {
+      expect(utils.queryByText('Use image')).toBeNull();
+    });
+  });
+
+  test('reports camera launch failures', async () => {
+    launchCamera.mockRejectedValueOnce(new Error('Camera exploded'));
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Take photo'));
+    expect(await utils.findByText('Camera exploded')).toBeTruthy();
+  });
+
+  test('crop pan responder guards: should-set callbacks and unarmed moves', async () => {
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await pickImage(utils);
+    await fireEvent.press(await utils.findByText('Crop image'));
+    const cropArea = utils.getByLabelText('Crop area');
+    const touchEvent = (pageX: number, pageY: number) => ({
+      touchHistory: {
+        touchBank: [
+          {
+            touchActive: true,
+            currentPageX: pageX,
+            currentPageY: pageY,
+            previousPageX: pageX,
+            previousPageY: pageY,
+            startPageX: pageX,
+            startPageY: pageY,
+            currentTimeStamp: 1,
+            startTimeStamp: 0,
+            previousTimeStamp: 0,
+          },
+        ],
+        numberActiveTouches: 1,
+        indexOfSingleActiveTouch: 0,
+        mostRecentTimeStamp: 1,
+      },
+    });
+    await act(async () => {
+      expect(cropArea.props.onStartShouldSetResponder(touchEvent(0, 0))).toBe(
+        true,
+      );
+      expect(cropArea.props.onMoveShouldSetResponder(touchEvent(0, 0))).toBe(
+        true,
+      );
+      // Move with no drag armed: ignored.
+      cropArea.props.onResponderMove(touchEvent(10, 10));
+      // Drag armed but the frame has not been laid out yet: ignored.
+      cropArea.props.onResponderGrant(touchEvent(100, 100));
+      cropArea.props.onResponderMove(touchEvent(130, 115));
+      cropArea.props.onResponderRelease(touchEvent(130, 115));
+    });
+    // The crop UI is still intact after the ignored gestures.
+    expect(utils.getByLabelText('Apply crop')).toBeTruthy();
+  });
+
+  test('hides the crop action when the picked asset has no dimensions', async () => {
+    launchImageLibrary.mockResolvedValue({
+      assets: [
+        {
+          uri: 'file://recipe.png',
+          base64: btoa('pixels'),
+          type: 'image/png',
+          fileSize: 6,
+        },
+      ],
+    });
+    const utils = await renderForm(
+      <RecipeForm
+        initial={{
+          title: 'New Recipe',
+          servings: 4,
+          ingredients: [],
+          instructions: [],
+          tagIds: [],
+        }}
+        submitLabel="Create"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Browse images'));
+    expect(await utils.findByText('Use image')).toBeTruthy();
+    expect(utils.queryByText('Crop image')).toBeNull();
+    await fireEvent.press(utils.getByLabelText('Use image'));
+    await waitFor(() => {
+      expect(utils.getByLabelText('Recipe preview')).toBeTruthy();
+    });
+  });
+
+  test('crops a picked image: pan handlers, nudges, and apply', async () => {
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await pickImage(utils);
+    await fireEvent.press(await utils.findByText('Crop image'));
+    expect(
+      await utils.findByText(/Crop image — drag the box to move it/),
+    ).toBeTruthy();
+    // Give the PanResponder callbacks a real frame size to scale against.
+    const cropImage = utils.getByLabelText('Image to crop');
+    await act(async () => {
+      cropImage.parent?.props.onLayout({
+        nativeEvent: {layout: {width: 600, height: 450}},
+      });
+    });
+    // PanResponder derives the gesture deltas from the event's touch
+    // history, so the synthetic events carry a one-touch bank.
+    const touchEvent = (pageX: number, pageY: number) => ({
+      touchHistory: {
+        touchBank: [
+          {
+            touchActive: true,
+            currentPageX: pageX,
+            currentPageY: pageY,
+            previousPageX: pageX,
+            previousPageY: pageY,
+            startPageX: pageX,
+            startPageY: pageY,
+            currentTimeStamp: 1,
+            startTimeStamp: 0,
+            previousTimeStamp: 0,
+          },
+        ],
+        numberActiveTouches: 1,
+        indexOfSingleActiveTouch: 0,
+        mostRecentTimeStamp: 1,
+      },
+    });
+    const cropArea = utils.getByLabelText('Crop area');
+    await act(async () => {
+      cropArea.props.onResponderGrant(touchEvent(100, 100));
+      cropArea.props.onResponderMove(touchEvent(130, 115));
+      cropArea.props.onResponderRelease(touchEvent(130, 115));
+      cropArea.props.onResponderTerminate(touchEvent(130, 115));
+    });
+    const resizeHandle = utils.getByLabelText('Resize crop area handle');
+    await act(async () => {
+      resizeHandle.props.onResponderGrant(touchEvent(200, 200));
+      resizeHandle.props.onResponderMove(touchEvent(180, 190));
+      resizeHandle.props.onResponderRelease(touchEvent(180, 190));
+    });
+    for (const label of [
+      'Move crop area left',
+      'Move crop area right',
+      'Move crop area up',
+      'Move crop area down',
+      'Grow crop area',
+      'Shrink crop area',
+    ]) {
+      await fireEvent.press(utils.getByLabelText(label));
+    }
+    await fireEvent.press(utils.getByLabelText('Apply crop'));
+    await waitFor(() => {
+      expect(mockManipulate).toHaveBeenCalled();
+    });
+    await waitFor(() => {
+      expect(mockUploadRecipeImageFromBase64).toHaveBeenCalledWith(
+        expect.anything(),
+        btoa('cropped'),
+        'image/png',
+        expect.objectContaining({recipeId: 'recipe-uuid-1'}),
+      );
+    });
+  });
+
+  test('shows a crop error and cancelling the crop uses the original', async () => {
+    mockManipulate.mockRejectedValueOnce(new Error('no crop'));
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await pickImage(utils);
+    await fireEvent.press(await utils.findByText('Crop image'));
+    await fireEvent.press(utils.getByLabelText('Apply crop'));
+    expect(
+      await utils.findByText(
+        'Failed to crop image — try again or cancel to use the original.',
+      ),
+    ).toBeTruthy();
+    await fireEvent.press(utils.getByLabelText('Cancel crop'));
+    await waitFor(() => {
+      expect(mockUploadRecipeImageFromBase64).toHaveBeenCalledWith(
+        expect.anything(),
+        pickedAsset.base64,
+        'image/png',
+        expect.objectContaining({recipeId: 'recipe-uuid-1'}),
+      );
+    });
+  });
+
+  test('crop modal request-close is guarded while a crop is in flight', async () => {
+    let resolveCrop: (value: unknown) => void = () => {};
+    mockManipulate.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveCrop = resolve;
+        }),
+    );
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await pickImage(utils);
+    await fireEvent.press(await utils.findByText('Crop image'));
+    await fireEvent.press(utils.getByLabelText('Apply crop'));
+    expect(await utils.findByText('Cropping…')).toBeTruthy();
+    await requestCloseFrom(utils, 'Apply crop', true);
+    // Mid-crop, the back press must not deliver the original asset.
+    expect(mockUploadRecipeImageFromBase64).not.toHaveBeenCalled();
+    await act(async () => {
+      resolveCrop({
+        uri: 'file://cropped.png',
+        base64: btoa('cropped'),
+        width: 1200,
+        height: 900,
+      });
+    });
+    await waitFor(() => {
+      expect(mockUploadRecipeImageFromBase64).toHaveBeenCalled();
+    });
+  });
+
+  test('crop modal request-close cancels to the original when idle', async () => {
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await pickImage(utils);
+    await fireEvent.press(await utils.findByText('Crop image'));
+    await requestCloseFrom(utils, 'Apply crop');
+    await waitFor(() => {
+      expect(mockUploadRecipeImageFromBase64).toHaveBeenCalledWith(
+        expect.anything(),
+        pickedAsset.base64,
+        'image/png',
+        expect.objectContaining({recipeId: 'recipe-uuid-1'}),
+      );
+    });
+  });
+
+  test('drops a cropped result with no uri instead of uploading it', async () => {
+    mockManipulate.mockResolvedValueOnce({
+      uri: '',
+      base64: btoa('cropped'),
+      width: 1200,
+      height: 900,
+    });
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await pickImage(utils);
+    await fireEvent.press(await utils.findByText('Crop image'));
+    await fireEvent.press(utils.getByLabelText('Apply crop'));
+    await waitFor(() => {
+      expect(mockManipulate).toHaveBeenCalled();
+    });
+    // deliverAsset's uri guard swallows the unusable result: nothing
+    // uploads and no preview replaces the form's image.
+    expect(mockUploadRecipeImageFromBase64).not.toHaveBeenCalled();
+  });
+
+  test('crops a jpg asset using the jpeg source type', async () => {
+    launchImageLibrary.mockResolvedValue({
+      assets: [{...pickedAsset, type: 'image/jpg'}],
+    });
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Browse images'));
+    await fireEvent.press(await utils.findByText('Crop image'));
+    await fireEvent.press(utils.getByLabelText('Apply crop'));
+    await waitFor(() => {
+      expect(mockManipulate).toHaveBeenCalledWith(
+        pickedAsset.uri,
+        expect.anything(),
+        expect.objectContaining({format: 'jpeg'}),
+      );
+    });
+  });
+
+  test('walks the ingredient-linking modal and saves the links', async () => {
+    const onSubmit = mockOnSubmit();
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        submitLabel="Save"
+        onSubmit={onSubmit}
+      />,
+    );
+    expect(utils.getByText('Step 1: no ingredients linked')).toBeTruthy();
+    expect(
+      utils.getByText(/Not linked to any step: Flour, Salt/),
+    ).toBeTruthy();
+    await fireEvent.press(utils.getByLabelText('Link ingredients'));
+    expect(await utils.findByText('Step 1 of 2')).toBeTruthy();
+    expect(utils.getByText('Mix dry ingredients')).toBeTruthy();
+    await fireEvent.press(utils.getByLabelText('Flour'));
+    await fireEvent.press(utils.getByLabelText('Next step'));
+    expect(await utils.findByText('Step 2 of 2')).toBeTruthy();
+    expect(utils.getByText('Bake at 350°F')).toBeTruthy();
+    expect(utils.queryByLabelText('Next step')).toBeNull();
+    await fireEvent.press(utils.getByLabelText('Previous step'));
+    expect(await utils.findByText('Step 1 of 2')).toBeTruthy();
+    await fireEvent.press(utils.getByLabelText('Done'));
+    await waitFor(() => {
+      expect(utils.queryByText('Step 1 of 2')).toBeNull();
+    });
+    expect(utils.getByText('Step 1: Flour')).toBeTruthy();
+    await fireEvent.press(utils.getByText('Save'));
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalled();
+    });
+    const submitted = onSubmit.mock.calls[0][0];
+    expect(submitted.instructions[0].ingredientReferences).toEqual(['i-1']);
+  });
+
+  test('linking modal closes via request-close and handles a textless step', async () => {
+    const utils = await renderForm(
+      <RecipeForm
+        initial={{
+          title: 'Blank steps',
+          servings: 2,
+          ingredients: [
+            {
+              sortOrder: 0,
+              name: 'Flour',
+              quantity: 1,
+              unit: 'cup',
+              notes: null,
+              isOptional: false,
+            },
+          ],
+          instructions: [{stepNumber: 1, body: ''}],
+          tagIds: [],
+        }}
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByLabelText('Link ingredients'));
+    expect(await utils.findByText('(This step has no text yet)')).toBeTruthy();
+    await requestCloseFrom(utils, 'Done');
+    await waitFor(() => {
+      expect(utils.queryByText('Step 1 of 1')).toBeNull();
+    });
+  });
+
+  test('renders existing links and drops unknown or blank references', async () => {
+    const detail = makeRecipeDetail({
+      instructions: [
+        {
+          id: 'ins-1',
+          recipeVersionId: 'version-uuid-1',
+          stepNumber: 1,
+          body: 'Mix dry ingredients',
+          estimatedDurationMin: null,
+          ingredientReferences: ['i-1', 'ghost-id'],
+        },
+        {
+          id: 'ins-2',
+          recipeVersionId: 'version-uuid-1',
+          stepNumber: 2,
+          body: 'Bake at 350°F',
+          estimatedDurationMin: null,
+          ingredientReferences: [],
+        },
+      ],
+    });
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(detail)}
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    expect(utils.getByText('Step 1: Flour')).toBeTruthy();
+    expect(utils.getByText('Step 2: no ingredients linked')).toBeTruthy();
+  });
+
+  test('applies AI ingredient-link proposals', async () => {
+    mockLinkIngredients.mockImplementation(
+      async (_recipeId: string, input: {instructions: {id: string}[]; ingredients: {id: string}[]}) => ({
+        links: [
+          {
+            instructionId: input.instructions[0].id,
+            ingredientIds: [input.ingredients[0].id],
+          },
+        ],
+      }),
+    );
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByLabelText('Suggest links with AI'));
+    await waitFor(() => {
+      expect(mockLinkIngredients).toHaveBeenCalledWith(
+        'recipe-uuid-1',
+        expect.objectContaining({
+          ingredients: [
+            {id: 'i-1', name: 'Flour'},
+            {id: 'i-2', name: 'Salt'},
+          ],
+        }),
+      );
+    });
+    expect(await utils.findByText('Step 1: Flour')).toBeTruthy();
+  });
+
+  test('shows the suggesting label while the AI proposal is in flight', async () => {
+    let resolveProposal: (value: unknown) => void = () => {};
+    mockLinkIngredients.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveProposal = resolve;
+        }),
+    );
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByLabelText('Suggest links with AI'));
+    expect(await utils.findByText('Suggesting links…')).toBeTruthy();
+    await act(async () => {
+      resolveProposal({links: []});
+    });
+  });
+
+  test('reports AI linking errors, generic and specific', async () => {
+    mockLinkIngredients.mockRejectedValueOnce(new Error('AI link failed'));
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByLabelText('Suggest links with AI'));
+    expect(await utils.findByText('AI link failed')).toBeTruthy();
+    mockLinkIngredients.mockRejectedValueOnce('offline');
+    await fireEvent.press(utils.getByLabelText('Suggest links with AI'));
+    expect(
+      await utils.findByText('Failed to suggest ingredient links'),
+    ).toBeTruthy();
+  });
+
+  test('requires content before suggesting AI links', async () => {
+    const utils = await renderForm(
+      <RecipeForm
+        initial={{
+          title: 'Empty',
+          servings: 1,
+          ingredients: [],
+          instructions: [],
+          tagIds: [],
+        }}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByLabelText('Suggest links with AI'));
+    expect(
+      await utils.findByText(
+        'Add ingredient names and step text before suggesting links.',
+      ),
+    ).toBeTruthy();
+    expect(mockLinkIngredients).not.toHaveBeenCalled();
+  });
+
+  test('hides linking and tips editors when content is locked and submits initial content', async () => {
+    const onSubmit = mockOnSubmit();
+    const initial = recipeVersionDetailToInput(
+      makeRecipeVersionDetail({tips: ['Locked tip']}),
+    );
+    const utils = await renderForm(
+      <RecipeForm
+        initial={initial}
+        contentLocked
+        submitLabel="Save"
+        onSubmit={onSubmit}
+      />,
+    );
+    expect(utils.queryByText('Ingredient links')).toBeNull();
+    expect(utils.queryByText('Tips')).toBeNull();
+    await fireEvent.press(utils.getByText('Save'));
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({tips: ['Locked tip']}),
+        undefined,
+      );
+    });
+  });
+
+  test('moves a tip down', async () => {
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeVersionDetailToInput(
+          makeRecipeVersionDetail({tips: ['First tip', 'Second tip']}),
+        )}
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByLabelText('Move tip 1 down'));
+    expect(utils.getByLabelText('Tip 1')).toHaveProp('value', 'Second tip');
+    expect(utils.getByLabelText('Tip 2')).toHaveProp('value', 'First tip');
+  });
+
+  test('summarizes a parent with no ingredients or steps', async () => {
+    const parentVersion = makeRecipeVersionDetail({
+      ingredients: [],
+      instructions: [],
+    });
+    const initial = {
+      ...recipeVersionDetailToInput(parentVersion),
+      ingredients: [
+        {
+          sortOrder: 0,
+          name: 'New flour',
+          quantity: 1,
+          unit: 'cup',
+          notes: null,
+          isOptional: false,
+        },
+      ],
+      instructions: [{stepNumber: 1, body: 'New step'}],
+    };
+    const utils = await renderForm(
+      <RecipeForm
+        initial={initial}
+        parentVersion={parentVersion}
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    expect(
+      utils.getByText(/Ingredients changed from parent version \(Parent had no ingredients\)/),
+    ).toBeTruthy();
+    expect(
+      utils.getByText(/Instructions changed from parent version \(Parent had no steps\)/),
+    ).toBeTruthy();
   });
 });
