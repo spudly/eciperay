@@ -219,10 +219,11 @@ describe('saveMealPlanUndo', () => {
     expect(saved).toBe(fresh);
     expect(puts).toHaveLength(2);
     expect(entryAt(puts, 1).expectedUpdatedAt).toBe('2026-10-04T00:00:00.000Z');
-    expect(entryAt(puts, 1).entries.map(entry => entry.recipeId)).toEqual([
-      'r-a',
-      'r-b',
-    ]);
+    expect(
+      entryAt(puts, 1).entries.map(entry =>
+        'recipeId' in entry ? entry.recipeId : entry.mealId,
+      ),
+    ).toEqual(['r-a', 'r-b']);
   });
 
   test('a non-409 error propagates without a refetch', async () => {
