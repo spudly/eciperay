@@ -108,7 +108,7 @@ export const desugarToken = (token: string): Desugared => {
         ? [{op: '<', core: bumped(segments, specified - 1), pre: ['0']}]
         : [{op: '<=', core: filled, pre}];
     }
-    /* c8 ignore next 2 -- the regex only produces the handled operators; multi-character runs other than >= and <= are rejected above */
+    /* c8 ignore next 3 -- the regex only produces the handled operators; multi-character runs other than >= and <= are rejected above */
     default: {
       return 'not-judged';
     }
