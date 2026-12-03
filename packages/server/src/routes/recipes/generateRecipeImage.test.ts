@@ -204,5 +204,13 @@ describe('formatImageGenerationError', () => {
       ),
     ).toBe('Image generation is temporarily unavailable. Please try again.');
   });
+
+  test('maps a wrong-size image error to the generic failure error', () => {
+    expect(
+      formatImageGenerationError(
+        new Error('Image generation returned 1024x1024, expected 1200x1200'),
+      ),
+    ).toBe('Image generation failed. Please try again.');
+  });
 });
 
