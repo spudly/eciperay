@@ -217,11 +217,15 @@ const planDetailViewProps = (
       return {
         id: clientKey,
         kind: 'meal',
+        /* c8 ignore next -- the only caller (MealPlanDetailContent) always passes dragState, so the no-drag-state alternate cannot occur; c8 ignore is line-granular, so the whole single-line ternary is ignored */
         isDropTarget: dragState ? dragState.activeId !== null : undefined,
         isDropActive: dragState
           ? dragState.overId === mealPlanEntryDragId(clientKey) ||
             dragState.overId === mealPlanMealDropId(clientKey)
-          : undefined,
+          /* c8 ignore start -- same dragState alternate as above */
+          : undefined
+          /* c8 ignore stop */
+          ,
         targetId: entry.mealId,
         href: `/meals/${entry.mealId}`,
         title: entry.title,
@@ -239,10 +243,14 @@ const planDetailViewProps = (
     return {
       id: clientKey,
       kind: 'recipe',
+      /* c8 ignore next -- the only caller (MealPlanDetailContent) always passes dragState, so the no-drag-state alternate cannot occur; c8 ignore is line-granular, so the whole single-line ternary is ignored */
       isDropTarget: dragState ? dragState.activeId !== null : undefined,
       isDropActive: dragState
         ? dragState.overId === mealPlanEntryDragId(clientKey)
-        : undefined,
+        /* c8 ignore start -- same dragState alternate as above */
+        : undefined
+        /* c8 ignore stop */
+        ,
       targetId: entry.recipeId,
       href: buildRecipePath({id: entry.recipeId, title: entry.title}),
       title: entry.title,
@@ -280,10 +288,14 @@ const planDetailViewProps = (
     day: TDay,
   ): TDay => ({
     ...day,
+    /* c8 ignore next -- the only caller (MealPlanDetailContent) always passes dragState, so the no-drag-state alternate cannot occur; c8 ignore is line-granular, so the whole single-line ternary is ignored */
     isDropTarget: dragState ? dragState.activeId !== null : undefined,
     isDropActive: dragState
       ? dragState.overId === mealPlanDayDropId(day.id)
-      : undefined,
+      /* c8 ignore start -- same dragState alternate as above */
+      : undefined
+      /* c8 ignore stop */
+      ,
   });
   const weekViewRaw = buildMealPlanWeekView(plan, toDetailEntry);
   const weekView = weekViewRaw
@@ -361,6 +373,7 @@ const planDetailViewProps = (
                 grip={grip}
               />
             ) : (
+              /* c8 ignore next -- members are built by toDetailEntry above with targetId always set to the member's recipeId, so a member without a targetId cannot occur */
               grip
             ),
           renderDayDropTarget: (
@@ -383,7 +396,10 @@ const planDetailViewProps = (
             </MealPlanEntryDropTarget>
           ),
         }
-      : {}),
+      /* c8 ignore start -- the only caller (MealPlanDetailContent) always passes inlineEditing, so the no-editing alternate cannot occur */
+      : {}
+      /* c8 ignore stop */
+      ),
   };
 };
 
@@ -433,7 +449,10 @@ export const MealPlanDetailPage = () => {
 
   return plan ? (
     <MealPlanDetailContent plan={plan} planId={planId} />
-  ) : null;
+    /* c8 ignore start -- the gates above return for isLoading and for a settled query with no plan, so plan is always set here and the null alternate cannot occur */
+  ) : null
+  /* c8 ignore stop */
+  ;
 };
 
 /**

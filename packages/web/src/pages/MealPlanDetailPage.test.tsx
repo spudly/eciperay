@@ -3,12 +3,48 @@ import {act, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {http, HttpResponse} from 'msw';
 import {Route, Routes} from 'react-router-dom';
+import {vi} from 'vitest';
 
-import {MEAL_ID, PLAN_ID} from '../test/fixtures/meal.js';
+import {makeMealPlanDetail, MEAL_ID, PLAN_ID} from '../test/fixtures/meal.js';
 import {server} from '../test/msw/server.js';
 import {makeQueryClient, renderWithProviders} from '../test/testUtils.js';
 
 import {MealPlanDetailPage} from './MealPlanDetailPage.js';
+
+// The page's drag handlers are wired through DndContext props.
+// jsdom has no layout, so dnd-kit's collision detection never
+// changes the `over` target mid-drag (no onDragOver fires in a
+// real simulated drag); capture the props through a pass-through
+// DndContext so tests can invoke the handlers directly, exactly
+// as dnd-kit would. Everything else from the module is the real
+// implementation, so drag handles and drop targets behave as
+// usual in every test in this file.
+type CapturedDndProps = {
+  onDragStart?: (event: {active: {id: string}}) => void;
+  onDragOver?: (event: {over: {id: string} | null}) => void;
+  onDragEnd?: (event: {
+    active: {id: string};
+    over: {id: string} | null;
+  }) => void;
+  onDragCancel?: () => void;
+};
+const capturedDndProps: {current: CapturedDndProps | null} = {current: null};
+
+vi.mock('@dnd-kit/core', async importOriginal => {
+  const actual = await importOriginal<typeof import('@dnd-kit/core')>();
+  const React = await import('react');
+  return {
+    ...actual,
+    DndContext: (props: Record<string, unknown>) => {
+      capturedDndProps.current = props as CapturedDndProps;
+      return React.createElement(
+        actual.DndContext,
+        props,
+        props.children as React.ReactNode,
+      );
+    },
+  };
+});
 
 describe('MealPlanDetailPage', () => {
   beforeEach(() => {
@@ -344,6 +380,621 @@ describe('MealPlanDetailPage', () => {
     expect(
       screen.getByText('500 / 1,800–2,200 · Below goal'),
     ).toBeInTheDocument();
+  });
+
+  test('renders over and on-track goal rows with max-only and unbounded ranges', async () => {
+    server.use(
+      http.get(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
+        HttpResponse.json(
+          makeMealPlanDetail({
+            startsOn: null,
+            endsOn: null,
+            nutrition: {
+              calories: 2500,
+              proteinG: 50,
+              carbsG: 40,
+              fatG: 10,
+              fiberG: 5,
+              sugarG: 8,
+              sodiumMg: 900,
+              preparedWeightG: 800,
+              satietyScore: 42,
+              status: 'ready',
+              perDay: null,
+            },
+            goalProgress: {
+              calories: {
+                min: 1800,
+                max: 2200,
+                actual: 2500,
+                delta: 300,
+                band: 'over',
+              },
+              proteinG: {
+                min: null,
+                max: 100,
+                actual: 50,
+                delta: -50,
+                band: 'onTrack',
+              },
+              carbsG: null,
+              fatG: null,
+              satietyScore: {
+                min: null,
+                max: null,
+                actual: 42,
+                delta: 0,
+                band: 'onTrack',
+              },
+            },
+          }),
+        ),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('This week')).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText('2,500 / 1,800–2,200 · Above goal'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Protein (plan total)')).toBeInTheDocument();
+    expect(screen.getByText('50 / up to 100 · On track')).toBeInTheDocument();
+    expect(
+      screen.getByText('Satiety (plan-wide score)'),
+    ).toBeInTheDocument();
+    // An unbounded field has an empty range label: the value reads
+    // "42 /  · On track" (the range slot is blank).
+    expect(
+      screen.getByText(content => content.startsWith('42 /')),
+    ).toBeInTheDocument();
+  });
+
+  test('renders a protein goal row when calorie progress is absent', async () => {
+    server.use(
+      http.get(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
+        HttpResponse.json(
+          makeMealPlanDetail({
+            startsOn: null,
+            endsOn: null,
+            nutrition: {
+              calories: 500,
+              proteinG: 120,
+              carbsG: 40,
+              fatG: 10,
+              fiberG: 5,
+              sugarG: 8,
+              sodiumMg: 900,
+              preparedWeightG: 800,
+              satietyScore: 50,
+              status: 'ready',
+              perDay: null,
+            },
+            goalProgress: {
+              calories: null,
+              proteinG: {
+                min: 100,
+                max: null,
+                actual: 120,
+                delta: 20,
+                band: 'over',
+              },
+              carbsG: null,
+              fatG: null,
+              satietyScore: null,
+            },
+          }),
+        ),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('This week')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Protein (plan total)')).toBeInTheDocument();
+    expect(
+      screen.getByText('120 / at least 100 · Above goal'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Calories \(/)).not.toBeInTheDocument();
+  });
+
+  test('shows the set-goals hint when nutrition is unavailable and there is no goal progress', async () => {
+    server.use(
+      http.get(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
+        HttpResponse.json(
+          makeMealPlanDetail({
+            nutrition: {
+              calories: 0,
+              proteinG: 0,
+              carbsG: 0,
+              fatG: 0,
+              fiberG: 0,
+              sugarG: 0,
+              sodiumMg: 0,
+              preparedWeightG: 0,
+              satietyScore: 0,
+              status: 'unavailable',
+              perDay: null,
+            },
+            goalProgress: null,
+          }),
+        ),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('This week')).toBeInTheDocument();
+    });
+    // goalsSectionVisibility "shown": with unavailable nutrition and
+    // no progress the goals section still renders its hint card.
+    expect(
+      screen.getByRole('link', {name: 'Set nutrition goals'}),
+    ).toHaveAttribute('href', '/profile');
+  });
+
+  test('renders goal rows when nutrition is unavailable but progress exists', async () => {
+    server.use(
+      http.get(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
+        HttpResponse.json(
+          makeMealPlanDetail({
+            nutrition: {
+              calories: 0,
+              proteinG: 0,
+              carbsG: 0,
+              fatG: 0,
+              fiberG: 0,
+              sugarG: 0,
+              sodiumMg: 0,
+              preparedWeightG: 0,
+              satietyScore: 0,
+              status: 'unavailable',
+              perDay: null,
+            },
+            goalProgress: {
+              calories: {
+                min: 1800,
+                max: 2200,
+                actual: 71,
+                delta: -1729,
+                band: 'under',
+              },
+              proteinG: null,
+              carbsG: null,
+              fatG: null,
+              satietyScore: null,
+            },
+          }),
+        ),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('This week')).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText('71 / 1,800–2,200 · Below goal'),
+    ).toBeInTheDocument();
+  });
+
+  test('renders a plan with no nutrition, no goals, and no entries', async () => {
+    server.use(
+      http.get(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
+        HttpResponse.json(makeMealPlanDetail()),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('This week')).toBeInTheDocument();
+    });
+    expect(screen.getByText('2026-01-01 – 2026-01-07')).toBeInTheDocument();
+  });
+
+  test('shows a generic error state when the plan fails to load', async () => {
+    server.use(
+      http.get(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
+        HttpResponse.json({error: 'Internal error'}, {status: 500}),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Page not found')).not.toBeInTheDocument();
+  });
+
+  test('shows a not-found state when the query settles with no plan and no error', async () => {
+    server.use(
+      http.get(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
+        HttpResponse.json(null),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Page not found')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
+  });
+
+  test('renders entry nutrition suffixes and plural recipe counts in the day view', async () => {
+    const entryNutrition = {
+      calories: 200,
+      proteinG: 20,
+      carbsG: 30,
+      fatG: 10,
+      fiberG: 5,
+      sugarG: 8,
+      sodiumMg: 900,
+      preparedWeightG: 800,
+      satietyScore: 60,
+      status: 'ready' as const,
+      perDay: null,
+    };
+    server.use(
+      http.get(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
+        HttpResponse.json(
+          makeMealPlanDetail({
+            entries: [
+              {
+                type: 'meal',
+                id: 'entry-meal',
+                mealId: MEAL_ID,
+                sortOrder: 0,
+                quantity: 1,
+                day: null,
+                title: 'Sunday Dinner',
+                memberCount: 2,
+                recipeCount: 2,
+                nutrition: entryNutrition,
+              },
+              {
+                type: 'recipe',
+                id: 'entry-recipe',
+                recipeId: 'recipe-uuid-1',
+                sortOrder: 1,
+                quantity: 1,
+                day: null,
+                servingsToCook: 4,
+                servingsToEat: 2,
+                title: 'Test Recipe',
+                imageUrl: null,
+                recipeServings: 4,
+                accessLost: false,
+                nutrition: entryNutrition,
+                satietyScore: null,
+                nutritionStatus: null,
+                calories: null,
+                proteinG: null,
+                carbsG: null,
+                fatG: null,
+              },
+            ],
+          }),
+        ),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('This week')).toBeInTheDocument();
+    });
+    const viewDayButtons = screen.getAllByRole('button', {
+      name: 'View Thursday on its own',
+    });
+    await userEvent.click(viewDayButtons[0]!);
+    const suffix =
+      '200 cal · 20g protein · 30g carbs · 25g net carbs · 10g fat · satiety 60';
+    expect(screen.getByText(`Qty 1 · 2 recipes · ${suffix}`)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `Qty 1 · Servings to cook: 4 · Servings to eat: 2 · ${suffix}`,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  test('navigates months through the DS month buttons', async () => {
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('January 2026')).toBeInTheDocument();
+    });
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Next month'}),
+    );
+    await waitFor(() => {
+      expect(screen.getByText('February 2026')).toBeInTheDocument();
+    });
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Previous month'}),
+    );
+    await waitFor(() => {
+      expect(screen.getByText('January 2026')).toBeInTheDocument();
+    });
+  });
+
+  test('anchors month navigation on the first dated entry for an undated plan', async () => {
+    server.use(
+      http.get(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
+        HttpResponse.json(
+          makeMealPlanDetail({
+            startsOn: null,
+            endsOn: null,
+            entries: [
+              {
+                type: 'recipe',
+                id: 'entry-recipe',
+                recipeId: 'recipe-uuid-1',
+                sortOrder: 0,
+                quantity: 1,
+                day: '2026-03-05',
+                servingsToCook: 4,
+                servingsToEat: 2,
+                title: 'Test Recipe',
+                imageUrl: null,
+                recipeServings: 4,
+                accessLost: false,
+                nutrition: null,
+                satietyScore: null,
+                nutritionStatus: null,
+                calories: null,
+                proteinG: null,
+                carbsG: null,
+                fatG: null,
+              },
+            ],
+          }),
+        ),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('March 2026')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+  });
+
+  test('opens and cancels the move-to-day picker', async () => {
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('This week')).toBeInTheDocument();
+    });
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Move an entry to another day'}),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', {name: 'Cancel moving'}),
+      ).toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole('button', {
+        name: 'Move Sunday Dinner to another day',
+      }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Cancel moving'}),
+    );
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', {name: 'Cancel moving'}),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  test('opens and cancels the entry pickers from the day view', async () => {
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('This week')).toBeInTheDocument();
+    });
+    const viewDayButtons = screen.getAllByRole('button', {
+      name: 'View Thursday on its own',
+    });
+    await userEvent.click(viewDayButtons[0]!);
+    // Add a meal to the focused day.
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Add meal to Thursday'}),
+    );
+    await waitFor(() => {
+      expect(screen.getByText(/Add a meal to/)).toBeInTheDocument();
+    });
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Cancel adding'}),
+    );
+    await waitFor(() => {
+      expect(screen.queryByText(/Add a meal to/)).not.toBeInTheDocument();
+    });
+    // Add a recipe to the meal entry on the same day.
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Add recipe to Sunday Dinner'}),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByText('Add a recipe to Sunday Dinner'),
+      ).toBeInTheDocument();
+    });
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Cancel adding'}),
+    );
+    await waitFor(() => {
+      expect(
+        screen.queryByText('Add a recipe to Sunday Dinner'),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  test('routes drag lifecycle events through the page handlers', async () => {
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('This week')).toBeInTheDocument();
+    });
+    const handlers = capturedDndProps.current;
+    expect(handlers?.onDragStart).toBeTypeOf('function');
+    expect(handlers?.onDragOver).toBeTypeOf('function');
+    expect(handlers?.onDragEnd).toBeTypeOf('function');
+    expect(handlers?.onDragCancel).toBeTypeOf('function');
+    // Unresolvable drag ids: the shared drag core answers no
+    // outcome, so the handlers only move the host's drag state —
+    // over a target, then over nothing, end over a target, end
+    // over nothing, and a cancel.
+    act(() => {
+      handlers?.onDragStart?.({active: {id: 'active-1'}});
+    });
+    act(() => {
+      handlers?.onDragOver?.({over: {id: 'over-1'}});
+    });
+    act(() => {
+      handlers?.onDragOver?.({over: null});
+    });
+    act(() => {
+      handlers?.onDragEnd?.({active: {id: 'active-1'}, over: {id: 'over-1'}});
+    });
+    act(() => {
+      handlers?.onDragStart?.({active: {id: 'active-1'}});
+    });
+    act(() => {
+      handlers?.onDragEnd?.({active: {id: 'active-1'}, over: null});
+    });
+    act(() => {
+      handlers?.onDragStart?.({active: {id: 'active-1'}});
+    });
+    act(() => {
+      handlers?.onDragCancel?.();
+    });
+    expect(screen.getByText('This week')).toBeInTheDocument();
+  });
+
+  test('drags an entry with the keyboard sensor', async () => {
+    const user = userEvent.setup();
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('This week')).toBeInTheDocument();
+    });
+    const viewDayButtons = screen.getAllByRole('button', {
+      name: 'View Thursday on its own',
+    });
+    await user.click(viewDayButtons[0]!);
+    // A drag started and cancelled with Escape leaves the plan alone.
+    screen.getByRole('button', {name: 'Drag Sunday Dinner'}).focus();
+    await user.keyboard('[Space]');
+    await user.keyboard('[Escape]');
+    expect(
+      screen.getByRole('link', {name: /Meal · Sunday Dinner/}),
+    ).toBeInTheDocument();
+    // A full keyboard drag: start, move, drop.
+    screen.getByRole('button', {name: 'Drag Sunday Dinner'}).focus();
+    await user.keyboard('[Space]');
+    await user.keyboard('[ArrowDown]');
+    await user.keyboard('[Space]');
+    expect(screen.getByText('This week')).toBeInTheDocument();
   });
 
   test('renders goal copy from the en-XA Lingui catalog (#465)', async () => {

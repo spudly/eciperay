@@ -1,4 +1,4 @@
-import {screen, waitFor} from '@testing-library/react';
+import {fireEvent, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Route, Routes, useLocation} from 'react-router-dom';
 import {beforeEach, describe, expect, test, vi} from 'vitest';
@@ -323,5 +323,124 @@ describe('ImportReviewPage', () => {
       expect(mockStartImportEdits).toHaveBeenCalledWith('recipe-uuid-1');
     });
     expect(await screen.findByText('Editing draft')).toBeInTheDocument();
+  });
+
+  test('accepts without a declaration when provenance is server-derived', async () => {
+    const {eciperay} = await import('../lib/api.js');
+    vi.mocked(eciperay.recipes.get).mockResolvedValueOnce({
+      id: 'recipe-uuid-1',
+      recipeId: 'recipe-uuid-1',
+      versionId: 'version-uuid-1',
+      versionNumber: 1,
+      title: 'Imported Pasta',
+      description: 'Tasty',
+      servings: 4,
+      prepTimeMin: 10,
+      cookTimeMin: 20,
+      ingredients: [],
+      instructions: [],
+      tags: [],
+      tagIds: [],
+      imageUrl: null,
+      sourceUrl: null,
+      provenance: {source: 'import_text', detail: 'Pasted recipe text'},
+      createdVia: 'text',
+      isContentLocked: true,
+    } as never);
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/import/review/:recipeId"
+          element={<ImportReviewPage />}
+        />
+      </Routes>,
+      {route: '/import/review/recipe-uuid-1'},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Imported Pasta')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('button', {name: 'Looks good'}));
+    await waitFor(() => {
+      expect(mockAcceptImport).toHaveBeenCalledWith('recipe-uuid-1');
+    });
+    expect(mockPatchProvenance).not.toHaveBeenCalled();
+  });
+
+  test('blocks accept when provenance is missing entirely', async () => {
+    const {eciperay} = await import('../lib/api.js');
+    vi.mocked(eciperay.recipes.get).mockResolvedValueOnce({
+      id: 'recipe-uuid-1',
+      recipeId: 'recipe-uuid-1',
+      versionId: 'version-uuid-1',
+      versionNumber: 1,
+      title: 'Imported Pasta',
+      description: 'Tasty',
+      servings: 4,
+      prepTimeMin: 10,
+      cookTimeMin: 20,
+      ingredients: [],
+      instructions: [],
+      tags: [],
+      tagIds: [],
+      imageUrl: null,
+      sourceUrl: null,
+      createdVia: 'url',
+      isContentLocked: true,
+    } as never);
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/import/review/:recipeId"
+          element={<ImportReviewPage />}
+        />
+      </Routes>,
+      {route: '/import/review/recipe-uuid-1'},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Imported Pasta')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('button', {name: 'Looks good'}));
+    expect(
+      await screen.findByText(
+        'Choose where this recipe came from before saving.',
+      ),
+    ).toBeInTheDocument();
+    expect(mockAcceptImport).not.toHaveBeenCalled();
+    expect(mockPatchProvenance).not.toHaveBeenCalled();
+  });
+
+  test('saves a changed provenance before accepting', async () => {
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/import/review/:recipeId"
+          element={<ImportReviewPage />}
+        />
+      </Routes>,
+      {route: '/import/review/recipe-uuid-1'},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Imported Pasta')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('combobox'));
+    // The Tamagui select's options carry pointer-events: none in jsdom,
+    // which userEvent refuses to click; fireEvent dispatches the click
+    // the option's handler expects.
+    fireEvent.click(
+      await screen.findByRole('option', {name: 'Cookbook'}),
+    );
+    const valueField = await screen.findByLabelText('Cookbook name');
+    await userEvent.clear(valueField);
+    await userEvent.type(valueField, 'Family Cookbook');
+    await userEvent.click(screen.getByRole('button', {name: 'Looks good'}));
+    await waitFor(() => {
+      expect(mockPatchProvenance).toHaveBeenCalledWith('recipe-uuid-1', {
+        source: 'import_cookbook_photo',
+        detail: 'Family Cookbook',
+      });
+    });
+    await waitFor(() => {
+      expect(mockAcceptImport).toHaveBeenCalledWith('recipe-uuid-1');
+    });
   });
 });

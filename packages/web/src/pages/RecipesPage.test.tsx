@@ -1,4 +1,4 @@
-import {act, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {http, HttpResponse} from 'msw';
 import {StrictMode} from 'react';
@@ -13,6 +13,37 @@ import {server} from '../test/msw/server.js';
 import {renderWithProviders} from '../test/testUtils.js';
 
 import {RecipesPage} from './RecipesPage.js';
+
+// The DS page paginates through a web scroll sentinel: with no
+// IntersectionObserver in jsdom it falls back to a window-scroll
+// check (near the document bottom, after a real scroll). A scrolled
+// window (scrollY > 0) at the bottom fires every section's
+// end-reached handler, which is how the host's onLoadMore runs here.
+const scrollWindowToEnd = async () => {
+  await act(async () => {
+    Object.defineProperty(window, 'scrollY', {
+      value: 100,
+      configurable: true,
+    });
+    window.dispatchEvent(new Event('scroll'));
+  });
+};
+
+const resetWindowScroll = () => {
+  Object.defineProperty(window, 'scrollY', {
+    value: 0,
+    configurable: true,
+  });
+};
+
+const makeOwnPage = (prefix: string, count: number) =>
+  Array.from({length: count}, (_, index) =>
+    makeRecipeDetail({
+      id: `${prefix}-${index}`,
+      title: `${prefix} ${index}`,
+      slug: `${prefix}-${index}`,
+    }),
+  );
 
 // The host renders the design system's RecipesPage (B7 cluster 5);
 // these tests drive that page's real DOM: rows are links named for
@@ -1020,6 +1051,330 @@ describe('RecipesPage', () => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
   });
+
+  test('scrolling to the end loads next pages and retries failed ones from the error row', async () => {
+    let ownNextCalls = 0;
+    let sharedNextCalls = 0;
+    server.use(
+      http.get('http://localhost:8080/api/recipes', ({request}) => {
+        const offset = Number(
+          new URL(request.url).searchParams.get('offset') ?? 0,
+        );
+        if (offset === 0) {
+          return HttpResponse.json(makeOwnPage('Own', 20));
+        }
+        ownNextCalls += 1;
+        return HttpResponse.json({error: 'boom'}, {status: 500});
+      }),
+      http.get('http://localhost:8080/api/recipes/shared-with-me', ({request}) => {
+        const offset = Number(
+          new URL(request.url).searchParams.get('offset') ?? 0,
+        );
+        if (offset === 0) {
+          return HttpResponse.json(makeOwnPage('SharedNext', 20));
+        }
+        sharedNextCalls += 1;
+        return HttpResponse.json({error: 'boom'}, {status: 500});
+      }),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Own 0')).toBeInTheDocument();
+    });
+    await scrollWindowToEnd();
+    // Both own-section continuations fail and latch the section's
+    // load-more error row (the discovery query has no next page
+    // here, so its continuation is skipped).
+    await waitFor(() => {
+      expect(
+        screen.getByText("Couldn't load more recipes."),
+      ).toBeInTheDocument();
+    });
+    expect(ownNextCalls).toBeGreaterThanOrEqual(1);
+    expect(sharedNextCalls).toBeGreaterThanOrEqual(1);
+    // The error row's retry re-runs fetchNextPage on both failed
+    // own-section queries (each fails again and stays latched).
+    fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
+    await waitFor(() => {
+      expect(ownNextCalls).toBeGreaterThanOrEqual(2);
+      expect(sharedNextCalls).toBeGreaterThanOrEqual(2);
+    });
+    resetWindowScroll();
+  });
+
+  test('shows the own-section load error when the own queries fail before any rows load', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/recipes', () =>
+        HttpResponse.json({error: 'boom'}, {status: 500}),
+      ),
+      http.get('http://localhost:8080/api/recipes/shared-with-me', () =>
+        HttpResponse.json([]),
+      ),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(
+        screen.getByText("Couldn't load your recipes."),
+      ).toBeInTheDocument();
+    });
+    expect(
+      screen.queryByText("Couldn't load more recipes."),
+    ).not.toBeInTheDocument();
+  });
+
+  test('retries a failed own first page when shared rows already loaded', async () => {
+    let ownCalls = 0;
+    server.use(
+      http.get('http://localhost:8080/api/recipes', () => {
+        ownCalls += 1;
+        return HttpResponse.json({error: 'boom'}, {status: 500});
+      }),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getAllByText('Shared Pasta').length).toBeGreaterThan(0);
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByText("Couldn't load more recipes."),
+      ).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('button', {name: 'Try again'}));
+    await waitFor(() => {
+      expect(ownCalls).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  test('retries a failed shared first page when own rows already loaded', async () => {
+    let sharedCalls = 0;
+    server.use(
+      http.get('http://localhost:8080/api/recipes/shared-with-me', () => {
+        sharedCalls += 1;
+        return HttpResponse.json({error: 'boom'}, {status: 500});
+      }),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByText("Couldn't load more recipes."),
+      ).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('button', {name: 'Try again'}));
+    await waitFor(() => {
+      expect(sharedCalls).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  test('scrolling with no next pages fetches nothing more', async () => {
+    let ownCalls = 0;
+    let sharedCalls = 0;
+    let discoveryCalls = 0;
+    server.use(
+      http.get('http://localhost:8080/api/recipes', () => {
+        ownCalls += 1;
+        return HttpResponse.json(makeOwnPage('Solo Own', 1));
+      }),
+      http.get('http://localhost:8080/api/recipes/shared-with-me', () => {
+        sharedCalls += 1;
+        return HttpResponse.json(makeOwnPage('Solo Shared', 1));
+      }),
+      http.get('http://localhost:8080/api/public/recipes', () => {
+        discoveryCalls += 1;
+        return HttpResponse.json([
+          {
+            id: 'disc-solo',
+            slug: 'disc-solo',
+            title: 'Disc Solo',
+            description: 'A public recipe',
+            servings: 4,
+            prepTimeMin: 10,
+            cookTimeMin: 25,
+            imageUrl: null,
+            visibility: 'public',
+            authorDisplayName: 'Chef Alex',
+            updatedAt: '2024-01-01T00:00:00.000Z',
+            tags: [],
+            communityRating: null,
+            satietyScore: null,
+            nutritionStatus: null,
+            calories: null,
+            proteinG: null,
+            carbsG: null,
+            fatG: null,
+          },
+        ]);
+      }),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Solo Own 0')).toBeInTheDocument();
+    });
+    await scrollWindowToEnd();
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 300));
+    });
+    expect(ownCalls).toBe(1);
+    expect(sharedCalls).toBe(1);
+    expect(discoveryCalls).toBe(1);
+    resetWindowScroll();
+  });
+
+  test('a failed discovery next page keeps its rows and shows no first-load error', async () => {
+    let discoveryCalls = 0;
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes', ({request}) => {
+        const offset = Number(
+          new URL(request.url).searchParams.get('offset') ?? 0,
+        );
+        discoveryCalls += 1;
+        if (offset === 0) {
+          return HttpResponse.json(
+            Array.from({length: 20}, (_, index) => ({
+              id: `discf-${index}`,
+              slug: `discf-${index}`,
+              title: `DiscF ${index}`,
+              description: 'A public recipe',
+              servings: 4,
+              prepTimeMin: 10,
+              cookTimeMin: 25,
+              imageUrl: null,
+              visibility: 'public',
+              authorDisplayName: 'Chef Alex',
+              updatedAt: '2024-01-01T00:00:00.000Z',
+              tags: [],
+              communityRating: null,
+              satietyScore: null,
+              nutritionStatus: null,
+              calories: null,
+              proteinG: null,
+              carbsG: null,
+              fatG: null,
+            })),
+          );
+        }
+        return HttpResponse.json({error: 'boom'}, {status: 500});
+      }),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('DiscF 0')).toBeInTheDocument();
+    });
+    await scrollWindowToEnd();
+    await waitFor(() => {
+      expect(discoveryCalls).toBeGreaterThanOrEqual(2);
+    });
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 300));
+    });
+    expect(screen.getByText('DiscF 0')).toBeInTheDocument();
+    expect(
+      screen.queryByText(/couldn't load public recipes/i),
+    ).not.toBeInTheDocument();
+    resetWindowScroll();
+  });
+
+  test('shows the discovery error when the public feed fails its first load', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes', () =>
+        HttpResponse.json({error: 'boom'}, {status: 500}),
+      ),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          "We couldn't load public recipes. Check your connection and try again.",
+        ),
+      ).toBeInTheDocument();
+    });
+  });
+
+  test('discovery section shows the search empty title when a search matches no public recipes', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes', () =>
+        HttpResponse.json([]),
+      ),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await userEvent.type(
+      screen.getByPlaceholderText('Search recipes…'),
+      'zzz',
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByText('No public recipes match your search.'),
+      ).toBeInTheDocument();
+    });
+  });
+
+  test('discovery section shows the filter empty title when a filter matches no public recipes', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes', () =>
+        HttpResponse.json([]),
+      ),
+    );
+    const user = userEvent.setup();
+    await renderWithProviders(<RecipesPage />);
+    await user.click(screen.getByRole('button', {name: 'Add a filter'}));
+    await user.click(
+      screen.getByRole('button', {name: 'Add Ingredient filter'}),
+    );
+    await user.type(
+      await screen.findByRole('textbox', {name: /ingredient/i}),
+      'x',
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByText('No public recipes match those filters.'),
+      ).toBeInTheDocument();
+    });
+  });
+
+  test('adding then removing the sort filter runs the sort change callbacks', async () => {
+    const user = userEvent.setup();
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('button', {name: 'Add a filter'}));
+    await user.click(screen.getByRole('button', {name: 'Add Sort filter'}));
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', {name: 'Remove Sort filter'}),
+      ).toBeInTheDocument();
+    });
+    // Removing an added filter clears it through its ordinary
+    // change callbacks (the bar's clear-on-remove contract), which
+    // is what drives the host's sort / sort-direction wrappers.
+    await user.click(
+      screen.getByRole('button', {name: 'Remove Sort filter'}),
+    );
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', {name: 'Remove Sort filter'}),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  test('skip closes the cook-log form when no save is pending', async () => {
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    });
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Log a cook of Test Recipe'}),
+    );
+    await waitFor(() => {
+      expect(screen.getByText('How did it go?')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('button', {name: 'Skip'}));
+    await waitFor(() => {
+      expect(screen.queryByText('How did it go?')).not.toBeInTheDocument();
+    });
+  });
 });
 
 // The signed-out rendering of this same page (#622): the public-feed
@@ -1250,6 +1605,75 @@ describe('RecipesPage (signed-out public browse)', () => {
       expect(
         screen.getByText(/couldn't load public recipes/i),
       ).toBeInTheDocument();
+    });
+  });
+
+  test('scrolling to the end loads the next public page', async () => {
+    let callCount = 0;
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes', ({request}) => {
+        const offset = Number(
+          new URL(request.url).searchParams.get('offset') ?? 0,
+        );
+        callCount += 1;
+        if (offset === 0) {
+          return HttpResponse.json(
+            Array.from({length: RECIPE_LIST_PAGE_SIZE}, (_, index) =>
+              makeDiscoveryItem({
+                id: `public-${index}`,
+                slug: `public-${index}`,
+                title: `Public ${index}`,
+              }),
+            ),
+          );
+        }
+        return HttpResponse.json([
+          makeDiscoveryItem({
+            id: 'public-extra',
+            slug: 'public-extra',
+            title: 'Extra Public',
+          }),
+        ]);
+      }),
+    );
+    await renderWithProviders(<RecipesPage />, {withAuth: false});
+    await waitFor(() => {
+      expect(screen.getByText('Public 0')).toBeInTheDocument();
+    });
+    await scrollWindowToEnd();
+    await waitFor(() => {
+      expect(screen.getByText('Extra Public')).toBeInTheDocument();
+    });
+    // The sentinel recheck after the completed fetch fires the
+    // continuation once more; with no next page left it fetches
+    // nothing further.
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 300));
+    });
+    expect(callCount).toBe(2);
+    resetWindowScroll();
+  });
+
+  test('adding then removing the sort filter runs the sort change callbacks', async () => {
+    const user = userEvent.setup();
+    await renderWithProviders(<RecipesPage />, {withAuth: false});
+    await waitFor(() => {
+      expect(screen.getByText('Shared Pasta')).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('button', {name: 'Add a filter'}));
+    await user.click(screen.getByRole('button', {name: 'Add Sort filter'}));
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', {name: 'Remove Sort filter'}),
+      ).toBeInTheDocument();
+    });
+    await user.click(
+      screen.getByRole('button', {name: 'Remove Sort filter'}),
+    );
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', {name: 'Remove Sort filter'}),
+      ).not.toBeInTheDocument();
     });
   });
 });

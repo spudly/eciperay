@@ -188,6 +188,50 @@ describe('MealsHubPage', () => {
     expect(screen.getByText('No meal plans yet.')).toBeInTheDocument();
   });
 
+  test('renders satiety, omits net carbs when fiber is unknown, and omits a missing date range', async () => {
+    const nutrition = {
+      calories: 500,
+      proteinG: 30,
+      carbsG: 40,
+      fatG: 10,
+      fiberG: null,
+      sugarG: 5,
+      sodiumMg: 100,
+      preparedWeightG: 200,
+      satietyScore: 82,
+      status: 'ready' as const,
+      perDay: null,
+    };
+    server.use(
+      http.get('http://localhost:8080/api/meals', () =>
+        HttpResponse.json([makeMealSummary({nutrition})]),
+      ),
+      http.get('http://localhost:8080/api/meal-plans', () =>
+        HttpResponse.json([
+          makeMealPlanSummary({startsOn: null, endsOn: null}),
+        ]),
+      ),
+    );
+    await renderWithProviders(<MealsHubPage />);
+    // Fiber unknown: no net-carbs segment; a satiety score present:
+    // the satiety segment is appended after fat.
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          '1 recipe · 500 cal · 30g protein · 40g carbs · 10g fat · satiety 82',
+        ),
+      ).toBeInTheDocument();
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByText('Meal plans'));
+    });
+    // A plan with no date range (and no nutrition) is its entry count
+    // alone — no date or nutrition suffixes.
+    await waitFor(() => {
+      expect(screen.getByText('0 entries')).toBeInTheDocument();
+    });
+  });
+
   test('renders hub subtitles from the en-XA Lingui catalog (#465)', async () => {
     const nutrition = {
       calories: 500,

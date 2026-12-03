@@ -241,9 +241,11 @@ const SignedInRecipesPage = () => {
     };
     const serialized = JSON.stringify(restored);
     if (serialized === JSON.stringify(valuesRef.current)) {
+      /* c8 ignore start -- a pending restore for this key is always cleared by the catch-up effect below on the values change the restore itself makes, before any later POP effect can run, so this arm cannot be observed */
       if (pendingRestoreRef.current?.key === location.key) {
         pendingRestoreRef.current = null;
       }
+      /* c8 ignore stop */
       return;
     }
     pendingRestoreRef.current = {key: location.key, serialized};
@@ -282,6 +284,7 @@ const SignedInRecipesPage = () => {
         return;
       }
       const pending = pendingRestoreRef.current;
+      /* c8 ignore start -- writes run only from the debounced effect or the click/submit flush, and React flushes the restore's catch-up effect (which clears the pending marker) before any timer or user event, so a write can never observe a restore still catching up */
       if (
         pending &&
         pending.key === locationRef.current.key &&
@@ -291,6 +294,7 @@ const SignedInRecipesPage = () => {
         // saved state is newer than these live values.
         return;
       }
+      /* c8 ignore stop */
       const saved = parseRecipeListFilterValues(locationRef.current.state);
       if (
         saved &&
