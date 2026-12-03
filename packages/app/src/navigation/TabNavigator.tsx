@@ -3,8 +3,8 @@ import {queryKeys, useAuth, useFeedbackShortcutEnabled} from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
+import {eciperayTheme} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
-import {useTheme} from 'tamagui';
 
 import {AddScreen} from '../screens/AddScreen';
 import {CookingModeScreen} from '../screens/CookingModeScreen';
@@ -204,16 +204,19 @@ const ProfileStackNavigator = () => {
 export const TabNavigator = () => {
   const {enabled: feedbackShortcutEnabled} = useFeedbackShortcutEnabled();
   const showFeedbackTab = feedbackShortcutEnabled && POSTHOG_KEY.length > 0;
-  // Tint colors come from the active Tamagui theme (Warm Harvest
+  // Tint colors come from the app's Tamagui theme (Warm Harvest
   // terracotta primary), not hardcoded hexes — the previous hardcoded
   // indigo was a styling-migration leftover (spudly/eciperay#149).
-  const theme = useTheme();
-
+  // The theme values are read from the DS theme object the app's
+  // Tamagui config is built from (@eciperay/client's
+  // eciperayTamaguiConfig wraps eciperayTheme), instead of a direct
+  // tamagui useTheme import — app source must not import tamagui
+  // (#803, no-page-styling).
   return (
     <Tab.Navigator
       screenOptions={{
-        tabBarActiveTintColor: theme.primary.get(),
-        tabBarInactiveTintColor: theme.textMuted.get(),
+        tabBarActiveTintColor: eciperayTheme.semantic.primary,
+        tabBarInactiveTintColor: eciperayTheme.semantic.textMuted,
         // No tabBarIcon (#668): hosts no longer pick glyphs — DS
         // surfaces select their own icons from semantic identity
         // (DS #880), and @spudly/ui exports no tab-bar surface or

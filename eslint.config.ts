@@ -2,13 +2,59 @@ import {
   base,
   jest,
   node,
+  noPageStyling,
   react,
   reactNative,
   tailwind,
   typescript,
 } from '@spudly/eslint-config';
 
+import type {Linter} from 'eslint';
+
 import noClassnameOutsideComponentsPlugin from './eslint-rules/no-classname-outside-components.ts';
+
+// The TypeScript-pending boundary for packages/app and packages/web
+// (see the ignores comment inside the config below): every shared
+// rule block keeps ignoring those packages' TypeScript files, while
+// the repo-local styling-boundary blocks (10a/10b) lint them. The
+// styling blocks therefore need a TypeScript parser of their own —
+// they borrow the one the shared `typescript` section carries,
+// without its type-aware project service (the styling rules are
+// purely syntactic).
+const appWebTypeScriptIgnores = [
+  'packages/app/**/*.{ts,tsx,mts,cts}',
+  'packages/web/**/*.{ts,tsx,mts,cts}',
+];
+
+const withAppWebTypeScriptIgnores = (blocks: Linter.Config[]): Linter.Config[] =>
+  blocks.map(block => ({
+    ...block,
+    ignores: [...(block.ignores ?? []), ...appWebTypeScriptIgnores],
+  }));
+
+const typeScriptParser = typescript.find(
+  block => block.languageOptions?.['parser'],
+)?.languageOptions?.['parser'];
+
+// Plugins whose rules appear in app/web source's eslint-disable
+// comments. The styling blocks below are the only blocks that lint
+// app/web TypeScript today, so they must register these plugins
+// (rules left off — registration only) or ESLint errors on the
+// disable comments with "definition for rule … was not found". The
+// plugin objects are borrowed from the shared blocks that own them,
+// so no new dependency is introduced.
+const stylingBoundaryPlugins: Linter.Config['plugins'] = {};
+for (const block of [...typescript, ...base, ...react]) {
+  for (const [name, plugin] of Object.entries(block.plugins ?? {})) {
+    if (
+      ['@typescript-eslint', 'import-x', 'react-hooks', 'unicorn'].includes(
+        name,
+      )
+    ) {
+      stylingBoundaryPlugins[name] = plugin;
+    }
+  }
+}
 
 // Eciperay's ESLint config. The rule sets live in @spudly/eslint-config,
 // extracted from this file's previous 1,237-line version; this file only
@@ -48,16 +94,23 @@ export default [
   // web 502, app 431) — none of their sources are touched by this change,
   // and Stephen decided 2026-11-30 that the debt is follow-on burn-down
   // under #201, not part of this change. So for those four packages only,
-  // keep the pre-existing coverage boundary: the same global TypeScript
-  // ignores master had (typescriptPendingIgnores), narrowed to their
-  // paths. Their JS/CJS files are still linted exactly as on master, and
+  // keep the pre-existing coverage boundary: the same TypeScript ignores
+  // master had (typescriptPendingIgnores), narrowed to their paths.
+  // Their JS/CJS files are still linted exactly as on master, and
   // each package's ignores come out when its burn-down tranche lands.
+  //
+  // #803 wrinkle: server/mcp-server keep the GLOBAL ignores below, but
+  // app/web can no longer sit in a global-ignores block — a globally
+  // ignored file is invisible to every rule, so the no-page-styling
+  // ban adopted in section 10b could never fire there. Instead, every
+  // shared block below is composed through
+  // withAppWebTypeScriptIgnores, which keeps the identical boundary
+  // per-block, and only the repo-local styling-boundary blocks (10a
+  // and 10b) lint app/web TypeScript files.
   {
     ignores: [
       'packages/server/**/*.{ts,tsx,mts,cts}',
       'packages/mcp-server/**/*.{ts,tsx,mts,cts}',
-      'packages/app/**/*.{ts,tsx,mts,cts}',
-      'packages/web/**/*.{ts,tsx,mts,cts}',
     ],
   },
 
@@ -69,47 +122,51 @@ export default [
   // typescript-eslint's <6.1 peer cap), while compilation and
   // `npm run typecheck` run the TypeScript 7 compiler by path via the
   // `typescript7` alias.
-  ...typescript,
+  ...withAppWebTypeScriptIgnores(typescript),
 
   // Core rules, JS-file re-enables, import-x, unicorn, the CommonJS
   // config-file overrides, the coverage-ignore rule, the eslint-comments
   // discipline, and Prettier last (old sections 1, 1b, 3, 4, 4a, 10, 11,
   // 12-unicorn, 13).
-  ...base,
+  ...withAppWebTypeScriptIgnores(base),
 
   // React rules on @eslint-react plus react-hooks (old sections 5 and
   // 8c, plus their section-12 additions) and the vendored react-native
   // rules (old section 5). eslint-plugin-react and
   // eslint-plugin-react-native have no ESLint 10 releases — see the
   // @spudly/eslint-config README for the migration notes.
-  ...react,
-  ...reactNative,
+  ...withAppWebTypeScriptIgnores(react),
+  ...withAppWebTypeScriptIgnores(reactNative),
 
   // Node.js rules (old section 6, plus its section-12 additions). The
   // shared export is rules-only, so this repo attaches its own server
   // paths — the same scope the old section 6 used.
-  ...node.map(block => ({
-    ...block,
-    files: ['packages/server/**/*.ts', 'packages/mcp-server/**/*.ts'],
-  })),
+  ...withAppWebTypeScriptIgnores(
+    node.map(block => ({
+      ...block,
+      files: ['packages/server/**/*.ts', 'packages/mcp-server/**/*.ts'],
+    })),
+  ),
 
   // Jest rules (old section 7, plus its section-12 additions), scoped by
   // the shared export to Jest's naming conventions: test/spec suffixes,
   // jest.setup/jest.env/jest.setupEnv filenames, and __tests__/.
-  ...jest,
+  ...withAppWebTypeScriptIgnores(jest),
 
   // This repo's nonstandard Jest paths, which those conventions don't
   // cover: a root test/ setup file whose name isn't jest.*, and the
   // packages' src/test helper directories. Same blocks, local paths.
-  ...jest.map(block => ({
-    ...block,
-    files: ['test/failOnConsoleError.cjs', 'packages/*/src/test/**/*.ts'],
-  })),
+  ...withAppWebTypeScriptIgnores(
+    jest.map(block => ({
+      ...block,
+      files: ['test/failOnConsoleError.cjs', 'packages/*/src/test/**/*.ts'],
+    })),
+  ),
 
   // Tailwind v4 (old sections 8 and 8a applied one identical rule set to
   // the app and web packages; the shared export applies it per
   // component-file extension).
-  ...tailwind,
+  ...withAppWebTypeScriptIgnores(tailwind),
 
   // ─── 0b. Scripts tests — dedicated ESLint tsconfig (#732 T0) ─────────────
   // The root tsconfig excludes scripts/**/*.test.ts (they are not part of
@@ -156,6 +213,11 @@ export default [
   // client packages, so the rule is off for those packages only.
   {
     files: ['packages/web/**/*.{ts,tsx}', 'packages/client/**/*.{ts,tsx}'],
+    // Web TypeScript files keep the pending boundary (see the ignores
+    // comment at the top of this config): only sections 10a/10b lint
+    // them today, and this off-only relaxation has no rule to relax
+    // there until the web burn-down tranche lands.
+    ignores: ['packages/web/**/*.{ts,tsx,mts,cts}'],
     rules: {'import-x/no-cycle': 'off'},
   },
 
@@ -164,7 +226,16 @@ export default [
   // 15-line limit applies to pure logic; components get a higher ceiling.
   {
     files: ['packages/app/**/*.tsx', 'packages/web/**/*.tsx'],
-    ignores: ['packages/app/**/*.test.tsx', 'packages/web/**/*.test.tsx'],
+    // App/web TypeScript keeps the pending boundary (see the ignores
+    // comment at the top of this config): the rules relaxed here are
+    // inactive there until the burn-down tranches land, and without
+    // this a file matching only this off-only block would be parsed
+    // with the default parser and fail on TypeScript syntax.
+    ignores: [
+      'packages/app/**/*.test.tsx',
+      'packages/web/**/*.test.tsx',
+      ...appWebTypeScriptIgnores,
+    ],
     rules: {
       // Screen components and forms exceed 65 lines; file-level max-lines still applies
       'max-lines-per-function': 'off',
@@ -175,7 +246,10 @@ export default [
   // ─── 9a. App components — custom Text wrappers (PageTitle, ErrorText, etc.) ─
   {
     files: ['packages/app/src/components/**/*.tsx'],
-    ignores: ['packages/app/src/components/**/*.test.tsx'],
+    ignores: [
+      'packages/app/src/components/**/*.test.tsx',
+      ...appWebTypeScriptIgnores,
+    ],
     rules: {'react-native/no-raw-text': 'off'},
   },
 
@@ -187,13 +261,128 @@ export default [
     rules: {'react-native/no-raw-text': 'off'},
   },
 
+  // ─── 10b. UI — no direct styling in app/web source (#803) ────────────────
+  // All styling lives in @spudly/ui; app code never imports Tamagui
+  // primitives directly, sets className, or uses the inline style prop.
+  // The shared `noPageStyling` export is rules-only, so this repo
+  // attaches its app/web source paths and raises the shared 'warn' to
+  // 'error' (Stephen's directive in #803: 'warn' does not stop anything
+  // in CI).
+  ...noPageStyling.map(block => ({
+    ...block,
+    files: ['packages/app/src/**/*.{ts,tsx}', 'packages/web/src/**/*.{ts,tsx}'],
+    // Test files and test helpers are exempt, the same boundary
+    // section 10a draws: tests wrap the Tamagui provider to render
+    // components under test, and one suite (tamaguiTheme) has the
+    // Tamagui primitives themselves as its subject.
+    ignores: [
+      '**/*.test.{ts,tsx}',
+      '**/__tests__/**',
+      'packages/app/src/test/**',
+      'packages/web/src/test/**',
+    ],
+    // The shared blocks above keep ignoring app/web TypeScript (the
+    // pending boundary), so this block carries the TypeScript parser
+    // itself — without the type-aware project service, which the
+    // purely syntactic styling rules do not need.
+    ...(typeScriptParser
+      ? {languageOptions: {parser: typeScriptParser}}
+      : {}),
+    plugins: {...stylingBoundaryPlugins, ...block.plugins},
+    // Disable directives in app/web source target the pending rule
+    // sets; they are dormant, not unused, until the burn-down
+    // tranches land, so do not report them from this block.
+    linterOptions: {reportUnusedDisableDirectives: 'off'},
+    rules: {
+      ...block.rules,
+      'no-page-styling/no-page-styling': 'error',
+    },
+  })),
+
+  // Entry-point carve-out (the documented exception in the shared
+  // config): the app entry points own the Tamagui provider/theme
+  // bootstrap, so the ban does not apply to them. Only the web entry
+  // point needs listing — packages/app/App.tsx, the native entry
+  // point, sits outside the scoped src trees, so the ban never
+  // reaches it.
+  {
+    files: ['packages/web/src/main.tsx'],
+    rules: {'no-page-styling/no-page-styling': 'off'},
+  },
+
+  // ─── 10c. no-page-styling burn-down overrides (#803 follow-ons) ──────────
+  // The rule lands green without a blanket disable list: the files
+  // below still violate it and each group carries a filed follow-on
+  // that owns moving the styling behind @spudly/ui components. Each
+  // block is scoped to exactly its follow-on's files; remove a file
+  // from its block as the follow-on fixes it, and remove the block
+  // when its follow-on closes.
+  {
+    // #811 — meal-plan picker panels (Tamagui YStack/Text panels in
+    // the app and web hosts, plus the move-picker trigger label).
+    files: [
+      'packages/app/src/hosts/meals/MealPlanEntryPicker.tsx',
+      'packages/app/src/hosts/meals/MealPlanMovePicker.tsx',
+      'packages/app/src/screens/MealPlanDetailScreen.tsx',
+      'packages/web/src/components/MealPlanEntryPicker.tsx',
+      'packages/web/src/components/MealPlanMovePicker.tsx',
+    ],
+    rules: {'no-page-styling/no-page-styling': 'off'},
+  },
+  {
+    // #812 — ProfileScreen's Tamagui load-error state.
+    files: ['packages/app/src/screens/ProfileScreen.tsx'],
+    rules: {'no-page-styling/no-page-styling': 'off'},
+  },
+  {
+    // #813 — app RecipeForm's Tamagui composition and inline styles.
+    files: ['packages/app/src/hosts/recipe/RecipeForm.tsx'],
+    rules: {'no-page-styling/no-page-styling': 'off'},
+  },
+  {
+    // #814 — web RecipeFormHost's inline dialog/layout styles.
+    files: ['packages/web/src/pages/RecipeFormHost.tsx'],
+    rules: {'no-page-styling/no-page-styling': 'off'},
+  },
+  {
+    // #815 — remaining one-off inline style props in app/web hosts.
+    files: [
+      'packages/app/src/components/cooking/CookingModeParts.tsx',
+      'packages/app/src/hosts/recipe/RecipeDetailView.tsx',
+      'packages/app/src/screens/RecipesScreen.tsx',
+      'packages/web/src/components/MealPlanDrag.tsx',
+      'packages/web/src/components/recipe/SortableDragHandle.tsx',
+      'packages/web/src/pages/ImportImagePage.tsx',
+      'packages/web/src/pages/ProfilePage.tsx',
+      'packages/web/src/pages/RecipesPage.tsx',
+      'packages/web/src/pages/auth/AuthConfirmation.tsx',
+    ],
+    rules: {'no-page-styling/no-page-styling': 'off'},
+  },
+
   // ─── 10a. UI — className only inside src/components ───────────────────────
   // Stays local until the design-system rule (spudly/design-system#119)
   // exists; page components must not apply styling directly.
   {
     files: ['packages/app/src/**/*.tsx', 'packages/web/src/**/*.tsx'],
-    ignores: ['**/src/components/**', '**/*.test.tsx'],
-    plugins: {'eciperay-ui': noClassnameOutsideComponentsPlugin},
+    ignores: [
+      '**/src/components/**',
+      '**/*.test.tsx',
+      '**/__tests__/**',
+      'packages/app/src/test/**',
+      'packages/web/src/test/**',
+    ],
+    // Same borrowed-parser arrangement as section 10b: since #803
+    // this block actually lints app/web TSX instead of sitting behind
+    // the global pending ignores.
+    ...(typeScriptParser
+      ? {languageOptions: {parser: typeScriptParser}}
+      : {}),
+    plugins: {
+      ...stylingBoundaryPlugins,
+      'eciperay-ui': noClassnameOutsideComponentsPlugin,
+    },
+    linterOptions: {reportUnusedDisableDirectives: 'off'},
     rules: {'eciperay-ui/no-classname-outside-components': 'error'},
   },
 ];
