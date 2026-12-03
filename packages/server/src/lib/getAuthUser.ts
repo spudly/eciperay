@@ -41,10 +41,9 @@ const isCredentialRejection = (error: {
   error.status === 401 ||
   error.status === 403;
 
-export const lookupAuthUserFromRequest = async (
-  req: Request,
+export const lookupAuthUserFromToken = async (
+  token: string | null,
 ): Promise<AuthUserLookup> => {
-  const token = extractBearerToken(req);
   if (!token) {
     return {status: 'invalid'};
   }
@@ -55,7 +54,7 @@ export const lookupAuthUserFromRequest = async (
     data = result.data;
     error = result.error;
   } catch (error_) {
-    // Log the cause (never the bearer token): without it, an auth outage
+    // Log the cause (never the token): without it, an auth outage
     // and a network failure are indistinguishable behind the caller's 503.
     logger.warn(
       {err: error_},
@@ -76,9 +75,78 @@ export const lookupAuthUserFromRequest = async (
   return {status: 'unavailable'};
 };
 
+export const lookupAuthUserFromRequest = async (
+  req: Request,
+): Promise<AuthUserLookup> => lookupAuthUserFromToken(extractBearerToken(req));
+
 export const getAuthUserFromRequest = async (
   req: Request,
 ): Promise<User | null> => {
   const lookup = await lookupAuthUserFromRequest(req);
   return lookup.status === 'authenticated' ? lookup.user : null;
 };
+
+/**
+ * The session cookie the web client dual-writes alongside its
+ * localStorage session (#793, packages/web authSessionCookieStorage):
+ * the cookie's name is the Supabase storage key itself,
+ * `sb-<project-ref>-auth-token` (never the `-user` companion), and its
+ * value is the stored session JSON, percent-encoded by the writer.
+ */
+const AUTH_SESSION_COOKIE_KEY = /^sb-.+-auth-token$/;
+
+export const extractSessionTokenFromCookieHeader = (
+  cookieHeader: string | undefined,
+): string | null => {
+  if (!cookieHeader) {
+    return null;
+  }
+  for (const part of cookieHeader.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq === -1) {
+      continue;
+    }
+    const name = part.slice(0, eq).trim();
+    if (!AUTH_SESSION_COOKIE_KEY.test(name)) {
+      continue;
+    }
+    let raw = part.slice(eq + 1).trim();
+    try {
+      raw = decodeURIComponent(raw);
+    } catch {
+      return null;
+    }
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (
+        parsed !== null &&
+        typeof parsed === 'object' &&
+        'access_token' in parsed &&
+        typeof (parsed as {access_token: unknown}).access_token === 'string'
+      ) {
+        return (parsed as {access_token: string}).access_token;
+      }
+    } catch {
+      // Malformed session JSON: no usable credential — the caller maps
+      // this to `invalid`, exactly like a rejected token.
+      return null;
+    }
+    return null;
+  }
+  return null;
+};
+
+/**
+ * Cookie variant of the bearer lookup for document navigations (#793):
+ * browsers never send an Authorization header on a page load, so the
+ * SSR routes authenticate from the session cookie instead. The token is
+ * validated through the exact same `supabase.auth.getUser(token)` path
+ * and tri-state as the bearer lookup, so SSR personalization and the
+ * API agree on identity.
+ */
+export const lookupAuthUserFromCookie = async (
+  req: Request,
+): Promise<AuthUserLookup> =>
+  lookupAuthUserFromToken(
+    extractSessionTokenFromCookieHeader(req.headers.cookie),
+  );

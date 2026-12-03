@@ -32,12 +32,12 @@ jest.unstable_mockModule('../../lib/renderPublicRecipe.js', () => ({
   renderPublicRecipeStreamDeterministic: fakeSourceRender,
 }));
 
-const fakeSourceRecipesRender: RecipesStreamRenderer = (recipes, options) => {
+const fakeSourceRecipesRender: RecipesStreamRenderer = (data, options) => {
   queueMicrotask(() => options.onShellReady?.());
   return Promise.resolve({
     pipe(dest: NodeJS.WritableStream) {
       dest.end(
-        `<html><body>Source recipes: ${recipes.map(recipe => recipe.title).join(', ')}</body></html>`,
+        `<html><body>Source recipes: ${data.discovery.map(recipe => recipe.title).join(', ')}</body></html>`,
       );
       return dest;
     },
@@ -50,6 +50,16 @@ jest.unstable_mockModule('../../lib/renderRecipes.js', () => ({
 }));
 
 const {attachSsrRoutes} = await import('./attachSsrRoutes.js');
+const {resetSsrDocumentTemplateCache} = await import(
+  '../../lib/ssrDocumentTemplate.js'
+);
+
+// #793: SSR streams inside the built SPA document; the fixture stands
+// in for packages/web/dist/index.html.
+process.env['SSR_DOCUMENT_TEMPLATE_PATH'] = fileURLToPath(
+  new URL('../../test/fixtures/index.html', import.meta.url),
+);
+resetSsrDocumentTemplateCache();
 
 const mockPublicRecipeQueries = () => {
   const row = makeRecipeDetailRow({

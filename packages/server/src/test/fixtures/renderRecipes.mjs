@@ -6,13 +6,13 @@
 import {createElement} from 'react';
 import {renderToPipeableStream} from 'react-dom/server';
 
-export const renderRecipesStreamDeterministic = (recipes, options) =>
+export const renderRecipesStreamDeterministic = (data, options) =>
   Promise.resolve(
     renderToPipeableStream(
       createElement(
         'h1',
         null,
-        `Bundled recipes: ${recipes.map(recipe => recipe.title).join(', ')}`,
+        `Bundled recipes: ${data.discovery.map(recipe => recipe.title).join(', ')}`,
       ),
       options,
     ),

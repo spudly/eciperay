@@ -1,0 +1,95 @@
+import type {AppShellPageProps} from '@spudly/ui';
+
+/**
+ * SSR view-model for the DS AppShellPage header/footer wrap (#793):
+ * mirrors the web host's AppShell (packages/web/src/components/
+ * AppShell.tsx) as data — the server cannot import from the web
+ * package. A signed-out viewer gets the public nav (Home, Recipes)
+ * plus a Sign in action; a signed-in viewer gets the full nav, with
+ * the admin-only Tags item only for admins (the /auth/me isAdmin rule,
+ * #621), and the profile destination in the nav itself, so no header
+ * actions. The header search is data with inert callbacks, exactly
+ * like the page intent callbacks: the client re-renders the shell with
+ * live callbacks on takeover.
+ */
+
+export type SsrShellVariant = {
+  signedIn: boolean;
+  isAdmin: boolean;
+};
+
+const noop = () => {
+  // Intentionally inert in server-rendered HTML.
+};
+
+const allNavItems: NonNullable<AppShellPageProps['navItems']> = [
+  {id: 'home', label: 'Home', href: '/'},
+  {id: 'recipes', label: 'Recipes', href: '/recipes'},
+  {id: 'meals', label: 'Meals', href: '/meals?tab=plans'},
+  {id: 'add', label: 'Add', href: '/add'},
+  {id: 'tags', label: 'Tags', href: '/tags'},
+  {id: 'profile', label: 'Profile', href: '/profile'},
+];
+
+const publicNavItemIds: ReadonlySet<string> = new Set(['home', 'recipes']);
+
+// The web host's shared footer data (legalDocumentData.ts sharedFooter),
+// mirrored here as in buildRecipesPageProps.
+const ssrShellFooter: NonNullable<AppShellPageProps['footer']> = {
+  brand: {label: 'Eciperay', href: '/'},
+  columns: [
+    {
+      title: 'Explore',
+      links: [
+        {label: 'Discover', href: '/recipes'},
+        {label: 'Home', href: '/'},
+      ],
+    },
+    {
+      title: 'Account',
+      links: [
+        {label: 'Sign in', href: '/login'},
+        {label: 'Create account', href: '/signup'},
+        {label: 'Pricing', href: '/pay'},
+      ],
+    },
+    {
+      title: 'Legal',
+      links: [
+        {label: 'Privacy Policy', href: '/privacy'},
+        {label: 'Terms of Service', href: '/terms'},
+        {
+          label: 'Do Not Sell or Share My Personal Information',
+          href: '/privacy/consent',
+        },
+      ],
+    },
+  ],
+  storeLinks: [],
+  socialLinks: [],
+};
+
+export const buildAppShellProps = (
+  variant: SsrShellVariant,
+  activeItemId: string | null,
+): Omit<AppShellPageProps, 'children'> => ({
+  brand: {label: 'Eciperay', href: '/'},
+  navItems: !variant.signedIn
+    ? allNavItems.filter(item => publicNavItemIds.has(item.id))
+    : variant.isAdmin
+      ? allNavItems
+      : allNavItems.filter(item => item.id !== 'tags'),
+  navLabel: 'Eciperay sections',
+  activeItemId,
+  actions: !variant.signedIn
+    ? [{id: 'sign-in', label: 'Sign in', href: '/login'}]
+    : undefined,
+  search: {
+    label: 'Search recipes',
+    placeholder: 'Search recipes…',
+    value: '',
+    onValueChange: noop,
+    onSubmit: noop,
+  },
+  footer: ssrShellFooter,
+});

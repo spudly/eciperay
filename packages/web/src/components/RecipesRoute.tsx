@@ -12,10 +12,12 @@ import {AppShell} from './AppShell.js';
 // at the same URL: the page branches on auth (signed-in -> own +
 // shared + discovery sections; signed-out -> public-only
 // rendering), and the shell handles both signed-in and signed-out
-// users. The server renders /recipes with the public content for
-// SEO (see packages/server/src/routes/ssr/serveRecipesPage.ts) and
-// the client takes over at the same URL, applying personalization
-// once auth resolves.
+// users. The server renders /recipes as a complete document — the
+// matching variant (public, or signed-in when the session cookie
+// authenticates) including the shell header, streamed inside the
+// built SPA document (see packages/server/src/routes/ssr/
+// serveRecipesPage.ts) — and the client takes over at the same URL
+// once it loads, re-rendering with live callbacks.
 export const RecipesRoute = () => {
   const {isLoading} = useAuth();
 

@@ -1,6 +1,10 @@
+import {fileURLToPath} from 'node:url';
+
 import type {PipeableStream} from 'react-dom/server';
 import express from 'express';
 import request from 'supertest';
+
+import {resetSsrDocumentTemplateCache} from '../../lib/ssrDocumentTemplate.js';
 
 import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {makeRecipeDetailRow} from '../../test/fixtures/recipeRow.js';
@@ -10,6 +14,13 @@ import {attachSsrRoutes} from './attachSsrRoutes.js';
 import type {PublicRecipeStreamRenderer} from './servePublicRecipePage.js';
 
 const mockQuery = createMockQuery();
+
+// #793: SSR streams inside the built SPA document; the fixture stands
+// in for packages/web/dist/index.html.
+process.env['SSR_DOCUMENT_TEMPLATE_PATH'] = fileURLToPath(
+  new URL('../../test/fixtures/index.html', import.meta.url),
+);
+resetSsrDocumentTemplateCache();
 
 const fakeRender: PublicRecipeStreamRenderer = (body, options) => {
   // Mirror react-dom/server: onShellReady fires after render returns,
@@ -88,6 +99,20 @@ describe('GET /recipe/:id/:slug (SSR)', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('text/html');
     expect(res.headers['cache-control']).toContain('max-age=60');
+    expect(res.text).toContain('Test Recipe');
+  });
+
+  test('streams a full document with the template script tag (#793)', async () => {
+    mockPublicRecipeQueries();
+
+    const res = await request(buildApp()).get('/recipe/11111111-1111-4111-8111-111111111111/pasta');
+
+    expect(res.status).toBe(200);
+    expect(res.text.startsWith('<!doctype html>')).toBe(true);
+    expect(res.text).toContain(
+      '<script type="module" src="/assets/index-test.js"></script>',
+    );
+    expect(res.text).toContain('<div id="root">');
     expect(res.text).toContain('Test Recipe');
   });
 
@@ -190,5 +215,22 @@ describe('GET /recipe/:id/:slug (SSR) share-token fallthrough', () => {
     expect(res.status).toBe(200);
     expect(res.text).toContain('SPA fallback');
     expect(mockQuery).not.toHaveBeenCalled();
+  });
+});
+
+describe('servePublicRecipePage template fall-through (#793)', () => {
+  test('returns false (SPA fall-through) when the document template is unavailable', async () => {
+    const {servePublicRecipePage} = await import('./servePublicRecipePage.js');
+    mockPublicRecipeQueries();
+    const req = {
+      headers: {},
+      params: {id: '11111111-1111-4111-8111-111111111111', slug: 'pasta'},
+      query: {},
+    } as never;
+    const res = {} as never;
+
+    await expect(
+      servePublicRecipePage(req, res, mockQuery, fakeRender, async () => null),
+    ).resolves.toBe(false);
   });
 });

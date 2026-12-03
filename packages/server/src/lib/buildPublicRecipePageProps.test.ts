@@ -47,7 +47,9 @@ describe('buildPublicRecipePageProps', () => {
       ],
     });
     expect(props.ratings).toEqual({community: null, viewer: null});
-    expect(props.footer?.brand).toEqual({label: 'Eciperay', href: '/'});
+    // No page-level footer since #793: the AppShellPage wrap carries
+    // the shared footer (see buildAppShellProps).
+    expect(props.footer).toBeUndefined();
   });
 
   test('omits time labels when the recipe has no prep/cook times and maps the community rating', () => {

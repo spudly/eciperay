@@ -18,6 +18,16 @@ describe('renderPublicRecipeStream', () => {
     expect(html).toContain('Mix the ingredients together.');
   });
 
+  test('renders the AppShellPage header with the public nav and Sign in action (#793)', async () => {
+    const html = await renderStreamToHtml(options =>
+      renderPublicRecipeStream(makePublicRecipeResponse(), options),
+    );
+
+    expect(html).toContain('Sign in');
+    expect(html).toContain('Home');
+    expect(html).not.toContain('Profile');
+  });
+
   test('renders a canonical link tag for the slugged canonical URL', async () => {
     const html = await renderStreamToHtml(options =>
       renderPublicRecipeStream(makePublicRecipeResponse(), options),
