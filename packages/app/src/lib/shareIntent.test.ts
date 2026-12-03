@@ -82,6 +82,33 @@ describe('classifySharePayload', () => {
       text: 'ftp://example.com/recipe',
     });
   });
+
+  test('classifies an iOS webpage share (text plus webUrl) as a url import', () => {
+    // The iOS share extension delivers a shared webpage with the page
+    // URL in both text and webUrl (#749 tranche 2).
+    expect(
+      classifySharePayload({
+        text: 'https://example.com/recipe',
+        webUrl: 'https://example.com/recipe',
+      }),
+    ).toEqual({kind: 'url', url: 'https://example.com/recipe'});
+  });
+
+  test('classifies iOS app-group image files as an image import', () => {
+    // The iOS share extension copies shared images into the shared app
+    // group container and delivers file:// paths (#749 tranche 2).
+    const files = [
+      {
+        mimeType: 'image/jpeg',
+        path: 'file:///private/var/mobile/Containers/Shared/AppGroup/group.com.eciperay/IMG_0001.jpg',
+      },
+      {
+        mimeType: 'image/jpeg',
+        path: 'file:///private/var/mobile/Containers/Shared/AppGroup/group.com.eciperay/IMG_0002.jpg',
+      },
+    ];
+    expect(classifySharePayload({files})).toEqual({kind: 'image', files});
+  });
 });
 
 describe('pending share payload store', () => {

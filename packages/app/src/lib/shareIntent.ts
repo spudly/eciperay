@@ -1,6 +1,8 @@
 // Classification + signed-out holding for content shared into the app
-// through the system share sheet (#749 tranche 1, Android via
-// expo-share-intent). The classifier is pure so the routing rules stay
+// through the system share sheet (#749: Android via intent filters,
+// tranche 1; iOS via the ShareExtension target, tranche 2 — both
+// delivered by expo-share-intent in the same shape). The classifier is
+// pure so the routing rules stay
 // testable without the native module; the pending store below it is the
 // in-memory bridge that lets a share received while signed out resume
 // once a session exists (nothing is persisted — a process death drops
