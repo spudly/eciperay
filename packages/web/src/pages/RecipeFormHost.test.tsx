@@ -1018,7 +1018,6 @@ describe('RecipeFormHost (#798 tranche A)', () => {
         cookTimeMin: null,
         imageUrl: null,
         sourceUrl: null,
-        tagIds: [],
         tags: [],
         tips: [],
         ingredients: [makeRecipeVersionDetail().ingredients[0]!],
@@ -1097,7 +1096,6 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       const emptyParent = makeRecipeVersionDetail({
         ingredients: [],
         instructions: [],
-        tagIds: [],
         tags: [],
       });
       const first = await renderForm({parentVersion: emptyParent});
