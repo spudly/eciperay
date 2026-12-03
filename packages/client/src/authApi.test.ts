@@ -1,11 +1,10 @@
 import {createAuthApi} from './authApi.js';
-import type {ApiClient} from './createApiClient.js';
 
 describe('createAuthApi', () => {
   test('me fetches the signed-in user profile from /auth/me', async () => {
     const user = {id: 'u-1', email: 'test@example.com', isAdmin: true};
     const fetch = jest.fn().mockResolvedValue(user);
-    const api = createAuthApi({fetch} as unknown as ApiClient);
+    const api = createAuthApi({fetch});
 
     await expect(api.me()).resolves.toBe(user);
 
@@ -14,8 +13,9 @@ describe('createAuthApi', () => {
   });
 
   test('syncUser posts to /auth/sync', async () => {
+    // eslint-disable-next-line unicorn/no-useless-undefined -- pins that syncUser's fetch resolves with no payload
     const fetch = jest.fn().mockResolvedValue(undefined);
-    const api = createAuthApi({fetch} as unknown as ApiClient);
+    const api = createAuthApi({fetch});
 
     await api.syncUser();
 

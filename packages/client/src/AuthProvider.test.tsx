@@ -337,6 +337,7 @@ describe('AuthProvider', () => {
   test('preserves the session when onAuthenticated synchronously throws a non-Error value during an auth state change', async () => {
     const {client, onAuthStateChange} = makeSupabase();
     const onAuthenticated = jest.fn(() => {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- the test deliberately throws a non-Error value to pin the provider's non-Error handling
       throw 'sync exploded';
     });
     const onSignedOut = jest.fn();

@@ -1,5 +1,4 @@
 import {createAiApi} from './aiApi.js';
-import type {ApiClient} from './createApiClient.js';
 
 describe('createAiApi', () => {
   test('linkIngredients posts the ingredients and instructions to the link-ingredients endpoint', async () => {
@@ -8,7 +7,7 @@ describe('createAiApi', () => {
       unreferencedIngredientIds: ['i-salt'],
     };
     const fetch = jest.fn().mockResolvedValue(result);
-    const api = createAiApi({fetch} as unknown as ApiClient);
+    const api = createAiApi({fetch});
 
     const input = {
       ingredients: [

@@ -194,10 +194,10 @@ describe('recipePreviewViewData (#779 coverage)', () => {
 
   test('includes only the recorded time segment', () => {
     expect(
-      recipePreviewViewData({...input, prepTimeMin: null})?.metaLabel,
+      recipePreviewViewData({...input, prepTimeMin: null}).metaLabel,
     ).toBe('Serves 4 · Cook 20 min');
     expect(
-      recipePreviewViewData({...input, cookTimeMin: null})?.metaLabel,
+      recipePreviewViewData({...input, cookTimeMin: null}).metaLabel,
     ).toBe('Serves 4 · Prep 10 min');
   });
 });

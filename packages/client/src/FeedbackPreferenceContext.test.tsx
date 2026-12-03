@@ -7,6 +7,7 @@ import {
 import {FEEDBACK_SHORTCUT_STORAGE_KEY} from './feedbackPreference.js';
 
 const ENABLE_LABEL = 'Enable';
+const DISABLE_LABEL = 'Disable';
 
 const Probe = () => {
   const {enabled, setEnabled} = useFeedbackShortcutEnabled();
@@ -23,7 +24,7 @@ const Probe = () => {
         type="button"
         onClick={() => { setEnabled(false); }}
       >
-        Disable
+        {DISABLE_LABEL}
       </button>
     </>
   );
@@ -142,6 +143,7 @@ describe('FeedbackPreferenceContext', () => {
               React.createElement(FreshProbe),
             ),
           );
+          await Promise.resolve();
         });
         // No storage to read: the provider stays at the default, and
         // toggling updates only the in-memory state.
@@ -149,10 +151,12 @@ describe('FeedbackPreferenceContext', () => {
         const button = container.querySelector('button');
         await React.act(async () => {
           button?.click();
+          await Promise.resolve();
         });
         expect(container.textContent).toContain('on');
         await React.act(async () => {
           root.unmount();
+          await Promise.resolve();
         });
         container.remove();
       } finally {

@@ -29,9 +29,9 @@ const makeProps = (
 describe('buildPendingSharingProps', () => {
   test('onSave mutates without a publishingConsent flag when consent is not required', () => {
     const {props, mutate} = makeProps();
-    expect(props.saveLabel).toBe('Save sharing settings');
-    expect(props.consentLabel).toBeUndefined();
-    const onSave = props.onSave as () => void;
+    expect(props['saveLabel']).toBe('Save sharing settings');
+    expect(props['consentLabel']).toBeUndefined();
+    const onSave = props['onSave'] as () => void;
     onSave();
     expect(mutate).toHaveBeenCalledTimes(1);
     expect(mutate).toHaveBeenCalledWith({visibility: 'public'});
@@ -42,9 +42,9 @@ describe('buildPendingSharingProps', () => {
       consentRequired: true,
       publishingConsent: true,
     });
-    expect(props.consentLabel).toBe('Publishing consent');
-    expect(props.consentChecked).toBe(true);
-    const onSave = props.onSave as () => void;
+    expect(props['consentLabel']).toBe('Publishing consent');
+    expect(props['consentChecked']).toBe(true);
+    const onSave = props['onSave'] as () => void;
     onSave();
     expect(mutate).toHaveBeenCalledWith({
       visibility: 'public',
@@ -57,19 +57,19 @@ describe('buildPendingSharingProps', () => {
       consentRequired: true,
       publishingConsent: false,
     });
-    const onSave = props.onSave as () => void;
+    const onSave = props['onSave'] as () => void;
     onSave();
     expect(mutate).not.toHaveBeenCalled();
   });
 
   test('no save props when the pending visibility matches the current one', () => {
     const {props} = makeProps({pendingVisibility: 'private'});
-    expect(props.onSave).toBeUndefined();
-    expect(props.saveLabel).toBeUndefined();
+    expect(props['onSave']).toBeUndefined();
+    expect(props['saveLabel']).toBeUndefined();
   });
 
   test('no save props when nothing is pending', () => {
     const {props} = makeProps({pendingVisibility: null});
-    expect(props.onSave).toBeUndefined();
+    expect(props['onSave']).toBeUndefined();
   });
 });
