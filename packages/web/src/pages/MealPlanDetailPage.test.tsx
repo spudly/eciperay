@@ -40,7 +40,7 @@ vi.mock('@dnd-kit/core', async importOriginal => {
       return React.createElement(
         actual.DndContext,
         props,
-        props.children as React.ReactNode,
+        props['children'] as React.ReactNode,
       );
     },
   };
@@ -929,10 +929,10 @@ describe('MealPlanDetailPage', () => {
       expect(screen.getByText('This week')).toBeInTheDocument();
     });
     const handlers = capturedDndProps.current;
-    expect(handlers?.onDragStart).toBeTypeOf('function');
-    expect(handlers?.onDragOver).toBeTypeOf('function');
-    expect(handlers?.onDragEnd).toBeTypeOf('function');
-    expect(handlers?.onDragCancel).toBeTypeOf('function');
+    expect(typeof handlers?.onDragStart).toBe('function');
+    expect(typeof handlers?.onDragOver).toBe('function');
+    expect(typeof handlers?.onDragEnd).toBe('function');
+    expect(typeof handlers?.onDragCancel).toBe('function');
     // Unresolvable drag ids: the shared drag core answers no
     // outcome, so the handlers only move the host's drag state —
     // over a target, then over nothing, end over a target, end

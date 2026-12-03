@@ -257,7 +257,7 @@ describe('MealEditPage', () => {
 
   test('hydrates a meal whose payload omits the ingredients list', async () => {
     const payload: Record<string, unknown> = {...makeMealDetail()};
-    delete payload.ingredients;
+    delete payload['ingredients'];
     server.use(
       http.get(`http://localhost:8080/api/meals/${MEAL_ID}`, () =>
         HttpResponse.json(payload),
