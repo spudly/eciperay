@@ -1,1 +1,24 @@
-{"name":"Eciperay","plugins":[["expo-share-intent",{"androidIntentFilters":["text/*","image/*"],"androidMultiIntentFilters":["image/*"]}]],"scheme":"com.eciperay"}
+{
+  "name": "Eciperay",
+  "plugins": [
+    [
+      "expo-share-intent",
+      {
+        "androidIntentFilters": [
+          "text/*",
+          "image/*"
+        ],
+        "androidMultiIntentFilters": [
+          "image/*"
+        ]
+      }
+    ]
+  ],
+  "scheme": "com.eciperay",
+  "ios": {
+    "bundleIdentifier": "com.eciperay"
+  },
+  "android": {
+    "package": "com.eciperay"
+  }
+}
