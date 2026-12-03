@@ -64,7 +64,7 @@ const navigateToShareTarget = (
   return true;
 };
 
-// Consumes expo-share-intent (#749 tranche 1): a share that arrives
+// Consumes expo-share-intent (#749, Android + iOS): a share that arrives
 // while signed in routes straight to the matching import screen; a
 // share that arrives signed out is classified, held in memory (see
 // lib/shareIntent), and routed once the session appears — the Auth
