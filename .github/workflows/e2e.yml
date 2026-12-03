@@ -117,6 +117,17 @@ jobs:
     if:
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository
+    # Serialize the live job across ALL refs (issue #783): every run signs
+    # in as the same QA account, and sign-out.spec.ts's global-scope
+    # Supabase signOut revokes every session for that user — a second PR's
+    # live run landing mid-suite revoked the first run's session, producing
+    # 401s/timeouts that passed on rerun. The workflow-level group above is
+    # per-ref, so this job-level constant group is what actually serializes
+    # live runs; never cancel in progress (a cancelled run can leave the
+    # shared dataset mid-mutation).
+    concurrency:
+      group: e2e-live-shared-qa
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
