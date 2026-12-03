@@ -80,3 +80,21 @@ describe('posthogAdapter scaffolding', () => {
     expect(adapter.captureException).toBeUndefined();
   });
 });
+
+describe('createPostHogAdapter with a logger factory (#779 coverage)', () => {
+  test('resolves the logger through the function form of bindings.logger', () => {
+    const logger = {info: jest.fn(), warn: jest.fn(), error: jest.fn()};
+    const getLogger = jest.fn(() => logger);
+    const adapter = createPostHogAdapter({
+      capture: jest.fn(),
+      identify: jest.fn(),
+      reset: jest.fn(),
+      logger: getLogger,
+    });
+    adapter.log?.('warn', 'careful', {flag: true});
+    expect(getLogger).toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith('careful', {flag: true});
+    adapter.log?.('info', 'ready');
+    expect(logger.info).toHaveBeenCalledWith('ready', undefined);
+  });
+});

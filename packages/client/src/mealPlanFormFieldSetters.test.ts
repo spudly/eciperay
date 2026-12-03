@@ -60,3 +60,27 @@ describe('createMealPlanFormFieldSetters', () => {
     expect(result.current.title).toBe('Plan');
   });
 });
+
+describe('createMealPlanFormFieldSetters setDayByKey (#779 coverage)', () => {
+  test('applies a replacement record and an updater function to dayByKey', () => {
+    let draft = emptyDraft();
+    const setDraft = (
+      value: MealPlanFormDraft | ((c: MealPlanFormDraft) => MealPlanFormDraft),
+    ) => {
+      draft = typeof value === 'function' ? value(draft) : value;
+    };
+    const setters = createMealPlanFormFieldSetters(setDraft);
+
+    setters.setDayByKey({'meal:m1': '2026-01-02'});
+    expect(draft.dayByKey).toEqual({'meal:m1': '2026-01-02'});
+
+    setters.setDayByKey(current => ({...current, 'recipe:r1': '2026-01-03'}));
+    expect(draft.dayByKey).toEqual({
+      'meal:m1': '2026-01-02',
+      'recipe:r1': '2026-01-03',
+    });
+    // Other fields are untouched by the string-record updater.
+    expect(draft.title).toBe('');
+    expect(draft.quantityByKey).toEqual({});
+  });
+});

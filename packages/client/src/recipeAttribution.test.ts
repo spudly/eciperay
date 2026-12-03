@@ -65,3 +65,11 @@ describe('recipeAttribution (#609)', () => {
     expect(recipeAttribution({source: 'other', detail: null})).toBeUndefined();
   });
 });
+
+describe('recipeAttribution URL with no usable host (#779 coverage)', () => {
+  test('a URL whose host is only the www. prefix yields no attribution', () => {
+    expect(
+      recipeAttribution({source: 'import_url', detail: 'https://www./x'}),
+    ).toBeUndefined();
+  });
+});

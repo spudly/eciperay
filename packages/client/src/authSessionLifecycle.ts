@@ -205,7 +205,10 @@ export const createAuthSessionLifecycle = (
           analytics.log(
             'warn',
             'auth sync failed after one retry: network error',
-            {error: error instanceof Error ? error.message : String(error)},
+            {
+              /* c8 ignore next -- isNetworkError returns true only for Error instances, so the String(error) arm is defensive only */
+              error: error instanceof Error ? error.message : String(error),
+            },
           );
           return;
         }

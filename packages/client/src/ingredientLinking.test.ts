@@ -103,6 +103,26 @@ describe('withInstructionReferences / withoutIngredientReference', () => {
     const next = withoutIngredientReference(instructions, 'i-flour');
     expect(next.map(row => row.ingredientReferences)).toEqual([[], []]);
   });
+
+  test('leaves steps that do not reference the ingredient untouched', () => {
+    const mixed = [
+      instruction({key: 's-1', ingredientReferences: ['i-flour']}),
+      instruction({key: 's-2', stepNumber: 2, ingredientReferences: ['i-salt']}),
+    ];
+    const next = withoutIngredientReference(mixed, 'i-flour');
+    expect(next.map(row => row.ingredientReferences)).toEqual([
+      [],
+      ['i-salt'],
+    ]);
+    expect(next[1]).toBe(mixed[1]);
+  });
+
+  test('leaves a step with no references at all untouched', () => {
+    const bare = instruction({key: 's-9', ingredientReferences: undefined});
+    const next = withoutIngredientReference([bare], 'i-flour');
+    expect(next[0]).toBe(bare);
+    expect(next[0]?.ingredientReferences).toBeUndefined();
+  });
 });
 
 describe('unreferencedFormIngredients', () => {
@@ -113,6 +133,15 @@ describe('unreferencedFormIngredients', () => {
     expect(
       unreferencedFormIngredients(ingredients, instructions).map(row => row.name),
     ).toEqual(['Salt']);
+  });
+
+  test('treats a step with no references as referencing nothing', () => {
+    const instructions = [
+      instruction({ingredientReferences: undefined}),
+    ];
+    expect(
+      unreferencedFormIngredients(ingredients, instructions).map(row => row.name),
+    ).toEqual(['Flour', 'Sugar', 'Salt']);
   });
 });
 
@@ -155,6 +184,19 @@ describe('sortFormIngredientsByInstructionUse', () => {
       instruction({key: 's-1', ingredientReferences: ['k-sugar']}),
     ]);
     expect(rows[0]?.key).toBe('k-sugar');
+  });
+
+  test('ignores steps that carry no references while sorting by the rest', () => {
+    const rows = sortFormIngredientsByInstructionUse(ingredients, [
+      instruction({key: 's-0', ingredientReferences: undefined}),
+      instruction({key: 's-1', ingredientReferences: ['i-salt']}),
+    ]);
+    expect(rows.map(row => row.key)).toEqual([
+      'k-salt',
+      'k-flour',
+      'k-sugar',
+      'k-draft',
+    ]);
   });
 
   test('returns the rows unchanged when nothing is referenced', () => {

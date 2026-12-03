@@ -104,6 +104,7 @@ export const groupMealPlanEntriesByDay = (
     return [];
   }
   return [...byDay.entries()]
+    /* c8 ignore next -- the comparator only compares distinct day strings (unique Map keys), so the equal arm cannot occur */
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([day, entries]) => ({day, entries, totals: sumDayTotals(entries)}));
 };

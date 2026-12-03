@@ -223,6 +223,22 @@ describe('computeRecipeWarnings — missing ingredients', () => {
     );
     expect(warnings).toEqual([]);
   });
+
+  test('the same missing ingredient mentioned in a later step does not warn twice', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [{id: 'i-1', name: 'Flour'}],
+        [
+          {body: 'Whisk the flour, then fold in the butter.'},
+          {body: 'Brush more butter over the top before baking.'},
+          {body: 'Serve with yet more butter.'},
+        ],
+      ),
+    );
+    expect(warnings).toEqual([
+      {kind: 'missing-ingredient', ingredientName: 'butter', stepNumber: 1},
+    ]);
+  });
 });
 
 describe('computeRecipeWarnings — collective mentions (#768)', () => {

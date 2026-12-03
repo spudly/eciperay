@@ -334,6 +334,46 @@ describe('AuthProvider', () => {
     expect(onSignedOut).toHaveBeenCalled();
   });
 
+  test('preserves the session when onAuthenticated synchronously throws a non-Error value during an auth state change', async () => {
+    const {client, onAuthStateChange} = makeSupabase();
+    const onAuthenticated = jest.fn(() => {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- the test deliberately throws a non-Error value to pin the provider's non-Error handling
+      throw 'sync exploded';
+    });
+    const onSignedOut = jest.fn();
+    const wrapper = ({children}: {children: React.ReactNode}) => (
+      <AuthProvider
+        supabase={client}
+        onAuthenticated={onAuthenticated}
+        onSignedOut={onSignedOut}
+      >
+        {children}
+      </AuthProvider>
+    );
+    const {result} = renderHook(() => useAuth(), {wrapper});
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const callback = onAuthStateChange.mock.calls[0]?.[0];
+    if (!callback) {
+      throw new Error('onAuthStateChange was not registered');
+    }
+    const newSession = {access_token: 'token-non-error', user: {id: 'u2'}};
+    act(() => {
+      callback('SIGNED_IN', newSession);
+    });
+    expect(result.current.session).toEqual(newSession);
+    // The thrown string is wrapped in a plain (untagged) Error, so the
+    // recovery path treats it as an ordinary sync failure: the session
+    // is preserved and signed-out cleanup does not run.
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.session).toEqual(newSession);
+    expect(onSignedOut).not.toHaveBeenCalled();
+  });
+
   test('preserves a restored session when onAuthenticated rejects with an ordinary sync failure', async () => {
     const {client, getSession} = makeSupabase();
     const session = {access_token: 'abc', user: {id: 'u1'}};

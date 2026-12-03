@@ -318,3 +318,9 @@ describe('mealPlanDayLabel', () => {
     expect(mealPlanDayLabel('2026-11-22')).toBe('Sunday');
   });
 });
+
+describe('mealPlanDayLabel unparseable day (#779 coverage)', () => {
+  test('an unparseable day string yields an empty label', () => {
+    expect(mealPlanDayLabel('not-a-date')).toBe('');
+  });
+});

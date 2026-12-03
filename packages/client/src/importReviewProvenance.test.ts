@@ -83,6 +83,45 @@ describe('importReviewProvenance (#609)', () => {
     });
   });
 
+  test('names the missing value for website and other selections', () => {
+    expect(
+      resolveImportReviewProvenance({typeId: 'website', value: '  '}),
+    ).toEqual({
+      error: 'Enter the website this recipe came from before saving.',
+    });
+    expect(
+      resolveImportReviewProvenance({typeId: 'other', value: ''}),
+    ).toEqual({
+      error: 'Describe where this recipe came from before saving.',
+    });
+    expect(
+      resolveImportReviewProvenance({typeId: 'cookbook', value: ''}),
+    ).toEqual({
+      error: 'Enter the cookbook this recipe came from before saving.',
+    });
+  });
+
+  test('derives an empty initial value when the stored detail is missing', () => {
+    // A cookbook record with no detail has no source-URL fallback.
+    expect(
+      initialImportReviewProvenance({
+        source: 'import_cookbook_photo',
+        detail: null,
+      }),
+    ).toEqual({typeId: 'cookbook', value: ''});
+    // A website record with no detail and no source URL falls back to ''.
+    expect(
+      initialImportReviewProvenance({source: 'import_url', detail: null}, null),
+    ).toEqual({typeId: 'website', value: ''});
+    expect(
+      initialImportReviewProvenance({source: 'import_url', detail: null}),
+    ).toEqual({typeId: 'website', value: ''});
+    // An 'other' record with no detail likewise starts empty.
+    expect(
+      initialImportReviewProvenance({source: 'other', detail: null}),
+    ).toEqual({typeId: 'other', value: ''});
+  });
+
   test('compares provenance records by source and detail', () => {
     expect(
       isSameProvenance(

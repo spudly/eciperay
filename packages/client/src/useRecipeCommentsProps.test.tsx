@@ -294,4 +294,21 @@ describe('useRecipeCommentsProps', () => {
     expect(result.current.onPost).toBeUndefined();
     expect(result.current.draft).toBeUndefined();
   });
+
+  test('starting an edit for an unknown comment id leaves edit state untouched', async () => {
+    const {client} = makeClient();
+    const {wrapper} = makeHookWrapper('user-uuid-1');
+    const {result} = renderHook(
+      () => useRecipeCommentsProps(client, {recipeId: 'recipe-uuid-1'}),
+      {wrapper},
+    );
+    await waitFor(() => {
+      expect(result.current.comments).toHaveLength(1);
+    });
+    act(() => {
+      result.current.onStartEdit?.('no-such-comment');
+    });
+    expect(result.current.editingCommentId).toBeNull();
+    expect(result.current.editDraft).toBe('');
+  });
 });

@@ -142,4 +142,39 @@ describe('useRecipeSharingProps', () => {
     );
     expect(onActionMessage).toHaveBeenCalledWith('Permalink copied');
   });
+
+  test('unlisted recipes offer Generate until a share link exists, then Rotate', async () => {
+    const rotateShareToken = jest
+      .fn()
+      .mockResolvedValue({visibility: 'unlisted', shareToken: 'token-xyz'});
+    const client = {
+      recipes: {patchSharing: jest.fn(), rotateShareToken},
+    } as unknown as EciperayClient;
+    const onActionMessage = jest.fn();
+    const {wrapper} = makeHookWrapper();
+    const {result} = renderHook(
+      () =>
+        useRecipeSharingProps(
+          client,
+          makeRecipeDetail({visibility: 'unlisted'}),
+          onActionMessage,
+          makePlatform(),
+        ),
+      {wrapper},
+    );
+    // No token yet: no share link to copy, and the action generates one.
+    expect(result.current.shareLinkUrl).toBeNull();
+    expect(result.current.onCopyShareLink).toBeUndefined();
+    expect(result.current.rotateShareLinkLabel).toBe('Generate share link');
+    act(() => {
+      result.current.onRotateShareLink?.();
+    });
+    await waitFor(() => {
+      expect(result.current.shareLinkUrl).toContain('token-xyz');
+    });
+    expect(rotateShareToken).toHaveBeenCalledWith('recipe-uuid-1');
+    expect(onActionMessage).toHaveBeenCalledWith('Share link rotated');
+    expect(result.current.rotateShareLinkLabel).toBe('Rotate share link');
+    expect(result.current.onCopyShareLink).toBeDefined();
+  });
 });

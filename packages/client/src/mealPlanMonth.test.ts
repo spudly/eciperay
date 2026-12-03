@@ -220,3 +220,10 @@ describe('mealPlanMonth helpers', () => {
     expect(mealPlanMonthLabel({year: 2026, month: 10})).toBe('October 2026');
   });
 });
+
+describe('mealPlanMonthLabel out-of-range month (#779 coverage)', () => {
+  test('an out-of-range month index yields a blank month name', () => {
+    expect(mealPlanMonthLabel({year: 2026, month: 13})).toBe(' 2026');
+    expect(mealPlanMonthLabel({year: 2026, month: 0})).toBe(' 2026');
+  });
+});
