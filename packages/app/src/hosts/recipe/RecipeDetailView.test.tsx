@@ -1,5 +1,9 @@
 import {useAuth, WEB_APP_BASE_URL} from '@eciperay/client';
-import type {RecipeDetail, RecipeVersionSummary} from '@eciperay/types';
+import type {
+  RecipeDetail,
+  RecipeRatingSummary,
+  RecipeVersionSummary,
+} from '@eciperay/types';
 import {
   act,
   fireEvent,
@@ -135,13 +139,16 @@ const Harness = ({
 };
 
 const renderView = async (
-  overrides: Partial<RecipeDetail> = {},
+  overrides: Partial<RecipeDetail & RecipeRatingSummary> = {},
   versions: RecipeVersionSummary[] = [makeRecipeVersionSummary()],
   initialServings?: number,
   locale?: 'en-XA',
 ) => {
   const callbacks = makeCallbacks();
-  const recipe = makeRecipeDetail(overrides);
+  const recipe = makeRecipeDetail(
+    overrides as Partial<RecipeDetail>,
+  ) as RecipeDetail & RecipeRatingSummary;
+  Object.assign(recipe, overrides);
   const utils = await renderWithProviders(
     <Harness
       recipe={recipe}
