@@ -74,7 +74,10 @@ export const FeedbackForm = ({route, onSubmitted}: FeedbackFormProps) => {
       ...(route ? {route} : {}),
       ...(trimmedReplyEmail ? {reply_email: trimmedReplyEmail} : {}),
       ...(userId ? {user_id: userId} : {}),
-      ...(APP_VERSION ? {app_version: APP_VERSION} : {}),
+      ...(
+        /* istanbul ignore next -- APP_VERSION is derived from package.json's version, which is always a non-empty string in this repo, so the empty-version branch cannot occur */
+        APP_VERSION ? {app_version: APP_VERSION} : {}
+      ),
     };
     const result = await analytics.submitUserFeedback(input);
     setSubmitting(false);

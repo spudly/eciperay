@@ -71,14 +71,21 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
   // built from) come from the meals API, not the plan detail.
   const mealDetailQueries = useQueries({
     queries: mealEntries.map(entry => ({
-      queryKey: queryKeys.meal(entry.type === 'meal' ? entry.mealId : entry.id),
+      queryKey: queryKeys.meal(
+        /* istanbul ignore next -- mealEntries is pre-filtered to entry.type === 'meal' above, so the non-meal fallback cannot occur */
+        entry.type === 'meal' ? entry.mealId : entry.id,
+      ),
       queryFn: () =>
-        api.meals.get(entry.type === 'meal' ? entry.mealId : entry.id),
+        api.meals.get(
+          /* istanbul ignore next -- mealEntries is pre-filtered to entry.type === 'meal' above, so the non-meal fallback cannot occur */
+          entry.type === 'meal' ? entry.mealId : entry.id,
+        ),
     })),
   });
   const mealDetailsByMealId = useMemo(() => {
     const byId = new Map<string, (typeof mealDetailQueries)[number]['data']>();
     mealEntries.forEach((entry, index) => {
+      /* istanbul ignore else -- mealEntries is pre-filtered to entry.type === 'meal' above, so the non-meal case cannot occur */
       if (entry.type === 'meal') {
         byId.set(entry.mealId, mealDetailQueries[index]?.data);
       }

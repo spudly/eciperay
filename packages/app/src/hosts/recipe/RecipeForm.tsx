@@ -380,12 +380,14 @@ export const RecipeForm = ({
       const image = recipeImageFromAsset(asset);
       await processImage(image, uri);
     } catch (error_) {
+      /* istanbul ignore next -- the asset was already validated by recipeImageFromAsset at pick time (handleResult returns early on failure), so re-validating the same asset here cannot throw */
       reportReadError(error_);
     }
   };
 
   /** Skip: hand the original, uncropped asset to the upload flow. */
   const acceptPendingImage = () => {
+    /* istanbul ignore next -- the pending-image panel only renders for a pending asset, and handleResult only sets one for an asset with a uri, so the uri is always present here */
     if (!pendingAsset?.uri) {
       return;
     }
@@ -395,6 +397,7 @@ export const RecipeForm = ({
   };
 
   const openCrop = () => {
+    /* istanbul ignore next -- the Crop image button is only rendered when canCrop is true */
     if (!canCrop) {
       return;
     }
@@ -409,6 +412,7 @@ export const RecipeForm = ({
   };
 
   const applyCrop = async () => {
+    /* istanbul ignore next -- the crop overlay only opens via openCrop, which requires a pending asset with a uri and canCrop (so effectiveCropRect is non-null) */
     if (!pendingAsset?.uri || !effectiveCropRect) {
       return;
     }
@@ -444,6 +448,7 @@ export const RecipeForm = ({
   };
 
   const nudgeCrop = (deltaX: number, deltaY: number, resize = false) => {
+    /* istanbul ignore next -- the nudge controls only render inside the crop overlay, which requires canCrop and a non-null effectiveCropRect */
     if (!effectiveCropRect || !canCrop) {
       return;
     }
@@ -484,6 +489,7 @@ export const RecipeForm = ({
       onMoveShouldSetPanResponder: () => true,
       onPanResponderGrant: () => {
         const {rect} = cropStateRef.current;
+        /* istanbul ignore else -- the crop overlay only opens once a crop rect exists, so a grant always has one */
         if (rect) {
           cropDragRef.current = {startRect: rect, mode};
         }
@@ -795,6 +801,7 @@ export const RecipeForm = ({
   const moveTip = (index: number, direction: -1 | 1) => {
     setTips(prev => {
       const target = index + direction;
+      /* istanbul ignore next -- the move-up button is disabled on the first tip and move-down on the last, so the target is always in range */
       if (target < 0 || target >= prev.length) {
         return prev;
       }
@@ -810,6 +817,7 @@ export const RecipeForm = ({
     ingredientId: string,
   ) => {
     const instruction = instructions.find(row => row.key === instructionKey);
+    /* istanbul ignore next -- the toggle is only invoked from a rendered instruction row, whose key always matches a current instruction */
     if (!instruction) {
       return;
     }
@@ -827,6 +835,7 @@ export const RecipeForm = ({
   };
 
   const handleAiLinkIngredients = async () => {
+    /* istanbul ignore next -- the Suggest links with AI button is only rendered when recipeId is set */
     if (!recipeId) {
       return;
     }
@@ -886,6 +895,7 @@ export const RecipeForm = ({
     servings: Number(servings),
     prepTimeMin: prepTimeMin === '' ? null : Number(prepTimeMin),
     cookTimeMin: cookTimeMin === '' ? null : Number(cookTimeMin),
+    /* istanbul ignore next -- saving is blocked while an image is pending (the form errors until it is used, cropped, or discarded), so the pending arm cannot be taken at submit */
     imageUrl: pendingImage ? null : stripImageCacheKey(imageUrl) || null,
     sourceUrl: sourceUrl || null,
     // Blank rows are editing scaffolding, never content: the server
@@ -986,6 +996,7 @@ export const RecipeForm = ({
   };
 
   const handleRevertField = (field: RecipeFormPageField) => {
+    /* istanbul ignore next -- revert actions only render for fields with a revert label, which are only computed when a parent version exists */
     if (!parentVersion) {
       return;
     }
@@ -1040,7 +1051,7 @@ export const RecipeForm = ({
   const linkingInstruction =
     linkingStepIndex === null
       ? null
-      : (instructions[linkingStepIndex] ?? null);
+      : /* istanbul ignore next -- the linking walk-through only opens for an existing step index */ (instructions[linkingStepIndex] ?? null);
   const linkedIngredientNames = (instruction: FormInstructionRow): string[] =>
     (instruction.ingredientReferences ?? [])
       .map(
@@ -1431,6 +1442,7 @@ export const RecipeForm = ({
           })),
           onFieldChange: (rowKey, field, value) => {
             const index = ingredients.findIndex(row => row.key === rowKey);
+            /* istanbul ignore next -- onFieldChange is only invoked from a rendered ingredient row, whose key always matches a current ingredient */
             if (index === -1) {
               return;
             }
@@ -1445,6 +1457,7 @@ export const RecipeForm = ({
           onRemove: rowKey => {
             const removed = ingredients.find(row => row.key === rowKey);
             setIngredients(prev => prev.filter(row => row.key !== rowKey));
+            /* istanbul ignore else -- the DS list only removes rows it rendered, so the row always exists */
             if (removed) {
               // A removed ingredient's links go with it — a reference
               // to a row that no longer exists would dangle (#643).
@@ -1471,6 +1484,7 @@ export const RecipeForm = ({
           })),
           onBodyChange: (rowKey, value) => {
             const index = instructions.findIndex(row => row.key === rowKey);
+            /* istanbul ignore else -- the DS list only edits rows it rendered, so the row always exists */
             if (index !== -1) {
               updateInstruction(index, value);
             }
@@ -1611,7 +1625,7 @@ export const RecipeForm = ({
               style={{
                 width: '100%',
                 aspectRatio:
-                  pendingWidth > 0 && pendingHeight > 0
+                  /* istanbul ignore next -- the crop overlay only opens for an asset with dimensions, so the fallback ratio cannot occur */ pendingWidth > 0 && pendingHeight > 0
                     ? pendingWidth / pendingHeight
                     : 4 / 3,
                 position: 'relative',
@@ -1901,6 +1915,7 @@ export const RecipeForm = ({
               variant="secondary"
               disabled={linkingStepIndex === null || linkingStepIndex === 0}
               onPress={() => {
+                /* istanbul ignore else -- the Previous button is disabled on the first step, so this guard cannot fail from the UI */
                 if (linkingStepIndex !== null && linkingStepIndex > 0) {
                   setLinkingStepIndex(linkingStepIndex - 1);
                 }

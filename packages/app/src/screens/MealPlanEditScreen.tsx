@@ -40,6 +40,7 @@ export const MealPlanEditScreen = ({route, navigation}: Props) => {
   // tracked separately in the hook, so no full recipe library is loaded.
   const {data: searchedRecipes = []} = useQuery({
     ...recipeFormSearchQueryOptions(
+      /* istanbul ignore next -- searchText is state that is never set (the form is details-only since #646), so this search query is never enabled and its fetcher cannot run */
       (params, signal) => eciperay.recipes.list(params, signal),
       debouncedSearch,
     ),
@@ -49,11 +50,14 @@ export const MealPlanEditScreen = ({route, navigation}: Props) => {
   const form = useMealPlanEditForm({
     plan,
     meals,
-    recipes: searchedRecipes.map(recipe => ({
-      id: recipe.id,
-      title: recipe.title,
-      servings: recipe.servings,
-    })),
+    recipes: searchedRecipes.map(
+      /* istanbul ignore next -- searchedRecipes is always empty because the search query above is never enabled (searchText is never set), so this mapper cannot run */
+      recipe => ({
+        id: recipe.id,
+        title: recipe.title,
+        servings: recipe.servings,
+      }),
+    ),
     searchText: debouncedSearch,
   });
 

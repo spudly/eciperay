@@ -37,6 +37,32 @@ const mockCreateCookLog = eciperay.cookLogs.create as jest.Mock;
  * promises must actually be present in the rendered host tree — while the
  * design-system source scan pins the style half.
  */
+describe('makePublicRecipeDiscoveryItem fixture', () => {
+  test('applies the defaults when called without overrides', () => {
+    expect(makePublicRecipeDiscoveryItem()).toEqual({
+      id: 'public-recipe-uuid-1',
+      slug: 'public-test-recipe',
+      title: 'Public Test Recipe',
+      description: 'A public test recipe',
+      servings: 4,
+      prepTimeMin: 15,
+      cookTimeMin: 30,
+      imageUrl: null,
+      visibility: 'public',
+      authorDisplayName: 'Pat Public',
+      updatedAt: '2024-01-01T00:00:00.000Z',
+      tags: [],
+      communityRating: null,
+      satietyScore: null,
+      nutritionStatus: null,
+      calories: null,
+      proteinG: null,
+      carbsG: null,
+      fatG: null,
+    });
+  });
+});
+
 describe('RecipesListView element presence (#162)', () => {
   const controls = demoRecipeListFilters();
 
@@ -636,5 +662,141 @@ describe('RecipesListView unified sections (#412)', () => {
     // The own section still renders its rows — a discovery failure
     // never hides it.
     expect(getByLabelText('Pasta Night')).toBeTruthy();
+  });
+});
+
+describe('RecipesListView sort wiring (#787 tranche C)', () => {
+  test('forwards sort and sort-direction changes to the parent handlers', async () => {
+    const onSortChange = jest.fn();
+    const onSortDirChange = jest.fn();
+    const {findByText, getByLabelText, getByText} =
+      await renderWithProviders(
+        <RecipesListView
+          {...demoRecipeListFilters()}
+          onSortChange={onSortChange}
+          onSortDirChange={onSortDirChange}
+          isLoading={false}
+          recipes={[makeRecipeDetail({title: 'Pasta Night'})]}
+          isFetchingNextPage={false}
+          onLoadMore={jest.fn()}
+        />,
+      );
+    await fireEvent.press(getByText('Filters'));
+    await fireEvent.press(getByLabelText('Add Sort filter'));
+    expect(await findByText('Sort by')).toBeTruthy();
+    await fireEvent.press(getByText('Newest'));
+    await fireEvent.press(await findByText('Rating'));
+    expect(onSortChange).toHaveBeenCalledWith('rating');
+    await fireEvent.press(getByText('High to low'));
+    await fireEvent.press(await findByText('Low to high'));
+    expect(onSortDirChange).toHaveBeenCalledWith('asc');
+  });
+});
+
+describe('RecipesListView remaining arms (#787 tranche C residuals)', () => {
+  const controls = demoRecipeListFilters();
+
+  beforeEach(() => {
+    mockCreateCookLog.mockResolvedValue(makeCookLog());
+  });
+
+  test('a warned recipe row carries the warning indicator in its subtitle', async () => {
+    const warned = makeRecipeDetail({
+      id: 'warned-id',
+      title: 'Warned Stew',
+      instructions: [
+        {
+          id: 'ins-1',
+          recipeVersionId: 'version-uuid-1',
+          stepNumber: 1,
+          body: 'Mix dry ingredients',
+          estimatedDurationMin: null,
+          ingredientReferences: ['i-1'],
+        },
+        {
+          id: 'ins-2',
+          recipeVersionId: 'version-uuid-1',
+          stepNumber: 2,
+          body: 'Bake at 350°F',
+          estimatedDurationMin: null,
+          ingredientReferences: [],
+        },
+      ],
+    });
+    const {findByLabelText} = await renderWithProviders(
+      <RecipesListView
+        {...controls}
+        isLoading={false}
+        recipes={[warned]}
+        isFetchingNextPage={false}
+        onLoadMore={jest.fn()}
+      />,
+    );
+    expect(await findByLabelText(/⚠/, {}, {timeout: 5000})).toBeTruthy();
+  });
+
+  test('a recipe with no warnings carries no warning indicator', async () => {
+    const clean = makeRecipeDetail({
+      id: 'clean-id',
+      title: 'Clean Soup',
+      instructions: [
+        {
+          id: 'ins-1',
+          recipeVersionId: 'version-uuid-1',
+          stepNumber: 1,
+          body: 'Fold gently and rest',
+          estimatedDurationMin: null,
+          ingredientReferences: [],
+        },
+      ],
+    });
+    const {findByLabelText, queryByLabelText} = await renderWithProviders(
+      <RecipesListView
+        {...controls}
+        isLoading={false}
+        recipes={[clean]}
+        isFetchingNextPage={false}
+        onLoadMore={jest.fn()}
+      />,
+    );
+    // The row's subtitle label carries no warning indicator.
+    expect(
+      await findByLabelText('Clean Soup, 4 servings · 30 min · Satiety —'),
+    ).toBeTruthy();
+    expect(queryByLabelText(/⚠/)).toBeNull();
+  });
+
+  test('a save landing after its form was replaced does not close the replacement', async () => {
+    let resolveCreate: (cookLog: ReturnType<typeof makeCookLog>) => void =
+      () => undefined;
+    mockCreateCookLog.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveCreate = resolve;
+        }),
+    );
+    const pasta = makeRecipeDetail({id: 'pasta-id', title: 'Pasta Night'});
+    const salad = makeRecipeDetail({id: 'salad-id', title: 'Salad Days'});
+    const {getByLabelText, getByText, queryByText} =
+      await renderWithProviders(
+        <RecipesListView
+          {...controls}
+          isLoading={false}
+          recipes={[pasta, salad]}
+          isFetchingNextPage={false}
+          onLoadMore={jest.fn()}
+        />,
+      );
+    await fireEvent.press(getByLabelText('Log a cook of Pasta Night'));
+    await fireEvent.press(getByText('Save'));
+    expect(mockCreateCookLog).toHaveBeenCalledTimes(1);
+    // Replace the form with the second row's before the save lands.
+    await fireEvent.press(getByLabelText('Log a cook of Salad Days'));
+    await act(async () => {
+      resolveCreate(makeCookLog());
+    });
+    // The replacement form stays open; only invalidation ran.
+    expect(queryByText('How did it go?')).toBeTruthy();
+    expect(getByLabelText('Log a cook of Pasta Night')).toBeTruthy();
   });
 });

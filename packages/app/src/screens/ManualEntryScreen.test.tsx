@@ -141,6 +141,40 @@ describe('ManualEntryScreen', () => {
     });
   });
 
+  test('does not reset the Add stack when the form already left it', async () => {
+    mockCreate.mockResolvedValue({
+      ...makeRecipeDetail({id: 'new-id'}),
+      recipeId: 'new-id',
+    });
+    // The submission completes after this screen left the stack: its
+    // route key is no longer among the stack routes, so the reset
+    // guard must skip the dispatch (the parent navigation still runs).
+    mockDispatch.mockClear();
+    mockParentNavigate.mockClear();
+    mockGetState.mockReturnValueOnce({
+      routes: [{key: 'AddScreen-test', name: 'AddScreen'}],
+    });
+    const queryClient = makeQueryClient();
+    await queryClient.prefetchQuery({
+      queryKey: queryKeys.tags(),
+      queryFn: () => mockListTags(),
+    });
+    const {getAllByPlaceholderText, getByText} = await renderWithProviders(
+      <ManualEntryScreen {...stackProps} />,
+      queryClient,
+    );
+    const inputs = getAllByPlaceholderText('Name');
+    await fireEvent.changeText(inputs[0], 'Flour');
+    await fireEvent.press(getByText('Create Recipe'));
+    await waitFor(() => {
+      expect(mockParentNavigate).toHaveBeenCalledWith('Recipes', {
+        screen: 'RecipeDetail',
+        params: {recipeId: 'new-id'},
+      });
+    });
+    expect(mockDispatch).not.toHaveBeenCalled();
+  });
+
   test('uploads a pending image after the recipe is created', async () => {
     mockCreate.mockResolvedValue({
       ...makeRecipeDetail({id: 'new-id'}),

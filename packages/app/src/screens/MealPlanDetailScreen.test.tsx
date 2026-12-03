@@ -19,6 +19,7 @@ jest.mock('../lib/api');
 
 const mockGet = eciperay.mealPlans.get as jest.Mock;
 const mockMealsGet = eciperay.meals.get as jest.Mock;
+const mockMealsList = eciperay.meals.list as jest.Mock;
 const planId = '00000000-0000-4000-8000-000000000003';
 const mealId = '00000000-0000-4000-8000-000000000001';
 const recipeId = '00000000-0000-4000-8000-000000000002';
@@ -34,6 +35,7 @@ describe('MealPlanDetailScreen', () => {
   beforeEach(() => {
     mockNavigate.mockReset();
     mockParentNavigate.mockReset();
+    mockMealsList.mockResolvedValue([]);
     // Inline editing (#646 tranche 1) loads each meal entry's detail
     // for its member list; an unmocked get returns undefined, which
     // React Query rejects ("Query data cannot be undefined").
@@ -135,6 +137,43 @@ describe('MealPlanDetailScreen', () => {
     );
     expect(await findByText('This week')).toBeTruthy();
     expect(await findByText('Shopping list')).toBeTruthy();
+  });
+
+  test('opens the move picker from the move-an-entry action', async () => {
+    const {findByLabelText} = await renderWithProviders(
+      <MealPlanDetailScreen {...stackProps} />,
+    );
+    await fireEvent.press(
+      await findByLabelText('Move an entry to another day'),
+    );
+    // The picker lists the plan's entries as move candidates.
+    expect(
+      await findByLabelText('Move Sunday Dinner to another day'),
+    ).toBeTruthy();
+    expect(
+      await findByLabelText('Move Test Recipe to another day'),
+    ).toBeTruthy();
+  });
+
+  test('opens the entry picker from a day add-meal action', async () => {
+    // A dated plan gives the page day groups, which carry the
+    // per-day Add actions (an undated plan has no day to add to).
+    const dated = await (mockGet as jest.Mock).getMockImplementation()?.();
+    mockGet.mockResolvedValue({
+      ...dated,
+      startsOn: '2026-01-01',
+      endsOn: '2026-01-07',
+      entries: dated.entries.map((entry: {day: string | null}) => ({
+        ...entry,
+        day: '2026-01-03',
+      })),
+    });
+    const {findAllByText, findByPlaceholderText} = await renderWithProviders(
+      <MealPlanDetailScreen {...stackProps} />,
+    );
+    const addMealButtons = await findAllByText('Add meal');
+    await fireEvent.press(addMealButtons[0]);
+    expect(await findByPlaceholderText('Search meals…')).toBeTruthy();
   });
 
   // Navigation crosses into the DS page as deep-link hrefs (#248):

@@ -171,21 +171,25 @@ export const AiSessionFlow = ({
         startMutation.mutate(text.trim());
       }}
       onSendMessage={text => {
+        /* istanbul ignore else -- the DS page only wires this action when a session exists */
         if (session) {
           messageMutation.mutate({sessionId: session.id, content: text.trim()});
         }
       }}
       onApprovePlan={() => {
+        /* istanbul ignore else -- the DS page only wires this action when a session exists */
         if (session) {
           approvePlanMutation.mutate(session.id);
         }
       }}
       onFinalize={() => {
+        /* istanbul ignore else -- the DS page only wires this action when a session exists */
         if (session) {
           finalizeMutation.mutate(session.id);
         }
       }}
       onCancel={() => {
+        /* istanbul ignore else -- the DS page only wires this action when a session exists */
         if (session) {
           cancelMutation.mutate(session.id);
         }

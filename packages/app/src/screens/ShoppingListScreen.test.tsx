@@ -39,6 +39,36 @@ describe('ShoppingListScreen', () => {
     expect(await findByText('Flour')).toBeTruthy();
   });
 
+  test('renders lines with no quantity and with a unit-less quantity', async () => {
+    mockShoppingList.mockResolvedValue([
+      {
+        key: 'salt',
+        name: 'Salt',
+        quantity: null,
+        unit: null,
+        isOptional: false,
+        sources: [],
+      },
+      {
+        key: 'eggs',
+        name: 'Eggs',
+        quantity: 3,
+        unit: null,
+        isOptional: true,
+        sources: [],
+      },
+    ]);
+    const {findByLabelText, findByText} = await renderWithProviders(
+      <ShoppingListScreen {...stackProps} />,
+    );
+    expect(await findByText('Salt')).toBeTruthy();
+    expect(await findByText('Eggs')).toBeTruthy();
+    // The row's accessible name carries its detail: no quantity at all
+    // for Salt, and the bare unit-less number for Eggs.
+    expect(await findByLabelText('Salt')).toBeTruthy();
+    expect(await findByLabelText('Eggs, 3 · optional')).toBeTruthy();
+  });
+
   test('toggles checked state', async () => {
     const {findByText} = await renderWithProviders(
       <ShoppingListScreen {...stackProps} />,

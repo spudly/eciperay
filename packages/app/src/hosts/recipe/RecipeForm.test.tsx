@@ -1877,6 +1877,29 @@ describe('RecipeForm (#787 tranche B)', () => {
     });
   });
 
+  test('a content-locked form whose initial carries no tips submits an empty tips list', async () => {
+    const onSubmit = mockOnSubmit();
+    const initial = {
+      ...recipeVersionDetailToInput(makeRecipeVersionDetail({})),
+      tips: undefined,
+    };
+    const utils = await renderForm(
+      <RecipeForm
+        initial={initial}
+        contentLocked
+        submitLabel="Save"
+        onSubmit={onSubmit}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Save'));
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({tips: []}),
+        undefined,
+      );
+    });
+  });
+
   test('moves a tip down', async () => {
     const utils = await renderForm(
       <RecipeForm
@@ -1925,5 +1948,30 @@ describe('RecipeForm (#787 tranche B)', () => {
     expect(
       utils.getByText(/Instructions changed from parent version \(Parent had no steps\)/),
     ).toBeTruthy();
+  });
+
+  test('crops a picked asset that carries no type, defaulting to jpeg (#787 tranche C)', async () => {
+    launchImageLibrary.mockResolvedValue({
+      assets: [{...pickedAsset, type: undefined}],
+    });
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Browse images'));
+    await fireEvent.press(await utils.findByText('Crop image'));
+    await fireEvent.press(utils.getByLabelText('Apply crop'));
+    await waitFor(() => {
+      expect(mockUploadRecipeImageFromBase64).toHaveBeenCalledWith(
+        expect.anything(),
+        btoa('cropped'),
+        'image/jpeg',
+        expect.objectContaining({recipeId: 'recipe-uuid-1'}),
+      );
+    });
   });
 });

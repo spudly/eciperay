@@ -362,6 +362,111 @@ describe('MealEditScreen', () => {
     expect(rendered.queryByText('Servings to cook · Pasta')).toBeNull();
   });
 
+  test('selecting the same recipe twice adds it once (#787 tranche C)', async () => {
+    const rendered = await renderWithProviders(
+      <MealEditScreen {...createProps({})} />,
+    );
+    await searchForRecipe(rendered);
+    await fireEvent.changeText(
+      rendered.getByPlaceholderText('Meal title'),
+      'Dinner',
+    );
+    await fireEvent.press(rendered.getByText('Pasta'));
+    // The result stays listed; pressing it again hits the
+    // already-selected guard and must not duplicate the entry.
+    await fireEvent.press(rendered.getByText('Pasta'));
+    await fireEvent.press(rendered.getByText('Save meal'));
+    await waitFor(() => {
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recipes: [
+            expect.objectContaining({recipeId: recipe.id}),
+          ],
+        }),
+      );
+    });
+    const input = mockCreate.mock.calls[0][0] as {
+      recipes: unknown[];
+    };
+    expect(input.recipes).toHaveLength(1);
+  });
+
+  test('adjusts servings to eat through its own stepper (#787 tranche C)', async () => {
+    const rendered = await renderWithProviders(
+      <MealEditScreen {...createProps({})} />,
+    );
+    await searchForRecipe(rendered);
+    await fireEvent.changeText(
+      rendered.getByPlaceholderText('Meal title'),
+      'Dinner',
+    );
+    await fireEvent.press(rendered.getByText('Pasta'));
+    // Two steppers render (cook first, eat second, DS #659): press the
+    // eat stepper's '+' — cook stays at the recipe's 4 servings.
+    await fireEvent.press(rendered.getAllByText('+')[1]!);
+    await fireEvent.press(rendered.getByText('Save meal'));
+    await waitFor(() => {
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recipes: [
+            expect.objectContaining({
+              recipeId: recipe.id,
+              servingsToCook: 4,
+              servingsToEat: 5,
+            }),
+          ],
+        }),
+      );
+    });
+  });
+
+  test('removes a direct ingredient before saving (#787 tranche C)', async () => {
+    const rendered = await renderWithProviders(
+      <MealEditScreen {...createProps({})} />,
+    );
+    await fireEvent.changeText(
+      rendered.getByPlaceholderText('Meal title'),
+      'Shake only',
+    );
+    await fireEvent.press(rendered.getByText('Add ingredient'));
+    await fireEvent.changeText(
+      rendered.getByPlaceholderText('Ingredient name'),
+      'Protein shake',
+    );
+    await fireEvent.press(rendered.getByText('Remove ingredient'));
+    // The row is gone (an empty meal cannot be saved, so the removal
+    // itself is the observable outcome here).
+    expect(rendered.queryByPlaceholderText('Ingredient name')).toBeNull();
+    expect(rendered.queryByText('Protein shake')).toBeNull();
+  });
+
+  test('renaming one of two ingredients leaves the other untouched (#787 tranche C)', async () => {
+    const rendered = await renderWithProviders(
+      <MealEditScreen {...createProps({})} />,
+    );
+    await fireEvent.changeText(
+      rendered.getByPlaceholderText('Meal title'),
+      'Two ingredients',
+    );
+    await fireEvent.press(rendered.getByText('Add ingredient'));
+    await fireEvent.press(rendered.getByText('Add ingredient'));
+    const nameFields = rendered.getAllByPlaceholderText('Ingredient name');
+    expect(nameFields).toHaveLength(2);
+    await fireEvent.changeText(nameFields[0]!, 'First');
+    await fireEvent.changeText(nameFields[1]!, 'Second');
+    await fireEvent.press(rendered.getByText('Save meal'));
+    await waitFor(() => {
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ingredients: [
+            expect.objectContaining({name: 'First'}),
+            expect.objectContaining({name: 'Second'}),
+          ],
+        }),
+      );
+    });
+  });
+
   test('shows save errors', async () => {
     mockCreate.mockRejectedValue(new Error('Save failed'));
     const rendered = await renderWithProviders(

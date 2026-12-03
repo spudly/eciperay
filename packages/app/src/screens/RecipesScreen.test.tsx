@@ -844,4 +844,37 @@ describe('RecipesScreen unified browse (#412)', () => {
       expect(mockListViewProps?.ownErrorMessage).toBeNull();
     });
   });
+
+  test('the manual retry refetches a failed own first page', async () => {
+    let failFirstPage = true;
+    mockList.mockImplementation(async () => {
+      if (failFirstPage) {
+        throw new Error('Own failed');
+      }
+      return [makeRecipeDetail({id: 'own-1', title: 'Pasta Night'})];
+    });
+    const {findByLabelText} = await renderWithProviders(<RecipesScreen />);
+
+    await waitFor(() => {
+      expect(mockListViewProps?.ownErrorMessage).toBe(
+        "Couldn't load your recipes.",
+      );
+    });
+    const callsBeforeRetry = mockList.mock.calls.length;
+
+    // A first-page failure has no next page to fetch, so the retry
+    // goes through the own query's refetch (the shared query already
+    // succeeded, so only the own list is re-requested).
+    failFirstPage = false;
+    await act(async () => {
+      mockListViewProps?.onLoadMoreRetry?.();
+    });
+    await waitFor(() => {
+      expect(mockList.mock.calls.length).toBeGreaterThan(callsBeforeRetry);
+    });
+    expect(await findByLabelText('Pasta Night')).toBeTruthy();
+    await waitFor(() => {
+      expect(mockListViewProps?.ownErrorMessage).toBeNull();
+    });
+  });
 });
