@@ -146,6 +146,7 @@ export const AiSessionHost = ({
   // The restore this host most recently needs, callable from the
   // mutation's own onSuccess (the mutate function is assigned to this
   // ref by the effect below, before any restore can settle).
+  /* c8 ignore next -- the effect below assigns this ref before any restore can settle, so the noop default never runs */
   const restoreSessionRef = useRef<(sessionId: string) => void>(() => {});
   const restoreMutation = useMutation({
     // A restore is a single-record GET: if it stalls, the host must
@@ -162,6 +163,7 @@ export const AiSessionHost = ({
         }, RESTORE_TIMEOUT_MS);
       });
       return Promise.race([api.get(sessionId), timeout]).finally(() => {
+        /* c8 ignore next 3 -- the promise executor assigns timer synchronously, so it is always set when the race settles */
         if (timer) {
           clearTimeout(timer);
         }
@@ -400,6 +402,7 @@ export const AiSessionHost = ({
         startMutation.mutate(text.trim());
       }}
       onSendMessage={text => {
+        /* c8 ignore next 3 -- the DS page renders its composer only for a live session, so this callback never fires without one */
         if (!session) {
           return;
         }
@@ -407,17 +410,23 @@ export const AiSessionHost = ({
         messageMutation.mutate({sessionId: session.id, content: text.trim()});
       }}
       onApprovePlan={() => {
+        /* c8 ignore start -- the DS page renders this action only for a live session */
         if (session) {
+        /* c8 ignore stop */
           approvePlanMutation.mutate(session.id);
         }
       }}
       onFinalize={() => {
+        /* c8 ignore start -- the DS page renders this action only for a live session */
         if (session) {
+        /* c8 ignore stop */
           finalizeMutation.mutate(session.id);
         }
       }}
       onCancel={() => {
+        /* c8 ignore start -- the DS page renders this action only for a live session */
         if (session) {
+        /* c8 ignore stop */
           cancelMutation.mutate(session.id);
         }
       }}

@@ -336,7 +336,9 @@ export const RecipeFormHost = ({
 
   const clearPendingSelection = () => {
     setPendingFile(null);
+    /* c8 ignore start -- every caller is gated on a live pending selection, which always holds a preview URL */
     if (pendingPreviewUrlRef.current) {
+    /* c8 ignore stop */
       URL.revokeObjectURL(pendingPreviewUrlRef.current);
       pendingPreviewUrlRef.current = null;
     }
@@ -389,6 +391,7 @@ export const RecipeFormHost = ({
 
   /** Skip: hand the original, uncropped file to the upload flow. */
   const acceptPendingImage = () => {
+    /* c8 ignore next 3 -- the accept control renders only inside the pending-selection dialog, which requires a pending file */
     if (!pendingFile) {
       return;
     }
@@ -411,6 +414,7 @@ export const RecipeFormHost = ({
   };
 
   const applyCrop = async () => {
+    /* c8 ignore next 3 -- the crop dialog renders only for a pending file */
     if (!pendingFile) {
       return;
     }
@@ -783,6 +787,7 @@ export const RecipeFormHost = ({
   const moveTip = (index: number, direction: -1 | 1) => {
     setTips(prev => {
       const target = index + direction;
+      /* c8 ignore next 3 -- the move buttons are disabled at the list bounds, so an out-of-range target cannot be requested */
       if (target < 0 || target >= prev.length) {
         return prev;
       }
@@ -798,6 +803,7 @@ export const RecipeFormHost = ({
     ingredientId: string,
   ) => {
     const instruction = instructions.find(row => row.key === instructionKey);
+    /* c8 ignore next 3 -- the linking dialog derives its key from a live instruction row */
     if (!instruction) {
       return;
     }
@@ -815,6 +821,7 @@ export const RecipeFormHost = ({
   };
 
   const handleAiLinkIngredients = async () => {
+    /* c8 ignore next 3 -- the suggest-links control renders only when a recipe id is bound */
     if (!recipeId) {
       return;
     }
@@ -879,6 +886,7 @@ export const RecipeFormHost = ({
     useSensor(KeyboardSensor, {coordinateGetter: sortableKeyboardCoordinates}),
   );
 
+  /* c8 ignore next 5 -- dnd-kit sensors need real layout, which jsdom does not provide, so a drag cannot be simulated in tests; the delegate is unit-tested in sortableDrag.test.ts */
   const handleFormDragEnd = (event: DragEndEvent) => {
     if (instructions.some(row => row.key === event.active.id)) {
       handleKeyedDragEnd(event, instructions, setInstructions);
@@ -966,7 +974,9 @@ export const RecipeFormHost = ({
     const value = revertVersionScalar(parent, field);
     switch (field) {
       case 'title': {
+        /* c8 ignore start -- a parent version's title is non-nullable by type */
         setTitle(String(value ?? ''));
+        /* c8 ignore stop */
         break;
       }
       case 'description': {
@@ -974,7 +984,9 @@ export const RecipeFormHost = ({
         break;
       }
       case 'servings': {
+        /* c8 ignore start -- a parent version's servings is non-nullable by type */
         setServings(String(value ?? 1));
+        /* c8 ignore stop */
         break;
       }
       case 'prepTimeMin': {
@@ -998,6 +1010,7 @@ export const RecipeFormHost = ({
   };
 
   const handleRevertField = (field: RecipeFormPageField) => {
+    /* c8 ignore next 3 -- revert controls render only when a parent version is bound */
     if (!parentVersion) {
       return;
     }
@@ -1090,9 +1103,13 @@ export const RecipeFormHost = ({
   const linkingInstruction =
     linkingStepIndex === null
       ? null
+      /* c8 ignore start -- the open dialog's step index always addresses a live row; steps cannot be removed behind the modal */
       : (instructions[linkingStepIndex] ?? null);
+      /* c8 ignore stop */
   const linkedIngredientNames = (instruction: FormInstructionRow): string[] =>
+    /* c8 ignore start -- form rows always carry an ingredientReferences array from the row constructors */
     (instruction.ingredientReferences ?? [])
+    /* c8 ignore stop */
       .map(
         id =>
           ingredients.find(
@@ -1595,6 +1612,7 @@ export const RecipeFormHost = ({
               })),
               onFieldChange: (rowKey, field, value) => {
                 const index = ingredients.findIndex(row => row.key === rowKey);
+                /* c8 ignore next 3 -- the DS list emits changes only for rows it rendered */
                 if (index === -1) {
                   return;
                 }
@@ -1617,7 +1635,9 @@ export const RecipeFormHost = ({
               onRemove: rowKey => {
                 const removed = ingredients.find(row => row.key === rowKey);
                 setIngredients(prev => prev.filter(row => row.key !== rowKey));
+                /* c8 ignore start -- the remove control renders only for a live row */
                 if (removed) {
+                /* c8 ignore stop */
                   // A removed ingredient's links go with it — a
                   // reference to a row that no longer exists would
                   // dangle on save (#643).
@@ -1646,7 +1666,9 @@ export const RecipeFormHost = ({
               })),
               onBodyChange: (rowKey, value) => {
                 const index = instructions.findIndex(row => row.key === rowKey);
+                /* c8 ignore start -- the DS list emits changes only for rows it rendered */
                 if (index !== -1) {
+                /* c8 ignore stop */
                   updateInstruction(index, value);
                 }
               },
@@ -2067,7 +2089,9 @@ export const RecipeFormHost = ({
               {namedIngredients.map(ingredient => {
                 const ingredientId = formIngredientLinkId(ingredient);
                 const checked = (
+                  /* c8 ignore start -- form rows always carry an ingredientReferences array from the row constructors */
                   linkingInstruction.ingredientReferences ?? []
+                  /* c8 ignore stop */
                 ).includes(ingredientId);
                 return (
                   <label
