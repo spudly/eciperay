@@ -1,5 +1,359 @@
 # @eciperay/app
 
+## 1.35.0
+
+### Minor Changes
+
+- 76aa2ac: Android system share target (#749 tranche 1): Eciperay now appears in
+  the Android share sheet for text and images (expo-share-intent, with
+  ACTION_SEND / ACTION_SEND_MULTIPLE intent filters on MainActivity and the
+  matching config-plugin entry so future prebuilds keep them). Shared content is
+  classified and routed to the existing import screens with the payload
+  pre-loaded: an image attachment goes to Import from Image (the first image is
+  read and imported, with the usual duplicate warning flow), a bare URL goes to
+  Import from URL, and any other text goes to Import from Text. A share received
+  while signed out is held in memory and routed to its import screen as soon as
+  the user signs in. iOS sharing is a later tranche.
+- 695ba21: Family sharing, Profile UI (#617, tranche 2): the Profile page (web
+  and native) gains a Family sharing section — designate another Eciperay user
+  by account email, see current designations, and remove one with confirmation
+  (removal ends that person's automatic access immediately). The client account
+  API gains list/create/delete family-sharing calls against the tranche-1
+  endpoints. Recipes shared via a family designation now carry a "Family" badge
+  in Shared With Me / the unified Recipes browse instead of the generic "Shared"
+  badge.
+- e7d6339: Recipe search now speaks GitHub-style syntax: plain words match the
+  title, description, or an ingredient name, and the search box accepts quoted
+  phrases, field qualifiers (`title:`, `desc:`, `ingredient:`, `tag:`), negation
+  (`-ingredient:peanuts`), scope qualifiers (`is:public`), and
+  numeric comparisons (`calories:<600`, `rating:>=4`) — identically across your
+  recipes, shared-with-me, and public discovery.
+- 7ee7ff6: Net carbs (carbs − fiber) now render beside total carbs everywhere a
+  recipe's carbs are shown: the recipe-detail nutrition rows, recipe card/list
+  summaries, meal and meal-plan totals and per-day rows, and meal member lines
+  on web and native. Net carbs is omitted where fiber is unknown — including
+  meal/plan totals when any contributing recipe's fiber is unknown (aggregate
+  fiber now propagates unknown instead of treating it as zero) — and plan/meal
+  totals compute it from the summed carbs and fiber via the one canonical
+  helper.
+- 3ac1d11: Remove the recipe status entirely (#610, tranche 2): recipes no
+  longer carry an idea/evolving/perfected/abandoned status. The `RecipeStatus`
+  type and the status field are gone from `@eciperay/types` recipe inputs and
+  details, recipe detail pages and cards no longer show a status badge, the
+  recipe forms and the recipe-list status filter no longer offer a status
+  control, and the `PATCH /recipes/:id` status endpoint is removed. Because
+  perfected/abandoned no longer lock a recipe, every recipe stays editable, and
+  version activation follows the cook-log/archived rule only. The server drops
+  the `recipes.status` column (migration 030), and the MCP recipe-update payload
+  no longer carries a status field.
+- aa849a6: "Show less like this" (#623): a new soft negative signal for
+  discovery. Migration 032 adds `recipe_show_less` (user + source recipe,
+  mirroring the hard-hide `recipe_disinterest` shape). Choosing "Show less like
+  this" on a recipe records it as a source, and the discovery feed now
+  down-ranks other recipes similar to a source — sharing a tag or the same
+  author — by 2 points per matching source, capped at 6, so similar recipes
+  appear less often but are never removed. The source recipe itself is not
+  penalised, an explicit save or cook of a recipe cancels its penalty, and hard
+  hide still excludes outright. New authenticated routes
+  (`POST`/`DELETE /discovery/recipes/:id/show-less`, `GET /discovery/show-less`)
+  back a new Settings "Show less like this" list in the web and native profile
+  screens, next to Hidden recipes, where each entry can be undone — entries
+  persist until undone, with no decay. The card-menu action itself is pending a
+  design-system slot for discovery-card actions (the DS discovery item carries
+  no action props today); the client API (`eciperay.discovery`) ships ready for
+  it.
+- caf3abb: Tag management is admin-only (#621, option B): migration 031 adds a
+  `users.is_admin` boolean (default false) that defines admin. A new server
+  `requireAdmin` middleware gates `POST /tags`, `PATCH /tags/:id`, and
+  `DELETE /tags/:id` with 403 for non-admins, while `GET /tags` stays available
+  to every signed-in user (tag pickers and filtering read it; recipe save
+  resolves tag names server-side and is unaffected). The new `GET /auth/me`
+  profile response exposes the server-computed `isAdmin` flag on the shared
+  `User` type and client auth API. On web, the Tags nav entry is hidden for
+  non-admins and the `/tags` route redirects non-admins to `/recipes`; on
+  native, the Tags screen is not registered and the profile Tags link is hidden
+  for non-admins. On web, a failed profile load renders through design-system
+  composition only (the DS error page in the admin guard; a DS header retry
+  action in the signed-in shell) — no app-styled error panels.
+
+### Patch Changes
+
+- 28cf429: Recipe provenance attribution on the recipe detail page (#609
+  attribution tranche): adopt @spudly/ui 15.1.0 (DS #945) via a minimal lockfile
+  delta — only the @spudly/ui version/resolved/ integrity lines change, so the
+  existing Tamagui layout is preserved — and pass the new `attribution` data
+  prop on both RecipeDetailPage overview surfaces (owner and guest, web and app
+  hosts). The shared client mapping (`recipeAttribution`) composes the line from
+  the recipe's provenance record: a URL import renders "Recipe from
+  <source host>" as a link to the original URL, a cookbook-photo or other
+  identified-source import renders "From <identification>" as plain text, and
+  every other provenance (original, AI-generated, text/bulk, shared clone, or no
+  record) passes no attribution, so those recipes render exactly as before.
+- ef687d3: Recipe provenance on the import review step (#609 ImportReview
+  tranche): both hosts (web and app) now pass the provenance props of
+  @spudly/ui's ImportReviewPage — a shared client module
+  (`importReviewProvenance`) owns the type list (cookbook / website / other) and
+  maps the selection to the stored provenance record, with a cookbook identified
+  by a free-text cookbook name the user types (no lookup). The selection is
+  seeded from the recipe's stored provenance, validated (a type plus a validated
+  value: an http(s) URL for website, non-empty free text otherwise), and saved
+  through the new `recipesApi.patchProvenance` client method (PATCH
+  /recipes/:id/provenance) when it differs from the stored record, before the
+  accept or start-edits confirm action runs.
+- 043bd3c: Wire the named-edits entry point (#610 final tranche): both
+  EditVersion hosts (web page, native screen) now control the @spudly/ui 16.1
+  EditVersionPage shell's edit-name field — it opens prefilled with the draft's
+  existing change summary, and on save the trimmed name is threaded into
+  `versionsApi.put`'s `changeSummary` (empty clears it), so the name the user
+  types at the point of entry is the label the version carries in its history.
+- 53c140a: Ingredient lists auto-sort by instruction order (#643 amendment
+  tranche, Stephen's 2026-11-21 plan of record): a new shared
+  `sortIngredientsByInstructionUse` in `@eciperay/client` orders ingredients by
+  the first instruction step that references them (via the stored
+  `ingredientReferences`), with ingredients no step references keeping their
+  relative position after the referenced ones. Recipe detail (web, app, guest,
+  and the public/SSR page), the cook-mode full-list panel, and the print view
+  now present ingredients in that order; a recipe with no stored links keeps its
+  previous list order exactly. The flat ingredient list stays canonical for
+  scaling, shopping lists, and nutrition.
+
+  Drag-and-drop reordering of the ingredient list is removed — auto-sort
+  replaces it. The web recipe form no longer renders a drag handle for
+  ingredient rows and excludes them from the drag container (instruction
+  reordering is untouched), and both the web and native edit forms display
+  ingredient rows in auto-sort order and save them in that order, so the
+  persisted `sortOrder` follows first use on every save.
+
+- 2474422: Add the editor ingredient-linking correction UI (#643 tranche 2c):
+  the recipe editor (web and native) now shows which ingredients each
+  instruction step references, warns about named ingredients no step references,
+  and offers a Mealie-style per-step checklist walk-through to add or remove
+  links, plus a "Suggest links with AI" action that applies the tranche 2b
+  linking proposal to the form. Links persist through the normal recipe save
+  path; recipe detail now round-trips ingredient IDs and instruction
+  `ingredientReferences` into the form so existing links survive an edit, and
+  removing an ingredient strips its links from every step.
+- 00a4cf7: Cook mode per-step ingredients (#643 tranche 3): recipe cook mode
+  (web and app) now passes each instruction step's own scaled-ingredients panel
+  to the DS CookingModePage (v14.3.0's per-step `ingredients` on
+  CookingModePageStep), derived by a new shared `buildCookingModeSteps` in
+  `@eciperay/client` from the step's stored `ingredientReferences`. A step shows
+  only its referenced ingredients (a divided ingredient shows its full scaled
+  line in each referencing step), a step referencing nothing in a linked recipe
+  hides the panel, and a partially linked recipe's unreferenced ingredients
+  gather under a "Mise en place" heading on the first step. A recipe with no
+  links at all keeps the previous behavior — the page-level full ingredient list
+  on every step. Meal cook mode is unchanged: MealCookPlan steps carry no
+  `ingredientReferences`, so there is nothing per-step to derive for meals yet.
+- afb7eaa: Recipe detail: owner warnings now render through the @spudly/ui
+  RecipeDetailPage warnings data prop (DS #948) instead of a host-rendered
+  banner; the duplicate host RecipeWarningsBanner components are deleted (#643).
+- 5135388: Adopt the @spudly/ui 15 meal-plan week grid in the meal plan detail
+  hosts (#646 tranche 2, DS #941): a dated plan's week now renders as the design
+  system's fixed 7-column no-wrap grid on desktop and tablet widths — a day with
+  more entries than the grid's per-column limit shows a "+N more" line — and as
+  a single day with previous/next navigation on phone widths, where every entry
+  renders. The design system page owns the grid, the truncation, and the
+  breakpoint switch; the hosts supply the full per-day entry lists through the
+  shared week view-model, which now documents that contract and is pinned by
+  tests against host-side truncation.
+- 56972a8: Adopt the @spudly/ui 16 meal-plan month view in the meal plan detail
+  hosts (#646 tranche 3, DS #954): a dated plan now renders the design system's
+  month grid — week rows of day cells showing entry titles truncated at the
+  DS-fixed limit with a "+N more" line — as its desktop/tablet overview, with
+  the month label and Previous/Next month navigation above it. The design system
+  page owns the grid and the truncation; the hosts own the month model and all
+  date math through the new shared month view-model (`buildMealPlanMonthView`):
+  the displayed month starts at the plan's anchor month, month navigation shifts
+  it through the new `onMonthChange` wiring, and selecting a day in the grid
+  routes through the existing `onFocusedDayChange` into the day view. Plans with
+  no day anchor keep their existing week grid / flat entry list rendering.
+- 12c9deb: Meal plan drag-and-drop UI for #646 tranche 4, wiring the DS #965
+  render props that @spudly/ui 16.1.0 ships: on web, a DndContext around the
+  meal plan detail page binds `renderEntryDragHandle` / `renderMemberDragHandle`
+  to dnd-kit draggables and `renderDayDropTarget` / `renderEntryDropTarget` to
+  droppables (days, entries, and meal entries), feeding the DS `isDropTarget` /
+  `isDropActive` outline state while a drag is in flight. Drag-end resolves
+  through a new shared client outcome (`mealPlanDragOutcomeForDragIds`): entry
+  drops are the existing `moveEntry` plan edit; a recipe entry dropped on a meal
+  joins it; a member dropped on another meal moves between meals; a member
+  dropped on a day wraps into a new meal there. Both hosts also gain the "Move
+  to day…" picker — the non-drag alternative on web and the primary cross-day
+  path on native, where long-press drag is not wired (the DS page renders its
+  own lists, so react-native-draggable-flatlist has no host list to own).
+- 553e65f: Fix saving a recipe version with ingredient links failing with an
+  Internal Server Error (#729): the server's ingredient-reference validation
+  unwrapped the database result incorrectly (`rows.map is not a function` on the
+  pg QueryResult), so any save carrying `ingredientReferences` rolled back with
+  a 500. The validation now reads the result's `rows` properly, and the editor's
+  ingredient-link summary strings (step link summaries, unreferenced-ingredient
+  warning, link dialog) are extracted into the Lingui catalogs so they render as
+  text instead of literal message placeholders.
+- e6f9bc1: Declare the app identifiers in `packages/app/app.json`
+  (`ios.bundleIdentifier` and `android.package`, both `com.eciperay`, matching
+  the committed native projects) so the `expo-share-intent` config plugin —
+  which unconditionally reads `config.ios.bundleIdentifier` — no longer crashes
+  generating the release Expo config, unblocking the Android release AAB build
+  (#784).
+- e86929a: Adopt the DS CookingModePage `cookLogForm` prop (#664): cooking mode
+  on web and native now passes cook-log data (submit/skip/pending, title, notes
+  placeholder, secondary label) to the DS page, which renders its dark
+  RatingForm in place of the step view, instead of the hosts rendering their
+  local CookLogForm inside a local dark shell. The local cook-log shells are
+  deleted. The local CookLogForm/StarRatingInput components remain only for the
+  Home surfaces, whose DS HomePage exposes no `cookLogForm` prop in @spudly/ui
+  14.1.0.
+- 0ab0b5d: Retire the hosts' local Icon components (#668): DS surfaces select
+  their own icons from semantic identity (DS #880, @spudly/ui 14.1+), so the web
+  and app Feather registries are deleted. The web StaleVersionHint is deleted
+  with them — the DS recipe page already renders stale-version markers itself —
+  and the web recipe-warnings banner now uses the same ⚠ text marker as the app
+  banner, keeping its DS warning tokens. The app tab bar no longer renders
+  host-picked glyphs: the tabs pass identity only (route name + label) and
+  render label-only, the documented default for tabs no DS surface maps, because
+  @spudly/ui exports no tab-bar surface for the react-navigation chrome.
+- 6adb307: Adopt @spudly/ui 14.0.0 across the web and app hosts: the recipe
+  detail nutrition section now renders the DS Nutrition Facts label from
+  structured facts, cook-log forms on the recipe detail and browse pages render
+  through the DS RatingForm data props, the parsed-recipe preview, profile legal
+  links, sign-up legal notice, and sharing consent cross as data spans, the
+  profile page takes its nutrition-goals and access-tokens sections as data
+  props, and the recipe form drops its status field (the DS form no longer
+  carries one; the status still saves with the recipe).
+- e827c22: Adopt @spudly/ui 14.1.0 across the web and app hosts: the feedback
+  form's Cancel button is now rendered by the DS FeedbackPage from the host's
+  cancel handler (passed as a data prop), and the web host no longer renders its
+  own Cancel button under the page. The web app shell's top-bar nav items now
+  pass their DS section kind instead of an icon name (the top bar selects its
+  own glyph per kind), and the feedback page copy gains its submitted-action
+  label.
+- 148e4c1: Adopt @spudly/ui 14.3.0 and the DS drag-handle visual (#671): the web
+  recipe form's dnd-kit activator now renders the DS-rendered grip passed
+  through the list views' `renderDragHandle` slot instead of its own "Drag" text
+  and bordered styling, and the app deletes its dead host sortable
+  ingredient/instruction lists (which rendered host grips) — their empty-row
+  factories move to a standalone module the recipe form imports. Drag behavior
+  is unchanged: dnd-kit on web, the DS list views' own grip on mobile.
+- 6f94a5a: Adopt @spudly/ui 15.0.0 across the web and app recipe detail hosts
+  (#610 tranche 3): the version picker and candidate activation contract are
+  gone — every version now renders as a row in the History section through the
+  page's `versionHistory` data prop (newest first, the current version marked),
+  and restoring a non-current version opens the page's `restoreConfirmation`
+  dialog, whose confirm runs the existing version-activation endpoint. The
+  lifecycle contract drops its candidate fields, and the hosts drop their
+  picker/candidate plumbing.
+- 5e44be4: Adopt @spudly/ui 16.0.0 across the web, app, client, and server hosts
+  (#610 tranche 4): DS 16 removes recipe status entirely from RecipeDetailPage
+  and RecipesPage (DS #955), so the recipe detail hosts no longer pass the
+  placeholder `status` prop — recipes render with no status badge — and the
+  server's SSR browse-page props no longer pass the status filter
+  (`statusFilter` / `onStatusFilterChange` / `showStatusFilter`), so the browse
+  page renders no status filter. The Mark perfected / Abandon affordances no
+  longer exist in the DS page; the hosts carried no wiring for them (the
+  lifecycle block already carried only the tweak actions). The other @spudly/ui
+  16 additions (optional provenance, share-text, month-view, and warnings props
+  for #609 / #749 / #646 / #643) are deliberately not adopted here — those
+  tranches stack after this one.
+- 2219153: Bump @spudly/ui to 16.1.0 across the web, app, and client hosts (#646
+  / #610): 16.1.0 adds the MealPlanDetailPage drag render props
+  (renderEntryDragHandle / renderMemberDragHandle / renderDayDropTarget /
+  renderEntryDropTarget, DS #965) and the EditVersionPage optional edit-name
+  field (DS #964). Both surfaces are opt-in props — no host passes them yet, so
+  this bump changes no rendered behavior; the #646 drag-UI wiring and the #610
+  named-edits wiring land as follow-on tranches on top of it.
+- 9ff732c: Adopt the DS HomePage `cookLogForm` prop (#722, @spudly/ui 14.4.0 /
+  design-system#930): Home on web and native now passes cook-log data (recipeId,
+  title, notes placeholder, secondary label, submit/skip/pending) to the DS
+  HomePage, which renders its light RatingForm as the open row's accessory,
+  instead of the hosts rendering local cook-log forms under the page. The local
+  CookLogForm and StarRatingInput components (web + app), their tests, and the
+  web `.cook-log-notes` CSS block are deleted. @spudly/ui bumps ^14.3.0 →
+  ^14.4.0 for web, app, and client via a minimal-delta lockfile swap.
+- 4c529b9: Move the profile/recipe data hooks into @eciperay/client (#676): the
+  access-tokens, recipe sharing, and recipe comments props hooks and
+  useDeleteRecipe now live once in the client package, taking the typed client
+  as a parameter, with hosts keeping only surface-specific extras (share
+  execution, confirmation dialogs, navigation) at the edges. The app's typed
+  client export is renamed from `api` to `eciperay`, matching web. No behavior
+  change on either platform.
+- a04601f: Fix the Maestro 02-recipes flow (#773): DS 16 removed the recipe
+  Status filter, and the chooser buttons expose only their visible labels in the
+  Android hierarchy, so the flow now adds the Sort filter by its visible label
+  instead of asserting the removed "Add Status filter" control.
+- 506a166: PostHog error reports and log records from the native app now carry
+  the app version and build: the app reads them from expo-application at
+  analytics creation, registers them as PostHog super properties, and the shared
+  analytics layer merges them explicitly into every captureException and log
+  call (caller-supplied values win), so error triage can tell current-build
+  errors from outdated-app noise.
+- 372597c: Replace the local profile sections with DS ProfilePage data props
+  (#666): web and app now pass `authorDisplay`, `familySharing`, and `showLess`
+  data props (DS #873, @spudly/ui 14.3.0) to the DS `ProfilePage`, which renders
+  those sections itself, and the seven local files — web's
+  ProfileAuthorDisplaySection / ProfileFamilySharingSection /
+  ProfileShowLessSection and app's AuthorDisplayForm / FamilySharingForm /
+  ShowLessForm / profileSection primitives — are deleted. Settings behavior
+  (author display, family sharing grants, show-less preferences) is unchanged;
+  the hosts keep the queries, form state, and mutations.
+- 81d315f: Recipe tips UI (#635, tranche 2): the recipe version edit form (web
+  and native) gains a repeatable tips editor — add, edit, reorder, and remove
+  the version's tips, saved through the normal version save path — and the
+  recipe detail now shows the version's tips at the bottom of the overview.
+  `RecipeDetail` gains the displayed version's `tips` (the server detail mapping
+  now carries the active version's list, and viewing another version overlays
+  its tips), so the detail hosts pass them to the design system's
+  `cookingTipLabel` line under Start Cooking. @spudly/ui 14 carries only the
+  singular label, so multiple tips render as one italic line with each tip's
+  "Tip: " lead-in preserved, in array order; a plural DS prop (one line per tip)
+  remains a design-system follow-up.
+- 8e662cd: Share the core Lingui catalog: the strings both hosts render
+  identically now live once in @eciperay/client's core .po catalog, each host's
+  catalog keeps only its host-specific strings, and both hosts merge core + host
+  catalogs at runtime. No copy changes.
+- Updated dependencies [28cf429]
+- Updated dependencies [ef687d3]
+- Updated dependencies [49b1687]
+- Updated dependencies [53c140a]
+- Updated dependencies [2474422]
+- Updated dependencies [00a4cf7]
+- Updated dependencies [0c30f0b]
+- Updated dependencies [5366e11]
+- Updated dependencies [5135388]
+- Updated dependencies [56972a8]
+- Updated dependencies [0b9bb79]
+- Updated dependencies [12c9deb]
+- Updated dependencies [553e65f]
+- Updated dependencies [55433ed]
+- Updated dependencies [fe08fa3]
+- Updated dependencies [8192961]
+- Updated dependencies [caf2177]
+- Updated dependencies [148e4c1]
+- Updated dependencies [6f94a5a]
+- Updated dependencies [5e44be4]
+- Updated dependencies [2219153]
+- Updated dependencies [695ba21]
+- Updated dependencies [799cdba]
+- Updated dependencies [9ff732c]
+- Updated dependencies [4c529b9]
+- Updated dependencies [4ee9f5e]
+- Updated dependencies [f3ffa78]
+- Updated dependencies [e154dc8]
+- Updated dependencies [7ee7ff6]
+- Updated dependencies [506a166]
+- Updated dependencies [8b6dd07]
+- Updated dependencies [3ac1d11]
+- Updated dependencies [81d315f]
+- Updated dependencies [ed6abf2]
+- Updated dependencies [7075f8b]
+- Updated dependencies [98e8e7c]
+- Updated dependencies [8e662cd]
+- Updated dependencies [aa849a6]
+- Updated dependencies [caf3abb]
+- Updated dependencies [1af3b9b]
+- Updated dependencies [c4d3376]
+  - @eciperay/client@1.35.0
+  - @eciperay/types@1.35.0
+
 ## 1.34.4
 
 ### Patch Changes
