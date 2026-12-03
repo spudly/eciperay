@@ -10,6 +10,7 @@ import {Text} from 'tamagui';
 import {MealPlanDetailView} from '../hosts/meals/MealPlanDetailView';
 import {MealPlanEntryPicker} from '../hosts/meals/MealPlanEntryPicker';
 import {MealPlanMovePicker} from '../hosts/meals/MealPlanMovePicker';
+import {MealPlanUndoSnackbar} from '../hosts/meals/MealPlanUndoSnackbar';
 import {useMealPlanInlineEditing} from '../hosts/meals/useMealPlanInlineEditing';
 import {eciperay} from '../lib/api';
 import {
@@ -79,6 +80,11 @@ const MealPlanDetailContent = ({
       >
         <Text>Move to day…</Text>
       </Pressable>
+      <MealPlanUndoSnackbar
+        undo={inlineEditing.pendingUndo}
+        onUndo={inlineEditing.undoLastEdit}
+        onDismiss={inlineEditing.dismissUndo}
+      />
       {inlineEditing.isMovePickerOpen ? (
         <MealPlanMovePicker
           entries={inlineEditing.moveEntries}

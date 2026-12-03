@@ -716,6 +716,113 @@ describe('useMealPlanInlineEditing', () => {
     expect(mockPlanPut).not.toHaveBeenCalled();
   });
 
+  test('undo (#777): a delete offers a pending undo, and Undo restores the prior entries', async () => {
+    const {result} = await renderHookProbe();
+    expect(result().pendingUndo).toBeNull();
+    // Undo with nothing pending is a no-op.
+    await act(async () => {
+      result().undoLastEdit();
+    });
+    expect(mockPlanPut).not.toHaveBeenCalled();
+    await act(async () => {
+      result().handlers.onDeleteEntry(RECIPE_ENTRY);
+    });
+    await waitFor(() => {
+      expect(result().pendingUndo?.message).toBe('Deleted “Test Recipe”');
+    });
+    expect(result().pendingUndo?.entries.map(entry => entry.id)).toEqual([
+      'entry-meal',
+      'entry-recipe',
+      'entry-recipe-undated',
+    ]);
+    await act(async () => {
+      result().undoLastEdit();
+    });
+    await waitFor(() => {
+      expect(mockPlanPut).toHaveBeenCalledTimes(2);
+    });
+    // The undo PUT restores the deleted entry in its prior place.
+    const undoInput = mockPlanPut.mock.calls[1]?.[1] as {
+      entries: {recipeId?: string; mealId?: string}[];
+    };
+    expect(undoInput.entries.map(entry => entry.recipeId ?? entry.mealId)).toEqual([
+      'meal-1',
+      'recipe-1',
+      'recipe-2',
+    ]);
+    await waitFor(() => {
+      expect(result().pendingUndo).toBeNull();
+    });
+  });
+
+  test('undo (#777): a move offers an undo, a second mutation replaces it, and dismiss clears it', async () => {
+    const {result} = await renderHookProbe();
+    await act(async () => {
+      result().moveEntryToDay('recipe:recipe-1@2026-10-20', '2026-10-19');
+    });
+    await waitFor(() => {
+      expect(result().pendingUndo?.message).toBe('Moved “Test Recipe”');
+    });
+    await act(async () => {
+      result().handlers.onDeleteEntry(MEAL_ENTRY);
+    });
+    await waitFor(() => {
+      expect(result().pendingUndo?.message).toBe('Deleted “Sunday Dinner”');
+    });
+    await act(async () => {
+      result().dismissUndo();
+    });
+    expect(result().pendingUndo).toBeNull();
+  });
+
+  test('undo (#777): a non-undoable edit clears a pending undo instead of leaving it stale', async () => {
+    const {result} = await renderHookProbe();
+    await act(async () => {
+      result().handlers.onDeleteEntry(RECIPE_ENTRY);
+    });
+    await waitFor(() => {
+      expect(result().pendingUndo).not.toBeNull();
+    });
+    await act(async () => {
+      result().handlers.onEntryQuantityChange(MEAL_ENTRY, 3);
+    });
+    await waitFor(() => {
+      expect(result().pendingUndo).toBeNull();
+    });
+  });
+
+  test('undo (#777): a failed undo restore surfaces the error and keeps the pending undo', async () => {
+    mockPlanPut
+      .mockResolvedValueOnce(makePlan())
+      .mockRejectedValueOnce(new Error('undo save failed'));
+    const {result} = await renderHookProbe();
+    await act(async () => {
+      result().handlers.onDeleteEntry(RECIPE_ENTRY);
+    });
+    await waitFor(() => {
+      expect(result().pendingUndo).not.toBeNull();
+    });
+    await act(async () => {
+      result().undoLastEdit();
+    });
+    await waitFor(() => {
+      expect(result().editingError).toBe('undo save failed');
+    });
+    expect(result().pendingUndo).not.toBeNull();
+  });
+
+  test('undo (#777): a failed delete offers no undo', async () => {
+    mockPlanPut.mockRejectedValue(new Error('plan save failed'));
+    const {result} = await renderHookProbe();
+    await act(async () => {
+      result().handlers.onDeleteEntry(RECIPE_ENTRY);
+    });
+    await waitFor(() => {
+      expect(result().editingError).toBe('plan save failed');
+    });
+    expect(result().pendingUndo).toBeNull();
+  });
+
   test('isSaving is true while a plan edit is in flight', async () => {
     mockPlanPut.mockImplementation(
       () =>

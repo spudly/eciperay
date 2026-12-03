@@ -49,6 +49,7 @@ import {
 } from '../components/MealPlanDrag.js';
 import {MealPlanEntryPicker} from '../components/MealPlanEntryPicker.js';
 import {MealPlanMovePicker} from '../components/MealPlanMovePicker.js';
+import {MealPlanUndoSnackbar} from '../components/MealPlanUndoSnackbar.js';
 import {RouteErrorView} from '../components/RouteErrorView.js';
 import {eciperay} from '../lib/api.js';
 import {
@@ -525,6 +526,11 @@ const MealPlanDetailContent = ({
       >
         Move to day…
       </button>
+      <MealPlanUndoSnackbar
+        undo={inlineEditing.pendingUndo}
+        onUndo={inlineEditing.undoLastEdit}
+        onDismiss={inlineEditing.dismissUndo}
+      />
       {inlineEditing.isMovePickerOpen ? (
         <MealPlanMovePicker
           entries={inlineEditing.moveEntries}

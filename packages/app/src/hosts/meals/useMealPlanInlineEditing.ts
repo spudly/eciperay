@@ -2,6 +2,7 @@ import {
   buildMealInputWithAddedRecipe,
   buildMealInputWithMemberServings,
   buildMealInputWithoutMember,
+  captureMealPlanUndo,
   errorMessage,
   groupMealPlanEntriesByDay,
   mealPlanEntryClientKey,
@@ -9,12 +10,14 @@ import {
   recipeFormSearchQueryOptions,
   saveMealEdit,
   saveMealPlanEdit,
+  saveMealPlanUndo,
   useDebouncedValue,
   type MealPlanEntryEdit,
+  type MealPlanUndo,
 } from '@eciperay/client';
 import type {MealPlanDetail, MealPlanEntry} from '@eciperay/types';
 import {useMutation, useQueries, useQuery, useQueryClient} from '@tanstack/react-query';
-import {useMemo, useState} from 'react';
+import {useMemo, useRef, useState} from 'react';
 
 import {eciperay as api} from '../../lib/api';
 
@@ -115,6 +118,17 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
     void queryClient.invalidateQueries({queryKey: queryKeys.mealPlans()});
   };
 
+  // Undo snackbar (#777, tranche 1): a drag-equivalent move
+  // (moveEntry — on native, the "Move to day…" picker) or a
+  // delete captures the pre-mutation entry snapshot here; when
+  // the save lands, the snapshot becomes the pending undo the
+  // screen renders as a snackbar. The capture rides a ref from
+  // runPlanEdit to the mutation's onSuccess — a failed save
+  // offers no undo, and a second mutation replaces (or, for a
+  // non-undoable edit, clears) the pending one.
+  const [pendingUndo, setPendingUndo] = useState<MealPlanUndo | null>(null);
+  const undoCaptureRef = useRef<MealPlanUndo | null>(null);
+
   const planMutation = useMutation({
     mutationFn: (edit: MealPlanEntryEdit) =>
       saveMealPlanEdit({
@@ -125,6 +139,28 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
       }),
     onSuccess: saved => {
       setEditingError(null);
+      setPendingUndo(undoCaptureRef.current);
+      undoCaptureRef.current = null;
+      invalidatePlan(saved);
+    },
+    onError: error => {
+      undoCaptureRef.current = null;
+      setEditingError(errorMessage(error));
+      invalidatePlan();
+    },
+  });
+
+  const undoMutation = useMutation({
+    mutationFn: (undo: MealPlanUndo) =>
+      saveMealPlanUndo({
+        plan,
+        undo,
+        put: (id, input) => api.mealPlans.put(id, input),
+        refetch: id => api.mealPlans.get(id),
+      }),
+    onSuccess: saved => {
+      setEditingError(null);
+      setPendingUndo(null);
       invalidatePlan(saved);
     },
     onError: error => {
@@ -132,6 +168,16 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
       invalidatePlan();
     },
   });
+
+  const undoLastEdit = () => {
+    if (pendingUndo) {
+      undoMutation.mutate(pendingUndo);
+    }
+  };
+
+  const dismissUndo = () => {
+    setPendingUndo(null);
+  };
 
   const mealMutation = useMutation({
     mutationFn: (args: {
@@ -151,6 +197,9 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
     },
     onSuccess: (saved, args) => {
       setEditingError(null);
+      // A meal-content edit is not captured as an undo, and it
+      // invalidates a pending plan undo's snapshot (#777).
+      setPendingUndo(null);
       queryClient.setQueryData(queryKeys.meal(args.mealId), saved);
       void queryClient.invalidateQueries({queryKey: queryKeys.meals()});
       // Member changes move the plan's nutrition and counts.
@@ -163,6 +212,9 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
 
   const runPlanEdit = (edit: MealPlanEntryEdit) => {
     setEditingError(null);
+    // Capture BEFORE the mutation runs: the snapshot is the
+    // plan's entries as they are now (#777, tranche 1).
+    undoCaptureRef.current = captureMealPlanUndo(plan, edit);
     planMutation.mutate(edit);
   };
 
@@ -335,9 +387,13 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
     moveEntries,
     moveEntryToDay,
     editingError,
+    pendingUndo,
+    undoLastEdit,
+    dismissUndo,
     focusedDayId,
     mealDetailsByMealId,
-    isSaving: planMutation.isPending || mealMutation.isPending,
+    isSaving:
+      planMutation.isPending || mealMutation.isPending || undoMutation.isPending,
     picker,
     closePicker: () => {
       setPicker(null);
