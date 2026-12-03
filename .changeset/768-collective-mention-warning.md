@@ -1,3 +1,4 @@
+---
 '@eciperay/client': patch
 ---
 
