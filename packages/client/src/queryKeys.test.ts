@@ -81,3 +81,23 @@ describe('queryKeys', () => {
     );
   });
 });
+
+describe('queryKeys user-scoped keys (#779 coverage)', () => {
+  test('showLess, currentUser, and familySharing key on the user id', () => {
+    expect(queryKeys.showLess('user-1')).toEqual(['showLess', 'user-1']);
+    expect(queryKeys.currentUser('user-1')).toEqual(['currentUser', 'user-1']);
+    expect(queryKeys.familySharing('user-1')).toEqual([
+      'familySharing',
+      'user-1',
+    ]);
+    expect(queryKeys.showLess('user-2')).not.toEqual(
+      queryKeys.showLess('user-1'),
+    );
+    expect(queryKeys.currentUser('user-2')).not.toEqual(
+      queryKeys.currentUser('user-1'),
+    );
+    expect(queryKeys.familySharing('user-2')).not.toEqual(
+      queryKeys.familySharing('user-1'),
+    );
+  });
+});

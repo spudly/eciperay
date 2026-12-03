@@ -190,6 +190,7 @@ export const computeRecipeWarnings = (
     for (const entry of matched) {
       if (
         entry.tokens.length === 1 &&
+        /* c8 ignore next -- collective entries are built by splitting non-empty term names, so tokens[0] is always defined; the ?? '' fallback is defensive only */
         specificTokens.has(entry.tokens[0] ?? '')
       ) {
         continue;

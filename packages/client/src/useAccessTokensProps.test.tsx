@@ -101,4 +101,98 @@ describe('useAccessTokensProps', () => {
       expect(result.current.planNotice).toBeNull();
     });
   });
+
+  test('shows the last-used date for a token that has been used', async () => {
+    const {client, account} = makeClient();
+    account.listPersonalAccessTokens.mockResolvedValue([
+      {
+        id: 'token-2',
+        name: 'Used token',
+        tokenPrefix: 'eci_xyz',
+        createdAt: '2026-01-02T00:00:00.000Z',
+        lastUsedAt: '2026-02-03T00:00:00.000Z',
+        revokedAt: '2026-03-04T00:00:00.000Z',
+      },
+    ]);
+    const {wrapper} = makeHookWrapper();
+    const {result} = renderHook(() => useAccessTokensProps(client), {wrapper});
+    await waitFor(() => {
+      expect(result.current.tokens).toHaveLength(1);
+    });
+    expect(result.current.tokens[0]?.metaLabel).toContain('Last used');
+    expect(result.current.tokens[0]?.metaLabel).not.toContain('Never used');
+    expect(result.current.tokens[0]?.revoked).toBe(true);
+  });
+
+  test('surfaces a create failure as the section error', async () => {
+    const {client, account} = makeClient();
+    account.createPersonalAccessToken.mockRejectedValue(
+      new Error('create failed'),
+    );
+    const {wrapper} = makeHookWrapper();
+    const {result} = renderHook(() => useAccessTokensProps(client), {wrapper});
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+    act(() => {
+      result.current.onTokenNameChange('Doomed token');
+    });
+    act(() => {
+      result.current.onCreate();
+    });
+    await waitFor(() => {
+      expect(result.current.error).toBe('create failed');
+    });
+    expect(result.current.createdSecret).toBeNull();
+  });
+
+  test('surfaces a revoke failure as the section error', async () => {
+    const {client, account} = makeClient();
+    account.revokePersonalAccessToken.mockRejectedValue(
+      new Error('revoke failed'),
+    );
+    const {wrapper} = makeHookWrapper();
+    const {result} = renderHook(() => useAccessTokensProps(client), {wrapper});
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+    act(() => {
+      result.current.onRevoke('token-1');
+    });
+    await waitFor(() => {
+      expect(result.current.error).toBe('revoke failed');
+    });
+  });
+
+  test('reports the token id being revoked while the revoke is pending', async () => {
+    const {client, account} = makeClient();
+    account.revokePersonalAccessToken.mockImplementation(
+      () => new Promise(() => {}),
+    );
+    const {wrapper} = makeHookWrapper();
+    const {result} = renderHook(() => useAccessTokensProps(client), {wrapper});
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+    expect(result.current.revokingId).toBeNull();
+    act(() => {
+      result.current.onRevoke('token-1');
+    });
+    await waitFor(() => {
+      expect(result.current.revokingId).toBe('token-1');
+    });
+  });
+
+  test('surfaces a token list failure as the section error', async () => {
+    const {client, account} = makeClient();
+    account.listPersonalAccessTokens.mockRejectedValue(
+      new Error('list failed'),
+    );
+    const {wrapper} = makeHookWrapper();
+    const {result} = renderHook(() => useAccessTokensProps(client), {wrapper});
+    await waitFor(() => {
+      expect(result.current.error).toBe('list failed');
+    });
+    expect(result.current.tokens).toEqual([]);
+  });
 });

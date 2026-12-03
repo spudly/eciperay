@@ -1,4 +1,6 @@
 import {eciperayVoice} from './voice.js';
+import {voiceForms} from './voiceForms.js';
+import {voiceWidgets} from './voiceWidgets.js';
 
 describe('eciperayVoice', () => {
   it('fills the plain shared labels', () => {
@@ -56,6 +58,30 @@ describe('eciperayVoice', () => {
     );
     expect(eciperayVoice.starRatingInput.rateLabel(5)).toBe(
       'Rate 5 out of 5 stars',
+    );
+  });
+
+  it('formats the show-less undo label for a recipe title', () => {
+    expect(voiceForms.showLessView.undoLabelFor('Tomato Soup')).toBe(
+      'Undo show less for Tomato Soup',
+    );
+    expect(eciperayVoice.showLessView.undoLabelFor('Tomato Soup')).toBe(
+      'Undo show less for Tomato Soup',
+    );
+  });
+
+  it('formats the family sharing added and remove labels', () => {
+    expect(voiceWidgets.familySharingView.addedLabel('Jan 2, 2026')).toBe(
+      'Added Jan 2, 2026',
+    );
+    expect(
+      voiceWidgets.familySharingView.removeLabelFor('Alex at alex@example.com'),
+    ).toBe('Remove family sharing for Alex at alex@example.com');
+    expect(eciperayVoice.familySharingView.addedLabel('Jan 2, 2026')).toBe(
+      'Added Jan 2, 2026',
+    );
+    expect(eciperayVoice.familySharingView.removeLabelFor('Alex')).toBe(
+      'Remove family sharing for Alex',
     );
   });
 });

@@ -45,6 +45,20 @@ describe('resizedImageUrl', () => {
     expect(resizedImageUrl(`${bucketUrl}?token=1`, 400)).not.toContain('v=');
   });
 
+  test('unparseable URLs pass through untouched', () => {
+    expect(resizedImageUrl('not a url', 400)).toBe('not a url');
+    expect(resizedImageUrl('/relative/path/photo.jpg', 400)).toBe(
+      '/relative/path/photo.jpg',
+    );
+    expect(resizedImageUrl('', 400)).toBe('');
+  });
+
+  test('a bucket URL with no object key passes through untouched', () => {
+    const noKey =
+      'https://abc.supabase.co/storage/v1/object/public/recipe-images/';
+    expect(resizedImageUrl(noKey, 400)).toBe(noKey);
+  });
+
   test('null and undefined stay null', () => {
     expect(resizedImageUrl(null, 400)).toBeNull();
     expect(resizedImageUrl(undefined, 400)).toBeNull();

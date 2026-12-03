@@ -132,3 +132,19 @@ describe('recipeDetailToInput', () => {
   });
 
 });
+
+describe('recipeDetailToInput legacy instructions (#779 coverage)', () => {
+  test('an instruction stored without ingredientReferences maps to an empty list', () => {
+    const detail = makeRecipeDetail();
+    const legacyInstructions = detail.instructions.map(
+      ({ingredientReferences: _dropped, ...rest}) => rest,
+    );
+    const input = recipeDetailToInput({
+      ...detail,
+      instructions: legacyInstructions as typeof detail.instructions,
+    });
+    expect(input.instructions).toHaveLength(1);
+    expect(input.instructions[0]?.ingredientReferences).toEqual([]);
+    expect(input.instructions[0]?.body).toBe('Mix dry ingredients');
+  });
+});

@@ -98,3 +98,31 @@ describe('nutritionFacts', () => {
     ]);
   });
 });
+
+describe('nutritionFacts without a usable per-serving weight (#779 coverage)', () => {
+  test('zero servings yields the plain serving label and no container label', () => {
+    const facts = nutritionFacts({...baseNutrition(), servings: 0});
+    expect(facts.servingSizeLabel).toBe('1 serving');
+    expect(facts.servingsPerContainerLabel).toBeUndefined();
+  });
+
+  test('zero prepared weight yields the plain serving label but keeps the container label', () => {
+    const facts = nutritionFacts({...baseNutrition(), preparedWeightG: 0});
+    expect(facts.servingSizeLabel).toBe('1 serving');
+    expect(facts.servingsPerContainerLabel).toBe(
+      'about 4 servings per container',
+    );
+  });
+
+  test('a single serving uses the singular container label', () => {
+    const facts = nutritionFacts({
+      ...baseNutrition(),
+      servings: 1,
+      preparedWeightG: 250,
+    });
+    expect(facts.servingSizeLabel).toBe('1 serving (250g)');
+    expect(facts.servingsPerContainerLabel).toBe(
+      'about 1 serving per container',
+    );
+  });
+});

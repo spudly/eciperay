@@ -524,3 +524,71 @@ describe('mealPlanDragOutcomeForDragIds', () => {
     ).toBeNull();
   });
 });
+
+describe('mealPlanEntryEditForDrop unknown entry target (#779 coverage)', () => {
+  test('a drop on an entry key that is not in the plan resolves to null', () => {
+    const list = [mealEntry('a'), recipeEntry('b')];
+    expect(
+      mealPlanEntryEditForDrop(list, keyOf(list, 1), {
+        kind: 'entry',
+        clientKey: 'recipe:missing@2026-10-19',
+      }),
+    ).toBeNull();
+    // Same through the raw drag-id path.
+    expect(
+      mealPlanEntryEditForDragIds(
+        list,
+        mealPlanEntryDragId(keyOf(list, 1)),
+        mealPlanEntryDragId('recipe:missing@2026-10-19'),
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('mealPlanDragOutcomeForDragIds unresolved drags (#779 coverage)', () => {
+  const entries = [
+    mealEntry('a'),
+    mealEntry('b', {day: '2026-10-20'}),
+    recipeEntry('c', {day: '2026-10-20'}),
+  ];
+
+  test('a member drag from an unknown source entry resolves to null', () => {
+    expect(
+      mealPlanDragOutcomeForDragIds(
+        entries,
+        mealPlanMemberDragId('meal:missing@2026-10-19', 'r-1'),
+        mealPlanDayDropId('2026-10-21'),
+      ),
+    ).toBeNull();
+  });
+
+  test('a member drag whose source entry is a recipe, not a meal, resolves to null', () => {
+    expect(
+      mealPlanDragOutcomeForDragIds(
+        entries,
+        mealPlanMemberDragId(keyOf(entries, 2), 'r-1'),
+        mealPlanDayDropId('2026-10-21'),
+      ),
+    ).toBeNull();
+  });
+
+  test('a foreign active id with a valid drop target resolves to null', () => {
+    expect(
+      mealPlanDragOutcomeForDragIds(
+        entries,
+        'bogus-drag-id',
+        mealPlanDayDropId('2026-10-21'),
+      ),
+    ).toBeNull();
+  });
+
+  test('an entry dropped on itself produces no plan edit', () => {
+    expect(
+      mealPlanDragOutcomeForDragIds(
+        entries,
+        mealPlanEntryDragId(keyOf(entries, 2)),
+        mealPlanEntryDragId(keyOf(entries, 2)),
+      ),
+    ).toBeNull();
+  });
+});

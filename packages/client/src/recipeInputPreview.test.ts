@@ -2,6 +2,7 @@ import type {RecipeVersionInput} from '@eciperay/types';
 
 import {
   parseProposedRecipe,
+  recipePreviewViewData,
   sortedPreviewIngredients,
   sortedPreviewInstructions,
 } from './recipeInputPreview.js';
@@ -134,5 +135,69 @@ describe('sortedPreviewInstructions', () => {
       'Cook',
       'Serve',
     ]);
+  });
+});
+
+describe('recipePreviewViewData (#779 coverage)', () => {
+  const input: RecipeVersionInput = {
+    title: 'Pasta',
+    description: 'Creamy pasta',
+    servings: 4,
+    prepTimeMin: 10,
+    cookTimeMin: 20,
+    imageUrl: null,
+    sourceUrl: null,
+    ingredients: [
+      {
+        sortOrder: 1,
+        name: 'Parmesan',
+        quantity: null,
+        unit: null,
+        notes: null,
+        isOptional: false,
+      },
+      {
+        sortOrder: 0,
+        name: 'Pasta',
+        quantity: 400,
+        unit: 'g',
+        notes: null,
+        isOptional: false,
+      },
+    ],
+    instructions: [
+      {stepNumber: 2, body: 'Serve'},
+      {stepNumber: 1, body: 'Cook the pasta'},
+    ],
+    tagIds: [],
+  };
+
+  test('builds the title, full meta line, and sorted lines', () => {
+    expect(recipePreviewViewData(input)).toEqual({
+      title: 'Pasta',
+      metaLabel: 'Serves 4 · Prep 10 min · Cook 20 min',
+      ingredients: ['400 g Pasta', 'Parmesan'],
+      instructions: ['Cook the pasta', 'Serve'],
+    });
+  });
+
+  test('omits prep and cook segments when the times are null', () => {
+    expect(
+      recipePreviewViewData({...input, prepTimeMin: null, cookTimeMin: null}),
+    ).toEqual({
+      title: 'Pasta',
+      metaLabel: 'Serves 4',
+      ingredients: ['400 g Pasta', 'Parmesan'],
+      instructions: ['Cook the pasta', 'Serve'],
+    });
+  });
+
+  test('includes only the recorded time segment', () => {
+    expect(
+      recipePreviewViewData({...input, prepTimeMin: null})?.metaLabel,
+    ).toBe('Serves 4 · Cook 20 min');
+    expect(
+      recipePreviewViewData({...input, cookTimeMin: null})?.metaLabel,
+    ).toBe('Serves 4 · Prep 10 min');
   });
 });

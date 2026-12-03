@@ -429,6 +429,42 @@ describe('createAuthSessionLifecycle', () => {
     expect(mocks.syncUser).toHaveBeenCalledTimes(2);
     expect(mocks.identify).not.toHaveBeenCalled();
   });
+
+  test('handles a non-Error getSession failure during the staleness read (#344)', async () => {
+    mocks.syncUser.mockRejectedValue(new Error('Invalid or expired token'));
+    // Supabase returns a non-Error failure value alongside a null
+    // session: the read wraps it in an Error with the value as cause,
+    // the retry fails the same way, and the failure is handled as
+    // current — recovery (sign-out) still runs.
+    mocks.getSession.mockResolvedValue({
+      data: {session: null},
+      error: 'refresh token storage unavailable',
+    });
+
+    await expect(lifecycle.onAuthenticated(session)).resolves.toBeUndefined();
+
+    expect(mocks.getSession).toHaveBeenCalledTimes(2);
+    expect(mocks.signOut).toHaveBeenCalledWith({scope: 'local'});
+    expect(mocks.identify).not.toHaveBeenCalled();
+  });
+
+  test('spares a newer session when a non-Error getSession failure clears on retry (#344)', async () => {
+    mocks.syncUser.mockRejectedValue(new Error('Invalid or expired token'));
+    mocks.getSession
+      .mockResolvedValueOnce({
+        data: {session: null},
+        error: 'refresh token storage unavailable',
+      })
+      .mockResolvedValue({
+        data: {session: {...session, access_token: 'token-b'}},
+      });
+
+    await expect(lifecycle.onAuthenticated(session)).resolves.toBeUndefined();
+
+    expect(mocks.getSession).toHaveBeenCalledTimes(2);
+    expect(mocks.signOut).not.toHaveBeenCalled();
+    expect(mocks.identify).not.toHaveBeenCalled();
+  });
 });
 
 const createMemoryStorage = (initial: Record<string, string> = {}) => {

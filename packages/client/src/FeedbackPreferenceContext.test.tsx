@@ -1,9 +1,10 @@
-import {fireEvent, render, screen} from '@testing-library/react';
+import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 
 import {
   FeedbackPreferenceProvider,
   useFeedbackShortcutEnabled,
 } from './FeedbackPreferenceContext.js';
+import {FEEDBACK_SHORTCUT_STORAGE_KEY} from './feedbackPreference.js';
 
 const ENABLE_LABEL = 'Enable';
 
@@ -17,6 +18,12 @@ const Probe = () => {
         onClick={() => { setEnabled(true); }}
       >
         {ENABLE_LABEL}
+      </button>
+      <button
+        type="button"
+        onClick={() => { setEnabled(false); }}
+      >
+        Disable
       </button>
     </>
   );
@@ -33,6 +40,127 @@ describe('FeedbackPreferenceContext', () => {
     expect(screen.getByText('off')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', {name: 'Enable'}));
     expect(screen.getByText('on')).toBeTruthy();
+  });
+
+  test('reads the stored value from localStorage when neither storage nor initialEnabled is injected', async () => {
+    localStorage.setItem(FEEDBACK_SHORTCUT_STORAGE_KEY, 'true');
+    render(
+      <FeedbackPreferenceProvider>
+        <Probe />
+      </FeedbackPreferenceProvider>,
+    );
+
+    // Starts at the default (off) and flips once the stored value loads.
+    expect(screen.getByText('off')).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByText('on')).toBeTruthy();
+    });
+    localStorage.removeItem(FEEDBACK_SHORTCUT_STORAGE_KEY);
+  });
+
+  test('persists through the localStorage fallback: setItem on enable, removeItem on disable', async () => {
+    localStorage.removeItem(FEEDBACK_SHORTCUT_STORAGE_KEY);
+    render(
+      <FeedbackPreferenceProvider>
+        <Probe />
+      </FeedbackPreferenceProvider>,
+    );
+    await waitFor(() => {
+      expect(screen.getByText('off')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', {name: 'Enable'}));
+    expect(screen.getByText('on')).toBeTruthy();
+    expect(localStorage.getItem(FEEDBACK_SHORTCUT_STORAGE_KEY)).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', {name: 'Disable'}));
+    expect(screen.getByText('off')).toBeTruthy();
+    expect(localStorage.getItem(FEEDBACK_SHORTCUT_STORAGE_KEY)).toBeNull();
+  });
+
+  test('does not apply a stored value that resolves after unmount (effect cleanup)', async () => {
+    localStorage.setItem(FEEDBACK_SHORTCUT_STORAGE_KEY, 'true');
+    const {unmount} = render(
+      <FeedbackPreferenceProvider>
+        <Probe />
+      </FeedbackPreferenceProvider>,
+    );
+    // Unmount synchronously, before the async read resolves: the
+    // cleanup flips `cancelled`, so the late value is dropped and no
+    // state update lands on the unmounted provider.
+    unmount();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(screen.queryByText('on')).toBeNull();
+    localStorage.removeItem(FEEDBACK_SHORTCUT_STORAGE_KEY);
+  });
+
+  test('works in-memory only when the platform has no global localStorage (native fallback)', async () => {
+    // The fallback is computed at module load, so reload the module in
+    // an isolated registry with the localStorage global removed, and
+    // render with that copy's React/react-dom (RTL cannot be imported
+    // inside a test — it registers hooks).
+    const descriptor = Object.getOwnPropertyDescriptor(
+      window,
+      'localStorage',
+    );
+    await jest.isolateModulesAsync(async () => {
+      delete (globalThis as {localStorage?: unknown}).localStorage;
+      try {
+        (
+          globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}
+        ).IS_REACT_ACT_ENVIRONMENT = true;
+        const React = await import('react');
+        const {createRoot} = await import('react-dom/client');
+        const fresh = await import('./FeedbackPreferenceContext.js');
+        const FreshProbe = () => {
+          const {enabled, setEnabled} = fresh.useFeedbackShortcutEnabled();
+          return React.createElement(
+            React.Fragment,
+            null,
+            React.createElement('span', null, enabled ? 'on' : 'off'),
+            React.createElement(
+              'button',
+              {
+                type: 'button',
+                onClick: () => {
+                  setEnabled(true);
+                },
+              },
+              'Enable',
+            ),
+          );
+        };
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const root = createRoot(container);
+        await React.act(async () => {
+          root.render(
+            React.createElement(
+              fresh.FeedbackPreferenceProvider,
+              null,
+              React.createElement(FreshProbe),
+            ),
+          );
+        });
+        // No storage to read: the provider stays at the default, and
+        // toggling updates only the in-memory state.
+        expect(container.textContent).toContain('off');
+        const button = container.querySelector('button');
+        await React.act(async () => {
+          button?.click();
+        });
+        expect(container.textContent).toContain('on');
+        await React.act(async () => {
+          root.unmount();
+        });
+        container.remove();
+      } finally {
+        if (descriptor) {
+          Object.defineProperty(window, 'localStorage', descriptor);
+        }
+      }
+    });
   });
 
   test('throws when used outside the provider', () => {

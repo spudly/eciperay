@@ -7,6 +7,7 @@ import type {
 
 import {
   applyMealPlanEdit,
+  type MealPlanEntryEdit,
   buildMealInputWithAddedRecipe,
   buildMealInputWithMemberServings,
   buildMealInputWithoutMember,
@@ -344,5 +345,29 @@ describe('meal-content input builders', () => {
     });
     expect(saved).toBe(fresh);
     expect(calls).toBe(2);
+  });
+});
+
+describe('applyMealPlanEdit non-recipe and unknown edits (#779 coverage)', () => {
+  test('setRecipeServings leaves a meal entry unchanged', () => {
+    const base = plan([mealEntry('a'), recipeEntry('b')]);
+    const edited = applyMealPlanEdit(base, {
+      type: 'setRecipeServings',
+      clientKey: mealPlanEntryClientKey(entryAt(base.entries, 0)),
+      servingsToCook: 9,
+      servingsToEat: 3,
+    });
+    expect(edited.entries).toEqual(base.entries);
+    expect(entryAt(edited.entries, 0)).toBe(entryAt(base.entries, 0));
+  });
+
+  test('an unrecognized edit type leaves the keyed entry unchanged', () => {
+    const base = plan([recipeEntry('a')]);
+    const unknownEdit = {
+      type: 'rename',
+      clientKey: mealPlanEntryClientKey(entryAt(base.entries, 0)),
+    } as unknown as MealPlanEntryEdit;
+    const edited = applyMealPlanEdit(base, unknownEdit);
+    expect(edited.entries).toEqual(base.entries);
   });
 });
