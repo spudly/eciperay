@@ -48,5 +48,11 @@ describe('issuedShareTokens', () => {
     await expect(
       loadIssuedShareTokenHashes('recipe-1', mockQuery),
     ).rejects.toThrow('connection lost');
+    await expect(
+      recordIssuedShareToken('recipe-1', 'hash-a', mockQuery),
+    ).rejects.toThrow('connection lost');
+    await expect(clearIssuedShareTokens('recipe-1', mockQuery)).rejects.toThrow(
+      'connection lost',
+    );
   });
 });

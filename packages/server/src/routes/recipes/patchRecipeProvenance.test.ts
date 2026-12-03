@@ -74,3 +74,36 @@ describe('PATCH /recipes/:id/provenance (#609 tranche 3)', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('PATCH /recipes/:id/provenance write races', () => {
+  test('returns 404 when the provenance update matches no row', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([makeRecipeDetailRow()]))
+      .mockResolvedValueOnce(makeQueryResult([]));
+
+    const res = await request(getApp())
+      .patch('/api/recipes/recipe-uuid-1/provenance')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({source: 'original', detail: null});
+
+    expect(res.status).toBe(404);
+    expect(responseBody(res)).toEqual({error: 'Recipe not found'});
+  });
+
+  test('returns 404 when the recipe vanishes before the refreshed read', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([makeRecipeDetailRow()]))
+      .mockResolvedValueOnce(makeQueryResult([makeRecipeDetailRow()]))
+      .mockResolvedValueOnce(makeQueryResult([]));
+
+    const res = await request(getApp())
+      .patch('/api/recipes/recipe-uuid-1/provenance')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({source: 'original', detail: null});
+
+    expect(res.status).toBe(404);
+    expect(responseBody(res)).toEqual({error: 'Recipe not found'});
+  });
+});

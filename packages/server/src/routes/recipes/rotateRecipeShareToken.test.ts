@@ -185,3 +185,84 @@ describe('POST /recipes/:id/sharing/rotate-token', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('POST /recipes/:id/sharing/rotate-token concurrent visibility changes', () => {
+  const postRotate = () =>
+    request(getApp())
+      .post('/api/recipes/recipe-uuid-1/sharing/rotate-token')
+      .set('Authorization', 'Bearer <redacted>');
+
+  test('returns 404 when the recipe disappears on the retry re-read', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([sharingRow]))
+      .mockResolvedValueOnce({...makeQueryResult([]), rowCount: 0})
+      .mockResolvedValueOnce(makeQueryResult([]));
+
+    const res = await postRotate();
+
+    expect(res.status).toBe(404);
+    expect(responseBody(res)).toEqual({error: 'Recipe not found'});
+  });
+
+  test('returns 409 when the recipe went public mid-rotation', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([sharingRow]))
+      .mockResolvedValueOnce({...makeQueryResult([]), rowCount: 0})
+      .mockResolvedValueOnce(
+        makeQueryResult([{...sharingRow, visibility: 'public'}]),
+      );
+
+    const res = await postRotate();
+
+    expect(res.status).toBe(409);
+    expect(responseBody(res)).toEqual({
+      error: 'Share links can only be rotated for private or unlisted recipes',
+    });
+  });
+
+  test('retries against the fresh row and rotates successfully', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([sharingRow]))
+      .mockResolvedValueOnce({...makeQueryResult([]), rowCount: 0})
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {...sharingRow, visibility: 'unlisted', share_token_hash: 'old'},
+        ]),
+      )
+      .mockResolvedValueOnce({
+        ...makeQueryResult([{id: 'recipe-uuid-1'}]),
+        rowCount: 1,
+      })
+      .mockResolvedValue(
+        makeQueryResult([
+          makeRecipeDetailRow({
+            visibility: 'unlisted',
+            share_token_hash: 'hash',
+          }),
+        ]),
+      );
+
+    const res = await postRotate();
+
+    expect(res.status).toBe(200);
+    expect(responseBody(res).shareToken).toEqual(expect.any(String));
+    expect(responseBody(res).visibility).toBe('unlisted');
+  });
+
+  test('returns 409 when the retried write also loses the visibility race', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([sharingRow]))
+      .mockResolvedValueOnce({...makeQueryResult([]), rowCount: 0})
+      .mockResolvedValueOnce(makeQueryResult([sharingRow]))
+      .mockResolvedValueOnce({...makeQueryResult([]), rowCount: 0});
+
+    const res = await postRotate();
+
+    expect(res.status).toBe(409);
+    expect(responseBody(res)).toEqual({error: 'Sharing changed — try again'});
+  });
+});

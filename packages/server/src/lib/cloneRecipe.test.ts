@@ -90,6 +90,40 @@ describe('cloneRecipe helpers', () => {
     expect(insertParams[9]).toBe('["Clone tip A","Clone tip B"]');
   });
 
+  test('clones a source whose version has no tips (null tips column)', async () => {
+    const source = {
+      ...makeRecipeDetailRow({
+        visibility: 'public',
+        user_id: 'owner-uuid',
+        tags: [],
+      }),
+      tips: null,
+    };
+    let insertParams: unknown[] = [];
+    mockQuery.mockImplementation(((sql: string, params?: unknown[]) => {
+      if (sql === GET_PUBLIC_RECIPE_DETAIL_SQL) {
+        return Promise.resolve(makeQueryResult([source]));
+      }
+      if (sql.includes('insert into recipe_versions')) {
+        insertParams = params ?? [];
+        return Promise.resolve(makeQueryResult([{id: 'version-id'}]));
+      }
+      if (sql.includes('insert into recipes')) {
+        return Promise.resolve(makeQueryResult([{id: 'cloned-recipe-id'}]));
+      }
+      if (sql === GET_RECIPE_DETAIL_SQL) {
+        return Promise.resolve(
+          makeQueryResult([makeRecipeDetailRow({tags: []})]),
+        );
+      }
+      return Promise.resolve(makeQueryResult([]));
+    }) as typeof mockQuery);
+
+    await cloneRecipeForUser('recipe-uuid-1', 'user-uuid-1', undefined, mockQuery);
+
+    expect(insertParams[9]).toBe('[]');
+  });
+
   test('passes tips through recipeDetailToCloneInput (#635)', () => {
     const input = recipeDetailToCloneInput(makeRecipeDetail(), [], ['Tip A']);
     expect(input.tips).toEqual(['Tip A']);

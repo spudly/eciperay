@@ -275,6 +275,58 @@ describe('buildPlanShoppingList', () => {
     expect(result.lines).toEqual([]);
   });
 
+  test('skips meal recipes with servings-to-cook 0 (leftover members, #540)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation(((sql: string) => {
+      if (sql.includes('from meal_plans') && sql.includes('where id =')) {
+        return Promise.resolve(makeQueryResult([mealPlanRow]));
+      }
+      if (sql.includes('from meal_plan_entries')) {
+        return Promise.resolve(
+          makeQueryResult([
+            {
+              id: 'entry-1',
+              meal_plan_id: PLAN_ID,
+              sort_order: 0,
+              quantity: 1,
+              meal_id: MEAL_ID,
+              recipe_id: null,
+              servings: null,
+            },
+          ]),
+        );
+      }
+      if (sql.includes('from meals') && sql.includes('where id =')) {
+        return Promise.resolve(makeQueryResult([mealRow]));
+      }
+      if (sql.includes('goal_calories')) {
+        return Promise.resolve(makeQueryResult([nutritionGoalsRowForShopping]));
+      }
+      if (sql.includes('from recipes r')) {
+        return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
+      }
+      if (sql.includes('share_grants')) {
+        return Promise.resolve(emptyShareGrant);
+      }
+      if (sql.includes('from meal_recipes')) {
+        return Promise.resolve(
+          makeQueryResult([{recipe_id: RECIPE_ID, servings: 0}]),
+        );
+      }
+      return Promise.resolve(makeQueryResult([]));
+    }) as typeof mockQuery);
+
+    const result = await buildPlanShoppingList(PLAN_ID, USER_ID, mockQuery);
+    if ('error' in result) {
+      throw new Error(result.error);
+    }
+    expect(result.lines).toEqual([]);
+    // The zero-cook member is skipped before its recipe is even loaded.
+    expect(
+      mockQuery.mock.calls.some(([sql]) => String(sql).includes('from ingredients')),
+    ).toBe(false);
+  });
+
   test('includes ingredients from meal entries', async () => {
     const mockQuery = createMockQuery();
     mockQuery.mockImplementation(((sql: string) => {

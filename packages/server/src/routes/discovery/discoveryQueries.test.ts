@@ -362,4 +362,21 @@ describe('discoveryQueries', () => {
       10,
     ]);
   });
+
+  test('delete helpers treat a null rowCount as no row removed', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue({...makeQueryResult([]), rowCount: null});
+    await expect(
+      unsaveRecipe('user-uuid-1', 'recipe-uuid-1', mockQuery),
+    ).resolves.toBe(false);
+    await expect(
+      unhideRecipe('user-uuid-1', 'recipe-uuid-1', mockQuery),
+    ).resolves.toBe(false);
+    await expect(
+      undoShowLess('user-uuid-1', 'recipe-uuid-1', mockQuery),
+    ).resolves.toBe(false);
+    await expect(
+      unfollowUser('user-uuid-1', 'viewer-uuid', mockQuery),
+    ).resolves.toBe(false);
+  });
 });

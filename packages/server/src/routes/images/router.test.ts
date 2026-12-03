@@ -105,6 +105,33 @@ describe('GET /api/images/resize', () => {
     expect(upload).not.toHaveBeenCalled();
   });
 
+  test('a failed original re-check skips the variant cache upload', async () => {
+    const upload = jest.fn(() => Promise.resolve());
+    let originalDownloads = 0;
+    const storage = makeStorage({
+      download: key => {
+        if (key.endsWith('__w400')) {
+          return Promise.resolve(null);
+        }
+        originalDownloads += 1;
+        if (originalDownloads > 1) {
+          return Promise.reject(new Error('re-check download failed'));
+        }
+        return Promise.resolve(original);
+      },
+      upload,
+    });
+    const res = await request(makeApp(storage)).get(
+      '/api/images/resize?path=user-1/recipe-1&w=400',
+    );
+    expect(res.status).toBe(200);
+    expect(responseBody(res).toString()).toBe('resized-bytes');
+    await new Promise(resolve => {
+      setImmediate(resolve);
+    });
+    expect(upload).not.toHaveBeenCalled();
+  });
+
   test('invalid w is rejected', async () => {
     for (const w of ['0', '15', '1601', 'abc', '10.5', '']) {
       const res = await request(makeApp(makeStorage())).get(

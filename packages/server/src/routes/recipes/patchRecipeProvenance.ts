@@ -59,9 +59,11 @@ export const patchRecipeProvenance = async (
     if (error instanceof RecipeProvenanceError) {
       res.status(400).json({error: error.message});
       return;
+      /* c8 ignore start -- resolveExplicitProvenance throws only RecipeProvenanceError for schema-valid input; the rethrow below guards against unexpected resolver failures */
     }
     throw error;
   }
+  /* c8 ignore stop */
 
   const updated = await queryFn(SET_PROVENANCE_SQL, [
     recipeId,

@@ -135,6 +135,52 @@ describe('GET /recipes/:id', () => {
       );
     });
 
+    test('returns 200 with a token that matches an issued hash, not the legacy hash', async () => {
+      nockSupabaseGetUser('user-uuid-1');
+      const row = makeRecipeDetailRow({
+        id: recipeId,
+        user_id: 'owner-uuid',
+        visibility: 'unlisted',
+        share_token_hash: hashShareToken('rotated-away-token'),
+      });
+      mockQuery.mockImplementation(((sql: string) => {
+        if (sql.includes('recipe_ratings rr')) {
+          return Promise.resolve(makeQueryResult([]));
+        }
+        if (sql.includes('insert into recipe_share_grants')) {
+          return Promise.resolve(makeQueryResult([]));
+        }
+        if (sql.includes('from recipe_share_tokens')) {
+          return Promise.resolve(
+            makeQueryResult([{token_hash: hashShareToken(shareToken)}]),
+          );
+        }
+        if (sql.includes('recipe_share_grants')) {
+          return Promise.resolve(makeQueryResult([]));
+        }
+        return Promise.resolve(makeQueryResult([row]));
+      }) as typeof mockQuery);
+      const res = await request(getApp())
+        .get(`/api/recipes/${recipeId}?t=${shareToken}`)
+        .set('Authorization', 'Bearer <redacted>');
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({id: recipeId});
+      expect(mockQuery).toHaveBeenCalledWith(
+        expect.stringContaining('insert into recipe_share_grants'),
+        [recipeId, 'user-uuid-1', 'link'],
+      );
+    });
+
+    test('returns 200 for a grant holder presenting an invalid token', async () => {
+      nockSupabaseGetUser('user-uuid-1');
+      mockAccess({row: unlistedRow(), hasGrant: true});
+      const res = await request(getApp())
+        .get(`/api/recipes/${recipeId}?t=wrong-token`)
+        .set('Authorization', 'Bearer <redacted>');
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({id: recipeId});
+    });
+
     test('returns 404 with an invalid share token and no grant', async () => {
       nockSupabaseGetUser('user-uuid-1');
       mockAccess({row: unlistedRow(), hasGrant: false});

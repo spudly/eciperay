@@ -81,6 +81,7 @@ const isPreparationQualifier = (segment: string): boolean => {
     return true;
   }
   const words = normalized.split(/\s+/);
+  /* c8 ignore next 2 -- normalized is non-empty here, so split always yields at least one word and both indexes are defined */
   const first = words[0] ?? '';
   const last = words.at(-1) ?? '';
   return (

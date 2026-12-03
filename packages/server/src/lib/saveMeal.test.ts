@@ -118,6 +118,36 @@ describe('saveNewMeal', () => {
     expect(insert?.[1]).toEqual([MEAL_ID, RECIPE_ID, 0, 3, 3]);
   });
 
+  test('a zero-cook recipe member falls back to the recipe servings for eat (#540)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([accessibleRecipeRow]))
+      .mockResolvedValueOnce(emptyShareGrant)
+      .mockResolvedValueOnce(makeQueryResult([{id: MEAL_ID}]))
+      .mockResolvedValueOnce(makeQueryResult([]));
+    installLoadMealDetailMock(mockQuery);
+
+    const result = await saveNewMeal(
+      USER_ID,
+      {title: 'Dinner', recipes: [{recipeId: RECIPE_ID, servingsToCook: 0}]},
+      mockQuery,
+    );
+    if ('error' in result) {
+      throw new Error(result.error);
+    }
+    const insert = mockQuery.mock.calls.find(([sql]) =>
+      sql.includes('insert into meal_recipes'),
+    );
+    // meal_recipes insert params: [mealId, recipeId, sortOrder, cook, eat].
+    expect(insert?.[1]).toEqual([
+      MEAL_ID,
+      RECIPE_ID,
+      0,
+      0,
+      accessibleRecipeRow.servings,
+    ]);
+  });
+
   test('rejects inaccessible recipe', async () => {
     const mockQuery = createMockQuery();
     mockQuery
@@ -160,6 +190,38 @@ describe('replaceMeal', () => {
       throw new Error(result.error);
     }
     expect(result.meal.id).toBe(MEAL_ID);
+  });
+
+  test('a zero-cook recipe member on replace falls back to the recipe servings for eat (#540)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([{id: MEAL_ID}]))
+      .mockResolvedValueOnce(makeQueryResult([accessibleRecipeRow]))
+      .mockResolvedValueOnce(emptyShareGrant)
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]));
+    installLoadMealDetailMock(mockQuery);
+
+    const result = await replaceMeal(
+      MEAL_ID,
+      USER_ID,
+      {title: 'Dinner', recipes: [{recipeId: RECIPE_ID, servingsToCook: 0}]},
+      mockQuery,
+    );
+    if ('error' in result) {
+      throw new Error(result.error);
+    }
+    const insert = mockQuery.mock.calls.find(([sql]) =>
+      sql.includes('insert into meal_recipes'),
+    );
+    expect(insert?.[1]).toEqual([
+      MEAL_ID,
+      RECIPE_ID,
+      0,
+      0,
+      accessibleRecipeRow.servings,
+    ]);
   });
 
   // Regression for #394: replaceMeal runs after the meal_recipes delete,
@@ -492,6 +554,35 @@ describe('direct ingredients (#362)', () => {
       'ready',
       'Estimated.',
     ]);
+  });
+
+  test('saveNewMeal stores a zero-cook direct ingredient with eat falling back to 1 (#540)', async () => {
+    nockAnthropicMessage(DIRECT_NUTRITION_RESPONSE);
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([{id: MEAL_ID}]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([mealRow]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([mealIngredientRow]));
+
+    const result = await saveNewMeal(
+      USER_ID,
+      {
+        title: 'Leftovers',
+        recipes: [],
+        ingredients: [{name: 'Rice', quantity: 2, unit: 'cups', servingsToCook: 0}],
+      },
+      mockQuery,
+    );
+    if ('error' in result) {
+      throw new Error(result.error);
+    }
+    const insert = findCall(mockQuery, 'insert into meal_ingredients');
+    expect(insert).toBeDefined();
+    // servings-to-cook stays 0; servings-to-eat falls back to 1 so the
+    // leftover entry still has a positive eat basis.
+    expect(insert?.[1]?.slice(1, 7)).toEqual(['Rice', 2, 'cups', 0, 1, 0]);
   });
 
   test('saveNewMeal defaults a bare direct ingredient to one serving with null quantity and unit', async () => {

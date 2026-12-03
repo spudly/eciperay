@@ -371,3 +371,68 @@ describe('relevanceScoreSql (#612)', () => {
     expect(sql).not.toContain('similarity');
   });
 });
+
+describe('parseSearchSyntax edge cases', () => {
+  test('an is: qualifier with no value produces a needs-a-value hint', () => {
+    const parsed = parseSearchSyntax('is:');
+    expect(parsed.scopes).toEqual([]);
+    expect(parsed.hints).toEqual(['Search qualifier "is:" needs a value.']);
+  });
+
+  test('an unknown qualifier degrades to a free-text word, colon included', () => {
+    const parsed = parseSearchSyntax('bogus:value');
+    expect(parsed.freeText).toEqual([
+      {value: 'bogus:value', phrase: false, negated: false},
+    ]);
+    expect(parsed.fieldFilters).toEqual([]);
+  });
+});
+
+describe('buildSearchQuerySql scope and field edges', () => {
+  test('a description qualifier compiles to the coalesced description column', () => {
+    const {sql, values} = buildSearchQuerySql(
+      parseSearchSyntax('description:soup'),
+      12,
+      'mine',
+    );
+    expect(sql).toContain("coalesce(rv.description, '')");
+    expect(values).toEqual(['%soup%']);
+  });
+
+  test('a negated scope matching this endpoint excludes every row', () => {
+    const {sql} = buildSearchQuerySql(
+      parseSearchSyntax('-is:mine'),
+      12,
+      'mine',
+    );
+    expect(sql).toContain('(false)');
+  });
+
+  test('multiple scopes that all mismatch this endpoint OR together as false', () => {
+    const {sql} = buildSearchQuerySql(
+      parseSearchSyntax('is:mine,shared'),
+      12,
+      'public',
+    );
+    expect(sql).toContain('((false or false))');
+  });
+
+  test('a negated scope that cannot match this endpoint adds no condition', () => {
+    const {sql, values} = buildSearchQuerySql(
+      parseSearchSyntax('-is:mine'),
+      12,
+      'public',
+    );
+    expect(sql).toBe('');
+    expect(values).toEqual([]);
+  });
+});
+
+describe('relevanceScoreSql negated filters', () => {
+  test('negated field filters contribute no relevance terms', () => {
+    expect(relevanceScoreSql(parseSearchSyntax('-title:soup'), 12)).toEqual({
+      sql: '(0)',
+      values: [],
+    });
+  });
+});

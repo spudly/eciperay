@@ -7,6 +7,7 @@ import {
   loadPublicReadableRecipeRow,
   loadReadableRecipeRow,
 } from './recipeReadAccess.js';
+import {hashShareToken} from './shareToken.js';
 
 describe('loadReadableRecipeRow', () => {
   test('returns the recipe when the viewer can read it', async () => {
@@ -117,6 +118,38 @@ describe('loadPublicReadableRecipeRow', () => {
     );
 
     expect(result).toEqual({status: 'not_found'});
+  });
+
+  test('resolves issued share tokens when the request carries a token', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation(((sql: string) => {
+      if (sql.includes('recipe_share_tokens')) {
+        return Promise.resolve(
+          makeQueryResult([{token_hash: hashShareToken('share-token')}]),
+        );
+      }
+      return Promise.resolve(
+        makeQueryResult([
+          makeRecipeDetailRow({
+            visibility: 'unlisted',
+            share_token_hash: hashShareToken('share-token'),
+          }),
+        ]),
+      );
+    }) as typeof mockQuery);
+
+    const result = await loadPublicReadableRecipeRow(
+      {query: {t: 'share-token'}} as never,
+      'recipe-uuid-1',
+      mockQuery,
+    );
+
+    expect(result.status).toBe('ok');
+    expect(
+      mockQuery.mock.calls.some(([sql]) =>
+        String(sql).includes('recipe_share_tokens'),
+      ),
+    ).toBe(true);
   });
 
   test('checks share grants when the viewer is authenticated', async () => {

@@ -9,6 +9,26 @@ const ingredients = [
   { id: 'ing-parsley', name: 'fresh parsley' },
 ];
 
+describe('matchInstructionIngredients edge tokens', () => {
+  it('handles empty names, punctuation-only steps, ies plurals, and prep-only names', () => {
+    const {referencesByInstructionId, unreferencedIngredientIds} =
+      matchInstructionIngredients(
+        [
+          {id: 'ing-empty', name: ''},
+          {id: 'ing-berries', name: 'berries'},
+          {id: 'ing-prep-only', name: 'finely chopped'},
+        ],
+        [
+          {id: 'step-1', body: 'Fold in the berries.'},
+          {id: 'step-2', body: '!!!'},
+        ],
+      );
+    expect(referencesByInstructionId.get('step-1')).toEqual(['ing-berries']);
+    expect(referencesByInstructionId.get('step-2')).toEqual([]);
+    expect(unreferencedIngredientIds).toEqual(['ing-empty', 'ing-prep-only']);
+  });
+});
+
 describe('matchInstructionIngredients', () => {
   it('links ingredients explicitly mentioned in a step', () => {
     const { referencesByInstructionId } = matchInstructionIngredients(ingredients, [

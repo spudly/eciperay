@@ -711,3 +711,68 @@ describe('POST /recipes/import/text', () => {
     expect(res.status).toBe(500);
   });
 });
+
+describe('POST /recipes/import/text non-timeout stage failures', () => {
+  const postText = () =>
+    request(getApp())
+      .post('/api/recipes/import/text')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({text: 'Pasta\n\nIngredients:\n200g pasta\n\nBoil pasta.'});
+
+  test('rethrows a non-timeout duplicate lookup failure as a 500', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nockAnthropicMessage(CLAUDE_RESPONSE);
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery
+      // listTagOptionsForUser
+      .mockResolvedValueOnce(makeQueryResult([]))
+      // findDuplicateRecipe's candidate lookup fails outright.
+      .mockRejectedValueOnce(new Error('DB down during duplicate lookup'));
+
+    const res = await postText();
+
+    expect(res.status).toBe(500);
+  });
+
+  test('rethrows a non-timeout save failure as a 500', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nockAnthropicMessage(CLAUDE_RESPONSE);
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([]))
+      // No duplicate found.
+      .mockResolvedValueOnce(makeQueryResult([]))
+      // The save's first query fails outright.
+      .mockRejectedValueOnce(new Error('DB down during save'));
+
+    const res = await postText();
+
+    expect(res.status).toBe(500);
+  });
+
+  test('rethrows a save failure that lands during the settlement window', async () => {
+    process.env['IMPORT_TEXT_SAVE_TIMEOUT_MS'] = '50';
+    try {
+      nockSupabaseGetUser('user-uuid-1');
+      nockAnthropicMessage(CLAUDE_RESPONSE);
+      mockBillingMetered(mockQuery, 'plus');
+      mockQuery
+        .mockResolvedValueOnce(makeQueryResult([]))
+        .mockResolvedValueOnce(makeQueryResult([]))
+        // The save's first query outlives the first timeout window, then
+        // fails with a real error inside the settlement window.
+        .mockImplementationOnce(async () => {
+          await new Promise(resolve => {
+            setTimeout(resolve, 75);
+          });
+          throw new Error('DB down during save settlement');
+        });
+
+      const res = await postText();
+
+      expect(res.status).toBe(500);
+    } finally {
+      delete process.env['IMPORT_TEXT_SAVE_TIMEOUT_MS'];
+    }
+  });
+});

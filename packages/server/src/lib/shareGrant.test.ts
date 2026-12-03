@@ -153,3 +153,22 @@ describe('getShareAccessBasis (#617)', () => {
     ).resolves.toEqual({hasIndividualGrant: false, hasFamilyGrant: false});
   });
 });
+
+describe('grant checks with a null rowCount', () => {
+  beforeEach(() => {
+    mockQuery.mockReset();
+  });
+
+  test('family grant, family grant for recipe, and share access all read as false', async () => {
+    mockQuery.mockResolvedValue({...makeQueryResult([]), rowCount: null});
+    await expect(
+      userHasFamilyShareGrant('owner-uuid', 'viewer-uuid', mockQuery),
+    ).resolves.toBe(false);
+    await expect(
+      userHasFamilyShareGrantForRecipe('recipe-uuid-1', 'viewer-uuid', mockQuery),
+    ).resolves.toBe(false);
+    await expect(
+      userHasShareAccess('recipe-uuid-1', 'viewer-uuid', mockQuery),
+    ).resolves.toBe(false);
+  });
+});

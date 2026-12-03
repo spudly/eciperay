@@ -164,6 +164,7 @@ export const imageKeyFromPublicUrl = (imageUrl: string | null | undefined): stri
     return null;
   }
   const key = decodeURIComponent(
+    /* c8 ignore next -- split always returns at least one segment, so [0] is always a string */
     imageUrl.slice(index + marker.length).split(/[?#]/)[0] ?? '',
   );
   return isValidImageKey(key) ? key : null;

@@ -341,6 +341,17 @@ describe('POST /api/account/entitlement/refresh', () => {
     expect(responseBody(res)).toEqual({error: 'failed to refresh subscription status'});
   });
 
+  test('fails the refresh when the persistence failure is not an Error', async () => {
+    customersByEmail = {data: [{id: 'ctm_999'}]};
+    subscriptionsForCustomer = {data: [paddleSub()]};
+    planPricesError = 'db exploded as a string' as unknown as Error;
+    const res = await postRefresh();
+    expect(res.status).toBe(500);
+    expect(responseBody(res)).toEqual({
+      error: 'failed to refresh subscription status',
+    });
+  });
+
   test('a failed write for the active candidate never falls through to a canceled one', async () => {
     customersByEmail = {data: [{id: 'ctm_999'}]};
     subscriptionsForCustomer = {

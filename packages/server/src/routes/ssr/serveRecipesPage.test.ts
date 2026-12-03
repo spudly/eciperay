@@ -39,6 +39,21 @@ const fakeRejectingRender: RecipesStreamRenderer = () => {
   return Promise.reject( new Error('warm-up render failed'));
 };
 
+const fakeOnErrorRender: RecipesStreamRenderer = (recipes, options) => {
+  queueMicrotask(() => {
+    options.onError?.(new Error('render error'), {componentStack: ''});
+    options.onShellReady?.();
+  });
+  return Promise.resolve({
+    pipe(dest: NodeJS.WritableStream) {
+      dest.end(
+        `<html><body>${recipes.map(recipe => recipe.title).join(', ')}</body></html>`,
+      );
+      return dest;
+    },
+  } as unknown as PipeableStream);
+};
+
 const buildApp = (render: RecipesStreamRenderer = fakeRender) => {
   const app = express();
   attachSsrRoutes(app, mockQuery, {recipes: render});
@@ -111,5 +126,17 @@ describe('GET /recipes (SSR, #622)', () => {
 
     expect(res.status).toBe(200);
     expect(res.text).toContain('SPA fallback');
+  });
+});
+
+describe('GET /recipes (SSR) render error reporting', () => {
+  test('marks the response 500 + no-store when the renderer reports an error before the shell', async () => {
+    mockPublicRecipesQueries();
+
+    const res = await request(buildApp(fakeOnErrorRender)).get('/recipes');
+
+    expect(res.status).toBe(500);
+    expect(res.headers['cache-control']).toContain('no-store');
+    expect(res.text).toContain('Test Recipe');
   });
 });

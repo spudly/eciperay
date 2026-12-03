@@ -54,6 +54,18 @@ describe('mergeAiIngredientLinks', () => {
     expect(proposal.unreferencedIngredientIds).toContain('ing-parsley');
   });
 
+  it('orders seeded ids that are not in the ingredient list as position 0', () => {
+    const seed = new Map<string, string[]>([
+      ['step-1', ['ing-ghost-seed', 'ing-garlic']],
+      ['step-2', ['ing-garlic', 'ing-ghost-seed']],
+    ]);
+    const proposal = mergeAiIngredientLinks(ingredients, instructions, seed, []);
+    // The ghost seed id has no list position, so both orderings fall back
+    // to 0 for it (as the first and as the second comparator operand).
+    expect(proposal.links[0]?.ingredientIds).toContain('ing-ghost-seed');
+    expect(proposal.links[1]?.ingredientIds).toContain('ing-ghost-seed');
+  });
+
   it('falls back to the seed for instructions the AI omits', () => {
     const seed = new Map<string, string[]>([
       ['step-1', ['ing-onion', 'ing-garlic']],

@@ -110,4 +110,11 @@ describe('familySharing (#617)', () => {
       deleteFamilyShareGrant('owner-uuid', 'viewer-uuid', mockQuery),
     ).resolves.toBe(false);
   });
+
+  test('revocation reports false when rowCount is null', async () => {
+    mockQuery.mockResolvedValue({...makeQueryResult([]), rowCount: null});
+    await expect(
+      deleteFamilyShareGrant('owner-uuid', 'viewer-uuid', mockQuery),
+    ).resolves.toBe(false);
+  });
 });

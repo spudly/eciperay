@@ -131,6 +131,28 @@ return Promise.resolve();
     ).resolves.toEqual([]);
   });
 
+  test('a key with no folder segment lists from the bucket root', async () => {
+    const listedFolders: string[] = [];
+    const storage = makeStorage(['r__w400']);
+    storage.list = (folder: string) => {
+      listedFolders.push(folder);
+      return Promise.resolve(['r__w400']);
+    };
+    await expect(deleteResizedVariants('r', storage)).resolves.toEqual([
+      'r__w400',
+    ]);
+    expect(listedFolders).toEqual(['']);
+    expect(storage.removed).toEqual([['r__w400']]);
+  });
+
+  test('a bucket URL whose key is not a valid image key extracts to null', async () => {
+    expect(
+      imageKeyFromPublicUrl(
+        'https://x.supabase.co/storage/v1/object/public/recipe-images/../secret',
+      ),
+    ).toBeNull();
+  });
+
   test('malformed percent sequence in a bucket URL is nonfatal', async () => {
     const storage = makeStorage(['u/r__w400']);
     await expect(

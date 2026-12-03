@@ -86,6 +86,7 @@ const buildPrompt = (
     .join('\n');
   const stepLines = instructions
     .map((instruction, index) => {
+      /* c8 ignore next -- the only caller passes matchInstructionIngredients' map, which sets an entry for every instruction */
       const seeded = seed.get(instruction.id) ?? [];
       const seedText =
         seeded.length > 0 ? ` [already matched: ${seeded.join(', ')}]` : '';
