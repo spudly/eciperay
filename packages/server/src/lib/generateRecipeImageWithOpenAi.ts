@@ -1,3 +1,5 @@
+import sharp from 'sharp';
+
 type FetchFn = typeof fetch;
 
 type OpenAIImageResponse = {
@@ -5,7 +7,10 @@ type OpenAIImageResponse = {
   output_format?: 'png' | 'jpeg' | 'webp';
 };
 
-const DEFAULT_IMAGE_MODEL = 'gpt-image-1-mini';
+const DEFAULT_IMAGE_MODEL = 'gpt-image-2.5-flare';
+
+const EXPECTED_IMAGE_WIDTH = 1200;
+const EXPECTED_IMAGE_HEIGHT = 1200;
 
 const contentTypeFromFormat = (format: string | undefined): string => {
   if (format === 'jpeg') {
@@ -24,12 +29,36 @@ const buildRequestBody = (model: string, prompt: string) => {
     return {
       model,
       prompt,
-      size: '1024x1024',
+      size: `${EXPECTED_IMAGE_WIDTH}x${EXPECTED_IMAGE_HEIGHT}`,
       quality: 'medium',
       output_format: 'png',
     };
   }
   return {model, prompt, n: 1, size: '1024x1024', response_format: 'b64_json'};
+};
+
+const assertExpectedImageDimensions = async (
+  imageBase64: string,
+): Promise<void> => {
+  let width: number | undefined;
+  let height: number | undefined;
+  try {
+    const metadata = await sharp(
+      Buffer.from(imageBase64, 'base64'),
+    ).metadata();
+    width = metadata.width;
+    height = metadata.height;
+  } catch {
+    throw new Error('Image generation returned an unreadable image');
+  }
+  if (width === undefined || height === undefined) {
+    throw new Error('Image generation returned an unreadable image');
+  }
+  if (width !== EXPECTED_IMAGE_WIDTH || height !== EXPECTED_IMAGE_HEIGHT) {
+    throw new Error(
+      `Image generation returned ${width}x${height}, expected ${EXPECTED_IMAGE_WIDTH}x${EXPECTED_IMAGE_HEIGHT}`,
+    );
+  }
 };
 
 const downloadImageAsBase64 = async (
@@ -75,14 +104,17 @@ export const generateRecipeImageWithOpenAi = async (
   }
   const json = (await response.json()) as OpenAIImageResponse;
   const image = json.data?.[0];
+  let result: {imageBase64: string; contentType: string};
   if (image?.b64_json) {
-    return {
+    result = {
       imageBase64: image.b64_json,
       contentType: contentTypeFromFormat(json.output_format),
     };
+  } else if (image?.url) {
+    result = await downloadImageAsBase64(image.url, fetchFn);
+  } else {
+    throw new Error('Image generation returned no image');
   }
-  if (image?.url) {
-    return downloadImageAsBase64(image.url, fetchFn);
-  }
-  throw new Error('Image generation returned no image');
+  await assertExpectedImageDimensions(result.imageBase64);
+  return result;
 };
