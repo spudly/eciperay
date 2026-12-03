@@ -120,12 +120,15 @@ export const CookingModePage = () => {
         stepIndex={0}
         ingredients={null}
         cookLogForm={null}
+        /* c8 ignore next 3 -- the DS page renders only a loading skeleton while `loading` and never invokes these callbacks; they are required props whose live counterparts are the ones below */
         onDone={() => {
           setShowCookLogForm(true);
         }}
+        /* c8 ignore next 3 -- same loading-skeleton case as onDone above */
         onPrev={() => {
           setStep(s => Math.max(s - 1, 0));
         }}
+        /* c8 ignore next 3 -- same loading-skeleton case as onDone above */
         onNext={() => {
           setStep(s => Math.max(0, Math.min(s + 1, steps.length - 1)));
         }}
@@ -135,9 +138,11 @@ export const CookingModePage = () => {
 
   return (
     <CookingModePageView
+      /* c8 ignore next -- displayRecipe is always set here: the loading return above handles the no-recipe case, so the empty-title arm cannot be reached */
       recipeTitle={displayRecipe ? displayRecipe.title : ''}
       steps={buildCookingModeSteps(
         steps,
+        /* c8 ignore next -- same guard as above: displayRecipe is always set past the loading return, so the ?? fallback cannot be reached */
         displayRecipe?.ingredients ?? [],
         scaleFactor,
         {
@@ -153,7 +158,9 @@ export const CookingModePage = () => {
       )}
       stepIndex={step}
       ingredients={
+        /* c8 ignore start -- displayRecipe is always set past the loading return above, so the null arm of this ternary cannot be reached */
         displayRecipe
+        /* c8 ignore stop */
           ? {
               heading:
                 scaleFactor === 1

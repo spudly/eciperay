@@ -1,4 +1,4 @@
-import {screen, waitFor} from '@testing-library/react';
+import {act, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {http, HttpResponse} from 'msw';
 import {Route, Routes} from 'react-router-dom';
@@ -118,6 +118,61 @@ describe('ImportUrlPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Import failed~')).toBeInTheDocument();
     });
+  });
+
+  test('keeps the duplicate warning when the field is edited back to the warned URL mid-import (#296)', async () => {
+    // The duplicate warning records the URL as it was when the import
+    // started. Editing the field while that import is still in flight
+    // and then editing back to the warned URL must not clear the
+    // warning: the resubmit still imports anyway.
+    let rejectImport: (error: unknown) => void = () => undefined;
+    const pendingImport = new Promise<never>((_resolve, reject) => {
+      rejectImport = reject;
+    });
+    const importUrl = vi
+      .spyOn(eciperay.import, 'importUrl')
+      .mockImplementationOnce(() => pendingImport)
+      .mockResolvedValue({id: 'recipe-uuid-10'} as never);
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/add/url"
+          element={<ImportUrlPage />}
+        />
+        <Route
+          path="/import/review/:recipeId"
+          element={<div>Review</div>}
+        />
+      </Routes>,
+      {route: '/add/url'},
+    );
+    const input = screen.getByPlaceholderText('https://example.com/recipe');
+    await userEvent.type(input, 'https://example.com/recipe');
+    await userEvent.click(screen.getByText('Import'));
+    await userEvent.type(input, 'x');
+    await act(async () => {
+      rejectImport(
+        Object.assign(
+          new Error(
+            'This recipe already exists in your library as "Pasta". Import anyway to create a second copy.',
+          ),
+          {code: 'duplicate_recipe'},
+        ),
+      );
+    });
+    expect(
+      await screen.findByText(/already exists in your library/),
+    ).toBeInTheDocument();
+    expect(importUrl).toHaveBeenCalledTimes(1);
+    await userEvent.type(input, '{Backspace}');
+    await userEvent.click(screen.getByText('Import'));
+    await waitFor(() => {
+      expect(screen.getByText('Review')).toBeInTheDocument();
+    });
+    expect(importUrl).toHaveBeenLastCalledWith(
+      'https://example.com/recipe',
+      {allowDuplicate: true},
+    );
   });
 
   test('shows generic error for non-Error throws', async () => {

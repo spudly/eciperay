@@ -1,5 +1,6 @@
 import {screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {Route, Routes} from 'react-router-dom';
 import {vi} from 'vitest';
 
 import {supabase} from '../../lib/supabase.js';
@@ -82,6 +83,36 @@ describe('SignupPage', () => {
           'A confirmation link is headed to a@b.com — confirm there, then sign in.',
         ),
       ).toBeInTheDocument();
+    });
+  });
+
+  test('navigates back to sign in from the confirmation', async () => {
+    vi.mocked(supabase.auth.signUp).mockResolvedValueOnce({
+      data: {session: null, user: {id: '1', email: 'a@b.com'} as never},
+      error: null,
+    });
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/"
+          element={<SignupPage />}
+        />
+        <Route
+          path="/login"
+          element={<div>Sign in screen</div>}
+        />
+      </Routes>,
+      {withAuth: false},
+    );
+    await userEvent.type(screen.getByLabelText('Email'), 'a@b.com');
+    await userEvent.type(screen.getByLabelText('Password'), 'pass1234');
+    await userEvent.click(screen.getByText('Create Account'));
+    await waitFor(() => {
+      expect(screen.getByText('Check your email')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByText('Back to sign in'));
+    await waitFor(() => {
+      expect(screen.getByText('Sign in screen')).toBeInTheDocument();
     });
   });
 

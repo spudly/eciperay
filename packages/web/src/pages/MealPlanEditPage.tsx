@@ -38,6 +38,7 @@ export const MealPlanEditPage = () => {
   // tracked separately in the hook, so no full recipe library is loaded.
   const {data: searchedRecipes = []} = useQuery({
     ...recipeFormSearchQueryOptions(
+      /* c8 ignore next -- the details-only form's searchText state has no setter, so the search query is permanently disabled and this fetcher never runs */
       (params, signal) => eciperay.recipes.list(params, signal),
       debouncedSearch,
     ),

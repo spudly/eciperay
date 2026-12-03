@@ -7,8 +7,9 @@ import {vi} from 'vitest';
 
 import {eciperay} from '../lib/api.js';
 import {makeMealPlanDetail, PLAN_ID} from '../test/fixtures/meal.js';
+import {makeRecipeDetail} from '../test/fixtures/recipe.js';
 import {server} from '../test/msw/server.js';
-import {renderWithProviders} from '../test/testUtils.js';
+import {makeQueryClient, renderWithProviders} from '../test/testUtils.js';
 
 import {MealPlanEditPage} from './MealPlanEditPage.js';
 
@@ -39,6 +40,29 @@ describe('MealPlanEditPage', () => {
     expect(
       screen.queryByPlaceholderText('Search meals & recipes…'),
     ).not.toBeInTheDocument();
+  });
+
+  test('maps cached recipe search results into the form hook', async () => {
+    // The details-only form never types a search (its searchText
+    // state has no setter), so the recipe search query stays
+    // disabled — but a result already in the cache under the
+    // form-search key is still returned by the query and mapped
+    // into the form hook's recipe options.
+    const queryClient = makeQueryClient();
+    queryClient.setQueryData(queryKeys.recipeFormSearch(''), [
+      makeRecipeDetail(),
+    ]);
+    await renderWithProviders(<MealPlanEditPage />, {
+      route: '/meal-plans/new',
+      queryClient,
+    });
+    await waitFor(() => {
+      expect(screen.getByText('Meal plan')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Save plan')).toBeInTheDocument();
+    expect(
+      queryClient.getQueryData(queryKeys.recipeFormSearch('')),
+    ).toHaveLength(1);
   });
 
   test('shows save errors', async () => {

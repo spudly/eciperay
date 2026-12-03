@@ -542,6 +542,7 @@ export const ProfilePage = () => {
 
   const handleAddFamily = () => {
     const nextEmail = familyEmail.trim();
+    /* c8 ignore next -- the DS view disables Add while the email is empty or whitespace, so onAdd cannot fire with an empty trimmed email */
     if (nextEmail) {
       // A retry starts clean: the previous attempt's error must not
       // sit over the new request (it returns via onError if it fails).
@@ -588,6 +589,7 @@ export const ProfilePage = () => {
           loadFailedMessage: showLessLoadFailed
             ? `Could not load your show-less list: ${errorMessage(showLessLoadError)}. Reload the page to try again.`
             : undefined,
+          /* c8 ignore next 3 -- a pending undo always carries the source recipe id passed to mutate, so the ?? null fallback cannot occur */
           undoingId: undoShowLessMutation.isPending
             ? (undoShowLessMutation.variables ?? null)
             : null,
@@ -620,6 +622,7 @@ export const ProfilePage = () => {
           email: familyEmail,
           onEmailChange: handleFamilyEmailChange,
           adding: addFamilyMutation.isPending,
+          /* c8 ignore next 3 -- a pending removal always carries the recipient id passed to mutate, so the ?? null fallback cannot occur */
           removingId: removeFamilyMutation.isPending
             ? (removeFamilyMutation.variables ?? null)
             : null,

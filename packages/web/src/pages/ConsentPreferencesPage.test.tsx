@@ -57,6 +57,19 @@ describe('ConsentPreferencesPage', () => {
     ).toBeInTheDocument();
   });
 
+  test('accept identifies the signed-in user (#408)', async () => {
+    // With auth (the render default), the mocked Supabase session is
+    // present, so accepting must also identify the analytics user —
+    // the signed-out accept tests above never reach that call.
+    await renderWithProviders(<ConsentPreferencesPage />);
+    await userEvent.click(screen.getByRole('button', {name: 'Accept'}));
+    expect(mockEnablePostHog).toHaveBeenCalled();
+    expect(mockIdentify).toHaveBeenCalledWith('user-1', {
+      email: 'test@example.com',
+    });
+    expect(localStorage.getItem('eciperay.analyticsConsent')).toBe('accepted');
+  });
+
   test('decline stores the choice and disables PostHog immediately', async () => {
     localStorage.setItem('eciperay.analyticsConsent', 'accepted');
     await renderWithProviders(<ConsentPreferencesPage />, {withAuth: false});

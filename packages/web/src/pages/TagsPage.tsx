@@ -88,6 +88,7 @@ export const TagsPage = () => {
   // `true`/`false` from the outcome; onSuccess behavior (clearing
   // the form, closing the editor, invalidating) is unchanged.
   const handleCreate = async () => {
+    /* c8 ignore next 3 -- the DS page disables its Add button while the name is blank, so this guard cannot be exercised through the page; it is the host's own backstop if that ever changes */
     if (!name.trim()) {
       return true;
     }
@@ -118,6 +119,7 @@ export const TagsPage = () => {
   };
 
   const handleSaveEdit = async () => {
+    /* c8 ignore next 3 -- the DS page renders Save only inside the editing tag's editor and disables it while the edit name is blank, so this guard cannot be exercised through the page; it is the host's own backstop if that ever changes */
     if (!editingTagId || !editName.trim()) {
       return true;
     }

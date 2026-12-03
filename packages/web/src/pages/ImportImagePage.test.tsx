@@ -98,6 +98,49 @@ describe('ImportImagePage', () => {
     });
   });
 
+  test('warns on a duplicate, then imports anyway on resubmit (#296)', async () => {
+    const duplicateError = Object.assign(
+      new Error(
+        'This recipe already exists in your library as "Pasta". Import anyway to create a second copy.',
+      ),
+      {code: 'duplicate_recipe'},
+    );
+    const importImage = vi
+      .spyOn(eciperay.import, 'importImage')
+      .mockRejectedValueOnce(duplicateError);
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/add/image"
+          element={<ImportImagePage />}
+        />
+        <Route
+          path="/import/review/:recipeId"
+          element={<div>Review</div>}
+        />
+      </Routes>,
+      {route: '/add/image'},
+    );
+    const file = new File(['test'], 'recipe.png', {type: 'image/png'});
+    const input = screen.getByLabelText('Upload recipe image');
+    await userEvent.upload(input, file);
+    await waitFor(() => {
+      expect(
+        screen.getByText(/already exists in your library/),
+      ).toBeInTheDocument();
+    });
+    expect(importImage).toHaveBeenCalledWith(expect.any(String), {
+      allowDuplicate: false,
+    });
+    await userEvent.upload(input, file);
+    await waitFor(() => {
+      expect(screen.getByText('Review')).toBeInTheDocument();
+    });
+    expect(importImage).toHaveBeenLastCalledWith(expect.any(String), {
+      allowDuplicate: true,
+    });
+  });
+
   test('shows generic error on import failure', async () => {
     vi.spyOn(eciperay.import, 'importImage').mockRejectedValueOnce('nope');
     await renderWithProviders(<ImportImagePage />, {route: '/add/image'});

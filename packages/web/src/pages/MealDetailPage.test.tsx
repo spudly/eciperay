@@ -345,6 +345,165 @@ describe('MealDetailPage', () => {
     }
   });
 
+  test('shows net carbs on a member line when fiber is known (#613)', async () => {
+    server.use(
+      http.get(`http://localhost:8080/api/meals/${MEAL_ID}`, () =>
+        HttpResponse.json({
+          id: MEAL_ID,
+          userId: 'user-uuid-1',
+          title: 'Sunday Dinner',
+          notes: null,
+          memberCount: 1,
+          recipeCount: 1,
+          nutrition: null,
+          createdAt: '2024-01-01T00:00:00.000Z',
+          updatedAt: '2024-01-01T00:00:00.000Z',
+          members: [
+            {
+              recipeId: 'recipe-uuid-1',
+              sortOrder: 0,
+              servingsToCook: 4,
+              servingsToEat: 4,
+              title: 'Test Recipe',
+              imageUrl: null,
+              recipeServings: 4,
+              accessLost: false,
+              satietyScore: 50,
+              nutritionStatus: 'ready',
+              calories: 100.4,
+              proteinG: 10,
+              carbsG: 25.6,
+              fatG: 5,
+              fiberG: 5.6,
+            },
+          ],
+        }),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meals/:mealId"
+          element={<MealDetailPage />}
+        />
+      </Routes>,
+      {route: `/meals/${MEAL_ID}`},
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          'Servings to cook: 4 · Servings to eat: 4 · 100 cal · 10g protein · 26g carbs · 20g net carbs · 5g fat · satiety 50',
+        ),
+      ).toBeInTheDocument();
+    });
+  });
+
+  test('renders a direct ingredient quantity without a unit', async () => {
+    server.use(
+      http.get(`http://localhost:8080/api/meals/${MEAL_ID}`, () =>
+        HttpResponse.json({
+          id: MEAL_ID,
+          userId: 'user-uuid-1',
+          title: 'Sunday Dinner',
+          notes: null,
+          memberCount: 1,
+          recipeCount: 0,
+          nutrition: null,
+          createdAt: '2024-01-01T00:00:00.000Z',
+          updatedAt: '2024-01-01T00:00:00.000Z',
+          members: [],
+          ingredients: [
+            {
+              name: 'Eggs',
+              quantity: 3,
+              unit: null,
+              sortOrder: 0,
+              servingsToCook: 2,
+              servingsToEat: 2,
+              fiberG: null,
+              sugarG: null,
+              sodiumMg: null,
+              preparedWeightG: null,
+              satietyScore: null,
+              nutritionStatus: 'ready',
+              calories: null,
+              proteinG: null,
+              carbsG: null,
+              fatG: null,
+            },
+            {
+              name: 'Salt',
+              quantity: null,
+              unit: null,
+              sortOrder: 1,
+              servingsToCook: 1,
+              servingsToEat: 1,
+              fiberG: null,
+              sugarG: null,
+              sodiumMg: null,
+              preparedWeightG: null,
+              satietyScore: null,
+              nutritionStatus: null,
+              calories: null,
+              proteinG: null,
+              carbsG: null,
+              fatG: null,
+            },
+          ],
+        }),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meals/:mealId"
+          element={<MealDetailPage />}
+        />
+      </Routes>,
+      {route: `/meals/${MEAL_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Eggs')).toBeInTheDocument();
+    });
+    // No unit: the quantity stands alone, and an all-null nutrition
+    // contributes nothing to the subtitle.
+    expect(
+      screen.getByText('3 · Servings to cook: 2 · Servings to eat: 2'),
+    ).toBeInTheDocument();
+    // No quantity at all: the subtitle is the servings label alone.
+    expect(
+      screen.getByText('Servings to cook: 1 · Servings to eat: 1'),
+    ).toBeInTheDocument();
+  });
+
+  test('shows a not-found state when the route has no meal id', async () => {
+    await renderWithProviders(<MealDetailPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Page not found')).toBeInTheDocument();
+    });
+  });
+
+  test('shows a not-found state when the query settles with no meal and no error', async () => {
+    server.use(
+      http.get(`http://localhost:8080/api/meals/${MEAL_ID}`, () =>
+        HttpResponse.json(null),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meals/:mealId"
+          element={<MealDetailPage />}
+        />
+      </Routes>,
+      {route: `/meals/${MEAL_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Page not found')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
+  });
+
   test('renders member copy from the en-XA Lingui catalog (#465)', async () => {
     server.use(
       http.get(`http://localhost:8080/api/meals/${MEAL_ID}`, () =>
