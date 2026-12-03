@@ -90,6 +90,16 @@ test('paddleApiGet returns null when the body cannot be parsed', async () => {
   await expect(paddleApiGet('/customers/ctm_1')).resolves.toBeNull();
 });
 
+test('paddleApiGet returns null when the body parse fails with a non-Error', async () => {
+  fetchImpl = () =>
+    Promise.resolve({
+      ok: true,
+      status: 200,
+      json: () => Promise.reject('unreadable body'),
+    });
+  await expect(paddleApiGet('/customers/ctm_1')).resolves.toBeNull();
+});
+
 test('fetchPaddleCustomerEmail extracts data.email', async () => {
   fetchImpl = () => okJson({data: {email: 'buyer@example.com'}});
   await expect(fetchPaddleCustomerEmail('ctm_1')).resolves.toBe(

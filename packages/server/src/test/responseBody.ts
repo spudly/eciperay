@@ -51,6 +51,7 @@ export type ResponseBody = {
   errors: ResponseBody;
   exportedAt: ResponseBody;
   familyShareGrants: ResponseBody;
+  followeeId: ResponseBody;
   formatVersion: ResponseBody;
   fromFollowee: ResponseBody;
   id: ResponseBody;

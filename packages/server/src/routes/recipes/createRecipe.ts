@@ -37,9 +37,11 @@ export const createRecipe = async (
       if (error instanceof RecipeProvenanceError) {
         res.status(400).json({error: error.message});
         return;
+        /* c8 ignore start -- resolveExplicitProvenance throws only RecipeProvenanceError for schema-valid input; the rethrow below guards against unexpected resolver failures */
       }
       throw error;
     }
+    /* c8 ignore stop */
   }
   // Free plan is capped at 50 recipes. Downgraded users keep everything —
   // creation 402s until they are back under the cap. The check and the

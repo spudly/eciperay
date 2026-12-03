@@ -68,6 +68,28 @@ describe('rewriteImportedDescription (#609 tranche 2)', () => {
     ).resolves.toBeNull();
   });
 
+  test('drops the description when the pass returns a non-text block', async () => {
+    const create = jest
+      .fn<() => Promise<{content: {type: string; text: string}[]}>>()
+      .mockResolvedValue({content: [{type: 'thinking', text: ''}]});
+    await expect(
+      rewriteImportedDescription(recipe, makeClient(create)),
+    ).resolves.toBeNull();
+  });
+
+  test('propagates a provider failure when the caller has aborted', async () => {
+    const controller = new AbortController();
+    const create = jest
+      .fn<() => Promise<{content: {type: string; text: string}[]}>>()
+      .mockImplementation(() => {
+        controller.abort();
+        return Promise.reject(new Error('aborted mid-flight'));
+      });
+    await expect(
+      rewriteImportedDescription(recipe, makeClient(create), controller.signal),
+    ).rejects.toThrow('aborted mid-flight');
+  });
+
   test('drops the description when the rewrite comes back empty', async () => {
     const create = jest
       .fn<() => Promise<{content: {type: string; text: string}[]}>>()

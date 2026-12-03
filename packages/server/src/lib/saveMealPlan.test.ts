@@ -118,6 +118,60 @@ describe('saveNewMealPlan', () => {
     expect(result.plan.id).toBe(PLAN_ID);
   });
 
+  test('a zero-cook entry falls back to the recipe servings for eat (#540)', async () => {
+    const mockQuery = createMockQuery();
+    let entryInsertParams: unknown[] | undefined;
+    mockQuery.mockImplementation(((sql: string, params?: unknown[]) => {
+      if (sql.includes('from recipes r')) {
+        return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
+      }
+      if (sql.includes('share_grants')) {
+        return Promise.resolve(emptyShareGrant);
+      }
+      if (sql.includes('insert into meal_plans')) {
+        return Promise.resolve(makeQueryResult([{id: PLAN_ID}]));
+      }
+      if (sql.includes('insert into meal_plan_entries')) {
+        entryInsertParams = params;
+        return Promise.resolve(makeQueryResult([]));
+      }
+      if (sql.includes('from meal_plans') && sql.includes('where id =')) {
+        return Promise.resolve(makeQueryResult([mealPlanRow]));
+      }
+      if (sql.includes('from meal_plan_entries')) {
+        return Promise.resolve(
+          makeQueryResult([
+            {
+              id: 'entry-1',
+              meal_plan_id: PLAN_ID,
+              sort_order: 0,
+              quantity: 1,
+              meal_id: null,
+              recipe_id: RECIPE_ID,
+              servings: 0,
+            },
+          ]),
+        );
+      }
+      if (sql.includes('goal_calories')) {
+        return Promise.resolve(makeQueryResult([nutritionGoalsRow]));
+      }
+      return Promise.resolve(makeQueryResult([]));
+    }) as typeof mockQuery);
+
+    const result = await saveNewMealPlan(
+      USER_ID,
+      {title: 'Week', entries: [{recipeId: RECIPE_ID, servingsToCook: 0}]},
+      mockQuery,
+    );
+    if ('error' in result) {
+      throw new Error(result.error);
+    }
+    // Entry insert params: [planId, sortOrder, quantity, recipeId, cook, eat, day].
+    expect(entryInsertParams?.[4]).toBe(0);
+    expect(entryInsertParams?.[5]).toBe(accessibleRecipeRow.servings);
+  });
+
   test('persists servings-to-cook and servings-to-eat distinctly (#363)', async () => {
     const mockQuery = createMockQuery();
     let entryInsertParams: unknown[] | undefined;

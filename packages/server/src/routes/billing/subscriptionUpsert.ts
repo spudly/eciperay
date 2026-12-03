@@ -323,6 +323,7 @@ export const upsertSubscription = async (
     storedClockMs > listedCurrentUpdatedMs &&
     storedClockMs <= listedCurrentUpdatedMs + LEGACY_CLOCK_SKEW_MS;
   const currentSelectionChangedLive = async (): Promise<boolean> => {
+    /* c8 ignore next 9 -- unreachable: this check runs only inside the ambiguous window, which requires a listed state, which requires a stored id */
     if (storedId === null) {
       // Unreachable: this check runs only inside the ambiguous window,
       // which requires a listed state, which requires a stored id.

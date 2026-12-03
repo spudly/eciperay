@@ -180,3 +180,15 @@ describe('GET /recipe/:id/:slug (SSR)', () => {
     expect(res.text).toContain('SPA fallback');
   });
 });
+
+describe('GET /recipe/:id/:slug (SSR) share-token fallthrough', () => {
+  test('falls through to the SPA when the request carries a share token', async () => {
+    const res = await request(buildApp()).get(
+      '/recipe/11111111-1111-4111-8111-111111111111/pasta?t=share-token',
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('SPA fallback');
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+});

@@ -904,3 +904,113 @@ describe('POST /recipes/import/url', () => {
     expect(responseBody(res)).toEqual({error: 'AI service error'});
   });
 });
+
+describe('POST /recipes/import/url failing body cancels', () => {
+  test('still returns 422 when every response body cancel rejects', async () => {
+    const previous = process.env['CRAWLBASE_TOKEN'];
+    process.env['CRAWLBASE_TOKEN'] = 'test-crawlbase-token';
+    try {
+      nockSupabaseGetUser('user-uuid-1');
+      mockBillingPlan(mockQuery, 'plus');
+      const fetchSpy = jest
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation((input, init) => {
+          if (
+            typeof input === 'string' &&
+            (input.includes('recipe.example.com') ||
+              input.includes('api.crawlbase.com'))
+          ) {
+            return Promise.resolve({
+              ok: false,
+              status: 403,
+              headers: new Headers(),
+              body: {
+                cancel: () => Promise.reject(new Error('cancel failed')),
+              },
+            } as unknown as Response);
+          }
+          return REAL_FETCH(input, init);
+        });
+
+      const res = await request(getApp())
+        .post('/api/recipes/import/url')
+        .set('Authorization', 'Bearer <redacted>')
+        .send({url: 'https://recipe.example.com/blocked'});
+      fetchSpy.mockRestore();
+      expect(res.status).toBe(422);
+      expect(responseBody(res)).toEqual({
+        error:
+          "We couldn't fetch that page — the site may be blocking imports. Try pasting the recipe text instead.",
+      });
+    } finally {
+      if (previous === undefined) {
+        delete process.env['CRAWLBASE_TOKEN'];
+      } else {
+        process.env['CRAWLBASE_TOKEN'] = previous;
+      }
+    }
+  });
+});
+
+describe('POST /recipes/import/url Crawlbase original-status parsing', () => {
+  test('treats a non-positive original-status header as absent', async () => {
+    const previous = process.env['CRAWLBASE_TOKEN'];
+    process.env['CRAWLBASE_TOKEN'] = 'test-crawlbase-token';
+    try {
+      nockSupabaseGetUser('user-uuid-1');
+      nockAnthropicMessage('This page is not a recipe.');
+      mockBillingMetered(mockQuery, 'plus');
+      // One more response for refundAiCall's UPDATE on the failure path.
+      mockQuery.mockResolvedValueOnce(makeQueryResult([]));
+      const fetchSpy = jest
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation((input, init) => {
+          if (
+            typeof input === 'string' &&
+            input.includes('api.crawlbase.com')
+          ) {
+            return Promise.resolve({
+              ok: true,
+              status: 200,
+              headers: new Headers({'original-status': '0'}),
+              text: () =>
+                Promise.resolve(
+                  '<html><head><title>Plain</title></head><body>No recipe here.</body></html>',
+                ),
+              body: {cancel: () => Promise.resolve()},
+            } as unknown as Response);
+          }
+          if (
+            typeof input === 'string' &&
+            input.includes('recipe.example.com')
+          ) {
+            return Promise.resolve({
+              ok: false,
+              status: 403,
+              headers: new Headers(),
+              body: {cancel: () => Promise.resolve()},
+            } as unknown as Response);
+          }
+          return REAL_FETCH(input, init);
+        });
+
+      const res = await request(getApp())
+        .post('/api/recipes/import/url')
+        .set('Authorization', 'Bearer <redacted>')
+        .send({url: 'https://recipe.example.com/blocked'});
+      fetchSpy.mockRestore();
+      // The fallback fetch succeeded (original-status 0 is not a failure),
+      // so the request reaches the parse stage, which finds no recipe.
+      expect(res.status).toBe(422);
+      expect(responseBody(res)).toEqual({
+        error: "Sorry, we weren't able to find the recipe on that page.",
+      });
+    } finally {
+      if (previous === undefined) {
+        delete process.env['CRAWLBASE_TOKEN'];
+      } else {
+        process.env['CRAWLBASE_TOKEN'] = previous;
+      }
+    }
+  });
+});

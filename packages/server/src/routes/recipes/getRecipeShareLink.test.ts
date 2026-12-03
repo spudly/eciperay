@@ -160,3 +160,98 @@ describe('POST /recipes/:id/sharing/share-link', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('POST /recipes/:id/sharing/share-link concurrent visibility changes', () => {
+  const postShareLink = () =>
+    request(getApp())
+      .post('/api/recipes/recipe-uuid-1/sharing/share-link')
+      .set('Authorization', 'Bearer <redacted>');
+
+  test('returns 404 when the recipe disappears on the retry re-read', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([sharingRow]))
+      .mockResolvedValueOnce({...makeQueryResult([]), rowCount: 0})
+      .mockResolvedValueOnce(makeQueryResult([]));
+
+    const res = await postShareLink();
+
+    expect(res.status).toBe(404);
+    expect(responseBody(res)).toEqual({error: 'Recipe not found'});
+  });
+
+  test('returns the plain permalink when the recipe went public mid-mint', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([sharingRow]))
+      .mockResolvedValueOnce({...makeQueryResult([]), rowCount: 0})
+      .mockResolvedValueOnce(
+        makeQueryResult([{...sharingRow, visibility: 'public'}]),
+      )
+      .mockResolvedValue(
+        makeQueryResult([makeRecipeDetailRow({visibility: 'public'})]),
+      );
+
+    const res = await postShareLink();
+
+    expect(res.status).toBe(200);
+    expect(responseBody(res).visibility).toBe('public');
+    expect(responseBody(res).shareToken).toBeUndefined();
+  });
+
+  test('retries the mint against the fresh row and succeeds', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([sharingRow]))
+      .mockResolvedValueOnce({...makeQueryResult([]), rowCount: 0})
+      .mockResolvedValueOnce(
+        makeQueryResult([{...sharingRow, visibility: 'unlisted'}]),
+      )
+      .mockResolvedValueOnce({
+        ...makeQueryResult([{id: 'recipe-uuid-1'}]),
+        rowCount: 1,
+      })
+      .mockResolvedValue(
+        makeQueryResult([
+          makeRecipeDetailRow({
+            visibility: 'unlisted',
+            share_token_hash: 'hash',
+          }),
+        ]),
+      );
+
+    const res = await postShareLink();
+
+    expect(res.status).toBe(200);
+    expect(responseBody(res).shareToken).toEqual(expect.any(String));
+    expect(responseBody(res).visibility).toBe('unlisted');
+  });
+
+  test('returns 409 when the retried mint also loses the visibility race', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([sharingRow]))
+      .mockResolvedValueOnce({...makeQueryResult([]), rowCount: 0})
+      .mockResolvedValueOnce(makeQueryResult([sharingRow]))
+      .mockResolvedValueOnce({...makeQueryResult([]), rowCount: 0});
+
+    const res = await postShareLink();
+
+    expect(res.status).toBe(409);
+    expect(responseBody(res)).toEqual({error: 'Sharing changed — try again'});
+  });
+
+  test('returns 404 when the detail row is missing after a public read', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery
+      .mockResolvedValueOnce(
+        makeQueryResult([{...sharingRow, visibility: 'public'}]),
+      )
+      .mockResolvedValueOnce(makeQueryResult([]));
+
+    const res = await postShareLink();
+
+    expect(res.status).toBe(404);
+    expect(responseBody(res)).toEqual({error: 'Recipe not found'});
+  });
+});

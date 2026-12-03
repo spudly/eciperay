@@ -150,6 +150,23 @@ describe('upsertUserRecord', () => {
     );
   });
 
+  test('rethrows non-object errors without a fallback lookup', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockRejectedValue('pooler string failure');
+
+    await expect(
+      upsertUserRecord(
+        {
+          supabaseUid: 'user-uuid-1',
+          email: 'test@example.com',
+          displayName: 'Test User',
+        },
+        mockQuery,
+      ),
+    ).rejects.toBe('pooler string failure');
+    expect(mockQuery).toHaveBeenCalledTimes(1);
+  });
+
   test('does not issue a fallback lookup for non-pooler errors', async () => {
     const mockQuery = createMockQuery();
     const failure = Object.assign(new Error('some other database error'), {

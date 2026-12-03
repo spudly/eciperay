@@ -270,6 +270,147 @@ describe('listMealPlansForUser', () => {
     expect(plans[0]?.nutrition?.calories).toBe(0);
   });
 
+  test('handles dateless plans and entries whose recipe no longer exists', async () => {
+    const mockQuery = createSummaryMockQuery({
+      plans: [{...mealPlanRow, starts_on: null, ends_on: null}],
+      entries: [
+        {
+          id: 'entry-ghost',
+          meal_plan_id: PLAN_ID,
+          sort_order: 0,
+          quantity: 1,
+          meal_id: null,
+          recipe_id: 'ghost-recipe-id',
+          servings: null,
+          servings_to_eat: null,
+          day: null,
+        },
+        {
+          id: 'entry-recipe',
+          meal_plan_id: PLAN_ID,
+          sort_order: 1,
+          quantity: 1,
+          meal_id: null,
+          recipe_id: RECIPE_ID,
+          servings: null,
+          servings_to_eat: 2,
+          day: null,
+        },
+      ],
+      recipes: [accessibleRecipeRow],
+    });
+
+    const plans = await listMealPlansForUser(USER_ID, mockQuery);
+    expect(plans[0]?.startsOn).toBeNull();
+    expect(plans[0]?.endsOn).toBeNull();
+    expect(plans[0]?.entryCount).toBe(2);
+    // Only the existing recipe contributes: 100 cal/serving at 2 eaten.
+    expect(plans[0]?.nutrition?.calories).toBe(200);
+  });
+
+  test('meal nutrition tolerates missing member recipes and null eat servings, and is cached per meal', async () => {
+    const mockQuery = createSummaryMockQuery({
+      plans: [mealPlanRow, {...mealPlanRow, id: 'plan-2'}],
+      entries: [
+        {
+          id: 'entry-meal-1',
+          meal_plan_id: PLAN_ID,
+          sort_order: 0,
+          quantity: 1,
+          meal_id: MEAL_ID,
+          recipe_id: null,
+          servings: null,
+          servings_to_eat: null,
+          day: null,
+        },
+        {
+          id: 'entry-meal-2',
+          meal_plan_id: 'plan-2',
+          sort_order: 0,
+          quantity: 1,
+          meal_id: MEAL_ID,
+          recipe_id: null,
+          servings: null,
+          servings_to_eat: null,
+          day: null,
+        },
+      ],
+      meals: [mealRow],
+      mealRecipes: [
+        {...mealRecipeRow, recipe_id: 'ghost-member-id', servings_to_eat: null},
+        mealRecipeRow,
+        {...mealRecipeRow, recipe_id: 'recipe-null-nutrition', sort_order: 1},
+        {...mealRecipeRow, recipe_id: 'recipe-null-fields', sort_order: 2},
+      ],
+      mealIngredients: [
+        {...mealIngredientRow, servings_to_eat: null, nutrition_status: undefined},
+      ],
+      recipes: [
+        accessibleRecipeRow,
+        {...accessibleRecipeRow, id: 'recipe-null-nutrition', nutrition_status: null},
+        {
+          ...accessibleRecipeRow,
+          id: 'recipe-null-fields',
+          calories: null,
+          protein_g: null,
+          carbs_g: null,
+          fat_g: null,
+          satiety_score: null,
+        },
+      ],
+    });
+
+    const plans = await listMealPlansForUser(USER_ID, mockQuery);
+    expect(plans).toHaveLength(2);
+    expect(plans[0]?.entryCount).toBe(1);
+    expect(plans[1]?.entryCount).toBe(1);
+    // Both plans reference the same meal, so the second plan reuses the
+    // first plan's computed meal nutrition.
+    expect(plans[1]?.nutrition).toEqual(plans[0]?.nutrition);
+  });
+
+  test('share-access rows make another user’s recipe readable', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation(((sql: string) => {
+      if (sql.includes('from meal_plan_entries')) {
+        return Promise.resolve(
+          makeQueryResult([
+            {
+              id: 'entry-1',
+              meal_plan_id: PLAN_ID,
+              sort_order: 0,
+              quantity: 1,
+              meal_id: null,
+              recipe_id: RECIPE_ID,
+              servings: 4,
+              servings_to_eat: 4,
+              day: null,
+            },
+          ]),
+        );
+      }
+      if (sql.includes('from meal_plans')) {
+        return Promise.resolve(makeQueryResult([mealPlanRow]));
+      }
+      if (sql.includes('recipe_share_grants')) {
+        return Promise.resolve(makeQueryResult([{recipe_id: RECIPE_ID}]));
+      }
+      if (sql.includes('from recipes r')) {
+        return Promise.resolve(
+          makeQueryResult([{...accessibleRecipeRow, user_id: 'other-user'}]),
+        );
+      }
+      if (sql.includes('goal_calories')) {
+        return Promise.resolve(makeQueryResult([nutritionGoalsRow]));
+      }
+      return Promise.resolve(makeQueryResult([]));
+    }) as typeof mockQuery);
+
+    const plans = await listMealPlansForUser(USER_ID, mockQuery);
+    expect(plans[0]?.entryCount).toBe(1);
+    expect(plans[0]?.nutrition).toMatchObject({calories: 400, status: 'ready'});
+  });
+
   test('counts meal recipe members in meal nutrition via batched rows', async () => {
     const mockQuery = createSummaryMockQuery({
       entries: [

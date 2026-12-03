@@ -118,6 +118,28 @@ describe('insertInstructions with a bare-array query function (#738)', () => {
     ]);
   });
 
+  test('a lookup result whose rows are not an array still throws the contract error', async () => {
+    const queryFn = (sql: string) => {
+      if (sql.startsWith('select id from ingredients')) {
+        return Promise.resolve({rows: undefined, rowCount: null});
+      }
+      return Promise.resolve({rows: [], rowCount: 0});
+    };
+    await expect(
+      insertInstructions(
+        'version-1',
+        [
+          {
+            stepNumber: 1,
+            body: 'Add the saffron.',
+            ingredientReferences: ['ing-999'],
+          },
+        ],
+        queryFn as never,
+      ),
+    ).rejects.toThrow('unknown ingredient ids: ing-999');
+  });
+
   test('a dangling reference throws the explicit contract error, never a TypeError', async () => {
     const {calls, queryFn} = makeBareArrayQueryFn(['ing-1']);
     await expect(

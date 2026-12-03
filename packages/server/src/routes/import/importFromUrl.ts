@@ -94,9 +94,11 @@ export const fetchStatusOf = (error: unknown): number | null =>
 const hostOf = (url: string): string => {
   try {
     return new URL(url).host;
+    /* c8 ignore start -- the route validates the URL with z.url() before any hostOf call, so this fallback is defensive only */
   } catch {
     return 'unknown';
   }
+  /* c8 ignore stop */
 };
 
 type FetchOutcomeFields = {
@@ -207,6 +209,7 @@ type CrawlbaseResult = {
 
 const fetchViaCrawlbase = async (url: string): Promise<CrawlbaseResult> => {
   const token = process.env['CRAWLBASE_TOKEN']?.trim();
+  /* c8 ignore next 3 -- fetchPage checks the token before calling fetchViaCrawlbase and re-checks are impossible here, so this guard is defensive only */
   if (!token) {
     throw new FetchFailure(`Failed to fetch ${url}`, null, 'network');
   }

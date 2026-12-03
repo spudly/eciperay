@@ -37,6 +37,20 @@ describe('GET /auth/me', () => {
     });
   });
 
+  test('serializes a Date created_at to ISO', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery.mockResolvedValue(
+      makeQueryResult([
+        {...ME_ROW, created_at: new Date('2024-01-01T00:00:00.000Z')},
+      ]),
+    );
+    const res = await request(getApp())
+      .get('/api/auth/me')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(200);
+    expect(responseBody(res).createdAt).toBe('2024-01-01T00:00:00.000Z');
+  });
+
   test('returns isAdmin false for a non-admin', async () => {
     nockSupabaseGetUser('user-uuid-1');
     mockQuery.mockResolvedValue(

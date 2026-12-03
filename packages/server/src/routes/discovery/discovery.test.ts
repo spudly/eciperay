@@ -220,4 +220,180 @@ describe('/discovery (#622 tranche 1)', () => {
     expect(responseBody(res)[0].fromFollowee).toBe(true);
     expect(responseBody(res)[0].savedByFollowee).toBe(false);
   });
+
+  test('GET saved lists saved recipes', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery.mockResolvedValue(
+      makeQueryResult([
+        {
+          user_id: 'user-uuid-1',
+          recipe_id: 'recipe-uuid-1',
+          created_at: '2026-11-21T00:00:00.000Z',
+          title: 'Soup',
+        },
+      ]),
+    );
+    const res = await request(getApp())
+      .get('/api/discovery/saved')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(200);
+    expect(responseBody(res)).toEqual([
+      {
+        userId: 'user-uuid-1',
+        recipeId: 'recipe-uuid-1',
+        createdAt: '2026-11-21T00:00:00.000Z',
+        title: 'Soup',
+      },
+    ]);
+  });
+
+  test('DELETE saved returns 204 when a save was removed', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery.mockResolvedValue({...makeQueryResult([]), rowCount: 1});
+    const res = await request(getApp())
+      .delete('/api/discovery/saved/recipe-uuid-1')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(204);
+  });
+
+  test('PUT hidden returns 201 with the hide', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery.mockResolvedValue(
+      makeQueryResult([
+        {
+          user_id: 'user-uuid-1',
+          recipe_id: 'recipe-uuid-1',
+          created_at: '2026-11-21T00:00:00.000Z',
+        },
+      ]),
+    );
+    const res = await request(getApp())
+      .put('/api/discovery/hidden/recipe-uuid-1')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(201);
+    expect(responseBody(res)).toEqual({
+      userId: 'user-uuid-1',
+      recipeId: 'recipe-uuid-1',
+      createdAt: '2026-11-21T00:00:00.000Z',
+    });
+  });
+
+  test('DELETE hidden returns 204 when a hide was removed', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery.mockResolvedValue({...makeQueryResult([]), rowCount: 1});
+    const res = await request(getApp())
+      .delete('/api/discovery/hidden/recipe-uuid-1')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(204);
+  });
+
+  test('DELETE hidden returns 404 when the recipe was not hidden', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery.mockResolvedValue({...makeQueryResult([]), rowCount: 0});
+    const res = await request(getApp())
+      .delete('/api/discovery/hidden/recipe-uuid-1')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(404);
+  });
+
+  test('GET following lists follows', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery.mockResolvedValue(
+      makeQueryResult([
+        {
+          follower_id: 'user-uuid-1',
+          followee_id: 'viewer-uuid',
+          followee_email: 'viewer@example.com',
+          followee_display_name: 'Viewer',
+          created_at: '2026-11-21T00:00:00.000Z',
+        },
+      ]),
+    );
+    const res = await request(getApp())
+      .get('/api/discovery/following')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(200);
+    expect(responseBody(res)).toEqual([
+      {
+        followerId: 'user-uuid-1',
+        followeeId: 'viewer-uuid',
+        followeeEmail: 'viewer@example.com',
+        followeeDisplayName: 'Viewer',
+        createdAt: '2026-11-21T00:00:00.000Z',
+      },
+    ]);
+  });
+
+  test('PUT following returns 404 for an unknown user', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery.mockResolvedValue(makeQueryResult([]));
+    const res = await request(getApp())
+      .put('/api/discovery/following/ghost-uuid')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(404);
+  });
+
+  test('PUT following returns 201 with the follow', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {id: 'viewer-uuid', email: 'viewer@example.com', display_name: 'Viewer'},
+        ]),
+      )
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {
+            follower_id: 'user-uuid-1',
+            followee_id: 'viewer-uuid',
+            created_at: '2026-11-21T00:00:00.000Z',
+          },
+        ]),
+      );
+    const res = await request(getApp())
+      .put('/api/discovery/following/viewer-uuid')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(201);
+    expect(responseBody(res).followeeId).toBe('viewer-uuid');
+  });
+
+  test('DELETE following returns 204 when a follow was removed', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery.mockResolvedValue({...makeQueryResult([]), rowCount: 1});
+    const res = await request(getApp())
+      .delete('/api/discovery/following/viewer-uuid')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(204);
+  });
+
+  test('DELETE following returns 404 when the user was not followed', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery.mockResolvedValue({...makeQueryResult([]), rowCount: 0});
+    const res = await request(getApp())
+      .delete('/api/discovery/following/viewer-uuid')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(404);
+  });
+
+  test('POST signals without dwellMs records a null dwell', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery.mockResolvedValue(
+      makeQueryResult([
+        {
+          id: 'signal-uuid-1',
+          user_id: 'user-uuid-1',
+          recipe_id: 'recipe-uuid-1',
+          signal: 'disinterest',
+          dwell_ms: null,
+          created_at: '2026-11-21T00:00:00.000Z',
+        },
+      ]),
+    );
+    const res = await request(getApp())
+      .post('/api/discovery/signals/recipe-uuid-1')
+      .set('Authorization', AUTH)
+      .send({signal: 'disinterest'});
+    expect(res.status).toBe(201);
+    expect(responseBody(res).dwellMs).toBeNull();
+  });
 });

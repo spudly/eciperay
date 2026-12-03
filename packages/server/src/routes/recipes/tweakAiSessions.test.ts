@@ -1467,3 +1467,57 @@ describe('#536 imported-recipe implement', () => {
     );
   });
 });
+
+describe('implement core error shapes', () => {
+  const mockApproveContext = () => {
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([makeSessionRow()]))
+      .mockResolvedValueOnce(makeQueryResult([makeSessionRow()]))
+      .mockResolvedValueOnce(makeQueryResult([makeRecipeDetailRow()]))
+      .mockResolvedValueOnce(makeQueryResult([makeVersionDetailRow()]))
+      .mockResolvedValueOnce(makeQueryResult([]));
+  };
+
+  test('returns 422 when the AI-output parse throws a RecipeImportError', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nockAnthropicMessage(IMPLEMENT_JSON);
+    mockParseAiJson.mockImplementation((() => {
+      throw new RecipeImportError('bad import shape');
+    }) as never);
+    mockApproveContext();
+
+    const res = await request(getApp())
+      .post(
+        `/api/recipes/recipe-uuid-1/tweak-ai-sessions/${SESSION_ID}/approve-plan`,
+      )
+      .set('Authorization', 'Bearer <redacted>');
+
+    expect(res.status).toBe(422);
+    expect(responseBody(res).error).toBe('bad import shape');
+  });
+
+  test('logs a non-Error AI failure with the UnknownError fallback', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    anthropicCreateSpy.mockRejectedValueOnce('AI down as a string' as never);
+    mockApproveContext();
+
+    const res = await request(getApp())
+      .post(
+        `/api/recipes/recipe-uuid-1/tweak-ai-sessions/${SESSION_ID}/approve-plan`,
+      )
+      .set('Authorization', 'Bearer <redacted>');
+
+    expect(res.status).toBe(502);
+    expect(responseBody(res).error).toBe('AI implementation failed');
+    expect(mockServerLog).toHaveBeenCalledWith(
+      'warn',
+      'AI tweak implementation failed',
+      expect.objectContaining({
+        sessionId: SESSION_ID,
+        recipeId: 'recipe-uuid-1',
+        errorName: 'UnknownError',
+        errorMessage: 'AI down as a string',
+      }),
+    );
+  });
+});

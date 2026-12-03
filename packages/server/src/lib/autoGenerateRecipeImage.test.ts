@@ -211,6 +211,42 @@ describe('autoGenerateRecipeImage (#407)', () => {
     expect(deps.refund).not.toHaveBeenCalled();
   });
 
+  test('a failed claim release after a generation failure is contained', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockRejectedValueOnce(new Error('release failed'));
+    const deps = makeDeps();
+    (
+      deps.generateImage as jest.MockedFunction<
+        AutoGenerateRecipeImageDeps['generateImage']
+      >
+    ).mockRejectedValueOnce(new Error('OpenAI unavailable'));
+
+    const outcome = await autoGenerateRecipeImage(args, mockQuery, deps);
+
+    expect(outcome).toBe('failed');
+  });
+
+  test('a failed refund after a generation failure is contained', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(makeQueryResult([{id: 'recipe-uuid-1'}]));
+    const deps = makeDeps();
+    (
+      deps.generateImage as jest.MockedFunction<
+        AutoGenerateRecipeImageDeps['generateImage']
+      >
+    ).mockRejectedValueOnce(new Error('OpenAI unavailable'));
+    (
+      deps.refund as jest.MockedFunction<AutoGenerateRecipeImageDeps['refund']>
+    ).mockRejectedValueOnce(new Error('refund failed'));
+
+    const outcome = await autoGenerateRecipeImage(args, mockQuery, deps);
+
+    expect(outcome).toBe('failed');
+    expect(deps.refund).toHaveBeenCalledTimes(1);
+  });
+
   test('a user upload landing during generation is never overwritten', async () => {
     const mockQuery = createMockQuery();
     mockQuery
@@ -253,6 +289,19 @@ describe('autoImageContextFromDetail', () => {
       ingredients: [{name: 'water', quantity: 2, unit: 'cups'}],
       instructions: ['Boil', 'Serve'],
     });
+  });
+
+  test('falls back to an empty recipe id when the detail has no id at all', () => {
+    expect(
+      autoImageContextFromDetail({
+        versionId: 'version-uuid-1',
+        title: 'Soup',
+        description: null,
+        imageUrl: null,
+        ingredients: [],
+        instructions: [{body: 'Boil'}],
+      }).recipeId,
+    ).toBe('');
   });
 
   test('accepts instructions already flattened to strings', () => {
@@ -329,6 +378,55 @@ describe('scheduleAutoGenerateRecipeImage', () => {
         delete process.env['JEST_WORKER_ID'];
       } else {
         process.env['JEST_WORKER_ID'] = originalWorkerId;
+      }
+    }
+  });
+
+  test('logs instead of throwing when the deferred run crashes', async () => {
+    // Both rejection shapes must be logged: an Error contributes its
+    // message; anything else falls back to 'unknown'.
+    for (const thrown of [new Error('imageUrl read failed'), 'imageUrl read failed']) {
+      const originalWorkerId = process.env['JEST_WORKER_ID'];
+      delete process.env['JEST_WORKER_ID'];
+      const originalSetImmediate = global.setImmediate;
+      const captured: (() => void)[] = [];
+      global.setImmediate = ((callback: () => void) => {
+        captured.push(callback);
+        return 0 as unknown as NodeJS.Immediate;
+      }) as typeof setImmediate;
+      const mockQuery = createMockQuery();
+      // autoGenerateRecipeImage reads recipe.imageUrl before its internal
+      // try/catch; a recipe whose imageUrl getter throws on that second read
+      // (the scheduler's own check is the first) makes the deferred run
+      // reject, which the scheduler's catch must log rather than propagate.
+      let reads = 0;
+      const recipe = {
+        ...args.recipe,
+        get imageUrl(): string | null {
+          reads += 1;
+          if (reads > 1) {
+            throw thrown;
+          }
+          return null;
+        },
+      };
+      try {
+        scheduleAutoGenerateRecipeImage({...args, recipe}, mockQuery);
+        expect(captured).toHaveLength(1);
+        captured[0]?.();
+        await new Promise(resolve => {
+          originalSetImmediate(resolve);
+        });
+        await new Promise(resolve => {
+          originalSetImmediate(resolve);
+        });
+      } finally {
+        global.setImmediate = originalSetImmediate;
+        if (originalWorkerId === undefined) {
+          delete process.env['JEST_WORKER_ID'];
+        } else {
+          process.env['JEST_WORKER_ID'] = originalWorkerId;
+        }
       }
     }
   });

@@ -65,6 +65,18 @@ describe('loadPublicRecipe', () => {
     expect(result).toEqual({kind: 'denied', denial: 'not_found'});
   });
 
+  test('denies a uuid with no matching row as not_found', async () => {
+    mockQuery.mockResolvedValue(makeQueryResult([]));
+
+    const result = await loadPublicRecipe(
+      {id: '11111111-1111-4111-8111-111111111111'},
+      mockQuery,
+    );
+
+    expect(result).toEqual({kind: 'denied', denial: 'not_found'});
+    expect(mockQuery).toHaveBeenCalled();
+  });
+
   test('denies a non-uuid id as not_found without querying (#707)', async () => {
     const result = await loadPublicRecipe({id: '999999999'}, mockQuery);
 

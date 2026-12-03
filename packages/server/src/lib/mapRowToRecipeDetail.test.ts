@@ -15,6 +15,15 @@ describe('mapRowToRecipeDetail', () => {
     );
   });
 
+  test('maps provenance onto the detail, defaulting a missing detail to null', () => {
+    const mapped = mapRowToRecipeDetail({
+      ...makeRecipeDetailRow(),
+      provenance_source: 'import_url',
+      provenance_detail: null,
+    });
+    expect(mapped.provenance).toEqual({source: 'import_url', detail: null});
+  });
+
   test('returns the stored slug verbatim, suffix included (#498)', () => {
     // The stored slug is the canonical slug (the same value Discover
     // and the sitemap serve): the detail DTO must not re-derive,
@@ -93,6 +102,34 @@ describe('mapRowToRecipeListItem', () => {
     expect(mapped.ingredients).toEqual([]);
     expect(mapped.instructions).toEqual([]);
     expect(mapped.satietyScore).toBeNull();
+  });
+
+  test('maps shared_via onto the list item as sharedVia', () => {
+    const mapped = mapRowToRecipeListItem({
+      id: 'recipe-uuid-1',
+      visibility: 'private',
+      slug: 'pasta',
+      content_revision: 1,
+      cloned_from_recipe_id: null,
+      star_rating: null,
+      active_version_id: 'version-uuid-1',
+      version_id: 'version-uuid-1',
+      version_number: 1,
+      title: 'Pasta',
+      description: 'Tasty',
+      servings: 4,
+      prep_time_min: 10,
+      cook_time_min: 20,
+      image_url: null,
+      source_url: null,
+      created_via: 'manual',
+      created_at: '2024-01-01T00:00:00.000Z',
+      updated_at: '2024-01-01T00:00:00.000Z',
+      shared_via: 'family',
+      tags: [],
+      ...emptyNutritionColumns,
+    });
+    expect(mapped.sharedVia).toBe('family');
   });
 });
 

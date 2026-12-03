@@ -62,11 +62,52 @@ describe('POST /recipes/:id/ai/link-ingredients', () => {
     });
   });
 
+  test('returns 402 when the AI quota is exhausted', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockBillingPlan(mockQuery, 'plus');
+    mockQuery.mockResolvedValueOnce(
+      makeQueryResult([
+        {calls: 999, period_start: '2026-10-01', allowed: false},
+      ]),
+    );
+    const res = await request(getApp())
+      .post('/api/recipes/recipe-uuid-1/ai/link-ingredients')
+      .set('Authorization', 'Bearer <redacted>')
+      .send(BODY);
+    expect(res.status).toBe(402);
+    expect(responseBody(res).error).toBe('ai_quota_exhausted');
+  });
+
   test('returns 401 without auth token', async () => {
     const res = await request(getApp())
       .post('/api/recipes/r/ai/link-ingredients')
       .send(BODY);
     expect(res.status).toBe(401);
+  });
+
+  test('returns 400 when the request has no body at all', async () => {
+    const {postLinkIngredients} = await import('./postLinkIngredients.js');
+    let statusCode = 0;
+    let responseBody: unknown;
+    const res = {
+      status(code: number) {
+        statusCode = code;
+        return this;
+      },
+      json(body: unknown) {
+        responseBody = body;
+        return this;
+      },
+    };
+    await postLinkIngredients(
+      {body: undefined, userId: 'user-uuid-1', entitlement: {plan: 'plus'}} as never,
+      res as never,
+      mockQuery,
+    );
+    expect(statusCode).toBe(400);
+    expect(responseBody).toMatchObject({
+      error: 'Provide non-empty ingredients and instructions arrays',
+    });
   });
 
   test('refunds the AI quota and rethrows when Claude fails', async () => {

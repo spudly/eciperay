@@ -24,6 +24,7 @@ export const loadPublicRecipes = async (
   queryFn: QueryFn = defaultQuery,
 ): Promise<PublicRecipeDiscoveryItem[]> => {
   const params = parseRecipeListFilterParams({query: {limit: '20'}});
+  /* c8 ignore next 3 -- the hardcoded first-page params always parse to a valid sort, so this guard cannot fire from this caller */
   if (params.sort === 'invalid' || params.sortDir === 'invalid') {
     return [];
   }

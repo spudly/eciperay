@@ -46,6 +46,21 @@ describe('buildRecipesPageProps', () => {
     expect(props.footer?.brand).toEqual({label: 'Eciperay', href: '/'});
   });
 
+  test('intent callbacks are inert no-ops in server-rendered props', () => {
+    const props = buildRecipesPageProps([]);
+    expect(() => {
+      props.onLoadMore?.();
+      props.onSearchChange?.('soup');
+      props.onIngredientChange?.('pasta');
+      props.onMinCaloriesChange?.('100');
+      props.onMaxCaloriesChange?.('500');
+      props.onMinSatietyChange?.('1');
+      props.onMaxSatietyChange?.('5');
+      props.onSortChange?.('newest');
+      props.onSortDirChange?.('asc');
+    }).not.toThrow();
+  });
+
   test('includes the author byline only when the author has a display name', () => {
     const named = buildRecipesPageProps([
       makeDiscoveryItem({authorDisplayName: '  Ada Cook  '}),

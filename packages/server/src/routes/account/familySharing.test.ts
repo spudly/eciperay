@@ -73,6 +73,23 @@ describe('/account/family-sharing (#617)', () => {
     expect(responseBody(res).recipientEmail).toBe('viewer@example.com');
   });
 
+  test('POST designating your own account returns 400', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery.mockResolvedValueOnce(
+      makeQueryResult([
+        {id: 'user-uuid-1', email: 'me@example.com', display_name: 'Me'},
+      ]),
+    );
+    const res = await request(getApp())
+      .post('/api/account/family-sharing')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({email: 'me@example.com'});
+    expect(res.status).toBe(400);
+    expect(responseBody(res)).toEqual({
+      error: 'You cannot designate your own account for family sharing',
+    });
+  });
+
   test('POST with an unknown email returns a clear error', async () => {
     nockSupabaseGetUser('user-uuid-1');
     mockQuery.mockResolvedValue(makeQueryResult([]));

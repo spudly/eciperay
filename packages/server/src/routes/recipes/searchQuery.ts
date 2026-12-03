@@ -79,6 +79,7 @@ const tokenize = (raw: string): RawToken[] => {
   const tokens: RawToken[] = [];
   let i = 0;
   while (i < raw.length) {
+    /* c8 ignore next -- raw[i] is always defined here: the loop condition bounds i by raw.length */
     while (i < raw.length && /\s/.test(raw[i] ?? '')) {
       i += 1;
     }
@@ -86,12 +87,14 @@ const tokenize = (raw: string): RawToken[] => {
       break;
     }
     let negated = false;
+    /* c8 ignore next -- raw[i + 1] is always defined here: the preceding condition bounds i + 1 by raw.length */
     if (raw[i] === '-' && i + 1 < raw.length && !/\s/.test(raw[i + 1] ?? '')) {
       negated = true;
       i += 1;
     }
     let text = '';
     let phrase = false;
+    /* c8 ignore next -- raw[i] is always defined here: the loop condition bounds i by raw.length */
     while (i < raw.length && !/\s/.test(raw[i] ?? '')) {
       if (raw[i] === '"') {
         phrase = true;
@@ -155,7 +158,9 @@ export const parseSearchSyntax = (
       });
       continue;
     }
+    /* c8 ignore next -- the qualifier regex always captures group 1, so the fallback is defensive only */
     const qualifier = (qualifierMatch[1] ?? '').toLowerCase();
+    /* c8 ignore next -- the qualifier regex always captures group 2, so the fallback is defensive only */
     const rawValue = qualifierMatch[2] ?? '';
     const isKnownQualifier =
       Object.hasOwn(TEXT_FIELD_QUALIFIERS, qualifier) ||
@@ -228,6 +233,7 @@ export const parseSearchSyntax = (
         negated: token.negated,
       });
       continue;
+      /* c8 ignore start -- unreachable: unknown qualifiers already fall back above, and every known qualifier (text field, is, numeric) is handled and continues before this point */
     }
 
     // Unknown qualifier: GitHub-lenient fallback to a free-text word,
@@ -238,6 +244,7 @@ export const parseSearchSyntax = (
       negated: token.negated,
     });
   }
+  /* c8 ignore stop */
   return parsed;
 };
 

@@ -324,6 +324,13 @@ describe('splitPreparationQualifier', () => {
     );
   });
 
+  test('leaves a name whose trailing segment is empty untouched', () => {
+    expect(splitPreparationQualifier('flour,', null)).toEqual({
+      name: 'flour,',
+      notes: null,
+    });
+  });
+
   test('never overwrites existing notes', () => {
     expect(splitPreparationQualifier('honey, divided', '1-2')).toEqual({
       name: 'honey, divided',

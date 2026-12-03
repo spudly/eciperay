@@ -10,6 +10,7 @@ import {makeRecipeDetailRow} from '../../test/fixtures/recipeRow.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 
 import type {PublicRecipeStreamRenderer} from './servePublicRecipePage.js';
+import type {RecipesStreamRenderer} from './serveRecipesPage.js';
 
 const mockQuery = createMockQuery();
 
@@ -29,6 +30,23 @@ const fakeSourceRender: PublicRecipeStreamRenderer = (body, options) => {
 jest.unstable_mockModule('../../lib/renderPublicRecipe.js', () => ({
   renderPublicRecipeStream: fakeSourceRender,
   renderPublicRecipeStreamDeterministic: fakeSourceRender,
+}));
+
+const fakeSourceRecipesRender: RecipesStreamRenderer = (recipes, options) => {
+  queueMicrotask(() => options.onShellReady?.());
+  return Promise.resolve({
+    pipe(dest: NodeJS.WritableStream) {
+      dest.end(
+        `<html><body>Source recipes: ${recipes.map(recipe => recipe.title).join(', ')}</body></html>`,
+      );
+      return dest;
+    },
+  } as unknown as PipeableStream);
+};
+
+jest.unstable_mockModule('../../lib/renderRecipes.js', () => ({
+  renderRecipesStream: fakeSourceRecipesRender,
+  renderRecipesStreamDeterministic: fakeSourceRecipesRender,
 }));
 
 const {attachSsrRoutes} = await import('./attachSsrRoutes.js');
@@ -104,5 +122,53 @@ describe('attachSsrRoutes renderer loading', () => {
 
     expect(res.status).toBe(200);
     expect(res.text).toContain('Source: Test Recipe');
+  });
+});
+
+describe('attachSsrRoutes recipes renderer loading', () => {
+  const originalEnv = {...process.env};
+
+  afterEach(() => {
+    process.env = {...originalEnv};
+  });
+
+  test('loads the bundled recipes renderer sibling to SSR_RENDERER_BUNDLE_PATH', async () => {
+    process.env['SSR_PUBLIC_RECIPE'] = '1';
+    process.env['SSR_RENDERER_BUNDLE_PATH'] = fileURLToPath(
+      new URL('../../test/fixtures/fakeSsrBundle.mjs', import.meta.url),
+    );
+    mockQuery.mockResolvedValue(
+      makeQueryResult([
+        makeRecipeDetailRow({
+          visibility: 'public',
+          slug: 'pasta',
+          user_id: 'owner-uuid',
+        }),
+      ]),
+    );
+
+    const res = await request(buildGateApp()).get('/recipes');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('Bundled recipes: Test Recipe');
+  });
+
+  test('loads the source recipes renderer when no bundle path is configured', async () => {
+    process.env['SSR_PUBLIC_RECIPE'] = '1';
+    delete process.env['SSR_RENDERER_BUNDLE_PATH'];
+    mockQuery.mockResolvedValue(
+      makeQueryResult([
+        makeRecipeDetailRow({
+          visibility: 'public',
+          slug: 'pasta',
+          user_id: 'owner-uuid',
+        }),
+      ]),
+    );
+
+    const res = await request(buildGateApp()).get('/recipes');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('Source recipes: Test Recipe');
   });
 });

@@ -36,6 +36,38 @@ const mockCreateVersionFlow = () => {
 };
 
 describe('POST /recipes/:id/versions', () => {
+  test('returns 201 when the source version row carries no tips', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery
+      .mockResolvedValueOnce(
+        makeQueryResult([{...makeRecipeDetailRow(), tips: undefined}]),
+      )
+      .mockResolvedValueOnce(makeQueryResult([{max: 1}]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-2'}]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValue(
+        makeQueryResult([
+          makeVersionDetailRow({
+            id: 'version-uuid-2',
+            version_id: 'version-uuid-2',
+            version_number: 2,
+            active_version_id: 'version-uuid-1',
+            active_version_number: 1,
+            cook_log_count: 0,
+            derived_from_version_id: 'version-uuid-1',
+          }),
+        ]),
+      );
+
+    const res = await request(getApp())
+      .post('/api/recipes/recipe-uuid-1/versions')
+      .set('Authorization', 'Bearer <redacted>');
+
+    expect(res.status).toBe(201);
+    expect(responseBody(res).versionNumber).toBe(2);
+  });
+
   test('returns 201 with cloned draft version', async () => {
     nockSupabaseGetUser('user-uuid-1');
     mockCreateVersionFlow();

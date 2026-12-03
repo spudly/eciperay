@@ -62,6 +62,26 @@ describe('attachWebStatic', () => {
     expect(other.text).not.toContain('name="robots"');
   });
 
+  test('consent page falls back to the plain index when it has no head to inject into', async () => {
+    const distDir = makeFixtureDist();
+    const app = express();
+    attachWebStatic(app, distDir);
+
+    const consent = await request(app).get('/privacy/consent');
+    expect(consent.status).toBe(200);
+    expect(consent.text).toContain('spa');
+    expect(consent.text).not.toContain('name="robots"');
+  });
+
+  test('consent page falls back when the index cannot be read', async () => {
+    const distDir = mkdtempSync(path.join(tmpdir(), 'eciperay-web-dist-'));
+    const app = express();
+    attachWebStatic(app, distDir);
+
+    const consent = await request(app).get('/privacy/consent');
+    expect(consent.status).toBe(404);
+  });
+
   test('does not serve SPA fallback for /api paths', async () => {
     const distDir = makeFixtureDist();
     const app = express();
