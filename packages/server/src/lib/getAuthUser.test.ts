@@ -7,7 +7,12 @@ import type {User} from '@supabase/supabase-js';
 
 type GetUserResult = {
   data: {user: User | null};
-  error: {message: string; status?: number; name?: string} | null;
+  error: {
+    message: string;
+    status?: number;
+    name?: string;
+    code?: string;
+  } | null;
 };
 
 const mockGetUser = jest.fn<() => Promise<GetUserResult>>();
@@ -20,6 +25,12 @@ const mockLoggerWarn = jest.fn();
 
 jest.unstable_mockModule('./logger.js', () => ({
   logger: {warn: mockLoggerWarn},
+}));
+
+const mockServerLog = jest.fn();
+
+jest.unstable_mockModule('./posthogLogs.js', () => ({
+  serverLog: mockServerLog,
 }));
 
 const {
@@ -133,6 +144,104 @@ describe('lookupAuthUserFromRequest', () => {
     await expect(lookupAuthUserFromRequest(authedReq)).resolves.toEqual({
       status: 'invalid',
     });
+  });
+
+  test('logs the classified rejection reason for a 401 without the token (#805)', async () => {
+    mockServerLog.mockClear();
+    mockGetUser.mockResolvedValue({
+      data: {user: null},
+      error: {message: 'Invalid token', status: 401},
+    });
+    await expect(lookupAuthUserFromRequest(authedReq)).resolves.toEqual({
+      status: 'invalid',
+    });
+    expect(mockServerLog).toHaveBeenCalledWith('warn', 'Auth session rejected', {
+      lookup_outcome: 'invalid',
+      rejection_reason: 'supabase_401',
+      supabase_error_status: 401,
+    });
+    // Privacy: no telemetry call may carry the bearer token.
+    expect(JSON.stringify(mockServerLog.mock.calls)).not.toContain(
+      'token-123',
+    );
+  });
+
+  test('logs session_missing as its own rejection reason (#805)', async () => {
+    mockServerLog.mockClear();
+    mockGetUser.mockResolvedValue({
+      data: {user: null},
+      error: {
+        message: 'Auth session missing!',
+        name: 'AuthSessionMissingError',
+        status: 400,
+        code: 'session_not_found',
+      },
+    });
+    await expect(lookupAuthUserFromRequest(authedReq)).resolves.toEqual({
+      status: 'invalid',
+    });
+    expect(mockServerLog).toHaveBeenCalledWith('warn', 'Auth session rejected', {
+      lookup_outcome: 'invalid',
+      rejection_reason: 'session_missing',
+      supabase_error_name: 'AuthSessionMissingError',
+      supabase_error_status: 400,
+      supabase_error_code: 'session_not_found',
+    });
+    expect(JSON.stringify(mockServerLog.mock.calls)).not.toContain(
+      'token-123',
+    );
+  });
+
+  test('logs a 403 rejection with its own reason (#805)', async () => {
+    mockServerLog.mockClear();
+    mockGetUser.mockResolvedValue({
+      data: {user: null},
+      error: {message: 'Forbidden', status: 403},
+    });
+    await expect(lookupAuthUserFromRequest(authedReq)).resolves.toEqual({
+      status: 'invalid',
+    });
+    expect(mockServerLog).toHaveBeenCalledWith('warn', 'Auth session rejected', {
+      lookup_outcome: 'invalid',
+      rejection_reason: 'supabase_403',
+      supabase_error_status: 403,
+    });
+  });
+
+  test('logs a missing token as a rejection without calling Supabase (#805)', async () => {
+    mockServerLog.mockClear();
+    const req = makeReq({});
+    await expect(lookupAuthUserFromRequest(req)).resolves.toEqual({
+      status: 'invalid',
+    });
+    expect(mockGetUser).not.toHaveBeenCalled();
+    expect(mockServerLog).toHaveBeenCalledWith('warn', 'Auth session rejected', {
+      lookup_outcome: 'invalid',
+      rejection_reason: 'missing_token',
+    });
+  });
+
+  test('logs an unavailable lookup distinctly from a rejection (#805)', async () => {
+    mockServerLog.mockClear();
+    mockGetUser.mockResolvedValue({
+      data: {user: null},
+      error: {message: 'Internal error', status: 500},
+    });
+    await expect(lookupAuthUserFromRequest(authedReq)).resolves.toEqual({
+      status: 'unavailable',
+    });
+    expect(mockServerLog).toHaveBeenCalledWith(
+      'warn',
+      'Auth lookup unavailable',
+      {
+        lookup_outcome: 'unavailable',
+        rejection_reason: 'supabase_error',
+        supabase_error_status: 500,
+      },
+    );
+    expect(JSON.stringify(mockServerLog.mock.calls)).not.toContain(
+      'token-123',
+    );
   });
 
   test('reports unavailable when Supabase fails with a 5xx', async () => {
