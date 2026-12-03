@@ -8,6 +8,10 @@ import type {Session} from '@supabase/supabase-js';
 
 import {analytics, identifyAnalyticsUserIfConsented} from './analytics.js';
 import {eciperay} from './api.js';
+import {
+  clearAuthSessionCookie,
+  isSupabaseAuthTokenKey,
+} from './authSessionCookieStorage.js';
 import {SUPABASE_URL} from './env.js';
 import {supabase} from './supabase.js';
 
@@ -23,6 +27,13 @@ export const authSessionStorage: AuthSessionStorage = {
   removeMany: async keys => {
     for (const key of keys) {
       localStorage.removeItem(key);
+      // The fallback clear bypasses the supabase storage adapter, so it
+      // must expire the mirrored session cookie itself (#793) — a
+      // surviving cookie would keep the server rendering the signed-in
+      // SSR variant for a signed-out user.
+      if (isSupabaseAuthTokenKey(key)) {
+        clearAuthSessionCookie(key);
+      }
     }
   },
 };

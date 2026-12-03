@@ -1,9 +1,15 @@
 import type {Request, Response} from 'express';
-import type {PipeableStream} from 'react-dom/server';
 
 import {query as defaultQuery} from '../../db/query.js';
-import {loadPublicRecipes} from '../../lib/loadPublicRecipes.js';
+import {lookupAuthUserFromCookie} from '../../lib/getAuthUser.js';
+import {loadRecipesPageData} from '../../lib/loadRecipesPageData.js';
 import type {renderRecipesStreamDeterministic} from '../../lib/renderRecipes.js';
+import {
+  loadSsrDocumentTemplate,
+  type SsrDocumentTemplateLoader,
+} from '../../lib/ssrDocumentTemplate.js';
+
+import {streamSsrDocument} from './streamSsrDocument.js';
 
 type QueryFn = typeof defaultQuery;
 
@@ -15,11 +21,19 @@ export type RecipesStreamRenderer = typeof renderRecipesStreamDeterministic;
  * is removed entirely): the one unified browse page, served at this URL — never
  * a redirect.
  *
- * Anonymous only, mirroring servePublicRecipePage: the HTML is publicly
- * cacheable and carries only the public browse content, so a request carrying
- * an Authorization header returns `false` here and the caller falls through to
- * the SPA, which renders the same page at /recipes and applies signed-in
- * personalization client-side once auth resolves.
+ * Since #793 the render streams inside the built SPA document (the
+ * template's module script tag is what loads the client bundle, which
+ * takes over at the same URL), with the AppShellPage header rendered in
+ * both variants. Personalization branches on the session cookie (the
+ * web client dual-writes its localStorage session to a cookie — a
+ * document navigation carries no Authorization header): authenticated
+ * → the signed-in variant with `Cache-Control: private, no-store` and
+ * `Vary: Cookie` (per-user HTML must never ride the public cache);
+ * absent/invalid cookie → the public render with the short public TTL;
+ * auth lookup `unavailable` → fall through to the SPA rather than serve
+ * a signed-in user the anonymous page as if it were theirs. When the
+ * document template is unavailable (API-only or dev runs) the route
+ * likewise falls through — a bare fragment is never served again.
  *
  * Returns true when the request was handled (HTML streamed or an error sent),
  * false when the caller should fall through to the SPA.
@@ -29,53 +43,31 @@ export const serveRecipesPage = async (
   res: Response,
   queryFn: QueryFn,
   render: RecipesStreamRenderer,
+  loadTemplate: SsrDocumentTemplateLoader = loadSsrDocumentTemplate,
 ): Promise<boolean> => {
-  if (req.headers.authorization !== undefined) {
+  const template = await loadTemplate();
+  if (!template) {
     return false;
   }
 
-  const recipes = await loadPublicRecipes(queryFn);
+  const auth = await lookupAuthUserFromCookie(req);
+  if (auth.status === 'unavailable') {
+    return false;
+  }
+
+  const data = await loadRecipesPageData(
+    queryFn,
+    auth.status === 'authenticated' ? auth.user : null,
+  );
 
   res.status(200).type('text/html');
-  res.set('Cache-Control', 'public, max-age=60');
-
-  // The renderer is async (its warm-up pass completes before the
-  // served stream exists), so onShellReady can fire before the stream
-  // has been assigned here — pipe from whichever arrives second.
-  let shellReady = false;
-  let stream: PipeableStream | undefined;
-  const pipeWhenReady = (): void => {
-    if (shellReady && stream !== undefined) {
-      stream.pipe(res);
-    }
-  };
-  try {
-    stream = await render(recipes, {
-      onShellReady() {
-        shellReady = true;
-        pipeWhenReady();
-      },
-      onShellError() {
-        if (!res.headersSent) {
-          res.set('Cache-Control', 'no-store');
-          res.status(500).type('text/html');
-          res.send('<h1>Something went wrong</h1>');
-        }
-      },
-      onError() {
-        if (!res.headersSent) {
-          res.set('Cache-Control', 'no-store');
-          res.status(500);
-        }
-      },
-    });
-  } catch (error) {
-    if (!res.headersSent) {
-      res.set('Cache-Control', 'no-store');
-      res.status(500);
-    }
-    throw error;
+  if (data.signedIn) {
+    res.set('Cache-Control', 'private, no-store');
+    res.set('Vary', 'Cookie');
+  } else {
+    res.set('Cache-Control', 'public, max-age=60');
   }
-  pipeWhenReady();
+
+  await streamSsrDocument(res, template, options => render(data, options));
   return true;
 };

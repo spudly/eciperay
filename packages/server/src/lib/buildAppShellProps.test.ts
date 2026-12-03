@@ -1,0 +1,46 @@
+import {buildAppShellProps} from './buildAppShellProps.js';
+
+describe('buildAppShellProps', () => {
+  test('signed-out: public nav only, Sign in action, shared footer', () => {
+    const props = buildAppShellProps(
+      {signedIn: false, isAdmin: false},
+      'recipes',
+    );
+
+    expect(props.brand).toEqual({label: 'Eciperay', href: '/'});
+    expect(props.navItems.map(item => item.id)).toEqual(['home', 'recipes']);
+    expect(props.actions).toEqual([
+      {id: 'sign-in', label: 'Sign in', href: '/login'},
+    ]);
+    expect(props.activeItemId).toBe('recipes');
+    expect(props.footer?.brand).toEqual({label: 'Eciperay', href: '/'});
+    expect(props.search?.label).toBe('Search recipes');
+    // The header search callbacks are inert in server HTML.
+    expect(() => {
+      props.search?.onValueChange('soup');
+      props.search?.onSubmit();
+    }).not.toThrow();
+  });
+
+  test('signed-in non-admin: full nav without Tags, no header actions', () => {
+    const props = buildAppShellProps(
+      {signedIn: true, isAdmin: false},
+      'recipes',
+    );
+
+    expect(props.navItems.map(item => item.id)).toEqual([
+      'home',
+      'recipes',
+      'meals',
+      'add',
+      'profile',
+    ]);
+    expect(props.actions).toBeUndefined();
+  });
+
+  test('signed-in admin: Tags item included', () => {
+    const props = buildAppShellProps({signedIn: true, isAdmin: true}, null);
+
+    expect(props.navItems.map(item => item.id)).toContain('tags');
+  });
+});

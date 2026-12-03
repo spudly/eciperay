@@ -18,28 +18,6 @@ import {tagColorNameForHex, type PublicRecipePageProps} from '@spudly/ui';
  * hydrated page agree.
  */
 
-// The web host's shared footer data (legalDocumentData.ts), mirrored
-// here because the footer content is app-owned data the DS renders
-// verbatim; the server cannot import from the web package.
-const publicRecipeFooter: NonNullable<PublicRecipePageProps['footer']> = {
-  brand: {label: 'Eciperay', href: '/'},
-  columns: [
-    {
-      title: 'Legal',
-      links: [
-        {label: 'Privacy Policy', href: '/privacy'},
-        {label: 'Terms of Service', href: '/terms'},
-        {
-          label: 'Do Not Sell or Share My Personal Information',
-          href: '/privacy/consent',
-        },
-      ],
-    },
-  ],
-  storeLinks: [],
-  socialLinks: [],
-};
-
 // Intent callbacks are inert in server HTML: the hydrated web host
 // re-renders the page with the live callbacks on mount.
 const noop = () => {
@@ -53,7 +31,6 @@ export const buildPublicRecipePageProps = (
 
   return {
     state: 'ready',
-    footer: publicRecipeFooter,
     overview: {
       imageUrl: recipe.imageUrl,
       title: recipe.title,

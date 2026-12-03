@@ -1,11 +1,15 @@
-import type {PublicRecipeDiscoveryItem} from '@eciperay/types';
-import {RecipesPage} from '@spudly/ui';
+import {AppShellPage, RecipesPage} from '@spudly/ui';
 import type {
   PipeableStream,
   RenderToPipeableStreamOptions,
 } from 'react-dom/server';
 
-import {buildRecipesPageProps} from './buildRecipesPageProps.js';
+import {buildAppShellProps} from './buildAppShellProps.js';
+import {
+  buildRecipesPageProps,
+  buildSignedInRecipesPageProps,
+} from './buildRecipesPageProps.js';
+import type {RecipesPageData} from './loadRecipesPageData.js';
 import {
   renderDeterministically,
   renderServerPageStream,
@@ -13,20 +17,28 @@ import {
 import {getWebAppBaseUrl} from './seoUrls.js';
 
 /**
- * Server renderer for the unified browse page at /recipes (#622), mirroring
- * renderPublicRecipe.tsx: the DS RecipesPage in its public variant (#547)
- * renders inside the Express process with react-dom/server, fed by the server's
- * own data access (loadPublicRecipes) — no internal HTTP hop. The shared
+ * Server renderer for the unified browse page at /recipes (#622, #793),
+ * mirroring renderPublicRecipe.tsx: the DS RecipesPage renders inside
+ * the Express process with react-dom/server, fed by the server's own
+ * data access (loadRecipesPageData) — no internal HTTP hop. The shared
  * Tamagui/Voice setup lives in renderServerPage.tsx.
  *
- * The page declares its own canonical URL (React hoists the link into the
- * document head) so crawlers resolve /recipes as the canonical browse address.
+ * Since #793 the page renders inside the DS AppShellPage wrap, so the
+ * header (brand, nav, search, Sign in / profile actions) is part of
+ * the SSR HTML for both variants — public for anonymous viewers, and
+ * the signed-in variant (own + shared + discovery sections, full nav)
+ * for a viewer whose session cookie authenticated. The fragment this
+ * produces is streamed inside the built SPA document by the route
+ * (serveRecipesPage), which is what loads the client bundle.
+ *
+ * The page declares its own canonical URL (React hoists the link into
+ * the document head) so crawlers resolve /recipes as the canonical browse address.
  * Production loads this module through the bundled SSR runtime
  * (scripts/buildSsrBundle.mjs → dist-ssr/renderRecipes.mjs, wired in
  * attachSsrRoutes).
  */
 export const renderRecipesStream = (
-  recipes: PublicRecipeDiscoveryItem[],
+  data: RecipesPageData,
   options: RenderToPipeableStreamOptions,
 ): PipeableStream =>
   renderServerPageStream(
@@ -35,7 +47,30 @@ export const renderRecipesStream = (
         rel="canonical"
         href={new URL('/recipes', getWebAppBaseUrl()).toString()}
       />
-      <RecipesPage {...buildRecipesPageProps(recipes)} />
+      <AppShellPage
+        {...buildAppShellProps(
+          {
+            signedIn: data.signedIn !== null,
+            isAdmin: data.signedIn?.isAdmin ?? false,
+          },
+          'recipes',
+        )}
+      >
+        {data.signedIn ? (
+          <>
+            <h1>Recipes</h1>
+            <RecipesPage
+              {...buildSignedInRecipesPageProps({
+                own: data.signedIn.own,
+                shared: data.signedIn.shared,
+                discovery: data.discovery,
+              })}
+            />
+          </>
+        ) : (
+          <RecipesPage {...buildRecipesPageProps(data.discovery)} />
+        )}
+      </AppShellPage>
     </>,
     options,
   );
@@ -45,10 +80,10 @@ export const renderRecipesStream = (
  * Tamagui CSS registry warm-up rationale.
  */
 export const renderRecipesStreamDeterministic = (
-  recipes: PublicRecipeDiscoveryItem[],
+  data: RecipesPageData,
   options: RenderToPipeableStreamOptions,
 ): Promise<PipeableStream> =>
   renderDeterministically(
-    renderOptions => renderRecipesStream(recipes, renderOptions),
+    renderOptions => renderRecipesStream(data, renderOptions),
     options,
   );

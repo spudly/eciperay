@@ -22,8 +22,13 @@ jest.unstable_mockModule('./logger.js', () => ({
   logger: {warn: mockLoggerWarn},
 }));
 
-const {extractBearerToken, getAuthUserFromRequest, lookupAuthUserFromRequest} =
-  await import('./getAuthUser.js');
+const {
+  extractBearerToken,
+  extractSessionTokenFromCookieHeader,
+  getAuthUserFromRequest,
+  lookupAuthUserFromCookie,
+  lookupAuthUserFromRequest,
+} = await import('./getAuthUser.js');
 
 const user = {id: 'user-1', email: 'test@example.com'} as unknown as User;
 
@@ -175,5 +180,100 @@ describe('lookupAuthUserFromRequest', () => {
       {err: expect.any(Error) as Error},
       expect.any(String),
     );
+  });
+});
+
+const sessionCookie = (value: unknown) =>
+  `sb-testproject-auth-token=${encodeURIComponent(JSON.stringify(value))}`;
+
+describe('extractSessionTokenFromCookieHeader', () => {
+  test('extracts the access_token from the session cookie among other cookies', () => {
+    const header = `theme=dark; ${sessionCookie({access_token: 'tok-1'})}; other=1`;
+    expect(extractSessionTokenFromCookieHeader(header)).toBe('tok-1');
+  });
+
+  test('ignores the -user companion cookie', () => {
+    const header = `sb-testproject-auth-token-user=${encodeURIComponent(JSON.stringify({access_token: 'nope'}))}`;
+    expect(extractSessionTokenFromCookieHeader(header)).toBeNull();
+  });
+
+  test('returns null when there is no cookie header or no session cookie', () => {
+    expect(extractSessionTokenFromCookieHeader(undefined)).toBeNull();
+    expect(extractSessionTokenFromCookieHeader('theme=dark')).toBeNull();
+  });
+
+  test('returns null for a cookie part without an equals sign and for bad percent-encoding', () => {
+    expect(
+      extractSessionTokenFromCookieHeader('lonely; theme=dark'),
+    ).toBeNull();
+    expect(
+      extractSessionTokenFromCookieHeader(
+        'sb-testproject-auth-token=%E0%A4%A',
+      ),
+    ).toBeNull();
+  });
+
+  test('returns null for malformed session JSON', () => {
+    expect(
+      extractSessionTokenFromCookieHeader(
+        'sb-testproject-auth-token=not-json',
+      ),
+    ).toBeNull();
+  });
+
+  test('returns null when the session JSON has no string access_token', () => {
+    expect(
+      extractSessionTokenFromCookieHeader(sessionCookie({refresh_token: 'r'})),
+    ).toBeNull();
+  });
+});
+
+describe('lookupAuthUserFromCookie', () => {
+  test('reports invalid when the request carries no session cookie', async () => {
+    const req = makeReq({});
+    await expect(lookupAuthUserFromCookie(req)).resolves.toEqual({
+      status: 'invalid',
+    });
+    expect(mockGetUser).not.toHaveBeenCalled();
+  });
+
+  test('reports invalid for malformed cookie JSON without calling Supabase', async () => {
+    const req = makeReq({cookie: 'sb-testproject-auth-token=%7Bbroken'});
+    await expect(lookupAuthUserFromCookie(req)).resolves.toEqual({
+      status: 'invalid',
+    });
+    expect(mockGetUser).not.toHaveBeenCalled();
+  });
+
+  test('reports authenticated when Supabase accepts the cookie token', async () => {
+    mockGetUser.mockResolvedValue({data: {user}, error: null});
+    const req = makeReq({cookie: sessionCookie({access_token: 'tok-1'})});
+    await expect(lookupAuthUserFromCookie(req)).resolves.toEqual({
+      status: 'authenticated',
+      user,
+    });
+    expect(mockGetUser).toHaveBeenCalledWith('tok-1');
+  });
+
+  test('reports invalid when Supabase rejects the cookie token', async () => {
+    mockGetUser.mockResolvedValue({
+      data: {user: null},
+      error: {message: 'Invalid token', status: 401},
+    });
+    const req = makeReq({cookie: sessionCookie({access_token: 'tok-1'})});
+    await expect(lookupAuthUserFromCookie(req)).resolves.toEqual({
+      status: 'invalid',
+    });
+  });
+
+  test('reports unavailable when the Supabase lookup fails transiently', async () => {
+    mockGetUser.mockResolvedValue({
+      data: {user: null},
+      error: {message: 'Internal error', status: 500},
+    });
+    const req = makeReq({cookie: sessionCookie({access_token: 'tok-1'})});
+    await expect(lookupAuthUserFromCookie(req)).resolves.toEqual({
+      status: 'unavailable',
+    });
   });
 });

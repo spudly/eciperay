@@ -1,11 +1,16 @@
 import type {Request, Response} from 'express';
-import type {PipeableStream} from 'react-dom/server';
 
 import {query as defaultQuery} from '../../db/query.js';
 import {getParam} from '../../lib/getParam.js';
 import {getShareTokenFromQuery} from '../../lib/getShareTokenFromQuery.js';
 import {loadPublicRecipe} from '../../lib/loadPublicRecipe.js';
 import type {renderPublicRecipeStreamDeterministic} from '../../lib/renderPublicRecipe.js';
+import {
+  loadSsrDocumentTemplate,
+  type SsrDocumentTemplateLoader,
+} from '../../lib/ssrDocumentTemplate.js';
+
+import {streamSsrDocument} from './streamSsrDocument.js';
 
 type QueryFn = typeof defaultQuery;
 
@@ -25,6 +30,11 @@ export type PublicRecipeStreamRenderer =
  * client-side canonical redirect. Denied and not-found loads both get a real
  * 404 — the SPA catch-all's soft-404 is what SSR replaces for this route.
  *
+ * Since #793 the render streams inside the built SPA document (with the
+ * AppShellPage header rendered), so the client bundle loads and takes
+ * over at the same URL; when the document template is unavailable the
+ * route falls through to the SPA — a bare fragment is never served.
+ *
  * Returns true when the request was handled (HTML streamed, redirect, or 404
  * sent), false when the caller should fall through to the SPA.
  */
@@ -33,6 +43,7 @@ export const servePublicRecipePage = async (
   res: Response,
   queryFn: QueryFn,
   render: PublicRecipeStreamRenderer,
+  loadTemplate: SsrDocumentTemplateLoader = loadSsrDocumentTemplate,
 ): Promise<boolean> => {
   if (req.headers.authorization !== undefined) {
     return false;
@@ -57,54 +68,16 @@ export const servePublicRecipePage = async (
     return true;
   }
 
+  const template = await loadTemplate();
+  if (!template) {
+    return false;
+  }
+
   res.status(200).type('text/html');
   res.set('Cache-Control', 'public, max-age=60');
 
-  // The renderer is async (its warm-up pass completes before the served
-  // stream exists), so onShellReady can fire before the stream has been
-  // assigned here — pipe from whichever of the two arrives second.
-  let shellReady = false;
-  let stream: PipeableStream | undefined;
-  const pipeWhenReady = (): void => {
-    if (shellReady && stream !== undefined) {
-      stream.pipe(res);
-    }
-  };
-  try {
-    stream = await render(result.body, {
-      onShellReady() {
-        shellReady = true;
-        pipeWhenReady();
-      },
-      onShellError() {
-        if (!res.headersSent) {
-          // The 200 path set a public cache TTL before rendering; an error
-          // response must never inherit it — a transient render failure
-          // would otherwise stay cacheable for the TTL.
-          res.set('Cache-Control', 'no-store');
-          res.status(500).type('text/html');
-          res.send('<h1>Something went wrong</h1>');
-        }
-      },
-      onError() {
-        // React has already logged the render error; a mid-stream failure
-        // cannot change the status, so the response simply ends short.
-        if (!res.headersSent) {
-          res.set('Cache-Control', 'no-store');
-          res.status(500);
-        }
-      },
-    });
-  } catch (error) {
-    // A rejected render (e.g. the warm-up pass failing) propagates to the
-    // caller's error handling, but the public cache TTL set above must not
-    // ride along on the error response it produces.
-    if (!res.headersSent) {
-      res.set('Cache-Control', 'no-store');
-      res.status(500);
-    }
-    throw error;
-  }
-  pipeWhenReady();
+  await streamSsrDocument(res, template, options =>
+    render(result.body, options),
+  );
   return true;
 };

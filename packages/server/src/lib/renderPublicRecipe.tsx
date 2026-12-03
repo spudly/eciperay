@@ -1,10 +1,11 @@
 import type {PublicRecipeResponse} from '@eciperay/types';
-import {PublicRecipePage} from '@spudly/ui';
+import {AppShellPage, PublicRecipePage} from '@spudly/ui';
 import type {
   PipeableStream,
   RenderToPipeableStreamOptions,
 } from 'react-dom/server';
 
+import {buildAppShellProps} from './buildAppShellProps.js';
 import {buildPublicRecipePageProps} from './buildPublicRecipePageProps.js';
 import {
   renderDeterministically,
@@ -45,7 +46,15 @@ export const renderPublicRecipeStream = (
           slug: body.canonicalSlug,
         })}
       />
-      <PublicRecipePage {...buildPublicRecipePageProps(body)} />
+      {/* Since #793 the page renders inside the DS AppShellPage wrap
+        (signed-out variant — this is a public permalink page by
+        design), so the header is in the SSR HTML; the fragment is
+        streamed inside the built SPA document by the route. */}
+      <AppShellPage
+        {...buildAppShellProps({signedIn: false, isAdmin: false}, 'recipes')}
+      >
+        <PublicRecipePage {...buildPublicRecipePageProps(body)} />
+      </AppShellPage>
     </>,
     options,
   );
