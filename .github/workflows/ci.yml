@@ -123,10 +123,14 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # Issue #804: jscpd was introduced in warn mode (#515 Phase 1) and is
+  # now promoted to error mode — this job IS in ci-gate's needs and has
+  # no continue-on-error, so duplication above the .jscpd.json threshold
+  # fails the job and blocks merge. Full output still goes to the step
+  # summary, but the jscpd exit code is preserved and propagated.
   jscpd:
-    name: jscpd (warn mode)
+    name: jscpd
     needs: install
-    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -138,16 +142,22 @@ jobs:
         with:
           skip-install-on-cache-hit: 'true'
 
-      - name: Jscpd (warn mode, report to step summary)
+      - name: Jscpd (report to step summary)
         shell: bash
         run: |
+          set +e
+          output="$(npm run jscpd 2>&1)"
+          status=$?
+          set -e
+          printf '%s\n' "$output"
           {
-            echo '## Jscpd — warn mode (#515 Phase 1)'
+            echo '## Jscpd'
             echo ''
             echo '```text'
-            npm run jscpd 2>&1 || true
+            printf '%s\n' "$output"
             echo '```'
-          } | tee -a "$GITHUB_STEP_SUMMARY"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
   typecheck:
     name: typecheck
@@ -416,6 +426,7 @@ jobs:
       - setup
       - install
       - static
+      - jscpd
       - typecheck
       - lint
       - test
