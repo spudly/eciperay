@@ -39,7 +39,7 @@ import {
 import {useLingui} from '@lingui/react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useState} from 'react';
-import {Alert, Share, View} from 'react-native';
+import {Alert, Share} from 'react-native';
 
 import {eciperay} from '../../lib/api';
 import {
@@ -480,283 +480,285 @@ export const RecipeDetailView = ({
           }),
   );
 
+  // No flex wrapper around the page (#815): RecipeDetailPage's own
+  // root is the bounded flex frame, and the screen's navigation
+  // container bounds it directly — the same direct composition the
+  // screen's loading state already uses for this page.
   return (
-    <View style={{flex: 1}}>
-      <RecipeDetailPage
-        state="ready"
-        // Recipe-owner warnings (#643, DS #948): the page renders
-        // them as a warning Alert above the overview from this data
-        // prop; absent/empty renders nothing. Replaces the former
-        // host-rendered RecipeWarningsBanner (deleted).
-        warnings={
-          recipeWarningLines.length > 0
-            ? {
-                heading: i18n._({
-                  id: 'recipeWarnings.heading',
-                  message: 'Recipe warnings',
-                }),
-                lines: recipeWarningLines,
-              }
-            : null
-        }
-      versionHistory={{
-        // Version history (#936, @spudly/ui 15): every version as a
-        // row in the History section, newest first (the page sorts),
-        // the active version marked current. Restore reports the
-        // version id only — the confirmation below opens from it and
-        // the restore mutation fires from its onConfirm, so nothing
-        // is restored unconfirmed.
-        versions: versions.map(version => ({
-          id: version.id,
-          versionNumber: version.versionNumber,
-          changeSummary: version.changeSummary
-            ? truncateChangeSummary(version.changeSummary)
-            : null,
-          dateLabel: new Date(version.createdAt).toLocaleDateString(
-            undefined,
-            {year: 'numeric', month: 'short', day: 'numeric'},
-          ),
-          isCurrent: version.id === recipe.versionId,
-        })),
-        onRestoreVersionPress: (versionId: string) => {
-          setRestoreError(null);
-          setRestoringVersionId(versionId);
-        },
-        isRestorePending: restoreMutation.isPending,
-      }}
-      restoreConfirmation={{
-        open: restoringVersion !== undefined,
-        onOpenChange: (open: boolean) => {
-          // While the restore is in flight, dismissal must not tear
-          // down the dialog's state under it.
-          /* istanbul ignore else -- the DS dialog blocks a pending restore's dismissal before this callback fires (the pending-restore test presses Cancel and this callback is never invoked), so the guard's false arm cannot be driven through the UI */
-          if (!open && !restoreMutation.isPending) {
-            setRestoringVersionId(null);
-            setRestoreError(null);
-          }
-        },
-        title: i18n._({
-          id: 'recipeDetail.restoreVersionTitle',
-          message: 'Restore this version?',
-        }),
-        ...(restoringVersion
+    <RecipeDetailPage
+      state="ready"
+      // Recipe-owner warnings (#643, DS #948): the page renders
+      // them as a warning Alert above the overview from this data
+      // prop; absent/empty renders nothing. Replaces the former
+      // host-rendered RecipeWarningsBanner (deleted).
+      warnings={
+        recipeWarningLines.length > 0
           ? {
-              description: restoringVersion.changeSummary
-                ? i18n._({
-                    id: 'recipeDetail.restoreVersionDescriptionWithSummary',
-                    message:
-                      'v{versionNumber}: {summary} becomes the current version. Meal plans, shopping lists, and API reads will serve it.',
-                    values: {
-                      versionNumber: restoringVersion.versionNumber,
-                      summary: truncateChangeSummary(
-                        restoringVersion.changeSummary,
-                      ),
-                    },
-                  })
-                : i18n._({
-                    id: 'recipeDetail.restoreVersionDescription',
-                    message:
-                      'v{versionNumber} becomes the current version. Meal plans, shopping lists, and API reads will serve it.',
-                    values: {versionNumber: restoringVersion.versionNumber},
-                  }),
-            }
-          : {}),
-        error: restoreError,
-        confirmLabel: i18n._({
-          id: 'recipeDetail.restoreLabel',
-          message: 'Restore',
-        }),
-        confirmPendingLabel: i18n._({
-          id: 'recipeDetail.restoringLabel',
-          message: 'Restoring…',
-        }),
-        // Restoring is reversible (the current version stays in the
-        // history and can itself be restored), so the confirm is
-        // primary, not destructive (#936).
-        confirmTone: 'primary',
-        pending: restoreMutation.isPending,
-        onConfirm: () => {
-          /* istanbul ignore else -- the confirm action exists only on the open restore dialog, which requires a selected version */
-          if (restoringVersionId) {
-            setRestoreError(null);
-            restoreMutation.mutate(restoringVersionId);
-          }
-        },
-        cancelLabel: i18n._({
-          id: 'recipeDetail.cancelLabel',
-          message: 'Cancel',
-        }),
-      }}
-      overview={{
-        imageUrl: displayRecipe.imageUrl,
-        title: displayRecipe.title,
-        description: displayRecipe.description,
-        // Attribution (#609): @spudly/ui 15.1's overview carries the
-        // attribution data prop (DS #945) — the client's mapping of
-        // the recipe's provenance record (linked source name for a
-        // URL import, identification text for a cookbook/other
-        // import); undefined for every other provenance, so
-        // non-imported recipes render no attribution line.
-        attribution: recipeAttribution(displayRecipe.provenance),
-        servingsLabel: String(currentServings),
-        categoryLabel: recipeCategoryLabel(displayRecipe.tags),
-        totalTimeLabel: formatTotalTimeLabel(
-          displayRecipe.prepTimeMin,
-          displayRecipe.cookTimeMin,
-        ),
-        prepTimeLabel: displayRecipe.prepTimeMin
-          ? `${displayRecipe.prepTimeMin}m`
-          : undefined,
-        cookTimeLabel: displayRecipe.cookTimeMin
-          ? `${displayRecipe.cookTimeMin}m`
-          : undefined,
-        // Tips (#635 tranche 2): @spudly/ui 14.3's overview carries
-        // plural cookingTipLabels (DS #918, replacing the singular
-        // cookingTipLabel from DS #721) — one label per tip, each
-        // keeping its "Tip: " lead-in, in array order; omitted
-        // entirely when the version has none.
-        cookingTipLabels:
-          displayRecipe.tips && displayRecipe.tips.length > 0
-            ? displayRecipe.tips.map(tip =>
-                i18n._({
-                  id: 'recipeDetail.tipLabel',
-                  message: 'Tip: {tip}',
-                  values: {tip},
-                }),
-              )
-            : undefined,
-        actionMessage,
-        cookingHref: recipeCookHref(
-          recipe.id,
-          displayRecipe.versionId,
-          currentServings,
-        ),
-        onPrintPress: () => {
-          void printRecipe(displayRecipe);
-        },
-        onSharePress: () => {
-          // #534: share an Eciperay link, not recipe text — obtain the
-          // share link first for private/unlisted recipes (the server
-          // mints a token on first use for a private recipe, without
-          // changing its visibility); public recipes need no token.
-          void (async () => {
-            try {
-              const shareToken =
-                displayRecipe.visibility === 'public'
-                  ? undefined
-                  : (await eciperay.recipes.getShareLink(displayRecipe.id))
-                      .shareToken;
-              await shareRecipe(displayRecipe, {shareToken});
-            } catch {
-              Alert.alert(
-                i18n._({
-                  id: 'recipeDetail.couldNotShareRecipe',
-                  message: 'Could not share recipe',
-                }),
-              );
-            }
-          })();
-        },
-        editHref: canEditMetadata ? recipeEditHref(recipe.id) : undefined,
-        editDraftHref: canEditDraft
-          ? recipeVersionEditHref(recipe.id, displayRecipe.versionId)
-          : undefined,
-        onDeletePress: onDelete,
-        lifecycle,
-        onTweakManuallyPress: () => {
-          tweakManualMutation.mutate();
-        },
-        tweakAiHref: recipeTweakAiHref(recipe.id),
-        tags: displayRecipe.tags.map(tag => ({
-          id: tag.id,
-          name: tag.name,
-          color: tagColorNameForHex(tag.color),
-        })),
-        ratings,
-        onViewerRatingChange: (stars: number | null) => {
-          ratingMutation.mutate(stars as RecipeStarRating | null);
-        },
-        sharing: sharingProps,
-        comments: commentsProps,
-      }}
-      ingredients={{
-        servings: currentServings,
-        onServingsChange: (servings: number) => {
-          setScaleSelection({
-            baseServings,
-            servings,
-            value: deriveScaleValue(baseServings, servings),
-          });
-          onServingsChange(servings);
-        },
-        scaleValue,
-        onScaleChange: (value: string) => {
-          const nextServings = servingsForMultiplier(
-            baseServings,
-            Number(value) as RecipeScaleMultiplier,
-          );
-          setScaleSelection({baseServings, servings: nextServings, value});
-          onServingsChange(nextServings);
-        },
-        ingredients: sortIngredientsByInstructionUse(displayRecipe.ingredients, displayRecipe.instructions).map(
-          ingredient => ({
-            id: ingredient.id,
-            label: formatScaledIngredientLine(ingredient, scaleFactor),
-            isOptional: ingredient.isOptional,
-            isMissing: missingIds.has(ingredient.id),
-          }),
-        ),
-        onIngredientPress: toggleMissing,
-        loadingSubstitutions: isLoadingSubstitutions,
-        substitutions: substitutions.map(substitution => ({
-          ingredient: substitution.ingredient,
-          suggestions: substitution.suggestions.join(', '),
-        })),
-      }}
-      instructions={{
-        instructions: displayRecipe.instructions.map(instruction => ({
-          id: instruction.id,
-          stepNumber: instruction.stepNumber,
-          body: instruction.body,
-        })),
-      }}
-      history={{
-        loading: isLoadingCookLogs,
-        cookLogs: cookLogs.map(log => ({
-          id: log.id,
-          dateLabel: new Date(log.cookedAt).toLocaleDateString(undefined, {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-          }),
-          starRating: log.authorStarRating,
-          notes: log.notes,
-        })),
-        onLogCookPress: () => {
-          setShowCookLogForm(true);
-        },
-        cookLogForm: showCookLogForm
-          ? {
-              notesPlaceholder: i18n._({
-                id: 'cookingMode.cookLogNotesPlaceholder',
-                message:
-                  'Notes from this cook — what worked, what to change next time (optional)',
+              heading: i18n._({
+                id: 'recipeWarnings.heading',
+                message: 'Recipe warnings',
               }),
-              isPending: createCookLogMutation.isPending,
-              onSkip: () => {
-                setShowCookLogForm(false);
-              },
-              onSubmit: values => {
-                createCookLogMutation.mutate({
-                  authorStarRating: values.rating,
-                  notes: values.notes,
-                });
-              },
+              lines: recipeWarningLines,
             }
+          : null
+      }
+    versionHistory={{
+      // Version history (#936, @spudly/ui 15): every version as a
+      // row in the History section, newest first (the page sorts),
+      // the active version marked current. Restore reports the
+      // version id only — the confirmation below opens from it and
+      // the restore mutation fires from its onConfirm, so nothing
+      // is restored unconfirmed.
+      versions: versions.map(version => ({
+        id: version.id,
+        versionNumber: version.versionNumber,
+        changeSummary: version.changeSummary
+          ? truncateChangeSummary(version.changeSummary)
           : null,
-      }}
-        nutrition={nutritionProps}
-      />
-    </View>
+        dateLabel: new Date(version.createdAt).toLocaleDateString(
+          undefined,
+          {year: 'numeric', month: 'short', day: 'numeric'},
+        ),
+        isCurrent: version.id === recipe.versionId,
+      })),
+      onRestoreVersionPress: (versionId: string) => {
+        setRestoreError(null);
+        setRestoringVersionId(versionId);
+      },
+      isRestorePending: restoreMutation.isPending,
+    }}
+    restoreConfirmation={{
+      open: restoringVersion !== undefined,
+      onOpenChange: (open: boolean) => {
+        // While the restore is in flight, dismissal must not tear
+        // down the dialog's state under it.
+        /* istanbul ignore else -- the DS dialog blocks a pending restore's dismissal before this callback fires (the pending-restore test presses Cancel and this callback is never invoked), so the guard's false arm cannot be driven through the UI */
+        if (!open && !restoreMutation.isPending) {
+          setRestoringVersionId(null);
+          setRestoreError(null);
+        }
+      },
+      title: i18n._({
+        id: 'recipeDetail.restoreVersionTitle',
+        message: 'Restore this version?',
+      }),
+      ...(restoringVersion
+        ? {
+            description: restoringVersion.changeSummary
+              ? i18n._({
+                  id: 'recipeDetail.restoreVersionDescriptionWithSummary',
+                  message:
+                    'v{versionNumber}: {summary} becomes the current version. Meal plans, shopping lists, and API reads will serve it.',
+                  values: {
+                    versionNumber: restoringVersion.versionNumber,
+                    summary: truncateChangeSummary(
+                      restoringVersion.changeSummary,
+                    ),
+                  },
+                })
+              : i18n._({
+                  id: 'recipeDetail.restoreVersionDescription',
+                  message:
+                    'v{versionNumber} becomes the current version. Meal plans, shopping lists, and API reads will serve it.',
+                  values: {versionNumber: restoringVersion.versionNumber},
+                }),
+          }
+        : {}),
+      error: restoreError,
+      confirmLabel: i18n._({
+        id: 'recipeDetail.restoreLabel',
+        message: 'Restore',
+      }),
+      confirmPendingLabel: i18n._({
+        id: 'recipeDetail.restoringLabel',
+        message: 'Restoring…',
+      }),
+      // Restoring is reversible (the current version stays in the
+      // history and can itself be restored), so the confirm is
+      // primary, not destructive (#936).
+      confirmTone: 'primary',
+      pending: restoreMutation.isPending,
+      onConfirm: () => {
+        /* istanbul ignore else -- the confirm action exists only on the open restore dialog, which requires a selected version */
+        if (restoringVersionId) {
+          setRestoreError(null);
+          restoreMutation.mutate(restoringVersionId);
+        }
+      },
+      cancelLabel: i18n._({
+        id: 'recipeDetail.cancelLabel',
+        message: 'Cancel',
+      }),
+    }}
+    overview={{
+      imageUrl: displayRecipe.imageUrl,
+      title: displayRecipe.title,
+      description: displayRecipe.description,
+      // Attribution (#609): @spudly/ui 15.1's overview carries the
+      // attribution data prop (DS #945) — the client's mapping of
+      // the recipe's provenance record (linked source name for a
+      // URL import, identification text for a cookbook/other
+      // import); undefined for every other provenance, so
+      // non-imported recipes render no attribution line.
+      attribution: recipeAttribution(displayRecipe.provenance),
+      servingsLabel: String(currentServings),
+      categoryLabel: recipeCategoryLabel(displayRecipe.tags),
+      totalTimeLabel: formatTotalTimeLabel(
+        displayRecipe.prepTimeMin,
+        displayRecipe.cookTimeMin,
+      ),
+      prepTimeLabel: displayRecipe.prepTimeMin
+        ? `${displayRecipe.prepTimeMin}m`
+        : undefined,
+      cookTimeLabel: displayRecipe.cookTimeMin
+        ? `${displayRecipe.cookTimeMin}m`
+        : undefined,
+      // Tips (#635 tranche 2): @spudly/ui 14.3's overview carries
+      // plural cookingTipLabels (DS #918, replacing the singular
+      // cookingTipLabel from DS #721) — one label per tip, each
+      // keeping its "Tip: " lead-in, in array order; omitted
+      // entirely when the version has none.
+      cookingTipLabels:
+        displayRecipe.tips && displayRecipe.tips.length > 0
+          ? displayRecipe.tips.map(tip =>
+              i18n._({
+                id: 'recipeDetail.tipLabel',
+                message: 'Tip: {tip}',
+                values: {tip},
+              }),
+            )
+          : undefined,
+      actionMessage,
+      cookingHref: recipeCookHref(
+        recipe.id,
+        displayRecipe.versionId,
+        currentServings,
+      ),
+      onPrintPress: () => {
+        void printRecipe(displayRecipe);
+      },
+      onSharePress: () => {
+        // #534: share an Eciperay link, not recipe text — obtain the
+        // share link first for private/unlisted recipes (the server
+        // mints a token on first use for a private recipe, without
+        // changing its visibility); public recipes need no token.
+        void (async () => {
+          try {
+            const shareToken =
+              displayRecipe.visibility === 'public'
+                ? undefined
+                : (await eciperay.recipes.getShareLink(displayRecipe.id))
+                    .shareToken;
+            await shareRecipe(displayRecipe, {shareToken});
+          } catch {
+            Alert.alert(
+              i18n._({
+                id: 'recipeDetail.couldNotShareRecipe',
+                message: 'Could not share recipe',
+              }),
+            );
+          }
+        })();
+      },
+      editHref: canEditMetadata ? recipeEditHref(recipe.id) : undefined,
+      editDraftHref: canEditDraft
+        ? recipeVersionEditHref(recipe.id, displayRecipe.versionId)
+        : undefined,
+      onDeletePress: onDelete,
+      lifecycle,
+      onTweakManuallyPress: () => {
+        tweakManualMutation.mutate();
+      },
+      tweakAiHref: recipeTweakAiHref(recipe.id),
+      tags: displayRecipe.tags.map(tag => ({
+        id: tag.id,
+        name: tag.name,
+        color: tagColorNameForHex(tag.color),
+      })),
+      ratings,
+      onViewerRatingChange: (stars: number | null) => {
+        ratingMutation.mutate(stars as RecipeStarRating | null);
+      },
+      sharing: sharingProps,
+      comments: commentsProps,
+    }}
+    ingredients={{
+      servings: currentServings,
+      onServingsChange: (servings: number) => {
+        setScaleSelection({
+          baseServings,
+          servings,
+          value: deriveScaleValue(baseServings, servings),
+        });
+        onServingsChange(servings);
+      },
+      scaleValue,
+      onScaleChange: (value: string) => {
+        const nextServings = servingsForMultiplier(
+          baseServings,
+          Number(value) as RecipeScaleMultiplier,
+        );
+        setScaleSelection({baseServings, servings: nextServings, value});
+        onServingsChange(nextServings);
+      },
+      ingredients: sortIngredientsByInstructionUse(displayRecipe.ingredients, displayRecipe.instructions).map(
+        ingredient => ({
+          id: ingredient.id,
+          label: formatScaledIngredientLine(ingredient, scaleFactor),
+          isOptional: ingredient.isOptional,
+          isMissing: missingIds.has(ingredient.id),
+        }),
+      ),
+      onIngredientPress: toggleMissing,
+      loadingSubstitutions: isLoadingSubstitutions,
+      substitutions: substitutions.map(substitution => ({
+        ingredient: substitution.ingredient,
+        suggestions: substitution.suggestions.join(', '),
+      })),
+    }}
+    instructions={{
+      instructions: displayRecipe.instructions.map(instruction => ({
+        id: instruction.id,
+        stepNumber: instruction.stepNumber,
+        body: instruction.body,
+      })),
+    }}
+    history={{
+      loading: isLoadingCookLogs,
+      cookLogs: cookLogs.map(log => ({
+        id: log.id,
+        dateLabel: new Date(log.cookedAt).toLocaleDateString(undefined, {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+        }),
+        starRating: log.authorStarRating,
+        notes: log.notes,
+      })),
+      onLogCookPress: () => {
+        setShowCookLogForm(true);
+      },
+      cookLogForm: showCookLogForm
+        ? {
+            notesPlaceholder: i18n._({
+              id: 'cookingMode.cookLogNotesPlaceholder',
+              message:
+                'Notes from this cook — what worked, what to change next time (optional)',
+            }),
+            isPending: createCookLogMutation.isPending,
+            onSkip: () => {
+              setShowCookLogForm(false);
+            },
+            onSubmit: values => {
+              createCookLogMutation.mutate({
+                authorStarRating: values.rating,
+                notes: values.notes,
+              });
+            },
+          }
+        : null,
+    }}
+      nutrition={nutritionProps}
+    />
   );
 };

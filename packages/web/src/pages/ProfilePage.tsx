@@ -731,11 +731,14 @@ export const ProfilePage = () => {
           },
         ]}
       />
+      {/* Hidden via the `hidden` attribute (the UA stylesheet's
+          display: none) — the no-inline-style pattern for host file
+          inputs (#815); the page's import action clicks it open. */}
       <input
         ref={fileInputRef}
         type="file"
         accept="application/json,.json"
-        style={{display: 'none'}}
+        hidden
         onChange={event => {
           const file = event.target.files?.[0];
           if (file) {

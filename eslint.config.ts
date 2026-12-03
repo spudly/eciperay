@@ -346,16 +346,16 @@ export default [
   },
   {
     // #815 — remaining one-off inline style props in app/web hosts.
+    // Five of the nine files are fixed; the four below stay until
+    // @spudly/ui grows the surfaces they need (a flex-fill swipe
+    // shell for CookingModeParts, a drag-activator surface for the
+    // two drag handles, and a page-title surface for the signed-in
+    // RecipesPage) — see #815.
     files: [
       'packages/app/src/components/cooking/CookingModeParts.tsx',
-      'packages/app/src/hosts/recipe/RecipeDetailView.tsx',
-      'packages/app/src/screens/RecipesScreen.tsx',
       'packages/web/src/components/MealPlanDrag.tsx',
       'packages/web/src/components/recipe/SortableDragHandle.tsx',
-      'packages/web/src/pages/ImportImagePage.tsx',
-      'packages/web/src/pages/ProfilePage.tsx',
       'packages/web/src/pages/RecipesPage.tsx',
-      'packages/web/src/pages/auth/AuthConfirmation.tsx',
     ],
     rules: {'no-page-styling/no-page-styling': 'off'},
   },

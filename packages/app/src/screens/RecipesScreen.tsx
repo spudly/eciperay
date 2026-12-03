@@ -7,16 +7,15 @@ import {
 import {useLingui} from '@lingui/react';
 import {useInfiniteQuery} from '@tanstack/react-query';
 import {useCallback} from 'react';
-import {View} from 'react-native';
 
 import {RecipesListView} from '../hosts/recipes/RecipesListView';
 import {eciperay} from '../lib/api';
 
-// The list host must be bounded inside this column: RecipesPage's
-// ScreenContainer is a non-scrollable shell with flex: 1 and
-// minHeight: "100%", so the flex: 1 wrapper reserves the screen's
-// space for the list.
-const screenStyle = {flex: 1} as const;
+// No flex wrapper around the list host (#815): the DS RecipesPage's
+// own root is the bounded flex frame (its ScreenContainer is a
+// non-scrollable shell with flex: 1 and minHeight: "100%"), and this
+// screen's navigation container bounds it directly — the same direct
+// composition the other screens use for their DS pages.
 
 // No delete wiring lives here anymore: @spudly/ui 1.8.0 removed the
 // list row's Delete action (and its `onRecipeDelete` prop), so deleting
@@ -135,32 +134,30 @@ export const RecipesScreen = () => {
   }, [ownQuery, sharedQuery, discoveryQuery]);
 
   return (
-    <View style={screenStyle}>
-      <RecipesListView
-        {...controls}
-        isLoading={ownQuery.isLoading || sharedQuery.isLoading}
-        recipes={recipes}
-        sharedRecipes={sharedRecipes}
-        discoveryRecipes={discoveryRecipes}
-        loadingDiscovery={discoveryQuery.isLoading}
-        discoveryErrorMessage={
-          discoveryQuery.isError && discoveryRecipes.length === 0
-            ? i18n._({
-                id: 'discover.errorMessage',
-                message:
-                  "We couldn't load public recipes. Check your connection and try again.",
-              })
-            : null
-        }
-        ownErrorMessage={ownErrorMessage}
-        isFetchingNextOwnPage={
-          ownQuery.isFetchingNextPage || sharedQuery.isFetchingNextPage
-        }
-        isFetchingNextPage={discoveryQuery.isFetchingNextPage}
-        onLoadMore={loadMore}
-        loadMoreErrorMessage={loadMoreErrorMessage}
-        onLoadMoreRetry={handleOwnLoadMoreRetry}
-      />
-    </View>
+    <RecipesListView
+      {...controls}
+      isLoading={ownQuery.isLoading || sharedQuery.isLoading}
+      recipes={recipes}
+      sharedRecipes={sharedRecipes}
+      discoveryRecipes={discoveryRecipes}
+      loadingDiscovery={discoveryQuery.isLoading}
+      discoveryErrorMessage={
+        discoveryQuery.isError && discoveryRecipes.length === 0
+          ? i18n._({
+              id: 'discover.errorMessage',
+              message:
+                "We couldn't load public recipes. Check your connection and try again.",
+            })
+          : null
+      }
+      ownErrorMessage={ownErrorMessage}
+      isFetchingNextOwnPage={
+        ownQuery.isFetchingNextPage || sharedQuery.isFetchingNextPage
+      }
+      isFetchingNextPage={discoveryQuery.isFetchingNextPage}
+      onLoadMore={loadMore}
+      loadMoreErrorMessage={loadMoreErrorMessage}
+      onLoadMoreRetry={handleOwnLoadMoreRetry}
+    />
   );
 };
