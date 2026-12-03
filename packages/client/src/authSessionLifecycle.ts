@@ -2,10 +2,10 @@ import type {Session} from '@supabase/supabase-js';
 
 import {createAuthSessionRejectedError} from './AuthProvider.js';
 import {
-  classifySessionRejection,
   isInvalidOrExpiredTokenError,
   isNetworkError,
   NETWORK_SYNC_RETRY_DELAY_MS,
+  sessionRejectionLogAttributes,
 } from './authSessionErrors.js';
 import type {AnalyticsClient} from './createAnalytics.js';
 
@@ -139,9 +139,7 @@ export const createAuthSessionLifecycle = (
     let signOutFailure: unknown = null;
     try {
       const {error} = await supabase.auth.signOut({scope: 'local'});
-      if (error) {
-        signOutFailure = error;
-      }
+      signOutFailure = error;
     } catch (error) {
       signOutFailure = error;
     }
@@ -151,12 +149,9 @@ export const createAuthSessionLifecycle = (
     // A clear that itself fails (storage unavailable) still counts as
     // cleared: nothing more can be removed locally, and the sign-out
     // failure below must be surfaced either way.
-    let clearedOwnSession = true;
-    try {
-      clearedOwnSession = await clearStoredSession(session);
-    } catch {
-      clearedOwnSession = true;
-    }
+    const clearedOwnSession = await clearStoredSession(session).catch(
+      () => true,
+    );
     // AuthProvider consumes the tagged error silently (it only drops the
     // session), so report the sign-out failure here — before the analytics
     // reset, while the failing session's identity is still attached — to keep
@@ -235,16 +230,11 @@ export const createAuthSessionLifecycle = (
         // captured as an exception) because a rejection is an expected
         // lifecycle event. The server-side lookup logs the underlying
         // Supabase error name/status for the same rejection.
-        const rejection = classifySessionRejection(error);
-        analytics.log('warn', 'auth session rejected: signing out', {
-          rejection_reason: rejection.reason,
-          ...(rejection.status !== undefined
-            ? {api_status: rejection.status}
-            : {}),
-          ...(rejection.errorCode !== undefined
-            ? {api_error_code: rejection.errorCode}
-            : {}),
-        });
+        analytics.log(
+          'warn',
+          'auth session rejected: signing out',
+          sessionRejectionLogAttributes(error),
+        );
         // Token expiry is an expected lifecycle event, not an error: end in
         // the normal signed-out flow instead of surfacing an unhandled
         // rejection. Signing out clears the stored Supabase session, which

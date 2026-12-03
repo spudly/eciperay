@@ -89,3 +89,23 @@ export const classifySessionRejection = (
   return classification;
 };
 
+/**
+ * The analytics attributes logged when a session is rejected (#805):
+ * the classified reason plus the API status / error code when present.
+ * Status and code only — never the token or any other credential.
+ */
+export const sessionRejectionLogAttributes = (
+  error: unknown,
+): Record<string, string | number> => {
+  const rejection = classifySessionRejection(error);
+  return {
+    rejection_reason: rejection.reason,
+    ...(rejection.status === undefined
+      ? {}
+      : {api_status: rejection.status}),
+    ...(rejection.errorCode === undefined
+      ? {}
+      : {api_error_code: rejection.errorCode}),
+  };
+};
+
