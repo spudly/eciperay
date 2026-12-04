@@ -155,6 +155,80 @@ describe('cropImageFile', () => {
     );
   });
 
+  const installFakeImage = () => {
+    class FakeImage {
+      private listeners = new Map<string, () => void>();
+      addEventListener(event: string, handler: () => void) {
+        this.listeners.set(event, handler);
+      }
+      set src(_value: string) {
+        queueMicrotask(() => {
+          this.listeners.get('load')?.();
+        });
+      }
+    }
+    globalThis.Image = FakeImage as unknown as typeof Image;
+  };
+
+  const mockCanvas = (canvas: unknown) => {
+    const realCreateElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation(((tag: string) =>
+      tag === 'canvas'
+        ? canvas
+        : realCreateElement(tag)) as typeof document.createElement);
+  };
+
+  test('rejects when the canvas has no 2d context', async () => {
+    installFakeImage();
+    mockCanvas({width: 0, height: 0, getContext: () => null, toBlob: vi.fn()});
+    const file = new File(['pixels'], 'recipe.png', {type: 'image/png'});
+    await expect(
+      cropImageFile(file, {x: 0, y: 0, width: 100, height: 100}),
+    ).rejects.toThrow('Failed to crop image');
+  });
+
+  test('rejects when the canvas produces no blob', async () => {
+    installFakeImage();
+    mockCanvas({
+      width: 0,
+      height: 0,
+      getContext: () => ({drawImage: vi.fn()}),
+      toBlob: (callback: (blob: Blob | null) => void) => {
+        callback(null);
+      },
+    });
+    const file = new File(['pixels'], 'recipe.png', {type: 'image/png'});
+    await expect(
+      cropImageFile(file, {x: 0, y: 0, width: 100, height: 100}),
+    ).rejects.toThrow('Failed to crop image');
+  });
+
+  test('falls back to the PNG mime type and the file type when they are empty', async () => {
+    installFakeImage();
+    let blobMimeType: string | undefined;
+    mockCanvas({
+      width: 0,
+      height: 0,
+      getContext: () => ({drawImage: vi.fn()}),
+      toBlob: (callback: (blob: Blob | null) => void, type?: string) => {
+        blobMimeType = type;
+        // A blob with no type of its own: the File falls back to the
+        // source file's (empty) type rather than inventing one.
+        callback(new Blob(['cropped']));
+      },
+    });
+    const file = new File(['pixels'], 'recipe.png', {type: ''});
+    const cropped = await cropImageFile(file, {
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+    });
+    expect(blobMimeType).toBe('image/png');
+    expect(cropped.type).toBe('');
+    expect(cropped.name).toBe('recipe.png');
+  });
+
   test('rejects when the image cannot be loaded', async () => {
     class FakeImage {
       private listeners = new Map<string, () => void>();

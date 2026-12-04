@@ -1,5 +1,6 @@
 import {screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {Route, Routes} from 'react-router-dom';
 import {vi} from 'vitest';
 
 import {supabase} from '../../lib/supabase.js';
@@ -25,6 +26,33 @@ describe('ForgotPasswordPage', () => {
       expect(screen.getByText('Email sent')).toBeInTheDocument();
     });
     expect(supabase.auth.resetPasswordForEmail).toHaveBeenCalled();
+  });
+
+  test('the confirmation back action returns to sign in', async () => {
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/forgot-password"
+          element={<ForgotPasswordPage />}
+        />
+        <Route
+          path="/login"
+          element={<div>Sign in page</div>}
+        />
+      </Routes>,
+      {route: '/forgot-password'},
+    );
+    await userEvent.type(screen.getByLabelText('Email'), 'a@b.com');
+    await userEvent.click(screen.getByText('Send Reset Link'));
+    await waitFor(() => {
+      expect(screen.getByText('Email sent')).toBeInTheDocument();
+    });
+    await userEvent.click(
+      screen.getByRole('link', {name: 'Back to sign in'}),
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Sign in page')).toBeInTheDocument();
+    });
   });
 
   test('shows a field error and makes no auth call for a malformed email', async () => {

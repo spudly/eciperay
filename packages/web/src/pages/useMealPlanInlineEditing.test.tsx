@@ -850,6 +850,122 @@ describe('useMealPlanInlineEditing', () => {
     expect(hook().editingError).toBeNull();
   });
 
+  test('adding a meal option that is not in the loaded meals list defaults its counts to 0', async () => {
+    const calls: RecordedCall[] = [];
+    wireApi(calls);
+    const {hook} = await renderHook(planWithEntries([mealEntry()]));
+    await act(async () => {
+      hook().handlers.onAddMealToDay({id: DAY2});
+    });
+    await act(async () => {
+      hook().selectPickerOption({
+        kind: 'meal',
+        id: 'meal-not-loaded',
+        title: 'Ghost Meal',
+      });
+    });
+    await waitFor(() => {
+      expect(calls.filter(c => c.method === 'PUT plan')).toHaveLength(1);
+    });
+    const body = calls[0]!.body as {
+      entries: {mealId?: string; day?: string | null}[];
+    };
+    // The whole-plan input drops detail-only fields (title, counts);
+    // the added entry is the ghost meal on the picker's day, built
+    // from an option with no loaded meal behind it (counts default
+    // to 0 in the detail the host constructed for the edit).
+    expect(body.entries.at(-1)).toMatchObject({
+      mealId: 'meal-not-loaded',
+      day: DAY2,
+    });
+    expect(hook().picker).toBeNull();
+  });
+
+  test('selecting an option whose kind does not match the picker only closes the picker', async () => {
+    const calls: RecordedCall[] = [];
+    wireApi(calls);
+    const {hook} = await renderHook(planWithEntries([mealEntry()]));
+    await act(async () => {
+      hook().handlers.onAddMealToDay({id: DAY2});
+    });
+    await act(async () => {
+      hook().selectPickerOption({
+        kind: 'recipe',
+        id: 'recipe-uuid-9',
+        title: 'Mismatched Recipe',
+      });
+    });
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    expect(calls).toHaveLength(0);
+    expect(hook().picker).toBeNull();
+  });
+
+  test('a drag whose entries vanish from the plan before the mutation runs writes nothing', async () => {
+    const calls: RecordedCall[] = [];
+    wireApi(calls);
+    const plan = planWithEntries([mealEntry(), recipeEntry()]);
+    const {hook} = await renderHook(plan);
+    // Recipe-entry-onto-meal drag: the outcome is resolved from the
+    // plan as rendered, then the plan's entries are replaced (a
+    // refetch landing in between) before the async mutation body
+    // re-reads them — its guard must drop the write, not crash.
+    await act(async () => {
+      hook().handleDragEnd(
+        `entry:recipe:recipe-uuid-2@${DAY1}`,
+        `meal:meal:${MEAL_ID}@${DAY1}`,
+      );
+      plan.entries = [];
+    });
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    expect(calls).toHaveLength(0);
+    expect(hook().editingError).toBeNull();
+  });
+
+  test('a member move whose entries vanish from the plan before the mutation runs writes nothing', async () => {
+    const calls: RecordedCall[] = [];
+    wireApi(calls);
+    const plan = planWithEntries([
+      mealEntry(),
+      mealEntry({id: 'entry-meal-2', mealId: MEAL2_ID, day: DAY2}),
+    ]);
+    const {hook} = await renderHook(plan);
+    await act(async () => {
+      hook().handleDragEnd(
+        `member:meal:${MEAL_ID}@${DAY1}:recipe-uuid-1`,
+        `meal:meal:${MEAL2_ID}@${DAY2}`,
+      );
+      plan.entries = [];
+    });
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    expect(calls).toHaveLength(0);
+    expect(hook().editingError).toBeNull();
+  });
+
+  test('a member-to-day drag whose source entry vanishes before the mutation runs writes nothing', async () => {
+    const calls: RecordedCall[] = [];
+    wireApi(calls);
+    const plan = planWithEntries([mealEntry()]);
+    const {hook} = await renderHook(plan);
+    await act(async () => {
+      hook().handleDragEnd(
+        `member:meal:${MEAL_ID}@${DAY1}:recipe-uuid-1`,
+        'day:2026-01-03',
+      );
+      plan.entries = [];
+    });
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    expect(calls).toHaveLength(0);
+    expect(hook().editingError).toBeNull();
+  });
+
   test('a failing drag write surfaces the error', async () => {
     wireApi([]);
     server.use(

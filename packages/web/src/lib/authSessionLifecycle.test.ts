@@ -130,6 +130,24 @@ describe('authSessionLifecycle web binding', () => {
     );
   });
 
+  test('signOut treats a getSession failure as no session and does not clear storage when sign-out succeeds', async () => {
+    const {signOut} = await import('./authSessionLifecycle.js');
+    mockGetSession.mockRejectedValue(new Error('session read failed'));
+    localStorage.setItem(
+      'sb-test-auth-token',
+      JSON.stringify({access_token: 'token-a'}),
+    );
+
+    await signOut();
+
+    expect(mockSignOut).toHaveBeenCalledWith(undefined);
+    // No session was read, so there is nothing identity-aware to clear,
+    // and the successful sign-out leaves gotrue to remove the session.
+    expect(localStorage.getItem('sb-test-auth-token')).toBe(
+      JSON.stringify({access_token: 'token-a'}),
+    );
+  });
+
   test('signOut force-clears when the Supabase sign-out throws', async () => {
     const {signOut} = await import('./authSessionLifecycle.js');
     mockSignOut.mockRejectedValue(new Error('network unavailable'));
