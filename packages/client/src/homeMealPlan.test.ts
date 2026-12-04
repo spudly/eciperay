@@ -131,6 +131,22 @@ describe('homeTodaysMealPlanQueryOptions', () => {
     expect(result?.entries.map(entry => entry.id)).toEqual(['e1', 'e3']);
   });
 
+  test('returns the plan with no entries when an undated plan has no group for the day', async () => {
+    const plan = makePlan({id: 'p10'});
+    const detail = makeDetail(plan, [recipeEntry('e1', 0, '2026-12-02')]);
+    const listMealPlans = jest.fn().mockResolvedValue([plan]);
+    const getMealPlan = jest.fn().mockResolvedValue(detail);
+    const options = homeTodaysMealPlanQueryOptions(
+      listMealPlans,
+      getMealPlan,
+      '2026-12-05',
+    );
+
+    const result = await options.queryFn();
+    expect(result?.plan.id).toBe('p10');
+    expect(result?.entries).toEqual([]);
+  });
+
   test('returns the plan with no entries when the day has none assigned', async () => {
     const plan = makePlan({
       id: 'p9',
