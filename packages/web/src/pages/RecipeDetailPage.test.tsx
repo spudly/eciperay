@@ -423,11 +423,12 @@ describe('RecipeDetailPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
-    // The DS guest form's signed-in variant: save-a-copy, no owner
-    // actions (no Delete, no version picker).
+    // The DS guest form's signed-in variant: since @spudly/ui 16.2
+    // (DS #974) the guest form carries no CTA bar — no save-a-copy —
+    // and no owner actions (no Delete, no version picker).
     expect(
-      screen.getByRole('button', {name: 'Save a copy'}),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', {name: 'Save a copy'}),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', {name: 'Delete'}),
     ).not.toBeInTheDocument();
@@ -478,12 +479,14 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
+    // Since @spudly/ui 16.2 (DS #974) the guest form carries no CTA
+    // bar: no sign-up or get-the-app buttons compete with the hero.
     expect(
-      screen.getByRole('button', {name: 'Sign up free'}),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', {name: 'Sign up free'}),
+    ).not.toBeInTheDocument();
     expect(
-      screen.getByRole('button', {name: 'Get the mobile app'}),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', {name: 'Get the mobile app'}),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('link', {name: 'Privacy Policy'})).toHaveAttribute(
       'href',
       '/privacy',
@@ -504,16 +507,6 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
     // overview — no tab switch is involved.
     expect(screen.getByText(/Flour/)).toBeInTheDocument();
     expect(screen.getByText('Mix dry ingredients')).toBeInTheDocument();
-
-    // Signed out, Clone routes to sign-up carrying the clone target.
-    await userEvent.click(
-      screen.getByRole('button', {name: 'Clone this recipe'}),
-    );
-    await waitFor(() => {
-      expect(
-        screen.getByText('Sign up route?cloneRecipe=recipe-uuid-1'),
-      ).toBeInTheDocument();
-    });
   });
 
   test('sets SEO metadata for public recipe pages', async () => {
@@ -716,11 +709,13 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
-    // Signed-in treatment on the public link itself: save-a-copy
-    // instead of the sign-up CTA, and no owner actions.
+    // Signed-in treatment on the public link itself: since
+    // @spudly/ui 16.2 (DS #974) the guest form has no CTA bar at
+    // all — neither save-a-copy nor the sign-up CTA — and no owner
+    // actions.
     expect(
-      screen.getByRole('button', {name: 'Save a copy'}),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', {name: 'Save a copy'}),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', {name: 'Sign up free'}),
     ).not.toBeInTheDocument();

@@ -665,33 +665,11 @@ describe('RecipesListView unified sections (#412)', () => {
   });
 });
 
-describe('RecipesListView sort wiring (#787 tranche C)', () => {
-  test('forwards sort and sort-direction changes to the parent handlers', async () => {
-    const onSortChange = jest.fn();
-    const onSortDirChange = jest.fn();
-    const {findByText, getByLabelText, getByText} =
-      await renderWithProviders(
-        <RecipesListView
-          {...demoRecipeListFilters()}
-          onSortChange={onSortChange}
-          onSortDirChange={onSortDirChange}
-          isLoading={false}
-          recipes={[makeRecipeDetail({title: 'Pasta Night'})]}
-          isFetchingNextPage={false}
-          onLoadMore={jest.fn()}
-        />,
-      );
-    await fireEvent.press(getByText('Filters'));
-    await fireEvent.press(getByLabelText('Add Sort filter'));
-    expect(await findByText('Sort by')).toBeTruthy();
-    await fireEvent.press(getByText('Newest'));
-    await fireEvent.press(await findByText('Rating'));
-    expect(onSortChange).toHaveBeenCalledWith('rating');
-    await fireEvent.press(getByText('High to low'));
-    await fireEvent.press(await findByText('Low to high'));
-    expect(onSortDirChange).toHaveBeenCalledWith('asc');
-  });
-});
+// The #787 sort-wiring suite drove the page's Filters chooser to
+// change sort / sort direction; @spudly/ui 16.2 removed the filter
+// props and the chooser entirely (#806, DS #973 — sorting now lives
+// in the search query's sort: qualifier), so that suite is retired
+// with the UI it tested.
 
 describe('RecipesListView remaining arms (#787 tranche C residuals)', () => {
   const controls = demoRecipeListFilters();

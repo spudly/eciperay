@@ -15,8 +15,10 @@ import {RecipeGuestHost, type GuestRecipe} from './RecipeGuestHost.js';
 
 /**
  * Direct-host tests for RecipeGuestHost (#798 tranche A): the guest
- * form's ratings, clone, servings/scale, and missing-ingredient flows,
- * which the route-level suites render but never drive.
+ * form's ratings, servings/scale, and missing-ingredient flows,
+ * which the route-level suites render but never drive. The guest
+ * form's CTA bar (clone / sign-up / get-the-app) was removed by
+ * @spudly/ui 16.2 (DS #974), so those flows no longer exist here.
  */
 
 const LocationProbe = () => {
@@ -105,22 +107,6 @@ describe('RecipeGuestHost (#798 tranche A)', () => {
     await waitFor(() => {
       expect(putRating).toHaveBeenCalledWith('recipe-uuid-1', {stars: 5});
     });
-  });
-
-  test('clones the recipe and navigates to the saved copy when signed in', async () => {
-    const clone = vi.spyOn(eciperay.recipes, 'clone');
-    await renderGuest();
-    expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', {name: 'Save a copy'}));
-    await waitFor(() => {
-      expect(clone).toHaveBeenCalledWith('recipe-uuid-1', {
-        shareToken: undefined,
-      });
-    });
-    expect(await screen.findByText('Cloned recipe')).toBeInTheDocument();
-    expect(screen.getByTestId('location')).toHaveTextContent(
-      '/recipes/cloned-recipe-id/test-recipe',
-    );
   });
 
   test('marks an ingredient missing, shows substitutions, and unmarks it', async () => {
@@ -227,34 +213,4 @@ describe('RecipeGuestHost (#798 tranche A)', () => {
     expect(screen.queryByText(/30m/)).not.toBeInTheDocument();
   });
 
-  test('signed-out sign-up CTA navigates to sign-up', async () => {
-    await renderGuest({}, {withAuth: false});
-    expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', {name: 'Sign up free'}));
-    expect(await screen.findByText('Sign up route')).toBeInTheDocument();
-    expect(screen.getByTestId('location')).toHaveTextContent('/signup');
-  });
-
-  test('signed-out get-the-app CTA hands off to the install URL', async () => {
-    const assign = vi.fn();
-    const originalLocation = window.location;
-    Object.defineProperty(window, 'location', {
-      configurable: true,
-      value: {...originalLocation, assign},
-    });
-    try {
-      await renderGuest({}, {withAuth: false});
-      expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
-      await userEvent.click(
-        screen.getByRole('button', {name: 'Get the mobile app'}),
-      );
-      expect(assign).toHaveBeenCalledTimes(1);
-      expect(assign.mock.calls[0]?.[0]).toContain('http');
-    } finally {
-      Object.defineProperty(window, 'location', {
-        configurable: true,
-        value: originalLocation,
-      });
-    }
-  });
 });

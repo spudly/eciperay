@@ -1,11 +1,8 @@
 /* eslint-disable max-lines -- guest recipe host: every section's queries, mutations, and view-model mapping */
 import {
-  buildRecipePath,
   formatCommunityRatingLabel,
   formatScaledIngredientLine,
-  invalidateRecipeQueries,
   isActiveScaleMultiplier,
-  MOBILE_APP_INSTALL_URL,
   queryKeys,
   RECIPE_SCALE_MULTIPLIERS,
   recipeAttribution,
@@ -26,7 +23,6 @@ import {tagColorNameForHex} from '@spudly/ui';
 import {RecipeDetailPage} from '@spudly/ui';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useState} from 'react';
-import {useNavigate} from 'react-router-dom';
 
 import {eciperay} from '../lib/api.js';
 
@@ -36,10 +32,12 @@ import {eciperay} from '../lib/api.js';
  * the overview, ingredients, instructions, and engagement sections —
  * for every viewer who is not the recipe's owner: a signed-in non-owner
  * (public recipe or one shared with them) gets the signed-in treatment
- * (save-a-copy clone, ratings, comments where access allows), and a
- * signed-out visitor gets the same rendering with the sign-in CTA bar
- * and no actions. This component keeps everything the DS page must not
- * own: the clone and rating mutations, and the per-section view-model
+ * (ratings, comments where access allows), and a signed-out visitor
+ * gets the same rendering with no actions. Since @spudly/ui 16.2
+ * (DS #974) the guest form carries no CTA bar at all — the sign-up /
+ * save-a-copy / get-the-app card and its clone mutation left the
+ * contract with it. This component keeps everything the DS page must not
+ * own: the rating mutation, and the per-section view-model
  * mapping (servings/scale selection, the missing-ingredient set and the
  * substitutions lookup it drives, the ratings view-model). It was the
  * ready-state half of the retired PublicRecipePage host; the unified
@@ -108,7 +106,6 @@ export const RecipeGuestHost = ({
   slug,
   publicList = false,
 }: RecipeGuestHostProps) => {
-  const navigate = useNavigate();
   const {i18n} = useLingui();
   const {session} = useAuth();
   const queryClient = useQueryClient();
@@ -141,17 +138,6 @@ export const RecipeGuestHost = ({
       void queryClient.invalidateQueries({
         queryKey: queryKeys.publicRecipe(id, slug, shareToken),
       });
-    },
-  });
-
-  // Clone: signed in, the mutation runs and lands on the saved copy;
-  // signed out, the CTA navigates to sign-up carrying the clone target
-  // instead (see onClonePress).
-  const cloneMutation = useMutation({
-    mutationFn: () => eciperay.recipes.clone(id, {shareToken}),
-    onSuccess: data => {
-      void invalidateRecipeQueries(queryClient, data.id, data.versionId);
-      void navigate(buildRecipePath(data));
     },
   });
 
@@ -264,24 +250,6 @@ export const RecipeGuestHost = ({
           name: tag.name,
           color: tagColorNameForHex(tag.color),
         })),
-      }}
-      ctas={
-        session
-          ? {variant: 'signedIn', isClonePending: cloneMutation.isPending}
-          : {variant: 'signedOut'}
-      }
-      onSignUpPress={() => {
-        void navigate('/signup');
-      }}
-      onClonePress={() => {
-        if (session) {
-          cloneMutation.mutate();
-        } else {
-          void navigate(`/signup?cloneRecipe=${encodeURIComponent(id)}`);
-        }
-      }}
-      onGetAppPress={() => {
-        window.location.assign(MOBILE_APP_INSTALL_URL);
       }}
       ingredients={{
         servings: currentServings,

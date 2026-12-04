@@ -84,6 +84,14 @@ export const buildAppShellProps = (
   actions: !variant.signedIn
     ? [{id: 'sign-in', label: 'Sign in', href: '/login'}]
     : undefined,
+  // The searchHelp field is @spudly/ui 16.2's shape (DS #973): this
+  // package is pinned to the v11 line (see i18n/voice.ts), whose
+  // AppTopBarSearch predates the field, so the search object is cast
+  // at this boundary — the same version-skew bridge as the `status`
+  // prop in buildPublicRecipePageProps. The v11 runtime ignores the
+  // extra field; the client takeover renders the 16.2 shell with the
+  // help trigger live. The cast goes away when the server adopts the
+  // current DS line.
   search: {
     label: 'Search recipes',
     placeholder: 'Search recipes…',
@@ -130,6 +138,8 @@ export const buildAppShellProps = (
     value: '',
     onValueChange: noop,
     onSubmit: noop,
-  },
+  } as NonNullable<AppShellPageProps['search']>,
+  // The cast above widens only the search field; the surrounding
+  // object is still checked against AppShellPageProps.
   footer: ssrShellFooter,
 });
