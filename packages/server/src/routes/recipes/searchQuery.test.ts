@@ -3,7 +3,9 @@ import {
   EMPTY_SEARCH_QUERY,
   escapeLikePattern,
   FUZZY_MIN_WORD_LENGTH,
+  FUZZY_INGREDIENT_LENGTH_WINDOW,
   FUZZY_SIMILARITY_THRESHOLD,
+  FUZZY_STRONG_SIMILARITY_THRESHOLD,
   parseSearchSyntax,
   relevanceScoreSql,
 } from './searchQuery.js';
@@ -176,9 +178,18 @@ describe('buildSearchQuerySql', () => {
     expect(sql).toContain(
       `similarity(rv.title, $13::text) > ${FUZZY_SIMILARITY_THRESHOLD}`,
     );
+    // Ingredient fuzzy is word-level + length-aware (#827): 'salt' must not
+    // fuzzy-match 'salmon'.
     expect(sql).toContain(
-      `similarity(i.name, $13::text) > ${FUZZY_SIMILARITY_THRESHOLD}`,
+      `similarity(ing.word, $13::text) > ${FUZZY_SIMILARITY_THRESHOLD}`,
     );
+    expect(sql).toContain(
+      `abs(char_length(ing.word) - char_length($13::text)) <= ${FUZZY_INGREDIENT_LENGTH_WINDOW}`,
+    );
+    expect(sql).toContain(
+      `similarity(ing.word, $13::text) > ${FUZZY_STRONG_SIMILARITY_THRESHOLD}`,
+    );
+    expect(sql).not.toContain('similarity(i.name');
     // The exact ILIKE condition is still present and ORed, never replaced.
     expect(sql).toContain(String.raw`rv.title ilike $12 escape '\'`);
   });
@@ -340,7 +351,7 @@ describe('relevanceScoreSql (#612)', () => {
     expect(sql).toContain('then 20');
     // Similarity contributes a bounded bonus, weighted by the score itself.
     expect(sql).toContain('similarity(rv.title, $14::text) * 4');
-    expect(sql).toContain('max(similarity(i.name, $14::text))');
+    expect(sql).toContain('max(similarity(ing.word, $14::text))');
   });
 
   test('negated terms contribute nothing', () => {
