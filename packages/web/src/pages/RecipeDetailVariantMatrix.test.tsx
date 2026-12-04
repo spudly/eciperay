@@ -154,18 +154,21 @@ describe('RecipeDetailPage viewer variant matrix (#840, web)', () => {
         </Routes>,
         {route, withAuth},
       );
-      // Explicit 5s timeouts: under CI coverage the guest form's
-      // CTA bar can settle after the default 1s async-query timeout
-      // even though the title is already on screen.
+      // Explicit timeouts, sized for a loaded CI runner: the guest
+      // form's render is CPU-heavy under full-suite parallelism and
+      // its CTA bar settled after the default 1s (and, on a busy
+      // runner, a 5s) async-query timeout even though the title was
+      // already on screen. 4s + 10s stays inside the suite's 15s
+      // test timeout.
       await waitFor(
         () => {
           expect(screen.getByText('Test Recipe')).toBeInTheDocument();
         },
-        {timeout: 5000},
+        {timeout: 4000},
       );
       for (const name of presentButtons) {
         expect(
-          await screen.findByRole('button', {name}, {timeout: 5000}),
+          await screen.findByRole('button', {name}, {timeout: 10000}),
         ).toBeInTheDocument();
       }
       for (const name of absentButtons) {
