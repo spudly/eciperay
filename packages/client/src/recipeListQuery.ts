@@ -1,7 +1,10 @@
 import type {PublicRecipeDiscoveryItem, RecipeDetail} from '@eciperay/types';
 
 import {assignDefined} from './assignDefined.js';
-import {HOME_RECENT_RECIPE_COUNT} from './homeCopy.js';
+import {
+  HOME_RECENT_RECIPE_COUNT,
+  HOME_RECIPE_RAIL_COUNT,
+} from './homeCopy.js';
 import {queryKeys} from './queryKeys.js';
 import {
   getRecentRecipeIds,
@@ -55,6 +58,29 @@ export const homeRecentlyViewedRecipesQueryOptions = (
 
     return recipes;
   },
+});
+
+/**
+ * The unified landing page's recipe rail (#832, Stephen's decisions
+ * 2026-12-03): PUBLIC recipes only, for guests and signed-in users
+ * alike — a signed-in user's own recipes live in the page's
+ * personalized lead, never in the rail. Highest-rated first: the
+ * server's `rating` sort orders by community rating average
+ * descending with `updated_at` descending as the tiebreak, which is
+ * exactly the approved rail order, so the rail is a single first-page
+ * fetch at the rail size — no paging, no client-side re-sort.
+ */
+export const homeRecipeRailQueryOptions = (
+  listPublic: ListPublicRecipesFn,
+) => ({
+  queryKey: queryKeys.recipes('home-recipe-rail'),
+  queryFn: (): Promise<PublicRecipeDiscoveryItem[]> =>
+    listPublic({
+      limit: HOME_RECIPE_RAIL_COUNT,
+      offset: 0,
+      sort: 'rating',
+      sortDir: 'desc',
+    }),
 });
 
 const toListParams = (
