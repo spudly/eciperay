@@ -64,7 +64,9 @@ import {RecipeGuestHost} from './RecipeGuestHost.js';
  */
 const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   const params = useParams();
-  const recipeId = publicRoute ? (params['id'] ?? '') : (params['recipeId'] ?? '');
+  // The route entry below sets publicRoute only when the `id` param
+  // is present, so the public arm needs no fallback for it.
+  const recipeId = publicRoute ? params['id']! : (params['recipeId'] ?? '');
   const slug = params['slug'];
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -383,17 +385,10 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   }
 
   // App route, signed-in, no recipe: the authenticated fetch's result
-  // decides, exactly as the pre-unification page behaved. A 404 wins
-  // over a cached recipe (a recipe deleted elsewhere must not keep
-  // rendering from cache).
+  // decides, exactly as the pre-unification page behaved. (The 404
+  // case is already handled by the app-route check above, which
+  // returns before the owner/guest branches.)
   const error = authedQuery.error;
-  const isNotFoundError =
-    error instanceof Error &&
-    (error.message === 'Recipe not found' ||
-      error.message.startsWith('API error 404'));
-  if (isNotFoundError) {
-    return <RouteErrorView isNotFound />;
-  }
   if (!authedQuery.isPending && !authedRecipe) {
     return <RouteErrorView isNotFound={!error} />;
   }

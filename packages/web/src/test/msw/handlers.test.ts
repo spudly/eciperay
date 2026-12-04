@@ -150,6 +150,48 @@ describe('msw handlers', () => {
     expect(portal.url).toBe('https://portal.example/session');
   });
 
+  test('covers cook log deletion, tag patch misses, and account sharing endpoints', async () => {
+    await eciperay.cookLogs.remove(
+      'recipe-uuid-1',
+      'version-uuid-1',
+      'cook-log-1',
+    );
+
+    // Tag PATCH 404s both for an unknown tag and for a preset tag
+    // (tag-1's userId is null, so it is not caller-owned).
+    for (const id of ['tag-unknown', 'tag-1']) {
+      const response = await fetch(`http://localhost:8080/api/tags/${id}`, {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({name: 'Renamed'}),
+      });
+      expect(response.status).toBe(404);
+    }
+
+    const authorDisplay = await eciperay.account.putAuthorDisplay({
+      displayName: 'Chef Alex',
+      showOnPublicRecipes: false,
+    });
+    expect(authorDisplay.displayName).toBe('Chef Alex');
+
+    await eciperay.discovery.undoShowLess('recipe-uuid-1');
+
+    const grant = await eciperay.account.createFamilySharing(
+      'family@example.com',
+    );
+    expect(grant.recipientEmail).toBe('family@example.com');
+    const blankGrant = await fetch(
+      'http://localhost:8080/api/account/family-sharing',
+      {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({email: '   '}),
+      },
+    );
+    expect(blankGrant.status).toBe(400);
+    await eciperay.account.deleteFamilySharing('recipient-uuid-1');
+  });
+
   test('covers ratings and comments endpoints', async () => {
     const comment = await eciperay.recipes.createComment('recipe-uuid-1', {
       body: 'Nice!',

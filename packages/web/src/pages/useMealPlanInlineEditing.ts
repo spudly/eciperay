@@ -66,7 +66,11 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
   const debouncedSearch = useDebouncedValue(searchText);
 
   const mealEntries = useMemo(
-    () => plan.entries.filter(entry => entry.type === 'meal'),
+    () =>
+      plan.entries.filter(
+        (entry): entry is Extract<MealPlanEntry, {type: 'meal'}> =>
+          entry.type === 'meal',
+      ),
     [plan.entries],
   );
 
@@ -75,17 +79,14 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
   // built from) come from the meals API, not the plan detail.
   const mealDetailQueries = useQueries({
     queries: mealEntries.map(entry => ({
-      queryKey: queryKeys.meal(entry.type === 'meal' ? entry.mealId : entry.id),
-      queryFn: () =>
-        api.meals.get(entry.type === 'meal' ? entry.mealId : entry.id),
+      queryKey: queryKeys.meal(entry.mealId),
+      queryFn: () => api.meals.get(entry.mealId),
     })),
   });
   const mealDetailsByMealId = useMemo(() => {
     const byId = new Map<string, (typeof mealDetailQueries)[number]['data']>();
     mealEntries.forEach((entry, index) => {
-      if (entry.type === 'meal') {
-        byId.set(entry.mealId, mealDetailQueries[index]?.data);
-      }
+      byId.set(entry.mealId, mealDetailQueries[index]?.data);
     });
     return byId;
   }, [mealEntries, mealDetailQueries]);
