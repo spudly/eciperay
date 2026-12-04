@@ -83,6 +83,9 @@ export const ImportImagePage = () => {
           libraryInputRef.current?.click();
         }}
       />
+      {/* Hidden via the `hidden` attribute (the UA stylesheet's
+          display: none) — the no-inline-style pattern for host file
+          inputs (#815); the pick buttons above click them open. */}
       <input
         ref={cameraInputRef}
         type="file"
@@ -92,7 +95,7 @@ export const ImportImagePage = () => {
           id: 'importImage.takePhotoLabel',
           message: 'Take a photo of a recipe',
         })}
-        style={{display: 'none'}}
+        hidden
         onChange={handleFileChange}
       />
       <input
@@ -103,7 +106,7 @@ export const ImportImagePage = () => {
           id: 'importImage.uploadLabel',
           message: 'Upload recipe image',
         })}
-        style={{display: 'none'}}
+        hidden
         onChange={handleFileChange}
       />
     </>
