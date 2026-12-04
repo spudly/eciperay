@@ -59,11 +59,15 @@ test.describe('live, signed out', () => {
 
     // The QA dataset's public recipes are data, not fixtures: assert the
     // page itself renders (its title and search chrome are always
-    // present) rather than any particular recipe.
+    // present) rather than any particular recipe. Since #806 the ONE
+    // search field lives in the header (named 'Search recipes', its
+    // label #542); the page renders no search field of its own.
     await expect(
       page.getByRole('heading', {name: 'Discover recipes'}),
     ).toBeVisible({timeout: 15_000});
-    await expect(page.getByPlaceholder('Search public recipes…')).toBeVisible();
+    await expect(
+      page.getByRole('textbox', {name: 'Search recipes'}),
+    ).toBeVisible();
     expect(pageErrors).toEqual([]);
   });
 });
