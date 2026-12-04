@@ -21,10 +21,17 @@ import {RecipeDetailPage} from './RecipeDetailPage.js';
  * - owner → the owner form (RecipeDetailHost): Delete / Edit /
  *   version history, no guest actions.
  * - signed-in non-owner → the guest form's signed-in variant
- *   (RecipeGuestHost): Save a copy, no owner actions, no sign-up CTA.
- * - signed-out → the guest form's signed-out variant: sign-up CTA
- *   and Clone-this-recipe (which routes to sign-up), no Save a copy,
- *   no owner actions.
+ *   (RecipeGuestHost), no owner actions.
+ * - signed-out → the guest form's signed-out variant, no owner
+ *   actions.
+ * - Since @spudly/ui 16.2 (DS #974) the guest form carries no CTA
+ *   bar at all, for either guest variant: no Save a copy, no
+ *   Sign up free, and no Clone this recipe — those buttons are
+ *   asserted ABSENT below, mirroring RecipeDetailPage.test.tsx as
+ *   updated by #837. The guest cases keep a positive assertion
+ *   (the recipe title wait in the test body, plus an instruction
+ *   body in `presentTexts`) so they still prove the guest form
+ *   rendered.
  */
 const VIEWER_VARIANTS = ['owner', 'signed-in-non-owner', 'signed-out'] as const;
 type ViewerVariant = (typeof VIEWER_VARIANTS)[number];
@@ -41,6 +48,8 @@ type MatrixCase = {
   presentButtons: string[];
   /** Accessible names of buttons that must NOT render. */
   absentButtons: string[];
+  /** Text content that MUST render (positive render proof). */
+  presentTexts?: string[];
 };
 
 const authedDetail = (userId: string) =>
@@ -108,8 +117,14 @@ const MATRIX: MatrixCase[] = [
     setup: () => {
       server.use(authedDetail('other-user'));
     },
-    presentButtons: ['Save a copy'],
-    absentButtons: ['Delete', 'Sign up free'],
+    presentButtons: [],
+    absentButtons: [
+      'Delete',
+      'Save a copy',
+      'Sign up free',
+      'Clone this recipe',
+    ],
+    presentTexts: ['Mix dry ingredients'],
   },
   {
     variant: 'signed-in-non-owner',
@@ -119,23 +134,42 @@ const MATRIX: MatrixCase[] = [
     setup: () => {
       server.use(authedDetail('other-user'));
     },
-    presentButtons: ['Save a copy'],
-    absentButtons: ['Delete', 'Sign up free'],
+    presentButtons: [],
+    absentButtons: [
+      'Delete',
+      'Save a copy',
+      'Sign up free',
+      'Clone this recipe',
+    ],
+    presentTexts: ['Mix dry ingredients'],
   },
   {
     variant: 'signed-out',
     scenario: 'public route, no session',
     route: '/recipe/recipe-uuid-1/test-recipe',
     withAuth: false,
-    presentButtons: ['Sign up free', 'Clone this recipe'],
-    absentButtons: ['Delete', 'Save a copy'],
+    presentButtons: [],
+    absentButtons: [
+      'Delete',
+      'Save a copy',
+      'Sign up free',
+      'Clone this recipe',
+    ],
+    presentTexts: ['Mix dry ingredients'],
   },
 ];
 
 describe('RecipeDetailPage viewer variant matrix (#840, web)', () => {
   test.each(MATRIX)(
     '$variant — $scenario',
-    async ({route, withAuth, setup, presentButtons, absentButtons}) => {
+    async ({
+      route,
+      withAuth,
+      setup,
+      presentButtons,
+      absentButtons,
+      presentTexts,
+    }) => {
       setup?.();
       const isPublic = route.startsWith('/recipe/');
       await renderWithProviders(
@@ -154,21 +188,15 @@ describe('RecipeDetailPage viewer variant matrix (#840, web)', () => {
         </Routes>,
         {route, withAuth},
       );
-      // Explicit timeouts, sized for a loaded CI runner: the guest
-      // form's render is CPU-heavy under full-suite parallelism and
-      // its CTA bar settled after the default 1s (and, on a busy
-      // runner, a 5s) async-query timeout even though the title was
-      // already on screen. 4s + 10s stays inside the suite's 15s
-      // test timeout.
-      await waitFor(
-        () => {
-          expect(screen.getByText('Test Recipe')).toBeInTheDocument();
-        },
-        {timeout: 4000},
-      );
+      await waitFor(() => {
+        expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+      });
+      for (const text of presentTexts ?? []) {
+        expect(await screen.findByText(text)).toBeInTheDocument();
+      }
       for (const name of presentButtons) {
         expect(
-          await screen.findByRole('button', {name}, {timeout: 10000}),
+          await screen.findByRole('button', {name}),
         ).toBeInTheDocument();
       }
       for (const name of absentButtons) {
