@@ -5,6 +5,7 @@ import React from 'react';
 import {
   makeRecipeDetail,
   makeRecipeVersionSummary,
+  VERSION_ID,
 } from '../../__tests__/fixtures/recipe';
 import {makeQueryClient, renderWithProviders} from '../../__tests__/testUtils';
 import {eciperay} from '../../lib/api';
@@ -116,7 +117,31 @@ describe('RecipeDetailView viewer variant matrix (#840, native)', () => {
           ? {user: {id: sessionUserId, email: 'test@example.com'}}
           : null,
       });
-      const recipe = makeRecipeDetail({userId: OWNER_ID});
+      // The instruction override mirrors the existing owner-warning
+      // tests in RecipeDetailView.test.tsx: step 1 references Flour
+      // (i-1) only, so Salt (i-2) is the unmentioned ingredient the
+      // owner warning names.
+      const recipe = makeRecipeDetail({
+        userId: OWNER_ID,
+        instructions: [
+          {
+            id: 'ins-1',
+            recipeVersionId: VERSION_ID,
+            stepNumber: 1,
+            body: 'Mix dry ingredients',
+            estimatedDurationMin: null,
+            ingredientReferences: ['i-1'],
+          },
+          {
+            id: 'ins-2',
+            recipeVersionId: VERSION_ID,
+            stepNumber: 2,
+            body: 'Bake at 350°F',
+            estimatedDurationMin: null,
+            ingredientReferences: [],
+          },
+        ],
+      });
       const utils = await renderWithProviders(
         <RecipeDetailView
           recipe={recipe}
