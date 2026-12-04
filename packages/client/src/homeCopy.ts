@@ -6,6 +6,10 @@
 // recent-recipe count and the shared-with-me copy still consumed by
 // the SharedWithMe views, which migrate in a later tranche.
 export const HOME_RECENT_RECIPE_COUNT = 3;
+// The unified landing page's recipe rail (#832): public recipes only,
+// highest-rated first with recency as the tiebreak (Stephen's decision
+// 2026-12-03) — the rail renders at most this many cards.
+export const HOME_RECIPE_RAIL_COUNT = 10;
 // The shared-with-me empty state in its two sentences: hosts that
 // render a single message use the composed constant; the DS
 // RecipesPage's shared-with-me configuration takes the sentences

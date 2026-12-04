@@ -1,8 +1,10 @@
 import type {RecipeDetail} from '@eciperay/types';
 
 import {makeRecipeDetail} from './test/fixtures/recipe.js';
+import {HOME_RECIPE_RAIL_COUNT} from './homeCopy.js';
 import {
   getRecipeListNextPageParam,
+  homeRecipeRailQueryOptions,
   homeRecentlyViewedRecipesQueryOptions,
   publicRecipeDiscoveryInfiniteQueryOptions,
   RECIPE_FORM_SEARCH_LIMIT,
@@ -460,5 +462,32 @@ describe('recipeListQuery', () => {
     // recipe still resolves and the missing one is simply omitted.
     const recipes = await options.queryFn();
     expect(recipes.map(recipe => recipe.id)).toEqual(['recipe-a']);
+  });
+
+  test('builds the home recipe rail as one highest-rated public page', async () => {
+    const listPublic = jest.fn().mockResolvedValue([]);
+    const options = homeRecipeRailQueryOptions(listPublic);
+
+    expect(options.queryKey).toEqual([
+      'recipes',
+      {search: 'home-recipe-rail'},
+    ]);
+    await options.queryFn();
+    // Public-only endpoint, rating sort (the server orders rating
+    // desc with recency as tiebreak), exactly one rail-sized page.
+    expect(listPublic).toHaveBeenCalledWith({
+      limit: HOME_RECIPE_RAIL_COUNT,
+      offset: 0,
+      sort: 'rating',
+      sortDir: 'desc',
+    });
+  });
+
+  test('home recipe rail resolves the public items it fetched', async () => {
+    const items = [{id: 'pub-1'}, {id: 'pub-2'}];
+    const listPublic = jest.fn().mockResolvedValue(items);
+    const options = homeRecipeRailQueryOptions(listPublic);
+
+    await expect(options.queryFn()).resolves.toEqual(items);
   });
 });
