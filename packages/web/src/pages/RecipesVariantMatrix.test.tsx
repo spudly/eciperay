@@ -89,8 +89,11 @@ describe('RecipesPage viewer variant matrix (#840, web)', () => {
       setup?.();
       await renderWithProviders(<RecipesPage />, {withAuth});
       for (const text of presentTexts) {
+        // getAllByText: a title can legitimately appear in two
+        // sections at once (the shared row and the discovery row
+        // both carry the default fixture's "Shared Pasta").
         await waitFor(() => {
-          expect(screen.getByText(text)).toBeInTheDocument();
+          expect(screen.getAllByText(text).length).toBeGreaterThan(0);
         });
       }
       for (const name of presentButtons) {
