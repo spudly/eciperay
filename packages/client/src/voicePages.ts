@@ -1,6 +1,6 @@
 import type {Voice} from '@spudly/ui';
 
-export const voicePages: Pick<Voice, 'consentPreferencesPage' | 'routeErrorPage' | 'payPage' | 'addRecipeMenuPage' | 'manualEntryPage' | 'legalDocumentPage' | 'autocompletePicker' | 'alert' | 'fixedActionBanner' | 'checkboxSelectList' | 'selectField' | 'colorPickerField' | 'starRatingInput' | 'removableField' | 'stepOverlay' | 'secretRevealPanel' | 'recipeOverviewPanel' | 'recipeIngredientsPanel' | 'nutritionPanel'> = {
+export const voicePages: Pick<Voice, 'consentPreferencesPage' | 'routeErrorPage' | 'payPage' | 'addRecipeMenuPage' | 'manualEntryPage' | 'legalDocumentPage' | 'autocompletePicker' | 'alert' | 'fixedActionBanner' | 'checkboxSelectList' | 'selectField' | 'colorPickerField' | 'starRatingInput' | 'stepOverlay' | 'secretRevealPanel' | 'recipeOverviewPanel' | 'recipeIngredientsPanel' | 'nutritionPanel'> = {
   consentPreferencesPage: {
     title: 'Privacy choices',
     description:
@@ -70,7 +70,6 @@ export const voicePages: Pick<Voice, 'consentPreferencesPage' | 'routeErrorPage'
     ratedLabel: (value: number) => `Rated ${value} out of 5 stars`,
     rateLabel: (star: number) => `Rate ${star} out of 5 stars`,
   },
-  removableField: {removeLabel: 'Remove'},
   stepOverlay: {doneLabel: 'Done'},
   secretRevealPanel: {
     title: 'Your secret',
