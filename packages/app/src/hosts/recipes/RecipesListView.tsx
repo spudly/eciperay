@@ -20,8 +20,6 @@ import type {
   CookLogInput,
   PublicRecipeDiscoveryItem,
   RecipeDetail,
-  RecipeListSort,
-  RecipeListSortDir,
 } from '@eciperay/types';
 import {
   RecipesPage,
@@ -167,20 +165,6 @@ export const RecipesListView = ({
   onLoadMore,
   search,
   onSearchChange,
-  ingredient,
-  onIngredientChange,
-  minCalories,
-  onMinCaloriesChange,
-  maxCalories,
-  onMaxCaloriesChange,
-  minSatiety,
-  onMinSatietyChange,
-  maxSatiety,
-  onMaxSatietyChange,
-  sort,
-  onSortChange,
-  sortDir,
-  onSortDirChange,
   loadMoreErrorMessage,
   onLoadMoreRetry,
   ownErrorMessage,
@@ -343,24 +327,6 @@ export const RecipesListView = ({
       onLoadMore={onLoadMore}
       search={search}
       onSearchChange={onSearchChange}
-      ingredient={ingredient}
-      onIngredientChange={onIngredientChange}
-      minCalories={minCalories}
-      onMinCaloriesChange={onMinCaloriesChange}
-      maxCalories={maxCalories}
-      onMaxCaloriesChange={onMaxCaloriesChange}
-      minSatiety={minSatiety}
-      onMinSatietyChange={onMinSatietyChange}
-      maxSatiety={maxSatiety}
-      onMaxSatietyChange={onMaxSatietyChange}
-      sort={sort}
-      onSortChange={value => {
-        onSortChange(value as RecipeListSort);
-      }}
-      sortDir={sortDir}
-      onSortDirChange={value => {
-        onSortDirChange(value as RecipeListSortDir);
-      }}
     />
   );
 };

@@ -117,6 +117,15 @@ export default defineConfig(({mode}) => {
           find: /^react-native-svg$/,
           replacement: 'react-native-svg/lib/module/index.js',
         },
+        // @spudly/ui 16.2's SelectField imports
+        // @react-native-picker/picker; its package's react-native
+        // entry is Flow-typed source Node/Vite cannot parse, so
+        // resolve the package to its compiled ESM entry, whose
+        // .web.js variants the extension resolution above selects.
+        {
+          find: /^@react-native-picker\/picker$/,
+          replacement: '@react-native-picker/picker/dist/module/index.js',
+        },
         // The shared core .po catalogs (#681) are subpath imports of
         // @eciperay/client: resolve them to the client source files
         // explicitly. The bare-package alias below is anchored — an

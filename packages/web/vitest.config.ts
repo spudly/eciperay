@@ -64,6 +64,16 @@ export default defineConfig({
         find: /^react-native-svg$/,
         replacement: 'react-native-svg/lib/module/index.js',
       },
+      // @spudly/ui 16.2's SelectField imports
+      // @react-native-picker/picker; its package's react-native
+      // entry is Flow-typed source Node/Vite cannot parse
+      // (SyntaxError: Unexpected token 'typeof' in every suite), so
+      // resolve the package to its compiled ESM entry, whose
+      // .web.js variants the extension resolution above selects.
+      {
+        find: /^@react-native-picker\/picker$/,
+        replacement: '@react-native-picker/picker/dist/module/index.js',
+      },
       {
         find: /^@eciperay\/client\/test\/fixtures\/recipe$/,
         replacement: path.join(
@@ -139,6 +149,7 @@ export default defineConfig({
           // react-native package, which Node cannot parse — the
           // same failure the comment above describes.
           /react-native-svg/,
+          /@react-native-picker/,
         ],
       },
     },
