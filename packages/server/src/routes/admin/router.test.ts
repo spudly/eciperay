@@ -154,7 +154,7 @@ describe('GET /admin/data-quality', () => {
       .get('/api/admin/data-quality')
       .set('Authorization', AUTH);
     expect(res.status).toBe(200);
-    const items = responseBody(res).items as {
+    const items = responseBody(res).items as unknown as {
       recipeId: string;
       ownerEmail: string;
       issues: string[];
