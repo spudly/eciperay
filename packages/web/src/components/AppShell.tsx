@@ -1,5 +1,5 @@
 import {useEffect, useState, type ReactNode} from 'react';
-import {queryKeys, useAuth} from '@eciperay/client';
+import {queryKeys, recipeSearchHelp, useAuth} from '@eciperay/client';
 import {AppShellPage, type AppShellPageNavItem} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
 import {
@@ -149,6 +149,11 @@ export const AppShell = ({children}: AppShellProps) => {
         search={{
           label: 'Search recipes',
           placeholder: 'Search recipes…',
+          // The single search field (#806, DS #973): the header
+          // search drives the recipes page, and its inline help
+          // trigger opens the #611 syntax popover — the help data
+          // is host content (@eciperay/client's recipeSearchHelp).
+          searchHelp: recipeSearchHelp,
           value: term,
           onValueChange: setTerm,
           onSubmit: () => {

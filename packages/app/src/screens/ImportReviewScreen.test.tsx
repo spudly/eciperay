@@ -295,11 +295,15 @@ describe('ImportReviewScreen provenance arms (#787 tranche C)', () => {
   });
 
   test('patches provenance when the type is changed before accepting', async () => {
-    const {findByText, getByText, getByDisplayValue} =
+    const {findByText, getByText, getByDisplayValue, getByLabelText} =
       await renderWithProviders(<ImportReviewScreen {...stackProps} />);
     expect(await findByText('Review Import')).toBeTruthy();
-    await fireEvent.press(getByText('Website'));
-    await fireEvent.press(await findByText('Cookbook'));
+    // Since @spudly/ui 16.2 (DS #991) the provenance SelectField is the
+    // platform Picker on native: fire its onValueChange with the
+    // Cookbook option's value instead of pressing option rows.
+    await act(async () => {
+      fireEvent(getByLabelText('Provenance'), 'onValueChange', 'cookbook');
+    });
     // The type change keeps the entered value; replacing it under the
     // Cookbook type resolves to a cookbook provenance record.
     await fireEvent.changeText(

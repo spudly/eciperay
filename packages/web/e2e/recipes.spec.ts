@@ -26,11 +26,13 @@ test.describe('authenticated recipes', () => {
     await expect(page.getByText('E2E Tomato Pasta')).toBeVisible();
     await expect(page.getByText('E2E Lentil Soup')).toBeVisible();
 
-    // The page's own search box: the DS shell renders no <main>
-    // landmark (#451), so distinguish by accessible name — the shell
-    // header's search field is named 'Search recipes' (its label,
-    // #542) while the page field's name is its placeholder text.
-    await page.getByRole('textbox', {name: 'Search recipes…'}).fill('Lentil');
+    // The header search is the page's ONE search field (#806): the
+    // page renders no field of its own, and the header field — named
+    // 'Search recipes' (its label, #542) — drives the list on
+    // submit, navigating to /recipes?q=<term>.
+    const headerSearch = page.getByRole('textbox', {name: 'Search recipes'});
+    await headerSearch.fill('Lentil');
+    await headerSearch.press('Enter');
 
     // One retrying assertion over both titles: the pair must hold in
     // the SAME state. Soup alone is visible in the unfiltered list,

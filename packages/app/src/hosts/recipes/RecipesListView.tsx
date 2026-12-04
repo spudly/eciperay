@@ -20,8 +20,6 @@ import type {
   CookLogInput,
   PublicRecipeDiscoveryItem,
   RecipeDetail,
-  RecipeListSort,
-  RecipeListSortDir,
 } from '@eciperay/types';
 import {
   RecipesPage,
@@ -47,7 +45,25 @@ import {recipeHref} from '../../lib/deepLinks';
  */
 type RecipesListViewOwnProps = Omit<
   RecipesListViewProps,
-  'onRecipeDelete' | 'onRecipePress'
+  | 'onRecipeDelete'
+  | 'onRecipePress'
+  // The page's filter controls are gone (#806, DS #973): filtering
+  // lives in the search query's syntax (#611), so the view carries
+  // only the search pair from the shared filter controls.
+  | 'ingredient'
+  | 'onIngredientChange'
+  | 'minCalories'
+  | 'onMinCaloriesChange'
+  | 'maxCalories'
+  | 'onMaxCaloriesChange'
+  | 'minSatiety'
+  | 'onMinSatietyChange'
+  | 'maxSatiety'
+  | 'onMaxSatietyChange'
+  | 'sort'
+  | 'onSortChange'
+  | 'sortDir'
+  | 'onSortDirChange'
 > & {
   /**
    * The own list's next-page failure, composed by the screen (which owns the
@@ -167,20 +183,6 @@ export const RecipesListView = ({
   onLoadMore,
   search,
   onSearchChange,
-  ingredient,
-  onIngredientChange,
-  minCalories,
-  onMinCaloriesChange,
-  maxCalories,
-  onMaxCaloriesChange,
-  minSatiety,
-  onMinSatietyChange,
-  maxSatiety,
-  onMaxSatietyChange,
-  sort,
-  onSortChange,
-  sortDir,
-  onSortDirChange,
   loadMoreErrorMessage,
   onLoadMoreRetry,
   ownErrorMessage,
@@ -343,24 +345,6 @@ export const RecipesListView = ({
       onLoadMore={onLoadMore}
       search={search}
       onSearchChange={onSearchChange}
-      ingredient={ingredient}
-      onIngredientChange={onIngredientChange}
-      minCalories={minCalories}
-      onMinCaloriesChange={onMinCaloriesChange}
-      maxCalories={maxCalories}
-      onMaxCaloriesChange={onMaxCaloriesChange}
-      minSatiety={minSatiety}
-      onMinSatietyChange={onMinSatietyChange}
-      maxSatiety={maxSatiety}
-      onMaxSatietyChange={onMaxSatietyChange}
-      sort={sort}
-      onSortChange={value => {
-        onSortChange(value as RecipeListSort);
-      }}
-      sortDir={sortDir}
-      onSortDirChange={value => {
-        onSortDirChange(value as RecipeListSortDir);
-      }}
     />
   );
 };

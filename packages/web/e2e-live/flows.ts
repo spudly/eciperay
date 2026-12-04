@@ -73,11 +73,13 @@ export const openRecipeFromList = async (
   title: string,
 ): Promise<void> => {
   await page.goto('/recipes');
-  // The page's own search box, by accessible name: the DS shell
-  // renders no <main> landmark (#451), and the shell header's search
-  // field is named 'Search recipes' (its label, #542) while the page
-  // field's name is its placeholder text.
-  await page.getByRole('textbox', {name: 'Search recipes…'}).fill(title);
+  // The header search is the page's ONE search field (#806): the page
+  // renders no field of its own, and the header field — named
+  // 'Search recipes' (its label, #542) — drives the list on submit,
+  // navigating to /recipes?q=<term>.
+  const headerSearch = page.getByRole('textbox', {name: 'Search recipes'});
+  await headerSearch.fill(title);
+  await headerSearch.press('Enter');
   // Click the OWN-list entry (href /recipes/<id>/<slug>), not just any
   // text match: since #610 removed recipe status, a public-by-default
   // recipe also appears in the page's Discover section, whose entry
@@ -129,11 +131,12 @@ export const deleteRecipeViaUi = async (
       response.url().includes('search=') &&
       response.request().method() === 'GET',
   );
-  // The page's own search box, by accessible name: the DS shell
-  // renders no <main> landmark (#451), and the shell header's search
-  // field is named 'Search recipes' (its label, #542) while the page
-  // field's name is its placeholder text.
-  await page.getByRole('textbox', {name: 'Search recipes…'}).fill(title);
+  // The header search is the page's ONE search field (#806): fill it
+  // and submit with Enter, which navigates to /recipes?q=<term> and
+  // refetches the (server-filtered) list.
+  const headerSearch = page.getByRole('textbox', {name: 'Search recipes'});
+  await headerSearch.fill(title);
+  await headerSearch.press('Enter');
   const response = await searchResponse;
   expect(response.ok()).toBe(true);
   const recipes = (await response.json()) as Array<{title?: string}>;

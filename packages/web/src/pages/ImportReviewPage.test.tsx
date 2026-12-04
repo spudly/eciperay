@@ -1,4 +1,4 @@
-import {fireEvent, screen, waitFor} from '@testing-library/react';
+import {screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Route, Routes, useLocation} from 'react-router-dom';
 import {beforeEach, describe, expect, test, vi} from 'vitest';
@@ -422,13 +422,10 @@ describe('ImportReviewPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Imported Pasta')).toBeInTheDocument();
     });
-    await userEvent.click(screen.getByRole('combobox'));
-    // The Tamagui select's options carry pointer-events: none in jsdom,
-    // which userEvent refuses to click; fireEvent dispatches the click
-    // the option's handler expects.
-    fireEvent.click(
-      await screen.findByRole('option', {name: 'Cookbook'}),
-    );
+    // Since @spudly/ui 16.2 (DS #991) the web SelectField is a real
+    // native <select>: select the Cookbook option by its value
+    // instead of clicking a custom overlay option.
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'cookbook');
     const valueField = await screen.findByLabelText('Cookbook name');
     await userEvent.clear(valueField);
     await userEvent.type(valueField, 'Family Cookbook');

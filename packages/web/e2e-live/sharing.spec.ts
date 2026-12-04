@@ -70,7 +70,12 @@ test.describe('live sharing', () => {
         anon.getByRole('heading', {name: created.title}),
       ).toBeVisible({timeout: 15_000});
       await anon.goto('/recipes');
-      await anon.getByPlaceholder('Search public recipes…').fill(created.title);
+      // Since #806 the ONE search field lives in the header (named
+      // 'Search recipes', its label #542) and drives Discover on
+      // submit; the page renders no search field of its own.
+      const anonSearch = anon.getByRole('textbox', {name: 'Search recipes'});
+      await anonSearch.fill(created.title);
+      await anonSearch.press('Enter');
       await expect(anon.getByText(created.title).first()).toBeVisible({
         timeout: 15_000,
       });
@@ -100,7 +105,11 @@ test.describe('live sharing', () => {
       // settle anchor — it proves the search actually ran before the
       // absence is asserted. The public page no longer renders it either.
       await anon.goto('/recipes');
-      await anon.getByPlaceholder('Search public recipes…').fill(created.title);
+      const anonSearchAgain = anon.getByRole('textbox', {
+        name: 'Search recipes',
+      });
+      await anonSearchAgain.fill(created.title);
+      await anonSearchAgain.press('Enter');
       await expect(
         anon.getByText(
           'No public recipes match that search — try a broader craving.',
@@ -184,21 +193,25 @@ test.describe('live sharing', () => {
         anon.getByRole('heading', {name: created.title}),
       ).toHaveCount(0);
 
-      // With the token the guest sees the full recipe, plus the sign-in /
-      // sign-up option the public page offers signed-out visitors.
+      // With the token the guest sees the full recipe, plus the sign-in
+      // prompt the signed-out shell offers guests.
       await anon.goto(
         `/recipe/${created.id}/${link.slug}?t=${link.shareToken}`,
       );
       await expect(
         anon.getByRole('heading', {name: created.title}),
       ).toBeVisible({timeout: 15_000});
-      // The public page's signed-out CTA is a 'Sign up free' button (the
-      // DS page's onSignUpPress callback navigates to /signup) — there is
-      // no /signup anchor on the page; the header's Sign in link is the
-      // only anchor. Assert both guest prompts.
+      // Since @spudly/ui 16.2 (DS #974, adopted by #806) the guest
+      // recipe form carries no CTA bar — the 'Sign up free' button was
+      // removed by design, and the web unit tests
+      // (RecipeDetailPage.test.tsx / RecipeGuestHost) assert its
+      // absence. The guest's sign-in prompt is now the header's
+      // 'Sign in' action (the signed-out AppShell action), asserted
+      // below; assert the removed CTA stays absent so this contract
+      // cannot silently regress in either direction.
       await expect(
         anon.getByRole('button', {name: 'Sign up free'}),
-      ).toBeVisible({timeout: 15_000});
+      ).toHaveCount(0);
       // The header's Sign in link is the FIRST Sign in link on the
       // page: the shared footer also carries one (#619), so an
       // unscoped query is ambiguous. The old PublicHeader was a
