@@ -1,0 +1,63 @@
+import type {RecipeProvenance, RecipeVisibility} from './recipe.js';
+
+/**
+ * Admin data-quality queue (#831): recipes across ALL users with
+ * warnings or missing data, plus the in-page mechanical fixes.
+ *
+ * Issue kinds are the union of the missing-data flags the aggregate
+ * endpoint computes (no image, no provenance, never linked) and the
+ * warning kinds from the shared warnings engine
+ * (`packages/client/src/recipeWarnings.ts`, `RecipeWarning['kind']`).
+ */
+export type AdminDataQualityIssueKind =
+  | 'no-image'
+  | 'no-provenance'
+  | 'never-linked'
+  | 'unmentioned-ingredient'
+  | 'missing-ingredient'
+  | 'collective-mention';
+
+/** One warning on a queued recipe, mirroring the client's RecipeWarning. */
+export type AdminDataQualityWarning =
+  | {kind: 'unmentioned-ingredient'; ingredientName: string}
+  | {kind: 'missing-ingredient'; ingredientName: string; stepNumber: number}
+  | {kind: 'collective-mention'; term: string; stepNumber: number};
+
+export type AdminDataQualityItem = {
+  recipeId: string;
+  versionId: string;
+  title: string;
+  ownerId: string;
+  ownerEmail: string;
+  visibility: RecipeVisibility;
+  imageUrl: string | null;
+  provenance: RecipeProvenance | null;
+  warnings: AdminDataQualityWarning[];
+  /** Every issue kind applying to this recipe (warnings + missing data). */
+  issues: AdminDataQualityIssueKind[];
+  /**
+   * AI reword is offered on PRIVATE recipes only (#831, Stephen's
+   * 2026-12-03 answer): rewording happens while a recipe is still
+   * private, before it can be made public.
+   */
+  canReword: boolean;
+  /**
+   * Make-public requires provenance (#831, Stephen's 2026-12-03
+   * answer): false while provenance is null — the row must set
+   * provenance first (an explicit `unknown` source satisfies it).
+   */
+  canMakePublic: boolean;
+};
+
+export type AdminDataQualityResponse = {
+  items: AdminDataQualityItem[];
+};
+
+/** Result of one admin action on one recipe. */
+export type AdminDataQualityActionResult = {
+  recipeId: string;
+  /** Machine outcome of the underlying flow, e.g. the image outcome. */
+  outcome: string;
+  /** Present when the action created a new recipe version (reword). */
+  versionId?: string;
+};

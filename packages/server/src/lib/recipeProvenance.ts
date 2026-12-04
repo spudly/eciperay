@@ -116,5 +116,11 @@ export const defaultVisibilityForProvenance = (
   if (provenance.source === 'other' && !provenance.detail) {
     return 'private';
   }
+  // An explicit `unknown` provenance (#831) satisfies the recorded-
+  // provenance requirement for an explicit make-public action, but a
+  // new recipe does not publish itself by default on an unknown source.
+  if (provenance.source === 'unknown') {
+    return 'private';
+  }
   return 'public';
 };

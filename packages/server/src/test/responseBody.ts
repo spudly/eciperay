@@ -62,11 +62,13 @@ export type ResponseBody = {
   ingredient: ResponseBody;
   isAdmin: ResponseBody;
   issues: ResponseBody;
+  items: ResponseBody;
   links: ResponseBody;
   message: ResponseBody;
   name: ResponseBody;
   notes: ResponseBody;
   nutritionGoals: ResponseBody;
+  outcome: ResponseBody;
   paddleCustomerId: ResponseBody;
   path: ResponseBody;
   periodEndsAt: ResponseBody;

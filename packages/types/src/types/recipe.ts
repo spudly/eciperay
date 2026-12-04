@@ -19,7 +19,14 @@ export type RecipeProvenanceSource =
   | 'import_text'
   | 'import_bulk'
   | 'shared_clone'
-  | 'other';
+  | 'other'
+  /**
+   * Explicit "source genuinely isn't known" (#831, Stephen's
+   * 2026-12-03 decision): a SET provenance record, so it satisfies
+   * the make-public provenance requirement — distinct from a null
+   * provenance (never recorded).
+   */
+  | 'unknown';
 
 export type RecipeProvenance = {
   source: RecipeProvenanceSource;
