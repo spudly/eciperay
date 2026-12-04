@@ -87,6 +87,46 @@ export const buildAppShellProps = (
   search: {
     label: 'Search recipes',
     placeholder: 'Search recipes…',
+    // The single search field's syntax help (#806, DS #973): the
+    // #611 grammar as data, mirroring @eciperay/client's
+    // recipeSearchHelp (the server cannot import the client subpath
+    // for this — it mirrors the shell data here, as above).
+    searchHelp: {
+      label: 'Search syntax',
+      title: 'Search syntax',
+      intro: 'Combine plain words with qualifiers — every term must match.',
+      entries: [
+        {
+          syntax: 'chicken',
+          description: 'Matches the title, description, or an ingredient.',
+        },
+        {
+          syntax: '"chicken soup"',
+          description: 'Exact phrase, words in order.',
+        },
+        {
+          syntax: 'title:soup',
+          description: 'Search titles only. Also desc:, ingredient:, tag:.',
+        },
+        {
+          syntax: 'tag:dinner,quick',
+          description: 'Has either tag (comma means or).',
+        },
+        {
+          syntax: '-ingredient:peanuts',
+          description: 'Exclude a word or qualifier.',
+        },
+        {
+          syntax: 'is:public',
+          description: 'Limit by scope: public, shared, or mine.',
+        },
+        {
+          syntax: 'calories:<600',
+          description:
+            'Numeric comparison — also rating:, protein:, satiety: with >, >=, <, <=.',
+        },
+      ],
+    },
     value: '',
     onValueChange: noop,
     onSubmit: noop,

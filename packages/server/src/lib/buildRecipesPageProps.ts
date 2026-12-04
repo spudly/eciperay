@@ -44,7 +44,6 @@ export const buildRecipesPageProps = (
 ): RecipesPageProps => ({
   variant: 'public',
   title: 'Discover recipes',
-  searchPlaceholder: 'Search public recipes…',
   emptyMessage:
     'No public recipes yet — new dishes show up here as cooks share them.',
   errorMessage: null,
@@ -63,20 +62,6 @@ export const buildRecipesPageProps = (
   onLoadMore: noop,
   search: '',
   onSearchChange: noop,
-  ingredient: '',
-  onIngredientChange: noop,
-  minCalories: '',
-  onMinCaloriesChange: noop,
-  maxCalories: '',
-  onMaxCaloriesChange: noop,
-  minSatiety: '',
-  onMinSatietyChange: noop,
-  maxSatiety: '',
-  onMaxSatietyChange: noop,
-  sort: 'newest',
-  onSortChange: noop,
-  sortDir: 'desc',
-  onSortDirChange: noop,
 });
 
 // ---------------------------------------------------------------------------
@@ -159,18 +144,4 @@ export const buildSignedInRecipesPageProps = (data: {
   onLoadMore: noop,
   search: '',
   onSearchChange: noop,
-  ingredient: '',
-  onIngredientChange: noop,
-  minCalories: '',
-  onMinCaloriesChange: noop,
-  maxCalories: '',
-  onMaxCaloriesChange: noop,
-  minSatiety: '',
-  onMinSatietyChange: noop,
-  maxSatiety: '',
-  onMaxSatietyChange: noop,
-  sort: 'newest',
-  onSortChange: noop,
-  sortDir: 'desc',
-  onSortDirChange: noop,
 });

@@ -220,6 +220,7 @@ export type {
   TagsViewProps,
 } from './ui/viewComponents.js';
 export {useRecipeListFilters} from './useRecipeListFilters.js';
+export {recipeSearchHelp} from './searchHelpContent.js';
 export {useAccessTokensProps} from './useAccessTokensProps.js';
 export {
   useRecipeSharingProps,
