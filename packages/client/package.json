@@ -12,6 +12,7 @@
     "./recipeScaling": "./src/recipeScaling.ts",
     "./recipeEngagement": "./src/recipeEngagement.ts",
     "./recipeListDisplay": "./src/recipeListDisplay.ts",
+    "./recipeWarnings": "./src/recipeWarnings.ts",
     "./resizedImageUrl": "./src/resizedImageUrl.ts",
     "./test/fixtures/recipe": "./src/test/fixtures/recipe.ts"
   },

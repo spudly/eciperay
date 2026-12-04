@@ -1,5 +1,6 @@
 import type {ApiClient} from './createApiClient.js';
 import {createAccountApi} from './accountApi.js';
+import {createAdminApi} from './adminApi.js';
 import {createAiApi} from './aiApi.js';
 import {createAuthApi} from './authApi.js';
 import {createBillingApi} from './billingApi.js';
@@ -29,6 +30,7 @@ export const createEciperayClient = (api: ApiClient) => ({
   discovery: createDiscoveryApi(api),
   tweakAi: createTweakAiApi(api),
   createAi: createCreateAiApi(api),
+  admin: createAdminApi(api),
 });
 
 export type EciperayClient = ReturnType<typeof createEciperayClient>;

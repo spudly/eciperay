@@ -1,0 +1,62 @@
+import type {Request} from 'express';
+import {Router} from 'express';
+
+import {query as defaultQuery} from '../../db/query.js';
+import {requireAdmin} from '../../middleware/requireAdmin.js';
+import {requireAuth, type AuthedRequest} from '../../middleware/requireAuth.js';
+
+import {
+  adminGenerateImage,
+  adminMakePublic,
+  adminRunLinking,
+  adminSetProvenance,
+} from './actions.js';
+import {getDataQuality} from './getDataQuality.js';
+import {adminRewordRecipe} from './rewordRecipe.js';
+
+type QueryFn = typeof defaultQuery;
+
+const a = (req: Request) => req as AuthedRequest;
+
+/**
+ * Admin data-quality routes (#831): every route sits behind
+ * requireAuth + requireAdmin — the queue spans all users' recipes,
+ * so admin is checked in the database on every call (#621 pattern).
+ */
+export const createAdminRouter = (queryFn: QueryFn) => {
+  const router = Router();
+  router.get('/data-quality', requireAuth, requireAdmin(queryFn), (_req, res) =>
+    getDataQuality(res, queryFn),
+  );
+  router.post(
+    '/data-quality/:recipeId/generate-image',
+    requireAuth,
+    requireAdmin(queryFn),
+    (req, res) => adminGenerateImage(a(req), res, queryFn),
+  );
+  router.post(
+    '/data-quality/:recipeId/link-ingredients',
+    requireAuth,
+    requireAdmin(queryFn),
+    (req, res) => adminRunLinking(a(req), res, queryFn),
+  );
+  router.post(
+    '/data-quality/:recipeId/provenance',
+    requireAuth,
+    requireAdmin(queryFn),
+    (req, res) => adminSetProvenance(a(req), res, queryFn),
+  );
+  router.post(
+    '/data-quality/:recipeId/reword',
+    requireAuth,
+    requireAdmin(queryFn),
+    (req, res) => adminRewordRecipe(a(req), res, queryFn),
+  );
+  router.post(
+    '/data-quality/:recipeId/make-public',
+    requireAuth,
+    requireAdmin(queryFn),
+    (req, res) => adminMakePublic(a(req), res, queryFn),
+  );
+  return router;
+};
