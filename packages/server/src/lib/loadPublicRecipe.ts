@@ -107,6 +107,13 @@ export const loadPublicRecipe = async (
     viewerRating: ratings.viewerRating,
     viewerRatingIsStale: ratings.viewerRatingIsStale,
     ...(slugMismatch ? {slugMismatch: true} : {}),
+    // Viewer-relative ownership (#825): the recipe payload itself
+    // never names the owner, but a signed-in owner on the public
+    // route needs to know the recipe is theirs so the web host can
+    // render the owner form. Only ever set (true) for the owner.
+    ...(userId !== undefined && userId === row.user_id
+      ? {viewerIsOwner: true}
+      : {}),
   };
   return {kind: 'ok', body};
 };

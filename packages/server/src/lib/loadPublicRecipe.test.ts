@@ -40,6 +40,47 @@ describe('loadPublicRecipe', () => {
     expect('userId' in result.body.recipe).toBe(false);
     expect(result.body.canonicalSlug).toBe('pasta');
     expect(result.body.slugMismatch).toBeUndefined();
+    expect(result.body.viewerIsOwner).toBeUndefined();
+  });
+
+  test('flags viewerIsOwner when the viewer owns the recipe (#825)', async () => {
+    mockPublicRecipeQueries();
+
+    const result = await loadPublicRecipe(
+      {
+        id: '11111111-1111-4111-8111-111111111111',
+        requestedSlug: 'pasta',
+        userId: 'owner-uuid',
+      },
+      mockQuery,
+    );
+
+    expect(result.kind).toBe('ok');
+    if (result.kind !== 'ok') {
+      return;
+    }
+    expect(result.body.viewerIsOwner).toBe(true);
+    // The flag is viewer-relative only: the payload still names no owner.
+    expect('userId' in result.body.recipe).toBe(false);
+  });
+
+  test('does not flag viewerIsOwner for a signed-in non-owner (#825)', async () => {
+    mockPublicRecipeQueries();
+
+    const result = await loadPublicRecipe(
+      {
+        id: '11111111-1111-4111-8111-111111111111',
+        requestedSlug: 'pasta',
+        userId: 'someone-else-uuid',
+      },
+      mockQuery,
+    );
+
+    expect(result.kind).toBe('ok');
+    if (result.kind !== 'ok') {
+      return;
+    }
+    expect(result.body.viewerIsOwner).toBeUndefined();
   });
 
   test('flags a slug mismatch against the canonical slug', async () => {
