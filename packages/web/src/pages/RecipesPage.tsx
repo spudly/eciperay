@@ -683,6 +683,21 @@ const PublicRecipesPage = () => {
   const {filters, controls} = useRecipeListFilters({
     defaultSort: 'newest',
   });
+  // Seed the search from the header search's `q` param (#806): the
+  // shell renders its search for signed-out viewers too, and its
+  // submit navigates here with `?q=<term>` — the signed-in host
+  // seeds from it, and this public host must follow the same
+  // single-search contract or a signed-out header search would
+  // silently filter nothing.
+  const [searchParams] = useSearchParams();
+  const headerSearch = searchParams.get('q') ?? '';
+  const onSearchChangeRef = useRef(controls.onSearchChange);
+  useEffect(() => {
+    onSearchChangeRef.current = controls.onSearchChange;
+  });
+  useEffect(() => {
+    onSearchChangeRef.current(headerSearch);
+  }, [headerSearch]);
 
   const {
     data,

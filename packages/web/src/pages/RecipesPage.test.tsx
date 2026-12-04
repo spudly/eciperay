@@ -36,6 +36,25 @@ const resetWindowScroll = () => {
   });
 };
 
+// Single-search contract (#806, DS #973): the page renders no search
+// input or Filters UI of its own — the shell's header search drives
+// the list by navigating to /recipes?q=<term>, and this host seeds
+// its search state from that param. Tests drive search the same way:
+// a button that navigates, exactly as the header form's submit does.
+const NavigateButton = ({to, label}: {to: string; label: string}) => {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        void navigate(to);
+      }}
+    >
+      {label}
+    </button>
+  );
+};
+
 const makeOwnPage = (prefix: string, count: number) =>
   Array.from({length: count}, (_, index) =>
     makeRecipeDetail({
@@ -47,10 +66,12 @@ const makeOwnPage = (prefix: string, count: number) =>
 
 // The host renders the design system's RecipesPage (B7 cluster 5);
 // these tests drive that page's real DOM: rows are links named for
-// the recipe (the text block's name carries the subtitle), the
+// the recipe (the text block's name carries the subtitle), and the
 // log-cook control is the row's rating stars (or a single star
-// button when unrated), and the filters sit behind the page's
-// "Add a filter" chooser until added.
+// button when unrated). Since the single-search adoption (#806) the
+// page renders no search input or Filters UI: search is driven by
+// the header search's ?q= param, and any other filter state arrives
+// only through saved location state (#468).
 describe('RecipesPage', () => {
   test('shows recipe thumbnails when imageUrl is present', async () => {
     server.use(
@@ -120,13 +141,25 @@ describe('RecipesPage', () => {
   });
 
   test('lists recipes and searches', async () => {
-    await renderWithProviders(<RecipesPage />);
+    await renderWithProviders(
+      <>
+        <NavigateButton
+          to="/recipes?q=Nonexistent"
+          label="Header search"
+        />
+        <RecipesPage />
+      </>,
+    );
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
-    await userEvent.type(
-      screen.getByPlaceholderText('Search recipes…'),
-      'Nonexistent',
+    // No in-page search input exists anymore (#806): the header
+    // search is the only search surface.
+    expect(
+      screen.queryByPlaceholderText('Search recipes…'),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Header search'}),
     );
     await waitFor(() => {
       expect(screen.getByText('No recipes found.')).toBeInTheDocument();
@@ -326,7 +359,19 @@ describe('RecipesPage', () => {
   // recipe returns it comes back closed (the pre-adoption cards got
   // this for free when the card unmounted).
   test('a row that leaves and returns comes back with its form closed', async () => {
-    await renderWithProviders(<RecipesPage />);
+    await renderWithProviders(
+      <>
+        <NavigateButton
+          to="/recipes?q=Nonexistent"
+          label="Header search"
+        />
+        <NavigateButton
+          to="/recipes"
+          label="Clear header search"
+        />
+        <RecipesPage />
+      </>,
+    );
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
@@ -336,14 +381,16 @@ describe('RecipesPage', () => {
     await waitFor(() => {
       expect(screen.getByText('How did it go?')).toBeInTheDocument();
     });
-    await userEvent.type(
-      screen.getByPlaceholderText('Search recipes…'),
-      'Nonexistent',
+    // The header search filters the row out of the list.
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Header search'}),
     );
     await waitFor(() => {
       expect(screen.getByText('No recipes found.')).toBeInTheDocument();
     });
-    await userEvent.clear(screen.getByPlaceholderText('Search recipes…'));
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Clear header search'}),
+    );
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
@@ -375,7 +422,19 @@ describe('RecipesPage', () => {
         },
       ),
     );
-    await renderWithProviders(<RecipesPage />);
+    await renderWithProviders(
+      <>
+        <NavigateButton
+          to="/recipes?q=Nonexistent"
+          label="Header search"
+        />
+        <NavigateButton
+          to="/recipes"
+          label="Clear header search"
+        />
+        <RecipesPage />
+      </>,
+    );
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
@@ -390,14 +449,15 @@ describe('RecipesPage', () => {
     );
     await userEvent.click(screen.getByRole('button', {name: 'Save'}));
     // The row leaves (its pending form unmounts with it) and returns.
-    await userEvent.type(
-      screen.getByPlaceholderText('Search recipes…'),
-      'Nonexistent',
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Header search'}),
     );
     await waitFor(() => {
       expect(screen.getByText('No recipes found.')).toBeInTheDocument();
     });
-    await userEvent.clear(screen.getByPlaceholderText('Search recipes…'));
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Clear header search'}),
+    );
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
@@ -599,14 +659,18 @@ describe('RecipesPage', () => {
 
   test('seeds the search from the header search q param', async () => {
     await renderWithProviders(<RecipesPage />, {route: '/recipes?q=Test'});
-    await waitFor(() => {
-      expect(screen.getByPlaceholderText('Search recipes…')).toHaveValue(
-        'Test',
-      );
-    });
+    // The seeded search drives the list query (#806): 'Test' matches
+    // the own recipe, and the shared row it does not match is gone.
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
+    await waitFor(() => {
+      expect(screen.queryByText('Shared Pasta')).not.toBeInTheDocument();
+    });
+    // And there is no in-page search input for it to seed (#806).
+    expect(
+      screen.queryByPlaceholderText('Search recipes…'),
+    ).not.toBeInTheDocument();
   });
 
   test('seeds filters from location state saved by an earlier visit (#468)', async () => {
@@ -617,13 +681,13 @@ describe('RecipesPage', () => {
         ],
       },
     });
-    await waitFor(() => {
-      expect(screen.getByPlaceholderText('Search recipes…')).toHaveValue(
-        'Test',
-      );
-    });
+    // The saved search still seeds the list state (#468): 'Test'
+    // matches the own recipe and filters the shared row out.
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('Shared Pasta')).not.toBeInTheDocument();
     });
   });
 
@@ -639,6 +703,14 @@ describe('RecipesPage', () => {
             }}
           >
             Go back
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void navigate('/recipes?q=Test');
+            }}
+          >
+            Header search
           </button>
           <button
             type="button"
@@ -674,37 +746,41 @@ describe('RecipesPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
-    // Several keystrokes of filter edits: each is written to the
-    // current entry's location state with replace, never a push.
-    await userEvent.type(
-      screen.getByPlaceholderText('Search recipes…'),
-      'Test',
+    // The header search PUSHES its own entry seeded from `q` (#806);
+    // the seeded search state is written to that entry's location
+    // state with replace, never a push of its own (#468).
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Header search'}),
     );
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('Search recipes…')).toHaveValue(
-        'Test',
-      );
+      expect(screen.queryByText('Shared Pasta')).not.toBeInTheDocument();
     });
-    // Let the debounced sync write settle, so the current entry's
-    // location state holds the typed filters before leaving. The
-    // wait is act-wrapped: the debounced write lands during it.
+    // Let the debounced sync write settle, so the header-search
+    // entry's location state holds the seeded filters before leaving.
+    // The wait is act-wrapped: the debounced write lands during it.
     await act(async () => {
       await new Promise(resolve => setTimeout(resolve, 400));
     });
     // Leave for a recipe (a push, as the row link performs), then go
-    // Back: the browse remounts seeded from the entry's saved state.
+    // Back: the browse remounts seeded from the entry's saved state —
+    // the 'Test' search is still applied, so the shared row it does
+    // not match stays filtered out.
     await userEvent.click(screen.getByRole('button', {name: 'Open recipe'}));
     await waitFor(() => {
       expect(screen.getByText('Recipe detail')).toBeInTheDocument();
     });
     await userEvent.click(screen.getByRole('button', {name: 'Go back'}));
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('Search recipes…')).toHaveValue(
-        'Test',
-      );
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
-    // One more Back leaves the browse entirely — the filter edits
-    // added no history entries of their own.
+    expect(screen.queryByText('Shared Pasta')).not.toBeInTheDocument();
+    // Back again returns to the original unfiltered browse entry,
+    // and one more Back leaves the browse entirely — the filter sync
+    // writes added no history entries of their own.
+    await userEvent.click(screen.getByRole('button', {name: 'Go back'}));
+    await waitFor(() => {
+      expect(screen.getAllByText('Shared Pasta').length).toBeGreaterThan(0);
+    });
     await userEvent.click(screen.getByRole('button', {name: 'Go back'}));
     await waitFor(() => {
       expect(screen.getByText('Other page')).toBeInTheDocument();
@@ -732,6 +808,14 @@ describe('RecipesPage', () => {
           >
             Header search
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              void navigate('/recipes?q=Test');
+            }}
+          >
+            Header search Test
+          </button>
         </>
       );
     };
@@ -750,35 +834,34 @@ describe('RecipesPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
-    await userEvent.type(
-      screen.getByPlaceholderText('Search recipes…'),
-      'Test',
+    // A header search PUSHES a /recipes entry seeded from `q`:
+    // 'Test' still matches the own recipe but filters the shared row
+    // out. Let the debounced sync write settle into this entry's
+    // state.
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Header search Test'}),
     );
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('Search recipes…')).toHaveValue(
-        'Test',
-      );
+      expect(screen.queryByText('Shared Pasta')).not.toBeInTheDocument();
     });
-    // Let the debounced sync write settle into this entry's state.
     await act(async () => {
       await new Promise(resolve => setTimeout(resolve, 400));
     });
-    // A header search PUSHES a second /recipes entry; React Router
-    // does not remount the page, and the new entry seeds from `q`.
+    // A second header search PUSHES another /recipes entry; React
+    // Router does not remount the page, and the new entry seeds from
+    // `q` — 'Other' matches nothing in the own list.
     await userEvent.click(screen.getByRole('button', {name: 'Header search'}));
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('Search recipes…')).toHaveValue(
-        'Other',
-      );
+      expect(screen.getByText('No recipes found.')).toBeInTheDocument();
     });
-    // Back (POP) to the first entry — still no remount: the page must
-    // re-apply that entry's saved filters, not keep the stale 'Other'.
+    // Back (POP) to the 'Test' entry — still no remount: the page
+    // must re-apply that entry's saved filters, not keep the stale
+    // 'Other'.
     await userEvent.click(screen.getByRole('button', {name: 'Go back'}));
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('Search recipes…')).toHaveValue(
-        'Test',
-      );
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
+    expect(screen.queryByText('Shared Pasta')).not.toBeInTheDocument();
   });
 
   test('a fresh Recipes menu arrival resets all filters (#468)', async () => {
@@ -792,31 +875,41 @@ describe('RecipesPage', () => {
     });
     server.use(
       http.get('http://localhost:8080/api/recipes', ({request}) => {
-        const ingredient = new URL(request.url).searchParams.get('ingredient');
+        const search = new URL(request.url).searchParams.get('search');
         const items = [perfected, idea];
-        if (ingredient) {
+        if (search) {
           return HttpResponse.json([perfected]);
         }
         return HttpResponse.json(items);
       }),
     );
-    const MenuButton = () => {
+    const MenuButtons = () => {
       const navigate = useNavigate();
       return (
-        <button
-          type="button"
-          onClick={() => {
-            void navigate('/recipes');
-          }}
-        >
-          Recipes menu
-        </button>
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              void navigate('/recipes');
+            }}
+          >
+            Recipes menu
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void navigate('/recipes?q=Soup');
+            }}
+          >
+            Header search
+          </button>
+        </>
       );
     };
     const user = userEvent.setup();
     await renderWithProviders(
       <>
-        <MenuButton />
+        <MenuButtons />
         <Routes>
           <Route
             path="/recipes"
@@ -830,19 +923,20 @@ describe('RecipesPage', () => {
       expect(screen.getByText('Perfected Soup')).toBeInTheDocument();
       expect(screen.getByText('Idea Soup')).toBeInTheDocument();
     });
-    await user.type(screen.getByPlaceholderText('Search recipes…'), 'Soup');
-    await user.click(screen.getByRole('button', {name: 'Add a filter'}));
-    await user.click(
-      screen.getByRole('button', {name: 'Add Ingredient filter'}),
-    );
-    await user.type(
-      await screen.findByRole('textbox', {name: /ingredient/i}),
-      'truffle',
-    );
+    // The header search drives the list (#806): its term filters the
+    // idea row out. There is no in-page search or Filters UI left to
+    // drive it with.
+    await user.click(screen.getByRole('button', {name: 'Header search'}));
     await waitFor(() => {
       expect(screen.getByText('Perfected Soup')).toBeInTheDocument();
       expect(screen.queryByText('Idea Soup')).not.toBeInTheDocument();
     });
+    expect(
+      screen.queryByPlaceholderText('Search recipes…'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', {name: 'Add a filter'}),
+    ).not.toBeInTheDocument();
     // A fresh menu arrival PUSHES a stateless /recipes entry and
     // does not remount the page: every filter — not just the search —
     // returns to defaults, so the full list comes back.
@@ -851,7 +945,6 @@ describe('RecipesPage', () => {
       expect(screen.getByText('Perfected Soup')).toBeInTheDocument();
       expect(screen.getByText('Idea Soup')).toBeInTheDocument();
     });
-    expect(screen.getByPlaceholderText('Search recipes…')).toHaveValue('');
   });
 
   test('a filter edit after a Back restore still syncs and restores (#468)', async () => {
@@ -874,6 +967,22 @@ describe('RecipesPage', () => {
             }}
           >
             Header search
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void navigate('/recipes?q=Test');
+            }}
+          >
+            Header search Test
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void navigate('/recipes?q=Shared');
+            }}
+          >
+            Header search Shared
           </button>
           <button
             type="button"
@@ -905,30 +1014,36 @@ describe('RecipesPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
-    await userEvent.type(
-      screen.getByPlaceholderText('Search recipes…'),
-      'Test',
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Header search Test'}),
     );
+    await waitFor(() => {
+      expect(screen.queryByText('Shared Pasta')).not.toBeInTheDocument();
+    });
     await act(async () => {
       await new Promise(resolve => setTimeout(resolve, 400));
     });
     await userEvent.click(screen.getByRole('button', {name: 'Header search'}));
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('Search recipes…')).toHaveValue(
-        'Other',
-      );
+      expect(screen.getByText('No recipes found.')).toBeInTheDocument();
     });
     // Back: the POP restore re-applies 'Test'.
     await userEvent.click(screen.getByRole('button', {name: 'Go back'}));
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('Search recipes…')).toHaveValue(
-        'Test',
-      );
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
-    // Edit AFTER the restore: the edit must sync to this entry like
-    // any other (a stale pending-restore marker must not block it).
-    await userEvent.clear(screen.getByPlaceholderText('Search recipes…'));
-    await userEvent.type(screen.getByPlaceholderText('Search recipes…'), 'New');
+    expect(screen.queryByText('Shared Pasta')).not.toBeInTheDocument();
+    // A new header search AFTER the restore: it must sync to its
+    // entry like any other (a stale pending-restore marker must not
+    // block it). 'Shared' filters the own recipe out and keeps the
+    // shared row.
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Header search Shared'}),
+    );
+    await waitFor(() => {
+      expect(screen.getAllByText('Shared Pasta').length).toBeGreaterThan(0);
+    });
+    expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
     await act(async () => {
       await new Promise(resolve => setTimeout(resolve, 400));
     });
@@ -938,8 +1053,9 @@ describe('RecipesPage', () => {
     });
     await userEvent.click(screen.getByRole('button', {name: 'Go back'}));
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('Search recipes…')).toHaveValue('New');
+      expect(screen.getAllByText('Shared Pasta').length).toBeGreaterThan(0);
     });
+    expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
   });
 
   test('a header search submitted before the debounce settles keeps the edits on Back (#468)', async () => {
@@ -976,31 +1092,41 @@ describe('RecipesPage', () => {
           />
         </Routes>
       </>,
-      {routerProps: {initialEntries: ['/recipes']}},
+      {
+        routerProps: {
+          initialEntries: [
+            {
+              pathname: '/recipes',
+              state: {recipeListFilters: {search: 'Test'}},
+            },
+          ],
+        },
+      },
     );
+    // This entry's live search is 'Test' (seeded from its saved
+    // state, #468): it matches the own recipe and filters the shared
+    // row out.
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
-    // Type and IMMEDIATELY submit the header search — no debounce
-    // settle: the submit flush must record 'Test' on this entry.
-    await userEvent.type(
-      screen.getByPlaceholderText('Search recipes…'),
-      'Test',
-    );
+    await waitFor(() => {
+      expect(screen.queryByText('Shared Pasta')).not.toBeInTheDocument();
+    });
+    // IMMEDIATELY submit the header search — no debounce settle: the
+    // submit flush must keep this entry's current values recorded
+    // before the navigation away.
     await userEvent.click(
       screen.getByRole('button', {name: 'Submit header search'}),
     );
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('Search recipes…')).toHaveValue(
-        'Other',
-      );
+      expect(screen.getByText('No recipes found.')).toBeInTheDocument();
     });
+    // Back restores this entry's 'Test' search.
     await userEvent.click(screen.getByRole('button', {name: 'Go back'}));
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('Search recipes…')).toHaveValue(
-        'Test',
-      );
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
+    expect(screen.queryByText('Shared Pasta')).not.toBeInTheDocument();
   });
 
   test('clearing the header search clears the page filter', async () => {
@@ -1034,9 +1160,7 @@ describe('RecipesPage', () => {
     // Seeded from the header search: the filter holds the term and
     // the unfiltered own recipe is filtered out.
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('Search recipes…')).toHaveValue(
-        'Shared',
-      );
+      expect(screen.getAllByText('Shared Pasta').length).toBeGreaterThan(0);
     });
     expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
     // The header search clearing navigates to bare /recipes; the
@@ -1044,9 +1168,6 @@ describe('RecipesPage', () => {
     await userEvent.click(
       screen.getByRole('button', {name: 'Clear header search'}),
     );
-    await waitFor(() => {
-      expect(screen.getByPlaceholderText('Search recipes…')).toHaveValue('');
-    });
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
@@ -1298,11 +1419,8 @@ describe('RecipesPage', () => {
         HttpResponse.json([]),
       ),
     );
-    await renderWithProviders(<RecipesPage />);
-    await userEvent.type(
-      screen.getByPlaceholderText('Search recipes…'),
-      'zzz',
-    );
+    // The header search supplies the term (#806): /recipes?q=zzz.
+    await renderWithProviders(<RecipesPage />, {route: '/recipes?q=zzz'});
     await waitFor(() => {
       expect(
         screen.getByText('No public recipes match your search.'),
@@ -1316,16 +1434,19 @@ describe('RecipesPage', () => {
         HttpResponse.json([]),
       ),
     );
-    const user = userEvent.setup();
-    await renderWithProviders(<RecipesPage />);
-    await user.click(screen.getByRole('button', {name: 'Add a filter'}));
-    await user.click(
-      screen.getByRole('button', {name: 'Add Ingredient filter'}),
-    );
-    await user.type(
-      await screen.findByRole('textbox', {name: /ingredient/i}),
-      'x',
-    );
+    // Non-search filters no longer have page UI (#806, DS #973);
+    // they reach the host only through saved filter state (#468) —
+    // here an ingredient saved by an earlier visit.
+    await renderWithProviders(<RecipesPage />, {
+      routerProps: {
+        initialEntries: [
+          {
+            pathname: '/recipes',
+            state: {recipeListFilters: {ingredient: 'x'}},
+          },
+        ],
+      },
+    });
     await waitFor(() => {
       expect(
         screen.getByText('No public recipes match those filters.'),
@@ -1333,30 +1454,23 @@ describe('RecipesPage', () => {
     });
   });
 
-  test('adding then removing the sort filter runs the sort change callbacks', async () => {
-    const user = userEvent.setup();
+  test('renders no Filters UI or sort chooser on the page (#806)', async () => {
     await renderWithProviders(<RecipesPage />);
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
-    await user.click(screen.getByRole('button', {name: 'Add a filter'}));
-    await user.click(screen.getByRole('button', {name: 'Add Sort filter'}));
-    await waitFor(() => {
-      expect(
-        screen.getByRole('button', {name: 'Remove Sort filter'}),
-      ).toBeInTheDocument();
-    });
-    // Removing an added filter clears it through its ordinary
-    // change callbacks (the bar's clear-on-remove contract), which
-    // is what drives the host's sort / sort-direction wrappers.
-    await user.click(
-      screen.getByRole('button', {name: 'Remove Sort filter'}),
-    );
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('button', {name: 'Remove Sort filter'}),
-      ).not.toBeInTheDocument();
-    });
+    // The single-search contract removed the page's filter bar and
+    // sort chooser entirely: filtering and sorting live in the
+    // header search query's syntax (#611).
+    expect(
+      screen.queryByRole('button', {name: 'Add a filter'}),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', {name: 'Add Sort filter'}),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByPlaceholderText('Search recipes…'),
+    ).not.toBeInTheDocument();
   });
 
   test('skip closes the cook-log form when no save is pending', async () => {
@@ -1489,12 +1603,12 @@ describe('RecipesPage (signed-out public browse)', () => {
         HttpResponse.json([]),
       ),
     );
-    const user = userEvent.setup();
-    await renderWithProviders(<RecipesPage />, {withAuth: false});
-    await user.type(
-      screen.getByPlaceholderText(/Search public recipes/i),
-      'zzz',
-    );
+    // The search arrives via the header search's `q` param (#806):
+    // the public page renders no search input of its own.
+    await renderWithProviders(<RecipesPage />, {
+      withAuth: false,
+      route: '/recipes?q=zzz',
+    });
     await waitFor(() => {
       expect(
         screen.getByText(
@@ -1502,33 +1616,32 @@ describe('RecipesPage (signed-out public browse)', () => {
         ),
       ).toBeInTheDocument();
     });
+    expect(
+      screen.queryByPlaceholderText(/Search public recipes/i),
+    ).not.toBeInTheDocument();
   });
 
-  test('shows the filter no-match state when a non-search filter is active and nothing matches (#616)', async () => {
-    server.use(
-      http.get('http://localhost:8080/api/public/recipes', () =>
-        HttpResponse.json([]),
-      ),
-    );
-    const user = userEvent.setup();
+  test('renders no in-page search or Filters UI on the public page (#806)', async () => {
     await renderWithProviders(<RecipesPage />, {withAuth: false});
-    await user.click(screen.getByRole('button', {name: 'Add a filter'}));
-    await user.click(
-      screen.getByRole('button', {name: 'Add Ingredient filter'}),
-    );
-    await user.type(
-      await screen.findByRole('textbox', {name: /ingredient/i}),
-      'truffle',
-    );
     await waitFor(() => {
-      expect(
-        screen.getByText(
-          'No public recipes match those filters \u2014 try broadening them.',
-        ),
-      ).toBeInTheDocument();
+      expect(screen.getByText('Shared Pasta')).toBeInTheDocument();
     });
-    expect(screen.queryByText(/No public recipes yet/)).not.toBeInTheDocument();
+    // Single-search contract: no page-level search field and no
+    // Filters chooser — the header search (via `?q=`) is the only
+    // search surface, for signed-out viewers too.
+    expect(
+      screen.queryByPlaceholderText(/Search public recipes/i),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', {name: 'Add a filter'}),
+    ).not.toBeInTheDocument();
   });
+
+  // The signed-out 'filter no-match state' test (#616) is retired
+  // with the Filters UI (#806): non-search filters reached the
+  // public page only through that UI, and the public host has no
+  // saved-state seeding path — the signed-in variant of the filter
+  // empty-title coverage survives via location-state seeding above.
 
   test('filters recipes by search query', async () => {
     server.use(
@@ -1546,12 +1659,11 @@ describe('RecipesPage (signed-out public browse)', () => {
         return HttpResponse.json([]);
       }),
     );
-    const user = userEvent.setup();
-    await renderWithProviders(<RecipesPage />, {withAuth: false});
-    await user.type(
-      screen.getByPlaceholderText(/Search public recipes/i),
-      'curry',
-    );
+    // The header search's `q` param drives the public list (#806).
+    await renderWithProviders(<RecipesPage />, {
+      withAuth: false,
+      route: '/recipes?q=curry',
+    });
     await waitFor(() => {
       expect(screen.getByText('Public Curry')).toBeInTheDocument();
     });
@@ -1654,26 +1766,9 @@ describe('RecipesPage (signed-out public browse)', () => {
     resetWindowScroll();
   });
 
-  test('adding then removing the sort filter runs the sort change callbacks', async () => {
-    const user = userEvent.setup();
-    await renderWithProviders(<RecipesPage />, {withAuth: false});
-    await waitFor(() => {
-      expect(screen.getByText('Shared Pasta')).toBeInTheDocument();
-    });
-    await user.click(screen.getByRole('button', {name: 'Add a filter'}));
-    await user.click(screen.getByRole('button', {name: 'Add Sort filter'}));
-    await waitFor(() => {
-      expect(
-        screen.getByRole('button', {name: 'Remove Sort filter'}),
-      ).toBeInTheDocument();
-    });
-    await user.click(
-      screen.getByRole('button', {name: 'Remove Sort filter'}),
-    );
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('button', {name: 'Remove Sort filter'}),
-      ).not.toBeInTheDocument();
-    });
-  });
+  // The signed-out 'adding then removing the sort filter' test is
+  // retired with the Filters chooser (#806, DS #973): sorting now
+  // lives in the header search query's sort: qualifier (#611), and
+  // the page renders no sort UI to drive — the absence contract is
+  // pinned by 'renders no in-page search or Filters UI' above.
 });
