@@ -746,4 +746,43 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
       screen.queryByRole('button', {name: 'Save a copy'}),
     ).not.toBeInTheDocument();
   });
+
+  test('gives the owner the owner treatment when the authenticated fetch fails but the public response flags ownership (#825)', async () => {
+    server.use(
+      http.get(`${API}/api/recipes/:id`, () =>
+        HttpResponse.json({error: 'Recipe not found'}, {status: 404}),
+      ),
+      http.get(`${API}/api/public/recipes/:id/:slug`, ({params}) => {
+        const {userId: _userId, ...publicRecipe} = makeRecipeDetail({
+          id: params['id'] as string,
+          visibility: 'public',
+        });
+        return HttpResponse.json({
+          recipe: publicRecipe,
+          canonicalSlug: 'test-recipe',
+          communityRating: null,
+          viewerRating: null,
+          viewerRatingIsStale: false,
+          viewerIsOwner: true,
+        });
+      }),
+    );
+
+    await renderPublicAt('/recipe/recipe-uuid-1/test-recipe', {
+      withAuth: true,
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    });
+    // The public response's ownership flag upgrades the owner to the
+    // owner form even though the authenticated detail fetch settled
+    // with no recipe — before #825 this fell back to the guest form.
+    expect(
+      await screen.findByRole('button', {name: 'Delete'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', {name: 'Save a copy'}),
+    ).not.toBeInTheDocument();
+  });
 });
