@@ -20,8 +20,6 @@ import type {
   CookLogInput,
   PublicRecipeDiscoveryItem,
   RecipeDetail,
-  RecipeListSort,
-  RecipeListSortDir,
 } from '@eciperay/types';
 import {
   RecipesPage,
@@ -140,13 +138,14 @@ const toDiscoveryItem = (
 
 /**
  * The Recipes screen's view (#49, stage 2): the design system's RecipesPage
- * renders the screen — filter bar, bounded list, rows — and this component is
+ * renders the screen — bounded list, rows — and this component is
  * its app-side host. Everything the page must not own stays here: the
  * view-model mapping (the subtitle is the app's list meta line — see
  * `formatRecipesPageSubtitle` above — and the item's `rating` is the app's
- * display rating), the boundary adaptations (the filter unions narrow back from
- * the page's plain strings with the same casts the old filter bar used), and
- * the cook-log composition below.
+ * display rating) and the cook-log composition below. (@spudly/ui 16.2.0's
+ * RecipesPage renders no search field or filter UI of its own — filtering
+ * lives in the search query, DS #973 — so this host no longer forwards the
+ * filter controls to the page; they still drive the screen's queries.)
  *
  * The layout regressions the old hand-rolled list guarded in this file — #188
  * (bounded flex: 1 list, filters as its header) and #162 (the DS SearchField
@@ -167,20 +166,6 @@ export const RecipesListView = ({
   onLoadMore,
   search,
   onSearchChange,
-  ingredient,
-  onIngredientChange,
-  minCalories,
-  onMinCaloriesChange,
-  maxCalories,
-  onMaxCaloriesChange,
-  minSatiety,
-  onMinSatietyChange,
-  maxSatiety,
-  onMaxSatietyChange,
-  sort,
-  onSortChange,
-  sortDir,
-  onSortDirChange,
   loadMoreErrorMessage,
   onLoadMoreRetry,
   ownErrorMessage,
@@ -343,24 +328,6 @@ export const RecipesListView = ({
       onLoadMore={onLoadMore}
       search={search}
       onSearchChange={onSearchChange}
-      ingredient={ingredient}
-      onIngredientChange={onIngredientChange}
-      minCalories={minCalories}
-      onMinCaloriesChange={onMinCaloriesChange}
-      maxCalories={maxCalories}
-      onMaxCaloriesChange={onMaxCaloriesChange}
-      minSatiety={minSatiety}
-      onMinSatietyChange={onMinSatietyChange}
-      maxSatiety={maxSatiety}
-      onMaxSatietyChange={onMaxSatietyChange}
-      sort={sort}
-      onSortChange={value => {
-        onSortChange(value as RecipeListSort);
-      }}
-      sortDir={sortDir}
-      onSortDirChange={value => {
-        onSortDirChange(value as RecipeListSortDir);
-      }}
     />
   );
 };

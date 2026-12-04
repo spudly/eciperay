@@ -64,6 +64,15 @@ export default defineConfig({
         find: /^react-native-svg$/,
         replacement: 'react-native-svg/lib/module/index.js',
       },
+      // @spudly/ui 16.2.0's SelectField imports
+      // @react-native-picker/picker at module level (#991); its
+      // react-native entry is Flow-typed source that fails to parse
+      // ('typeof'), so resolve it to its compiled ESM entry, like
+      // react-native-svg above.
+      {
+        find: /^@react-native-picker\/picker$/,
+        replacement: '@react-native-picker/picker/dist/module/index.js',
+      },
       {
         find: /^@eciperay\/client\/test\/fixtures\/recipe$/,
         replacement: path.join(
@@ -139,6 +148,7 @@ export default defineConfig({
           // react-native package, which Node cannot parse — the
           // same failure the comment above describes.
           /react-native-svg/,
+          /@react-native-picker/,
         ],
       },
     },

@@ -1,11 +1,8 @@
 /* eslint-disable max-lines -- guest recipe host: every section's queries, mutations, and view-model mapping */
 import {
-  buildRecipePath,
   formatCommunityRatingLabel,
   formatScaledIngredientLine,
-  invalidateRecipeQueries,
   isActiveScaleMultiplier,
-  MOBILE_APP_INSTALL_URL,
   queryKeys,
   RECIPE_SCALE_MULTIPLIERS,
   recipeAttribution,
@@ -26,7 +23,6 @@ import {tagColorNameForHex} from '@spudly/ui';
 import {RecipeDetailPage} from '@spudly/ui';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useState} from 'react';
-import {useNavigate} from 'react-router-dom';
 
 import {eciperay} from '../lib/api.js';
 
@@ -108,7 +104,6 @@ export const RecipeGuestHost = ({
   slug,
   publicList = false,
 }: RecipeGuestHostProps) => {
-  const navigate = useNavigate();
   const {i18n} = useLingui();
   const {session} = useAuth();
   const queryClient = useQueryClient();
@@ -144,16 +139,9 @@ export const RecipeGuestHost = ({
     },
   });
 
-  // Clone: signed in, the mutation runs and lands on the saved copy;
-  // signed out, the CTA navigates to sign-up carrying the clone target
-  // instead (see onClonePress).
-  const cloneMutation = useMutation({
-    mutationFn: () => eciperay.recipes.clone(id, {shareToken}),
-    onSuccess: data => {
-      void invalidateRecipeQueries(queryClient, data.id, data.versionId);
-      void navigate(buildRecipePath(data));
-    },
-  });
+  // @spudly/ui 16.2.0 removed the guest CTA card and its clone /
+  // sign-up / get-the-app intents altogether (DS #974), so this host
+  // no longer wires a clone mutation for the guest page.
 
   // Servings and scale selection: the selection records the page's raw
   // scale value alongside the servings it applies; when the servings
@@ -264,24 +252,6 @@ export const RecipeGuestHost = ({
           name: tag.name,
           color: tagColorNameForHex(tag.color),
         })),
-      }}
-      ctas={
-        session
-          ? {variant: 'signedIn', isClonePending: cloneMutation.isPending}
-          : {variant: 'signedOut'}
-      }
-      onSignUpPress={() => {
-        void navigate('/signup');
-      }}
-      onClonePress={() => {
-        if (session) {
-          cloneMutation.mutate();
-        } else {
-          void navigate(`/signup?cloneRecipe=${encodeURIComponent(id)}`);
-        }
-      }}
-      onGetAppPress={() => {
-        window.location.assign(MOBILE_APP_INSTALL_URL);
       }}
       ingredients={{
         servings: currentServings,

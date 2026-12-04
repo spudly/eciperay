@@ -23,8 +23,6 @@ import type {
   CookLogInput,
   PublicRecipeDiscoveryItem,
   RecipeDetail,
-  RecipeListSort,
-  RecipeListSortDir,
 } from '@eciperay/types';
 import {useLingui} from '@lingui/react';
 import {tokens} from '@spudly/ui';
@@ -640,24 +638,6 @@ const SignedInRecipesPage = () => {
         onLoadMore={handleLoadMore}
         search={controls.search}
         onSearchChange={controls.onSearchChange}
-        ingredient={controls.ingredient}
-        onIngredientChange={controls.onIngredientChange}
-        minCalories={controls.minCalories}
-        onMinCaloriesChange={controls.onMinCaloriesChange}
-        maxCalories={controls.maxCalories}
-        onMaxCaloriesChange={controls.onMaxCaloriesChange}
-        minSatiety={controls.minSatiety}
-        onMinSatietyChange={controls.onMinSatietyChange}
-        maxSatiety={controls.maxSatiety}
-        onMaxSatietyChange={controls.onMaxSatietyChange}
-        sort={controls.sort}
-        onSortChange={value => {
-          controls.onSortChange(value as RecipeListSort);
-        }}
-        sortDir={controls.sortDir}
-        onSortDirChange={value => {
-          controls.onSortDirChange(value as RecipeListSortDir);
-        }}
       />
     </>
   );
@@ -723,10 +703,6 @@ const PublicRecipesPage = () => {
       <RecipesPageView
         variant="public"
         title={i18n._({id: 'discover.title', message: 'Discover recipes'})}
-        searchPlaceholder={i18n._({
-          id: 'discover.searchPlaceholder',
-          message: 'Search public recipes\u2026',
-        })}
         emptyMessage={
           controls.search.trim()
             ? i18n._({
@@ -774,24 +750,6 @@ const PublicRecipesPage = () => {
         }}
         search={controls.search}
         onSearchChange={controls.onSearchChange}
-        ingredient={controls.ingredient}
-        onIngredientChange={controls.onIngredientChange}
-        minCalories={controls.minCalories}
-        onMinCaloriesChange={controls.onMinCaloriesChange}
-        maxCalories={controls.maxCalories}
-        onMaxCaloriesChange={controls.onMaxCaloriesChange}
-        minSatiety={controls.minSatiety}
-        onMinSatietyChange={controls.onMinSatietyChange}
-        maxSatiety={controls.maxSatiety}
-        onMaxSatietyChange={controls.onMaxSatietyChange}
-        sort={controls.sort}
-        onSortChange={value => {
-          controls.onSortChange(value as RecipeListSort);
-        }}
-        sortDir={controls.sortDir}
-        onSortDirChange={value => {
-          controls.onSortDirChange(value as RecipeListSortDir);
-        }}
       />
     </>
   );
