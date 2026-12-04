@@ -16,7 +16,9 @@ import {RecipeGuestHost, type GuestRecipe} from './RecipeGuestHost.js';
 /**
  * Direct-host tests for RecipeGuestHost (#798 tranche A): the guest
  * form's ratings, servings/scale, and missing-ingredient flows,
- * which the route-level suites render but never drive.
+ * which the route-level suites render but never drive. The guest
+ * form's CTA bar (clone / sign-up / get-the-app) was removed by
+ * @spudly/ui 16.2 (DS #974), so those flows no longer exist here.
  */
 
 const LocationProbe = () => {
@@ -210,4 +212,5 @@ describe('RecipeGuestHost (#798 tranche A)', () => {
     expect(screen.queryByText(/15m/)).not.toBeInTheDocument();
     expect(screen.queryByText(/30m/)).not.toBeInTheDocument();
   });
+
 });

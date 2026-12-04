@@ -39,12 +39,20 @@ const formatAuthorName = (authorDisplayName: string | null): string | null => {
   return trimmed || null;
 };
 
+// Version-skew bridge (#806): these builders emit the @spudly/ui
+// 16.2 RecipesPage shape — no filter props, only the search pair —
+// while this package compiles against its pinned v11 line (see
+// i18n/voice.ts), whose RecipesPageProps still require the removed
+// filter props. Each builder's object is cast to the pinned type at
+// this boundary, the same bridge as the `status` prop in
+// buildPublicRecipePageProps; the client takeover re-renders with
+// the 16.2 page. The casts go away when the server adopts the
+// current DS line.
 export const buildRecipesPageProps = (
   recipes: PublicRecipeDiscoveryItem[],
 ): RecipesPageProps => ({
   variant: 'public',
   title: 'Discover recipes',
-  searchPlaceholder: 'Search public recipes…',
   emptyMessage:
     'No public recipes yet — new dishes show up here as cooks share them.',
   errorMessage: null,
@@ -63,21 +71,7 @@ export const buildRecipesPageProps = (
   onLoadMore: noop,
   search: '',
   onSearchChange: noop,
-  ingredient: '',
-  onIngredientChange: noop,
-  minCalories: '',
-  onMinCaloriesChange: noop,
-  maxCalories: '',
-  onMaxCaloriesChange: noop,
-  minSatiety: '',
-  onMinSatietyChange: noop,
-  maxSatiety: '',
-  onMaxSatietyChange: noop,
-  sort: 'newest',
-  onSortChange: noop,
-  sortDir: 'desc',
-  onSortDirChange: noop,
-});
+}) as unknown as RecipesPageProps;
 
 // ---------------------------------------------------------------------------
 // Signed-in mapping (#793): mirrors the web host's SignedInRecipesPage
@@ -159,18 +153,4 @@ export const buildSignedInRecipesPageProps = (data: {
   onLoadMore: noop,
   search: '',
   onSearchChange: noop,
-  ingredient: '',
-  onIngredientChange: noop,
-  minCalories: '',
-  onMinCaloriesChange: noop,
-  maxCalories: '',
-  onMaxCaloriesChange: noop,
-  minSatiety: '',
-  onMinSatietyChange: noop,
-  maxSatiety: '',
-  onMaxSatietyChange: noop,
-  sort: 'newest',
-  onSortChange: noop,
-  sortDir: 'desc',
-  onSortDirChange: noop,
-});
+}) as unknown as RecipesPageProps;

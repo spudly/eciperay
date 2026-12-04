@@ -29,9 +29,13 @@ import {eciperay} from '../lib/api';
 // screen drives the page's three infinite queries — the user's own
 // recipes, the recipes shared with them, and the public discovery
 // catalog — all from the one `useRecipeListFilters` state, so the
-// page's single search / filter bar governs every section. There is
-// no shell header search on native (Stephen's Option A): the page's
-// own search field is the only search surface.
+// page's single search state governs every section. Since the
+// single-search adoption (#806, DS #973) the DS page renders no
+// search field of its own — filtering lives in the search query's
+// syntax (#611) — and there is no shell header search on native, so
+// the screen's search state currently has no native field driving
+// it; the queries still run under it (default term) exactly as the
+// web host's header-driven state runs under its field.
 export const RecipesScreen = () => {
   const {i18n} = useLingui();
   const {filters, controls} = useRecipeListFilters();
@@ -135,7 +139,8 @@ export const RecipesScreen = () => {
 
   return (
     <RecipesListView
-      {...controls}
+      search={controls.search}
+      onSearchChange={controls.onSearchChange}
       isLoading={ownQuery.isLoading || sharedQuery.isLoading}
       recipes={recipes}
       sharedRecipes={sharedRecipes}

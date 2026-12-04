@@ -21,11 +21,13 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Two tiers: pull requests get a fast tier (affected packages only —
-# discovery already does that — tests without coverage, server tests
-# unsharded, no coverage gate) for quick signal; master pushes run the
-# full suite (all packages, coverage, sharded server tests, and the
-# coverage thresholds in the merge job). Release only fires on a green
-# master run, so the full gate still guards shipping.
+# discovery already does that — server tests unsharded) for quick
+# signal; master pushes run the full suite (all packages, sharded
+# server tests, and the coverage thresholds in the merge job).
+# Package and scripts tests enforce their 100% coverage thresholds
+# on pull requests too (#787), so a coverage gap fails on the PR that
+# introduces it instead of ambushing master. Release only fires on a
+# green master run, so the full gate still guards shipping.
 
 jobs:
   setup:
@@ -261,16 +263,9 @@ jobs:
         with:
           skip-install-on-cache-hit: 'true'
 
-      # Fast PR tier: no coverage instrumentation on pull requests.
-      # The full suite (coverage + thresholds) runs on master pushes.
-      - name: Test (PR fast tier, no coverage)
-        if: github.event_name == 'pull_request'
-        run: npm run test --workspace=${{ matrix.package }}
-        env:
-          CI: true
-
+      # Coverage thresholds are enforced on pull requests as well as
+      # master pushes (#787): one coverage run for every event.
       - name: Test with coverage
-        if: github.event_name != 'pull_request'
         run: npm run test:coverage --workspace=${{ matrix.package }}
         env:
           CI: true
@@ -290,14 +285,8 @@ jobs:
         with:
           skip-install-on-cache-hit: 'true'
 
-      - name: Test scripts (PR fast tier, no coverage)
-        if: github.event_name == 'pull_request'
-        run: npm run test:scripts:quick
-        env:
-          CI: true
-
+      # Scripts coverage is enforced on pull requests too (#787).
       - name: Test scripts with coverage
-        if: github.event_name != 'pull_request'
         run: npm run test:scripts
         env:
           CI: true

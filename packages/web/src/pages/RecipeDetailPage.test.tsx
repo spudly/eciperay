@@ -21,6 +21,13 @@ const LocationProbe = () => {
   return <div data-testid="location">{location.pathname}</div>;
 };
 
+const LocationWithSearchProbe = () => {
+  const location = useLocation();
+  return (
+    <div data-testid="location">{`${location.pathname}${location.search}`}</div>
+  );
+};
+
 const renderDetailAt = async (route: string) =>
   renderWithProviders(
     <>
@@ -405,6 +412,86 @@ describe('RecipeDetailPage', () => {
     );
   });
 
+  test('shows a generic error for a non-404 failure on the app route', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/recipes/:id', () =>
+        HttpResponse.json({error: 'Server exploded'}, {status: 500}),
+      ),
+    );
+    await renderDetailAt('/recipes/recipe-uuid-1');
+    await waitFor(() => {
+      expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Page not found')).not.toBeInTheDocument();
+  });
+
+  test('shows a generic error when the app-route failure is not an Error', async () => {
+    const useQuerySpy = vi
+      .spyOn(ReactQuery, 'useQuery')
+      .mockReturnValue({
+        data: undefined,
+        error: 'failed',
+        isError: true,
+        isLoading: false,
+        isPending: false,
+        status: 'error',
+      } as unknown as ReactQuery.UseQueryResult);
+
+    try {
+      await renderDetailAt('/recipes/recipe-uuid-1');
+      expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+    } finally {
+      useQuerySpy.mockRestore();
+    }
+  });
+
+  test('stays on the loading state for a signed-out viewer holding a cached recipe', async () => {
+    const recipe = makeRecipeDetail({userId: 'other-user'});
+    const useQuerySpy = vi
+      .spyOn(ReactQuery, 'useQuery')
+      .mockImplementation((options: unknown) => {
+        const queryKey =
+          (options as {queryKey?: readonly unknown[]}).queryKey ?? [];
+        const base = {
+          error: null,
+          isError: false,
+          isLoading: false,
+          isPending: false,
+          status: 'success',
+        };
+        if (queryKey[0] === 'recipe') {
+          return {data: recipe, ...base} as unknown as ReactQuery.UseQueryResult;
+        }
+        if (queryKey[0] === 'versions') {
+          return {data: [], ...base} as unknown as ReactQuery.UseQueryResult;
+        }
+        return {
+          data: undefined,
+          ...base,
+        } as unknown as ReactQuery.UseQueryResult;
+      });
+
+    try {
+      // No AuthProvider: the auth context defaults to a null session,
+      // while the (mocked) query cache still holds the recipe — the
+      // page can render neither the owner nor the guest form, so it
+      // stays on the DS loading state.
+      await renderWithProviders(
+        <Routes>
+          <Route
+            path="/recipes/:recipeId/:slug"
+            element={<RecipeDetailPage />}
+          />
+        </Routes>,
+        {route: '/recipes/recipe-uuid-1/test-recipe', withAuth: false},
+      );
+      expect(await screen.findByText('Ingredients')).toBeInTheDocument();
+      expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
+    } finally {
+      useQuerySpy.mockRestore();
+    }
+  });
+
   test('renders the guest signed-in treatment for a signed-in non-owner (#649)', async () => {
     server.use(
       http.get('http://localhost:8080/api/recipes/:id', ({params}) =>
@@ -423,11 +510,12 @@ describe('RecipeDetailPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
-    // The DS guest form's signed-in variant: save-a-copy, no owner
-    // actions (no Delete, no version picker).
+    // The DS guest form's signed-in variant: since @spudly/ui 16.2
+    // (DS #974) the guest form carries no CTA bar — no save-a-copy —
+    // and no owner actions (no Delete, no version picker).
     expect(
-      screen.getByRole('button', {name: 'Save a copy'}),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', {name: 'Save a copy'}),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', {name: 'Delete'}),
     ).not.toBeInTheDocument();
@@ -478,12 +566,14 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
+    // Since @spudly/ui 16.2 (DS #974) the guest form carries no CTA
+    // bar: no sign-up or get-the-app buttons compete with the hero.
     expect(
-      screen.getByRole('button', {name: 'Sign up free'}),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', {name: 'Sign up free'}),
+    ).not.toBeInTheDocument();
     expect(
-      screen.getByRole('button', {name: 'Get the mobile app'}),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', {name: 'Get the mobile app'}),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('link', {name: 'Privacy Policy'})).toHaveAttribute(
       'href',
       '/privacy',
@@ -504,16 +594,6 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
     // overview — no tab switch is involved.
     expect(screen.getByText(/Flour/)).toBeInTheDocument();
     expect(screen.getByText('Mix dry ingredients')).toBeInTheDocument();
-
-    // Signed out, Clone routes to sign-up carrying the clone target.
-    await userEvent.click(
-      screen.getByRole('button', {name: 'Clone this recipe'}),
-    );
-    await waitFor(() => {
-      expect(
-        screen.getByText('Sign up route?cloneRecipe=recipe-uuid-1'),
-      ).toBeInTheDocument();
-    });
   });
 
   test('sets SEO metadata for public recipe pages', async () => {
@@ -716,11 +796,13 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
-    // Signed-in treatment on the public link itself: save-a-copy
-    // instead of the sign-up CTA, and no owner actions.
+    // Signed-in treatment on the public link itself: since
+    // @spudly/ui 16.2 (DS #974) the guest form has no CTA bar at
+    // all — neither save-a-copy nor the sign-up CTA — and no owner
+    // actions.
     expect(
-      screen.getByRole('button', {name: 'Save a copy'}),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', {name: 'Save a copy'}),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', {name: 'Sign up free'}),
     ).not.toBeInTheDocument();
@@ -745,6 +827,105 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
     expect(
       screen.queryByRole('button', {name: 'Save a copy'}),
     ).not.toBeInTheDocument();
+  });
+
+  test('redirects a stale slug from the authenticated recipe when the public fetch has no data', async () => {
+    server.use(
+      http.get(`${API}/api/public/recipes/:id/:slug`, () =>
+        HttpResponse.json({error: 'Recipe not found'}, {status: 404}),
+      ),
+    );
+    await renderWithProviders(
+      <>
+        <Routes>
+          <Route
+            path="/recipe/:id/:slug"
+            element={<RecipeDetailPage />}
+          />
+          <Route
+            path="/recipe/:id"
+            element={<RecipeDetailPage />}
+          />
+        </Routes>
+        <LocationProbe />
+      </>,
+      {route: '/recipe/recipe-uuid-1/stale-slug', withAuth: true},
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/recipe/recipe-uuid-1/test-recipe',
+      );
+    });
+  });
+
+  test('preserves query params when redirecting a stale slug from the authenticated recipe', async () => {
+    server.use(
+      http.get(`${API}/api/public/recipes/:id/:slug`, () =>
+        HttpResponse.json({error: 'Recipe not found'}, {status: 404}),
+      ),
+    );
+    await renderWithProviders(
+      <>
+        <Routes>
+          <Route
+            path="/recipe/:id/:slug"
+            element={<RecipeDetailPage />}
+          />
+          <Route
+            path="/recipe/:id"
+            element={<RecipeDetailPage />}
+          />
+        </Routes>
+        <LocationWithSearchProbe />
+      </>,
+      {route: '/recipe/recipe-uuid-1/stale-slug?t=keep-token', withAuth: true},
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/recipe/recipe-uuid-1/test-recipe?t=keep-token',
+      );
+    });
+  });
+
+  test('shows the loading state on the public route while the public fetch is in flight after the authenticated fetch settled', async () => {
+    server.use(
+      http.get(`${API}/api/recipes/:id`, () =>
+        HttpResponse.json({error: 'Recipe not found'}, {status: 404}),
+      ),
+      http.get(`${API}/api/public/recipes/:id/:slug`, async () => {
+        await new Promise(resolve => {
+          setTimeout(resolve, 5000);
+        });
+        const {userId: _userId, ...publicRecipe} = makeRecipeDetail({
+          visibility: 'public',
+        });
+        return HttpResponse.json({
+          recipe: publicRecipe,
+          canonicalSlug: 'test-recipe',
+        });
+      }),
+    );
+
+    await renderPublicAt('/recipe/recipe-uuid-1/test-recipe', {
+      withAuth: true,
+    });
+
+    // The authenticated fetch has settled (404) but the public fetch
+    // is still in flight: the page stays on the DS loading state
+    // rather than flashing not-found.
+    await act(async () => {
+      await new Promise(resolve => {
+        setTimeout(resolve, 300);
+      });
+    });
+    expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
+    expect(screen.getByText('Ingredients')).toBeInTheDocument();
+    await waitFor(
+      () => {
+        expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+      },
+      {timeout: 8000},
+    );
   });
 
   test('gives the owner the owner treatment when the authenticated fetch fails but the public response flags ownership (#825)', async () => {

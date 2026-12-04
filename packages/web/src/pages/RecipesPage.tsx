@@ -94,7 +94,7 @@ const toDiscoveryItem = (
  * combining the user's own material with preferred placement and the public
  * discovery catalog below it, under the page's one search / filter state. The
  * design system's RecipesPage renders the screen — own section, discovery
- * section, collapsed filter bar — and this host keeps everything the page must
+ * section — and this host keeps everything the page must
  * not own: the three infinite queries, the filter state, navigation targets,
  * the item mappings, and the cook-log composition.
  *
@@ -683,6 +683,21 @@ const PublicRecipesPage = () => {
   const {filters, controls} = useRecipeListFilters({
     defaultSort: 'newest',
   });
+  // Seed the search from the header search's `q` param (#806): the
+  // shell renders its search for signed-out viewers too, and its
+  // submit navigates here with `?q=<term>` — the signed-in host
+  // seeds from it, and this public host must follow the same
+  // single-search contract or a signed-out header search would
+  // silently filter nothing.
+  const [searchParams] = useSearchParams();
+  const headerSearch = searchParams.get('q') ?? '';
+  const onSearchChangeRef = useRef(controls.onSearchChange);
+  useEffect(() => {
+    onSearchChangeRef.current = controls.onSearchChange;
+  });
+  useEffect(() => {
+    onSearchChangeRef.current(headerSearch);
+  }, [headerSearch]);
 
   const {
     data,

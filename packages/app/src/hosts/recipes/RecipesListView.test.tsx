@@ -66,8 +66,8 @@ describe('makePublicRecipeDiscoveryItem fixture', () => {
 describe('RecipesListView element presence (#162)', () => {
   const controls = demoRecipeListFilters();
 
-  test('renders the search input, the sort select triggers, and the first recipe card', async () => {
-    const {findByText, getByLabelText, getByPlaceholderText, getByText} =
+  test('renders the first recipe card and no search input or Filters UI (#806)', async () => {
+    const {getByLabelText, queryByPlaceholderText, queryByText} =
       await renderWithProviders(
         <RecipesListView
           {...controls}
@@ -78,21 +78,16 @@ describe('RecipesListView element presence (#162)', () => {
         />,
       );
 
-    // Search input.
-    expect(getByPlaceholderText('Search recipes…')).toBeTruthy();
-    // The #96 collapsed bar: at default values the selects live behind
-    // the Filters chooser, so add each filter to render its select —
-    // the presence contract below is unchanged.
-    expect(getByText('Filters')).toBeTruthy();
-    await fireEvent.press(getByText('Filters'));
-    await fireEvent.press(getByLabelText('Add Sort filter'));
-    expect(await findByText('Sort by')).toBeTruthy();
-    expect(await findByText('Newest')).toBeTruthy();
-    expect(await findByText('Order')).toBeTruthy();
-    expect(await findByText('High to low')).toBeTruthy();
     // First recipe card: rows are links since @spudly/ui 1.15.0, so
     // the card is found by its accessible label (the recipe title).
     expect(getByLabelText('Pasta Night')).toBeTruthy();
+    // Single-search contract (#806, DS #973): the DS page renders no
+    // search field and no Filters chooser — filtering lives in the
+    // search query's syntax (#611), and native has no header search,
+    // so the view's search state currently has no field driving it.
+    expect(queryByPlaceholderText('Search recipes…')).toBeNull();
+    expect(queryByText('Filters')).toBeNull();
+    expect(queryByText('Sort by')).toBeNull();
   });
 });
 
@@ -105,7 +100,7 @@ describe('RecipesListView element presence (#162)', () => {
  * overflowed the viewport, and never scrolled; the pinned filter form above it
  * left only a sliver in any case. Jest renderers do not run Yoga layout, so
  * this test pins the rendered contract the fix relies on — the list's scroll
- * view is bounded (flex: 1) and the filters render inside it as its header,
+ * view is bounded (flex: 1) and the list content renders inside it,
  * travelling with the list — while the #183 Phase 2 emulator tests are the
  * on-device check. The list's scroll view is the RCTScrollView carrying the
  * list content padding (spacing 4 / 8).
@@ -113,7 +108,7 @@ describe('RecipesListView element presence (#162)', () => {
 describe('RecipesListView list scrollability (#188)', () => {
   const controls = demoRecipeListFilters();
 
-  test('bounds the FlatList and renders the filters as its scrollable header', async () => {
+  test('bounds the FlatList and renders the first card inside it', async () => {
     const {container} = await renderWithProviders(
       <RecipesListView
         {...controls}
@@ -134,20 +129,19 @@ describe('RecipesListView list scrollability (#188)', () => {
     expect(lists).toHaveLength(1);
     const list = lists[0];
     expect(list.props.style).toEqual(expect.objectContaining({flex: 1}));
-    // The filter controls live inside this scroll view, so taps on them
-    // must land while the keyboard is open rather than dismissing it.
     expect(list.props.keyboardShouldPersistTaps).toBe('handled');
-    // The search input (filters header) and the first card both live
-    // inside the list's own scroll view, so they scroll together.
+    // The first card lives inside the list's own scroll view. There
+    // is no filters header anymore (#806): no search input renders
+    // inside the list.
     expect(
       list.queryAll(node => node.props.placeholder === 'Search recipes…'),
-    ).toHaveLength(1);
+    ).toHaveLength(0);
     expect(
       list.queryAll(node => node.children.includes('Pasta Night')),
     ).not.toHaveLength(0);
   });
 
-  test('keeps the filters mounted inside the list while loading', async () => {
+  test('keeps the list mounted while loading', async () => {
     const {container, queryByText} = await renderWithProviders(
       <RecipesListView
         {...controls}
@@ -158,10 +152,10 @@ describe('RecipesListView list scrollability (#188)', () => {
       />,
     );
 
-    // One list, still carrying the filters header — a tree swap on the
-    // loading transition would unmount the focused search input
-    // mid-typing (the screens' queries keep no previous data, so a
-    // filter edit flips isLoading).
+    // One list, still mounted on the loading transition — a tree
+    // swap there would remount the list mid-load (the screens'
+    // queries keep no previous data, so a search-state change flips
+    // isLoading).
     const lists = container.queryAll(
       node =>
         node.type === 'RCTScrollView' &&
@@ -172,7 +166,7 @@ describe('RecipesListView list scrollability (#188)', () => {
     expect(lists).toHaveLength(1);
     expect(
       lists[0].queryAll(node => node.props.placeholder === 'Search recipes…'),
-    ).toHaveLength(1);
+    ).toHaveLength(0);
     // The loading state is not the empty state.
     expect(queryByText('No recipes found.')).toBeNull();
   });
@@ -665,33 +659,11 @@ describe('RecipesListView unified sections (#412)', () => {
   });
 });
 
-describe('RecipesListView sort wiring (#787 tranche C)', () => {
-  test('forwards sort and sort-direction changes to the parent handlers', async () => {
-    const onSortChange = jest.fn();
-    const onSortDirChange = jest.fn();
-    const {findByText, getByLabelText, getByText} =
-      await renderWithProviders(
-        <RecipesListView
-          {...demoRecipeListFilters()}
-          onSortChange={onSortChange}
-          onSortDirChange={onSortDirChange}
-          isLoading={false}
-          recipes={[makeRecipeDetail({title: 'Pasta Night'})]}
-          isFetchingNextPage={false}
-          onLoadMore={jest.fn()}
-        />,
-      );
-    await fireEvent.press(getByText('Filters'));
-    await fireEvent.press(getByLabelText('Add Sort filter'));
-    expect(await findByText('Sort by')).toBeTruthy();
-    await fireEvent.press(getByText('Newest'));
-    await fireEvent.press(await findByText('Rating'));
-    expect(onSortChange).toHaveBeenCalledWith('rating');
-    await fireEvent.press(getByText('High to low'));
-    await fireEvent.press(await findByText('Low to high'));
-    expect(onSortDirChange).toHaveBeenCalledWith('asc');
-  });
-});
+// The #787 sort-wiring suite drove the page's Filters chooser to
+// change sort / sort direction; @spudly/ui 16.2 removed the filter
+// props and the chooser entirely (#806, DS #973 — sorting now lives
+// in the search query's sort: qualifier), so that suite is retired
+// with the UI it tested.
 
 describe('RecipesListView remaining arms (#787 tranche C residuals)', () => {
   const controls = demoRecipeListFilters();

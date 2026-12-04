@@ -33,10 +33,11 @@ import {eciperay} from '../lib/api.js';
  * for every viewer who is not the recipe's owner: a signed-in non-owner
  * (public recipe or one shared with them) gets the signed-in treatment
  * (ratings, comments where access allows), and a signed-out visitor
- * gets the same rendering with no actions. (The guest form's CTA bar
- * — sign-up / save-a-copy / get-the-app — was removed altogether by
- * @spudly/ui 16.2, DS #974.) This component keeps everything the DS
- * page must not own: the rating mutation, and the per-section view-model
+ * gets the same rendering with no actions. Since @spudly/ui 16.2
+ * (DS #974) the guest form carries no CTA bar at all — the sign-up /
+ * save-a-copy / get-the-app card and its clone mutation left the
+ * contract with it. This component keeps everything the DS page must not
+ * own: the rating mutation, and the per-section view-model
  * mapping (servings/scale selection, the missing-ingredient set and the
  * substitutions lookup it drives, the ratings view-model). It was the
  * ready-state half of the retired PublicRecipePage host; the unified
