@@ -70,7 +70,12 @@ test.describe('live sharing', () => {
         anon.getByRole('heading', {name: created.title}),
       ).toBeVisible({timeout: 15_000});
       await anon.goto('/recipes');
-      await anon.getByPlaceholder('Search public recipes…').fill(created.title);
+      // Since #806 the ONE search field lives in the header (named
+      // 'Search recipes', its label #542) and drives Discover on
+      // submit; the page renders no search field of its own.
+      const anonSearch = anon.getByRole('textbox', {name: 'Search recipes'});
+      await anonSearch.fill(created.title);
+      await anonSearch.press('Enter');
       await expect(anon.getByText(created.title).first()).toBeVisible({
         timeout: 15_000,
       });
@@ -100,7 +105,11 @@ test.describe('live sharing', () => {
       // settle anchor — it proves the search actually ran before the
       // absence is asserted. The public page no longer renders it either.
       await anon.goto('/recipes');
-      await anon.getByPlaceholder('Search public recipes…').fill(created.title);
+      const anonSearchAgain = anon.getByRole('textbox', {
+        name: 'Search recipes',
+      });
+      await anonSearchAgain.fill(created.title);
+      await anonSearchAgain.press('Enter');
       await expect(
         anon.getByText(
           'No public recipes match that search — try a broader craving.',
