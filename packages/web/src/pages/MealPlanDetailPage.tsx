@@ -21,6 +21,7 @@ import type {
 } from '@eciperay/types';
 import {
   MealPlanDetailPage as MealPlanDetailPageView,
+  Snackbar,
   type MealPlanDetailPageEntry,
   type MealPlanDetailPageNutritionGoals,
 } from '@spudly/ui';
@@ -49,7 +50,6 @@ import {
 } from '../components/MealPlanDrag.js';
 import {MealPlanEntryPicker} from '../components/MealPlanEntryPicker.js';
 import {MealPlanMovePicker} from '../components/MealPlanMovePicker.js';
-import {MealPlanUndoSnackbar} from '../components/MealPlanUndoSnackbar.js';
 import {RouteErrorView} from '../components/RouteErrorView.js';
 import {eciperay} from '../lib/api.js';
 import {
@@ -526,11 +526,17 @@ const MealPlanDetailContent = ({
       >
         Move to day…
       </button>
-      <MealPlanUndoSnackbar
-        undo={inlineEditing.pendingUndo}
-        onUndo={inlineEditing.undoLastEdit}
-        onDismiss={inlineEditing.dismissUndo}
-      />
+      {inlineEditing.pendingUndo ? (
+        <Snackbar
+          message={inlineEditing.pendingUndo.message}
+          actionLabel="Undo"
+          actionAccessibilityLabel="Undo the last meal plan edit"
+          onAction={inlineEditing.undoLastEdit}
+          dismissLabel="Dismiss"
+          dismissAccessibilityLabel="Dismiss the undo message"
+          onDismiss={inlineEditing.dismissUndo}
+        />
+      ) : null}
       {inlineEditing.isMovePickerOpen ? (
         <MealPlanMovePicker
           entries={inlineEditing.moveEntries}

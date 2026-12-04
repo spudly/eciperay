@@ -17,7 +17,7 @@ import {
 } from '@eciperay/client';
 import type {MealPlanDetail, MealPlanEntry} from '@eciperay/types';
 import {useMutation, useQueries, useQuery, useQueryClient} from '@tanstack/react-query';
-import {useMemo, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 
 import {eciperay as api} from '../../lib/api';
 
@@ -55,6 +55,9 @@ export type MealPlanPickerOption = {
 
 type DsEntryLike = {id: string; kind: 'meal' | 'recipe'; targetId: string; title: string};
 type DsMemberLike = {id: string; targetId?: string; title: string};
+
+/** The undo snackbar's auto-dismiss window (#777, tranche 1). */
+export const UNDO_SNACKBAR_AUTO_DISMISS_MS = 8000;
 
 export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
   const queryClient = useQueryClient();
@@ -178,6 +181,25 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
   const dismissUndo = () => {
     setPendingUndo(null);
   };
+
+  // Auto-dismiss (#777, tranche 1): the DS Snackbar is purely
+  // presentational and runs no timer — its contract leaves the
+  // lifecycle, including auto-dismiss timing, to the host's
+  // pending-undo hook. A pending undo dismisses itself after
+  // the snackbar window; a replaced undo (a new message)
+  // restarts the window.
+  const pendingUndoMessage = pendingUndo?.message;
+  useEffect(() => {
+    if (!pendingUndoMessage) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      setPendingUndo(null);
+    }, UNDO_SNACKBAR_AUTO_DISMISS_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [pendingUndoMessage]);
 
   const mealMutation = useMutation({
     mutationFn: (args: {

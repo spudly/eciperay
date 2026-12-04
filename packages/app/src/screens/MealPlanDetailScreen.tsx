@@ -1,7 +1,7 @@
 import {queryKeys} from '@eciperay/client';
 import type {MealPlanDetail} from '@eciperay/types';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {MealPlanDetailPage} from '@spudly/ui';
+import {MealPlanDetailPage, Snackbar} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
 
 import {Pressable} from 'react-native';
@@ -10,7 +10,6 @@ import {Text} from 'tamagui';
 import {MealPlanDetailView} from '../hosts/meals/MealPlanDetailView';
 import {MealPlanEntryPicker} from '../hosts/meals/MealPlanEntryPicker';
 import {MealPlanMovePicker} from '../hosts/meals/MealPlanMovePicker';
-import {MealPlanUndoSnackbar} from '../hosts/meals/MealPlanUndoSnackbar';
 import {useMealPlanInlineEditing} from '../hosts/meals/useMealPlanInlineEditing';
 import {eciperay} from '../lib/api';
 import {
@@ -80,11 +79,17 @@ const MealPlanDetailContent = ({
       >
         <Text>Move to day…</Text>
       </Pressable>
-      <MealPlanUndoSnackbar
-        undo={inlineEditing.pendingUndo}
-        onUndo={inlineEditing.undoLastEdit}
-        onDismiss={inlineEditing.dismissUndo}
-      />
+      {inlineEditing.pendingUndo ? (
+        <Snackbar
+          message={inlineEditing.pendingUndo.message}
+          actionLabel="Undo"
+          actionAccessibilityLabel="Undo the last meal plan edit"
+          onAction={inlineEditing.undoLastEdit}
+          dismissLabel="Dismiss"
+          dismissAccessibilityLabel="Dismiss the undo message"
+          onDismiss={inlineEditing.dismissUndo}
+        />
+      ) : null}
       {inlineEditing.isMovePickerOpen ? (
         <MealPlanMovePicker
           entries={inlineEditing.moveEntries}
