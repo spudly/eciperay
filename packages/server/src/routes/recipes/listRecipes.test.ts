@@ -185,7 +185,7 @@ describe('GET /recipes', () => {
     expect(res.status).toBe(200);
     const sql = mockQuery.mock.calls.at(-1)?.[0];
     expect(sql).toContain('similarity(rv.title, $12::text) > 0.3');
-    expect(sql).toContain('similarity(i.name, $12::text) > 0.3');
+    expect(sql).toContain('similarity(ing.word, $12::text) > 0.3');
   });
 
   test('an explicit sort with a search still orders by that sort (#612)', async () => {

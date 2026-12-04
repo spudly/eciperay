@@ -271,6 +271,34 @@ export const FUZZY_MIN_WORD_LENGTH = 4;
 /** Minimum pg_trgm `similarity()` score for a fuzzy title/ingredient match. */
 export const FUZZY_SIMILARITY_THRESHOLD = 0.3;
 
+/**
+ * Ingredient fuzzy matching is word-level and length-aware (#827): whole-name
+ * similarity pairs short staple names with unrelated words —
+ * similarity('salt', 'salmon') ≈ 0.33 clears the 0.3 threshold, so a "salmon"
+ * search matched nearly every recipe (almost all list salt). A single
+ * ingredient word qualifies only when its length is within this window of
+ * the query word (a one-letter typo: 'chiken' → 'chicken') …
+ */
+export const FUZZY_INGREDIENT_LENGTH_WINDOW = 1;
+
+/** … or when the word similarity is strong enough on its own (plurals etc.). */
+export const FUZZY_STRONG_SIMILARITY_THRESHOLD = 0.5;
+
+const ingredientWords = (alias: string): string =>
+  `unnest(regexp_split_to_array(lower(${alias}.name), '[^a-z0-9]+')) as ing(word)`;
+
+/**
+ * EXISTS clause for the fuzzy ingredient match: some word of some ingredient
+ * name is a plausible typo of the query word — length within the window at
+ * the normal threshold, or a strong similarity at any length.
+ */
+const ingredientFuzzyExists = (rawParam: string): string =>
+  `exists (select 1 from ingredients i cross join lateral ${ingredientWords('i')} where i.recipe_version_id = rv.id and ing.word <> '' and ((abs(char_length(ing.word) - char_length(${rawParam}::text)) <= ${FUZZY_INGREDIENT_LENGTH_WINDOW} and similarity(ing.word, ${rawParam}::text) > ${FUZZY_SIMILARITY_THRESHOLD}) or similarity(ing.word, ${rawParam}::text) > ${FUZZY_STRONG_SIMILARITY_THRESHOLD}))`;
+
+/** Best length-windowed ingredient-word similarity, for the relevance bonus. */
+const ingredientFuzzyMaxSimilarity = (rawParam: string): string =>
+  `coalesce((select max(similarity(ing.word, ${rawParam}::text)) from ingredients i cross join lateral ${ingredientWords('i')} where i.recipe_version_id = rv.id and ing.word <> '' and abs(char_length(ing.word) - char_length(${rawParam}::text)) <= ${FUZZY_INGREDIENT_LENGTH_WINDOW}), 0)`;
+
 type FreeTextTerm = ParsedSearchQuery['freeText'][number];
 
 export const isFuzzyEligible = (term: FreeTextTerm): boolean =>
@@ -358,7 +386,7 @@ export const buildSearchQuerySql = (
       // LIKE pattern).
       values.push(term.value);
       const rawParam = `$${startIndex + values.length - 1}`;
-      const fuzzy = `(similarity(rv.title, ${rawParam}::text) > ${FUZZY_SIMILARITY_THRESHOLD} or exists (select 1 from ingredients i where i.recipe_version_id = rv.id and similarity(i.name, ${rawParam}::text) > ${FUZZY_SIMILARITY_THRESHOLD}))`;
+      const fuzzy = `(similarity(rv.title, ${rawParam}::text) > ${FUZZY_SIMILARITY_THRESHOLD} or ${ingredientFuzzyExists(rawParam)})`;
       conditions.push(`(${condition} or ${fuzzy})`);
       continue;
     }
@@ -470,7 +498,7 @@ export const relevanceScoreSql = (
     let score = `(case ${branches.join(' ')} else 0 end)`;
     if (isFuzzyEligible(term)) {
       const raw = param(term.value);
-      score += ` + similarity(rv.title, ${raw}::text) * ${RELEVANCE_SIMILARITY_WEIGHT} + coalesce((select max(similarity(i.name, ${raw}::text)) from ingredients i where i.recipe_version_id = rv.id), 0) * ${RELEVANCE_SIMILARITY_WEIGHT}`;
+      score += ` + similarity(rv.title, ${raw}::text) * ${RELEVANCE_SIMILARITY_WEIGHT} + ${ingredientFuzzyMaxSimilarity(raw)} * ${RELEVANCE_SIMILARITY_WEIGHT}`;
     }
     terms.push(score);
   }
