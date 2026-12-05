@@ -164,6 +164,55 @@ describe('RecipesScreen', () => {
     });
   });
 
+  test('invokes the header search expand and collapse callbacks (#888)', async () => {
+    // Coverage for the expand/collapse useCallback bodies in the
+    // screen: invoke the toggle's onExpand and the field's
+    // onCollapse props directly (the elements the header options
+    // return carry them) and assert the header options the screen
+    // pushes through setOptions switch in each direction.
+    const setOptions = jest.fn();
+    const navigation = {
+      setOptions,
+    } as unknown as Parameters<typeof RecipesScreen>[0]['navigation'];
+    await renderWithProviders(<RecipesScreen navigation={navigation} />);
+
+    expect(setOptions).toHaveBeenCalled();
+    const collapsedOptions =
+      setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
+    expect(collapsedOptions.headerTitle).toBeUndefined();
+    const toggleElement = collapsedOptions.headerRight({}) as React.ReactElement<{
+      onExpand: () => void;
+    }>;
+    expect(typeof toggleElement.props.onExpand).toBe('function');
+
+    await act(async () => {
+      toggleElement.props.onExpand();
+    });
+    await waitFor(() => {
+      const expandedOptions =
+        setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
+      expect(typeof expandedOptions.headerTitle).toBe('function');
+      expect(expandedOptions.headerRight).toBeUndefined();
+    });
+
+    const expandedOptions =
+      setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
+    const fieldElement = expandedOptions.headerTitle({}) as React.ReactElement<{
+      onCollapse: () => void;
+    }>;
+    expect(typeof fieldElement.props.onCollapse).toBe('function');
+
+    await act(async () => {
+      fieldElement.props.onCollapse();
+    });
+    await waitFor(() => {
+      const recollapsedOptions =
+        setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
+      expect(recollapsedOptions.headerTitle).toBeUndefined();
+      expect(typeof recollapsedOptions.headerRight).toBe('function');
+    });
+  });
+
   test('shows recipe thumbnail when imageUrl is present', async () => {
     mockList.mockResolvedValue([
       makeRecipeDetail({
