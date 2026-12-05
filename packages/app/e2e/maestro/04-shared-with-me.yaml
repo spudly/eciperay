@@ -1,6 +1,10 @@
-# Use case: the Shared with me screen renders its content (#183
-# Phase 2) — the fixture recipe another user shared, inside the same
-# filter-bar list the Recipes screen uses.
+# Use case: the Shared with me deep link lands on the unified
+# Recipes list (#412: the standalone screen is a redirect) and renders
+# the fixture recipe another user shared, in the list's shared section.
+#
+# No search field is asserted: #806/#837 removed it from this page —
+# the same stale assertion this PR dropped from 02-recipes (#851) —
+# and the host unit test pins its absence.
 #
 # Navigation: as in 03-recipe-detail, the CI step delivers the
 # screen's deep link (com.eciperay://shared-with-me — sharedWithMeHref
@@ -14,4 +18,3 @@
 appId: com.eciperay
 ---
 - assertVisible: "E2E Shared Tomato Soup"
-- assertVisible: "Search recipes…"
