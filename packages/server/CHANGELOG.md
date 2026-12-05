@@ -1,5 +1,87 @@
 # @eciperay/server
 
+## 1.36.1
+
+### Patch Changes
+
+- b43c6b9: Enable SSR in preview environments: set `SSR_PUBLIC_RECIPE` and
+  `SSR_RENDERER_BUNDLE_PATH` in `fly.preview.toml` and `fly.review.toml` so the
+  persistent preview and PR review apps serve the server-rendered public recipe
+  routes (matching production's `fly.toml`) and release sweeps can exercise them
+  before production.
+- 71bd728: Instrument the session token-rejection path with privacy-safe
+  telemetry (#805 step 1): the server auth lookup now logs the classified
+  rejection reason (session_missing vs a plain Supabase 401/403, plus the
+  Supabase error name/status/code — never the token) to the PostHog log
+  pipeline, and the client session lifecycle logs the classified reason
+  (invalid/expired vs missing authorization, with the API status/code) via
+  analytics before the token-rejection sign-out, so the next post-deploy
+  sign-out names why the session was rejected.
+- 27cd2ad: Adopt the single-search DS release (@spudly/ui 16.2.0, DS #973): the
+  header search is now the one search field for recipes — it carries the
+  placeholder and the inline search-syntax help trigger (the #611 grammar,
+  supplied as host data from @eciperay/client's new `recipeSearchHelp`), and
+  submitting it from any page navigates to /recipes with the query applied
+  (#829's host half). The recipes page no longer renders or receives its own
+  search field or filter controls: filtering lives in the search query's syntax,
+  which the server already parses. Host page-level search/filter wiring is
+  removed from the web RecipesPage (both variants), the app RecipesListView, and
+  the SSR recipes-page builders; the SSR shell supplies the header search's
+  placeholder and help data in the server render.
+- 9fc6405: Request AI-generated recipe images at 1200x1200 from the new default
+  image model (`gpt-image-2.5-flare`; `OPENAI_IMAGE_MODEL` still overrides it)
+  and validate the returned image's dimensions with sharp before storage — a
+  return that is not exactly 1200x1200 (or cannot be decoded) now fails the
+  generation instead of being stored.
+- 050ee76: Fix the owner of a recipe getting the guest form on the public
+  permalink route (#825): the public recipe response now carries a
+  viewer-relative `viewerIsOwner` flag (set only when the authenticated viewer
+  owns the recipe — the payload still never names the owner), and the web recipe
+  page upgrades a flagged owner to the owner form from the public data itself,
+  instead of falling back to the guest form whenever the authenticated detail
+  fetch settles without the recipe. Non-owners and signed-out visitors keep the
+  guest form unchanged.
+- 59b8c67: Fix recipe search fuzzy matching pairing unrelated short ingredient
+  names (#827): ingredient fuzzy matches are now word-level and length-aware —
+  an ingredient word must be within one character of the query word's length at
+  the normal trigram threshold, or clear a strong 0.5 similarity on its own — so
+  searching "salmon" no longer returns every recipe that lists salt
+  (similarity('salt', 'salmon') ≈ 0.33), while title typo tolerance ("chiken" →
+  chicken) keeps working. The relevance similarity bonus uses the same
+  length-windowed ingredient words.
+- 69f71a5: Admin data-quality queue (#831): a new admin-only aggregate endpoint
+  (`GET /admin/data-quality`, behind `requireAdmin`) lists recipes across all
+  users with warnings or missing data — warnings computed with the shared
+  `recipeWarnings` module (now importable server-side via the
+  `@eciperay/client/recipeWarnings` subpath), plus no-image, no-provenance, and
+  never-linked flags — and admin action endpoints run the in-page fixes:
+  generate image (the existing `autoGenerateRecipeImage` flow, metered to the
+  owner), run the deterministic + AI linking pass and persist its links, set
+  provenance (the #609 validation, now including an explicit `unknown` source
+  that satisfies the provenance requirement), AI reword of description +
+  instructions landing as a new activated recipe version (private recipes only),
+  and make-public (refused until provenance is set). The client gains an `admin`
+  API module and an `adminDataQuality` query key for the web host page, whose
+  @spudly/ui composition is tracked in spudly/design-system#1001.
+- 7a67b39: Add a search golden set (#841): a fixed recipe corpus plus a fixed
+  query list with expected hits and known non-matches, run in the server test
+  suite through the real list-query SQL against a real Postgres (PGlite) with
+  the real pg_trgm `similarity()` — never a mock. The corpus pins the #827
+  artifacts (searching "salmon" must not return salt-only recipes; lime/melon
+  must not match "lemon") alongside the typo-tolerance hits that must keep
+  working ("chiken", "lemmon"), so new fuzzy or threshold changes have to keep
+  the corpus green.
+- Updated dependencies [71bd728]
+- Updated dependencies [27cd2ad]
+- Updated dependencies [3a29eca]
+- Updated dependencies [050ee76]
+- Updated dependencies [69f71a5]
+- Updated dependencies [88a66c5]
+- Updated dependencies [61b3c06]
+  - @eciperay/client@1.36.1
+  - @eciperay/types@1.36.1
+  - @eciperay/mcp-server@1.36.1
+
 ## 1.36.0
 
 ### Patch Changes

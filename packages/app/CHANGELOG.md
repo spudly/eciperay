@@ -1,5 +1,93 @@
 # @eciperay/app
 
+## 1.36.1
+
+### Patch Changes
+
+- 464a4fe: Adopt the `no-page-styling/no-page-styling` ESLint rule at `error`
+  for `packages/app/src` and `packages/web/src` (#803; the export already ships
+  in the pinned @spudly/eslint-config 0.8.0): direct `tamagui` imports,
+  `className`, and inline `style` props are now banned in app/web source, with
+  carve-outs for the Tamagui provider bootstrap in the app entry points and
+  per-file burn-down overrides tied to follow-ons #811–#815. TabNavigator now
+  reads its tab-bar tint colors from the DS `eciperayTheme` object instead of a
+  direct tamagui `useTheme` import.
+- 27cd2ad: Adopt the single-search DS release (@spudly/ui 16.2.0, DS #973): the
+  header search is now the one search field for recipes — it carries the
+  placeholder and the inline search-syntax help trigger (the #611 grammar,
+  supplied as host data from @eciperay/client's new `recipeSearchHelp`), and
+  submitting it from any page navigates to /recipes with the query applied
+  (#829's host half). The recipes page no longer renders or receives its own
+  search field or filter controls: filtering lives in the search query's syntax,
+  which the server already parses. Host page-level search/filter wiring is
+  removed from the web RecipesPage (both variants), the app RecipesListView, and
+  the SSR recipes-page builders; the SSR shell supplies the header search's
+  placeholder and help data in the server render.
+- 3a29eca: Bump @spudly/ui to 16.2.0 across the app, client, and web hosts and
+  burn down the ProfileScreen `no-page-styling` violation (#812): 16.2.0 adds
+  the ProfilePage load-error state (DS #987), so the app ProfileScreen now
+  passes only the profile load's error message and retry callback via the page's
+  `errorMessage` / `onRetry` props and drops its Tamagui YStack/Text/Button
+  error composition. ProfileScreen's per-file override in `eslint.config.ts`
+  section 10c is removed. The DS error state renders an error Alert with a
+  "Retry" action in place of the profile sections. The same bump's other 16.2.0
+  breaking changes are adopted in this PR where they are not part of the #806
+  single-search adoption: RecipeDetailPage's guest form no longer carries a CTA
+  bar (DS #974), so the web RecipeGuestHost drops its ctas / sign-up / clone /
+  get-the-app plumbing; RecipesPage's removed filter/sort props (DS #973) are no
+  longer passed by the web and app hosts; and the web Vite/Vitest configs
+  resolve @react-native-picker/picker (new in DS 16.2's SelectField) to its
+  compiled ESM entry, since its react-native entry is Flow-typed source that
+  fails every web suite with "Unexpected token 'typeof'".
+- abb6b52: Burn down five of the nine remaining `no-page-styling` inline-style
+  violations from #815: RecipeDetailView and RecipesScreen return their DS pages
+  directly (the pages' own roots are the bounded flex frames), the web hosts'
+  hidden file inputs (ImportImagePage, ProfilePage) use the `hidden` attribute
+  instead of `display: none`, and AuthConfirmation intercepts its placeholder
+  back link with a capture-phase click listener instead of a `display: contents`
+  wrapper. Their per-file overrides in `eslint.config.ts` section 10c are
+  removed. The other four files (CookingModeParts, MealPlanDrag,
+  SortableDragHandle, RecipesPage) keep their overrides until @spudly/ui grows
+  the surfaces they need — see #815.
+- fd9c419: Fix Android sign-in and session restore failing with "Property
+  'ReadableStream' doesn't exist" (#822): Hermes provides no web-streams globals
+  while @supabase/supabase-js references them, so the app entry now loads
+  `web-streams-polyfill/polyfill`
+  (ReadableStream/WritableStream/TransformStream) before the Supabase client is
+  created, with a regression test pinning that the globals are installed.
+- 248371b: Fix the Android release bundle failing on master with "Could not find
+  component config for native component" for the picker (#851): @spudly/ui
+  16.3.0's compiled SelectField imports "./nativePicker.js" and Metro only
+  applies platform-extension selection to extensionless requests, so the emitted
+  nativePicker.native.js (which re-exports the picker through its
+  codegen-registered bare entry) was never selected. The app's Metro resolver
+  now tries the platform and ".native" variants of explicit ".js" imports on
+  Android/iOS first — the same rewrite the design-system's storybook resolver
+  applies to its sources — with regression tests pinning the selection. The
+  Android workflow also no longer skips the AAB build and emulator suite on PRs
+  that change the @spudly/ui version or the picker/Metro resolution surface, so
+  this defect class surfaces on the PR that causes it instead of on the release
+  PR.
+- 61b3c06: Bump @spudly/ui to 16.3.0 across the web, app, and client hosts
+  (hotfix lane for DS #1023): 16.3.0 carries the platform-split picker fix that
+  restores the React Native bundle broken by 16.2.0's compiled-entry routing (DS
+  #1023, fixed by DS PR #1024), plus the AdminDataQualityPage (DS #1001), the
+  shared AdminSectionNav (DS #1018), MealPlanPickerPanel (DS #986), the
+  MealPlanDetailPage undo snackbar (DS #1016), the RecipesPage title prop (DS
+  #984), first-person voice copy (DS #1000), and the combined guest/owner
+  RecipeDetailPage (DS #1013). This bump unblocks the pending eciperay release
+  (PR #808), whose head is red on the 16.2.0 picker defect, and with it the #826
+  prod-verify checks.
+- Updated dependencies [71bd728]
+- Updated dependencies [27cd2ad]
+- Updated dependencies [3a29eca]
+- Updated dependencies [050ee76]
+- Updated dependencies [69f71a5]
+- Updated dependencies [88a66c5]
+- Updated dependencies [61b3c06]
+  - @eciperay/client@1.36.1
+  - @eciperay/types@1.36.1
+
 ## 1.36.0
 
 ### Minor Changes
