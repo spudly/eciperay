@@ -491,7 +491,7 @@ const implementTweakAiSessionCore = async ({
     throw error;
   }
 
-  const changeSummary = `AI tweak: ${approvedPlan.slice(0, 200)}`;
+  const changeSummary = `Tweak: ${approvedPlan.slice(0, 200)}`;
   const updated = await persistSession(
     sessionRow,
     {
@@ -619,7 +619,7 @@ export const createVersionFromTweakAiSession = async (
   }
 
   const input = session.proposedRecipe as unknown as RecipeInput;
-  const summary = session.approvedPlan?.slice(0, 200) ?? 'AI tweak';
+  const summary = session.approvedPlan?.slice(0, 200) ?? 'Tweak';
 
   const newVersionId = await runTransactional(queryFn, async q => {
     const versionNumber = await getNextVersionNumber(recipeId, q);

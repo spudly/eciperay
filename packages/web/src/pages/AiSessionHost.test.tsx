@@ -19,7 +19,7 @@ import {
  */
 
 const config = {
-  title: 'Generate with AI',
+  title: 'Generate',
   intro: 'Describe the dish you have in mind',
   promptPlaceholder: 'Describe the dish',
   startLabel: 'Start planning',

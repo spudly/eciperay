@@ -11,7 +11,7 @@ describe('AddPage', () => {
     expect(
       screen.getByText('Type in a recipe from scratch~'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Generate with AI~')).toBeInTheDocument();
+    expect(screen.getByText('Generate~')).toBeInTheDocument();
   });
 
   test('renders add options', async () => {
@@ -20,6 +20,6 @@ describe('AddPage', () => {
     expect(screen.getByText('Import from URL')).toBeInTheDocument();
     expect(screen.getByText('Import from image')).toBeInTheDocument();
     expect(screen.getByText('Import from text')).toBeInTheDocument();
-    expect(screen.getByText('Generate with AI')).toBeInTheDocument();
+    expect(screen.getByText('Generate')).toBeInTheDocument();
   });
 });

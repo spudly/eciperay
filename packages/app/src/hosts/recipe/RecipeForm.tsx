@@ -835,7 +835,7 @@ export const RecipeForm = ({
   };
 
   const handleAiLinkIngredients = async () => {
-    /* istanbul ignore next -- the Suggest links with AI button is only rendered when recipeId is set */
+    /* istanbul ignore next -- the Suggest links button is only rendered when recipeId is set */
     if (!recipeId) {
       return;
     }
@@ -1171,12 +1171,12 @@ export const RecipeForm = ({
                       })
                     : i18n._({
                         id: 'recipeForm.suggestLinksWithAi',
-                        message: 'Suggest links with AI',
+                        message: 'Suggest links',
                       })
                 }
                 accessibilityLabel={i18n._({
                   id: 'recipeForm.suggestLinksWithAi',
-                  message: 'Suggest links with AI',
+                  message: 'Suggest links',
                 })}
                 variant="secondary"
                 disabled={aiLinking}
