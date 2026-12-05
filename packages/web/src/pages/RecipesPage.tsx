@@ -680,8 +680,18 @@ const toPublicItem = (
 
 const PublicRecipesPage = () => {
   const {i18n} = useLingui();
+  const location = useLocation();
+  // Saved filter state (#468) seeds the public host the same way it
+  // seeds the signed-in host: non-search filters have no page UI
+  // (#806), so location state is their only arrival path — without
+  // this seeding the filter empty-message below could never render
+  // for a signed-out viewer (#845).
+  const [initialFilterValues] = useState(() =>
+    parseRecipeListFilterValues(location.state),
+  );
   const {filters, controls} = useRecipeListFilters({
     defaultSort: 'newest',
+    initialValues: initialFilterValues,
   });
   // Seed the search from the header search's `q` param (#806): the
   // shell renders its search for signed-out viewers too, and its

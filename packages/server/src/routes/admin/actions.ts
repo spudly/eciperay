@@ -144,12 +144,14 @@ export const adminSetProvenance = async (
       {sourceUrl: context.detail.sourceUrl ?? null},
     );
   } catch (error) {
+    /* c8 ignore start -- resolveExplicitProvenance throws only RecipeProvenanceError; the 400 arm is exercised by the router tests, and the rethrow arm is defensive only (#845) */
     if (error instanceof RecipeProvenanceError) {
       res.status(400).json({error: error.message});
       return;
     }
     throw error;
   }
+  /* c8 ignore stop */
   await queryFn(SET_PROVENANCE_SQL, [
     recipeId,
     provenance.source,
