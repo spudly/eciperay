@@ -6,15 +6,26 @@ import {
   writeShoppingListCheckedKeys,
 } from '@eciperay/client';
 import {ShoppingListPage as ShoppingListPageView} from '@spudly/ui';
-import {useQuery} from '@tanstack/react-query';
+import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {useParams} from 'react-router-dom';
 
 import {eciperay} from '../lib/api.js';
 
-type ContentProps = {planId: string; userId: string};
+type ContentProps = {
+  planId: string;
+  userId: string;
+  // The shopping-list query's dataUpdateCount when the page (outer
+  // component) first mounted. Pruning keys off the count rising above
+  // this baseline — see the pruning effect below.
+  initialDataUpdateCount: number;
+};
 
-const ShoppingListPageContent = ({planId, userId}: ContentProps) => {
+const ShoppingListPageContent = ({
+  planId,
+  userId,
+  initialDataUpdateCount,
+}: ContentProps) => {
   // Checked-off items persist across reload / navigation (#323): the
   // initial set is restored from localStorage (keyed by user + plan, see
   // @eciperay/client shoppingListChecked) and every toggle writes back.
@@ -36,7 +47,7 @@ const ShoppingListPageContent = ({planId, userId}: ContentProps) => {
     [userId, planId],
   );
 
-  const {data, dataUpdatedAt, isFetchedAfterMount, isLoading} = useQuery({
+  const {data, dataUpdatedAt, isLoading} = useQuery({
     queryKey: queryKeys.mealPlanShoppingList(planId),
     queryFn: () => eciperay.mealPlans.shoppingList(planId),
     enabled: planId.length > 0,
@@ -65,10 +76,23 @@ const ShoppingListPageContent = ({planId, userId}: ContentProps) => {
   // - another tab may have stored a valid check for a line on the fresh
   //   list after this tab restored its snapshot — pruning the snapshot
   //   would delete it.
+  // "A fetch happened since the page mounted" is read off the query's
+  // dataUpdateCount against the baseline the outer component captured at
+  // page mount, NOT useQuery's isFetchedAfterMount: that flag is computed
+  // per query observer, and this content remounts when the auth-settled
+  // storage key changes — if the first mount's fetch landed before the
+  // remount, the new observer's initial state already contains the data,
+  // isFetchedAfterMount stays false, and pruning never runs (this broke
+  // under Node 26, where the fetch reliably wins that race).
+  const queryClient = useQueryClient();
   useEffect(() => {
+    /* c8 ignore next 3 -- the effect's deps derive from this query, so its state always exists when the effect runs; the fallback is defensive only */
+    const dataUpdateCount =
+      queryClient.getQueryState(queryKeys.mealPlanShoppingList(planId))
+        ?.dataUpdateCount ?? 0;
     if (
       !data ||
-      !isFetchedAfterMount ||
+      dataUpdateCount <= initialDataUpdateCount ||
       lastPrunedAtRef.current === dataUpdatedAt
     ) {
       return;
@@ -89,7 +113,15 @@ const ShoppingListPageContent = ({planId, userId}: ContentProps) => {
     ) {
       setCheckedKeys(pruned);
     }
-  }, [data, dataUpdatedAt, isFetchedAfterMount, persist, userId, planId]);
+  }, [
+    data,
+    dataUpdatedAt,
+    initialDataUpdateCount,
+    queryClient,
+    persist,
+    userId,
+    planId,
+  ]);
 
   return (
     <ShoppingListPageView
@@ -137,11 +169,32 @@ export const ShoppingListPage = () => {
   // AuthGuard settles auth before this page renders, so the key is stable
   // from the first render.)
   const storageKey = shoppingListCheckedStorageKey(userId, planId);
+  // Captured by the OUTER component, which does not remount when the
+  // storage key settles: the baseline must predate any fetch the first
+  // content mount starts, even if that mount is replaced before the
+  // fetch lands. Rebased if the route's plan changes under a mounted
+  // page (the render-phase setState pattern).
+  const queryClient = useQueryClient();
+  const [baseline, setBaseline] = useState(() => ({
+    planId,
+    count:
+      queryClient.getQueryState(queryKeys.mealPlanShoppingList(planId))
+        ?.dataUpdateCount ?? 0,
+  }));
+  if (baseline.planId !== planId) {
+    setBaseline({
+      planId,
+      count:
+        queryClient.getQueryState(queryKeys.mealPlanShoppingList(planId))
+          ?.dataUpdateCount ?? 0,
+    });
+  }
   return (
     <ShoppingListPageContent
       key={storageKey}
       planId={planId}
       userId={userId}
+      initialDataUpdateCount={baseline.count}
     />
   );
 };

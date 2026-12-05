@@ -1,12 +1,13 @@
 # syntax=docker/dockerfile:1
 
-FROM node:22-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /app
 ENV HUSKY=0
 
 # Use the repo's pinned npm (packageManager field) for every npm
-# invocation in this stage, not the Node image's bundled npm.
-RUN corepack enable npm
+# invocation in this stage, not the Node image's bundled npm. Node 26
+# no longer bundles Corepack, so install it explicitly first.
+RUN npm install -g corepack@0.36.0 && corepack enable npm
 
 # The slim image ships no CA bundle, but the web build's PostHog plugin
 # shells out to posthog-cli (a Rust binary that loads certificates from the
@@ -88,15 +89,16 @@ RUN npm run build --workspace=packages/web
 COPY packages/server packages/server
 RUN npm run build:ssr --workspace=@eciperay/server
 
-FROM node:22-bookworm-slim AS runner
+FROM node:26-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV HUSKY=0
 ENV HOST=0.0.0.0
 
 # Use the repo's pinned npm (packageManager field) for the production
-# install and the start command, not the Node image's bundled npm.
-RUN corepack enable npm
+# install and the start command, not the Node image's bundled npm. Node
+# 26 no longer bundles Corepack, so install it explicitly first.
+RUN npm install -g corepack@0.36.0 && corepack enable npm
 
 COPY package.json package-lock.json ./
 COPY packages/types/package.json packages/types/

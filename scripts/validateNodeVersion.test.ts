@@ -52,6 +52,27 @@ describe('validateNodeVersionConstraints', () => {
     expect(result).toEqual({ok: true, errors: [], rootEngine: '22'});
   });
 
+  it('accepts a full-version .nvmrc pin matching the root major', () => {
+    const fs = makeFs({
+      readFileSync: jest.fn((path: string) => {
+        if (path.endsWith('package.json')) {
+          return JSON.stringify({engines: {node: '>= 26.0.0'}});
+        }
+        if (path.endsWith('.nvmrc')) {
+          return '26.3.0\n';
+        }
+        if (path.endsWith('ci.yml')) {
+          return "node-version: '26.3.0'";
+        }
+        return '';
+      }),
+      readdirSync: jest.fn().mockReturnValue([]),
+    });
+
+    const result = validateNodeVersionConstraints('/repo', fs);
+    expect(result).toEqual({ok: true, errors: [], rootEngine: '26'});
+  });
+
   it('reports nvmrc mismatches', () => {
     const fs = makeFs({
       readFileSync: jest.fn((path: string) => {

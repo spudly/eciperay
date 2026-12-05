@@ -69,7 +69,7 @@ const validatePinnedNodeVersions = (
   errors: string[],
 ): void => {
   const nvmrc = fs.readFileSync(join(root, '.nvmrc'), 'utf8').trim();
-  if (nvmrc !== rootEngine) {
+  if (extractMajor(nvmrc) !== rootEngine) {
     errors.push(
       `FAIL: .nvmrc (${nvmrc}) does not match root engines.node (${rootEngine})`,
     );

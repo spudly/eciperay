@@ -15,6 +15,7 @@ import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {mockBillingMetered, mockBillingPlan} from '../../test/mockBilling.js';
 import {responseBody} from '../../test/responseBody.js';
+import {spyOnGlobal} from '../../test/spyOnGlobal.js';
 import {logger} from '../../lib/logger.js';
 
 type ServerLogAttributes = Record<string, string | number | boolean>;
@@ -508,9 +509,7 @@ describe('POST /recipes/import/url', () => {
     mockBillingPlan(mockQuery, 'plus');
     // nock does not reliably intercept fetch; mock it directly so the
     // `!response.ok` branch in fetchPage is exercised.
-    const fetchSpy = jest
-      .spyOn(globalThis, 'fetch')
-      .mockImplementation((input, init) => {
+    const fetchSpy = spyOnGlobal('fetch').mockImplementation((input, init) => {
         if (typeof input === 'string' && input.includes('recipe.example.com')) {
           return Promise.resolve(makeFetchResponse({ok: false, status: 502}));
         }
@@ -534,9 +533,7 @@ describe('POST /recipes/import/url', () => {
     mockBillingPlan(mockQuery, 'plus');
     const botCancel = jest.fn(() => Promise.resolve());
     const retryCancel = jest.fn(() => Promise.resolve());
-    const fetchSpy = jest
-      .spyOn(globalThis, 'fetch')
-      .mockImplementation((input, init) => {
+    const fetchSpy = spyOnGlobal('fetch').mockImplementation((input, init) => {
         if (typeof input === 'string' && input.includes('recipe.example.com')) {
           const headers = (init?.headers ?? {}) as Record<string, string>;
           const isRetry = (headers['User-Agent'] ?? '').includes('Mozilla');
@@ -566,9 +563,7 @@ describe('POST /recipes/import/url', () => {
   test('returns 422 with a fetch message when the fetch itself fails (#297)', async () => {
     nockSupabaseGetUser('user-uuid-1');
     mockBillingPlan(mockQuery, 'plus');
-    const fetchSpy = jest
-      .spyOn(globalThis, 'fetch')
-      .mockImplementation((input, init) => {
+    const fetchSpy = spyOnGlobal('fetch').mockImplementation((input, init) => {
         if (typeof input === 'string' && input.includes('recipe.example.com')) {
           return Promise.reject(new Error('getaddrinfo ENOTFOUND'));
         }
@@ -840,9 +835,7 @@ describe('POST /recipes/import/url', () => {
     const previous = process.env['CRAWLBASE_TOKEN'];
     process.env['CRAWLBASE_TOKEN'] = 'test-crawlbase-token';
     const warnSpy = jest.spyOn(logger, 'warn');
-    const fetchSpy = jest
-      .spyOn(globalThis, 'fetch')
-      .mockImplementation((input, init) => {
+    const fetchSpy = spyOnGlobal('fetch').mockImplementation((input, init) => {
         if (String(input instanceof Request ? input.url : input).startsWith('https://api.crawlbase.com')) {
           return Promise.reject(
             new DOMException('The operation timed out', 'TimeoutError'),
@@ -912,9 +905,7 @@ describe('POST /recipes/import/url failing body cancels', () => {
     try {
       nockSupabaseGetUser('user-uuid-1');
       mockBillingPlan(mockQuery, 'plus');
-      const fetchSpy = jest
-        .spyOn(globalThis, 'fetch')
-        .mockImplementation((input, init) => {
+      const fetchSpy = spyOnGlobal('fetch').mockImplementation((input, init) => {
           if (
             typeof input === 'string' &&
             (input.includes('recipe.example.com') ||
@@ -962,9 +953,7 @@ describe('POST /recipes/import/url Crawlbase original-status parsing', () => {
       mockBillingMetered(mockQuery, 'plus');
       // One more response for refundAiCall's UPDATE on the failure path.
       mockQuery.mockResolvedValueOnce(makeQueryResult([]));
-      const fetchSpy = jest
-        .spyOn(globalThis, 'fetch')
-        .mockImplementation((input, init) => {
+      const fetchSpy = spyOnGlobal('fetch').mockImplementation((input, init) => {
           if (
             typeof input === 'string' &&
             input.includes('api.crawlbase.com')
