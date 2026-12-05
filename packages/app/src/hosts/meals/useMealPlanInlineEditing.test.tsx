@@ -811,6 +811,33 @@ describe('useMealPlanInlineEditing', () => {
     expect(result().pendingUndo).not.toBeNull();
   });
 
+  test('undo (#777): a 409 on the undo restore refetches the plan and retries the restore', async () => {
+    mockPlanPut
+      .mockResolvedValueOnce(makePlan())
+      .mockRejectedValueOnce(
+        Object.assign(new Error('conflict'), {status: 409}),
+      )
+      .mockResolvedValueOnce(makePlan());
+    const {result} = await renderHookProbe();
+    await act(async () => {
+      result().handlers.onDeleteEntry(RECIPE_ENTRY);
+    });
+    await waitFor(() => {
+      expect(result().pendingUndo).not.toBeNull();
+    });
+    await act(async () => {
+      result().undoLastEdit();
+    });
+    await waitFor(() => {
+      expect(mockPlanPut).toHaveBeenCalledTimes(3);
+    });
+    expect(mockPlanGet).toHaveBeenCalledWith('plan-1');
+    await waitFor(() => {
+      expect(result().pendingUndo).toBeNull();
+    });
+    expect(result().editingError).toBeNull();
+  });
+
   test('undo (#777): a failed delete offers no undo', async () => {
     mockPlanPut.mockRejectedValue(new Error('plan save failed'));
     const {result} = await renderHookProbe();
