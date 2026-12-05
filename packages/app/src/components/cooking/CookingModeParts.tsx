@@ -1,6 +1,7 @@
+import {SwipeShellView} from '@spudly/ui';
 import type {ReactNode} from 'react';
 import {useState} from 'react';
-import {GestureResponderEvent, View} from 'react-native';
+import type {GestureResponderEvent} from 'react-native';
 
 /**
  * Host remnants for cooking mode after the @spudly/ui 6.x migration.
@@ -13,16 +14,16 @@ import {GestureResponderEvent, View} from 'react-native';
  *
  * What stays here is only what the page contract cannot express:
  *
- * - The swipe shell (gestures are host behavior; the page deliberately has no
- *   swipe navigation — its docblock leaves the swipe shell app-side).
+ * - The swipe navigation logic (gestures are host behavior; the page
+ *   deliberately has no swipe navigation). The shell itself is the DS
+ *   SwipeShellView (#982): the flex-fill frame forwarding the host's
+ *   responder callbacks.
  *
  * The cook-log shell that used to live here is gone (#664): the DS
  * CookingModePage renders its cook-log form itself from the host's
  * `cookLogForm` data prop, replacing the step view, so no host shell or
  * local form remains for that state.
  */
-
-const shellStyle = {flex: 1} as const;
 
 export const CookingModeShell = ({
   children,
@@ -33,17 +34,12 @@ export const CookingModeShell = ({
   onResponderGrant?: (e: GestureResponderEvent) => void;
   onResponderRelease?: (e: GestureResponderEvent) => void;
 }) => (
-  <View
-    style={shellStyle}
-    onStartShouldSetResponder={
-      /* istanbul ignore next -- touch responder required for swipe gestures */
-      () => true
-    }
+  <SwipeShellView
     onResponderGrant={onResponderGrant}
     onResponderRelease={onResponderRelease}
   >
     {children}
-  </View>
+  </SwipeShellView>
 );
 
 /* istanbul ignore next -- swipe gesture handlers; tested via button navigation; not simulatable in RNTL */

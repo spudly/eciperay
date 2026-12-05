@@ -314,9 +314,9 @@ describe('RecipesPage', () => {
   });
 
 
-  // The retired list view rendered the screen's heading itself; the
-  // DS page renders none, so the host restores it — heading
-  // navigation must be able to identify the screen.
+  // The DS page renders the heading from the host's `title` prop
+  // (#984) — heading navigation must be able to identify the
+  // screen.
   test('renders the Recipes page heading', async () => {
     await renderWithProviders(<RecipesPage />);
     expect(screen.getByRole('heading', {name: 'Recipes'})).toBeInTheDocument();
