@@ -67,7 +67,7 @@ type ResolveImportedImageDeps = {
  * response indefinitely (issue #492). On timeout the import degrades to
  * "no image" — a null result is already a normal outcome of this function.
  */
-export const IMPORTED_IMAGE_TIMEOUT_MS = 15_000;
+const IMPORTED_IMAGE_TIMEOUT_MS = 15_000;
 
 type ResolveImportedImageWithinBoundOptions = {
   candidate: string;

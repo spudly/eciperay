@@ -4,14 +4,8 @@ import {parseSearchSyntax, type ParsedSearchQuery} from './searchQuery.js';
 
 export {
   buildSearchQuerySql,
-  escapeLikePattern,
-  FUZZY_MIN_WORD_LENGTH,
-  FUZZY_SIMILARITY_THRESHOLD,
-  isFuzzyEligible,
   parseSearchSyntax,
   relevanceScoreSql,
-  type ParsedSearchQuery,
-  type SearchScope,
 } from './searchQuery.js';
 
 export const DEFAULT_RECIPE_LIST_LIMIT = 100;

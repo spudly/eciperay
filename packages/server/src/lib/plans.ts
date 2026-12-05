@@ -43,7 +43,7 @@ export const planRequiredBody = (requiredPlan: PlanName, plan: PlanName) => ({
  * Grace period for past_due subscriptions before the lazy downgrade kicks in.
  * Paddle retries + emails the customer during this window. No manual outreach.
  */
-export const PAST_DUE_GRACE_DAYS = 7;
+const PAST_DUE_GRACE_DAYS = 7;
 
 type SubscriptionRow = {
   // Widened: the check below validates unknown plan values to free.
