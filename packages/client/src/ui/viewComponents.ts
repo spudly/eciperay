@@ -118,18 +118,3 @@ export type EditVersionViewProps = {
 };
 
 export type ManualEntryViewProps = {children: ReactNode};
-
-export type {
-  MealCookingModeViewProps,
-  MealDetailViewProps,
-  MealFormRecipeOption,
-  MealFormViewProps,
-  MealPlanDetailViewProps,
-  MealPlanFormEntryOption,
-  MealPlanFormViewProps,
-  MealsHubTab,
-  MealsHubViewProps,
-  NutritionGoalProgressViewProps,
-  NutritionGoalsFormViewProps,
-  ShoppingListViewProps,
-} from './mealViewComponents.js';

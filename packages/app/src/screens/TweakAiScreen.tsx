@@ -85,11 +85,11 @@ export const TweakAiScreen = ({route, navigation}: Props) => {
   return (
     <AiSessionFlow
       config={{
-        title: i18n._({id: 'aiTweak.title', message: 'Tweak with AI'}),
+        title: i18n._({id: 'aiTweak.title', message: 'Tweak'}),
         intro: i18n._({
           id: 'aiTweak.intro',
           message:
-            'Say what you want different — AI drafts a plan for your review before a draft is created.',
+            'Say what you want different — I’ll draft a plan for your review before a draft is created.',
         }),
         promptPlaceholder: promptPlaceholder(i18n),
         startLabel: i18n._({

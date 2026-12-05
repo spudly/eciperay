@@ -132,8 +132,7 @@ export const useMealPlanEditForm = (args: {
       for (const [key, option] of merged) {
         const existing = next.get(key);
         if (
-          !existing ||
-          existing.title !== option.title ||
+          existing?.title !== option.title ||
           (existing.kind === 'recipe' && option.kind === 'recipe'
             ? existing.servings !== option.servings
             : existing.kind !== option.kind)

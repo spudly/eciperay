@@ -425,6 +425,11 @@ export {
   mealPlanDragOutcomeForDragIds,
   type MealPlanDragOutcome,
 } from './mealPlanDragOutcome.js';
+export {
+  captureMealPlanUndo,
+  saveMealPlanUndo,
+  type MealPlanUndo,
+} from './mealPlanUndo.js';
 export {useMealPlanEditForm} from './useMealPlanEditForm.js';
 export {
   homeTodaysMealPlanQueryOptions,

@@ -25,7 +25,6 @@ import type {
   RecipeDetail,
 } from '@eciperay/types';
 import {useLingui} from '@lingui/react';
-import {tokens} from '@spudly/ui';
 import {
   RecipesPage as RecipesPageView,
   type RecipesPageDiscoveryItem,
@@ -539,18 +538,8 @@ const SignedInRecipesPage = () => {
 
   return (
     <>
-      <h1
-        style={{
-          margin: 0,
-          marginBottom: tokens.spacing[4],
-          fontSize: tokens.typography.fontSize['3xl'],
-          fontWeight: tokens.typography.fontWeight.bold,
-          fontFamily: tokens.typography.fontFamily.sans,
-        }}
-      >
-        Recipes
-      </h1>
       <RecipesPageView
+        title="Recipes"
         ownTitle={i18n._({id: 'recipes.ownTitle', message: 'Your recipes'})}
         ownRecipes={[...ownItems, ...sharedItems]}
         loadingOwn={ownQuery.isLoading || sharedQuery.isLoading}

@@ -17,7 +17,7 @@ module.exports = {
   // native fabric codegen specs react-native-web does not export.
   moduleFileExtensions: ['web.js', 'ts', 'tsx', 'js', 'mjs', 'json', 'node'],
   roots: ['<rootDir>/src'],
-  testMatch: ['**/*.test.ts'],
+  testMatch: ['**/*.test.{ts,tsx}'],
   setupFiles: ['<rootDir>/jest.setupEnv.js'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
   resetMocks: true,

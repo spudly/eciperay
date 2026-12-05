@@ -194,7 +194,7 @@ const implementCreateAiSessionCore = async (
     throw error;
   }
 
-  const changeSummary = `AI recipe: ${approvedPlan.slice(0, 200)}`;
+  const changeSummary = `Generated recipe: ${approvedPlan.slice(0, 200)}`;
   const updated = await persistSession(
     sessionRow,
     {

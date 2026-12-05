@@ -1,0 +1,14 @@
+# Use case: the RELEASE build launches to the sign-in screen without
+# crashing (#838). Runs in the post-deploy smoke workflow
+# (.github/workflows/prod-smoke.yml) against an assembleRelease build
+# wired to production, before the credential gate: even when the
+# production smoke account is not configured yet, a build that dies
+# at launch (the bundle-init half of the #822 failure class) is
+# caught here instead of by the first real user.
+appId: com.eciperay
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Email"
+- assertVisible: "Password"
+- assertVisible: "Sign In"

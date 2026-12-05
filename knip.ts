@@ -13,9 +13,13 @@ const config: KnipConfig = {
     'packages/types': {entry: ['src/types/index.ts'], project: ['src/**/*.ts']},
     // test files use their own entry points; excluding avoids false "unused export" noise
     'packages/client': {ignore: ['src/test/**']},
-    'packages/server': {ignore: ['src/test/**']},
+    'packages/server': {
+      // scripts are run directly with tsx, never imported
+      entry: ['scripts/*.ts'],
+      ignore: ['src/test/**'],
+    },
     'packages/app': {
-      entry: ['App.tsx'],
+      entry: ['App.tsx', 'src/i18n/polyfills.ts'],
       project: ['src/**/*.ts', 'src/**/*.tsx', '*.tsx', '*.js'],
       ignoreDependencies: [
         '@babel/preset-env', // peer dep of @react-native/babel-preset (resolved at build time)
@@ -24,11 +28,21 @@ const config: KnipConfig = {
         'dotenv', // required in scripts/envShim.cjs (not statically detectable)
         'expo-updates', // native module linked at build time by expo autolinking
         'metro-resolver', // required in metro.config.js (knip doesn't scan CJS configs)
+        '@tamagui/native', // resolved by Metro for @tamagui/create-menu's native code; not imported directly (#457)
+        '@posthog/cli', // invoked by the native source-map upload build scripts, not imported (#792)
+        'babel-jest', // jest transform named as a string in jest.config.cjs; shipped with jest
+        '@react-native/metro-babel-transformer', // required by metroTransformer.cjs; shipped with the RN metro toolchain
+        '@react-native-community/cli-types', // type-only import in react-native.config.cjs; shipped with the RN CLI
       ],
     },
     // svgSoundModuleStub.ts is referenced only by vite/vitest resolve
     // aliases (react-native-svg's native sound module), never imported.
-    'packages/web': {ignore: ['src/test/**', 'svgSoundModuleStub.ts']},
+    'packages/web': {
+      ignore: ['src/test/**', 'svgSoundModuleStub.ts'],
+      ignoreDependencies: [
+        'react-native-web', // vite/vitest resolve.alias target for react-native imports, never imported directly
+      ],
+    },
   },
   ignore: ['**/*.d.ts'], // ambient type declarations have no importable exports
 };

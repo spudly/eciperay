@@ -1,0 +1,200 @@
+name: Production Smoke
+
+# Post-deploy smoke suite (issue #838). The Release workflow calls this
+# after its deploy jobs, so the suite runs minutes after each production
+# release completes; it can also be dispatched manually against the
+# current production deployment. A release is not called done until
+# this workflow is green: the Dec 2026 production bugs (#793, #805,
+# #822, #826) all escaped every pre-merge layer and were found by the
+# first real user of the shipped build.
+#
+# - web-smoke: Playwright against https://www.eciperay.com (the
+#   packages/web/playwright.prod.config.ts suite) — the signed-in
+#   GET /recipes full-document contract (#793), the signed-in page
+#   render, and a search sanity query.
+# - android-smoke: the release build (assembleRelease wired to the
+#   production API — NOT the fixture build, whose stub session cannot
+#   catch the #822 sign-in failure class) on an emulator: launch to
+#   the sign-in screen, then a real sign-in + data-load as the
+#   dedicated production smoke account (Maestro flows 05/06).
+#
+# Failures are never silent: each job's failure step files or comments
+# a `prod-smoke` bug issue (see .github/actions/report-prod-smoke-failure),
+# and the workflow run itself stays red.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref the release was built from (for checkout)
+        type: string
+        required: false
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+  issues: write
+
+env:
+  NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+
+concurrency:
+  group: prod-smoke-production
+  cancel-in-progress: false
+
+jobs:
+  web-smoke:
+    name: Web production smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Setup and install
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+
+      - name: Install Chromium for Playwright
+        working-directory: packages/web
+        run: npx playwright install --with-deps chromium
+
+      - name: Run production smoke suite
+        working-directory: packages/web
+        run: npx playwright test --config playwright.prod.config.ts
+        env:
+          CI: true
+          PROD_SMOKE_BASE_URL: https://www.eciperay.com
+          PROD_SMOKE_EMAIL: ${{ secrets.PROD_SMOKE_EMAIL }}
+          PROD_SMOKE_PASSWORD: ${{ secrets.PROD_SMOKE_PASSWORD }}
+          PROD_SMOKE_SEARCH_TERM: ${{ vars.PROD_SMOKE_SEARCH_TERM }}
+          PROD_SMOKE_SEARCH_EXPECTED_TITLE:
+            ${{ vars.PROD_SMOKE_SEARCH_EXPECTED_TITLE }}
+
+      # Traces can carry the smoke account's session (see the live
+      # suite's note in e2e.yml): the setup project records no trace,
+      # and retention is the minimum.
+      - name: Upload Playwright traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces-prod-smoke
+          path: packages/web/test-results
+          if-no-files-found: ignore
+          retention-days: 1
+
+      - name: Report smoke failure
+        if: failure()
+        uses: ./.github/actions/report-prod-smoke-failure
+        with:
+          job-name: web
+          release-ref: ${{ inputs.ref || github.sha }}
+
+  android-smoke:
+    name: Android production smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Setup Node.js and install dependencies
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+
+      - name: Setup Android build environment
+        uses: ./.github/actions/android-build-setup
+
+      # GitHub's ubuntu runners expose /dev/kvm but the runner user
+      # cannot open it until this udev rule grants access (same as
+      # android-build.yml).
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Build release APK
+        working-directory: packages/app/android
+        # The real release configuration against production — no
+        # E2E_FIXTURE_MODE: the fixture build's stub session is exactly
+        # what let the #822 sign-in failure ship. With no keystore env
+        # present, app/build.gradle falls back to the debug signing
+        # config, so the APK installs on the emulator.
+        run: >-
+          ./gradlew assembleRelease --build-cache -I
+          "$GITHUB_WORKSPACE/.github/scripts/disable-posthog-upload.init.gradle"
+          -PVERSION_CODE=${{ github.run_number }}
+          -PreactNativeArchitectures=x86_64
+        env:
+          APP_ENV: production
+          API_BASE_URL: https://www.eciperay.com/api
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
+          POSTHOG_HOST: ${{ secrets.VITE_POSTHOG_HOST }}
+          POSTHOG_CLI_PROJECT_ID: ${{ secrets.POSTHOG_CLI_PROJECT_ID }}
+          POSTHOG_CLI_HOST: https://us.posthog.com
+
+      # Pinned, same as android-build.yml: Maestro's CLI behavior is
+      # part of this suite's contract.
+      - name: Install Maestro
+        env:
+          MAESTRO_VERSION: cli-2.12.1
+        run: |
+          curl -Ls -o "$RUNNER_TEMP/maestro.zip" \
+            "https://github.com/mobile-dev-inc/Maestro/releases/download/${MAESTRO_VERSION}/maestro.zip"
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/maestro-dist"
+          echo "$RUNNER_TEMP/maestro-dist/maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Run production smoke on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PROD_SMOKE_EMAIL: ${{ secrets.PROD_SMOKE_EMAIL }}
+          PROD_SMOKE_PASSWORD: ${{ secrets.PROD_SMOKE_PASSWORD }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: >-
+            -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio
+            -no-boot-anim -camera-back none
+          script: |
+            set -e
+            adb install -r packages/app/android/app/build/outputs/apk/release/app-release.apk
+            maestro test packages/app/e2e/maestro/06-prod-launch.yaml
+            # The sign-in half of the gate needs the dedicated
+            # production smoke account; without its secrets the release
+            # is not verified, so fail loudly (the failure step files
+            # the bug) instead of silently passing on launch alone.
+            if [ -z "$PROD_SMOKE_EMAIL" ] || [ -z "$PROD_SMOKE_PASSWORD" ]; then
+              echo "::error::PROD_SMOKE_EMAIL/PROD_SMOKE_PASSWORD secrets are not set: the Android sign-in smoke cannot run (issue #838)."
+              exit 1
+            fi
+            maestro test -e PROD_SMOKE_EMAIL="$PROD_SMOKE_EMAIL" -e PROD_SMOKE_PASSWORD="$PROD_SMOKE_PASSWORD" packages/app/e2e/maestro/05-prod-sign-in.yaml
+
+      - name: Upload Maestro results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: maestro-prod-smoke-results
+          path: ~/.maestro/tests
+          if-no-files-found: ignore
+
+      - name: Report smoke failure
+        if: failure()
+        uses: ./.github/actions/report-prod-smoke-failure
+        with:
+          job-name: android
+          release-ref: ${{ inputs.ref || github.sha }}

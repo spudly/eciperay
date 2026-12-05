@@ -85,7 +85,7 @@ RUN npm run build --workspace=packages/web
 # renderer pulls in the @spudly/ui graph, which plain Node cannot load
 # untranspiled, so it is bundled with the web substitutions into a single
 # self-contained ESM file the runner stage loads directly (see
-# packages/server/scripts/buildSsrBundle.mjs).
+# packages/server/scripts/buildSsrBundle.ts).
 COPY packages/server packages/server
 RUN npm run build:ssr --workspace=@eciperay/server
 

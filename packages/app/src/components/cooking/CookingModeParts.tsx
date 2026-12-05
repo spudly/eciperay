@@ -1,6 +1,15 @@
+import {SwipeShellView} from '@spudly/ui';
+import type {SwipeShellViewProps} from '@spudly/ui';
 import type {ReactNode} from 'react';
 import {useState} from 'react';
-import {GestureResponderEvent, View} from 'react-native';
+
+// The shell's responder event type comes from the DS prop contract itself:
+// the react-native GestureResponderEvent the host imports resolves to a
+// structurally different event shape than the one @spudly/ui was built
+// against, so deriving the handler type from SwipeShellViewProps keeps the
+// host callbacks assignable to the shell by construction.
+type ResponderHandler = NonNullable<SwipeShellViewProps['onResponderGrant']>;
+type ResponderEvent = Parameters<ResponderHandler>[0];
 
 /**
  * Host remnants for cooking mode after the @spudly/ui 6.x migration.
@@ -13,8 +22,10 @@ import {GestureResponderEvent, View} from 'react-native';
  *
  * What stays here is only what the page contract cannot express:
  *
- * - The swipe shell (gestures are host behavior; the page deliberately has no
- *   swipe navigation — its docblock leaves the swipe shell app-side).
+ * - The swipe navigation logic (gestures are host behavior; the page
+ *   deliberately has no swipe navigation). The shell itself is the DS
+ *   SwipeShellView (#982): the flex-fill frame forwarding the host's
+ *   responder callbacks.
  *
  * The cook-log shell that used to live here is gone (#664): the DS
  * CookingModePage renders its cook-log form itself from the host's
@@ -22,37 +33,30 @@ import {GestureResponderEvent, View} from 'react-native';
  * local form remains for that state.
  */
 
-const shellStyle = {flex: 1} as const;
-
 export const CookingModeShell = ({
   children,
   onResponderGrant,
   onResponderRelease,
 }: {
   children: ReactNode;
-  onResponderGrant?: (e: GestureResponderEvent) => void;
-  onResponderRelease?: (e: GestureResponderEvent) => void;
+  onResponderGrant?: ResponderHandler;
+  onResponderRelease?: ResponderHandler;
 }) => (
-  <View
-    style={shellStyle}
-    onStartShouldSetResponder={
-      /* istanbul ignore next -- touch responder required for swipe gestures */
-      () => true
-    }
+  <SwipeShellView
     onResponderGrant={onResponderGrant}
     onResponderRelease={onResponderRelease}
   >
     {children}
-  </View>
+  </SwipeShellView>
 );
 
 /* istanbul ignore next -- swipe gesture handlers; tested via button navigation; not simulatable in RNTL */
 export const useSwipeNav = (onNext: () => void, onPrev: () => void) => {
   const [startX, setStartX] = useState(0);
-  const onStart = (e: GestureResponderEvent) => {
+  const onStart = (e: ResponderEvent) => {
     setStartX(e.nativeEvent.pageX);
   };
-  const onEnd = (e: GestureResponderEvent) => {
+  const onEnd = (e: ResponderEvent) => {
     const delta = startX - e.nativeEvent.pageX;
     if (delta > 50) {
       onNext();

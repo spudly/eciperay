@@ -966,6 +966,217 @@ describe('useMealPlanInlineEditing', () => {
     expect(hook().editingError).toBeNull();
   });
 
+  test('undo (#777): a delete offers a pending undo, Undo restores the prior entries, and dismiss clears a later one', async () => {
+    const calls: RecordedCall[] = [];
+    wireApi(calls);
+    const {hook} = await renderHook(
+      planWithEntries([mealEntry(), recipeEntry()]),
+    );
+    const mealDs = {
+      id: `meal:${MEAL_ID}@${DAY1}`,
+      kind: 'meal' as const,
+      targetId: MEAL_ID,
+      title: 'Sunday Dinner',
+    };
+    const recipeDs = {
+      id: `recipe:recipe-uuid-2@${DAY1}`,
+      kind: 'recipe' as const,
+      targetId: 'recipe-uuid-2',
+      title: 'Side Salad',
+    };
+    expect(hook().pendingUndo).toBeNull();
+    // Undo with nothing pending is a no-op.
+    await act(async () => {
+      hook().undoLastEdit();
+    });
+    expect(calls.filter(c => c.method === 'PUT plan')).toHaveLength(0);
+    await act(async () => {
+      hook().handlers.onDeleteEntry(recipeDs);
+    });
+    await waitFor(() => {
+      expect(hook().pendingUndo?.message).toBe('Deleted “Side Salad”');
+    });
+    expect(hook().pendingUndo?.entries.map(entry => entry.id)).toEqual([
+      'entry-meal-1',
+      'entry-recipe-1',
+    ]);
+    await act(async () => {
+      hook().undoLastEdit();
+    });
+    await waitFor(() => {
+      expect(calls.filter(c => c.method === 'PUT plan')).toHaveLength(2);
+    });
+    // The undo PUT restores the deleted entry in its prior place.
+    const undoBody = calls.filter(c => c.method === 'PUT plan').at(-1)!
+      .body as {entries: unknown[]};
+    expect(undoBody.entries).toHaveLength(2);
+    await waitFor(() => {
+      expect(hook().pendingUndo).toBeNull();
+    });
+    // A move offers an undo, a second mutation replaces it, and
+    // dismiss clears it.
+    await act(async () => {
+      hook().moveEntryToDay(`meal:${MEAL_ID}@${DAY1}`, DAY2);
+    });
+    await waitFor(() => {
+      expect(hook().pendingUndo?.message).toBe('Moved “Sunday Dinner”');
+    });
+    await act(async () => {
+      hook().handlers.onDeleteEntry(mealDs);
+    });
+    await waitFor(() => {
+      expect(hook().pendingUndo?.message).toBe('Deleted “Sunday Dinner”');
+    });
+    await act(async () => {
+      hook().dismissUndo();
+    });
+    expect(hook().pendingUndo).toBeNull();
+  });
+
+  test('undo (#777): a non-undoable edit clears a pending undo instead of leaving it stale', async () => {
+    const calls: RecordedCall[] = [];
+    wireApi(calls);
+    const {hook} = await renderHook(
+      planWithEntries([mealEntry(), recipeEntry()]),
+    );
+    await act(async () => {
+      hook().handlers.onDeleteEntry({
+        id: `recipe:recipe-uuid-2@${DAY1}`,
+        kind: 'recipe',
+        targetId: 'recipe-uuid-2',
+        title: 'Side Salad',
+      });
+    });
+    await waitFor(() => {
+      expect(hook().pendingUndo).not.toBeNull();
+    });
+    await act(async () => {
+      hook().handlers.onEntryQuantityChange(
+        {
+          id: `meal:${MEAL_ID}@${DAY1}`,
+          kind: 'meal',
+          targetId: MEAL_ID,
+          title: 'Sunday Dinner',
+        },
+        3,
+      );
+    });
+    await waitFor(() => {
+      expect(hook().pendingUndo).toBeNull();
+    });
+  });
+
+  test('undo (#777): a 409 on the undo restore refetches the plan and retries the restore', async () => {
+    const calls: RecordedCall[] = [];
+    wireApi(calls);
+    let planPuts = 0;
+    server.use(
+      http.put(`${API}/api/meal-plans/:id`, async ({request}) => {
+        planPuts += 1;
+        const body = await request.json();
+        calls.push({method: 'PUT plan', url: '', body});
+        if (planPuts === 2) {
+          return HttpResponse.json({error: 'Conflict'}, {status: 409});
+        }
+        return HttpResponse.json(makeMealPlanDetail());
+      }),
+      http.get(`${API}/api/meal-plans/:id`, () =>
+        HttpResponse.json(planWithEntries([mealEntry(), recipeEntry()])),
+      ),
+    );
+    const {hook} = await renderHook(
+      planWithEntries([mealEntry(), recipeEntry()]),
+    );
+    await act(async () => {
+      hook().handlers.onDeleteEntry({
+        id: `recipe:recipe-uuid-2@${DAY1}`,
+        kind: 'recipe',
+        targetId: 'recipe-uuid-2',
+        title: 'Side Salad',
+      });
+    });
+    await waitFor(() => {
+      expect(hook().pendingUndo).not.toBeNull();
+    });
+    await act(async () => {
+      hook().undoLastEdit();
+    });
+    await waitFor(() => {
+      expect(planPuts).toBe(3);
+    });
+    await waitFor(() => {
+      expect(hook().pendingUndo).toBeNull();
+    });
+    expect(hook().editingError).toBeNull();
+  });
+
+  test('undo (#777): a failed undo restore surfaces the error and keeps the pending undo', async () => {
+    const calls: RecordedCall[] = [];
+    wireApi(calls);
+    let planPuts = 0;
+    server.use(
+      http.put(`${API}/api/meal-plans/:id`, async ({request}) => {
+        planPuts += 1;
+        const body = await request.json();
+        calls.push({method: 'PUT plan', url: '', body});
+        if (planPuts > 1) {
+          return HttpResponse.json({error: 'Undo exploded'}, {status: 500});
+        }
+        return HttpResponse.json(makeMealPlanDetail());
+      }),
+    );
+    const {hook} = await renderHook(
+      planWithEntries([mealEntry(), recipeEntry()]),
+    );
+    await act(async () => {
+      hook().handlers.onDeleteEntry({
+        id: `recipe:recipe-uuid-2@${DAY1}`,
+        kind: 'recipe',
+        targetId: 'recipe-uuid-2',
+        title: 'Side Salad',
+      });
+    });
+    await waitFor(() => {
+      expect(hook().pendingUndo).not.toBeNull();
+    });
+    await act(async () => {
+      hook().undoLastEdit();
+    });
+    await waitFor(() => {
+      expect(hook().editingError).toBeTruthy();
+    });
+    expect(hook().pendingUndo).not.toBeNull();
+  });
+
+  test(
+    'undo (#777): a pending undo auto-dismisses after the snackbar window',
+    async () => {
+      const calls: RecordedCall[] = [];
+      wireApi(calls);
+      const {hook} = await renderHook(
+        planWithEntries([mealEntry(), recipeEntry()]),
+      );
+      await act(async () => {
+        hook().handlers.onDeleteEntry({
+          id: `recipe:recipe-uuid-2@${DAY1}`,
+          kind: 'recipe',
+          targetId: 'recipe-uuid-2',
+          title: 'Side Salad',
+        });
+      });
+      await waitFor(() => {
+        expect(hook().pendingUndo?.message).toBe('Deleted “Side Salad”');
+      });
+      await waitFor(
+        () => {
+          expect(hook().pendingUndo).toBeNull();
+        },
+        {timeout: 20000, interval: 250},
+      );
+    },
+    30000,
+  );
+
   test('a failing drag write surfaces the error', async () => {
     wireApi([]);
     server.use(

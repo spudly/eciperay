@@ -94,7 +94,7 @@ const createAppPostHogClient = (
   });
 };
 
-export const getAppAnalyticsContext = (): AnalyticsContext => {
+const getAppAnalyticsContext = (): AnalyticsContext => {
   const context: AnalyticsContext = {};
   if (Application.nativeApplicationVersion) {
     context.appVersion = Application.nativeApplicationVersion;

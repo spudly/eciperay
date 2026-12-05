@@ -29,7 +29,9 @@ const makeSupabase = () => {
 describe('AuthProvider', () => {
   test('starts loading then resolves session', () => {
     const {client, getSession} = makeSupabase();
-    getSession.mockReturnValue(new Promise(() => {}));
+    getSession.mockReturnValue(new Promise(() => {
+      void 0;
+    }));
     const wrapper = ({children}: {children: React.ReactNode}) => (
       <AuthProvider supabase={client}>{children}</AuthProvider>
     );
@@ -140,7 +142,9 @@ describe('AuthProvider', () => {
 
   test('does not discard a newer session when an earlier onAuthenticated rejects', async () => {
     const {client, onAuthStateChange} = makeSupabase();
-    let rejectFirst: (error: Error) => void = () => {};
+    let rejectFirst: (error: Error) => void = () => {
+      void 0;
+    };
     const firstAttempt = new Promise<void>((_resolve, reject) => {
       rejectFirst = reject;
     });
@@ -223,7 +227,9 @@ describe('AuthProvider', () => {
     const {client, getSession, onAuthStateChange} = makeSupabase();
     const restoredSession = {access_token: 'restored-token'};
     getSession.mockResolvedValue({data: {session: restoredSession}});
-    let rejectRestored: (error: Error) => void = () => {};
+    let rejectRestored: (error: Error) => void = () => {
+      void 0;
+    };
     const restoredAttempt = new Promise<void>((_resolve, reject) => {
       rejectRestored = reject;
     });

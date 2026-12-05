@@ -23,7 +23,7 @@
  * before.
  */
 
-export type PaddleEnvironmentName = 'sandbox' | 'production';
+type PaddleEnvironmentName = 'sandbox' | 'production';
 
 export type PaddleConfig = {
   environment: PaddleEnvironmentName;

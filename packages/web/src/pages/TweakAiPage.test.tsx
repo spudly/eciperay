@@ -391,7 +391,7 @@ describe('TweakAiPage', () => {
   test('does not show preview when proposed recipe is invalid', async () => {
     vi.spyOn(eciperay.tweakAi, 'approvePlan').mockResolvedValueOnce({
       session: {...baseSession, phase: 'preview_ready', proposedRecipe: {}},
-      changeSummary: 'AI tweak',
+      changeSummary: 'Tweak',
       preview: {
         title: '',
         servings: 0,

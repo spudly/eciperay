@@ -194,17 +194,17 @@ msgstr "Cropping…"
 #. js-lingui-explicit-id
 #: src/pages/TweakAiPage.tsx:108
 msgid "aiTweak.intro"
-msgstr "Say what you want different — AI drafts a plan for your review before a draft is created."
+msgstr "Say what you want different — I’ll draft a plan for your review before a draft is created."
 
 #. js-lingui-explicit-id
 #: src/pages/AddPage.tsx:49
 msgid "add.generateAiDescription"
-msgstr "Describe what’s in your head (or your fridge) and let AI draft the recipe"
+msgstr "Describe what’s in your head (or your fridge) and I’ll draft the recipe"
 
 #. js-lingui-explicit-id
 #: src/pages/GenerateAiPage.tsx:96
 msgid "aiGenerate.intro"
-msgstr "Describe the dish you have in mind — AI drafts a plan for your review before the recipe comes together."
+msgstr "Describe the dish you have in mind — I’ll draft a plan for your review before the recipe comes together."
 
 #. js-lingui-explicit-id
 #: src/pages/RecipeFormHost.tsx:1325
@@ -269,12 +269,12 @@ msgstr "Generate share link"
 #. js-lingui-explicit-id
 #: src/pages/AddPage.tsx:48
 msgid "add.generateAiLabel"
-msgstr "Generate with AI"
+msgstr "Generate"
 
 #. js-lingui-explicit-id
 #: src/pages/GenerateAiPage.tsx:95
 msgid "aiGenerate.title"
-msgstr "Generate with AI"
+msgstr "Generate"
 
 #. js-lingui-explicit-id
 #: src/pages/useRecipeSharingProps.tsx:184
@@ -583,7 +583,7 @@ msgstr "Heads up — once public, anyone can view this recipe, and once it's pas
 #. js-lingui-explicit-id
 #: src/pages/TweakAiPage.tsx:107
 msgid "aiTweak.title"
-msgstr "Tweak with AI"
+msgstr "Tweak"
 
 #. js-lingui-explicit-id
 #: src/pages/useRecipeSharingProps.tsx:49
@@ -749,7 +749,7 @@ msgstr "Step {stepNumber} refers to {term} collectively — name each ingredient
 #. js-lingui-explicit-id
 #: src/pages/RecipeFormHost.tsx:1291
 msgid "recipeForm.suggestLinksWithAi"
-msgstr "Suggest links with AI"
+msgstr "Suggest links"
 
 #. js-lingui-explicit-id
 #: src/pages/RecipeFormHost.tsx:1287

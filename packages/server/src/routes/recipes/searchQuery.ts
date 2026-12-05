@@ -28,11 +28,11 @@
 
 export type SearchScope = 'mine' | 'shared' | 'public';
 
-export type SearchTextField = 'title' | 'description' | 'ingredient' | 'tag';
+type SearchTextField = 'title' | 'description' | 'ingredient' | 'tag';
 
-export type SearchNumericField = 'rating' | 'calories' | 'protein' | 'satiety';
+type SearchNumericField = 'rating' | 'calories' | 'protein' | 'satiety';
 
-export type SearchComparison = '>=' | '<=' | '>' | '<' | '=';
+type SearchComparison = '>=' | '<=' | '>' | '<' | '=';
 
 export type ParsedSearchQuery = {
   freeText: {value: string; phrase: boolean; negated: boolean}[];
@@ -301,7 +301,7 @@ const ingredientFuzzyMaxSimilarity = (rawParam: string): string =>
 
 type FreeTextTerm = ParsedSearchQuery['freeText'][number];
 
-export const isFuzzyEligible = (term: FreeTextTerm): boolean =>
+const isFuzzyEligible = (term: FreeTextTerm): boolean =>
   !term.negated && !term.phrase && term.value.length >= FUZZY_MIN_WORD_LENGTH;
 
 const NUMERIC_COLUMNS: Record<SearchNumericField, string> = {

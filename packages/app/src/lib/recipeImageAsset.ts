@@ -54,7 +54,7 @@ export const deleteImagePreviewFile = async (uri: string): Promise<void> => {
   }
 };
 
-export const RECIPE_IMAGE_READ_ERROR_CODE = 'recipe-image-read-failed';
+const RECIPE_IMAGE_READ_ERROR_CODE = 'recipe-image-read-failed';
 
 /**
  * The known failure for a picker asset that carries no image data. It
@@ -62,7 +62,7 @@ export const RECIPE_IMAGE_READ_ERROR_CODE = 'recipe-image-read-failed';
  * hosts can resolve it through their Lingui catalog
  * (`recipeForm.readImageError`) instead of showing the raw message.
  */
-export class RecipeImageReadError extends Error {
+class RecipeImageReadError extends Error {
   readonly code = RECIPE_IMAGE_READ_ERROR_CODE;
 
   constructor() {

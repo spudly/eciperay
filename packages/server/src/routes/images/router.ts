@@ -30,7 +30,7 @@ const sendImage = (
   res.send(buffer);
 };
 
-export const handleResizeImage = async (
+const handleResizeImage = async (
   req: Request,
   res: Response,
   deps: Required<ImageResizerDeps>,
