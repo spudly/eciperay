@@ -1,5 +1,14 @@
-import React, {createContext, useContext, useEffect, useState} from 'react';
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import type {Session, SupabaseClient} from '@supabase/supabase-js';
+
+import {useAnalytics} from './AnalyticsProvider.js';
+import type {LogLevel} from './createAnalytics.js';
 
 type AuthContextValue = {session: Session | null; isLoading: boolean};
 
@@ -55,18 +64,43 @@ const applyAuthSessionChange = (
   return {...prev, session};
 };
 
+type AuthLog = (
+  level: LogLevel,
+  message: string,
+  attributes?: Record<string, unknown>,
+) => void;
+
 const subscribeSupabaseAuth = (
   supabase: SupabaseClient,
   setAuth: React.Dispatch<React.SetStateAction<AuthContextValue>>,
+  log: AuthLog,
   onAuthenticated?: (session: Session) => Promise<void>,
   onSignedOut?: () => Promise<void> | void,
 ) => {
   void (async () => {
     let restoredSession: Session | null;
     try {
-      const {data} = await supabase.auth.getSession();
+      const {data, error} = await supabase.auth.getSession();
+      if (error) {
+        // getSession can RESOLVE with an error (e.g. a failed token
+        // refresh during restore) instead of throwing. The session
+        // value alone cannot distinguish that from a genuine
+        // signed-out state — downstream, a signed-in viewer whose
+        // restore failed reads as signed out (#885) — so log the
+        // failure path explicitly. The returned session (a
+        // still-valid session can accompany the error) is used
+        // exactly as before.
+        log('warn', 'auth.session_restore_failed', {
+          failure: 'returned_error',
+          error_name: error.name,
+        });
+      }
       restoredSession = data.session;
-    } catch {
+    } catch (error) {
+      log('warn', 'auth.session_restore_failed', {
+        failure: 'thrown',
+        error_name: error instanceof Error ? error.name : 'UnknownError',
+      });
       setAuth({session: null, isLoading: false});
       return;
     }
@@ -154,11 +188,22 @@ const useSupabaseAuth = (
     session: null,
     isLoading: true,
   });
+  const analytics = useAnalytics();
+  // The subscription is installed once per supabase client; route its
+  // logging through a ref so a swapped analytics client (or the noop
+  // fallback's fresh instance) never re-runs the subscription effect.
+  const logRef = useRef<AuthLog>(analytics.log);
+  useEffect(() => {
+    logRef.current = analytics.log;
+  }, [analytics.log]);
 
   useEffect(() => {
     return subscribeSupabaseAuth(
       supabase,
       setAuth,
+      (level, message, attributes) => {
+        logRef.current(level, message, attributes);
+      },
       onAuthenticated,
       onSignedOut,
     );

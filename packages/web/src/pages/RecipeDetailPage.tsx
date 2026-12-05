@@ -6,6 +6,7 @@ import {
   queryKeys,
   recipeSlugFor,
   recordRecipeView,
+  useAnalyticsLogger,
   useAuth,
 } from '@eciperay/client';
 import type {
@@ -15,7 +16,14 @@ import type {
 } from '@eciperay/types';
 import {RecipeDetailPage as DsRecipeDetailPage} from '@spudly/ui';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
-import {useCallback, useEffect, useMemo, useState, type ReactNode} from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   Navigate,
   useLocation,
@@ -72,6 +80,7 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const shareToken = searchParams.get('t') ?? undefined;
   const {session} = useAuth();
+  const logger = useAnalyticsLogger();
   const [servings, setServings] = useState<number | null>(null);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(
     () => searchParams.get('versionId'),
@@ -150,6 +159,64 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
     session !== undefined &&
     authedRecipe !== undefined &&
     authedRecipe.userId === session.user.id;
+
+  // The authenticated fetch's failure modes split in two (#885). A
+  // 404 is an answer — this viewer has no authenticated access — and
+  // the public fetch governs, exactly as before. Any other failure
+  // (the token read throwing in the client, a transient 5xx) is NO
+  // answer: the page cannot decide owner vs guest, and settling on
+  // the guest form from the public data is how the #877 incident
+  // presented. `authDecisionFailed` marks that second mode when it
+  // leaves the page with no authenticated recipe at all (the #825
+  // public-response rescue still wins when it produces one).
+  const authedError = authedQuery.error;
+  const authedErrorIsNotFound =
+    authedError instanceof Error &&
+    (authedError.message === 'Recipe not found' ||
+      authedError.message.startsWith('API error 404'));
+  const authDecisionFailed =
+    session !== null &&
+    session !== undefined &&
+    authedQuery.isError &&
+    !authedErrorIsNotFound &&
+    authedRecipe === undefined;
+
+  // #885 telemetry: the incident was undiagnosable because no signal
+  // distinguished this path from a failed session restore (logged in
+  // AuthProvider as `auth.session_restore_failed`). Record the page's
+  // auth decision whenever it lands here, once per failure episode.
+  useEffect(() => {
+    if (!authDecisionFailed) {
+      return;
+    }
+    logger.warn('recipe_detail.authed_fetch_failed', {
+      route: publicRoute ? 'public' : 'app',
+      error_name:
+        authedError instanceof Error ? authedError.name : 'UnknownError',
+    });
+  }, [authDecisionFailed, authedError, logger, publicRoute]);
+
+  // A session that arrives or changes after the authenticated fetch
+  // failed re-runs it: the failure may have been the old session's
+  // token read, and the new session's token is a different read.
+  const sessionUserId = session?.user.id;
+  const previousSessionUserId = useRef(sessionUserId);
+  useEffect(() => {
+    if (previousSessionUserId.current === sessionUserId) {
+      return;
+    }
+    previousSessionUserId.current = sessionUserId;
+    if (sessionUserId && authedQuery.isError) {
+      void queryClient.refetchQueries({
+        queryKey: queryKeys.recipe(recipeId),
+      });
+    }
+  }, [sessionUserId, authedQuery.isError, queryClient, recipeId]);
+
+  const retryAuthDecision = useCallback(() => {
+    void authedQuery.refetch();
+    void publicQuery.refetch();
+  }, [authedQuery, publicQuery]);
 
   const activeVersionId = selectedVersionId ?? authedRecipe?.versionId ?? '';
 
@@ -302,15 +369,8 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   // rendering from cache) — checked before any branch that would
   // render the cached data. On the public route the public fetch
   // governs instead.
-  if (!publicRoute) {
-    const appError = authedQuery.error;
-    if (
-      appError instanceof Error &&
-      (appError.message === 'Recipe not found' ||
-        appError.message.startsWith('API error 404'))
-    ) {
-      return <RouteErrorView isNotFound />;
-    }
+  if (!publicRoute && authedErrorIsNotFound) {
+    return <RouteErrorView isNotFound />;
   }
 
   // Owner: the full owner form, with versions and every action.
@@ -348,6 +408,22 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   }
 
   if (publicRoute) {
+    // #885: a signed-in viewer whose authenticated fetch failed with
+    // no answer (authDecisionFailed) must not silently settle on the
+    // guest form below — the page cannot tell whether they own this
+    // recipe. Show a recoverable error with a retry instead. (While
+    // the public fetch is still in flight, the loading state below
+    // stands; a signed-out viewer never reaches this branch, and a
+    // 404 from the authenticated fetch still lets the public data
+    // govern.)
+    if (authDecisionFailed && !publicQuery.isLoading) {
+      return withHead(
+        <RouteErrorView
+          isNotFound={false}
+          action={{label: 'Try again', onPress: retryAuthDecision}}
+        />,
+      );
+    }
     // Signed-out (or a signed-in viewer the authenticated fetch could
     // not serve but the public fetch can): the guest form fed by the
     // public data, in the variant the viewer's auth state selects.
@@ -390,7 +466,16 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   // returns before the owner/guest branches.)
   const error = authedQuery.error;
   if (!authedQuery.isPending && !authedRecipe) {
-    return <RouteErrorView isNotFound={!error} />;
+    return (
+      <RouteErrorView
+        isNotFound={!error}
+        action={
+          error && !authedErrorIsNotFound
+            ? {label: 'Try again', onPress: retryAuthDecision}
+            : undefined
+        }
+      />
+    );
   }
   return <DsRecipeDetailPage state="loading" />;
 };

@@ -2,11 +2,13 @@ import React from 'react';
 import {renderHook, act} from '@testing-library/react';
 import type {SupabaseClient} from '@supabase/supabase-js';
 
+import {AnalyticsProvider} from './AnalyticsProvider.js';
 import {
   AuthProvider,
   createAuthSessionRejectedError,
   useAuth,
 } from './AuthProvider.js';
+import type {AnalyticsClient} from './createAnalytics.js';
 
 type AuthStateChangeCallback = (event: string, session: unknown) => void;
 
@@ -468,6 +470,55 @@ describe('AuthProvider', () => {
     });
     expect(result.current.isLoading).toBe(false);
     expect(result.current.session).toBeNull();
+  });
+
+  test('logs the restore failure when getSession resolves with an error (#885)', async () => {
+    const {client, getSession} = makeSupabase();
+    getSession.mockResolvedValue({
+      data: {session: null},
+      error: new Error('refresh token failure'),
+    });
+    const log = jest.fn();
+    const analytics = {log} as unknown as AnalyticsClient;
+    const wrapper = ({children}: {children: React.ReactNode}) => (
+      <AnalyticsProvider analytics={analytics}>
+        <AuthProvider supabase={client}>{children}</AuthProvider>
+      </AnalyticsProvider>
+    );
+    const {result} = renderHook(() => useAuth(), {wrapper});
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.session).toBeNull();
+    expect(log).toHaveBeenCalledWith(
+      'warn',
+      'auth.session_restore_failed',
+      {failure: 'returned_error', error_name: 'Error'},
+    );
+  });
+
+  test('logs the restore failure when getSession rejects (#885)', async () => {
+    const {client, getSession} = makeSupabase();
+    getSession.mockRejectedValue(new Error('network'));
+    const log = jest.fn();
+    const analytics = {log} as unknown as AnalyticsClient;
+    const wrapper = ({children}: {children: React.ReactNode}) => (
+      <AnalyticsProvider analytics={analytics}>
+        <AuthProvider supabase={client}>{children}</AuthProvider>
+      </AnalyticsProvider>
+    );
+    const {result} = renderHook(() => useAuth(), {wrapper});
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.session).toBeNull();
+    expect(log).toHaveBeenCalledWith(
+      'warn',
+      'auth.session_restore_failed',
+      {failure: 'thrown', error_name: 'Error'},
+    );
   });
 
   test('unsubscribes on unmount', async () => {
