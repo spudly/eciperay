@@ -16,6 +16,17 @@ describe('TagsPage', () => {
     resetTagsFixture();
   });
 
+  test('passes the admin nav with Tags as the current section', async () => {
+    await renderWithProviders(<TagsPage />);
+    expect(
+      await screen.findByRole('link', {name: 'Data Quality'}),
+    ).toHaveAttribute('href', '/admin/data-quality');
+    expect(screen.getByRole('link', {name: 'Tags'})).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
   test('lists, creates, and deletes tags', async () => {
     await renderWithProviders(<TagsPage />);
     await waitFor(() => {
