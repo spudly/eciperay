@@ -1,6 +1,5 @@
 buildscript {
     ext {
-        buildToolsVersion = "37.0.0"
         minSdkVersion = 24
         // Expo SDK 58's AAR-published modules (expo-asset, expo-file-system,
         // expo-font, expo-image-loader, expo-image-manipulator, expo-keep-awake)
