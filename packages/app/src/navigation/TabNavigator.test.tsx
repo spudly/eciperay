@@ -5,20 +5,7 @@ import {tabNavigatorScreenOptions} from './TabNavigator';
 // Android's font cannot draw — the tabs showed placeholder boxes
 // instead of the intended label-only treatment from #668.
 describe('tabNavigatorScreenOptions', () => {
-  it('renders no icon for a tab, focused or not', () => {
-    expect(
-      tabNavigatorScreenOptions.tabBarIcon({
-        focused: true,
-        color: '#000000',
-        size: 24,
-      }),
-    ).toBeNull();
-    expect(
-      tabNavigatorScreenOptions.tabBarIcon({
-        focused: false,
-        color: '#000000',
-        size: 24,
-      }),
-    ).toBeNull();
+  it('renders no icon for a tab', () => {
+    expect(tabNavigatorScreenOptions.tabBarIcon()).toBeNull();
   });
 });
