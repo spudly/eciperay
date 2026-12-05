@@ -347,6 +347,23 @@ export const MealPlanDetailView = ({
             editingError: inlineEditing.editingError,
             focusedDayId: inlineEditing.focusedDayId,
             ...inlineEditing.handlers,
+            // Undo snackbar (#777, tranche 1 — DS #1016): the
+            // Snackbar is an internal DS widget in @spudly/ui
+            // 16.3.0, not a root export; the page renders it
+            // itself from the undo notice the host supplies,
+            // and the host keeps the undo state and timer.
+            undoNotice: inlineEditing.pendingUndo
+              ? {
+                  message: inlineEditing.pendingUndo.message,
+                  actionLabel: 'Undo',
+                  actionAccessibilityLabel:
+                    'Undo the last meal plan edit',
+                  dismissLabel: 'Dismiss',
+                  dismissAccessibilityLabel: 'Dismiss the undo message',
+                }
+              : null,
+            onUndo: inlineEditing.undoLastEdit,
+            onDismiss: inlineEditing.dismissUndo,
           }
         : {})}
     />

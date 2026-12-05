@@ -141,6 +141,10 @@ export const RecipeGuestHost = ({
     },
   });
 
+  // @spudly/ui 16.2.0 removed the guest CTA card and its clone /
+  // sign-up / get-the-app intents altogether (DS #974), so this host
+  // no longer wires a clone mutation for the guest page.
+
   // Servings and scale selection: the selection records the page's raw
   // scale value alongside the servings it applies; when the servings
   // moved without a selection behind them, the value re-derives from
