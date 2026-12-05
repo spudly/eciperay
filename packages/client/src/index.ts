@@ -220,6 +220,7 @@ export type {
   TagsViewProps,
 } from './ui/viewComponents.js';
 export {useRecipeListFilters} from './useRecipeListFilters.js';
+export {recipeSearchHelp} from './searchHelpContent.js';
 export {useAccessTokensProps} from './useAccessTokensProps.js';
 export {
   useRecipeSharingProps,
@@ -431,6 +432,12 @@ export {
 } from './mealPlanUndo.js';
 export {useMealPlanEditForm} from './useMealPlanEditForm.js';
 export {
+  homeTodaysMealPlanQueryOptions,
+  mealPlanCoversDay,
+  selectMealPlanForDay,
+  type HomeTodaysMealPlan,
+} from './homeMealPlan.js';
+export {
   buildMealPlanDayTotals,
   buildMealPlanWeekView,
   groupMealPlanEntriesByDay,
@@ -464,6 +471,7 @@ export type {
 } from './ui/mealViewComponents.js';
 export {
   getRecipeListNextPageParam,
+  homeRecipeRailQueryOptions,
   homeRecentlyViewedRecipesQueryOptions,
   publicRecipeDiscoveryInfiniteQueryOptions,
   RECIPE_FORM_SEARCH_LIMIT,
@@ -579,6 +587,7 @@ export {
 } from './landingCopy.js';
 export {
   HOME_RECENT_RECIPE_COUNT,
+  HOME_RECIPE_RAIL_COUNT,
   SAVE_RECIPE_COPY_LABEL,
   SHARED_WITH_ME_EMPTY_BODY,
   SHARED_WITH_ME_EMPTY_MESSAGE,

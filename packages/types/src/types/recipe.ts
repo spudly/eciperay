@@ -19,7 +19,14 @@ export type RecipeProvenanceSource =
   | 'import_text'
   | 'import_bulk'
   | 'shared_clone'
-  | 'other';
+  | 'other'
+  /**
+   * Explicit "source genuinely isn't known" (#831, Stephen's
+   * 2026-12-03 decision): a SET provenance record, so it satisfies
+   * the make-public provenance requirement — distinct from a null
+   * provenance (never recorded).
+   */
+  | 'unknown';
 
 export type RecipeProvenance = {
   source: RecipeProvenanceSource;
@@ -209,6 +216,17 @@ export type PublicRecipeResponse = RecipeRatingSummary & {
   recipe: PublicRecipeDetail;
   canonicalSlug: string;
   slugMismatch?: boolean;
+  /**
+   * Whether the viewer the request was loaded for owns this recipe
+   * (#825). Viewer-relative only — the public payload never carries an
+   * owner identifier; this flag lets the web host upgrade an owner on
+   * the public route to the owner form even when the authenticated
+   * detail fetch did not produce the recipe. Set (true) only when the
+   * load carried an authenticated user id that matches the recipe's
+   * owner; absent for anonymous loads (including every SSR load) and
+   * for non-owners.
+   */
+  viewerIsOwner?: boolean;
 };
 
 export type CreateRecipeResult = {recipeId: string; versionId: string};

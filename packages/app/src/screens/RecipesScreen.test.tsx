@@ -36,6 +36,8 @@ type CapturedListViewProps = {
   loadMoreErrorMessage?: string | null;
   ownErrorMessage?: string | null;
   onLoadMoreRetry?: () => void;
+  search?: string;
+  onSearchChange?: (value: string) => void;
   sharedRecipes?: unknown[];
   discoveryRecipes?: unknown[];
   discoveryErrorMessage?: string | null;
@@ -118,11 +120,19 @@ describe('RecipesScreen', () => {
     expect(await findByLabelText('Pasta')).toBeTruthy();
   });
 
-  test('renders search input', async () => {
-    const {findByPlaceholderText} = await renderWithProviders(
-      <RecipesScreen />,
-    );
-    expect(await findByPlaceholderText('Search recipes…')).toBeTruthy();
+  test('renders no in-page search input (#806)', async () => {
+    mockList.mockResolvedValue([makeRecipeDetail({title: 'Pasta'})]);
+    const {findByLabelText, queryByPlaceholderText} =
+      await renderWithProviders(<RecipesScreen />);
+    // The screen still renders its recipes, but the single-search
+    // adoption removed the page's search field: native has no shell
+    // header search, so the screen's search state (still passed to
+    // its view as the search/onSearchChange pair) has no field
+    // driving it.
+    expect(await findByLabelText('Pasta')).toBeTruthy();
+    expect(queryByPlaceholderText('Search recipes…')).toBeNull();
+    expect(mockListViewProps?.search).toBe('');
+    expect(typeof mockListViewProps?.onSearchChange).toBe('function');
   });
 
   test('shows recipe thumbnail when imageUrl is present', async () => {
@@ -356,13 +366,16 @@ describe('RecipesScreen', () => {
       }
       return [makeRecipeDetail({title: 'Pasta'})];
     });
-    const {findByLabelText, getByText, getByPlaceholderText} =
+    const {findByLabelText, getByText} =
       await renderWithProviders(<RecipesScreen />);
     await findByLabelText('Pasta');
-    await fireEvent.changeText(
-      getByPlaceholderText('Search recipes…'),
-      'Nonexistent Recipe',
-    );
+    // No search field exists on the page anymore (#806): drive the
+    // screen's search state through the onSearchChange it passes its
+    // list view — the pair is the contract the DS page used to drive
+    // from its own field.
+    await act(async () => {
+      mockListViewProps?.onSearchChange?.('Nonexistent Recipe');
+    });
     await waitFor(() => {
       expect(mockList).toHaveBeenCalledWith({
         search: 'Nonexistent Recipe',
@@ -617,10 +630,15 @@ describe('RecipesScreen unified browse (#412)', () => {
   });
 
   test('one search state drives all three queries', async () => {
-    const {findByPlaceholderText, getByPlaceholderText} =
-      await renderWithProviders(<RecipesScreen />);
-    await findByPlaceholderText('Search recipes…');
-    await fireEvent.changeText(getByPlaceholderText('Search recipes…'), 'Soup');
+    await renderWithProviders(<RecipesScreen />);
+    await waitFor(() => {
+      expect(mockListViewProps?.onSearchChange).toBeDefined();
+    });
+    // Drive the one search state through the view's onSearchChange
+    // pair (#806: no page search field remains to type into).
+    await act(async () => {
+      mockListViewProps?.onSearchChange?.('Soup');
+    });
 
     await waitFor(() => {
       expect(mockList).toHaveBeenCalledWith(

@@ -83,6 +83,93 @@ describe('ProfilePage', () => {
     });
   });
 
+  test('restarts the reconciliation cycle on a window focus event', async () => {
+    const getEntitlement = vi.spyOn(eciperay.account, 'getEntitlement');
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+    expect(screen.getByText('test@example.com')).toBeInTheDocument();
+    const callsBefore = getEntitlement.mock.calls.length;
+    // A real window focus (returning from the portal tab) restarts
+    // the bounded reconciliation cycle via the native listener.
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(screen.getByText('test@example.com')).toBeInTheDocument();
+    expect(getEntitlement.mock.calls.length).toBeGreaterThanOrEqual(
+      callsBefore,
+    );
+  });
+
+  test('shows an error when exporting selected recipes fails', async () => {
+    vi.spyOn(eciperay.recipes, 'exportRecipes').mockRejectedValueOnce(
+      new Error('Export boom'),
+    );
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+    await waitFor(() => {
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('checkbox', {name: /Test Recipe/i}));
+    await userEvent.click(
+      screen.getByRole('button', {name: /Export selected/i}),
+    );
+    expect(await screen.findByText('Export boom')).toBeInTheDocument();
+  });
+
+  test('shows a generic error when exporting fails with a non-Error', async () => {
+    vi.spyOn(eciperay.recipes, 'exportRecipes').mockRejectedValueOnce('nope');
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+    await waitFor(() => {
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('checkbox', {name: /Test Recipe/i}));
+    await userEvent.click(
+      screen.getByRole('button', {name: /Export selected/i}),
+    );
+    expect(await screen.findByText('Export failed')).toBeInTheDocument();
+  });
+
+  test('toggles a recipe off again when its checkbox is clicked twice', async () => {
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+    await waitFor(() => {
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    });
+    const checkbox = screen.getByRole('checkbox', {name: /Test Recipe/i});
+    await userEvent.click(checkbox);
+    expect(
+      screen.getByRole('button', {name: /Export selected \(1\)/i}),
+    ).toBeInTheDocument();
+    await userEvent.click(checkbox);
+    expect(
+      screen.getByRole('button', {name: /Export selected \(0\)/i}),
+    ).toBeDisabled();
+  });
+
+  test('selects all filtered recipes and clears the selection', async () => {
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+    await waitFor(() => {
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('button', {name: 'Select all'}));
+    expect(
+      screen.getByRole('button', {name: /Export selected \(1\)/i}),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Clear selection'}),
+    );
+    expect(
+      screen.getByRole('button', {name: /Export selected \(0\)/i}),
+    ).toBeDisabled();
+  });
+
+  test('ignores a file input change with no file selected', async () => {
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+    const fileInput = document.querySelector('input[type="file"]')!;
+    fireEvent.change(fileInput, {target: {files: []}});
+    expect(screen.getByText('test@example.com')).toBeInTheDocument();
+    expect(
+      screen.queryByText(/non-empty recipes array/i),
+    ).not.toBeInTheDocument();
+  });
+
   test('opens the file picker when import is clicked', async () => {
     await renderWithProviders(<ProfilePage />, {withAuth: false});
     const fileInput = document.querySelector('input[type="file"]')!;
@@ -852,6 +939,34 @@ describe('ProfilePage author display section (#666)', () => {
     });
   });
 
+  test('shows an error when saving author display settings fails', async () => {
+    vi.spyOn(eciperay.account, 'getAuthorDisplay').mockResolvedValue({
+      displayName: 'Chef Alex',
+      showOnPublicRecipes: true,
+    });
+    vi.spyOn(eciperay.account, 'putAuthorDisplay').mockRejectedValue(
+      new Error('Save failed'),
+    );
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+    await screen.findByLabelText('Display name');
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Save author display'}),
+    );
+    expect(await screen.findByText('Save failed')).toBeInTheDocument();
+  });
+
+  test('shows an error when author display settings fail to load', async () => {
+    vi.spyOn(eciperay.account, 'getAuthorDisplay').mockRejectedValue(
+      new Error('author offline'),
+    );
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+    expect(
+      await screen.findByText(
+        /Could not load your author display settings: author offline/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   test('toggling the checkbox is included in the saved settings', async () => {
     const user = userEvent.setup();
     vi.spyOn(eciperay.account, 'getAuthorDisplay').mockResolvedValue({
@@ -974,6 +1089,77 @@ describe('ProfilePage family sharing section (#666)', () => {
     });
   });
 
+  test('labels a grant by email alone when it has no display name', async () => {
+    vi.spyOn(eciperay.account, 'listFamilySharing').mockResolvedValue([
+      {...grant, recipientDisplayName: null},
+    ]);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+
+    expect(
+      await screen.findByText('sister@example.com'),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Remove family sharing for sister@example.com',
+      }),
+    );
+    expect(confirm).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Remove family sharing for sister@example.com?',
+      ),
+    );
+  });
+
+  test('shows an error when removing a designation fails', async () => {
+    vi.spyOn(eciperay.account, 'listFamilySharing').mockResolvedValue([
+      grant,
+    ]);
+    vi.spyOn(eciperay.account, 'deleteFamilySharing').mockRejectedValue(
+      new Error('Remove failed'),
+    );
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+
+    await screen.findByText('Sister (sister@example.com)');
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Remove family sharing for Sister (sister@example.com)',
+      }),
+    );
+    expect(await screen.findByText('Remove failed')).toBeInTheDocument();
+  });
+
+  test('shows the removing state while a removal is pending', async () => {
+    vi.spyOn(eciperay.account, 'listFamilySharing').mockResolvedValue([
+      grant,
+    ]);
+    let resolveDelete!: (value: undefined) => void;
+    vi.spyOn(eciperay.account, 'deleteFamilySharing').mockImplementation(
+      () =>
+        new Promise<undefined>(resolve => {
+          resolveDelete = resolve;
+        }),
+    );
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+
+    await screen.findByText('Sister (sister@example.com)');
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Remove family sharing for Sister (sister@example.com)',
+      }),
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: 'Remove family sharing for Sister (sister@example.com)',
+      }),
+    ).toBeDisabled();
+    await act(async () => {
+      resolveDelete(undefined);
+    });
+  });
+
   test('does not show the empty state when the initial load fails', async () => {
     vi.spyOn(eciperay.account, 'listFamilySharing').mockRejectedValue(
       new Error('offline'),
@@ -1035,6 +1221,93 @@ describe('ProfilePage family sharing section (#666)', () => {
 
     expect(
       await screen.findByText('No account found for that email address'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('ProfilePage show-less section (#666)', () => {
+  beforeEach(() => {
+    mockUseAuth.mockReturnValue({
+      session: {user: {email: 'test@example.com'}},
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const entry = {
+    userId: 'user-uuid-1',
+    sourceRecipeId: 'recipe-uuid-1',
+    createdAt: '2026-11-20T00:00:00.000Z',
+    title: 'Spicy Soup',
+  };
+
+  test('undoes a show-less entry', async () => {
+    vi.spyOn(eciperay.discovery, 'listShowLess').mockResolvedValue([entry]);
+    const undoSpy = vi
+      .spyOn(eciperay.discovery, 'undoShowLess')
+      .mockResolvedValue(undefined);
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+
+    expect(await screen.findByText('Spicy Soup')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Undo show less for Spicy Soup'}),
+    );
+    await waitFor(() => {
+      expect(undoSpy).toHaveBeenCalledWith('recipe-uuid-1');
+    });
+  });
+
+  test('shows the undoing state while an undo is pending', async () => {
+    vi.spyOn(eciperay.discovery, 'listShowLess').mockResolvedValue([entry]);
+    let resolveUndo!: (value: undefined) => void;
+    vi.spyOn(eciperay.discovery, 'undoShowLess').mockImplementation(
+      () =>
+        new Promise<undefined>(resolve => {
+          resolveUndo = resolve;
+        }),
+    );
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+
+    expect(await screen.findByText('Spicy Soup')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Undo show less for Spicy Soup'}),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', {name: 'Undo show less for Spicy Soup'}),
+      ).toBeDisabled();
+    });
+    await act(async () => {
+      resolveUndo(undefined);
+    });
+  });
+
+  test('shows an error when undoing a show-less entry fails', async () => {
+    vi.spyOn(eciperay.discovery, 'listShowLess').mockResolvedValue([entry]);
+    vi.spyOn(eciperay.discovery, 'undoShowLess').mockRejectedValue(
+      new Error('Undo failed'),
+    );
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+
+    expect(await screen.findByText('Spicy Soup')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Undo show less for Spicy Soup'}),
+    );
+    expect(await screen.findByText('Undo failed')).toBeInTheDocument();
+  });
+
+  test('shows an error when the show-less list fails to load', async () => {
+    vi.spyOn(eciperay.discovery, 'listShowLess').mockRejectedValue(
+      new Error('show less offline'),
+    );
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+
+    expect(
+      await screen.findByText(
+        /Could not load your show-less list: show less offline/,
+      ),
     ).toBeInTheDocument();
   });
 });

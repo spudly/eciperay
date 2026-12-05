@@ -1,5 +1,29 @@
 # @eciperay/app
 
+## 1.36.0
+
+### Minor Changes
+
+- c99ef6f: iOS system share target (#749 tranche 2): Eciperay now appears in the
+  iOS share sheet for text, web URLs/webpages, and images (expo-share-intent,
+  with a native ShareExtension target, the group.com.eciperay app group shared
+  between the app and the extension, and matching config-plugin activation rules
+  so future prebuilds keep them). Shared content is classified and routed to the
+  existing import screens with the payload pre-loaded, exactly as on Android: an
+  image attachment goes to Import from Image (the first image is read and
+  imported, with the usual duplicate warning flow), a bare URL goes to Import
+  from URL, and any other text goes to Import from Text. A share received while
+  signed out is held in memory and routed to its import screen as soon as the
+  user signs in.
+
+### Patch Changes
+
+- 3589ab6: Fix the Android release build failing to find posthog-cli: resolve
+  @posthog/cli relative to packages/app (where it is a direct devDependency)
+  before falling back to the monorepo root.
+- @eciperay/client@1.36.0
+  - @eciperay/types@1.36.0
+
 ## 1.35.0
 
 ### Minor Changes
@@ -25,9 +49,9 @@
 - e7d6339: Recipe search now speaks GitHub-style syntax: plain words match the
   title, description, or an ingredient name, and the search box accepts quoted
   phrases, field qualifiers (`title:`, `desc:`, `ingredient:`, `tag:`), negation
-  (`-ingredient:peanuts`), scope qualifiers (`is:public`), and
-  numeric comparisons (`calories:<600`, `rating:>=4`) — identically across your
-  recipes, shared-with-me, and public discovery.
+  (`-ingredient:peanuts`), scope qualifiers (`is:public`), and numeric
+  comparisons (`calories:<600`, `rating:>=4`) — identically across your recipes,
+  shared-with-me, and public discovery.
 - 7ee7ff6: Net carbs (carbs − fiber) now render beside total carbs everywhere a
   recipe's carbs are shown: the recipe-detail nutrition rows, recipe card/list
   summaries, meal and meal-plan totals and per-day rows, and meal member lines

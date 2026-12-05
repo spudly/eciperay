@@ -176,7 +176,7 @@ describe('ProfileScreen', () => {
     // explicit error with a retry action instead of silently hiding
     // Manage Tags as if non-admin were confirmed.
     expect(await findByText('Could not load your profile: boom')).toBeTruthy();
-    await fireEvent.press(await findByText('Try again'));
+    await fireEvent.press(await findByText('Retry'));
     expect(await findByText('Manage Tags')).toBeTruthy();
   });
 

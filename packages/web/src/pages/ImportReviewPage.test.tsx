@@ -324,4 +324,120 @@ describe('ImportReviewPage', () => {
     });
     expect(await screen.findByText('Editing draft')).toBeInTheDocument();
   });
+
+  test('accepts without a declaration when provenance is server-derived', async () => {
+    const {eciperay} = await import('../lib/api.js');
+    vi.mocked(eciperay.recipes.get).mockResolvedValueOnce({
+      id: 'recipe-uuid-1',
+      recipeId: 'recipe-uuid-1',
+      versionId: 'version-uuid-1',
+      versionNumber: 1,
+      title: 'Imported Pasta',
+      description: 'Tasty',
+      servings: 4,
+      prepTimeMin: 10,
+      cookTimeMin: 20,
+      ingredients: [],
+      instructions: [],
+      tags: [],
+      tagIds: [],
+      imageUrl: null,
+      sourceUrl: null,
+      provenance: {source: 'import_text', detail: 'Pasted recipe text'},
+      createdVia: 'text',
+      isContentLocked: true,
+    } as never);
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/import/review/:recipeId"
+          element={<ImportReviewPage />}
+        />
+      </Routes>,
+      {route: '/import/review/recipe-uuid-1'},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Imported Pasta')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('button', {name: 'Looks good'}));
+    await waitFor(() => {
+      expect(mockAcceptImport).toHaveBeenCalledWith('recipe-uuid-1');
+    });
+    expect(mockPatchProvenance).not.toHaveBeenCalled();
+  });
+
+  test('blocks accept when provenance is missing entirely', async () => {
+    const {eciperay} = await import('../lib/api.js');
+    vi.mocked(eciperay.recipes.get).mockResolvedValueOnce({
+      id: 'recipe-uuid-1',
+      recipeId: 'recipe-uuid-1',
+      versionId: 'version-uuid-1',
+      versionNumber: 1,
+      title: 'Imported Pasta',
+      description: 'Tasty',
+      servings: 4,
+      prepTimeMin: 10,
+      cookTimeMin: 20,
+      ingredients: [],
+      instructions: [],
+      tags: [],
+      tagIds: [],
+      imageUrl: null,
+      sourceUrl: null,
+      createdVia: 'url',
+      isContentLocked: true,
+    } as never);
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/import/review/:recipeId"
+          element={<ImportReviewPage />}
+        />
+      </Routes>,
+      {route: '/import/review/recipe-uuid-1'},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Imported Pasta')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('button', {name: 'Looks good'}));
+    expect(
+      await screen.findByText(
+        'Choose where this recipe came from before saving.',
+      ),
+    ).toBeInTheDocument();
+    expect(mockAcceptImport).not.toHaveBeenCalled();
+    expect(mockPatchProvenance).not.toHaveBeenCalled();
+  });
+
+  test('saves a changed provenance before accepting', async () => {
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/import/review/:recipeId"
+          element={<ImportReviewPage />}
+        />
+      </Routes>,
+      {route: '/import/review/recipe-uuid-1'},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Imported Pasta')).toBeInTheDocument();
+    });
+    // Since @spudly/ui 16.2 (DS #991) the web SelectField is a real
+    // native <select>: select the Cookbook option by its value
+    // instead of clicking a custom overlay option.
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'cookbook');
+    const valueField = await screen.findByLabelText('Cookbook name');
+    await userEvent.clear(valueField);
+    await userEvent.type(valueField, 'Family Cookbook');
+    await userEvent.click(screen.getByRole('button', {name: 'Looks good'}));
+    await waitFor(() => {
+      expect(mockPatchProvenance).toHaveBeenCalledWith('recipe-uuid-1', {
+        source: 'import_cookbook_photo',
+        detail: 'Family Cookbook',
+      });
+    });
+    await waitFor(() => {
+      expect(mockAcceptImport).toHaveBeenCalledWith('recipe-uuid-1');
+    });
+  });
 });

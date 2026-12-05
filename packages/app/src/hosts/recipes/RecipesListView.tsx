@@ -45,7 +45,25 @@ import {recipeHref} from '../../lib/deepLinks';
  */
 type RecipesListViewOwnProps = Omit<
   RecipesListViewProps,
-  'onRecipeDelete' | 'onRecipePress'
+  | 'onRecipeDelete'
+  | 'onRecipePress'
+  // The page's filter controls are gone (#806, DS #973): filtering
+  // lives in the search query's syntax (#611), so the view carries
+  // only the search pair from the shared filter controls.
+  | 'ingredient'
+  | 'onIngredientChange'
+  | 'minCalories'
+  | 'onMinCaloriesChange'
+  | 'maxCalories'
+  | 'onMaxCaloriesChange'
+  | 'minSatiety'
+  | 'onMinSatietyChange'
+  | 'maxSatiety'
+  | 'onMaxSatietyChange'
+  | 'sort'
+  | 'onSortChange'
+  | 'sortDir'
+  | 'onSortDirChange'
 > & {
   /**
    * The own list's next-page failure, composed by the screen (which owns the

@@ -1,5 +1,22 @@
 # @eciperay/server
 
+## 1.36.0
+
+### Patch Changes
+
+- 485e0ca: /recipes now serves a complete HTML document (#793): the SSR render
+  streams inside the built SPA document, so the client bundle loads and takes
+  over instead of leaving a scriptless fragment. The design system's
+  AppShellPage header is server-rendered on /recipes and on public recipe pages,
+  in both signed-out and signed-in variants. The web client dual-writes its
+  Supabase session to a cookie (localStorage remains the client store), which
+  lets the server authenticate document navigations and render personalized SSR
+  — your recipes, shared-with-me, and the admin-aware nav — with private,
+  no-store caching; anonymous renders keep the short public cache.
+- @eciperay/client@1.36.0
+  - @eciperay/mcp-server@1.36.0
+  - @eciperay/types@1.36.0
+
 ## 1.35.0
 
 ### Minor Changes
@@ -28,9 +45,9 @@
 - e7d6339: Recipe search now speaks GitHub-style syntax: plain words match the
   title, description, or an ingredient name, and the search box accepts quoted
   phrases, field qualifiers (`title:`, `desc:`, `ingredient:`, `tag:`), negation
-  (`-ingredient:peanuts`), scope qualifiers (`is:public`), and
-  numeric comparisons (`calories:<600`, `rating:>=4`) — identically across your
-  recipes, shared-with-me, and public discovery.
+  (`-ingredient:peanuts`), scope qualifiers (`is:public`), and numeric
+  comparisons (`calories:<600`, `rating:>=4`) — identically across your recipes,
+  shared-with-me, and public discovery.
 - f3ffa78: Cook-mode per-step ingredients, data/API tranche (#643): instructions
   gain `ingredientReferences` — the ordered IDs of the same version's
   ingredients each step uses (Mealie-style references; the flat ingredient list

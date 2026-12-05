@@ -78,11 +78,18 @@ describe('ImportImageScreen', () => {
           resolveImport = resolve;
         }),
     );
-    const {getByText, findByText} = await renderWithProviders(
+    const {getByText, getByLabelText} = await renderWithProviders(
       <ImportImageScreen {...stackProps} />,
     );
     await fireEvent.press(getByText('Choose from Library'));
-    expect(await findByText('Importing…')).toBeTruthy();
+    // @spudly/ui 16.3 (#996): the loading state is a text skeleton,
+    // not the old "Importing…" text — the observable contract is
+    // that the picker buttons disable while the import is in flight.
+    await waitFor(() => {
+      expect(
+        getByLabelText('Take Photo').props.accessibilityState?.disabled,
+      ).toBe(true);
+    });
     resolveImport(makeRecipeDetail({id: 'img-1'}));
     await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith('ImportReview', {

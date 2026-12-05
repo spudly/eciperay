@@ -101,6 +101,66 @@ describe('createAuthSessionLifecycle', () => {
     expect(mocks.identify).not.toHaveBeenCalled();
   });
 
+  test('logs the classified rejection reason before signing out (#805)', async () => {
+    mocks.syncUser.mockRejectedValue(
+      Object.assign(new Error('API error 401: /auth/sync'), {
+        status: 401,
+        code: 'Invalid or expired token',
+      }),
+    );
+
+    await expect(lifecycle.onAuthenticated(session)).resolves.toBeUndefined();
+
+    expect(mocks.log).toHaveBeenCalledWith(
+      'warn',
+      'auth session rejected: signing out',
+      {
+        rejection_reason: 'invalid_or_expired_token',
+        api_status: 401,
+        api_error_code: 'Invalid or expired token',
+      },
+    );
+    expect(mocks.signOut).toHaveBeenCalledWith({scope: 'local'});
+    // Privacy: the telemetry payload must never carry the session's
+    // access token (or any credential).
+    expect(JSON.stringify(mocks.log.mock.calls)).not.toContain(
+      session.access_token,
+    );
+  });
+
+  test('classifies a missing-authorization rejection separately (#805)', async () => {
+    mocks.syncUser.mockRejectedValue(
+      new Error('Missing authorization token'),
+    );
+
+    await expect(lifecycle.onAuthenticated(session)).resolves.toBeUndefined();
+
+    expect(mocks.log).toHaveBeenCalledWith(
+      'warn',
+      'auth session rejected: signing out',
+      {rejection_reason: 'missing_authorization_token'},
+    );
+    expect(JSON.stringify(mocks.log.mock.calls)).not.toContain(
+      session.access_token,
+    );
+  });
+
+  test('does not log a rejection for a stale superseded token (#805)', async () => {
+    mocks.syncUser.mockRejectedValue(new Error('Invalid or expired token'));
+    mocks.getSession.mockResolvedValue({
+      data: {session: {...session, access_token: 'token-b'}},
+    });
+
+    await expect(lifecycle.onAuthenticated(session)).resolves.toBeUndefined();
+
+    expect(mocks.log).not.toHaveBeenCalledWith(
+      'warn',
+      'auth session rejected: signing out',
+      expect.anything(),
+    );
+    expect(mocks.signOut).not.toHaveBeenCalled();
+  });
+
   test('ends in the signed-out flow when sync rejects with the invalid-token error code (#344)', async () => {
     mocks.syncUser.mockRejectedValue(
       Object.assign(new Error('Unauthorized'), {

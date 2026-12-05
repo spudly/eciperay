@@ -3,7 +3,11 @@ import userEvent from '@testing-library/user-event';
 import {http, HttpResponse} from 'msw';
 import {useState} from 'react';
 import {vi} from 'vitest';
-import type {RecipeDetail, RecipeVersionSummary} from '@eciperay/types';
+import type {
+  RecipeDetail,
+  RecipeRatingSummary,
+  RecipeVersionSummary,
+} from '@eciperay/types';
 
 import {eciperay} from '../lib/api.js';
 import {
@@ -90,7 +94,7 @@ describe('RecipeDetailHost', () => {
     test('shows tweak actions for editable recipes', async () => {
       await renderHost();
       expect(await screen.findByText('Tweak manually')).toBeInTheDocument();
-      expect(screen.getByText('Tweak with AI')).toBeInTheDocument();
+      expect(screen.getByText('Tweak')).toBeInTheDocument();
     });
 
 
@@ -665,6 +669,698 @@ describe('RecipeDetailHost', () => {
       } finally {
         nutritionSpy.mockRestore();
       }
+    });
+  });
+});
+
+describe('RecipeDetailHost (#798 tranche A)', () => {
+  // Several suites above spy on eciperay methods without restoring
+  // them; these tests need the real client (MSW) or their own spies,
+  // so every mock is restored around each test in this block.
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const withRatings = (
+    recipe: RecipeDetail,
+    summary: Partial<RecipeRatingSummary>,
+  ): RecipeDetail =>
+    Object.assign(recipe, summary) as RecipeDetail;
+
+  const renderDirect = async (
+    recipe: RecipeDetail,
+    displayRecipe: RecipeDetail,
+    overrides: {
+      versions?: RecipeVersionSummary[];
+      currentServings?: number;
+      onServingsChange?: (servings: number) => void;
+    } = {},
+  ) =>
+    renderWithProviders(
+      <RecipeDetailHost
+        recipe={recipe}
+        displayRecipe={displayRecipe}
+        versions={overrides.versions ?? [makeRecipeVersionSummary()]}
+        onSelectVersion={() => {}}
+        currentServings={overrides.currentServings ?? displayRecipe.servings}
+        scaleFactor={
+          (overrides.currentServings ?? displayRecipe.servings) /
+          displayRecipe.servings
+        }
+        onServingsChange={overrides.onServingsChange ?? (() => {})}
+      />,
+    );
+
+  describe('ratings', () => {
+    test('renders the community rating and saves a viewer rating', async () => {
+      const putRating = vi.spyOn(eciperay.recipes, 'putRating');
+      const recipe = withRatings(makeRecipeDetail(), {
+        communityRating: {average: 4.4, count: 12, hasStaleRatings: true},
+        viewerRating: null,
+        viewerRatingIsStale: false,
+      });
+      await renderDirect(recipe, recipe);
+      expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+      // 4.4 rounds to four filled stars in the community line.
+      expect(screen.getAllByText('★★★★').length).toBeGreaterThan(0);
+
+      await userEvent.click(
+        screen.getByRole('radio', {name: 'Rate 5 out of 5 stars'}),
+      );
+      await waitFor(() => {
+        expect(putRating).toHaveBeenCalledWith('recipe-uuid-1', {stars: 5});
+      });
+      // The success path stores the returned recipe silently — no
+      // error or action message appears.
+      expect(
+        screen.queryByText(/Could not save your rating/),
+      ).not.toBeInTheDocument();
+    });
+
+    test('clears the viewer rating when the current star is pressed again', async () => {
+      const deleteRating = vi.spyOn(eciperay.recipes, 'deleteRating');
+      const recipe = withRatings(makeRecipeDetail(), {
+        communityRating: null,
+        viewerRating: 4,
+        viewerRatingIsStale: false,
+      });
+      await renderDirect(recipe, recipe);
+      expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole('radio', {name: 'Rate 4 out of 5 stars'}),
+      );
+      await waitFor(() => {
+        expect(deleteRating).toHaveBeenCalledWith('recipe-uuid-1');
+      });
+    });
+  });
+
+  describe('restore and delete error surfaces', () => {
+    test('shows the fallback text when restoring fails with a non-Error rejection', async () => {
+      vi.spyOn(eciperay.versions, 'activate').mockRejectedValue('nope');
+      await renderHost({}, [
+        makeRecipeVersionSummary(),
+        makeRecipeVersionSummary({
+          id: 'v2',
+          versionNumber: 2,
+          derivedRole: 'candidate',
+        }),
+      ]);
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Restore version 2'}),
+      );
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Restore'}),
+      );
+      expect(
+        await screen.findByText('Could not restore version: Restore failed'),
+      ).toBeInTheDocument();
+    });
+
+    test('shows the server error in the delete confirmation when deleting fails', async () => {
+      vi.spyOn(eciperay.recipes, 'delete').mockRejectedValue(
+        new Error('Delete blocked by server'),
+      );
+      await renderHost();
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Delete'}),
+      );
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Confirm delete'}),
+      );
+      expect(
+        await screen.findByText(
+          'Could not delete recipe: Delete blocked by server',
+        ),
+      ).toBeInTheDocument();
+      // The recipe stays on screen behind the still-open dialog.
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    });
+
+    test('shows the fallback text when deleting fails with a non-Error rejection', async () => {
+      vi.spyOn(eciperay.recipes, 'delete').mockRejectedValue('nope');
+      await renderHost();
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Delete'}),
+      );
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Confirm delete'}),
+      );
+      expect(
+        await screen.findByText(
+          'Could not delete recipe: Recipe deletion failed',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    test('cancelling the delete confirmation deletes nothing', async () => {
+      const deleteRecipe = vi.spyOn(eciperay.recipes, 'delete');
+      await renderHost();
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Delete'}),
+      );
+      await userEvent.click(await screen.findByText('Cancel'));
+      await waitFor(() => {
+        expect(
+          screen.queryByText('Confirm delete'),
+        ).not.toBeInTheDocument();
+      });
+      expect(deleteRecipe).not.toHaveBeenCalled();
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    });
+
+    test('a pending recipe delete cannot be dismissed', async () => {
+      let resolveDelete!: (response: Response) => void;
+      let deleteFired = false;
+      server.use(
+        http.delete('http://localhost:8080/api/recipes/:id', () => {
+          deleteFired = true;
+          return new Promise<Response>(resolve => {
+            resolveDelete = resolve;
+          });
+        }),
+      );
+      await renderHost();
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Delete'}),
+      );
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Confirm delete'}),
+      );
+      await waitFor(() => {
+        expect(deleteFired).toBe(true);
+      });
+      await userEvent.keyboard('{Escape}');
+      expect(
+        await screen.findByText('Delete "Test Recipe"?'),
+      ).toBeInTheDocument();
+      resolveDelete(new Response(null, {status: 204}));
+      // Once the mutation settles, dismissal works again. (On success
+      // the host navigates away rather than closing the dialog itself;
+      // in this harness the page stays mounted, so Escape is what
+      // proves the guard lifted.)
+      await waitFor(() => {
+        expect(
+          screen.queryByRole('button', {name: 'Deleting…'}),
+        ).not.toBeInTheDocument();
+      });
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(
+          screen.queryByText('Delete "Test Recipe"?'),
+        ).not.toBeInTheDocument();
+      });
+    });
+
+    test('deleting still succeeds when the view-history cleanup fails', async () => {
+      localStorage.setItem(
+        'eciperay:recipe-view-history',
+        JSON.stringify([{recipeId: 'recipe-uuid-1', viewedAt: 1}]),
+      );
+      const realSetItem = Storage.prototype.setItem;
+      const setItem = vi
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementation(function (
+          this: Storage,
+          key: string,
+          value: string,
+        ) {
+          if (key === 'eciperay:recipe-view-history') {
+            throw new Error('storage quota exceeded');
+          }
+          return realSetItem.call(this, key, value);
+        });
+      const deleteRecipe = vi.spyOn(eciperay.recipes, 'delete');
+      try {
+        await renderHost();
+        await userEvent.click(
+          await screen.findByRole('button', {name: 'Delete'}),
+        );
+        await userEvent.click(
+          await screen.findByRole('button', {name: 'Confirm delete'}),
+        );
+        await waitFor(() => {
+          expect(deleteRecipe).toHaveBeenCalledWith('recipe-uuid-1');
+        });
+        // The server delete succeeded, so the storage failure is
+        // swallowed: no error surfaces in the dialog.
+        await waitFor(() => {
+          expect(
+            screen.queryByText(/Could not delete recipe/),
+          ).not.toBeInTheDocument();
+        });
+      } finally {
+        setItem.mockRestore();
+        localStorage.clear();
+      }
+    });
+
+    test('shows the fallback text when deleting a cook log fails with a non-Error rejection', async () => {
+      vi.spyOn(eciperay.cookLogs, 'remove').mockRejectedValue('nope');
+      await renderHost();
+      await userEvent.click(
+        await screen.findByRole('button', {name: /Delete cook log 1 from/}),
+      );
+      await userEvent.click(await screen.findByText('Confirm delete'));
+      expect(
+        await screen.findByText('Could not delete entry: Failed to delete entry'),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Turned out great')).toBeInTheDocument();
+    });
+  });
+
+  describe('ingredients, servings, and scale', () => {
+    test('marks an ingredient missing, shows substitutions, and unmarks it', async () => {
+      const substitutions = vi.spyOn(eciperay.ai, 'substitutions');
+      await renderHost();
+      expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+
+      await userEvent.click(screen.getByText(/2 cups Flour/));
+      expect(await screen.findByText('Soy sauce, Miso')).toBeInTheDocument();
+      expect(substitutions).toHaveBeenCalledWith('recipe-uuid-1', ['Flour']);
+
+      await userEvent.click(screen.getByText(/2 cups Flour/));
+      await waitFor(() => {
+        expect(screen.queryByText('Soy sauce, Miso')).not.toBeInTheDocument();
+      });
+    });
+
+    test('scales with the stepper and the scale presets', async () => {
+      await renderHost();
+      expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Increase Servings'}),
+      );
+      expect(await screen.findByText(/2 ½ cups Flour/)).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', {name: '2×'}));
+      expect(await screen.findByText(/4 cups Flour/)).toBeInTheDocument();
+    });
+
+    test('resets the missing set and the cook-log form when the displayed version changes', async () => {
+      const recipe = makeRecipeDetail();
+      const view = await renderDirect(recipe, recipe);
+      expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+      await userEvent.click(screen.getByText(/2 cups Flour/));
+      expect(await screen.findByText('Soy sauce, Miso')).toBeInTheDocument();
+      await userEvent.click(screen.getByText('Log a cook'));
+      expect(await screen.findByText('How did it go?')).toBeInTheDocument();
+
+      // The page switches the displayed version: per-version state
+      // (missing marks, the open form) must not leak across.
+      const nextVersion = {
+        ...recipe,
+        versionId: 'version-uuid-2',
+        servings: 6,
+      };
+      view.rerender(
+        <RecipeDetailHost
+          recipe={recipe}
+          displayRecipe={nextVersion}
+          versions={[makeRecipeVersionSummary()]}
+          onSelectVersion={() => {}}
+          currentServings={6}
+          scaleFactor={1}
+          onServingsChange={() => {}}
+        />,
+      );
+      await waitFor(() => {
+        expect(screen.queryByText('How did it go?')).not.toBeInTheDocument();
+      });
+      expect(screen.queryByText('Soy sauce, Miso')).not.toBeInTheDocument();
+    });
+
+    test('re-derives the scale selection when servings move without a selection', async () => {
+      const recipe = makeRecipeDetail();
+      const view = await renderDirect(recipe, recipe, {currentServings: 4});
+      expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+
+      // Servings changed by the parent (not through the host's own
+      // scale/servings callbacks): the render-time adjustment
+      // re-derives the selection for the servings that apply.
+      view.rerender(
+        <RecipeDetailHost
+          recipe={recipe}
+          displayRecipe={recipe}
+          versions={[makeRecipeVersionSummary()]}
+          onSelectVersion={() => {}}
+          currentServings={5}
+          scaleFactor={5 / 4}
+          onServingsChange={() => {}}
+        />,
+      );
+      expect(await screen.findByText(/2 ½ cups Flour/)).toBeInTheDocument();
+
+      // A new base (a version with different servings) re-derives too.
+      const rebased = {...recipe, servings: 8};
+      view.rerender(
+        <RecipeDetailHost
+          recipe={recipe}
+          displayRecipe={rebased}
+          versions={[makeRecipeVersionSummary()]}
+          onSelectVersion={() => {}}
+          currentServings={8}
+          scaleFactor={1}
+          onServingsChange={() => {}}
+        />,
+      );
+      expect(await screen.findByText(/2 cups Flour/)).toBeInTheDocument();
+    });
+  });
+
+  describe('owner warnings', () => {
+    test('shows unmentioned, missing, and collective-mention warnings to the owner', async () => {
+      const base = makeRecipeDetail();
+      const recipe = makeRecipeDetail({
+        userId: 'user-1',
+        instructions: [
+          // Step 1 links Flour (i-1) only: Salt stays unreferenced,
+          // which is what the unmentioned-ingredient warning reads.
+          {...base.instructions[0]!, ingredientReferences: ['i-1']},
+          base.instructions[1]!,
+          {
+            id: 'ins-3',
+            recipeVersionId: 'version-uuid-1',
+            stepNumber: 3,
+            body: 'Add the garlic and stir',
+            estimatedDurationMin: null,
+            ingredientReferences: [],
+          },
+        ],
+      });
+      await renderDirect(recipe, recipe);
+      expect(await screen.findByText('Recipe warnings')).toBeInTheDocument();
+      // The DS alert composes the warning lines into one text block;
+      // assert all three kinds land in it.
+      const alertText =
+        [...document.querySelectorAll('*')]
+          .map(element => element.textContent ?? '')
+          .find(text => text.includes('Salt is on the ingredient list')) ??
+        '';
+      expect(alertText).toContain(
+        'Salt is on the ingredient list, but no step mentions it.',
+      );
+      expect(alertText).toContain(
+        'Step 3 mentions garlic, which is not on the ingredient list.',
+      );
+      expect(alertText).toContain(
+        'Step 1 refers to dry ingredients collectively — name each ingredient in the step instead.',
+      );
+    });
+  });
+
+  describe('share and print', () => {
+    const stubClipboard = (impl: () => Promise<void>) => {
+      const writeText = vi.fn().mockImplementation(impl);
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {writeText},
+      });
+      return writeText;
+    };
+    const stubShare = (impl: () => Promise<void>) => {
+      const share = vi.fn().mockImplementation(impl);
+      Object.assign(navigator, {share});
+      return share;
+    };
+    afterEach(() => {
+      delete (navigator as {share?: unknown}).share;
+    });
+
+    test('copies the share link for a public recipe', async () => {
+      const writeText = stubClipboard(() => Promise.resolve());
+      await renderHost({visibility: 'public'});
+      expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Share recipe'}),
+      );
+      expect(
+        await screen.findByText('Share link copied to clipboard'),
+      ).toBeInTheDocument();
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(writeText.mock.calls[0]?.[0]).toContain('/recipe/recipe-uuid-1/');
+    });
+
+    test('fetches a share token before copying the link for a private recipe', async () => {
+      const writeText = stubClipboard(() => Promise.resolve());
+      server.use(
+        http.post(
+          'http://localhost:8080/api/recipes/:id/sharing/share-link',
+          () =>
+            HttpResponse.json({
+              visibility: 'private',
+              shareToken: 'tok-123',
+              shareGrants: [],
+            }),
+        ),
+      );
+      await renderHost();
+      expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Share recipe'}),
+      );
+      expect(
+        await screen.findByText('Share link copied to clipboard'),
+      ).toBeInTheDocument();
+      expect(writeText.mock.calls[0]?.[0]).toContain('tok-123');
+    });
+
+    test('reports a completed native share', async () => {
+      stubClipboard(() => Promise.resolve());
+      stubShare(() => Promise.resolve());
+      await renderHost({visibility: 'public'});
+      expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Share recipe'}),
+      );
+      expect(await screen.findByText('Recipe shared')).toBeInTheDocument();
+    });
+
+    test('stays silent when the native share is aborted', async () => {
+      stubClipboard(() => Promise.resolve());
+      stubShare(() =>
+        Promise.reject(new DOMException('cancelled', 'AbortError')),
+      );
+      await renderHost({visibility: 'public'});
+      expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Share recipe'}),
+      );
+      // Give the share attempt time to settle: neither the shared nor
+      // the failure message may appear after an abort.
+      await act(async () => {
+        await new Promise(resolve => {
+          setTimeout(resolve, 50);
+        });
+      });
+      expect(screen.queryByText('Recipe shared')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('Could not share recipe'),
+      ).not.toBeInTheDocument();
+    });
+
+    test('reports when sharing fails outright', async () => {
+      stubClipboard(() => Promise.reject(new Error('clipboard denied')));
+      stubShare(() => Promise.reject(new Error('share unsupported')));
+      await renderHost({visibility: 'public'});
+      expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Share recipe'}),
+      );
+      expect(
+        await screen.findByText('Could not share recipe'),
+      ).toBeInTheDocument();
+    });
+
+    test('copies the permalink from the sharing section', async () => {
+      const writeText = stubClipboard(() => Promise.resolve());
+      await renderHost({visibility: 'public'});
+      expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Copy'}),
+      );
+      expect(
+        await screen.findByText('Permalink copied'),
+      ).toBeInTheDocument();
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(writeText.mock.calls[0]?.[0]).toContain('/recipe/recipe-uuid-1/');
+    });
+
+    test('prints the recipe into a print frame', async () => {
+      await renderHost();
+      expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Print recipe'}),
+      );
+      await waitFor(() => {
+        const frame = document.querySelector('iframe');
+        expect(frame?.getAttribute('srcdoc')).toContain('Test Recipe');
+      });
+    });
+  });
+
+  describe('edit links and pending guards', () => {
+    test('links to the draft editor when the displayed version is an editable draft', async () => {
+      const recipe = makeRecipeDetail({versionId: 'version-draft-1'});
+      await renderDirect(recipe, recipe, {
+        versions: [
+          makeRecipeVersionSummary({
+            id: 'version-draft-1',
+            derivedRole: 'draft',
+            isEditable: true,
+            isContentLocked: false,
+          }),
+          makeRecipeVersionSummary(),
+        ],
+      });
+      expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+      expect(
+        screen.getByRole('link', {name: 'Edit draft'}),
+      ).toHaveAttribute(
+        'href',
+        '/recipes/recipe-uuid-1/versions/version-draft-1/edit',
+      );
+    });
+
+    test('Skip does not dismiss the cook-log form while its save is pending', async () => {
+      let resolveCreate!: (response: Response) => void;
+      server.use(
+        http.get(
+          'http://localhost:8080/api/recipes/:id/versions/:versionId/cooks',
+          () => HttpResponse.json([]),
+        ),
+        http.post(
+          'http://localhost:8080/api/recipes/:id/versions/:versionId/cooks',
+          () =>
+            new Promise<Response>(resolve => {
+              resolveCreate = resolve;
+            }),
+        ),
+      );
+      await renderHost();
+      await userEvent.click(await screen.findByText('Log a cook'));
+      const formTitle = await screen.findByText('How did it go?');
+      const form = within(formTitle.parentElement as HTMLElement);
+      await userEvent.click(
+        form.getByRole('radio', {name: 'Rate 5 out of 5 stars'}),
+      );
+      await userEvent.click(form.getByText('Save'));
+      // The save is in flight: Skip is guarded and the form stays.
+      await userEvent.click(form.getByText('Skip'));
+      expect(screen.getByText('How did it go?')).toBeInTheDocument();
+      resolveCreate(
+        HttpResponse.json(makeCookLog(), {status: 201}),
+      );
+      await waitFor(() => {
+        expect(screen.queryByText('How did it go?')).not.toBeInTheDocument();
+      });
+    });
+
+    test('a pending restore cannot be dismissed', async () => {
+      let resolveActivate!: (response: Response) => void;
+      let activateFired = false;
+      server.use(
+        http.post(
+          'http://localhost:8080/api/recipes/:id/versions/:versionId/activate',
+          () => {
+            activateFired = true;
+            return new Promise<Response>(resolve => {
+              resolveActivate = resolve;
+            });
+          },
+        ),
+      );
+      await renderHost({}, [
+        makeRecipeVersionSummary(),
+        makeRecipeVersionSummary({
+          id: 'v2',
+          versionNumber: 2,
+          derivedRole: 'candidate',
+        }),
+      ]);
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Restore version 2'}),
+      );
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Restore'}),
+      );
+      await waitFor(() => {
+        expect(activateFired).toBe(true);
+      });
+      await userEvent.keyboard('{Escape}');
+      // The dialog stays up while the restore is in flight.
+      expect(screen.getByText('Restore this version?')).toBeInTheDocument();
+      resolveActivate(HttpResponse.json(makeRecipeDetail()));
+      expect(
+        await screen.findByText('Version restored'),
+      ).toBeInTheDocument();
+    });
+
+    test('a pending cook-log delete cannot be dismissed', async () => {
+      let resolveDelete!: (response: Response) => void;
+      let deleteFired = false;
+      server.use(
+        http.delete(
+          'http://localhost:8080/api/recipes/:id/versions/:versionId/cooks/:cookLogId',
+          () => {
+            deleteFired = true;
+            return new Promise<Response>(resolve => {
+              resolveDelete = resolve;
+            });
+          },
+        ),
+      );
+      await renderHost();
+      await userEvent.click(
+        await screen.findByRole('button', {name: /Delete cook log 1 from/}),
+      );
+      await userEvent.click(await screen.findByText('Confirm delete'));
+      await waitFor(() => {
+        expect(deleteFired).toBe(true);
+      });
+      await userEvent.keyboard('{Escape}');
+      expect(
+        screen.getByText('Delete cook log entry'),
+      ).toBeInTheDocument();
+      resolveDelete(new HttpResponse(null, {status: 204}));
+      await waitFor(() => {
+        expect(
+          screen.queryByText('Delete cook log entry'),
+        ).not.toBeInTheDocument();
+      });
+    });
+
+    test('dismisses the nutrition notice with Escape', async () => {
+      server.use(
+        http.get(
+          'http://localhost:8080/api/recipes/:id/ai/nutrition',
+          ({request}) =>
+            new URL(request.url).searchParams.get('refresh') === 'true'
+              ? HttpResponse.json(
+                  {error: 'Failed to estimate nutrition'},
+                  {status: 502},
+                )
+              : HttpResponse.json(null),
+        ),
+      );
+      await renderHost();
+      expect(
+        await screen.findByText('Nutrition is not available yet.'),
+      ).toBeInTheDocument();
+      await userEvent.click(screen.getByText('Estimate nutrition'));
+      expect(
+        await screen.findByText('Could not refresh nutrition'),
+      ).toBeInTheDocument();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(
+          screen.queryByText('Could not refresh nutrition'),
+        ).not.toBeInTheDocument();
+      });
     });
   });
 });

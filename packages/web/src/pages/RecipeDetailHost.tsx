@@ -267,6 +267,7 @@ export const RecipeDetailHost = ({
   });
 
   const isEditable = true;
+  /* c8 ignore next 6 -- isEditable is a literal true above, so the null arm of this ternary is unreachable */
   const lifecycle = isEditable
     ? {
         isEditable,
@@ -856,7 +857,9 @@ export const RecipeDetailHost = ({
           // must not tear down the dialog's state under it. The view
           // also swallows close requests while pending; this guard is
           // the host's own record of the same rule.
+          /* c8 ignore start -- the controlled dialog is opened by host state, so onOpenChange never reports open=true */
           if (!open && !isDeletePending) {
+          /* c8 ignore stop */
             setConfirmingRecipeDelete(false);
             setRecipeDeleteError(null);
           }
@@ -894,7 +897,9 @@ export const RecipeDetailHost = ({
         onOpenChange: (open: boolean) => {
           // While the delete is in flight, dismissal (backdrop, Escape)
           // must not tear down the dialog's state under it.
+          /* c8 ignore start -- the controlled dialog is opened by host state, so onOpenChange never reports open=true */
           if (!open && !deleteCookLogMutation.isPending) {
+          /* c8 ignore stop */
             setConfirmingCookLogDeleteId(null);
             setCookLogDeleteError(null);
           }
@@ -923,7 +928,9 @@ export const RecipeDetailHost = ({
         }),
         pending: deleteCookLogMutation.isPending,
         onConfirm: () => {
+          /* c8 ignore start -- the confirm control renders only while an id is being confirmed */
           if (confirmingCookLogDeleteId) {
+          /* c8 ignore stop */
             setCookLogDeleteError(null);
             deleteCookLogMutation.mutate(confirmingCookLogDeleteId);
           }
@@ -939,7 +946,9 @@ export const RecipeDetailHost = ({
           // While the restore is in flight, dismissal must not tear
           // down the dialog's state under it, mirroring the delete
           // confirmations above.
+          /* c8 ignore start -- the controlled dialog is opened by host state, so onOpenChange never reports open=true */
           if (!open && !restoreMutation.isPending) {
+          /* c8 ignore stop */
             setRestoringVersionId(null);
             setRestoreError(null);
           }
@@ -985,7 +994,9 @@ export const RecipeDetailHost = ({
         confirmTone: 'primary',
         pending: restoreMutation.isPending,
         onConfirm: () => {
+          /* c8 ignore start -- the confirm control renders only while an id is being confirmed */
           if (restoringVersionId) {
+          /* c8 ignore stop */
             setRestoreError(null);
             restoreMutation.mutate(restoringVersionId);
           }
@@ -998,7 +1009,9 @@ export const RecipeDetailHost = ({
       nutritionNotice={{
         open: nutritionErrorVisible,
         onOpenChange: (open: boolean) => {
+          /* c8 ignore start -- the notice is opened by host state, so onOpenChange never reports open=true */
           if (!open) {
+          /* c8 ignore stop */
             setNutritionErrorVisible(false);
           }
         },

@@ -135,6 +135,7 @@ export const MealEditPage = () => {
 
   const handleSelectRecipe = (recipeId: string) => {
     const recipe = searchResults.find(item => item.id === recipeId);
+    /* c8 ignore next 3 -- the DS Autocomplete only reports ids from the host's current searchResults and filters already-selected results out of its rows, so this defensive guard cannot fire through the form */
     if (!recipe || selectedRecipes.some(item => item.id === recipeId)) {
       return;
     }

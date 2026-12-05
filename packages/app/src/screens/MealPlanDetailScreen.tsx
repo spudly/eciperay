@@ -1,7 +1,7 @@
 import {queryKeys} from '@eciperay/client';
 import type {MealPlanDetail} from '@eciperay/types';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {MealPlanDetailPage, Snackbar} from '@spudly/ui';
+import {MealPlanDetailPage} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
 
 import {Pressable} from 'react-native';
@@ -79,17 +79,6 @@ const MealPlanDetailContent = ({
       >
         <Text>Move to day…</Text>
       </Pressable>
-      {inlineEditing.pendingUndo ? (
-        <Snackbar
-          message={inlineEditing.pendingUndo.message}
-          actionLabel="Undo"
-          actionAccessibilityLabel="Undo the last meal plan edit"
-          onAction={inlineEditing.undoLastEdit}
-          dismissLabel="Dismiss"
-          dismissAccessibilityLabel="Dismiss the undo message"
-          onDismiss={inlineEditing.dismissUndo}
-        />
-      ) : null}
       {inlineEditing.isMovePickerOpen ? (
         <MealPlanMovePicker
           entries={inlineEditing.moveEntries}

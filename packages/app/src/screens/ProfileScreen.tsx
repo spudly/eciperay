@@ -15,7 +15,6 @@ import type {AuthorDisplaySettings} from '@eciperay/types';
 
 import {ProfilePage} from '@spudly/ui';
 import type {ProfilePageFamilySharing} from '@spudly/ui';
-import {Button, Text, YStack} from 'tamagui';
 
 import {useNutritionGoalsProps} from '../hosts/profile/NutritionGoalsSection';
 import {useFeedbackPreferenceProps} from '../hosts/profile/FeedbackPreferenceSection';
@@ -188,104 +187,97 @@ export const ProfileScreen = () => {
   // section it covers crosses as a data prop — nutritionGoals,
   // accessTokens, feedbackPreferenceSection, and (since #666 /
   // DS #873) authorDisplay, showLess, and familySharing — plus the
-  // legalLinks below. Only the profile-load alert has no DS section
-  // to carry it, so it renders inline after the page.
+  // legalLinks below. The profile-load error crosses the same way
+  // since DS #987 / @spudly/ui 16.2.0: the host passes the error
+  // message and retry callback only via `errorMessage` / `onRetry`,
+  // and the page renders its error Alert in place of the sections.
   return (
-    <>
-      <ProfilePage
-        email={session?.user.email ?? null}
-        tagsHref={me?.isAdmin ? tagsHref : undefined}
-        onSignOut={() => {
-          void supabase.auth.signOut();
-        }}
-        legalLinks={[
-          {label: 'Privacy Policy', href: PRIVACY_POLICY_URL},
-          {label: 'Terms of Service', href: TERMS_OF_SERVICE_URL},
-          {
-            label: 'Do Not Sell or Share My Personal Information',
-            href: CONSENT_PREFERENCES_URL,
-          },
-        ]}
-        nutritionGoals={nutritionGoals}
-        accessTokens={accessTokens}
-        authorDisplay={{
-          settings: authorDisplay,
-          saving: saveAuthorDisplayMutation.isPending,
-          saveDisabled: !savedAuthorDisplay,
-          error:
-            authorDisplayError ??
-            (authorDisplayLoadFailed
-              ? i18n._({
-                  id: 'profile.authorDisplayLoadError',
-                  message:
-                    'Could not load your author display settings: {error}',
-                  values: {error: errorMessage(authorDisplayLoadError)},
-                })
-              : null),
-          onChange: setAuthorDisplay,
-          onSave: () => {
-            saveAuthorDisplayMutation.mutate();
-          },
-        }}
-        showLess={{
-          entries: showLessEntries,
-          loading: showLessLoading,
-          loadFailed: showLessLoadFailed,
-          undoingId: undoShowLessMutation.isPending
-            ? undoShowLessMutation.variables
-            : null,
-          error: showLessError,
-          onUndo: sourceRecipeId => {
-            undoShowLessMutation.mutate(sourceRecipeId);
-          },
-        }}
-        familySharing={{
-          grants: familyGrants,
-          loading: familyLoading,
-          loadFailed: familyLoadFailed,
-          loadError: familyLoadFailed
-            ? `Could not load your family sharing designations: ${errorMessage(familyLoadError)}`
-            : null,
-          email: familyEmail,
-          onEmailChange: next => {
-            setFamilyEmail(next);
-            // Editing the address after a failure clears the stale
-            // mutation error (query-load errors stay separate).
+    <ProfilePage
+      errorMessage={
+        meLoadFailed
+          ? `Could not load your profile: ${errorMessage(meLoadError)}`
+          : null
+      }
+      onRetry={() => {
+        void refetchMe();
+      }}
+      email={session?.user.email ?? null}
+      tagsHref={me?.isAdmin ? tagsHref : undefined}
+      onSignOut={() => {
+        void supabase.auth.signOut();
+      }}
+      legalLinks={[
+        {label: 'Privacy Policy', href: PRIVACY_POLICY_URL},
+        {label: 'Terms of Service', href: TERMS_OF_SERVICE_URL},
+        {
+          label: 'Do Not Sell or Share My Personal Information',
+          href: CONSENT_PREFERENCES_URL,
+        },
+      ]}
+      nutritionGoals={nutritionGoals}
+      accessTokens={accessTokens}
+      authorDisplay={{
+        settings: authorDisplay,
+        saving: saveAuthorDisplayMutation.isPending,
+        saveDisabled: !savedAuthorDisplay,
+        error:
+          authorDisplayError ??
+          (authorDisplayLoadFailed
+            ? i18n._({
+                id: 'profile.authorDisplayLoadError',
+                message:
+                  'Could not load your author display settings: {error}',
+                values: {error: errorMessage(authorDisplayLoadError)},
+              })
+            : null),
+        onChange: setAuthorDisplay,
+        onSave: () => {
+          saveAuthorDisplayMutation.mutate();
+        },
+      }}
+      showLess={{
+        entries: showLessEntries,
+        loading: showLessLoading,
+        loadFailed: showLessLoadFailed,
+        undoingId: undoShowLessMutation.isPending
+          ? undoShowLessMutation.variables
+          : null,
+        error: showLessError,
+        onUndo: sourceRecipeId => {
+          undoShowLessMutation.mutate(sourceRecipeId);
+        },
+      }}
+      familySharing={{
+        grants: familyGrants,
+        loading: familyLoading,
+        loadFailed: familyLoadFailed,
+        loadError: familyLoadFailed
+          ? `Could not load your family sharing designations: ${errorMessage(familyLoadError)}`
+          : null,
+        email: familyEmail,
+        onEmailChange: next => {
+          setFamilyEmail(next);
+          // Editing the address after a failure clears the stale
+          // mutation error (query-load errors stay separate).
+          setFamilyError(null);
+        },
+        adding: addFamilyMutation.isPending,
+        removingId: removeFamilyMutation.isPending
+          ? removeFamilyMutation.variables
+          : null,
+        error: familyError,
+        onAdd: () => {
+          const nextEmail = familyEmail.trim();
+          /* istanbul ignore else -- the DS FamilySharingView disables its Add button while the email is blank, so onAdd can never fire with an empty email through the UI; this guard is defensive only */
+          if (nextEmail) {
+            // A retry starts clean, mirroring the web host.
             setFamilyError(null);
-          },
-          adding: addFamilyMutation.isPending,
-          removingId: removeFamilyMutation.isPending
-            ? removeFamilyMutation.variables
-            : null,
-          error: familyError,
-          onAdd: () => {
-            const nextEmail = familyEmail.trim();
-            /* istanbul ignore else -- the DS FamilySharingView disables its Add button while the email is blank, so onAdd can never fire with an empty email through the UI; this guard is defensive only */
-            if (nextEmail) {
-              // A retry starts clean, mirroring the web host.
-              setFamilyError(null);
-              addFamilyMutation.mutate(nextEmail);
-            }
-          },
-          onRemove: handleRemoveFamily,
-        }}
-        feedbackPreferenceSection={feedbackPreference}
-      />
-      {meLoadFailed ? (
-        <YStack
-          gap="$3"
-          padding="$4"
-        >
-          <Text>{`Could not load your profile: ${errorMessage(meLoadError)}`}</Text>
-          <Button
-            onPress={() => {
-              void refetchMe();
-            }}
-          >
-            Try again
-          </Button>
-        </YStack>
-      ) : null}
-    </>
+            addFamilyMutation.mutate(nextEmail);
+          }
+        },
+        onRemove: handleRemoveFamily,
+      }}
+      feedbackPreferenceSection={feedbackPreference}
+    />
   );
 };

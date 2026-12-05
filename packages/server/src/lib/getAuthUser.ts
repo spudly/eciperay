@@ -4,6 +4,7 @@ import type {User} from '@supabase/supabase-js';
 import {supabase} from '../supabase.js';
 
 import {logger} from './logger.js';
+import {serverLog} from './posthogLogs.js';
 
 export const extractBearerToken = (req: Request): string | null => {
   const header = req.headers.authorization ?? '';
@@ -41,14 +42,61 @@ const isCredentialRejection = (error: {
   error.status === 401 ||
   error.status === 403;
 
+type SupabaseAuthErrorInfo = {
+  status?: number;
+  name?: string;
+  code?: string;
+};
+
+/**
+ * The classified reason a credential was rejected, for telemetry (#805):
+ * `session_missing` is the session_not_found case (auth-js surfaces it as
+ * an AuthSessionMissingError with status 400) — the leading suspect for
+ * users being signed out on the first load after a deploy — while
+ * `supabase_401` / `supabase_403` are plain credential rejections.
+ */
+const rejectionReasonFor = (
+  error: SupabaseAuthErrorInfo,
+): 'session_missing' | 'supabase_401' | 'supabase_403' =>
+  error.name === 'AuthSessionMissingError'
+    ? 'session_missing'
+    : error.status === 403
+      ? 'supabase_403'
+      : 'supabase_401';
+
+/**
+ * Privacy-safe telemetry attributes for an auth lookup outcome (#805):
+ * the Supabase error's name, status, and machine-readable code only —
+ * never the token, and never the error message (the name/status/code
+ * classify the failure without carrying any credential material).
+ */
+const supabaseErrorAttributes = (
+  error: SupabaseAuthErrorInfo | null | undefined,
+): Record<string, string | number> => ({
+  ...(error?.name ? {supabase_error_name: error.name} : {}),
+  ...(typeof error?.status === 'number'
+    ? {supabase_error_status: error.status}
+    : {}),
+  ...(error?.code ? {supabase_error_code: error.code} : {}),
+});
+
 export const lookupAuthUserFromToken = async (
   token: string | null,
 ): Promise<AuthUserLookup> => {
   if (!token) {
+    serverLog('warn', 'Auth session rejected', {
+      lookup_outcome: 'invalid',
+      rejection_reason: 'missing_token',
+    });
     return {status: 'invalid'};
   }
   let data: {user: User | null};
-  let error: {status?: number; message?: string; name?: string} | null;
+  let error: {
+    status?: number;
+    message?: string;
+    name?: string;
+    code?: string;
+  } | null;
   try {
     const result = await supabase.auth.getUser(token);
     data = result.data;
@@ -60,18 +108,39 @@ export const lookupAuthUserFromToken = async (
       {err: error_},
       'Supabase getUser threw; auth lookup unavailable',
     );
+    serverLog('warn', 'Auth lookup unavailable', {
+      lookup_outcome: 'unavailable',
+      // A thrown non-AuthError carries none of these fields; the helper's
+      // optional reads yield no attributes for it.
+      ...supabaseErrorAttributes(error_ as SupabaseAuthErrorInfo),
+    });
     return {status: 'unavailable'};
   }
   if (!error && data.user) {
     return {status: 'authenticated', user: data.user};
   }
   if (error && isCredentialRejection(error)) {
+    // The #805 telemetry: name WHY the credential was rejected (e.g.
+    // session_missing vs a plain 401/403) in the production log pipeline,
+    // so one real post-deploy occurrence confirms or kills the
+    // refresh-token-reuse hypothesis. Name/status/code only — never the
+    // token.
+    serverLog('warn', 'Auth session rejected', {
+      lookup_outcome: 'invalid',
+      rejection_reason: rejectionReasonFor(error),
+      ...supabaseErrorAttributes(error),
+    });
     return {status: 'invalid'};
   }
   logger.warn(
     {status: error?.status, supabaseError: error?.message},
     'Supabase getUser did not return a user; auth lookup unavailable',
   );
+  serverLog('warn', 'Auth lookup unavailable', {
+    lookup_outcome: 'unavailable',
+    rejection_reason: error ? 'supabase_error' : 'no_user_returned',
+    ...supabaseErrorAttributes(error),
+  });
   return {status: 'unavailable'};
 };
 

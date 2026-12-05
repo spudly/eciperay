@@ -42,8 +42,6 @@ describe('buildRecipesPageProps', () => {
     expect(props.loading).toBe(false);
     expect(props.errorMessage).toBeNull();
     expect(props.search).toBe('');
-    expect(props.sort).toBe('newest');
-    expect(props.sortDir).toBe('desc');
     expect(props.recipes).toHaveLength(1);
     expect(props.recipes?.[0]?.id).toBe('recipe-uuid-1');
     expect(props.recipes?.[0]?.title).toBe('Test Recipe');

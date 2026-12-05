@@ -1,0 +1,199 @@
+import type {Response} from 'express';
+import {z} from 'zod';
+
+import {query as defaultQuery} from '../../db/query.js';
+import {getParam} from '../../lib/getParam.js';
+import type {AuthedRequest} from '../../middleware/requireAuth.js';
+import {
+  autoGenerateRecipeImage,
+  autoImageContextFromDetail,
+} from '../../lib/autoGenerateRecipeImage.js';
+import {linkIngredientsWithAi} from '../../lib/linkIngredientsWithAi.js';
+import {
+  RecipeProvenanceError,
+  resolveExplicitProvenance,
+} from '../../lib/recipeProvenance.js';
+import {RecipeProvenancePatchSchema, validate} from '../../lib/schemas.js';
+
+import {isNeverLinked, loadAdminRecipeContext} from './shared.js';
+
+type QueryFn = typeof defaultQuery;
+
+const SET_PROVENANCE_SQL = `
+  update recipes
+  set provenance_source = $2, provenance_detail = $3
+  where id = $1
+`;
+
+const SET_VISIBILITY_PUBLIC_SQL = `
+  update recipes set visibility = 'public' where id = $1
+`;
+
+const UPDATE_INSTRUCTION_REFERENCES_SQL = `
+  update instructions set ingredient_references = $2
+  where id = $1 and recipe_version_id = $3
+`;
+
+/**
+ * POST /admin/data-quality/:recipeId/generate-image (#831): run the
+ * existing auto-generate flow for one recipe, exactly as the #535
+ * backfill script does — the flow's claim, entitlement, and metering
+ * all key off the recipe's OWNER, not the admin caller.
+ */
+export const adminGenerateImage = async (
+  req: AuthedRequest,
+  res: Response,
+  queryFn: QueryFn,
+) => {
+  const recipeId = getParam(req, 'recipeId');
+  if (!z.uuid().safeParse(recipeId).success) {
+    res.status(404).json({error: 'Recipe not found'});
+    return;
+  }
+  const context = await loadAdminRecipeContext(recipeId, queryFn);
+  if (!context) {
+    res.status(404).json({error: 'Recipe not found'});
+    return;
+  }
+  if (context.detail.imageUrl) {
+    res.json({recipeId, outcome: 'skipped-has-image'});
+    return;
+  }
+  const outcome = await autoGenerateRecipeImage(
+    {
+      userId: context.ownerId,
+      supabaseUid: context.ownerSupabaseUid,
+      recipe: autoImageContextFromDetail(context.detail),
+    },
+    queryFn,
+  );
+  res.json({recipeId, outcome});
+};
+
+/**
+ * POST /admin/data-quality/:recipeId/link-ingredients (#831): run
+ * the deterministic + AI linking pass (the same `linkIngredientsWithAi`
+ * used at import/save) for the recipe's active version and PERSIST
+ * the proposal as the version's stored links — the admin action is
+ * the acceptance step the editor flow reserves for the author.
+ */
+export const adminRunLinking = async (
+  req: AuthedRequest,
+  res: Response,
+  queryFn: QueryFn,
+) => {
+  const recipeId = getParam(req, 'recipeId');
+  if (!z.uuid().safeParse(recipeId).success) {
+    res.status(404).json({error: 'Recipe not found'});
+    return;
+  }
+  const context = await loadAdminRecipeContext(recipeId, queryFn);
+  if (!context) {
+    res.status(404).json({error: 'Recipe not found'});
+    return;
+  }
+  if (!isNeverLinked(context.detail)) {
+    res.json({recipeId, outcome: 'skipped-already-linked'});
+    return;
+  }
+  const proposal = await linkIngredientsWithAi(
+    context.detail.ingredients.map(({id, name}) => ({id, name})),
+    context.detail.instructions.map(({id, body}) => ({id, body})),
+  );
+  for (const link of proposal.links) {
+    await queryFn(UPDATE_INSTRUCTION_REFERENCES_SQL, [
+      link.instructionId,
+      JSON.stringify(link.ingredientIds),
+      context.detail.versionId,
+    ]);
+  }
+  res.json({recipeId, outcome: 'linked'});
+};
+
+/**
+ * POST /admin/data-quality/:recipeId/provenance (#831): set the
+ * recipe's provenance with the SAME validation as the owner-facing
+ * #609 endpoint (`resolveExplicitProvenance`): type + validated
+ * value — a website source's detail must be a valid http(s) URL,
+ * cookbook (`import_cookbook_photo`) and `other` details are free
+ * text, and `unknown` records that the source genuinely isn't known.
+ */
+export const adminSetProvenance = async (
+  req: AuthedRequest,
+  res: Response,
+  queryFn: QueryFn,
+) => {
+  const body = validate(RecipeProvenancePatchSchema, req, res);
+  if (!body.ok) {
+    return;
+  }
+  const recipeId = getParam(req, 'recipeId');
+  if (!z.uuid().safeParse(recipeId).success) {
+    res.status(404).json({error: 'Recipe not found'});
+    return;
+  }
+  const context = await loadAdminRecipeContext(recipeId, queryFn);
+  if (!context) {
+    res.status(404).json({error: 'Recipe not found'});
+    return;
+  }
+  let provenance;
+  try {
+    provenance = resolveExplicitProvenance(
+      {source: body.data.source, detail: body.data.detail ?? null},
+      {sourceUrl: context.detail.sourceUrl ?? null},
+    );
+  } catch (error) {
+    /* c8 ignore start -- resolveExplicitProvenance throws only RecipeProvenanceError; the 400 arm is exercised by the router tests, and the rethrow arm is defensive only (#845) */
+    if (error instanceof RecipeProvenanceError) {
+      res.status(400).json({error: error.message});
+      return;
+    }
+    throw error;
+  }
+  /* c8 ignore stop */
+  await queryFn(SET_PROVENANCE_SQL, [
+    recipeId,
+    provenance.source,
+    provenance.detail,
+  ]);
+  res.json({recipeId, outcome: 'provenance-set'});
+};
+
+/**
+ * POST /admin/data-quality/:recipeId/make-public (#831): flip the
+ * recipe public. Provenance is REQUIRED (Stephen's 2026-12-03
+ * answer): a recipe with no provenance record is refused with the
+ * instruction to set provenance first — an explicit `unknown`
+ * provenance satisfies the requirement. This is an admin action, so
+ * the owner's sharing plan/consent gates do not apply; provenance is
+ * the gate Stephen specified for this page.
+ */
+export const adminMakePublic = async (
+  req: AuthedRequest,
+  res: Response,
+  queryFn: QueryFn,
+) => {
+  const recipeId = getParam(req, 'recipeId');
+  if (!z.uuid().safeParse(recipeId).success) {
+    res.status(404).json({error: 'Recipe not found'});
+    return;
+  }
+  const context = await loadAdminRecipeContext(recipeId, queryFn);
+  if (!context) {
+    res.status(404).json({error: 'Recipe not found'});
+    return;
+  }
+  if (context.detail.visibility === 'public') {
+    res.json({recipeId, outcome: 'already-public'});
+    return;
+  }
+  if (!context.detail.provenance) {
+    res.status(400).json({
+      error: 'Set provenance first: a recipe cannot be made public without provenance',
+    });
+    return;
+  }
+  await queryFn(SET_VISIBILITY_PUBLIC_SQL, [recipeId]);
+  res.json({recipeId, outcome: 'made-public'});
+};

@@ -73,6 +73,7 @@ export const RecipeProvenanceSchema = z.object({
     'import_bulk',
     'shared_clone',
     'other',
+    'unknown',
   ]),
   detail: z.string().nullable(),
 });

@@ -1,13 +1,7 @@
 import type {PublicRecipeDiscoveryItem, RecipeDetail} from '@eciperay/types';
 
 import {assignDefined} from './assignDefined.js';
-import {HOME_RECENT_RECIPE_COUNT} from './homeCopy.js';
 import {queryKeys} from './queryKeys.js';
-import {
-  getRecentRecipeIds,
-  removeRecipeView,
-  type RecipeViewHistoryStorage,
-} from './recipeViewHistory.js';
 import type {RecipeListFilters, RecipeListParams} from './recipesListUrl.js';
 
 export type {RecipeListFilters} from './recipesListUrl.js';
@@ -18,7 +12,6 @@ type ListRecipesFn = (
   params?: RecipeListParams,
   signal?: AbortSignal,
 ) => Promise<RecipeDetail[]>;
-type GetRecipeFn = (id: string) => Promise<RecipeDetail>;
 type ListPublicRecipesFn = (
   params?: RecipeListParams,
 ) => Promise<PublicRecipeDiscoveryItem[]>;
@@ -33,29 +26,10 @@ export const getRecipeListNextPageParam = <T>(
   return allPages.flat().length;
 };
 
-export const homeRecentlyViewedRecipesQueryOptions = (
-  getRecipe: GetRecipeFn,
-  storage: RecipeViewHistoryStorage,
-) => ({
-  queryKey: queryKeys.recipes('home-recently-viewed'),
-  queryFn: async (): Promise<RecipeDetail[]> => {
-    const ids = await getRecentRecipeIds(storage, HOME_RECENT_RECIPE_COUNT);
-    const recipes: RecipeDetail[] = [];
-
-    for (const id of ids) {
-      try {
-        recipes.push(await getRecipe(id));
-      } catch {
-        // Pruning a missing recipe from history is best-effort: a
-        // storage write failure must not reject the whole query and
-        // leave the (already gone) recipe's card in the cached list.
-        await removeRecipeView(storage, id).catch(() => {});
-      }
-    }
-
-    return recipes;
-  },
-});
+export {
+  homeRecipeRailQueryOptions,
+  homeRecentlyViewedRecipesQueryOptions,
+} from './homeRecipeQueries.js';
 
 const toListParams = (
   filters: RecipeListFilters,

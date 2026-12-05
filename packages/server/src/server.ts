@@ -33,6 +33,7 @@ import {createRecipesRouter} from './routes/recipes/router.js';
 import {attachSeoRoutes} from './routes/seo/attachSeoRoutes.js';
 import {attachSsrRoutes} from './routes/ssr/attachSsrRoutes.js';
 import {createTagsRouter} from './routes/tags/router.js';
+import {createAdminRouter} from './routes/admin/router.js';
 import {attachWebStatic, isWebDistAvailable} from './staticWeb.js';
 
 const DEFAULT_PORT = 8080;
@@ -90,6 +91,7 @@ export const createApp = ({
   api.use('/meals', createMealsRouter(queryFn));
   api.use('/meal-plans', createMealPlansRouter(queryFn));
   api.use('/tags', createTagsRouter(queryFn));
+  api.use('/admin', createAdminRouter(queryFn));
   api.use('/discovery', createDiscoveryRouter(queryFn));
   api.use(
     '/mcp',

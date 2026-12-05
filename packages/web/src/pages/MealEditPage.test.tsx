@@ -187,6 +187,100 @@ describe('MealEditPage', () => {
     ).not.toBeInTheDocument();
   });
 
+  test('adjusts servings-to-eat through its own stepper (#363)', async () => {
+    let postBody: unknown = null;
+    server.use(
+      http.post('http://localhost:8080/api/meals', async ({request}) => {
+        postBody = await request.json();
+        return HttpResponse.json(makeMealDetail(), {status: 201});
+      }),
+    );
+    await renderWithProviders(<MealEditPage />, {route: '/meals/new'});
+    await searchFor('Test', 'Test Recipe');
+    fireEvent.change(screen.getByPlaceholderText('Meal title'), {
+      target: {value: 'Dinner'},
+    });
+    fireEvent.click(screen.getByText('Test Recipe'));
+    await waitFor(() => {
+      expect(
+        screen.getByText('Servings to cook · Test Recipe'),
+      ).toBeInTheDocument();
+    });
+    // Two steppers render (cook and eat, DS #659): press the eat
+    // one's '+' — eat rises while cook stays at the recipe default.
+    fireEvent.click(screen.getAllByText('+')[1]!);
+    fireEvent.click(screen.getByText('Save meal'));
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith(`/meals/${MEAL_ID}`);
+    });
+    expect(postBody).toMatchObject({
+      recipes: [
+        {recipeId: 'recipe-uuid-1', servingsToCook: 4, servingsToEat: 5},
+      ],
+    });
+  });
+
+  test('a selected recipe is not offered for selection again', async () => {
+    await renderWithProviders(<MealEditPage />, {route: '/meals/new'});
+    await searchFor('Test', 'Test Recipe');
+    fireEvent.click(screen.getByText('Test Recipe'));
+    await waitFor(() => {
+      expect(
+        screen.getByText('Servings to cook · Test Recipe'),
+      ).toBeInTheDocument();
+    });
+    // Search again for the same recipe: the DS Autocomplete
+    // filters already-selected results out of its rows, so there
+    // is no row to pick a second time and the selection stays one.
+    await searchFor('Test Recipe', 'Test Recipe');
+    fireEvent.click(screen.getByText('Test Recipe'));
+    expect(
+      screen.getAllByText('Servings to cook · Test Recipe'),
+    ).toHaveLength(1);
+  });
+
+  test('adds, edits, and removes direct ingredient rows', async () => {
+    await renderWithProviders(<MealEditPage />, {route: '/meals/new'});
+    fireEvent.click(screen.getByText('Add ingredient'));
+    fireEvent.click(screen.getByText('Add ingredient'));
+    const nameInputs = screen.getAllByPlaceholderText('Ingredient name');
+    expect(nameInputs).toHaveLength(2);
+    // Editing the second row leaves the first row's ingredient
+    // untouched (the map's non-matching branch).
+    fireEvent.change(nameInputs[1]!, {target: {value: 'Flour'}});
+    fireEvent.change(nameInputs[0]!, {target: {value: 'Rice'}});
+    expect(screen.getByDisplayValue('Flour')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByText('Remove ingredient')[0]!);
+    expect(screen.queryByDisplayValue('Rice')).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue('Flour')).toBeInTheDocument();
+  });
+
+  test('hydrates a meal whose payload omits the ingredients list', async () => {
+    const payload: Record<string, unknown> = {...makeMealDetail()};
+    delete payload['ingredients'];
+    server.use(
+      http.get(`http://localhost:8080/api/meals/${MEAL_ID}`, () =>
+        HttpResponse.json(payload),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meals/:mealId/edit"
+          element={<MealEditPage />}
+        />
+      </Routes>,
+      {route: `/meals/${MEAL_ID}/edit`},
+    );
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Sunday Dinner')).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText('Servings to cook · Test Recipe'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Save meal')).toBeInTheDocument();
+  });
+
   test('loads and updates an existing meal', async () => {
     server.use(
       http.get(`http://localhost:8080/api/meals/${MEAL_ID}`, () =>

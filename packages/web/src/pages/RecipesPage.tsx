@@ -94,7 +94,7 @@ const toDiscoveryItem = (
  * combining the user's own material with preferred placement and the public
  * discovery catalog below it, under the page's one search / filter state. The
  * design system's RecipesPage renders the screen — own section, discovery
- * section, collapsed filter bar — and this host keeps everything the page must
+ * section — and this host keeps everything the page must
  * not own: the three infinite queries, the filter state, navigation targets,
  * the item mappings, and the cook-log composition.
  *
@@ -239,9 +239,11 @@ const SignedInRecipesPage = () => {
     };
     const serialized = JSON.stringify(restored);
     if (serialized === JSON.stringify(valuesRef.current)) {
+      /* c8 ignore start -- a pending restore for this key is always cleared by the catch-up effect below on the values change the restore itself makes, before any later POP effect can run, so this arm cannot be observed */
       if (pendingRestoreRef.current?.key === location.key) {
         pendingRestoreRef.current = null;
       }
+      /* c8 ignore stop */
       return;
     }
     pendingRestoreRef.current = {key: location.key, serialized};
@@ -280,6 +282,7 @@ const SignedInRecipesPage = () => {
         return;
       }
       const pending = pendingRestoreRef.current;
+      /* c8 ignore start -- writes run only from the debounced effect or the click/submit flush, and React flushes the restore's catch-up effect (which clears the pending marker) before any timer or user event, so a write can never observe a restore still catching up */
       if (
         pending &&
         pending.key === locationRef.current.key &&
@@ -289,6 +292,7 @@ const SignedInRecipesPage = () => {
         // saved state is newer than these live values.
         return;
       }
+      /* c8 ignore stop */
       const saved = parseRecipeListFilterValues(locationRef.current.state);
       if (
         saved &&
@@ -676,9 +680,34 @@ const toPublicItem = (
 
 const PublicRecipesPage = () => {
   const {i18n} = useLingui();
+  const location = useLocation();
+  // Saved filter state (#468) seeds the public host the same way it
+  // seeds the signed-in host: non-search filters have no page UI
+  // (#806), so location state is their only arrival path — without
+  // this seeding the filter empty-message below could never render
+  // for a signed-out viewer (#845).
+  const [initialFilterValues] = useState(() =>
+    parseRecipeListFilterValues(location.state),
+  );
   const {filters, controls} = useRecipeListFilters({
     defaultSort: 'newest',
+    initialValues: initialFilterValues,
   });
+  // Seed the search from the header search's `q` param (#806): the
+  // shell renders its search for signed-out viewers too, and its
+  // submit navigates here with `?q=<term>` — the signed-in host
+  // seeds from it, and this public host must follow the same
+  // single-search contract or a signed-out header search would
+  // silently filter nothing.
+  const [searchParams] = useSearchParams();
+  const headerSearch = searchParams.get('q') ?? '';
+  const onSearchChangeRef = useRef(controls.onSearchChange);
+  useEffect(() => {
+    onSearchChangeRef.current = controls.onSearchChange;
+  });
+  useEffect(() => {
+    onSearchChangeRef.current(headerSearch);
+  }, [headerSearch]);
 
   const {
     data,

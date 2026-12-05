@@ -21,6 +21,7 @@ export const ImportUrlPage = () => {
   const analytics = useAnalytics();
 
   const handleImport = async () => {
+    /* c8 ignore next 3 -- the DS view disables Import and guards its Enter-submit on a blank URL or a pending import, so onSubmit cannot fire in either guarded state */
     if (!url.trim() || loading) {
       return;
     }

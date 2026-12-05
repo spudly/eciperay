@@ -84,12 +84,62 @@ export const buildAppShellProps = (
   actions: !variant.signedIn
     ? [{id: 'sign-in', label: 'Sign in', href: '/login'}]
     : undefined,
+  // The searchHelp field is @spudly/ui 16.2's shape (DS #973): this
+  // package is pinned to the v11 line (see i18n/voice.ts), whose
+  // AppTopBarSearch predates the field, so the search object is cast
+  // at this boundary — the same version-skew bridge as the `status`
+  // prop in buildPublicRecipePageProps. The v11 runtime ignores the
+  // extra field; the client takeover renders the 16.2 shell with the
+  // help trigger live. The cast goes away when the server adopts the
+  // current DS line.
   search: {
     label: 'Search recipes',
     placeholder: 'Search recipes…',
+    // The single search field's syntax help (#806, DS #973): the
+    // #611 grammar as data, mirroring @eciperay/client's
+    // recipeSearchHelp (the server cannot import the client subpath
+    // for this — it mirrors the shell data here, as above).
+    searchHelp: {
+      label: 'Search syntax',
+      title: 'Search syntax',
+      intro: 'Combine plain words with qualifiers — every term must match.',
+      entries: [
+        {
+          syntax: 'chicken',
+          description: 'Matches the title, description, or an ingredient.',
+        },
+        {
+          syntax: '"chicken soup"',
+          description: 'Exact phrase, words in order.',
+        },
+        {
+          syntax: 'title:soup',
+          description: 'Search titles only. Also desc:, ingredient:, tag:.',
+        },
+        {
+          syntax: 'tag:dinner,quick',
+          description: 'Has either tag (comma means or).',
+        },
+        {
+          syntax: '-ingredient:peanuts',
+          description: 'Exclude a word or qualifier.',
+        },
+        {
+          syntax: 'is:public',
+          description: 'Limit by scope: public, shared, or mine.',
+        },
+        {
+          syntax: 'calories:<600',
+          description:
+            'Numeric comparison — also rating:, protein:, satiety: with >, >=, <, <=.',
+        },
+      ],
+    },
     value: '',
     onValueChange: noop,
     onSubmit: noop,
-  },
+  } as NonNullable<AppShellPageProps['search']>,
+  // The cast above widens only the search field; the surrounding
+  // object is still checked against AppShellPageProps.
   footer: ssrShellFooter,
 });

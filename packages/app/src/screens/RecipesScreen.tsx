@@ -7,16 +7,15 @@ import {
 import {useLingui} from '@lingui/react';
 import {useInfiniteQuery} from '@tanstack/react-query';
 import {useCallback} from 'react';
-import {View} from 'react-native';
 
 import {RecipesListView} from '../hosts/recipes/RecipesListView';
 import {eciperay} from '../lib/api';
 
-// The list host must be bounded inside this column: RecipesPage's
-// ScreenContainer is a non-scrollable shell with flex: 1 and
-// minHeight: "100%", so the flex: 1 wrapper reserves the screen's
-// space for the list.
-const screenStyle = {flex: 1} as const;
+// No flex wrapper around the list host (#815): the DS RecipesPage's
+// own root is the bounded flex frame (its ScreenContainer is a
+// non-scrollable shell with flex: 1 and minHeight: "100%"), and this
+// screen's navigation container bounds it directly — the same direct
+// composition the other screens use for their DS pages.
 
 // No delete wiring lives here anymore: @spudly/ui 1.8.0 removed the
 // list row's Delete action (and its `onRecipeDelete` prop), so deleting
@@ -30,9 +29,13 @@ const screenStyle = {flex: 1} as const;
 // screen drives the page's three infinite queries — the user's own
 // recipes, the recipes shared with them, and the public discovery
 // catalog — all from the one `useRecipeListFilters` state, so the
-// page's single search / filter bar governs every section. There is
-// no shell header search on native (Stephen's Option A): the page's
-// own search field is the only search surface.
+// page's single search state governs every section. Since the
+// single-search adoption (#806, DS #973) the DS page renders no
+// search field of its own — filtering lives in the search query's
+// syntax (#611) — and there is no shell header search on native, so
+// the screen's search state currently has no native field driving
+// it; the queries still run under it (default term) exactly as the
+// web host's header-driven state runs under its field.
 export const RecipesScreen = () => {
   const {i18n} = useLingui();
   const {filters, controls} = useRecipeListFilters();
@@ -135,32 +138,31 @@ export const RecipesScreen = () => {
   }, [ownQuery, sharedQuery, discoveryQuery]);
 
   return (
-    <View style={screenStyle}>
-      <RecipesListView
-        {...controls}
-        isLoading={ownQuery.isLoading || sharedQuery.isLoading}
-        recipes={recipes}
-        sharedRecipes={sharedRecipes}
-        discoveryRecipes={discoveryRecipes}
-        loadingDiscovery={discoveryQuery.isLoading}
-        discoveryErrorMessage={
-          discoveryQuery.isError && discoveryRecipes.length === 0
-            ? i18n._({
-                id: 'discover.errorMessage',
-                message:
-                  "We couldn't load public recipes. Check your connection and try again.",
-              })
-            : null
-        }
-        ownErrorMessage={ownErrorMessage}
-        isFetchingNextOwnPage={
-          ownQuery.isFetchingNextPage || sharedQuery.isFetchingNextPage
-        }
-        isFetchingNextPage={discoveryQuery.isFetchingNextPage}
-        onLoadMore={loadMore}
-        loadMoreErrorMessage={loadMoreErrorMessage}
-        onLoadMoreRetry={handleOwnLoadMoreRetry}
-      />
-    </View>
+    <RecipesListView
+      search={controls.search}
+      onSearchChange={controls.onSearchChange}
+      isLoading={ownQuery.isLoading || sharedQuery.isLoading}
+      recipes={recipes}
+      sharedRecipes={sharedRecipes}
+      discoveryRecipes={discoveryRecipes}
+      loadingDiscovery={discoveryQuery.isLoading}
+      discoveryErrorMessage={
+        discoveryQuery.isError && discoveryRecipes.length === 0
+          ? i18n._({
+              id: 'discover.errorMessage',
+              message:
+                "We couldn't load public recipes. Check your connection and try again.",
+            })
+          : null
+      }
+      ownErrorMessage={ownErrorMessage}
+      isFetchingNextOwnPage={
+        ownQuery.isFetchingNextPage || sharedQuery.isFetchingNextPage
+      }
+      isFetchingNextPage={discoveryQuery.isFetchingNextPage}
+      onLoadMore={loadMore}
+      loadMoreErrorMessage={loadMoreErrorMessage}
+      onLoadMoreRetry={handleOwnLoadMoreRetry}
+    />
   );
 };

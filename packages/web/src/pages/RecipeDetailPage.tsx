@@ -8,7 +8,11 @@ import {
   recordRecipeView,
   useAuth,
 } from '@eciperay/client';
-import type {PublicRecipeDetail} from '@eciperay/types';
+import type {
+  PublicRecipeDetail,
+  RecipeDetail,
+  RecipeRatingSummary,
+} from '@eciperay/types';
 import {RecipeDetailPage as DsRecipeDetailPage} from '@spudly/ui';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {useCallback, useEffect, useMemo, useState, type ReactNode} from 'react';
@@ -60,7 +64,9 @@ import {RecipeGuestHost} from './RecipeGuestHost.js';
  */
 const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   const params = useParams();
-  const recipeId = publicRoute ? (params['id'] ?? '') : (params['recipeId'] ?? '');
+  // The route entry below sets publicRoute only when the `id` param
+  // is present, so the public arm needs no fallback for it.
+  const recipeId = publicRoute ? params['id']! : (params['recipeId'] ?? '');
   const slug = params['slug'];
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -108,7 +114,37 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
     enabled: recipeId.length > 0 && Boolean(session),
   });
 
-  const authedRecipe = authedQuery.data;
+  // Owner upgrade from the public response (#825): the public fetch
+  // carries the viewer's token, and the server flags the response
+  // `viewerIsOwner` when that viewer owns the recipe. The public
+  // payload deliberately carries no owner identifier, so the owner
+  // form's recipe is completed with the session's own user id (and
+  // the response's rating summary, which the owner host reads off
+  // the recipe). This path matters when the authenticated fetch did
+  // not produce the recipe — a transient auth/API failure settles it
+  // with no data, and without this signal the owner silently fell
+  // back to the guest form on the public route: the guest host has
+  // no owner awareness of its own and renders the guest composition
+  // for whoever it is fed.
+  const publicOwnerRecipe = useMemo<RecipeDetail & RecipeRatingSummary | null>(
+    () => {
+      if (!session || !publicQuery.data?.viewerIsOwner) {
+        return null;
+      }
+      const {recipe, communityRating, viewerRating, viewerRatingIsStale} =
+        publicQuery.data;
+      return {
+        ...recipe,
+        userId: session.user.id,
+        communityRating,
+        viewerRating,
+        viewerRatingIsStale,
+      };
+    },
+    [session, publicQuery.data],
+  );
+
+  const authedRecipe = authedQuery.data ?? publicOwnerRecipe ?? undefined;
   const isOwner =
     session !== null &&
     session !== undefined &&
@@ -245,9 +281,12 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   // settles the treatment (they may be the owner), so the
   // authenticated fetch decides for them; a signed-out viewer settles
   // on the public fetch (the app route's AuthGuard has already
-  // resolved auth before this page renders there).
+  // resolved auth before this page renders there). A signed-in owner
+  // whose public response already carries the ownership flag needs
+  // no wait for the authenticated fetch either: the owner form
+  // renders from the public data (#825).
   const decidingPending = session
-    ? authedQuery.isPending
+    ? authedQuery.isPending && !publicOwnerRecipe
     : publicRoute
       ? publicQuery.isLoading
       : authedQuery.isPending && !authedRecipe;
@@ -346,17 +385,10 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   }
 
   // App route, signed-in, no recipe: the authenticated fetch's result
-  // decides, exactly as the pre-unification page behaved. A 404 wins
-  // over a cached recipe (a recipe deleted elsewhere must not keep
-  // rendering from cache).
+  // decides, exactly as the pre-unification page behaved. (The 404
+  // case is already handled by the app-route check above, which
+  // returns before the owner/guest branches.)
   const error = authedQuery.error;
-  const isNotFoundError =
-    error instanceof Error &&
-    (error.message === 'Recipe not found' ||
-      error.message.startsWith('API error 404'));
-  if (isNotFoundError) {
-    return <RouteErrorView isNotFound />;
-  }
   if (!authedQuery.isPending && !authedRecipe) {
     return <RouteErrorView isNotFound={!error} />;
   }

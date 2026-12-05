@@ -1,3 +1,10 @@
+export type {
+  AdminDataQualityActionResult,
+  AdminDataQualityItem,
+  AdminDataQualityIssueKind,
+  AdminDataQualityResponse,
+  AdminDataQualityWarning,
+} from './adminDataQuality.js';
 export type {Ingredient, IngredientInput} from './ingredient.js';
 export type {Instruction, InstructionInput} from './instruction.js';
 export type {Tag, TagInput} from './tag.js';

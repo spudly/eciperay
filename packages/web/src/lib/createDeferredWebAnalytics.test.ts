@@ -118,13 +118,16 @@ describe('createDeferredWebAnalytics', () => {
   });
 
   test('noops deferred enable when PostHog key is unset', () => {
-    const {analytics: deferred, enablePostHog} = createDeferredWebAnalytics(
-      '',
-      '',
-    );
+    const {
+      analytics: deferred,
+      enablePostHog,
+      disablePostHog,
+    } = createDeferredWebAnalytics('', '');
     enablePostHog();
+    disablePostHog();
     deferred.track('recipe_deleted', {recipe_id: 'recipe-1'});
     expect(posthogInit).not.toHaveBeenCalled();
+    expect(posthogOptOutCapturing).not.toHaveBeenCalled();
   });
 
   test('disable stops forwarding, opts the SDK out, and re-enable restores it', () => {

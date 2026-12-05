@@ -1,8 +1,11 @@
 import {queryKeys, shoppingListCheckedStorageKey} from '@eciperay/client';
-import {fireEvent, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, screen, waitFor} from '@testing-library/react';
+import {http, HttpResponse} from 'msw';
 import {Route, Routes} from 'react-router-dom';
+import {vi} from 'vitest';
 
 import {PLAN_ID} from '../test/fixtures/meal.js';
+import {server} from '../test/msw/server.js';
 import {makeQueryClient, renderWithProviders} from '../test/testUtils.js';
 
 import {ShoppingListPage} from './ShoppingListPage.js';
@@ -132,6 +135,97 @@ describe('ShoppingListPage', () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBe(
       JSON.stringify(['other-tab-line', 'flour']),
     );
+  });
+
+  test('renders lines with a quantity but no unit, and with no quantity', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/meal-plans/:id/shopping-list', () =>
+        HttpResponse.json([
+          {
+            key: 'eggs',
+            name: 'Eggs',
+            quantity: 3,
+            unit: null,
+            isOptional: false,
+            sources: [],
+          },
+          {
+            key: 'salt',
+            name: 'Salt',
+            quantity: null,
+            unit: null,
+            isOptional: true,
+            sources: [],
+          },
+        ]),
+      ),
+    );
+    await renderPage();
+    expect(await screen.findByText('Eggs')).toBeInTheDocument();
+    expect(screen.getByText('Salt')).toBeInTheDocument();
+    // Both lines render as toggleable rows: the unit-less quantity
+    // crosses as the bare detail '3', and the quantity-less line
+    // crosses with no quantity label at all.
+    expect(screen.getByRole('checkbox', {name: /Eggs/})).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', {name: /Salt/})).toBeInTheDocument();
+  });
+
+  test('keeps toggling and pruning from the in-memory set after a storage write fails', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/meal-plans/:id/shopping-list', () =>
+        HttpResponse.json([
+          {
+            key: 'flour',
+            name: 'Flour',
+            quantity: 2,
+            unit: 'cups',
+            isOptional: false,
+            sources: [],
+          },
+          {
+            key: 'sugar',
+            name: 'Sugar',
+            quantity: 1,
+            unit: 'cup',
+            isOptional: false,
+            sources: [],
+          },
+        ]),
+      ),
+    );
+    const queryClient = makeQueryClient();
+    // Storage writes fail (private mode / quota): the first toggle's
+    // persist reports failure, so later toggles — and the pruning that
+    // runs when a fresh list arrives — must base themselves on the
+    // in-memory set, which holds checks that never reached storage.
+    const setItem = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('storage unavailable');
+      });
+    try {
+      await renderPage(queryClient);
+      const flour = await screen.findByRole('checkbox', {name: /Flour/});
+      fireEvent.click(flour);
+      expect(flour).toHaveAttribute('aria-checked', 'true');
+      const sugar = screen.getByRole('checkbox', {name: /Sugar/});
+      fireEvent.click(sugar);
+      expect(sugar).toHaveAttribute('aria-checked', 'true');
+      // Had the second toggle re-read the (empty) stored set, Flour's
+      // unsaved check would have been lost.
+      expect(flour).toHaveAttribute('aria-checked', 'true');
+      // A fresh list arrival re-runs pruning, now from the in-memory
+      // set: both checks survive it.
+      await act(async () => {
+        await queryClient.invalidateQueries({
+          queryKey: queryKeys.mealPlanShoppingList(PLAN_ID),
+        });
+      });
+      expect(flour).toHaveAttribute('aria-checked', 'true');
+      expect(sugar).toHaveAttribute('aria-checked', 'true');
+    } finally {
+      setItem.mockRestore();
+    }
   });
 
   test('restores stored checks and prunes lines no longer on the list', async () => {
