@@ -249,7 +249,7 @@ describe('RecipeDetailScreen', () => {
     const {findByText} = await renderWithProviders(
       <RecipeDetailScreen {...stackProps} />,
     );
-    await fireEvent.press(await findByText('Tweak with AI'));
+    await fireEvent.press(await findByText('Tweak'));
     expect(Linking.openURL).toHaveBeenCalledWith(
       recipeTweakAiHref('recipe-uuid-1'),
     );
