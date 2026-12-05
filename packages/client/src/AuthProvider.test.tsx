@@ -521,6 +521,28 @@ describe('AuthProvider', () => {
     );
   });
 
+  test('logs UnknownError when getSession rejects with a non-Error value (#885)', async () => {
+    const {client, getSession} = makeSupabase();
+    getSession.mockRejectedValue('restore exploded');
+    const log = jest.fn();
+    const analytics = {log} as unknown as AnalyticsClient;
+    const wrapper = ({children}: {children: React.ReactNode}) => (
+      <AnalyticsProvider analytics={analytics}>
+        <AuthProvider supabase={client}>{children}</AuthProvider>
+      </AnalyticsProvider>
+    );
+    const {result} = renderHook(() => useAuth(), {wrapper});
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.session).toBeNull();
+    expect(log).toHaveBeenCalledWith('warn', 'auth.session_restore_failed', {
+      failure: 'thrown',
+      error_name: 'UnknownError',
+    });
+  });
+
   test('unsubscribes on unmount', async () => {
     const {client, unsubscribe} = makeSupabase();
     const wrapper = ({children}: {children: React.ReactNode}) => (
