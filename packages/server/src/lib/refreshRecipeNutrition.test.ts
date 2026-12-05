@@ -1,8 +1,8 @@
-import {jest} from '@jest/globals';
 
 import {makeQueryResult} from '../test/fixtures/queryResult.js';
 import {createMockQuery} from '../test/mockQuery.js';
 import {nockAnthropicMessage} from '../test/mockNockAnthropic.js';
+import {spyOnGlobal} from '../test/spyOnGlobal.js';
 
 import {
   refreshRecipeNutrition,
@@ -216,12 +216,13 @@ describe('refreshRecipeNutrition', () => {
         .mockRejectedValueOnce(rejection)
         .mockResolvedValue(makeQueryResult([]));
       const queued: (() => void)[] = [];
-      const setImmediateSpy = jest
-        .spyOn(globalThis, 'setImmediate')
-        .mockImplementation((fn: () => void) => {
-          queued.push(fn);
-          return 0 as unknown as NodeJS.Immediate;
-        });
+      const setImmediateSpy = spyOnGlobal('setImmediate');
+      setImmediateSpy.mockImplementation(((
+        fn: () => void,
+      ) => {
+        queued.push(fn);
+        return 0 as unknown as NodeJS.Immediate;
+      }) as typeof setImmediate);
       try {
         scheduleNutritionRefresh('version-1', mockQuery);
         expect(queued).toHaveLength(1);

@@ -1,5 +1,6 @@
-import {jest} from '@jest/globals';
 import Anthropic from '@anthropic-ai/sdk';
+
+import {spyOnGlobal} from '../test/spyOnGlobal.js';
 
 import {
   fakeAnthropicFetch,
@@ -116,9 +117,7 @@ describe('resolveAnthropicFetch', () => {
 describe('fakeAnthropicFetch passthrough', () => {
   test('delegates non-/v1/messages requests to the real fetch', async () => {
     const realResponse = new Response('real', {status: 200});
-    const fetchSpy = jest
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(realResponse);
+    const fetchSpy = spyOnGlobal('fetch').mockResolvedValue(realResponse);
     const init: RequestInit = {method: 'GET'};
     const result = await fakeAnthropicFetch(
       'https://example.com/v1/models',
@@ -134,9 +133,7 @@ describe('fakeAnthropicFetch passthrough', () => {
 
   test('delegates requests whose URL cannot be parsed', async () => {
     const realResponse = new Response('real', {status: 200});
-    const fetchSpy = jest
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(realResponse);
+    const fetchSpy = spyOnGlobal('fetch').mockResolvedValue(realResponse);
     const result = await fakeAnthropicFetch('not a url');
     expect(result).toBe(realResponse);
     expect(fetchSpy).toHaveBeenCalledWith('not a url', undefined);
