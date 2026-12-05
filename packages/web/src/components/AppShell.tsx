@@ -39,7 +39,7 @@ const navItems: AppShellPageNavItem[] = [
   // are the primary surface, so the top bar goes straight there.
   {id: 'meals', label: 'Meals', href: '/meals?tab=plans', kind: 'meals'},
   {id: 'add', label: 'Add', href: '/add', kind: 'add'},
-  {id: 'tags', label: 'Tags', href: '/tags', kind: 'tags'},
+  {id: 'admin', label: 'Admin', href: '/admin'},
   {id: 'profile', label: 'Profile', href: '/profile', kind: 'profile'},
 ];
 
@@ -75,9 +75,10 @@ type AppShellProps = {children?: ReactNode};
 // RecipesRoute renders the unified browse inside it for both
 // signed-in and signed-out viewers.
 export const AppShell = ({children}: AppShellProps) => {
-  // Tag management is admin-only (#621): the Tags nav entry is only
-  // offered to admins (server-computed isAdmin from /auth/me). While
-  // the profile loads the entry stays hidden rather than flashing an
+  // The admin section is admin-only (#621, #842): the Admin nav
+  // entry — the way into the admin landing page — is only offered
+  // to admins (server-computed isAdmin from /auth/me). While the
+  // profile loads the entry stays hidden rather than flashing an
   // admin surface at non-admins.
   const {session} = useAuth();
   const isSignedIn = session !== null && session !== undefined;
@@ -99,7 +100,7 @@ export const AppShell = ({children}: AppShellProps) => {
     ? navItems.filter(item => publicNavItemIds.has(item.id))
     : me?.isAdmin
       ? navItems
-      : navItems.filter(item => item.id !== 'tags');
+      : navItems.filter(item => item.id !== 'admin');
   const {consentBanner, installBanner} = useShellBannerProps();
   const {pathname} = useLocation();
   const navigate = useNavigate();
@@ -127,7 +128,7 @@ export const AppShell = ({children}: AppShellProps) => {
         // the failure surfaces as a DS-rendered header action (data +
         // callback only — app code never styles its own panels,
         // Stephen 2026-11-21 / DS #119) that retries the load, while
-        // Tags stays hidden and the rest of the shell keeps working.
+        // Admin stays hidden and the rest of the shell keeps working.
         // A proper shell notice slot is the DS gap design-system #765.
         actions={
           !isSignedIn

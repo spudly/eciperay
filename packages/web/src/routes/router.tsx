@@ -34,6 +34,8 @@ import {MealPlanEditPage} from '../pages/MealPlanEditPage.js';
 import {PayPage} from '../pages/PayPage.js';
 import {MealsHubPage} from '../pages/MealsHubPage.js';
 import {ShoppingListPage} from '../pages/ShoppingListPage.js';
+import {AdminDataQualityPage} from '../pages/AdminDataQualityPage.js';
+import {AdminPage} from '../pages/AdminPage.js';
 import {TagsPage} from '../pages/TagsPage.js';
 import {TermsOfServicePage} from '../pages/TermsOfServicePage.js';
 
@@ -93,10 +95,18 @@ const authenticatedAppRoutes = [
   {path: '/profile', element: <ProfilePage />},
 ];
 
-// Tag management is admin-only (#621): /tags sits behind AdminGuard,
-// which redirects non-admins to /recipes.
+// The admin section is admin-only (#621, #842): the landing page,
+// tag management, and the data-quality queue all sit behind
+// AdminGuard, which redirects non-admins to /recipes.
 const adminRoutes = [
-  {element: <AdminGuard />, children: [{path: '/tags', element: <TagsPage />}]},
+  {
+    element: <AdminGuard />,
+    children: [
+      {path: '/admin', element: <AdminPage />},
+      {path: '/tags', element: <TagsPage />},
+      {path: '/admin/data-quality', element: <AdminDataQualityPage />},
+    ],
+  },
 ];
 
 export const router = createBrowserRouter([

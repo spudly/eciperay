@@ -54,6 +54,12 @@ describe('AppShell', () => {
       'href',
       '/profile',
     );
+    // The test user is an admin, so the admin-only Admin entry is
+    // offered, pointing at the admin landing page (#842).
+    expect(await screen.findByRole('link', {name: 'Admin'})).toHaveAttribute(
+      'href',
+      '/admin',
+    );
     // Shared-with-me has no nav item of its own: it lives on the
     // unified Recipes browse (#409).
     expect(screen.queryByText('Shared with me')).not.toBeInTheDocument();
@@ -90,13 +96,13 @@ describe('AppShell', () => {
     // A failed /auth/me is not a non-admin verdict (#650 review): the
     // failure surfaces as a DS-rendered header retry action (data +
     // callback only — no app-styled panel, DS #119; a shell notice
-    // slot is design-system #765), Tags stays hidden, and the rest of
+    // slot is design-system #765), Admin stays hidden, and the rest of
     // the shell keeps working.
     expect(
       await screen.findByRole('button', {name: 'Try again'}),
     ).toBeInTheDocument();
     expect(screen.getByText('Page Content')).toBeInTheDocument();
-    expect(screen.queryByRole('link', {name: 'Tags'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', {name: 'Admin'})).not.toBeInTheDocument();
     server.use(
       http.get(`${API}/api/auth/me`, () =>
         HttpResponse.json({
@@ -110,7 +116,10 @@ describe('AppShell', () => {
       ),
     );
     fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
-    expect(await screen.findByRole('link', {name: 'Tags'})).toBeInTheDocument();
+    expect(await screen.findByRole('link', {name: 'Admin'})).toHaveAttribute(
+      'href',
+      '/admin',
+    );
   });
 
   test('applies the authenticated page head: site title and noindex (#414)', async () => {
@@ -222,7 +231,7 @@ describe('AppShell (signed-out)', () => {
     expect(
       screen.queryByRole('link', {name: 'Profile'}),
     ).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', {name: 'Tags'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', {name: 'Admin'})).not.toBeInTheDocument();
     // No noindex authenticated head for the public render.
     expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
   });

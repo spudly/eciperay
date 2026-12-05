@@ -12,6 +12,8 @@ import {TagsPage as TagsPageView, type TagsPageTag} from '@spudly/ui';
 import {eciperay} from '../lib/api.js';
 import {TAG_COLOR_NAME_OPTIONS} from '@eciperay/client';
 
+import {buildAdminNav} from './adminNav.js';
+
 export const TagsPage = () => {
   const [name, setName] = useState('');
   // The form's color is a design-system color NAME (#207); the
@@ -139,6 +141,7 @@ export const TagsPage = () => {
 
   return (
     <TagsPageView
+      adminNav={buildAdminNav('tags')}
       colorOptions={TAG_COLOR_NAME_OPTIONS}
       tags={tags.map(tag => ({...tag, color: tagColorNameForHex(tag.color)}))}
       loading={isLoading}
