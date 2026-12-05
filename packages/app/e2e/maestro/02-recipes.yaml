@@ -1,42 +1,20 @@
-# Use case: the Recipes screen renders its filter bar and recipe list
-# (#183 Phase 2), reached by tapping the Recipes tab — the tab bar is
-# standard React Navigation and its buttons are the clickable nodes in
-# the hierarchy.
+# Use case: the Recipes screen renders its sections and recipe list
+# (#183 Phase 2), reached by tapping the Recipes tab.
 #
-# The filter-bar and list assertions are the #162 regression coverage:
-# that bug shipped a build whose Recipes screen was one giant empty box
-# — no search field, no filter controls, no recipe cards — in a build
-# that compiled fine. If that failure mode returns, the assertions below
-# fail: the search field, the Filters control, both fixture recipe
-# cards, and each add-filter control and the select (label + selected
-# value) that adding it renders must all be present in the real native
-# render.
+# The assertions are the #162 regression coverage: that bug shipped a
+# build whose Recipes screen was one giant empty box in a build that
+# compiled fine — both fixture cards must appear in the native render.
 #
-# #773: DS 16 removed recipe status entirely (DS #955, adopted in
-# eciperay #610 tranche 4), so there is no Status filter anymore — the
-# flow no longer asserts one. The chooser buttons render their visible
-# label only ("Sort", "Ingredient", …) in the Android hierarchy; the
-# "Add <label> filter" string is the accessibility label and does not
-# appear as text (verified against the 2026-12-02 CI hierarchy dump
-# from run 46928714016, which showed Ingredient / Calories / Satiety /
-# Sort and no Status button), so the flow selects by visible label.
+# No search field or filter controls are asserted: #806/#837 removed
+# them from this page (header search is the one search field; the host
+# unit test pins their absence), and the stale assertions failed every
+# run once the suite executed again (#851).
 appId: com.eciperay
 ---
 - launchApp:
     clearState: true
 - tapOn: "Recipes"
-- assertVisible: "Search recipes…"
-- assertVisible: "Filters"
+- assertVisible: "Your recipes"
 - assertVisible: "E2E Weeknight Pasta"
 - assertVisible: "E2E Garden Salad"
-# The add-filter controls live inside the collapsed Filters chooser —
-# they are not in the hierarchy until it opens. Adding a filter renders
-# its control inline and closes the chooser.
-- tapOn: "Filters"
-- assertVisible: "Ingredient"
-- assertVisible: "Sort"
-- tapOn: "Sort"
-- assertVisible: "Sort by"
-- assertVisible: "Newest"
-- assertVisible: "Order"
-- assertVisible: "High to low"
+- assertVisible: "Discover"

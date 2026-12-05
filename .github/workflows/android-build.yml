@@ -20,6 +20,15 @@ name: Android Build
 # resolution failure) now surfaces on the release PR rather than on the
 # PR that caused it.
 #
+# Exception (#851, 2026-12-04): a PR that changes the @spudly/ui version
+# or the app's picker/Metro resolution surface ALSO runs the build (and,
+# through it, the emulator suite). The @spudly/ui 16.3.0 bump PR (#848)
+# skipped both bundle jobs and shipped the picker codegen break to
+# master, where it blocked the release PR — the DS #1023 escape pattern
+# repeated on the host. The `changes` job's file detection below
+# implements the exception; a file-list failure degrades to running the
+# build rather than skipping it.
+#
 # Phase 2 of #183 is the android-e2e job below: Maestro use-case flows
 # (packages/app/e2e/maestro) run on an emulator against a fixture build
 # of the app (E2E_FIXTURE_MODE — a stub session plus seeded in-memory
@@ -46,6 +55,7 @@ on:
 permissions:
   contents: read
   packages: read
+  pull-requests: read
 
 env:
   NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
@@ -62,17 +72,21 @@ jobs:
   # job lets the build report "skipped" and the android-gate below
   # report on every PR.
   #
-  # The heavy build runs only on release PRs: pull requests whose head
+  # The heavy build runs on release PRs: pull requests whose head
   # branch starts with changeset-release/ (the branch the changesets
-  # release automation opens, e.g. changeset-release/master). Every
-  # other event — ordinary PRs and manual workflow_dispatch runs —
-  # skips the build.
+  # release automation opens, e.g. changeset-release/master) — and, per
+  # #851, on PRs that change the @spudly/ui version or the app's
+  # picker/Metro resolution surface (detected from the PR's file list
+  # below). Every other event — ordinary PRs and manual
+  # workflow_dispatch runs — skips the build.
   changes:
     name: Detect release PR
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      run-build: ${{ steps.detect.outputs.run-build }}
+      run-build:
+        ${{ steps.detect.outputs.run-build == 'true' ||
+        steps.detect-files.outputs.run-build == 'true' }}
       run-e2e: ${{ steps.detect-e2e.outputs.run-e2e }}
     steps:
       - name: Detect release PR
@@ -101,11 +115,59 @@ jobs:
             fi
           else
             echo "run-build=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Android build skipped by design: Android builds run only on release PRs (head branch changeset-release/*)."
+            echo "::notice::Android build skipped by the release-PR check: Android builds run on release PRs (head branch changeset-release/*) and on PRs that change the @spudly/ui version or picker/Metro resolution (see the file check below)."
             {
-              echo "### Android build: skipped by design"
-              echo "Android builds run only on release PRs (head branch \`changeset-release/*\`), so the AAB build did not run. android-gate still reports for this PR."
+              echo "### Android build: release-PR check"
+              echo "Not a release PR (head branch \`$HEAD_REF\`), so the build runs only if the @spudly/ui / picker-resolution file check below triggers it. android-gate still reports for this PR."
             } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # #851: the bundle jobs must not be skippable on PRs that change
+      # the @spudly/ui version or the picker resolution surface — that
+      # skip is how the 16.3.0 picker codegen break reached master.
+      # Watchlist: any changed package.json / package-lock.json whose
+      # patch touches the "@spudly/ui" spec (a version bump), plus the
+      # app's Metro resolution files and patch-package patches. A
+      # file-list failure degrades to running the build.
+      - name: Detect @spudly/ui or picker-resolution changes
+        id: detect-files
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if ! files_json=$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}/files" --paginate 2>/dev/null); then
+            echo "run-build=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Android build running: the PR file list could not be fetched, so the build runs rather than risk skipping it (#851)."
+            {
+              echo "### Android build: running (file check failed open)"
+              echo "The PR file list could not be fetched, so the AAB build runs rather than risk skipping a bundle-affecting change (#851)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          watchlist_hit=$(echo "$files_json" | jq -rs '
+            add | [.[].filename | select(
+              . == "packages/app/metro.config.cjs" or
+              . == "packages/app/metroResolveRequest.cjs" or
+              . == "packages/app/metroTransformer.cjs" or
+              . == "packages/app/package.json" or
+              startswith("packages/app/patches/")
+            )] | if length > 0 then .[0] else "" end')
+          ui_patch_hit=$(echo "$files_json" | jq -rs '
+            add | [.[]
+              | select(.filename == "package-lock.json" or (.filename | endswith("package.json")))
+              | select((.patch // "") | contains("\"@spudly/ui\""))
+              | .filename] | if length > 0 then .[0] else "" end')
+          hit="${watchlist_hit:-$ui_patch_hit}"
+          if [ -n "$hit" ]; then
+            echo "run-build=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Android build running: this PR changes $hit (@spudly/ui version or picker/Metro resolution, #851)."
+            {
+              echo "### Android build: running (@spudly/ui / picker resolution)"
+              echo "This PR changes \`$hit\`, so the AAB build and emulator suite run even though it is not a release PR (#851)."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "run-build=false" >> "$GITHUB_OUTPUT"
           fi
 
       # The emulator suite (#183 Phase 2) inherits the build's
@@ -116,7 +178,9 @@ jobs:
       - name: Detect emulator suite
         id: detect-e2e
         env:
-          RUN_BUILD: ${{ steps.detect.outputs.run-build }}
+          RUN_BUILD:
+            ${{ steps.detect.outputs.run-build == 'true' ||
+            steps.detect-files.outputs.run-build == 'true' }}
         run: |
           if [ "$RUN_BUILD" = "true" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "run-e2e=true" >> "$GITHUB_OUTPUT"
@@ -126,10 +190,10 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "run-e2e=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Android emulator tests skipped by design: the suite runs only on release PRs and manual workflow_dispatch runs."
+            echo "::notice::Android emulator tests skipped by design: the suite runs only when the Android build runs and on manual workflow_dispatch runs."
             {
               echo "### Android emulator tests: skipped by design"
-              echo "The emulator suite runs only on release PRs (head branch \`changeset-release/*\`) and manual dispatches, so it did not run. android-gate still reports for this PR."
+              echo "The emulator suite runs when the Android build runs (release PRs and @spudly/ui / picker-resolution PRs, #851) and on manual dispatches, so it did not run. android-gate still reports for this PR."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
