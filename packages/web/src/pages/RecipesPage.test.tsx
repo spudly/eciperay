@@ -1637,11 +1637,37 @@ describe('RecipesPage (signed-out public browse)', () => {
     ).not.toBeInTheDocument();
   });
 
-  // The signed-out 'filter no-match state' test (#616) is retired
-  // with the Filters UI (#806): non-search filters reached the
-  // public page only through that UI, and the public host has no
-  // saved-state seeding path — the signed-in variant of the filter
-  // empty-title coverage survives via location-state seeding above.
+  test('shows the filter no-match state when a saved filter matches no public recipes (#616, #845)', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes', () =>
+        HttpResponse.json([]),
+      ),
+    );
+    // Non-search filters have no page UI (#806); they reach the
+    // public host only through saved filter state (#468) — here an
+    // ingredient saved by an earlier visit, seeded by the public
+    // host the same way the signed-in host seeds it (#845).
+    await renderWithProviders(<RecipesPage />, {
+      withAuth: false,
+      routerProps: {
+        initialEntries: [
+          {
+            pathname: '/recipes',
+            state: {recipeListFilters: {ingredient: 'x'}},
+          },
+        ],
+      },
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          'No public recipes match those filters — try broadening them.',
+        ),
+      ).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/match that search/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No public recipes yet/)).not.toBeInTheDocument();
+  });
 
   test('filters recipes by search query', async () => {
     server.use(
