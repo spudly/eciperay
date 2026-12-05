@@ -358,7 +358,7 @@ export const createFixtureApiClient = (): ApiClient => {
   return {fetch: fetchFixture};
 };
 
-export const E2E_FIXTURE_USER: User = {
+const E2E_FIXTURE_USER: User = {
   id: E2E_FIXTURE_USER_ID,
   aud: 'authenticated',
   role: 'authenticated',
@@ -369,7 +369,7 @@ export const E2E_FIXTURE_USER: User = {
   updated_at: FIXTURE_CREATED_AT,
 } as User;
 
-export const E2E_FIXTURE_SESSION: Session = {
+const E2E_FIXTURE_SESSION: Session = {
   access_token: 'e2e-fixture-access-token',
   refresh_token: 'e2e-fixture-refresh-token',
   expires_in: 3600,

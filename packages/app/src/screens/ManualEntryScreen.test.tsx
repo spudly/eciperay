@@ -191,7 +191,7 @@ describe('ManualEntryScreen', () => {
       queryClient,
     );
     await fireEvent.changeText(getByLabelText('Title'), 'New Recipe');
-    await fireEvent.press(getByLabelText('Generate image with AI'));
+    await fireEvent.press(getByLabelText('Generate image'));
     await waitFor(() => {
       expect(mockUploadRecipeImageFromBase64).not.toHaveBeenCalled();
     });

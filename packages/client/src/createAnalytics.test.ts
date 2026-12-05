@@ -79,7 +79,9 @@ describe('createAnalytics', () => {
       'web',
     );
     expect(() => {
-      analytics.onFeatureFlags(() => {});
+      analytics.onFeatureFlags(() => {
+        void 0;
+      });
       analytics.reloadFeatureFlags();
     }).not.toThrow();
   });

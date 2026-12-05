@@ -7,7 +7,7 @@ import type {ApiError} from './createApiClient.js';
  * sturdiest, the code/message keep detection working for errors built before
  * `status` was attached.
  */
-export const INVALID_OR_EXPIRED_TOKEN_MESSAGE = 'Invalid or expired token';
+const INVALID_OR_EXPIRED_TOKEN_MESSAGE = 'Invalid or expired token';
 
 /**
  * When the stored session is already gone (e.g. a failed refresh cleared it),
@@ -15,7 +15,7 @@ export const INVALID_OR_EXPIRED_TOKEN_MESSAGE = 'Invalid or expired token';
  * and requireAuth answers 401 with this text instead — the same dead-session
  * situation, so it belongs in the same signed-out recovery.
  */
-export const MISSING_AUTHORIZATION_TOKEN_MESSAGE = 'Missing authorization token';
+const MISSING_AUTHORIZATION_TOKEN_MESSAGE = 'Missing authorization token';
 
 /**
  * A network-level failure from createApiClient (typed `network_error` /
@@ -60,13 +60,13 @@ export const NETWORK_SYNC_RETRY_DELAY_MS = 1000;
  * token nor any other credential is ever part of this shape — only the
  * reason, the status, and the server's error-code string.
  */
-export type SessionRejectionClassification = {
+type SessionRejectionClassification = {
   reason: 'missing_authorization_token' | 'invalid_or_expired_token';
   status?: number;
   errorCode?: string;
 };
 
-export const classifySessionRejection = (
+const classifySessionRejection = (
   error: unknown,
 ): SessionRejectionClassification => {
   // Callers pass the ApiError from a rejected sync; a non-Error value

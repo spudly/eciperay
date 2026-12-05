@@ -330,7 +330,7 @@ page components, `packages/server` recipe routes,
 `packages/server/src/lib/loadPublicRecipe.ts`, the SSR route registration in
 `packages/server/src/server.ts` / `createApp`, the `SSR_PUBLIC_RECIPE` and
 `SSR_RENDERER_BUNDLE_PATH` settings, `fly.toml`, `Dockerfile`, and the SSR
-bundle build (`packages/server/scripts/buildSsrBundle.mjs`),
+bundle build (`packages/server/scripts/buildSsrBundle.ts`),
 `packages/server/src/lib/autoGenerateRecipeImage.ts`,
 `packages/server/src/db/migrations/022_recipe_auto_image_attempt.sql`,
 `packages/web/src/pages/RecipeFormHost.tsx`,
@@ -696,6 +696,16 @@ via Meals case 1 and do not delete it until this section is done.)
     day. **Expected:** the entry moves to that day without any dragging. In
     the native app, use "Move to day…" the same way (native has no drag in
     this tranche — the picker is its cross-day path).
+12. **Undo snackbar (#777 tranche 1).** On web, drag an entry to another
+    day (case 11). **Expected:** a snackbar appears at the bottom naming
+    the move (Moved “<title>”) with an Undo action; pressing Undo
+    restores the entry to its original day and position, and the restore
+    survives a reload. Delete an entry from the detail. **Expected:** the
+    snackbar names the deletion (Deleted “<title>”); pressing Undo
+    restores the entry exactly (day, order, quantity, servings). Make two
+    undoable edits in a row: only the second is offered for undo. Leave a
+    snackbar alone: it dismisses itself after about 8 seconds. Repeat the
+    delete and "Move to day…" cases in the native app.
 
 **Run when:**
 `packages/app/src/screens/{MealPlanDetail,MealPlanEdit}Screen.tsx`,
@@ -839,7 +849,7 @@ in the QA protocol._
 **Preconditions:** QA account with the comp (Power) override so AI features are
 ungated; at least one existing recipe for the tweak cases.
 
-1. **Generate session.** Add → Create with AI (`/add/ai`); describe a dish ("a
+1. **Generate session.** Add → Generate (`/add/ai`); describe a dish ("a
    weeknight chicken stir-fry, no peanuts") and run the session to a finished
    recipe. **Expected:** the session asks sensible clarifying questions (or
    proceeds when the prompt is complete), produces a coherent recipe (title,
@@ -848,7 +858,7 @@ ungated; at least one existing recipe for the tweak cases.
 2. **Constraint respect.** In the generated recipe, verify the stated constraint
    (no peanuts) holds in ingredients and steps. **Expected:** no violating
    ingredient appears.
-3. **Tweak with AI.** Open a recipe → Tweak with AI
+3. **Tweak.** Open a recipe → Tweak
    (`/recipes/:recipeId/tweak-ai`); request a concrete change ("make it
    vegetarian"). **Expected:** the proposed version reflects the change and only
    the change (quantities/servings not silently altered); the original recipe is
@@ -946,7 +956,7 @@ rotation route),
 `packages/server/src/lib/loadPublicRecipe.ts`, the SSR route registration in
 `packages/server/src/server.ts` / `createApp`, the `SSR_PUBLIC_RECIPE` and
 `SSR_RENDERER_BUNDLE_PATH` settings, `fly.toml`, `Dockerfile`, and the SSR
-bundle build (`packages/server/scripts/buildSsrBundle.mjs`).
+bundle build (`packages/server/scripts/buildSsrBundle.ts`).
 
 ---
 

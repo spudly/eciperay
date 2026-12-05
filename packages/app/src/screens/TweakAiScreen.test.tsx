@@ -81,7 +81,7 @@ describe('TweakAiScreen', () => {
         approvedPlan: 'Add more chili',
         proposedRecipe: previewRecipe,
       },
-      changeSummary: 'AI tweak',
+      changeSummary: 'Tweak',
       preview: previewRecipe,
     });
     mockCreateVersion.mockResolvedValue({
@@ -132,7 +132,7 @@ describe('TweakAiScreen', () => {
       <TweakAiScreen {...stackProps} />,
       {locale: 'en-XA'},
     );
-    expect(getByText('Tweak with AI~')).toBeTruthy();
+    expect(getByText('Tweak~')).toBeTruthy();
     expect(
       getByPlaceholderText(
         'e.g. make it vegetarian, ease up on the sugar, bring the heat~',
@@ -253,7 +253,7 @@ describe('TweakAiScreen', () => {
         phase: 'preview_ready',
         proposedRecipe: previewRecipe,
       },
-      changeSummary: 'AI tweak',
+      changeSummary: 'Tweak',
       preview: previewRecipe,
     });
     mockCreateVersion.mockRejectedValueOnce('nope');
@@ -294,7 +294,7 @@ describe('TweakAiScreen', () => {
   test('does not show preview when proposed recipe is invalid', async () => {
     mockApprove.mockResolvedValueOnce({
       session: {...session, phase: 'preview_ready', proposedRecipe: {}},
-      changeSummary: 'AI tweak',
+      changeSummary: 'Tweak',
       preview: {
         title: '',
         servings: 0,

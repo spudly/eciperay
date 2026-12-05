@@ -10,7 +10,7 @@
 // bundled ahead of time with the same substitutions and the server loads the
 // resulting self-contained ESM file with bare Node (see attachSsrRoutes).
 //
-// Usage: node scripts/buildSsrBundle.mjs
+// Usage: tsx scripts/buildSsrBundle.ts
 // Output: packages/server/dist-ssr/renderPublicRecipe.mjs and
 // packages/server/dist-ssr/renderRecipes.mjs (the #622 /recipes
 // renderer, loaded as the recipe bundle's sibling — see
@@ -18,7 +18,7 @@
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {build} from 'esbuild';
+import {build, type BuildOptions, type Plugin} from 'esbuild';
 
 const serverRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -28,7 +28,7 @@ const serverRoot = path.resolve(
 // Mirror of the jest.config.cjs substitution for react-native-svg's
 // native-only sound module: it calls TurboModuleRegistry at import time,
 // which react-native-web does not export, and no DS component uses it.
-const svgSoundModuleStub = {
+const svgSoundModuleStub: Plugin = {
   name: 'svg-sound-module-stub',
   setup(pluginBuild) {
     pluginBuild.onResolve({filter: /NativeSvgSoundModule(\.js)?$/}, () => ({
@@ -37,7 +37,7 @@ const svgSoundModuleStub = {
   },
 };
 
-const buildOptions = {
+const buildOptions: BuildOptions = {
   bundle: true,
   platform: 'node',
   format: 'esm',

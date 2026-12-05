@@ -346,19 +346,32 @@ const planDetailViewProps = (
           editingError: inlineEditing.editingError,
           focusedDayId: inlineEditing.focusedDayId,
           ...inlineEditing.handlers,
+          // Undo snackbar (#777, tranche 1 — DS #1016): the
+          // Snackbar is an internal DS widget in @spudly/ui
+          // 16.3.0, not a root export; the page renders it
+          // itself from the undo notice the host supplies,
+          // and the host keeps the undo state and timer.
+          undoNotice: inlineEditing.pendingUndo
+            ? {
+                message: inlineEditing.pendingUndo.message,
+                actionLabel: 'Undo',
+                actionAccessibilityLabel:
+                  'Undo the last meal plan edit',
+                dismissLabel: 'Dismiss',
+                dismissAccessibilityLabel: 'Dismiss the undo message',
+              }
+            : null,
+          onUndo: inlineEditing.undoLastEdit,
+          onDismiss: inlineEditing.dismissUndo,
           // Drag-and-drop (#646, tranche 4 — DS #965 render
-          // props): the DS grip wrapped in the host's dnd-kit
-          // activator, and the day/entry wrappers registering
-          // the host's droppable nodes. Entry/member drag ids
-          // are the shared client core's encodings.
-          renderEntryDragHandle: (
-            entry: MealPlanDetailPageEntry,
-            grip: ReactNode,
-          ) => (
+          // props): the DS drag activator wired to the host's
+          // dnd-kit bindings, and the day/entry wrappers
+          // registering the host's droppable nodes. Entry/member
+          // drag ids are the shared client core's encodings.
+          renderEntryDragHandle: (entry: MealPlanDetailPageEntry) => (
             <MealPlanDragHandle
               dragId={mealPlanEntryDragId(entry.id)}
               label={`Drag ${entry.title}`}
-              grip={grip}
             />
           ),
           renderMemberDragHandle: (
@@ -370,7 +383,6 @@ const planDetailViewProps = (
               <MealPlanDragHandle
                 dragId={mealPlanMemberDragId(entry.id, member.targetId)}
                 label={`Drag ${member.title}`}
-                grip={grip}
               />
             ) : (
               /* c8 ignore next -- members are built by toDetailEntry above with targetId always set to the member's recipeId, so a member without a targetId cannot occur */

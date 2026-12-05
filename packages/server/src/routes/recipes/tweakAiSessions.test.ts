@@ -539,7 +539,7 @@ describe('POST /recipes/:id/tweak-ai-sessions/:sessionId/approve-plan', () => {
     expect(res.status).toBe(200);
     expect(responseBody(res).session.phase).toBe('preview_ready');
     expect(responseBody(res).preview.title).toBe('Improved Pasta');
-    expect(responseBody(res).changeSummary).toContain('AI tweak');
+    expect(responseBody(res).changeSummary).toContain('Tweak');
   });
 
   test('returns 404 when session is not found', async () => {

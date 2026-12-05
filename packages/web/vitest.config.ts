@@ -119,15 +119,17 @@ export default defineConfig({
     ],
   },
   test: {
-    // Playwright specs live in e2e/, e2e-live/, and e2e-prodlike/ and
-    // run under `playwright test` (npm run test:e2e / test:e2e:live /
-    // test:e2e:prodlike), never under Vitest — its default include
+    // Playwright specs live in e2e/, e2e-live/, e2e-prodlike/, and
+    // e2e-prod/ and run under `playwright test` (npm run test:e2e /
+    // test:e2e:live / test:e2e:prodlike, and the post-deploy
+    // prod-smoke workflow), never under Vitest — its default include
     // pattern would otherwise collect them and fail.
     exclude: [
       ...configDefaults.exclude,
       'e2e/**',
       'e2e-live/**',
       'e2e-prodlike/**',
+      'e2e-prod/**',
     ],
     environment: 'jsdom',
     globals: true,

@@ -37,7 +37,7 @@ export const MarketingLandingPage = () => {
         heroSubtitle={i18n._({
           id: 'landing.heroSubtitle',
           message:
-            'Clip a recipe from anywhere, make it your own with a little AI help, and share the keepers with friends or the whole community.',
+            'Clip a recipe from anywhere, make it your own, and share the keepers with friends or the whole community.',
         })}
         discoverCta={{
           label: i18n._({
@@ -65,7 +65,7 @@ export const MarketingLandingPage = () => {
           description: i18n._({
             id: 'landing.featureOneDescription',
             message:
-              'Paste a URL, snap a photo, or drop in your notes — AI turns the jumble into a proper recipe.',
+              'Paste a URL, snap a photo, or drop in your notes — I’ll turn the jumble into a proper recipe.',
           }),
         }}
         featureTwo={{

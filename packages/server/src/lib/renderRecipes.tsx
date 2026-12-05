@@ -34,7 +34,7 @@ import {getWebAppBaseUrl} from './seoUrls.js';
  * The page declares its own canonical URL (React hoists the link into
  * the document head) so crawlers resolve /recipes as the canonical browse address.
  * Production loads this module through the bundled SSR runtime
- * (scripts/buildSsrBundle.mjs → dist-ssr/renderRecipes.mjs, wired in
+ * (scripts/buildSsrBundle.ts → dist-ssr/renderRecipes.mjs, wired in
  * attachSsrRoutes).
  */
 export const renderRecipesStream = (

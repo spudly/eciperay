@@ -112,7 +112,7 @@ const MealPlanDateSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine(isCalendarDate, {error: 'Must be a real calendar date'});
 
-export const MealPlanEntryInputSchema = z.union([
+const MealPlanEntryInputSchema = z.union([
   z.object({
     mealId: z.uuid(),
     quantity: z.number().int().positive().optional(),

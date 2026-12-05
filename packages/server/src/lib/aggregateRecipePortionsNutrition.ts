@@ -49,7 +49,7 @@ const emptyTotals = (): MacroTotals => ({
   preparedWeightG: 0,
 });
 
-export const isReadyPortion = (portion: RecipePortionNutritionInput): boolean =>
+const isReadyPortion = (portion: RecipePortionNutritionInput): boolean =>
   !portion.accessLost &&
   portion.nutritionStatus === 'ready' &&
   typeof portion.calories === 'number' &&
@@ -156,7 +156,7 @@ const satietyForTotals = (totals: MacroTotals): number | null => {
   }).score;
 };
 
-export const toAggregatedNutrition = (
+const toAggregatedNutrition = (
   totals: MacroTotals,
   status: AggregatedNutritionStatus,
 ): AggregatedNutrition => {

@@ -4,7 +4,7 @@ import {query as defaultQuery} from '../db/query.js';
 
 type QueryFn = typeof defaultQuery;
 
-export const LIST_FAMILY_SHARE_GRANTS_SQL = `
+const LIST_FAMILY_SHARE_GRANTS_SQL = `
   select fg.owner_user_id, fg.recipient_user_id, fg.created_at,
          u.email as recipient_email, u.display_name as recipient_display_name
   from family_share_grants fg

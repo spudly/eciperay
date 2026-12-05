@@ -14,9 +14,9 @@ const showcaseAiSession = {
 };
 
 export const showcaseAiSessionConfig = {
-  title: 'Generate with AI',
+  title: 'Generate',
   intro:
-    'Describe the dish you have in mind — AI drafts a plan for your review before the recipe comes together.',
+    'Describe the dish you have in mind — I’ll draft a plan for your review before the recipe comes together.',
   promptPlaceholder: 'e.g. quick weeknight vegetarian pasta',
   startLabel: 'Start planning',
   startPendingLabel: 'Planning…',

@@ -191,20 +191,12 @@ export default [
   // messages. Route handlers and library code must not use console directly.
   {
     files: [
-      'scripts/**/*.{ts,mjs}',
+      'scripts/**/*.ts',
       'packages/server/src/server.ts',
       'packages/server/src/db/migrate.ts',
       'packages/mcp-server/src/index.ts',
     ],
     rules: {'no-console': 'off'},
-  },
-
-  // Node globals for .mjs scripts: the shared config's node section is
-  // scoped to TypeScript server paths, so plain .mjs CLI scripts would
-  // otherwise report console/process as undefined.
-  {
-    files: ['scripts/**/*.mjs'],
-    languageOptions: {globals: {console: 'readonly', process: 'readonly'}},
   },
 
   // ─── 8b. import-x — web/client (Vite workspace resolution) ───────────────
@@ -339,22 +331,6 @@ export default [
     files: ['packages/web/src/pages/RecipeFormHost.tsx'],
     rules: {'no-page-styling/no-page-styling': 'off'},
   },
-  {
-    // #815 — remaining one-off inline style props in app/web hosts.
-    // Five of the nine files are fixed; the four below stay until
-    // @spudly/ui grows the surfaces they need (a flex-fill swipe
-    // shell for CookingModeParts, a drag-activator surface for the
-    // two drag handles, and a page-title surface for the signed-in
-    // RecipesPage) — see #815.
-    files: [
-      'packages/app/src/components/cooking/CookingModeParts.tsx',
-      'packages/web/src/components/MealPlanDrag.tsx',
-      'packages/web/src/components/recipe/SortableDragHandle.tsx',
-      'packages/web/src/pages/RecipesPage.tsx',
-    ],
-    rules: {'no-page-styling/no-page-styling': 'off'},
-  },
-
   // ─── 10a. UI — className only inside src/components ───────────────────────
   // Stays local until the design-system rule (spudly/design-system#119)
   // exists; page components must not apply styling directly.

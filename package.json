@@ -56,7 +56,7 @@
     "start:server": "npm run start --workspace=packages/server",
     "postinstall": "patch-package",
     "prepare": "husky",
-    "i18n:dedupe": "node scripts/i18nDedupeCatalogs.mjs"
+    "i18n:dedupe": "tsx scripts/i18nDedupeCatalogs.ts"
   },
   "lint-staged": {
     "*.{js,jsx,cjs,mjs,mts,cts,ts,tsx}": [
@@ -76,7 +76,6 @@
     "@swc/core": "^1.16.22",
     "@swc/jest": "^0.2.39",
     "@types/jest": "^30.0.0",
-    "@types/js-yaml": "^4.0.9",
     "@types/node": "^26.6.11",
     "concurrently": "^10.0.7",
     "eslint": "^10.15.0",

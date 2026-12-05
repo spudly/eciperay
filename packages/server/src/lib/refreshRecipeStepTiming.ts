@@ -31,7 +31,7 @@ const FETCH_INSTRUCTIONS_SQL = `
   order by step_number asc
 `;
 
-export const estimateStepTimingFromAi = async (
+const estimateStepTimingFromAi = async (
   title: string,
   steps: InstructionRow[],
   prepTimeMin: number | null,

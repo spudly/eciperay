@@ -72,7 +72,7 @@ export const singularize = (token: string): string => {
   return token;
 };
 
-export const tokenForms = (token: string): Set<string> =>
+const tokenForms = (token: string): Set<string> =>
   new Set([token, singularize(token)]);
 
 /** Significant tokens of an ingredient name: preparation and qualifier words removed. */

@@ -17,6 +17,7 @@ dist-e2e/
 test-results/
 playwright-report/
 packages/web/e2e-live/.auth/
+packages/web/e2e-prod/.auth/
 coverage
 *.tsbuildinfo
 packages/theme/logos/generated/

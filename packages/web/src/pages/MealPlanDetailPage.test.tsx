@@ -866,6 +866,48 @@ describe('MealPlanDetailPage', () => {
     });
   });
 
+  test('shows the undo snackbar after a move and restores on Undo (#777)', async () => {
+    server.use(
+      http.put(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
+        HttpResponse.json(makeMealPlanDetail()),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('This week')).toBeInTheDocument();
+    });
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Move an entry to another day'}),
+    );
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Move Sunday Dinner to another day',
+      }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Move Sunday Dinner to 2026-01-02'}),
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Moved “Sunday Dinner”')).toBeInTheDocument();
+    });
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Undo the last meal plan edit'}),
+    );
+    await waitFor(() => {
+      expect(
+        screen.queryByText('Moved “Sunday Dinner”'),
+      ).not.toBeInTheDocument();
+    });
+  }, 30000);
+
   test('opens and cancels the entry pickers from the day view', async () => {
     await renderWithProviders(
       <Routes>

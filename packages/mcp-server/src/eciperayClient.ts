@@ -691,7 +691,7 @@ type ContentLists = {
  * they keep the update on its metadata-only path. Mirrors the comparison in
  * the server's recipeContentEquals.
  */
-export const recipeContentChanged = (
+const recipeContentChanged = (
   current: ContentLists,
   patch: RecipeUpdatePatch,
 ): boolean =>
@@ -727,7 +727,7 @@ const recipeSnapshot = (recipe: RecipeDetailForUpdate): string =>
   });
 
 /** True when the patch provides at least one field to change. */
-export const hasRecipeUpdateFields = (patch: RecipeUpdatePatch): boolean =>
+const hasRecipeUpdateFields = (patch: RecipeUpdatePatch): boolean =>
   PATCH_FIELDS.some(field => patch[field] !== undefined);
 
 /**
@@ -776,7 +776,7 @@ export type MealRecipeInput = {
 };
 
 /** Direct-ingredient shapes accepted by the REST meal endpoints (#362). */
-export type MealIngredientInput = {
+type MealIngredientInput = {
   name: string;
   quantity?: number | null;
   unit?: string | null;

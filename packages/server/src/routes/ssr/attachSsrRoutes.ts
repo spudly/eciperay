@@ -24,7 +24,7 @@ export type SsrRenderers = {
 /**
  * Load the real recipe renderer. The renderer pulls in the design-system module
  * graph, which plain Node cannot load untranspiled, so production loads the
- * bundled SSR runtime entry instead (scripts/buildSsrBundle.mjs, built into
+ * bundled SSR runtime entry instead (scripts/buildSsrBundle.ts, built into
  * dist-ssr/ by the Dockerfile): SSR_RENDERER_BUNDLE_PATH names that bundle
  * file. Everywhere else (the tsx dev entry, the Jest pipeline — both apply the
  * web substitutions and transpile the DS graph) the source module is imported
@@ -51,9 +51,11 @@ const loadRenderer = async (): Promise<PublicRecipeStreamRenderer> => {
 const loadRecipesRenderer = async (): Promise<RecipesStreamRenderer> => {
   const bundlePath = process.env['SSR_RENDERER_BUNDLE_PATH'];
   if (bundlePath !== undefined) {
+    // The sibling shares the named bundle's extension: .mjs for the built
+    // bundle, .ts for the test fixtures that stand in for it.
     const recipesBundlePath = path.join(
       path.dirname(bundlePath),
-      'renderRecipes.mjs',
+      `renderRecipes${path.extname(bundlePath)}`,
     );
     const bundle = (await import(pathToFileURL(recipesBundlePath).href)) as {
       renderRecipesStreamDeterministic: RecipesStreamRenderer;
