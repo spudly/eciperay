@@ -1,5 +1,82 @@
 # @eciperay/client
 
+## 1.36.1
+
+### Patch Changes
+
+- 71bd728: Instrument the session token-rejection path with privacy-safe
+  telemetry (#805 step 1): the server auth lookup now logs the classified
+  rejection reason (session_missing vs a plain Supabase 401/403, plus the
+  Supabase error name/status/code — never the token) to the PostHog log
+  pipeline, and the client session lifecycle logs the classified reason
+  (invalid/expired vs missing authorization, with the API status/code) via
+  analytics before the token-rejection sign-out, so the next post-deploy
+  sign-out names why the session was rejected.
+- 27cd2ad: Adopt the single-search DS release (@spudly/ui 16.2.0, DS #973): the
+  header search is now the one search field for recipes — it carries the
+  placeholder and the inline search-syntax help trigger (the #611 grammar,
+  supplied as host data from @eciperay/client's new `recipeSearchHelp`), and
+  submitting it from any page navigates to /recipes with the query applied
+  (#829's host half). The recipes page no longer renders or receives its own
+  search field or filter controls: filtering lives in the search query's syntax,
+  which the server already parses. Host page-level search/filter wiring is
+  removed from the web RecipesPage (both variants), the app RecipesListView, and
+  the SSR recipes-page builders; the SSR shell supplies the header search's
+  placeholder and help data in the server render.
+- 3a29eca: Bump @spudly/ui to 16.2.0 across the app, client, and web hosts and
+  burn down the ProfileScreen `no-page-styling` violation (#812): 16.2.0 adds
+  the ProfilePage load-error state (DS #987), so the app ProfileScreen now
+  passes only the profile load's error message and retry callback via the page's
+  `errorMessage` / `onRetry` props and drops its Tamagui YStack/Text/Button
+  error composition. ProfileScreen's per-file override in `eslint.config.ts`
+  section 10c is removed. The DS error state renders an error Alert with a
+  "Retry" action in place of the profile sections. The same bump's other 16.2.0
+  breaking changes are adopted in this PR where they are not part of the #806
+  single-search adoption: RecipeDetailPage's guest form no longer carries a CTA
+  bar (DS #974), so the web RecipeGuestHost drops its ctas / sign-up / clone /
+  get-the-app plumbing; RecipesPage's removed filter/sort props (DS #973) are no
+  longer passed by the web and app hosts; and the web Vite/Vitest configs
+  resolve @react-native-picker/picker (new in DS 16.2's SelectField) to its
+  compiled ESM entry, since its react-native entry is Flow-typed source that
+  fails every web suite with "Unexpected token 'typeof'".
+- 69f71a5: Admin data-quality queue (#831): a new admin-only aggregate endpoint
+  (`GET /admin/data-quality`, behind `requireAdmin`) lists recipes across all
+  users with warnings or missing data — warnings computed with the shared
+  `recipeWarnings` module (now importable server-side via the
+  `@eciperay/client/recipeWarnings` subpath), plus no-image, no-provenance, and
+  never-linked flags — and admin action endpoints run the in-page fixes:
+  generate image (the existing `autoGenerateRecipeImage` flow, metered to the
+  owner), run the deterministic + AI linking pass and persist its links, set
+  provenance (the #609 validation, now including an explicit `unknown` source
+  that satisfies the provenance requirement), AI reword of description +
+  instructions landing as a new activated recipe version (private recipes only),
+  and make-public (refused until provenance is set). The client gains an `admin`
+  API module and an `adminDataQuality` query key for the web host page, whose
+  @spudly/ui composition is tracked in spudly/design-system#1001.
+- 88a66c5: Add the unified landing page's data layer (#832, tranche 1):
+  `homeRecipeRailQueryOptions` fetches the landing recipe rail — public recipes
+  only, for guests and signed-in users alike, highest-rated first with recency
+  as the tiebreak (the public endpoint's `rating` sort), one rail-sized page
+  (`HOME_RECIPE_RAIL_COUNT`) — and `homeTodaysMealPlanQueryOptions` (with
+  `mealPlanCoversDay` / `selectMealPlanForDay`) resolves the signed-in lead's
+  meal plan: the most recently updated plan covering the day, with that day's
+  entries grouped by the shared #539 day semantics. The unified page composition
+  itself is design-system work (tracked in spudly/design-system); this tranche
+  ships only the host data the page will consume.
+- 61b3c06: Bump @spudly/ui to 16.3.0 across the web, app, and client hosts
+  (hotfix lane for DS #1023): 16.3.0 carries the platform-split picker fix that
+  restores the React Native bundle broken by 16.2.0's compiled-entry routing (DS
+  #1023, fixed by DS PR #1024), plus the AdminDataQualityPage (DS #1001), the
+  shared AdminSectionNav (DS #1018), MealPlanPickerPanel (DS #986), the
+  MealPlanDetailPage undo snackbar (DS #1016), the RecipesPage title prop (DS
+  #984), first-person voice copy (DS #1000), and the combined guest/owner
+  RecipeDetailPage (DS #1013). This bump unblocks the pending eciperay release
+  (PR #808), whose head is red on the 16.2.0 picker defect, and with it the #826
+  prod-verify checks.
+- Updated dependencies [050ee76]
+- Updated dependencies [69f71a5]
+  - @eciperay/types@1.36.1
+
 ## 1.36.0
 
 ### Patch Changes
