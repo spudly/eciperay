@@ -105,3 +105,42 @@ describe('metroResolveRequest zod resolution', () => {
     expect(zodVersionAt(result.filePath)).toMatch(/^4\./);
   });
 });
+
+describe('metroResolveRequest platform variants for explicit .js imports', () => {
+  // @spudly/ui's compiled SelectField imports "./nativePicker.js"; the
+  // native half of that split is emitted as nativePicker.native.js and
+  // re-exports the picker through its bare specifier, whose entry
+  // carries the RN codegen registration. An explicit ".js" request
+  // bypasses Metro's platform-extension selection, so without the
+  // resolver's variant pass the bundle loads the plain module and its
+  // compiled picker entry, and Android bundling fails with "Could not
+  // find component config for native component" (#851).
+  const selectFieldPath = path.join(
+    monorepoRoot,
+    'node_modules/@spudly/ui/dist/widgets/form/SelectField.js',
+  );
+
+  test.each(['android', 'ios'])(
+    'selects nativePicker.native.js for ./nativePicker.js on %s',
+    platform => {
+      const result = resolveRequest(
+        makeContext(selectFieldPath),
+        './nativePicker.js',
+        platform,
+      );
+      expect(result.type).toBe('sourceFile');
+      expect(result.filePath.endsWith('nativePicker.native.js')).toBe(true);
+    },
+  );
+
+  test('keeps the plain module for ./nativePicker.js on web', () => {
+    const result = resolveRequest(
+      makeContext(selectFieldPath),
+      './nativePicker.js',
+      'web',
+    );
+    expect(result.type).toBe('sourceFile');
+    expect(result.filePath.endsWith('nativePicker.js')).toBe(true);
+    expect(result.filePath.endsWith('nativePicker.native.js')).toBe(false);
+  });
+});
