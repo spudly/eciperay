@@ -131,8 +131,8 @@ jobs:
         # present, app/build.gradle falls back to the debug signing
         # config, so the APK installs on the emulator.
         run: >-
-          ./gradlew assembleRelease --build-cache
-          -I "$GITHUB_WORKSPACE/.github/scripts/disable-posthog-upload.init.gradle"
+          ./gradlew assembleRelease --build-cache -I
+          "$GITHUB_WORKSPACE/.github/scripts/disable-posthog-upload.init.gradle"
           -PVERSION_CODE=${{ github.run_number }}
           -PreactNativeArchitectures=x86_64
         env:

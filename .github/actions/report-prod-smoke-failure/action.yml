@@ -1,9 +1,9 @@
 name: Report production smoke failure
 description: >-
-  File or comment a bug issue for a failed post-deploy smoke job
-  (issue #838): a smoke failure must be reported, never silent. One
-  open issue per smoke job is kept — repeat failures comment on it
-  instead of spamming new issues (the feedback-triage dedupe rule).
+  File or comment a bug issue for a failed post-deploy smoke job (issue #838): a
+  smoke failure must be reported, never silent. One open issue per smoke job is
+  kept — repeat failures comment on it instead of spamming new issues (the
+  feedback-triage dedupe rule).
 
 inputs:
   job-name:
@@ -23,7 +23,9 @@ runs:
         GH_TOKEN: ${{ github.token }}
         JOB_NAME: ${{ inputs.job-name }}
         RELEASE_REF: ${{ inputs.release-ref }}
-        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        RUN_URL:
+          ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
+          github.run_id }}
       run: |
         gh label create prod-smoke --force \
           --description "Post-deploy production smoke (#838)" \

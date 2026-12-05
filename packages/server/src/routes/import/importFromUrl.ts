@@ -126,12 +126,6 @@ const logFetchOutcome = (
   message: string,
 ) => {
   logger[level](fields, message);
-  if (level === 'warn') {
-    recordHandledFailure('recipe_import', fields.directErrorClass, {
-      event: fields.event,
-      host: fields.host,
-    });
-  }
   serverLog(level, message, {
     event: fields.event,
     host: fields.host,
@@ -143,6 +137,12 @@ const logFetchOutcome = (
     proxyErrorClass: fields.proxyErrorClass ?? 'none',
     crawlbaseTokenPresent: fields.crawlbaseTokenPresent,
   });
+  if (level === 'warn') {
+    recordHandledFailure('recipe_import', fields.directErrorClass, {
+      event: fields.event,
+      host: fields.host,
+    });
+  }
 };
 
 const fetchDirect = async (url: string): Promise<string> => {
