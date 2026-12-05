@@ -1,0 +1,79 @@
+name: e2e-prodlike
+
+# Production-like Playwright tier (issue #839): the critical signed-out
+# paths against an already-deployed server with SSR on and the real API
+# (default target: the persistent preview app, eciperay-next). The mocked
+# and live suites in e2e.yml stay the PR gates — this tier would test the
+# deployed preview rather than a PR's own build, so it runs on pushes to
+# master (what just shipped), on demand, and weekly. It is not a required
+# merge check. See packages/web/playwright.prodlike.config.ts.
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'packages/web/**'
+      - 'packages/server/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/e2e-prodlike.yml'
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: Production-like base URL to test (blank = default target)
+        required: false
+        type: string
+  # Weekly backstop, offset from e2e.yml's Monday run.
+  schedule:
+    - cron: '43 9 * * 3'
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+
+concurrency:
+  group: e2e-prodlike-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  e2e-prodlike:
+    name: Playwright web e2e (production-like, SSR)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup and install
+        uses: ./.github/actions/ci-setup
+        with:
+          install-command: npm ci
+          skip-install-on-cache-hit: 'true'
+
+      - name: Install Chromium for Playwright
+        working-directory: packages/web
+        run: npx playwright install --with-deps chromium
+
+      - name: Run production-like Playwright tests
+        working-directory: packages/web
+        run: npm run test:e2e:prodlike
+        env:
+          CI: true
+          # Blank falls back to the config's default target
+          # (https://eciperay-next.fly.dev); a workflow_dispatch input
+          # wins over the repository variable.
+          E2E_PRODLIKE_BASE_URL: ${{ inputs.base_url || vars.E2E_PRODLIKE_BASE_URL }}
+
+      # Signed-out specs only: traces carry no credentials, but keep the
+      # same short retention as the live suite's artifact.
+      - name: Upload Playwright traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces-prodlike
+          path: packages/web/test-results
+          if-no-files-found: ignore
+          retention-days: 1
