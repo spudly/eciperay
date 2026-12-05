@@ -1,7 +1,15 @@
 import {SwipeShellView} from '@spudly/ui';
+import type {SwipeShellViewProps} from '@spudly/ui';
 import type {ReactNode} from 'react';
 import {useState} from 'react';
-import type {GestureResponderEvent} from 'react-native';
+
+// The shell's responder event type comes from the DS prop contract itself:
+// the react-native GestureResponderEvent the host imports resolves to a
+// structurally different event shape than the one @spudly/ui was built
+// against, so deriving the handler type from SwipeShellViewProps keeps the
+// host callbacks assignable to the shell by construction.
+type ResponderHandler = NonNullable<SwipeShellViewProps['onResponderGrant']>;
+type ResponderEvent = Parameters<ResponderHandler>[0];
 
 /**
  * Host remnants for cooking mode after the @spudly/ui 6.x migration.
@@ -31,8 +39,8 @@ export const CookingModeShell = ({
   onResponderRelease,
 }: {
   children: ReactNode;
-  onResponderGrant?: (e: GestureResponderEvent) => void;
-  onResponderRelease?: (e: GestureResponderEvent) => void;
+  onResponderGrant?: ResponderHandler;
+  onResponderRelease?: ResponderHandler;
 }) => (
   <SwipeShellView
     onResponderGrant={onResponderGrant}
@@ -45,10 +53,10 @@ export const CookingModeShell = ({
 /* istanbul ignore next -- swipe gesture handlers; tested via button navigation; not simulatable in RNTL */
 export const useSwipeNav = (onNext: () => void, onPrev: () => void) => {
   const [startX, setStartX] = useState(0);
-  const onStart = (e: GestureResponderEvent) => {
+  const onStart = (e: ResponderEvent) => {
     setStartX(e.nativeEvent.pageX);
   };
-  const onEnd = (e: GestureResponderEvent) => {
+  const onEnd = (e: ResponderEvent) => {
     const delta = startX - e.nativeEvent.pageX;
     if (delta > 50) {
       onNext();
