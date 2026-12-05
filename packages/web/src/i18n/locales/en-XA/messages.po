@@ -388,7 +388,7 @@ msgstr "Children~"
 #. js-lingui-explicit-id
 #: src/pages/MarketingLandingPage.tsx:37
 msgid "landing.heroSubtitle"
-msgstr "Clip a recipe from anywhere, make it your own with a little AI help, and share the keepers with friends or the whole community.~"
+msgstr "Clip a recipe from anywhere, make it your own, and share the keepers with friends or the whole community.~"
 
 #. js-lingui-explicit-id
 #: src/pages/legal/privacyPolicyContent.ts:616
@@ -612,7 +612,7 @@ msgstr "Email sent~"
 #. js-lingui-explicit-id
 #: src/pages/RecipeFormHost.tsx:1559
 msgid "recipeForm.imageEmptyMessage"
-msgstr "Every keeper deserves a photo — drag and drop one here, paste from your clipboard, browse or take a photo below, or generate one with AI~"
+msgstr "Every keeper deserves a photo — drag and drop one here, paste from your clipboard, browse or take a photo below, or generate one~"
 
 #. js-lingui-explicit-id
 #: src/pages/MarketingLandingPage.tsx:33
@@ -816,7 +816,7 @@ msgstr "Paste a recipe link~"
 #. js-lingui-explicit-id
 #: src/pages/MarketingLandingPage.tsx:65
 msgid "landing.featureOneDescription"
-msgstr "Paste a URL, snap a photo, or drop in your notes — AI turns the jumble into a proper recipe.~"
+msgstr "Paste a URL, snap a photo, or drop in your notes — I’ll turn the jumble into a proper recipe.~"
 
 #. js-lingui-explicit-id
 #: src/components/profile/subscriptionData.ts:60
@@ -836,7 +836,7 @@ msgstr "Plus~"
 #. js-lingui-explicit-id
 #: src/components/profile/subscriptionData.ts:105
 msgid "profile.upsell"
-msgstr "Plus ($3.99/mo) adds meal planning and more AI help; Power ($8.99/mo) adds API access.~"
+msgstr "Plus ($3.99/mo) adds meal planning and more help; Power ($8.99/mo) adds API access.~"
 
 #. js-lingui-explicit-id
 #: src/pages/legal/privacyPolicyContent.ts:461

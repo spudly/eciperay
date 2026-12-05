@@ -80,11 +80,11 @@ export const GenerateAiScreen = ({navigation}: Props) => {
   return (
     <AiSessionFlow
       config={{
-        title: i18n._({id: 'aiGenerate.title', message: 'Generate with AI'}),
+        title: i18n._({id: 'aiGenerate.title', message: 'Generate'}),
         intro: i18n._({
           id: 'aiGenerate.intro',
           message:
-            'Describe the dish you have in mind — AI drafts a plan for your review before the recipe comes together.',
+            'Describe the dish you have in mind — I’ll draft a plan for your review before the recipe comes together.',
         }),
         promptPlaceholder: promptPlaceholder(i18n),
         startLabel: i18n._({

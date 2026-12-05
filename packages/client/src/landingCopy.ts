@@ -1,7 +1,7 @@
 export const LANDING_HERO_TITLE =
   'Every recipe you love, in one place — ready when you are';
 export const LANDING_HERO_SUBTITLE =
-  'Clip a recipe from anywhere, make it your own with a little AI help, and share the keepers with friends or the whole community.';
+  'Clip a recipe from anywhere, make it your own, and share the keepers with friends or the whole community.';
 export const LANDING_DISCOVER_CTA = 'Discover public recipes';
 export const LANDING_SIGNUP_CTA = 'Sign up free';
 export const LANDING_MOBILE_APP_CTA = 'Get the mobile app';
@@ -9,7 +9,7 @@ export const LANDING_FEATURES = [
   {
     title: 'Import from anywhere',
     description:
-      'Paste a URL, snap a photo, or drop in your notes — AI turns the jumble into a proper recipe.',
+      'Paste a URL, snap a photo, or drop in your notes — I’ll turn the jumble into a proper recipe.',
   },
   {
     title: 'Cook with confidence',

@@ -57,14 +57,14 @@ export const eciperayVoice: Voice = {
   recipeImageView: {
     label: 'Recipe image',
     emptyMessage:
-      'No photo yet — add one from your library, or let AI conjure one up',
+      "No photo yet — add one from your library, or I'll conjure one up",
     previewLabel: 'Recipe preview',
     browseLabel: 'Browse images',
     uploadingLabel: 'Uploading\u2026',
     takePhotoLabel: 'Take photo',
-    generateLabel: 'Generate with AI',
+    generateLabel: 'Generate',
     generatingLabel: 'Generating\u2026',
-    generateAccessibilityLabel: 'Generate image with AI',
+    generateAccessibilityLabel: 'Generate image',
     removeLabel: 'Remove image',
   },
   recipeIngredientListView: {

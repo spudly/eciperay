@@ -50,10 +50,10 @@ export const AddScreen = () => {
       href: addOptionHrefs.text,
     },
     {
-      label: i18n._({id: 'add.generateAiLabel', message: 'Generate with AI'}),
+      label: i18n._({id: 'add.generateAiLabel', message: 'Generate'}),
       description: i18n._({
         id: 'add.generateAiDescription',
-        message: 'Describe what’s in your head (or your fridge) and let AI draft the recipe',
+        message: 'Describe what’s in your head (or your fridge) and I’ll draft the recipe',
       }),
       href: addOptionHrefs.ai,
     },

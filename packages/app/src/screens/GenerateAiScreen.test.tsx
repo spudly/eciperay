@@ -51,7 +51,7 @@ describe('GenerateAiScreen', () => {
       <GenerateAiScreen {...stackProps} />,
       {locale: 'en-XA'},
     );
-    expect(getByText('Generate with AI~')).toBeTruthy();
+    expect(getByText('Generate~')).toBeTruthy();
     expect(getByText('Start planning~')).toBeTruthy();
   });
 
@@ -77,7 +77,7 @@ describe('GenerateAiScreen', () => {
           tagIds: [],
         },
       },
-      changeSummary: 'AI recipe',
+      changeSummary: 'Generated recipe',
       preview: {
         title: 'Cookies',
         servings: 12,

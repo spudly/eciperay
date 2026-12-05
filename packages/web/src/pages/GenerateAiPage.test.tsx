@@ -83,7 +83,7 @@ describe('GenerateAiPage', () => {
     expect(
       screen.getByRole('button', {name: 'Start planning~'}),
     ).toBeInTheDocument();
-    expect(screen.getByText('Generate with AI~')).toBeInTheDocument();
+    expect(screen.getByText('Generate~')).toBeInTheDocument();
   });
 
   test('starts session planning flow', async () => {
@@ -119,7 +119,7 @@ describe('GenerateAiPage', () => {
           tagIds: [],
         },
       },
-      changeSummary: 'AI recipe',
+      changeSummary: 'Generated recipe',
       preview: {
         title: 'Cookies',
         servings: 12,

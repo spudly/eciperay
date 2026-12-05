@@ -105,7 +105,7 @@ export const buildSubscriptionData = ({
         ? i18n._({
             id: 'profile.upsell',
             message:
-              'Plus ($3.99/mo) adds meal planning and more AI help; Power ($8.99/mo) adds API access.',
+              'Plus ($3.99/mo) adds meal planning and more help; Power ($8.99/mo) adds API access.',
           })
         : null,
     reconcilingText:

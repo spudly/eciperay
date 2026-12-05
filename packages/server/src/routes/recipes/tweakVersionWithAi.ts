@@ -190,7 +190,7 @@ export const tweakVersionWithAi = async (
     throw error;
   }
 
-  const changeSummary = `AI tweak: ${body.data.prompt.slice(0, 200)}`;
+  const changeSummary = `Tweak: ${body.data.prompt.slice(0, 200)}`;
   const newVersionId = await runTransactional(queryFn, async q => {
     const versionNumber = await getNextVersionNumber(recipeId, q);
     const version = await insertVersion(
