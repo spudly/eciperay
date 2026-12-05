@@ -22,7 +22,7 @@ describe('RecipesHeaderSearchToggle', () => {
 });
 
 describe('RecipesHeaderSearchField', () => {
-  it('renders the DS search field with the current term and forwards typing to the search state', async () => {
+  it('renders the search field with the current term and forwards typing to the search state', async () => {
     const onSearchChange = jest.fn();
     const {getByPlaceholderText} = await renderWithProviders(
       <RecipesHeaderSearchField

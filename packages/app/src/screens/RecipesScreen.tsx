@@ -48,7 +48,7 @@ type Props = {
 // syntax (#611). On the web the shell header search drives this
 // state; on native the stack header search does (#888, the
 // RecipesHeaderSearch host): a header toggle that expands to the
-// DS SearchField in the header's title slot, wired to the same
+// header search host in the header's title slot, wired to the same
 // `controls` pair the list view already receives.
 export const RecipesScreen = ({navigation}: Props) => {
   const {i18n} = useLingui();

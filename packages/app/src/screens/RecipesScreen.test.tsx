@@ -138,7 +138,7 @@ describe('RecipesScreen', () => {
   test('wires the header search toggle into the stack header (#888)', async () => {
     // The native header search: the screen sets its stack header
     // options with the collapsed toggle in the right slot; expanding
-    // it swaps the title slot to the DS search field driven by the
+    // it swaps the title slot to the header search field driven by the
     // same search state the list view receives.
     const setOptions = jest.fn();
     const navigation = {
