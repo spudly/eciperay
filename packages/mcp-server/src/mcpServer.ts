@@ -3,8 +3,8 @@ import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {createClient, type EciperayClientConfig} from './eciperayClient.js';
 import {registerTools} from './tools.js';
 
-export const MCP_SERVER_NAME = 'eciperay';
-export const MCP_SERVER_VERSION = '1.9.0';
+const MCP_SERVER_NAME = 'eciperay';
+const MCP_SERVER_VERSION = '1.9.0';
 
 /**
  * Build a transport-agnostic Eciperay MCP server. Callers choose how to expose

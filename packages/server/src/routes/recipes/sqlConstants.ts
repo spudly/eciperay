@@ -118,13 +118,13 @@ export const buildListPublicRecipesSql = (
 `;
 
 /** @deprecated Use buildListSharedWithMeSql */
-export const LIST_SHARED_WITH_ME_SQL = buildListSharedWithMeSql(
+const LIST_SHARED_WITH_ME_SQL = buildListSharedWithMeSql(
   'newest',
   'desc',
 );
 
 /** @deprecated Use buildListPublicRecipesSql */
-export const LIST_PUBLIC_RECIPES_SQL = buildListPublicRecipesSql(
+const LIST_PUBLIC_RECIPES_SQL = buildListPublicRecipesSql(
   'newest',
   'desc',
 );

@@ -6,7 +6,7 @@ import type {AuthedRequest} from './requireAuth.js';
 
 type QueryFn = typeof defaultQuery;
 
-export type AdminRequest = AuthedRequest & {isAdmin: boolean};
+type AdminRequest = AuthedRequest & {isAdmin: boolean};
 
 const IS_ADMIN_SQL = `select is_admin from users where id = $1`;
 

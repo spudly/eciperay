@@ -95,7 +95,7 @@ export const applyCategoryCuisineKeywords = (
   }
 };
 
-export const buildNutritionInformation = (
+const buildNutritionInformation = (
   nutrition: NutritionInfo,
 ): Record<string, unknown> => {
   const info: Record<string, unknown> = {

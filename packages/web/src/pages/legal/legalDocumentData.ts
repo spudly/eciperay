@@ -55,7 +55,7 @@ export const legalContactLinkSpan: LegalDocumentSpan = {
 };
 
 /** The operator intro sentence both documents open with. */
-export const legalOperatorIntroSpan: LegalDocumentSpan = textSpan(
+const legalOperatorIntroSpan: LegalDocumentSpan = textSpan(
   `Eciperay is operated by ${LEGAL_OPERATOR_NAME} ("we", "us", or "our"). Eciperay is not a registered legal entity.`,
 );
 

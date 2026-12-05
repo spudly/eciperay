@@ -94,15 +94,13 @@ jobs:
       - name: Lint GitHub Actions workflows
         run: npm run workflows:lint
 
-  # Issue #514 Phase 1: knip already runs in the local `npm run ci`
-  # aggregate but never in GitHub Actions, so dead code is invisible on
-  # PRs. Warn mode only: this job is deliberately NOT in ci-gate's
-  # needs and is not a required check — a knip finding (or knip itself
-  # erroring) can never fail a PR. Full output goes to the step summary.
+  # Knip runs in enforce mode: this job IS in ci-gate's needs and has
+  # no continue-on-error, so a dead-code finding fails the job and
+  # blocks merge. Full output still goes to the step summary, but the
+  # knip exit code is preserved and propagated.
   knip:
-    name: knip (warn mode)
+    name: knip
     needs: install
-    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -114,16 +112,22 @@ jobs:
         with:
           skip-install-on-cache-hit: 'true'
 
-      - name: Knip (warn mode, report to step summary)
+      - name: Knip (report to step summary)
         shell: bash
         run: |
+          set +e
+          output="$(npm run knip 2>&1)"
+          status=$?
+          set -e
+          printf '%s\n' "$output"
           {
-            echo '## Knip — warn mode (#514 Phase 1)'
+            echo '## Knip'
             echo ''
             echo '```text'
-            npm run knip 2>&1 || true
+            printf '%s\n' "$output"
             echo '```'
-          } | tee -a "$GITHUB_STEP_SUMMARY"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
   # Issue #804: jscpd was introduced in warn mode (#515 Phase 1) and is
   # now promoted to error mode — this job IS in ci-gate's needs and has
@@ -415,6 +419,7 @@ jobs:
       - setup
       - install
       - static
+      - knip
       - jscpd
       - typecheck
       - lint

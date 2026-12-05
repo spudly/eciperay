@@ -63,7 +63,7 @@ const StarRating = z.union([
  * the detail is optional metadata — send null for none (validated per
  * source type in lib/recipeProvenance.ts).
  */
-export const RecipeProvenanceSchema = z.object({
+const RecipeProvenanceSchema = z.object({
   source: z.enum([
     'original',
     'ai_generated',
@@ -78,7 +78,7 @@ export const RecipeProvenanceSchema = z.object({
   detail: z.string().nullable(),
 });
 
-export const RecipeVisibilitySchema = z.enum([
+const RecipeVisibilitySchema = z.enum([
   'private',
   'unlisted',
   'public',
@@ -314,9 +314,7 @@ export const AiNutritionResponseSchema = z.object({
 });
 
 export {
-  AiStepTimingResponseSchema,
   MealInputSchema,
-  MealPlanEntryInputSchema,
   MealPlanInputSchema,
   NutritionGoalsSchema,
 } from './mealSchemas.js';

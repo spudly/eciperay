@@ -80,7 +80,7 @@ const supabaseErrorAttributes = (
   ...(error?.code ? {supabase_error_code: error.code} : {}),
 });
 
-export const lookupAuthUserFromToken = async (
+const lookupAuthUserFromToken = async (
   token: string | null,
 ): Promise<AuthUserLookup> => {
   if (!token) {

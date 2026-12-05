@@ -19,7 +19,7 @@ type QueryFn = typeof defaultQuery;
 
 // ─── Saves ────────────────────────────────────────────────────────────────────
 
-export const SAVE_RECIPE_SQL = `
+const SAVE_RECIPE_SQL = `
   insert into saved_recipes (user_id, recipe_id)
   values ($1, $2)
   on conflict (user_id, recipe_id) do update
@@ -27,12 +27,12 @@ export const SAVE_RECIPE_SQL = `
   returning user_id, recipe_id, created_at
 `;
 
-export const UNSAVE_RECIPE_SQL = `
+const UNSAVE_RECIPE_SQL = `
   delete from saved_recipes
   where user_id = $1 and recipe_id = $2
 `;
 
-export const LIST_SAVED_RECIPES_SQL = `
+const LIST_SAVED_RECIPES_SQL = `
   select sr.user_id, sr.recipe_id, sr.created_at, rv.title
   from saved_recipes sr
   join recipes r on r.id = sr.recipe_id
@@ -87,7 +87,7 @@ export const listSavedRecipes = async (
 
 // ─── Hard hide (recipe_disinterest) ──────────────────────────────────────────
 
-export const HIDE_RECIPE_SQL = `
+const HIDE_RECIPE_SQL = `
   insert into recipe_disinterest (user_id, recipe_id)
   values ($1, $2)
   on conflict (user_id, recipe_id) do update
@@ -95,12 +95,12 @@ export const HIDE_RECIPE_SQL = `
   returning user_id, recipe_id, created_at
 `;
 
-export const UNHIDE_RECIPE_SQL = `
+const UNHIDE_RECIPE_SQL = `
   delete from recipe_disinterest
   where user_id = $1 and recipe_id = $2
 `;
 
-export const LIST_HIDDEN_RECIPES_SQL = `
+const LIST_HIDDEN_RECIPES_SQL = `
   select rd.user_id, rd.recipe_id, rd.created_at, rv.title
   from recipe_disinterest rd
   join recipes r on r.id = rd.recipe_id
@@ -155,7 +155,7 @@ export const listHiddenRecipes = async (
 
 // ─── Show less like this (recipe_show_less, soft negative) ───────────────────
 
-export const SHOW_LESS_SQL = `
+const SHOW_LESS_SQL = `
   insert into recipe_show_less (user_id, source_recipe_id)
   values ($1, $2)
   on conflict (user_id, source_recipe_id) do update
@@ -163,12 +163,12 @@ export const SHOW_LESS_SQL = `
   returning user_id, source_recipe_id, created_at
 `;
 
-export const UNDO_SHOW_LESS_SQL = `
+const UNDO_SHOW_LESS_SQL = `
   delete from recipe_show_less
   where user_id = $1 and source_recipe_id = $2
 `;
 
-export const LIST_SHOW_LESS_SQL = `
+const LIST_SHOW_LESS_SQL = `
   select rsl.user_id, rsl.source_recipe_id, rsl.created_at, rv.title
   from recipe_show_less rsl
   join recipes r on r.id = rsl.source_recipe_id
@@ -227,14 +227,14 @@ export const listShowLess = async (
 
 // ─── Follows ──────────────────────────────────────────────────────────────────
 
-export const FIND_USER_BY_ID_SQL = `
+const FIND_USER_BY_ID_SQL = `
   select id, email, display_name
   from users
   where id = $1
   limit 1
 `;
 
-export const FOLLOW_USER_SQL = `
+const FOLLOW_USER_SQL = `
   insert into user_follows (follower_id, followee_id)
   values ($1, $2)
   on conflict (follower_id, followee_id) do update
@@ -242,12 +242,12 @@ export const FOLLOW_USER_SQL = `
   returning follower_id, followee_id, created_at
 `;
 
-export const UNFOLLOW_USER_SQL = `
+const UNFOLLOW_USER_SQL = `
   delete from user_follows
   where follower_id = $1 and followee_id = $2
 `;
 
-export const LIST_FOLLOWS_SQL = `
+const LIST_FOLLOWS_SQL = `
   select uf.follower_id, uf.followee_id, uf.created_at,
          u.email as followee_email,
          u.display_name as followee_display_name
@@ -331,7 +331,7 @@ export const listFollows = async (
 
 // ─── Interest signals (soft) ─────────────────────────────────────────────────
 
-export const RECORD_INTEREST_SIGNAL_SQL = `
+const RECORD_INTEREST_SIGNAL_SQL = `
   insert into recipe_interest_signals (user_id, recipe_id, signal, dwell_ms)
   values ($1, $2, $3, $4)
   returning id, user_id, recipe_id, signal, dwell_ms, created_at

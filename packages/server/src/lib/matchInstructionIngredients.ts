@@ -112,7 +112,7 @@ function tokenForms(token: string): Set<string> {
 }
 
 /** Significant tokens of an ingredient name: preparation and qualifier words removed. */
-export function ingredientNameTokens(name: string): string[] {
+function ingredientNameTokens(name: string): string[] {
   const tokens = tokenize(name).filter(
     (token) => !PREPARATION_WORDS.has(token) && !QUALIFIER_WORDS.has(token),
   );

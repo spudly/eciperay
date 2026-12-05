@@ -9,7 +9,7 @@ import {serverLog} from '../../lib/posthogLogs.js';
  * Defaults to the sandbox API until Stephen cuts over to production, same as
  * portalLink.
  */
-export const paddleApiBase = (): string =>
+const paddleApiBase = (): string =>
   process.env['PADDLE_API_BASE'] ?? 'https://sandbox-api.paddle.com';
 
 /**

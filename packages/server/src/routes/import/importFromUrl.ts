@@ -29,9 +29,9 @@ type QueryFn = typeof defaultQuery;
 // the route instead of escaping to the global error handler, which can
 // only emit the generic 'AI service error' / 'Internal server error'
 // strings and gives the user nothing to act on.
-export const URL_IMPORT_FETCH_ERROR =
+const URL_IMPORT_FETCH_ERROR =
   "We couldn't fetch that page — the site may be blocking imports. Try pasting the recipe text instead.";
-export const URL_IMPORT_NO_RECIPE_ERROR =
+const URL_IMPORT_NO_RECIPE_ERROR =
   "Sorry, we weren't able to find the recipe on that page.";
 
 // Some recipe sites refuse the bot user agent from datacenter IPs
@@ -57,9 +57,9 @@ const BOT_REFUSAL_STATUSES = new Set([401, 403, 429]);
 // original-status where relevant) so fetchPage can log one structured
 // line per fallback attempt. The log line never carries the token, the
 // token-bearing proxy URL, or the target URL beyond its host.
-export type FetchErrorClass = 'http' | 'timeout' | 'network';
+type FetchErrorClass = 'http' | 'timeout' | 'network';
 
-export class FetchFailure extends Error {
+class FetchFailure extends Error {
   readonly status: number | null;
   readonly errorClass: FetchErrorClass;
   readonly originalStatus: number | null;
@@ -78,7 +78,7 @@ export class FetchFailure extends Error {
   }
 }
 
-export const fetchErrorClassOf = (error: unknown): FetchErrorClass => {
+const fetchErrorClassOf = (error: unknown): FetchErrorClass => {
   if (error instanceof FetchFailure) {
     return error.errorClass;
   }
@@ -88,7 +88,7 @@ export const fetchErrorClassOf = (error: unknown): FetchErrorClass => {
     : 'network';
 };
 
-export const fetchStatusOf = (error: unknown): number | null =>
+const fetchStatusOf = (error: unknown): number | null =>
   error instanceof FetchFailure ? error.status : null;
 
 const hostOf = (url: string): string => {
