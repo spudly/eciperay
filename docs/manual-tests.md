@@ -330,7 +330,7 @@ page components, `packages/server` recipe routes,
 `packages/server/src/lib/loadPublicRecipe.ts`, the SSR route registration in
 `packages/server/src/server.ts` / `createApp`, the `SSR_PUBLIC_RECIPE` and
 `SSR_RENDERER_BUNDLE_PATH` settings, `fly.toml`, `Dockerfile`, and the SSR
-bundle build (`packages/server/scripts/buildSsrBundle.mjs`),
+bundle build (`packages/server/scripts/buildSsrBundle.ts`),
 `packages/server/src/lib/autoGenerateRecipeImage.ts`,
 `packages/server/src/db/migrations/022_recipe_auto_image_attempt.sql`,
 `packages/web/src/pages/RecipeFormHost.tsx`,
@@ -956,7 +956,7 @@ rotation route),
 `packages/server/src/lib/loadPublicRecipe.ts`, the SSR route registration in
 `packages/server/src/server.ts` / `createApp`, the `SSR_PUBLIC_RECIPE` and
 `SSR_RENDERER_BUNDLE_PATH` settings, `fly.toml`, `Dockerfile`, and the SSR
-bundle build (`packages/server/scripts/buildSsrBundle.mjs`).
+bundle build (`packages/server/scripts/buildSsrBundle.ts`).
 
 ---
 

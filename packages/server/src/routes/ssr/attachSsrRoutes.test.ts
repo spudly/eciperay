@@ -109,7 +109,7 @@ describe('attachSsrRoutes renderer loading', () => {
   test('loads the bundled renderer named by SSR_RENDERER_BUNDLE_PATH', async () => {
     process.env['SSR_PUBLIC_RECIPE'] = '1';
     process.env['SSR_RENDERER_BUNDLE_PATH'] = fileURLToPath(
-      new URL('../../test/fixtures/fakeSsrBundle.mjs', import.meta.url),
+      new URL('../../test/fixtures/fakeSsrBundle.ts', import.meta.url),
     );
     mockPublicRecipeQueries();
 
@@ -145,7 +145,7 @@ describe('attachSsrRoutes recipes renderer loading', () => {
   test('loads the bundled recipes renderer sibling to SSR_RENDERER_BUNDLE_PATH', async () => {
     process.env['SSR_PUBLIC_RECIPE'] = '1';
     process.env['SSR_RENDERER_BUNDLE_PATH'] = fileURLToPath(
-      new URL('../../test/fixtures/fakeSsrBundle.mjs', import.meta.url),
+      new URL('../../test/fixtures/fakeSsrBundle.ts', import.meta.url),
     );
     mockQuery.mockResolvedValue(
       makeQueryResult([

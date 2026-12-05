@@ -20,7 +20,7 @@ import {buildPublicRecipeCanonicalUrl, getWebAppBaseUrl} from './seoUrls.js';
  * lives in renderServerPage.tsx. The route-wiring tranche (#517) serves it at
  * GET /recipe/:id/:slug behind the SSR_PUBLIC_RECIPE flag; the findings and
  * measurements live in docs/ssr-phase0-inventory.md. Production loads this
- * module through the bundled SSR runtime entry (scripts/buildSsrBundle.mjs →
+ * module through the bundled SSR runtime entry (scripts/buildSsrBundle.ts →
  * dist-ssr/renderPublicRecipe.mjs, wired in attachSsrRoutes via
  * SSR_RENDERER_BUNDLE_PATH), because the DS module graph ships untranspiled ESM
  * plain Node cannot load (the Jest pipeline and tsx dev entry apply the web
