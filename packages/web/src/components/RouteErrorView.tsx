@@ -1,6 +1,14 @@
 import {RouteErrorPage} from '@spudly/ui';
 
-type RouteErrorViewProps = {isNotFound: boolean};
+type RouteErrorViewProps = {
+  isNotFound: boolean;
+  /**
+   * An optional in-place recovery action (the DS page's #765 action):
+   * a host whose error is transient — a failed fetch it can retry —
+   * passes its retry here; absent, rendering is unchanged.
+   */
+  action?: {label: string; onPress: () => void};
+};
 
 /**
  * Presentation for the app-level route error page (eciperay#257). A 404 gets a
@@ -12,7 +20,7 @@ type RouteErrorViewProps = {isNotFound: boolean};
  * title/message overrides so the wording is unchanged. The page's defaults
  * already cover the home destination ("/") and label ("Go to the home page").
  */
-export const RouteErrorView = ({isNotFound}: RouteErrorViewProps) => {
+export const RouteErrorView = ({isNotFound, action}: RouteErrorViewProps) => {
   return (
     <RouteErrorPage
       variant={isNotFound ? 'notFound' : 'error'}
@@ -22,6 +30,7 @@ export const RouteErrorView = ({isNotFound}: RouteErrorViewProps) => {
           ? "The page you're looking for doesn't exist or may have moved."
           : 'An unexpected error occurred while loading this page.'
       }
+      action={action}
     />
   );
 };
