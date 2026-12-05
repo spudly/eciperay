@@ -445,6 +445,33 @@ describe('RecipeDetailPage', () => {
     }
   });
 
+  test('shows not found with no retry action when the app-route query resolves without data', async () => {
+    const useQuerySpy = vi
+      .spyOn(ReactQuery, 'useQuery')
+      .mockReturnValue({
+        data: undefined,
+        error: null,
+        isError: false,
+        isLoading: false,
+        isPending: false,
+        status: 'success',
+      } as unknown as ReactQuery.UseQueryResult);
+
+    try {
+      await renderDetailAt('/recipes/recipe-uuid-1');
+      // A settled fetch with no recipe and no error is an answer —
+      // not found — so the error view carries no Try again action
+      // (the line-473 action ternary's undefined arm).
+      expect(screen.getByText('Page not found')).toBeInTheDocument();
+      expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', {name: 'Try again'}),
+      ).not.toBeInTheDocument();
+    } finally {
+      useQuerySpy.mockRestore();
+    }
+  });
+
   test('stays on the loading state for a signed-out viewer holding a cached recipe', async () => {
     const recipe = makeRecipeDetail({userId: 'other-user'});
     const useQuerySpy = vi
