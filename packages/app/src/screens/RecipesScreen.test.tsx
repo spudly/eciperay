@@ -125,14 +125,43 @@ describe('RecipesScreen', () => {
     const {findByLabelText, queryByPlaceholderText} =
       await renderWithProviders(<RecipesScreen />);
     // The screen still renders its recipes, but the single-search
-    // adoption removed the page's search field: native has no shell
-    // header search, so the screen's search state (still passed to
-    // its view as the search/onSearchChange pair) has no field
-    // driving it.
+    // adoption removed the page's search field: on native the
+    // search field lives in the stack header (#888 — see the
+    // header-wiring test below), not in the page, so no in-page
+    // field renders here (this render passes no navigation).
     expect(await findByLabelText('Pasta')).toBeTruthy();
     expect(queryByPlaceholderText('Search recipes…')).toBeNull();
     expect(mockListViewProps?.search).toBe('');
     expect(typeof mockListViewProps?.onSearchChange).toBe('function');
+  });
+
+  test('wires the header search toggle into the stack header (#888)', async () => {
+    // The native header search: the screen sets its stack header
+    // options with the collapsed toggle in the right slot; expanding
+    // it swaps the title slot to the DS search field driven by the
+    // same search state the list view receives.
+    const setOptions = jest.fn();
+    const navigation = {
+      setOptions,
+    } as unknown as Parameters<typeof RecipesScreen>[0]['navigation'];
+    await renderWithProviders(<RecipesScreen navigation={navigation} />);
+
+    expect(setOptions).toHaveBeenCalled();
+    const collapsedOptions =
+      setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
+    expect(collapsedOptions.headerTitle).toBeUndefined();
+    expect(typeof collapsedOptions.headerRight).toBe('function');
+
+    const {getByText} = await renderWithProviders(
+      collapsedOptions.headerRight({}),
+    );
+    fireEvent.press(getByText('Search'));
+
+    await waitFor(() => {
+      const expandedOptions =
+        setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
+      expect(typeof expandedOptions.headerTitle).toBe('function');
+    });
   });
 
   test('shows recipe thumbnail when imageUrl is present', async () => {

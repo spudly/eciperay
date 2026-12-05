@@ -5,11 +5,24 @@ import {
   useRecipeListFilters,
 } from '@eciperay/client';
 import {useLingui} from '@lingui/react';
+import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useInfiniteQuery} from '@tanstack/react-query';
-import {useCallback} from 'react';
+import {useCallback, useEffect, useMemo, useState} from 'react';
 
+import {
+  RecipesHeaderSearchField,
+  RecipesHeaderSearchToggle,
+} from '../hosts/recipes/RecipesHeaderSearch';
 import {RecipesListView} from '../hosts/recipes/RecipesListView';
 import {eciperay} from '../lib/api';
+import type {RecipesStackParamList} from '../navigation/types';
+
+type Props = {
+  navigation?: NativeStackScreenProps<
+    RecipesStackParamList,
+    'RecipesList'
+  >['navigation'];
+};
 
 // No flex wrapper around the list host (#815): the DS RecipesPage's
 // own root is the bounded flex frame (its ScreenContainer is a
@@ -32,13 +45,58 @@ import {eciperay} from '../lib/api';
 // page's single search state governs every section. Since the
 // single-search adoption (#806, DS #973) the DS page renders no
 // search field of its own — filtering lives in the search query's
-// syntax (#611) — and there is no shell header search on native, so
-// the screen's search state currently has no native field driving
-// it; the queries still run under it (default term) exactly as the
-// web host's header-driven state runs under its field.
-export const RecipesScreen = () => {
+// syntax (#611). On the web the shell header search drives this
+// state; on native the stack header search does (#888, the
+// RecipesHeaderSearch host): a header toggle that expands to the
+// DS SearchField in the header's title slot, wired to the same
+// `controls` pair the list view already receives.
+export const RecipesScreen = ({navigation}: Props) => {
   const {i18n} = useLingui();
   const {filters, controls} = useRecipeListFilters();
+  const [headerSearchExpanded, setHeaderSearchExpanded] = useState(false);
+
+  const expandHeaderSearch = useCallback(() => {
+    setHeaderSearchExpanded(true);
+  }, []);
+  const collapseHeaderSearch = useCallback(() => {
+    setHeaderSearchExpanded(false);
+  }, []);
+
+  // The header options are rebuilt only when the expansion state or
+  // the term changes, and the field/toggle are stable component
+  // types, so a keystroke updates the header in place instead of
+  // remounting it (which would drop the field's focus mid-typing).
+  const headerOptions = useMemo(
+    () =>
+      headerSearchExpanded
+        ? {
+            headerTitle: () => (
+              <RecipesHeaderSearchField
+                search={controls.search}
+                onSearchChange={controls.onSearchChange}
+                onCollapse={collapseHeaderSearch}
+              />
+            ),
+            headerRight: undefined,
+          }
+        : {
+            headerTitle: undefined,
+            headerRight: () => (
+              <RecipesHeaderSearchToggle onExpand={expandHeaderSearch} />
+            ),
+          },
+    [
+      headerSearchExpanded,
+      controls.search,
+      controls.onSearchChange,
+      collapseHeaderSearch,
+      expandHeaderSearch,
+    ],
+  );
+
+  useEffect(() => {
+    navigation?.setOptions(headerOptions);
+  }, [navigation, headerOptions]);
 
   const ownQuery = useInfiniteQuery(
     recipeListInfiniteQueryOptions(params => eciperay.recipes.list(params), filters),
