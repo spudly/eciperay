@@ -4,12 +4,12 @@ import {supabase} from '../supabase.js';
 
 import {logger} from './logger.js';
 
-export const RECIPE_IMAGES_BUCKET = 'recipe-images';
-export const MIN_IMAGE_WIDTH = 16;
-export const MAX_IMAGE_WIDTH = 1600;
+const RECIPE_IMAGES_BUCKET = 'recipe-images';
+const MIN_IMAGE_WIDTH = 16;
+const MAX_IMAGE_WIDTH = 1600;
 export const IMAGE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
-export type StoredImage = {buffer: Buffer; contentType: string | null};
+type StoredImage = {buffer: Buffer; contentType: string | null};
 
 export type ImageStorage = {
   download: (key: string) => Promise<StoredImage | null>;

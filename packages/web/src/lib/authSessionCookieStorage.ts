@@ -48,7 +48,7 @@ const sessionExpiry = (value: string): Date | null => {
   return null;
 };
 
-export const writeAuthSessionCookie = (
+const writeAuthSessionCookie = (
   key: string,
   value: string,
   jar: CookieJar = documentCookieJar,

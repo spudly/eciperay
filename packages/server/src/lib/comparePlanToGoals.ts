@@ -63,7 +63,7 @@ const fieldProgress = (
   };
 };
 
-export const dailyActualFromPlanNutrition = (
+const dailyActualFromPlanNutrition = (
   nutrition: MealPlanNutrition | AggregatedNutrition | null,
 ): AggregatedNutrition | null => {
   if (!nutrition) {

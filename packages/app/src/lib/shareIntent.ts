@@ -8,7 +8,7 @@
 // once a session exists (nothing is persisted — a process death drops
 // the held share, which matches the approved plan).
 
-export type SharePayloadFile = {
+type SharePayloadFile = {
   mimeType?: string | null;
   path?: string | null;
 };

@@ -502,6 +502,3 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
 
 export type MealPlanInlineEditing = ReturnType<typeof useMealPlanInlineEditing>;
 
-// Re-exported for the detail view's entry mapping: DS entries
-// are keyed by client key, per the plan for #646 tranche 1.
-export {mealPlanEntryClientKey};
