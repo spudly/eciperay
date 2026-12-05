@@ -11,6 +11,10 @@ import type {EntitledRequest} from '../../middleware/loadEntitlement.js';
 import {serializeErrorForLog} from '../../lib/aiServiceDiagnostics.js';
 import {generateRecipeImagePrompt} from '../../lib/generateRecipeImagePrompt.js';
 import {generateRecipeImageWithOpenAi} from '../../lib/generateRecipeImageWithOpenAi.js';
+import {
+  failureSignatureFor,
+  recordHandledFailure,
+} from '../../lib/handledFailures.js';
 import {serverLog} from '../../lib/posthogLogs.js';
 import {GenerateRecipeImageSchema, validate} from '../../lib/schemas.js';
 
@@ -94,6 +98,11 @@ export const generateRecipeImage = async (
         totalDurationMs: Date.now() - startedAt,
         ...serializeErrorForLog(error_),
       });
+      recordHandledFailure(
+        'recipe_image_generation',
+        failureSignatureFor(error_),
+        {step: 'anthropic_prompt'},
+      );
       throw error_;
     }
 
@@ -114,6 +123,11 @@ export const generateRecipeImage = async (
         totalDurationMs: Date.now() - startedAt,
         ...serializeErrorForLog(error_),
       });
+      recordHandledFailure(
+        'recipe_image_generation',
+        failureSignatureFor(error_),
+        {step: 'openai_image'},
+      );
       throw error_;
     }
 
