@@ -93,11 +93,24 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
     });
   }, [recipeId, session, invalidateRecentlyViewed]);
 
-  // The public fetch: the signed-out viewer's only path, and the
-  // public route's source of the canonical slug and the document
-  // head's data for every viewer.
+  // The public response is viewer-relative — it carries
+  // `viewerIsOwner` only when the request presented the viewer's
+  // token — so its cache key carries the viewer (#877). On a cold
+  // load this fetch fires before the session has been restored,
+  // leaves with no bearer token, and comes back as the anonymous
+  // view; under a viewer-independent key that tokenless response
+  // stayed cached and kept serving the guest view after sign-in
+  // resolved, so the owner silently got the guest form. Scoping
+  // the key to the viewer makes the anonymous response unreachable
+  // for a signed-in viewer: when the session arrives, the fetch
+  // runs again with the token attached. (The authenticated fetch
+  // needs no scoping: it only ever runs with a session present.)
+  const viewerKey = session?.user.id ?? 'anonymous';
   const publicQuery = useQuery({
-    queryKey: queryKeys.publicRecipe(recipeId, slug, shareToken),
+    queryKey: [
+      ...queryKeys.publicRecipe(recipeId, slug, shareToken),
+      viewerKey,
+    ],
     queryFn: () =>
       eciperay.recipes.getPublic(recipeId, {slug, shareToken}),
     enabled: publicRoute && recipeId.length > 0 && Boolean(slug),
