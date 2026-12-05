@@ -167,7 +167,10 @@ describe('useAccessTokensProps', () => {
   test('reports the token id being revoked while the revoke is pending', async () => {
     const {client, account} = makeClient();
     account.revokePersonalAccessToken.mockImplementation(
-      () => new Promise(() => {}),
+      () =>
+        new Promise(() => {
+          void 0;
+        }),
     );
     const {wrapper} = makeHookWrapper();
     const {result} = renderHook(() => useAccessTokensProps(client), {wrapper});

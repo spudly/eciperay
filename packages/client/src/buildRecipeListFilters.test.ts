@@ -5,21 +5,37 @@ const fields = (
   overrides: Partial<FilterFieldState> = {},
 ): FilterFieldState => ({
   search: '',
-  setSearch: () => {},
+  setSearch: () => {
+    void 0;
+  },
   ingredient: '',
-  setIngredient: () => {},
+  setIngredient: () => {
+    void 0;
+  },
   minCalories: '',
-  setMinCalories: () => {},
+  setMinCalories: () => {
+    void 0;
+  },
   maxCalories: '',
-  setMaxCalories: () => {},
+  setMaxCalories: () => {
+    void 0;
+  },
   minSatiety: '',
-  setMinSatiety: () => {},
+  setMinSatiety: () => {
+    void 0;
+  },
   maxSatiety: '',
-  setMaxSatiety: () => {},
+  setMaxSatiety: () => {
+    void 0;
+  },
   sort: 'newest',
-  setSort: () => {},
+  setSort: () => {
+    void 0;
+  },
   sortDir: 'desc',
-  setSortDir: () => {},
+  setSortDir: () => {
+    void 0;
+  },
   ...overrides,
 });
 

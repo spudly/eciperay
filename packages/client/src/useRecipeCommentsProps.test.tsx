@@ -142,7 +142,12 @@ describe('useRecipeCommentsProps', () => {
 
   test('reports loading while the query is in flight', () => {
     const {client, recipes} = makeClient();
-    recipes.listComments.mockImplementation(() => new Promise(() => {}));
+    recipes.listComments.mockImplementation(
+      () =>
+        new Promise(() => {
+          void 0;
+        }),
+    );
     const {wrapper} = makeHookWrapper('user-uuid-1');
     const {result} = renderHook(
       () => useRecipeCommentsProps(client, {recipeId: 'recipe-uuid-1'}),
