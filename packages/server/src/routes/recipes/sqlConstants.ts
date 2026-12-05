@@ -117,18 +117,6 @@ export const buildListPublicRecipesSql = (
   limit $1 offset $2
 `;
 
-/** @deprecated Use buildListSharedWithMeSql */
-const LIST_SHARED_WITH_ME_SQL = buildListSharedWithMeSql(
-  'newest',
-  'desc',
-);
-
-/** @deprecated Use buildListPublicRecipesSql */
-const LIST_PUBLIC_RECIPES_SQL = buildListPublicRecipesSql(
-  'newest',
-  'desc',
-);
-
 export const LIST_PUBLIC_RECIPES_SITEMAP_SQL = `
   select r.id, r.slug, rv.updated_at
   from recipes r

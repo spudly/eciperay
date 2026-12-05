@@ -17,9 +17,8 @@ import type {
 // Lingui catalogs: the content files are builder functions that
 // resolve every span's text through `i18n._` at render time, and
 // the shared frame/footer labels below resolve the same way. The
-// en-US constants (`sharedFooter`, `legalDocumentFrameProps`,
-// `legalOperatorIntroSpan`) remain as the locale-free defaults for
-// callers that do not resolve copy.
+// en-US constants (`sharedFooter`, `legalDocumentFrameProps`) remain
+// as the locale-free defaults for callers that do not resolve copy.
 
 export const textSpan = (text: string): LegalDocumentSpan => ({
   type: 'text',
@@ -53,11 +52,6 @@ export const legalContactLinkSpan: LegalDocumentSpan = {
   label: LEGAL_CONTACT_EMAIL,
   href: `mailto:${LEGAL_CONTACT_EMAIL}`,
 };
-
-/** The operator intro sentence both documents open with. */
-const legalOperatorIntroSpan: LegalDocumentSpan = textSpan(
-  `Eciperay is operated by ${LEGAL_OPERATOR_NAME} ("we", "us", or "our"). Eciperay is not a registered legal entity.`,
-);
 
 /** The operator intro sentence, resolved through the Lingui catalogs. */
 export const buildLegalOperatorIntroSpan = (i18n: I18n): LegalDocumentSpan =>
