@@ -1,5 +1,16 @@
 # @eciperay/server
 
+## 1.36.2
+
+### Patch Changes
+
+- 571e38a: Fix recipe image generation requesting 1536x1024 from the image model
+  instead of 1200x1200, which gpt-image-2.5-flare rejects — this broke all
+  automatic recipe image generation.
+- @eciperay/client@1.36.2
+  - @eciperay/mcp-server@1.36.2
+  - @eciperay/types@1.36.2
+
 ## 1.36.1
 
 ### Patch Changes
