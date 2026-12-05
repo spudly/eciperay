@@ -696,6 +696,16 @@ via Meals case 1 and do not delete it until this section is done.)
     day. **Expected:** the entry moves to that day without any dragging. In
     the native app, use "Move to day…" the same way (native has no drag in
     this tranche — the picker is its cross-day path).
+12. **Undo snackbar (#777 tranche 1).** On web, drag an entry to another
+    day (case 11). **Expected:** a snackbar appears at the bottom naming
+    the move (Moved “<title>”) with an Undo action; pressing Undo
+    restores the entry to its original day and position, and the restore
+    survives a reload. Delete an entry from the detail. **Expected:** the
+    snackbar names the deletion (Deleted “<title>”); pressing Undo
+    restores the entry exactly (day, order, quantity, servings). Make two
+    undoable edits in a row: only the second is offered for undo. Leave a
+    snackbar alone: it dismisses itself after about 8 seconds. Repeat the
+    delete and "Move to day…" cases in the native app.
 
 **Run when:**
 `packages/app/src/screens/{MealPlanDetail,MealPlanEdit}Screen.tsx`,

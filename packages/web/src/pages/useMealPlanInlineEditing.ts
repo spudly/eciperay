@@ -4,6 +4,7 @@ import {
   buildMealInputWithoutMember,
   buildMealInputsForMemberMove,
   buildWrappedMealInput,
+  captureMealPlanUndo,
   errorMessage,
   groupMealPlanEntriesByDay,
   mealPlanDragOutcomeForDragIds,
@@ -12,13 +13,15 @@ import {
   recipeFormSearchQueryOptions,
   saveMealEdit,
   saveMealPlanEdit,
+  saveMealPlanUndo,
   useDebouncedValue,
   type MealPlanDragOutcome,
   type MealPlanEntryEdit,
+  type MealPlanUndo,
 } from '@eciperay/client';
 import type {MealPlanDetail, MealPlanEntry} from '@eciperay/types';
 import {useMutation, useQueries, useQuery, useQueryClient} from '@tanstack/react-query';
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 
 import {eciperay as api} from '../lib/api.js';
 
@@ -56,6 +59,9 @@ export type MealPlanPickerOption = {
 
 type DsEntryLike = {id: string; kind: 'meal' | 'recipe'; targetId: string; title: string};
 type DsMemberLike = {id: string; targetId?: string; title: string};
+
+/** The undo snackbar's auto-dismiss window (#777, tranche 1). */
+const UNDO_SNACKBAR_AUTO_DISMISS_MS = 8000;
 
 export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
   const queryClient = useQueryClient();
@@ -113,6 +119,16 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
     void queryClient.invalidateQueries({queryKey: queryKeys.mealPlans()});
   };
 
+  // Undo snackbar (#777, tranche 1): a drag (moveEntry) or
+  // delete captures the pre-mutation entry snapshot here; when
+  // the save lands, the snapshot becomes the pending undo the
+  // page renders as a snackbar. The capture rides a ref from
+  // runPlanEdit to the mutation's onSuccess — a failed save
+  // offers no undo, and a second mutation replaces (or, for a
+  // non-undoable edit, clears) the pending one.
+  const [pendingUndo, setPendingUndo] = useState<MealPlanUndo | null>(null);
+  const undoCaptureRef = useRef<MealPlanUndo | null>(null);
+
   const planMutation = useMutation({
     mutationFn: (edit: MealPlanEntryEdit) =>
       saveMealPlanEdit({
@@ -123,6 +139,28 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
       }),
     onSuccess: saved => {
       setEditingError(null);
+      setPendingUndo(undoCaptureRef.current);
+      undoCaptureRef.current = null;
+      invalidatePlan(saved);
+    },
+    onError: error => {
+      undoCaptureRef.current = null;
+      setEditingError(errorMessage(error));
+      invalidatePlan();
+    },
+  });
+
+  const undoMutation = useMutation({
+    mutationFn: (undo: MealPlanUndo) =>
+      saveMealPlanUndo({
+        plan,
+        undo,
+        put: (id, input) => api.mealPlans.put(id, input),
+        refetch: id => api.mealPlans.get(id),
+      }),
+    onSuccess: saved => {
+      setEditingError(null);
+      setPendingUndo(null);
       invalidatePlan(saved);
     },
     onError: error => {
@@ -130,6 +168,35 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
       invalidatePlan();
     },
   });
+
+  const undoLastEdit = () => {
+    if (pendingUndo) {
+      undoMutation.mutate(pendingUndo);
+    }
+  };
+
+  const dismissUndo = () => {
+    setPendingUndo(null);
+  };
+
+  // Auto-dismiss (#777, tranche 1): the DS Snackbar is purely
+  // presentational and runs no timer — its contract leaves the
+  // lifecycle, including auto-dismiss timing, to the host's
+  // pending-undo hook. A pending undo dismisses itself after
+  // the snackbar window; a replaced undo (a new message)
+  // restarts the window.
+  const pendingUndoMessage = pendingUndo?.message;
+  useEffect(() => {
+    if (!pendingUndoMessage) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      setPendingUndo(null);
+    }, UNDO_SNACKBAR_AUTO_DISMISS_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [pendingUndoMessage]);
 
   const mealMutation = useMutation({
     mutationFn: (args: {
@@ -149,6 +216,9 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
     },
     onSuccess: (saved, args) => {
       setEditingError(null);
+      // A meal-content edit is not captured as an undo, and it
+      // invalidates a pending plan undo's snapshot (#777).
+      setPendingUndo(null);
       queryClient.setQueryData(queryKeys.meal(args.mealId), saved);
       void queryClient.invalidateQueries({queryKey: queryKeys.meals()});
       // Member changes move the plan's nutrition and counts.
@@ -161,6 +231,9 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
 
   const runPlanEdit = (edit: MealPlanEntryEdit) => {
     setEditingError(null);
+    // Capture BEFORE the mutation runs: the snapshot is the
+    // plan's entries as they are now (#777, tranche 1).
+    undoCaptureRef.current = captureMealPlanUndo(plan, edit);
     planMutation.mutate(edit);
   };
 
@@ -293,6 +366,10 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
     },
     onSuccess: saved => {
       setEditingError(null);
+      // Meal-content drag outcomes write through the meals API
+      // too, so a plan-entry snapshot cannot undo them (#777):
+      // they capture no undo and clear any pending one.
+      setPendingUndo(null);
       void queryClient.invalidateQueries({queryKey: queryKeys.meals()});
       invalidatePlan(saved ?? undefined);
     },
@@ -313,7 +390,8 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
     }
     setEditingError(null);
     if (outcome.kind === 'planEdit') {
-      planMutation.mutate(outcome.edit);
+      // A plan-shaped drag is an undoable moveEntry edit (#777).
+      runPlanEdit(outcome.edit);
     } else {
       dragMutation.mutate(outcome);
     }
@@ -484,10 +562,16 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
     moveEntries,
     moveEntryToDay,
     editingError,
+    pendingUndo,
+    undoLastEdit,
+    dismissUndo,
     focusedDayId,
     mealDetailsByMealId,
     isSaving:
-      planMutation.isPending || mealMutation.isPending || dragMutation.isPending,
+      planMutation.isPending ||
+      mealMutation.isPending ||
+      dragMutation.isPending ||
+      undoMutation.isPending,
     picker,
     closePicker: () => {
       setPicker(null);

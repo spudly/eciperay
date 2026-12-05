@@ -10,6 +10,7 @@ import React, {act} from 'react';
 import {renderWithProviders} from '../../__tests__/testUtils';
 
 import {MealPlanDetailView} from './MealPlanDetailView';
+import type {MealPlanInlineEditing} from './useMealPlanInlineEditing';
 
 /**
  * The MealPlanDetailView host contract (#49, Wave A): the design system's
@@ -533,6 +534,42 @@ describe('MealPlanDetailView', () => {
     expect(sawPress).toBe(false);
     expect(sawDisabled).toBe(true);
     expect(Linking.openURL).not.toHaveBeenCalledWith('app://recipes/recipe-1');
+  });
+
+  test('renders the undo snackbar from a pending undo and routes its presses (#777)', async () => {
+    const onUndo = jest.fn();
+    const onDismiss = jest.fn();
+    const inlineEditing = {
+      editingError: null,
+      focusedDayId: null,
+      handlers: {
+        onAddMealToDay: jest.fn(),
+        onAddRecipeToDay: jest.fn(),
+        onAddRecipeToMeal: jest.fn(),
+        onDeleteEntry: jest.fn(),
+        onEntryQuantityChange: jest.fn(),
+        onEntryServingsChange: jest.fn(),
+        onDeleteMember: jest.fn(),
+        onMemberServingsChange: jest.fn(),
+        onFocusedDayChange: jest.fn(),
+      },
+      pendingUndo: {entries: [], message: 'Deleted “Test Recipe”'},
+      undoLastEdit: onUndo,
+      dismissUndo: onDismiss,
+      mealDetailsByMealId: new Map(),
+    } as unknown as MealPlanInlineEditing;
+    const {findByLabelText, findByText} = await renderWithProviders(
+      <MealPlanDetailView
+        plan={makePlan()}
+        inlineEditing={inlineEditing}
+        {...handlers()}
+      />,
+    );
+    expect(await findByText('Deleted “Test Recipe”')).toBeTruthy();
+    fireEvent.press(await findByLabelText('Undo the last meal plan edit'));
+    expect(onUndo).toHaveBeenCalledTimes(1);
+    fireEvent.press(await findByLabelText('Dismiss the undo message'));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
   test('routes the Shopping list and Edit actions', async () => {
