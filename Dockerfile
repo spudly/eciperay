@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:22-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /app
 ENV HUSKY=0
 
@@ -88,7 +88,7 @@ RUN npm run build --workspace=packages/web
 COPY packages/server packages/server
 RUN npm run build:ssr --workspace=@eciperay/server
 
-FROM node:22-bookworm-slim AS runner
+FROM node:26-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV HUSKY=0
