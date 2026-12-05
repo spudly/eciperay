@@ -121,8 +121,9 @@ export const applyNutritionField = (
   jsonLd: Record<string, unknown>,
   recipe: PublicRecipeDetail,
 ): void => {
-  if (recipe.nutrition && recipe.nutrition.status === 'ready') {
-    jsonLd['nutrition'] = buildNutritionInformation(recipe.nutrition);
+  const {nutrition} = recipe;
+  if (nutrition?.status === 'ready') {
+    jsonLd['nutrition'] = buildNutritionInformation(nutrition);
   }
 };
 

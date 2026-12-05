@@ -147,8 +147,9 @@ describe('envShim', () => {
 
     writeEnvShim({monorepoRoot: root, outputPath});
 
-    expect(fs.readFileSync(outputPath, 'utf8')).toContain(
-      'https://www.eciperay.com/api',
-    );
+    const shim = require(outputPath);
+    expect(shim.API_BASE_URL).toBe('https://www.eciperay.com/api');
+    expect(shim.SUPABASE_URL).toBe('https://prod.supabase.co');
+    expect(shim.SUPABASE_ANON_KEY).toBe('prod-key');
   });
 });
