@@ -175,8 +175,12 @@ describe('RecipeDetailPage authenticated-fetch fallback (#885)', () => {
       </Routes>,
     );
 
+    // The session-change refetch + owner-form render can exceed the
+    // default 1s findBy timeout under CI runner load (timed out at
+    // ~1.7–2.0s wall on two consecutive runs, 2026-12-05) — give this
+    // final assertion a 5s budget.
     expect(
-      await screen.findByRole('link', {name: 'Edit'}),
+      await screen.findByRole('link', {name: 'Edit'}, {timeout: 5000}),
     ).toBeInTheDocument();
   });
 
