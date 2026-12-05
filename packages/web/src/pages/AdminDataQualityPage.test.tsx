@@ -62,7 +62,9 @@ describe('AdminDataQualityPage (#842)', () => {
   test('renders rows from the aggregate endpoint with the admin nav', async () => {
     mockQueue();
     await renderWithProviders(<AdminDataQualityPage />);
-    expect(await screen.findByText('Soup One')).toBeInTheDocument();
+    // A row renders once per issue-kind section it belongs to, so
+    // Soup One (three issues) appears under three headings.
+    expect((await screen.findAllByText('Soup One')).length).toBeGreaterThan(0);
     expect(screen.getByText('Salad Two')).toBeInTheDocument();
     // The admin section nav links both sections, with Data Quality
     // marked as the current page.
@@ -95,9 +97,10 @@ describe('AdminDataQualityPage (#842)', () => {
       generateImageCalls += 1;
     });
     await renderWithProviders(<AdminDataQualityPage />);
-    await userEvent.click(
-      await screen.findByRole('button', {name: 'Generate image for Soup One'}),
-    );
+    const generateButtons = await screen.findAllByRole('button', {
+      name: 'Generate image for Soup One',
+    });
+    await userEvent.click(generateButtons[0]!);
     await waitFor(() => {
       expect(generateImageCalls).toBe(1);
     });
@@ -119,9 +122,10 @@ describe('AdminDataQualityPage (#842)', () => {
       calls.push('public');
     });
     await renderWithProviders(<AdminDataQualityPage />);
-    await userEvent.click(
-      await screen.findByRole('button', {name: 'Run linking for Soup One'}),
-    );
+    const linkButtons = await screen.findAllByRole('button', {
+      name: 'Run linking for Soup One',
+    });
+    await userEvent.click(linkButtons[0]!);
     await userEvent.click(
       screen.getByRole('button', {name: 'Reword Salad Two'}),
     );
@@ -140,12 +144,14 @@ describe('AdminDataQualityPage (#842)', () => {
       provenanceBody = body;
     });
     await renderWithProviders(<AdminDataQualityPage />);
-    await userEvent.click(
-      await screen.findByRole('button', {name: 'Set provenance for Soup One'}),
-    );
-    await userEvent.click(
-      screen.getByRole('button', {name: 'Save provenance for Soup One'}),
-    );
+    const setButtons = await screen.findAllByRole('button', {
+      name: 'Set provenance for Soup One',
+    });
+    await userEvent.click(setButtons[0]!);
+    const saveButtons = await screen.findAllByRole('button', {
+      name: 'Save provenance for Soup One',
+    });
+    await userEvent.click(saveButtons[0]!);
     await waitFor(() => {
       expect(provenanceBody).toEqual({source: 'unknown', detail: null});
     });
@@ -159,9 +165,10 @@ describe('AdminDataQualityPage (#842)', () => {
       ),
     );
     await renderWithProviders(<AdminDataQualityPage />);
-    await userEvent.click(
-      await screen.findByRole('button', {name: 'Run linking for Soup One'}),
-    );
+    const linkButtons = await screen.findAllByRole('button', {
+      name: 'Run linking for Soup One',
+    });
+    await userEvent.click(linkButtons[0]!);
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 
