@@ -68,7 +68,7 @@ export const mealPlanDragOutcomeForDragIds = (
   const member = parseMealPlanMemberDragId(activeId);
   if (member) {
     const source = entryByKey.get(member.sourceEntryClientKey);
-    if (!source || source.type !== 'meal') {
+    if (source?.type !== 'meal') {
       return null;
     }
     if (target.kind === 'day') {
@@ -84,7 +84,7 @@ export const mealPlanDragOutcomeForDragIds = (
       return null;
     }
     const targetEntry = entryByKey.get(targetKey);
-    if (!targetEntry || targetEntry.type !== 'meal') {
+    if (targetEntry?.type !== 'meal') {
       return null;
     }
     return {
@@ -102,12 +102,7 @@ export const mealPlanDragOutcomeForDragIds = (
   if (target.kind === 'mealEntry') {
     const active = entryByKey.get(activeClientKey);
     const mealEntry = entryByKey.get(target.clientKey);
-    if (
-      !active ||
-      active.type !== 'recipe' ||
-      !mealEntry ||
-      mealEntry.type !== 'meal'
-    ) {
+    if (active?.type !== 'recipe' || mealEntry?.type !== 'meal') {
       return null;
     }
     return {

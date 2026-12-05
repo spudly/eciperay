@@ -133,7 +133,7 @@ export const buildMealPlanInputFromForm = (args: {
   endsOn: args.endsOn.trim() || null,
   entries: args.selectedKeys.map(key => {
     const {kind, id} = parseMealPlanEntryKey(key);
-    const day = args.dayByKey?.[key]?.trim() || null;
+    const day = (args.dayByKey?.[key]?.trim() ?? '') || null;
     if (kind === 'meal') {
       return {mealId: id, quantity: args.quantityByKey[key] ?? 1, day};
     }

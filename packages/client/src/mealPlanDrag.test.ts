@@ -78,8 +78,13 @@ const plan = (entries: MealPlanEntry[]): MealPlanDetail => ({
   entries,
 });
 
-const keyOf = (entries: MealPlanEntry[], index: number): string =>
-  mealPlanEntryClientKey(entries[index] as MealPlanEntry);
+const keyOf = (entries: MealPlanEntry[], index: number): string => {
+  const entry = entries[index];
+  if (entry === undefined) {
+    throw new Error(`expected an entry at index ${index}`);
+  }
+  return mealPlanEntryClientKey(entry);
+};
 
 const ids = (entries: MealPlanEntry[]): string[] => entries.map(e => e.id);
 

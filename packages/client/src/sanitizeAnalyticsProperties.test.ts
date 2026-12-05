@@ -1,4 +1,7 @@
-import {sanitizeAnalyticsProperties} from './sanitizeAnalyticsProperties.js';
+import {
+  sanitizeAnalyticsProperties,
+  sanitizePostHogEventProperties,
+} from './sanitizeAnalyticsProperties.js';
 
 describe('sanitizeAnalyticsProperties', () => {
   test('redacts sensitive property keys', () => {
@@ -43,5 +46,29 @@ describe('sanitizeAnalyticsProperties', () => {
         access_token: 'user-secret',
       }),
     ).toEqual({token: 'phc_project_key', access_token: '[redacted]'});
+  });
+});
+
+describe('sanitizePostHogEventProperties', () => {
+  test('returns undefined when properties are missing', () => {
+    expect(sanitizePostHogEventProperties()).toBeUndefined();
+  });
+
+  test('preserves PostHog system properties while scrubbing custom ones', () => {
+    expect(
+      sanitizePostHogEventProperties({
+        token: 'phc_project_key',
+        distinct_id: 'user-1',
+        $lib: 'web',
+        route: '/home',
+        password: 'hunter2',
+      }),
+    ).toEqual({
+      token: 'phc_project_key',
+      distinct_id: 'user-1',
+      $lib: 'web',
+      route: '/home',
+      password: '[redacted]',
+    });
   });
 });

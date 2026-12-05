@@ -12,7 +12,9 @@ describe('AnalyticsErrorBoundaryProvider', () => {
     const captureException = jest.fn();
     const consoleError = jest
       .spyOn(console, 'error')
-      .mockImplementation(() => {});
+      .mockImplementation(() => {
+        void 0;
+      });
     const analytics = createAnalytics(
       {...createNoopAnalyticsAdapter(), captureException},
       'web',
@@ -38,7 +40,9 @@ describe('AnalyticsErrorBoundaryProvider', () => {
   test('renders nothing when no fallback is provided', () => {
     const consoleError = jest
       .spyOn(console, 'error')
-      .mockImplementation(() => {});
+      .mockImplementation(() => {
+        void 0;
+      });
     const analytics = createAnalytics(createNoopAnalyticsAdapter(), 'web');
     const Broken = () => {
       throw new Error('render failed');
