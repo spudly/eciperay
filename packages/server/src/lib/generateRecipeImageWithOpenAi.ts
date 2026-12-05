@@ -9,8 +9,8 @@ type OpenAIImageResponse = {
 
 const DEFAULT_IMAGE_MODEL = 'gpt-image-2.5-flare';
 
-const EXPECTED_IMAGE_WIDTH = 1200;
-const EXPECTED_IMAGE_HEIGHT = 1200;
+const EXPECTED_IMAGE_WIDTH = 1536;
+const EXPECTED_IMAGE_HEIGHT = 1024;
 
 const contentTypeFromFormat = (format: string | undefined): string => {
   if (format === 'jpeg') {

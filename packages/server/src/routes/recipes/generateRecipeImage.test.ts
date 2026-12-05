@@ -208,7 +208,7 @@ describe('formatImageGenerationError', () => {
   test('maps a wrong-size image error to the generic failure error', () => {
     expect(
       formatImageGenerationError(
-        new Error('Image generation returned 1024x1024, expected 1200x1200'),
+        new Error('Image generation returned 1024x1024, expected 1536x1024'),
       ),
     ).toBe('Image generation failed. Please try again.');
   });

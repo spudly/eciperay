@@ -67,7 +67,7 @@ describe('generateRecipeImageWithOpenAi', () => {
     const sharpModule = await import('sharp');
     const sharp = sharpModule.default;
     validImageBuffer = await sharp({
-      create: {width: 1200, height: 1200, channels: 3, background: '#888888'},
+      create: {width: 1536, height: 1024, channels: 3, background: '#888888'},
     })
       .png()
       .toBuffer();
@@ -109,13 +109,13 @@ describe('generateRecipeImageWithOpenAi', () => {
     expect(parseRequestBody(request?.body as string | undefined)).toEqual({
       model: 'gpt-image-2.5-flare',
       prompt: 'Pasta on a plate',
-      size: '1200x1200',
+      size: '1536x1024',
       quality: 'medium',
       output_format: 'png',
     });
   });
 
-  test('rejects a base64 image that is not 1200x1200', async () => {
+  test('rejects a base64 image that is not 1536x1024', async () => {
     process.env['OPENAI_API_KEY'] = 'test-key';
     delete process.env['OPENAI_IMAGE_MODEL'];
     const fetchFn = mockFetch({
@@ -127,7 +127,7 @@ describe('generateRecipeImageWithOpenAi', () => {
     await expect(
       generateRecipeImageWithOpenAi('Pasta', fetchFn),
     ).rejects.toThrow(
-      'Image generation returned 1024x1024, expected 1200x1200',
+      'Image generation returned 1024x1024, expected 1536x1024',
     );
   });
 
@@ -191,7 +191,7 @@ describe('generateRecipeImageWithOpenAi', () => {
     });
   });
 
-  test('rejects a downloaded image that is not 1200x1200', async () => {
+  test('rejects a downloaded image that is not 1536x1024', async () => {
     process.env['OPENAI_API_KEY'] = 'test-key';
     process.env['OPENAI_IMAGE_MODEL'] = 'dall-e-3';
     const fetchFn = mockFetch({
@@ -205,7 +205,7 @@ describe('generateRecipeImageWithOpenAi', () => {
     await expect(
       generateRecipeImageWithOpenAi('Pasta', fetchFn),
     ).rejects.toThrow(
-      'Image generation returned 1024x1024, expected 1200x1200',
+      'Image generation returned 1024x1024, expected 1536x1024',
     );
   });
 
