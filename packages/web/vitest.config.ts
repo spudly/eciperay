@@ -119,11 +119,16 @@ export default defineConfig({
     ],
   },
   test: {
-    // Playwright specs live in e2e/ and e2e-live/ and run under
-    // `playwright test` (npm run test:e2e / test:e2e:live), never under
-    // Vitest — its default include pattern would otherwise collect
-    // them and fail.
-    exclude: [...configDefaults.exclude, 'e2e/**', 'e2e-live/**'],
+    // Playwright specs live in e2e/, e2e-live/, and e2e-prodlike/ and
+    // run under `playwright test` (npm run test:e2e / test:e2e:live /
+    // test:e2e:prodlike), never under Vitest — its default include
+    // pattern would otherwise collect them and fail.
+    exclude: [
+      ...configDefaults.exclude,
+      'e2e/**',
+      'e2e-live/**',
+      'e2e-prodlike/**',
+    ],
     environment: 'jsdom',
     globals: true,
     // #369: the 5s vitest default is tight for these render-heavy jsdom

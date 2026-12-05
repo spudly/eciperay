@@ -65,7 +65,8 @@ jobs:
           # Blank falls back to the config's default target
           # (https://eciperay-next.fly.dev); a workflow_dispatch input
           # wins over the repository variable.
-          E2E_PRODLIKE_BASE_URL: ${{ inputs.base_url || vars.E2E_PRODLIKE_BASE_URL }}
+          E2E_PRODLIKE_BASE_URL:
+            ${{ inputs.base_url || vars.E2E_PRODLIKE_BASE_URL }}
 
       # Signed-out specs only: traces carry no credentials, but keep the
       # same short retention as the live suite's artifact.
