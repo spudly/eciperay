@@ -330,11 +330,6 @@ export default [
     rules: {'no-page-styling/no-page-styling': 'off'},
   },
   {
-    // #812 — ProfileScreen's Tamagui load-error state.
-    files: ['packages/app/src/screens/ProfileScreen.tsx'],
-    rules: {'no-page-styling/no-page-styling': 'off'},
-  },
-  {
     // #813 — app RecipeForm's Tamagui composition and inline styles.
     files: ['packages/app/src/hosts/recipe/RecipeForm.tsx'],
     rules: {'no-page-styling/no-page-styling': 'off'},
