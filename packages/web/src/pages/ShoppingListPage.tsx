@@ -86,6 +86,7 @@ const ShoppingListPageContent = ({
   // under Node 26, where the fetch reliably wins that race).
   const queryClient = useQueryClient();
   useEffect(() => {
+    /* c8 ignore next 3 -- the effect's deps derive from this query, so its state always exists when the effect runs; the fallback is defensive only */
     const dataUpdateCount =
       queryClient.getQueryState(queryKeys.mealPlanShoppingList(planId))
         ?.dataUpdateCount ?? 0;
