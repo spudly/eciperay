@@ -1,5 +1,39 @@
 # @eciperay/web
 
+## 1.36.3
+
+### Patch Changes
+
+- 84d2cb0: Fix the recipe detail page rendering the owner the guest form with no
+  Edit button (#877): the public recipe response is viewer-relative (it only
+  carries `viewerIsOwner` when the request presented the viewer's token), but
+  the web host cached it under a viewer-independent query key. A public fetch
+  fired before the session was restored went out without a token, and that
+  anonymous response stayed cached and kept serving the guest view after sign-in
+  resolved. The public recipe query is now keyed by viewer, so a signed-in
+  viewer always re-fetches with the token attached and the owner form renders.
+  The viewer variant matrix now asserts the Edit link for every owner case, and
+  a new host regression test covers the anonymous-to-owner upgrade.
+- 956b33f: Harden the recipe detail page's auth fallback so a signed-in viewer
+  whose authenticated fetch fails no longer silently settles on the guest form
+  (#885, the undiagnosed layer of #877). AuthProvider now logs a failed session
+  restore (`auth.session_restore_failed`, distinguishing a getSession error
+  result from a throw — both previously read as an ordinary signed-out state),
+  and the recipe page logs its own auth decision when the authenticated fetch
+  fails (`recipe_detail.authed_fetch_failed`). On the recipe page, a non-404
+  authenticated-fetch failure with a session present now renders a recoverable
+  error state with a retry instead of the guest form, re-runs the fetch when the
+  session arrives or changes, and the app route's error view gains the same
+  retry; a 404 still lets the public fetch govern, as before. Also verified the
+  recipeComments cache key: both comment list routes (requireAuth and
+  optionalAuth) build the payload from the comment rows and the recipe's content
+  revision only — viewer-relative fields are derived client-side at render — so
+  the viewer-independent key is correct and unchanged, now covered by a server
+  test asserting anonymous and signed-in viewers receive identical payloads.
+- Updated dependencies [956b33f]
+  - @eciperay/client@1.36.3
+  - @eciperay/types@1.36.3
+
 ## 1.36.2
 
 ### Patch Changes

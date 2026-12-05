@@ -1,5 +1,14 @@
 # @eciperay/server
 
+## 1.36.3
+
+### Patch Changes
+
+- Updated dependencies [956b33f]
+  - @eciperay/client@1.36.3
+  - @eciperay/mcp-server@1.36.3
+  - @eciperay/types@1.36.3
+
 ## 1.36.2
 
 ### Patch Changes
