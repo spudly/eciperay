@@ -661,7 +661,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
     test('fills the description from the AI generator', async () => {
       await renderForm();
       await userEvent.click(
-        screen.getByRole('button', {name: 'Generate description with AI'}),
+        screen.getByRole('button', {name: 'Generate description'}),
       );
       await waitFor(() => {
         expect(screen.getByLabelText('Description')).toHaveValue(
@@ -678,7 +678,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
         await renderForm();
         await userEvent.click(
           screen.getByRole('button', {
-            name: 'Generate description with AI',
+            name: 'Generate description',
           }),
         );
         expect(await screen.findByText('Gen failed')).toBeInTheDocument();
@@ -695,7 +695,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
         await renderForm();
         await userEvent.click(
           screen.getByRole('button', {
-            name: 'Generate description with AI',
+            name: 'Generate description',
           }),
         );
         expect(
@@ -709,7 +709,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
     test('requires sign-in to generate a description', async () => {
       await renderForm({withAuth: false});
       await userEvent.click(
-        screen.getByRole('button', {name: 'Generate description with AI'}),
+        screen.getByRole('button', {name: 'Generate description'}),
       );
       expect(
         await screen.findByText('Sign in to generate descriptions'),
@@ -1231,7 +1231,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
         await userEvent.clear(screen.getByLabelText('Cook (min)'));
         await userEvent.click(
           screen.getByRole('button', {
-            name: 'Generate description with AI',
+            name: 'Generate description',
           }),
         );
         await waitFor(() => {

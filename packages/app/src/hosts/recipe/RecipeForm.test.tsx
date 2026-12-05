@@ -405,7 +405,7 @@ describe('RecipeForm', () => {
         onSubmit={jest.fn()}
       />,
     );
-    await fireEvent.press(getByLabelText('Generate description with AI'));
+    await fireEvent.press(getByLabelText('Generate description'));
     await waitFor(() => {
       expect(mockGenerateDescription).toHaveBeenCalledWith({
         title: 'Test Recipe',
@@ -479,7 +479,7 @@ describe('RecipeForm', () => {
       getByLabelText('Generate image with AI').props.accessibilityState,
     ).toMatchObject({disabled: true});
     expect(
-      getByLabelText('Generate description with AI').props.accessibilityState,
+      getByLabelText('Generate description').props.accessibilityState,
     ).toMatchObject({disabled: true});
   });
 
@@ -508,7 +508,7 @@ describe('RecipeForm', () => {
         onSubmit={jest.fn()}
       />,
     );
-    await fireEvent.press(getByLabelText('Generate description with AI'));
+    await fireEvent.press(getByLabelText('Generate description'));
     expect(await findByText('OpenAI unavailable')).toBeTruthy();
   });
 
@@ -523,7 +523,7 @@ describe('RecipeForm', () => {
         onSubmit={jest.fn()}
       />,
     );
-    await fireEvent.press(getByLabelText('Generate description with AI'));
+    await fireEvent.press(getByLabelText('Generate description'));
     expect(await findByText('Failed to generate description')).toBeTruthy();
     expect(mockGenerateDescription).toHaveBeenCalledWith(
       expect.objectContaining({prepTimeMin: null, cookTimeMin: null}),
@@ -616,7 +616,7 @@ describe('RecipeForm', () => {
         onSubmit={jest.fn()}
       />,
     );
-    await fireEvent.press(getByLabelText('Generate description with AI'));
+    await fireEvent.press(getByLabelText('Generate description'));
     expect(await findByText('Sign in to generate descriptions')).toBeTruthy();
   });
 

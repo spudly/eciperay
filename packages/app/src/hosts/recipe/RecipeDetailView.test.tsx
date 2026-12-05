@@ -248,7 +248,7 @@ describe('RecipeDetailView', () => {
     expect(await findByText('Edit')).toBeTruthy();
     expect(await findByText('Delete')).toBeTruthy();
     expect(await findByText('Tweak manually')).toBeTruthy();
-    expect(await findByText('Tweak with AI')).toBeTruthy();
+    expect(await findByText('Tweak')).toBeTruthy();
     expect(await findByText('Sharing')).toBeTruthy();
     expect(await findByText('No community ratings yet')).toBeTruthy();
     expect(await findByText('Comments')).toBeTruthy();
@@ -266,7 +266,7 @@ describe('RecipeDetailView', () => {
     expect(Linking.openURL).toHaveBeenCalledWith(recipeEditHref(recipe.id));
     await fireEvent.press(await findByText('Delete'));
     expect(callbacks.onDelete).toHaveBeenCalledTimes(1);
-    await fireEvent.press(await findByText('Tweak with AI'));
+    await fireEvent.press(await findByText('Tweak'));
     expect(Linking.openURL).toHaveBeenCalledWith(recipeTweakAiHref(recipe.id));
     expect(getByLabelText('Print recipe')).toBeTruthy();
     expect(getByLabelText('Share recipe')).toBeTruthy();
