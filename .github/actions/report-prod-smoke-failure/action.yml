@@ -1,0 +1,45 @@
+name: Report production smoke failure
+description: >-
+  File or comment a bug issue for a failed post-deploy smoke job
+  (issue #838): a smoke failure must be reported, never silent. One
+  open issue per smoke job is kept — repeat failures comment on it
+  instead of spamming new issues (the feedback-triage dedupe rule).
+
+inputs:
+  job-name:
+    description: Smoke job name used in the issue title (e.g. web, android)
+    required: true
+  release-ref:
+    description: Release tag or ref the smoke ran against
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: File or comment the smoke-failure bug
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        JOB_NAME: ${{ inputs.job-name }}
+        RELEASE_REF: ${{ inputs.release-ref }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        gh label create prod-smoke --force \
+          --description "Post-deploy production smoke (#838)" \
+          --color B60205 || true
+        TITLE="Production smoke failure (${JOB_NAME})"
+        BODY="The post-deploy ${JOB_NAME} smoke failed for release \`${RELEASE_REF:-unknown}\`.
+
+        Run: ${RUN_URL}
+
+        A failed smoke means the release is NOT verified done (#838): investigate before treating the release as complete. Repeat failures comment here instead of filing duplicates."
+        EXISTING=$(gh issue list --label prod-smoke --state open \
+          --search "in:title \"${TITLE}\"" --json number \
+          --jq '.[0].number // empty')
+        if [ -n "$EXISTING" ]; then
+          gh issue comment "$EXISTING" --body "$BODY"
+        else
+          gh issue create --title "$TITLE" --label bug --label prod-smoke \
+            --body "$BODY"
+        fi
