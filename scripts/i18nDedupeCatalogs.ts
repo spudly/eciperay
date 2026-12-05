@@ -63,8 +63,9 @@ const readField = (block: string, field: string): string | null => {
     'm',
   ).exec(block);
   if (!match?.[1]) return null;
+  // STRING_RE's capture group always participates in a match, so part[1] is set.
   return [...match[1].matchAll(STRING_RE)]
-    .map((part) => decodePoString(part[1] ?? ''))
+    .map((part) => decodePoString(part[1] as string))
     .join('');
 };
 
@@ -157,23 +158,30 @@ export const dedupeCatalogs = ({
   };
 };
 
-const readCatalog = (catalogPath: string): PoCatalog =>
-  parsePo(readFileSync(catalogPath, 'utf8'));
+export type DedupeCatalogsFs = {
+  readFileSync: typeof readFileSync;
+  writeFileSync: typeof writeFileSync;
+};
 
-const main = (): void => {
-  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const readCatalog = (catalogPath: string, fs: DedupeCatalogsFs): PoCatalog =>
+  parsePo(fs.readFileSync(catalogPath, 'utf8'));
+
+export const runDedupeCatalogsCli = (
+  root: string = join(dirname(fileURLToPath(import.meta.url)), '..'),
+  fs: DedupeCatalogsFs = {readFileSync, writeFileSync},
+): void => {
   const paths = catalogPaths(root);
   for (const locale of LOCALES) {
     const before: CatalogSet = {
-      core: readCatalog(paths.core(locale)),
-      web: readCatalog(paths.web(locale)),
-      app: readCatalog(paths.app(locale)),
+      core: readCatalog(paths.core(locale), fs),
+      web: readCatalog(paths.web(locale), fs),
+      app: readCatalog(paths.app(locale), fs),
     };
     const after = dedupeCatalogs(before);
     for (const name of ['core', 'web', 'app'] as const) {
       const text = serializePo(after[name]);
-      if (text !== readFileSync(paths[name](locale), 'utf8'))
-        writeFileSync(paths[name](locale), text);
+      if (text !== fs.readFileSync(paths[name](locale), 'utf8'))
+        fs.writeFileSync(paths[name](locale), text);
     }
     console.log(
       `${locale}: core ${after.core.entries.length}, web ${after.web.entries.length}, app ${after.app.entries.length}${
@@ -183,4 +191,24 @@ const main = (): void => {
   }
 };
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();
+export const isDirectRun = (
+  argv: string[] = process.argv,
+  modulePath: string = fileURLToPath(import.meta.url),
+): boolean => {
+  const entry = argv[1];
+  if (!entry) {
+    return false;
+  }
+  return modulePath === entry;
+};
+
+export const maybeRunDedupeCatalogsCli = (
+  directRun: boolean = isDirectRun(),
+  run: () => void = runDedupeCatalogsCli,
+): void => {
+  if (directRun) {
+    run();
+  }
+};
+
+maybeRunDedupeCatalogsCli();
