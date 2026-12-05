@@ -19,6 +19,7 @@ import {ImportUrlSchema, validate} from '../../lib/schemas.js';
 import {AiResponseParseError} from '../../lib/validate.js';
 import {findDuplicateRecipe} from '../../lib/findDuplicateRecipe.js';
 import {logger} from '../../lib/logger.js';
+import {recordHandledFailure} from '../../lib/handledFailures.js';
 import {serverLog} from '../../lib/posthogLogs.js';
 
 import {duplicateRecipeBody} from './respondIfDuplicateImport.js';
@@ -136,6 +137,12 @@ const logFetchOutcome = (
     proxyErrorClass: fields.proxyErrorClass ?? 'none',
     crawlbaseTokenPresent: fields.crawlbaseTokenPresent,
   });
+  if (level === 'warn') {
+    recordHandledFailure('recipe_import', fields.directErrorClass, {
+      event: fields.event,
+      host: fields.host,
+    });
+  }
 };
 
 const fetchDirect = async (url: string): Promise<string> => {
@@ -455,6 +462,10 @@ export const importFromUrl = async (
         event: 'url_import_parse',
         host: hostOf(url),
         outcome: 'no_recipe',
+      });
+      recordHandledFailure('recipe_import', 'no_recipe', {
+        event: 'url_import_parse',
+        host: hostOf(url),
       });
       res.status(422).json({error: URL_IMPORT_NO_RECIPE_ERROR});
       return;

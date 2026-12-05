@@ -3,6 +3,7 @@ import type {User} from '@supabase/supabase-js';
 
 import {supabase} from '../supabase.js';
 
+import {recordHandledFailure} from './handledFailures.js';
 import {logger} from './logger.js';
 import {serverLog} from './posthogLogs.js';
 
@@ -88,6 +89,7 @@ const lookupAuthUserFromToken = async (
       lookup_outcome: 'invalid',
       rejection_reason: 'missing_token',
     });
+    recordHandledFailure('auth_session', 'missing_token');
     return {status: 'invalid'};
   }
   let data: {user: User | null};
@@ -128,6 +130,9 @@ const lookupAuthUserFromToken = async (
     serverLog('warn', 'Auth session rejected', {
       lookup_outcome: 'invalid',
       rejection_reason: rejectionReasonFor(error),
+      ...supabaseErrorAttributes(error),
+    });
+    recordHandledFailure('auth_session', rejectionReasonFor(error), {
       ...supabaseErrorAttributes(error),
     });
     return {status: 'invalid'};

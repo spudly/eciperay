@@ -1,0 +1,30 @@
+# Use case: the RELEASE build signs in against production and loads
+# data (#838). This is the #822 failure class: the AAB built fine but
+# sign-in threw on a missing ReadableStream global under Hermes — a
+# fixture build cannot catch that, because fixture mode stubs the
+# session and never performs a real sign-in. This flow runs only in
+# the post-deploy smoke workflow (.github/workflows/prod-smoke.yml)
+# against an assembleRelease build wired to the real production API,
+# signing in as the dedicated production smoke account (credentials
+# passed as Maestro -e variables, never stored in the repo). The
+# account is used read-only: the flow signs in and reads the Recipes
+# list, nothing else.
+appId: com.eciperay
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Sign In"
+- tapOn: "Email"
+- inputText: ${PROD_SMOKE_EMAIL}
+- tapOn: "Password"
+- inputText: ${PROD_SMOKE_PASSWORD}
+- tapOn: "Sign In"
+# A successful sign-in lands on Home; a Hermes/global failure at
+# sign-in (the #822 break) leaves the flow stuck on the sign-in
+# screen and this assertion fails.
+- assertVisible: "Welcome to Eciperay"
+- tapOn: "Recipes"
+# The Recipes screen rendering its search field proves the signed-in
+# data load completed against production (the screen is the #162
+# empty-box regression surface).
+- assertVisible: "Search recipes…"

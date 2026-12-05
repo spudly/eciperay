@@ -5,6 +5,7 @@ import {consumeAiCall, refundAiCall} from './aiMetering.js';
 import {serializeErrorForLog} from './aiServiceDiagnostics.js';
 import {generateRecipeImagePrompt} from './generateRecipeImagePrompt.js';
 import {generateRecipeImageWithOpenAi} from './generateRecipeImageWithOpenAi.js';
+import {failureSignatureFor, recordHandledFailure} from './handledFailures.js';
 import {resolveEntitlement} from './plans.js';
 import {serverLog} from './posthogLogs.js';
 import {uploadRecipeImageBuffer} from './uploadRecipeImageServer.js';
@@ -211,6 +212,9 @@ export const autoGenerateRecipeImage = async (
       recipeId: recipe.recipeId,
       ...serializeErrorForLog(error),
     });
+    recordHandledFailure('auto_recipe_image', failureSignatureFor(error), {
+      recipeId: recipe.recipeId,
+    });
     // A transient failure must not burn the recipe's only attempt (#535).
     await releaseClaim();
     return 'failed';
@@ -237,6 +241,9 @@ export const scheduleAutoGenerateRecipeImage = (
       serverLog('error', 'Auto recipe image generation crashed', {
         recipeId: args.recipe.recipeId,
         error: error instanceof Error ? error.message : 'unknown',
+      });
+      recordHandledFailure('auto_recipe_image', failureSignatureFor(error), {
+        recipeId: args.recipe.recipeId,
       });
     });
   });
