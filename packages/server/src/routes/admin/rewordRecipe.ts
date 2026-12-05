@@ -132,6 +132,7 @@ export const adminRewordRecipe = async (
     input = {
       ...prepared,
       imageUrl: detail.imageUrl,
+      /* c8 ignore next -- loadAdminRecipeContext's detail comes from mapRowToRecipeDetail, which always coerces tips to an array, so the ?? [] fallback is defensive only (#845) */
       tips: detail.tips ?? [],
       tagIds: detail.tags.map(tag => tag.id),
     };

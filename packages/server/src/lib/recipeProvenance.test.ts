@@ -132,6 +132,12 @@ describe('defaultVisibilityForProvenance (#609)', () => {
     }
   });
 
+  test('an explicit unknown provenance stays private by default (#831, #845)', () => {
+    expect(
+      defaultVisibilityForProvenance({source: 'unknown', detail: null}),
+    ).toBe('private');
+  });
+
   test('clones and unattributed other stay private', () => {
     expect(
       defaultVisibilityForProvenance({source: 'shared_clone', detail: null}),

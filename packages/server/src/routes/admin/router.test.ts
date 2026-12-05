@@ -1,6 +1,7 @@
 import {jest} from '@jest/globals';
 import request from 'supertest';
 
+import {RecipeImportError} from '../../lib/recipeImportToInput.js';
 import {makeIngredient} from '../../test/fixtures/ingredient.js';
 import {makeInstruction} from '../../test/fixtures/instruction.js';
 import {makeQueryResult} from '../../test/fixtures/queryResult.js';
@@ -66,14 +67,22 @@ type DetailRow = ReturnType<typeof makeRecipeDetailRow> & {
  * fixtures, billing + metering queries return a Plus owner with
  * quota, and everything else resolves empty.
  */
-const routeQueries = (detailRow: DetailRow | null, isAdmin = true) => {
+const routeQueries = (
+  detailRow: DetailRow | null,
+  isAdmin = true,
+  opts: {
+    detailMissing?: boolean;
+    quotaAllowed?: boolean;
+    versionEmpty?: boolean;
+  } = {},
+) => {
   mockQuery.mockImplementation(((text: string) => {
     if (text.includes('is_admin')) {
       return Promise.resolve(makeQueryResult([{is_admin: isAdmin}]));
     }
     if (text.includes('owner_supabase_uid')) {
       return Promise.resolve(
-        detailRow
+        detailRow || opts.detailMissing
           ? makeQueryResult([
               {
                 owner_id: OWNER_ID,
@@ -97,7 +106,9 @@ const routeQueries = (detailRow: DetailRow | null, isAdmin = true) => {
     }
     if (text.includes('share_token_hash')) {
       return Promise.resolve(
-        detailRow ? makeQueryResult([detailRow]) : makeQueryResult([]),
+        detailRow && !opts.detailMissing
+          ? makeQueryResult([detailRow])
+          : makeQueryResult([]),
       );
     }
     if (text.includes('entitlement_overrides')) {
@@ -109,7 +120,11 @@ const routeQueries = (detailRow: DetailRow | null, isAdmin = true) => {
     if (text.includes('with locked')) {
       return Promise.resolve(
         makeQueryResult([
-          {calls: 1, period_start: '2026-12-01', allowed: true},
+          {
+            calls: 1,
+            period_start: '2026-12-01',
+            allowed: opts.quotaAllowed ?? true,
+          },
         ]),
       );
     }
@@ -120,7 +135,11 @@ const routeQueries = (detailRow: DetailRow | null, isAdmin = true) => {
       return Promise.resolve(makeQueryResult([{max: 1}]));
     }
     if (text.includes('insert into recipe_versions')) {
-      return Promise.resolve(makeQueryResult([{id: 'version-uuid-2'}]));
+      return Promise.resolve(
+        opts.versionEmpty
+          ? makeQueryResult([])
+          : makeQueryResult([{id: 'version-uuid-2'}]),
+      );
     }
     return Promise.resolve(makeQueryResult([]));
   }) as never);
@@ -170,6 +189,35 @@ describe('GET /admin/data-quality', () => {
     // provenance is set (Stephen's #831 answers).
     expect(items[0]?.canReword).toBe(true);
     expect(items[0]?.canMakePublic).toBe(false);
+  });
+
+  test('skips a candidate whose detail row has vanished (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(null);
+    const res = await request(getApp())
+      .get('/api/admin/data-quality')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(200);
+    expect(responseBody(res).items).toEqual([]);
+  });
+
+  test('treats an instruction with no stored references as never linked (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(
+      makeRecipeDetailRow({
+        instructions: [
+          makeInstruction({
+            ingredientReferences: undefined as unknown as string[],
+          }),
+        ],
+      }),
+    );
+    const res = await request(getApp())
+      .get('/api/admin/data-quality')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(200);
+    const items = responseBody(res).items as unknown as {issues: string[]}[];
+    expect(items[0]?.issues).toEqual(expect.arrayContaining(['never-linked']));
   });
 
   test('excludes recipes with no issues', async () => {
@@ -234,6 +282,25 @@ describe('POST /admin/data-quality/:recipeId/generate-image', () => {
       .set('Authorization', AUTH);
     expect(res.status).toBe(404);
   });
+
+  test('returns 404 for a malformed recipe id (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow());
+    const res = await request(getApp())
+      .post('/api/admin/data-quality/not-a-uuid/generate-image')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(404);
+    expect(mockAutoGenerateRecipeImage).not.toHaveBeenCalled();
+  });
+
+  test('returns 404 when the owner exists but the detail row has vanished (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow(), true, {detailMissing: true});
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/generate-image`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(404);
+  });
 });
 
 describe('POST /admin/data-quality/:recipeId/link-ingredients', () => {
@@ -258,6 +325,26 @@ describe('POST /admin/data-quality/:recipeId/link-ingredients', () => {
       JSON.stringify(['ingredient-uuid-1']),
       'version-uuid-1',
     ]);
+  });
+
+  test('returns 404 for a malformed recipe id (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow());
+    const res = await request(getApp())
+      .post('/api/admin/data-quality/not-a-uuid/link-ingredients')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(404);
+    expect(mockLinkIngredientsWithAi).not.toHaveBeenCalled();
+  });
+
+  test('returns 404 for an unknown recipe (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(null);
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/link-ingredients`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(404);
+    expect(mockLinkIngredientsWithAi).not.toHaveBeenCalled();
   });
 
   test('skips a recipe that is already linked', async () => {
@@ -292,6 +379,39 @@ describe('POST /admin/data-quality/:recipeId/provenance', () => {
     expect(update?.[1]).toEqual([RECIPE_ID, 'unknown', null]);
   });
 
+  test('rejects a body that fails schema validation (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow());
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/provenance`)
+      .set('Authorization', AUTH)
+      .send({});
+    expect(res.status).toBe(400);
+    expect(findCall('set provenance_source')).toBeUndefined();
+  });
+
+  test('returns 404 for a malformed recipe id (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow());
+    const res = await request(getApp())
+      .post('/api/admin/data-quality/not-a-uuid/provenance')
+      .set('Authorization', AUTH)
+      .send({source: 'unknown', detail: null});
+    expect(res.status).toBe(404);
+    expect(findCall('set provenance_source')).toBeUndefined();
+  });
+
+  test('returns 404 for an unknown recipe (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(null);
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/provenance`)
+      .set('Authorization', AUTH)
+      .send({source: 'unknown', detail: null});
+    expect(res.status).toBe(404);
+    expect(findCall('set provenance_source')).toBeUndefined();
+  });
+
   test('rejects a website provenance whose detail is not a URL', async () => {
     nockSupabaseGetUser('user-uuid-1');
     routeQueries(makeRecipeDetailRow());
@@ -312,6 +432,41 @@ describe('POST /admin/data-quality/:recipeId/make-public', () => {
       .set('Authorization', AUTH);
     expect(res.status).toBe(400);
     expect(responseBody(res).error).toContain('Set provenance first');
+    expect(findCall("set visibility = 'public'")).toBeUndefined();
+  });
+
+  test('returns 404 for a malformed recipe id (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow());
+    const res = await request(getApp())
+      .post('/api/admin/data-quality/not-a-uuid/make-public')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(404);
+    expect(findCall("set visibility = 'public'")).toBeUndefined();
+  });
+
+  test('returns 404 for an unknown recipe (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(null);
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/make-public`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(404);
+  });
+
+  test('reports already-public without rewriting visibility (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    const row: DetailRow = {
+      ...makeRecipeDetailRow({visibility: 'public'}),
+      provenance_source: 'unknown',
+      provenance_detail: null,
+    };
+    routeQueries(row);
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/make-public`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(200);
+    expect(responseBody(res).outcome).toBe('already-public');
     expect(findCall("set visibility = 'public'")).toBeUndefined();
   });
 
@@ -360,6 +515,112 @@ describe('POST /admin/data-quality/:recipeId/reword', () => {
       .set('Authorization', AUTH);
     expect(res.status).toBe(400);
     expect(responseBody(res).error).toContain('private');
+  });
+
+  const PREPARED_REWORD = {
+    title: 'Test Recipe',
+    description: 'Freshly worded description.',
+    servings: 4,
+    prepTimeMin: 10,
+    cookTimeMin: 20,
+    ingredients: [
+      {
+        sortOrder: 0,
+        name: 'Flour',
+        quantity: 2,
+        unit: 'cups',
+        notes: null,
+        isOptional: false,
+      },
+    ],
+    instructions: [{stepNumber: 1, body: 'Combine everything thoroughly.'}],
+    tagIds: [],
+  };
+
+  test('returns 404 for a malformed recipe id (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow());
+    const res = await request(getApp())
+      .post('/api/admin/data-quality/not-a-uuid/reword')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(404);
+  });
+
+  test('returns 404 for an unknown recipe (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(null);
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/reword`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(404);
+  });
+
+  test('returns 402 when the owner AI quota is exhausted (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow(), true, {quotaAllowed: false});
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/reword`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(402);
+    expect(responseBody(res).error).toBe('ai_quota_exhausted');
+  });
+
+  test('refunds the AI call and returns 422 when preparation rejects the import (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow());
+    nockAnthropicMessage(REWORD_RESPONSE);
+    mockPrepareImportedRecipeInput.mockRejectedValue(
+      new RecipeImportError('Reworded recipe failed validation'),
+    );
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/reword`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(422);
+    expect(responseBody(res).error).toBe(
+      'Reworded recipe failed validation',
+    );
+    expect(findCall('update ai_usage')).toBeDefined();
+  });
+
+  test('refunds the AI call and rethrows unexpected preparation errors (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow());
+    nockAnthropicMessage(REWORD_RESPONSE);
+    mockPrepareImportedRecipeInput.mockRejectedValue(
+      new Error('prepare exploded'),
+    );
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/reword`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(500);
+    expect(findCall('update ai_usage')).toBeDefined();
+  });
+
+  test('fails when the new version insert returns no id (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow(), true, {versionEmpty: true});
+    nockAnthropicMessage(REWORD_RESPONSE);
+    mockPrepareImportedRecipeInput.mockResolvedValue(PREPARED_REWORD);
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/reword`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(500);
+  });
+
+  test('rewords a recipe whose ingredient has no quantity or unit (#845)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(
+      makeRecipeDetailRow({
+        ingredients: [makeIngredient({quantity: null, unit: null})],
+      }),
+    );
+    nockAnthropicMessage(REWORD_RESPONSE);
+    mockPrepareImportedRecipeInput.mockResolvedValue(PREPARED_REWORD);
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/reword`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(201);
+    expect(responseBody(res).outcome).toBe('reworded');
   });
 
   test('creates and activates a new version with the reworded text', async () => {
