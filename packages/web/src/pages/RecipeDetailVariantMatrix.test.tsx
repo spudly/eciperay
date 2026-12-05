@@ -19,7 +19,9 @@ import {RecipeDetailPage} from './RecipeDetailPage.js';
  *
  * Composition contract (the unified host, #649):
  * - owner → the owner form (RecipeDetailHost): Delete / Edit /
- *   version history, no guest actions.
+ *   version history, no guest actions. Edit is asserted as a link
+ *   for every owner case — before #877 the owner cases asserted
+ *   only Delete, so a missing Edit shipped.
  * - signed-in non-owner → the guest form's signed-in variant
  *   (RecipeGuestHost), no owner actions.
  * - signed-out → the guest form's signed-out variant, no owner
@@ -48,6 +50,10 @@ type MatrixCase = {
   presentButtons: string[];
   /** Accessible names of buttons that must NOT render. */
   absentButtons: string[];
+  /** Accessible names of links that MUST render. */
+  presentLinks?: string[];
+  /** Accessible names of links that must NOT render. */
+  absentLinks?: string[];
   /** Text content that MUST render (positive render proof). */
   presentTexts?: string[];
 };
@@ -69,6 +75,7 @@ const MATRIX: MatrixCase[] = [
     route: '/recipe/recipe-uuid-1/test-recipe',
     withAuth: true,
     presentButtons: ['Delete'],
+    presentLinks: ['Edit'],
     absentButtons: ['Save a copy', 'Sign up free'],
   },
   {
@@ -99,6 +106,7 @@ const MATRIX: MatrixCase[] = [
       );
     },
     presentButtons: ['Delete'],
+    presentLinks: ['Edit'],
     absentButtons: ['Save a copy', 'Sign up free'],
   },
   {
@@ -107,6 +115,7 @@ const MATRIX: MatrixCase[] = [
     route: '/recipes/recipe-uuid-1/test-recipe',
     withAuth: true,
     presentButtons: ['Delete'],
+    presentLinks: ['Edit'],
     absentButtons: ['Save a copy', 'Sign up free'],
   },
   {
@@ -118,6 +127,7 @@ const MATRIX: MatrixCase[] = [
       server.use(authedDetail('other-user'));
     },
     presentButtons: [],
+    absentLinks: ['Edit'],
     absentButtons: [
       'Delete',
       'Save a copy',
@@ -135,6 +145,7 @@ const MATRIX: MatrixCase[] = [
       server.use(authedDetail('other-user'));
     },
     presentButtons: [],
+    absentLinks: ['Edit'],
     absentButtons: [
       'Delete',
       'Save a copy',
@@ -149,6 +160,7 @@ const MATRIX: MatrixCase[] = [
     route: '/recipe/recipe-uuid-1/test-recipe',
     withAuth: false,
     presentButtons: [],
+    absentLinks: ['Edit'],
     absentButtons: [
       'Delete',
       'Save a copy',
@@ -168,6 +180,8 @@ describe('RecipeDetailPage viewer variant matrix (#840, web)', () => {
       setup,
       presentButtons,
       absentButtons,
+      presentLinks,
+      absentLinks,
       presentTexts,
     }) => {
       setup?.();
@@ -203,6 +217,12 @@ describe('RecipeDetailPage viewer variant matrix (#840, web)', () => {
         expect(
           screen.queryByRole('button', {name}),
         ).not.toBeInTheDocument();
+      }
+      for (const name of presentLinks ?? []) {
+        expect(await screen.findByRole('link', {name})).toBeInTheDocument();
+      }
+      for (const name of absentLinks ?? []) {
+        expect(screen.queryByRole('link', {name})).not.toBeInTheDocument();
       }
     },
   );
