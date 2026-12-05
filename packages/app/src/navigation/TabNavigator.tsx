@@ -201,30 +201,32 @@ const ProfileStackNavigator = () => {
   );
 };
 
+// Tint colors come from the app's Tamagui theme (Warm Harvest
+// terracotta primary), not hardcoded hexes — the previous hardcoded
+// indigo was a styling-migration leftover (spudly/eciperay#149).
+// The theme values are read from the DS theme object the app's
+// Tamagui config is built from (@eciperay/client's
+// eciperayTamaguiConfig wraps eciperayTheme), instead of a direct
+// tamagui useTheme import — app source must not import tamagui
+// (#803, no-page-styling).
+export const tabNavigatorScreenOptions = {
+  tabBarActiveTintColor: eciperayTheme.semantic.primary,
+  tabBarInactiveTintColor: eciperayTheme.semantic.textMuted,
+  // Hosts no longer pick glyphs (#668): DS surfaces select their own
+  // icons from semantic identity (DS #880), and @spudly/ui exports no
+  // tab-bar surface or icon for this react-navigation chrome, so the
+  // tabs render label-only. The renderer must be explicit: with
+  // tabBarIcon undefined, react-navigation falls back to its
+  // MissingIcon placeholder (U+23F7), which Android's font has no
+  // glyph for — it renders as a placeholder box (#887).
+  tabBarIcon: () => null,
+};
+
 export const TabNavigator = () => {
   const {enabled: feedbackShortcutEnabled} = useFeedbackShortcutEnabled();
   const showFeedbackTab = feedbackShortcutEnabled && POSTHOG_KEY.length > 0;
-  // Tint colors come from the app's Tamagui theme (Warm Harvest
-  // terracotta primary), not hardcoded hexes — the previous hardcoded
-  // indigo was a styling-migration leftover (spudly/eciperay#149).
-  // The theme values are read from the DS theme object the app's
-  // Tamagui config is built from (@eciperay/client's
-  // eciperayTamaguiConfig wraps eciperayTheme), instead of a direct
-  // tamagui useTheme import — app source must not import tamagui
-  // (#803, no-page-styling).
   return (
-    <Tab.Navigator
-      screenOptions={{
-        tabBarActiveTintColor: eciperayTheme.semantic.primary,
-        tabBarInactiveTintColor: eciperayTheme.semantic.textMuted,
-        // No tabBarIcon (#668): hosts no longer pick glyphs — DS
-        // surfaces select their own icons from semantic identity
-        // (DS #880), and @spudly/ui exports no tab-bar surface or
-        // icon for this react-navigation chrome, so the tabs render
-        // label-only from their route identity (the documented
-        // label-only default for tabs a DS surface does not map).
-      }}
-    >
+    <Tab.Navigator screenOptions={tabNavigatorScreenOptions}>
       <Tab.Screen
         name="Home"
         component={HomeScreen}
