@@ -8,7 +8,7 @@ const {join} = require('node:path');
 
 const root = join(__dirname, '..');
 
-const loadModule = () => import('./i18nDedupeCatalogs.mjs');
+const loadModule = () => import('./i18nDedupeCatalogs.ts');
 
 const readCatalog = (mod, relativePath) => mod.parsePo(readFileSync(join(root, relativePath), 'utf8'));
 
