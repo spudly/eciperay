@@ -285,7 +285,7 @@ export const handlers = [
       derivedRole: 'draft',
       isEditable: true,
       childVersionCount: 0,
-      changeSummary: `AI tweak: ${body.prompt}`,
+      changeSummary: `Tweak: ${body.prompt}`,
     });
     return HttpResponse.json(
       {versionId: version.id, changeSummary: version.changeSummary, version},
@@ -392,7 +392,7 @@ export const handlers = [
           createdAt: '2024-01-01T00:00:00.000Z',
           updatedAt: '2024-01-01T00:00:00.000Z',
         },
-        changeSummary: 'AI tweak',
+        changeSummary: 'Tweak',
         preview,
       });
     },
@@ -416,7 +416,7 @@ export const handlers = [
           createdAt: '2024-01-01T00:00:00.000Z',
           updatedAt: '2024-01-01T00:00:00.000Z',
         },
-        changeSummary: 'AI tweak',
+        changeSummary: 'Tweak',
         preview: {title: 'Updated Recipe', ingredients: [], instructions: []},
       }),
   ),
@@ -544,7 +544,7 @@ export const handlers = [
           createdAt: '2024-01-01T00:00:00.000Z',
           updatedAt: '2024-01-01T00:00:00.000Z',
         },
-        changeSummary: 'AI recipe',
+        changeSummary: 'Generated recipe',
         preview,
       });
     },

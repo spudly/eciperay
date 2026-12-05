@@ -839,7 +839,7 @@ in the QA protocol._
 **Preconditions:** QA account with the comp (Power) override so AI features are
 ungated; at least one existing recipe for the tweak cases.
 
-1. **Generate session.** Add → Create with AI (`/add/ai`); describe a dish ("a
+1. **Generate session.** Add → Generate (`/add/ai`); describe a dish ("a
    weeknight chicken stir-fry, no peanuts") and run the session to a finished
    recipe. **Expected:** the session asks sensible clarifying questions (or
    proceeds when the prompt is complete), produces a coherent recipe (title,
@@ -848,7 +848,7 @@ ungated; at least one existing recipe for the tweak cases.
 2. **Constraint respect.** In the generated recipe, verify the stated constraint
    (no peanuts) holds in ingredients and steps. **Expected:** no violating
    ingredient appears.
-3. **Tweak with AI.** Open a recipe → Tweak with AI
+3. **Tweak.** Open a recipe → Tweak
    (`/recipes/:recipeId/tweak-ai`); request a concrete change ("make it
    vegetarian"). **Expected:** the proposed version reflects the change and only
    the change (quantities/servings not silently altered); the original recipe is

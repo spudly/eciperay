@@ -661,7 +661,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
     test('fills the description from the AI generator', async () => {
       await renderForm();
       await userEvent.click(
-        screen.getByRole('button', {name: 'Generate description with AI'}),
+        screen.getByRole('button', {name: 'Generate description'}),
       );
       await waitFor(() => {
         expect(screen.getByLabelText('Description')).toHaveValue(
@@ -678,7 +678,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
         await renderForm();
         await userEvent.click(
           screen.getByRole('button', {
-            name: 'Generate description with AI',
+            name: 'Generate description',
           }),
         );
         expect(await screen.findByText('Gen failed')).toBeInTheDocument();
@@ -695,7 +695,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
         await renderForm();
         await userEvent.click(
           screen.getByRole('button', {
-            name: 'Generate description with AI',
+            name: 'Generate description',
           }),
         );
         expect(
@@ -709,7 +709,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
     test('requires sign-in to generate a description', async () => {
       await renderForm({withAuth: false});
       await userEvent.click(
-        screen.getByRole('button', {name: 'Generate description with AI'}),
+        screen.getByRole('button', {name: 'Generate description'}),
       );
       expect(
         await screen.findByText('Sign in to generate descriptions'),
@@ -719,7 +719,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
     test('stages the AI-generated image as a pending file', async () => {
       const {onSubmit} = await renderForm();
       await userEvent.click(
-        screen.getByRole('button', {name: 'Generate image with AI'}),
+        screen.getByRole('button', {name: 'Generate image'}),
       );
       // Generation feeds the pending flow directly: the section
       // preview replaces the generate actions once it lands.
@@ -747,7 +747,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       try {
         const {onSubmit} = await renderForm();
         await userEvent.click(
-          screen.getByRole('button', {name: 'Generate image with AI'}),
+          screen.getByRole('button', {name: 'Generate image'}),
         );
         await waitFor(() => {
           expect(
@@ -775,7 +775,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       try {
         await renderForm();
         await userEvent.click(
-          screen.getByRole('button', {name: 'Generate image with AI'}),
+          screen.getByRole('button', {name: 'Generate image'}),
         );
         expect(
           await screen.findByText('Image gen failed'),
@@ -792,7 +792,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       try {
         await renderForm();
         await userEvent.click(
-          screen.getByRole('button', {name: 'Generate image with AI'}),
+          screen.getByRole('button', {name: 'Generate image'}),
         );
         expect(
           await screen.findByText('Failed to generate image'),
@@ -805,7 +805,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
     test('requires sign-in to generate an image', async () => {
       await renderForm({withAuth: false});
       await userEvent.click(
-        screen.getByRole('button', {name: 'Generate image with AI'}),
+        screen.getByRole('button', {name: 'Generate image'}),
       );
       expect(
         await screen.findByText('Sign in to generate images'),
@@ -936,7 +936,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       await userEvent.clear(screen.getByLabelText('Ingredient 1 name'));
       await userEvent.clear(screen.getByLabelText('Ingredient 2 name'));
       await userEvent.click(
-        screen.getByRole('button', {name: 'Suggest links with AI'}),
+        screen.getByRole('button', {name: 'Suggest links'}),
       );
       expect(
         await screen.findByText(
@@ -960,7 +960,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       try {
         await renderForm({recipeId: 'recipe-uuid-1'});
         await userEvent.click(
-          screen.getByRole('button', {name: 'Suggest links with AI'}),
+          screen.getByRole('button', {name: 'Suggest links'}),
         );
         expect(
           await screen.findByText('Step 1: Flour'),
@@ -980,7 +980,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       try {
         await renderForm({recipeId: 'recipe-uuid-1'});
         await userEvent.click(
-          screen.getByRole('button', {name: 'Suggest links with AI'}),
+          screen.getByRole('button', {name: 'Suggest links'}),
         );
         expect(
           await screen.findByText('Linker down'),
@@ -997,7 +997,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       try {
         await renderForm({recipeId: 'recipe-uuid-1'});
         await userEvent.click(
-          screen.getByRole('button', {name: 'Suggest links with AI'}),
+          screen.getByRole('button', {name: 'Suggest links'}),
         );
         expect(
           await screen.findByText('Failed to suggest ingredient links'),
@@ -1231,7 +1231,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
         await userEvent.clear(screen.getByLabelText('Cook (min)'));
         await userEvent.click(
           screen.getByRole('button', {
-            name: 'Generate description with AI',
+            name: 'Generate description',
           }),
         );
         await waitFor(() => {
@@ -1248,7 +1248,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       const {onSubmit} = await renderForm();
       await userEvent.clear(screen.getByLabelText('Description'));
       await userEvent.click(
-        screen.getByRole('button', {name: 'Generate image with AI'}),
+        screen.getByRole('button', {name: 'Generate image'}),
       );
       await waitFor(() => {
         expect(

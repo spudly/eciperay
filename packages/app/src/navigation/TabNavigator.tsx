@@ -83,7 +83,7 @@ const RecipesStackNavigator = () => {
       <RecipesStack.Screen
         name="TweakAi"
         component={TweakAiScreen}
-        options={{title: 'Tweak with AI'}}
+        options={{title: 'Tweak'}}
       />
       <RecipesStack.Screen
         name="EditVersion"
@@ -164,7 +164,7 @@ const AddStackNavigator = () => (
     <AddStack.Screen
       name="GenerateAi"
       component={GenerateAiScreen}
-      options={{title: 'Generate with AI'}}
+      options={{title: 'Generate'}}
     />
     <AddStack.Screen
       name="ImportReview"

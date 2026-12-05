@@ -1316,7 +1316,7 @@ export const RecipeFormHost = ({
                     })
                   : i18n._({
                       id: 'recipeForm.suggestLinksWithAi',
-                      message: 'Suggest links with AI',
+                      message: 'Suggest links',
                     })}
               </button>
             ) : null}
@@ -1582,7 +1582,7 @@ export const RecipeFormHost = ({
               emptyMessage: i18n._({
                 id: 'recipeForm.imageEmptyMessage',
                 message:
-                  'Every keeper deserves a photo — drag and drop one here, paste from your clipboard, browse or take a photo below, or generate one with AI',
+                  'Every keeper deserves a photo — drag and drop one here, paste from your clipboard, browse or take a photo below, or generate one',
               }),
               onPickImageRequest: () => {
                 browseInputRef.current?.click();

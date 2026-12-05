@@ -94,7 +94,7 @@ describe('RecipeDetailHost', () => {
     test('shows tweak actions for editable recipes', async () => {
       await renderHost();
       expect(await screen.findByText('Tweak manually')).toBeInTheDocument();
-      expect(screen.getByText('Tweak with AI')).toBeInTheDocument();
+      expect(screen.getByText('Tweak')).toBeInTheDocument();
     });
 
 
