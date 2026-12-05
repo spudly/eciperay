@@ -1,5 +1,12 @@
 # @eciperay/client
 
+## 1.36.1
+
+### Patch Changes
+
+- Updated dependencies [807e65a]
+  - @eciperay/types@1.36.1
+
 ## 1.36.0
 
 ### Patch Changes

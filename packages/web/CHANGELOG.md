@@ -1,5 +1,21 @@
 # @eciperay/web
 
+## 1.36.1
+
+### Patch Changes
+
+- 807e65a: Fix the owner of a recipe getting the guest form on the public
+  permalink route (#825): the public recipe response now carries a
+  viewer-relative `viewerIsOwner` flag (set only when the authenticated viewer
+  owns the recipe — the payload still never names the owner), and the web recipe
+  page upgrades a flagged owner to the owner form from the public data itself,
+  instead of falling back to the guest form whenever the authenticated detail
+  fetch settles without the recipe. Non-owners and signed-out visitors keep the
+  guest form unchanged.
+- Updated dependencies [807e65a]
+  - @eciperay/types@1.36.1
+  - @eciperay/client@1.36.1
+
 ## 1.36.0
 
 ### Patch Changes

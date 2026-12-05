@@ -1,5 +1,35 @@
 # @eciperay/server
 
+## 1.36.1
+
+### Patch Changes
+
+- be02b54: Request AI-generated recipe images at 1200x1200 from the new default
+  image model (`gpt-image-2.5-flare`; `OPENAI_IMAGE_MODEL` still overrides it)
+  and validate the returned image's dimensions with sharp before storage — a
+  return that is not exactly 1200x1200 (or cannot be decoded) now fails the
+  generation instead of being stored.
+- 807e65a: Fix the owner of a recipe getting the guest form on the public
+  permalink route (#825): the public recipe response now carries a
+  viewer-relative `viewerIsOwner` flag (set only when the authenticated viewer
+  owns the recipe — the payload still never names the owner), and the web recipe
+  page upgrades a flagged owner to the owner form from the public data itself,
+  instead of falling back to the guest form whenever the authenticated detail
+  fetch settles without the recipe. Non-owners and signed-out visitors keep the
+  guest form unchanged.
+- dfdd9ff: Fix recipe search fuzzy matching pairing unrelated short ingredient
+  names (#827): ingredient fuzzy matches are now word-level and length-aware —
+  an ingredient word must be within one character of the query word's length at
+  the normal trigram threshold, or clear a strong 0.5 similarity on its own — so
+  searching "salmon" no longer returns every recipe that lists salt
+  (similarity('salt', 'salmon') ≈ 0.33), while title typo tolerance ("chiken" →
+  chicken) keeps working. The relevance similarity bonus uses the same
+  length-windowed ingredient words.
+- Updated dependencies [807e65a]
+  - @eciperay/types@1.36.1
+  - @eciperay/client@1.36.1
+  - @eciperay/mcp-server@1.36.1
+
 ## 1.36.0
 
 ### Patch Changes
