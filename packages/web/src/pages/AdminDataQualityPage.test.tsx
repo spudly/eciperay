@@ -172,6 +172,77 @@ describe('AdminDataQualityPage (#842)', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 
+  test('backfill all posts to the backfill endpoint and lists per-recipe results (#903)', async () => {
+    mockQueue();
+    let backfillCalls = 0;
+    server.use(
+      http.post(`${API}/api/admin/data-quality/generate-images`, () => {
+        backfillCalls += 1;
+        return HttpResponse.json({
+          results: [
+            {recipeId: 'recipe-1', title: 'Soup One', outcome: 'attached'},
+            {recipeId: 'recipe-2', title: 'Salad Two', outcome: 'failed'},
+          ],
+        });
+      }),
+    );
+    await renderWithProviders(<AdminDataQualityPage />);
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Backfill all missing images',
+      }),
+    );
+    await waitFor(() => {
+      expect(backfillCalls).toBe(1);
+    });
+    expect(
+      await screen.findByText('Soup One: image generated'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Salad Two: not generated (failed) — still in the queue'),
+    ).toBeInTheDocument();
+  });
+
+  test('a failed backfill all surfaces an alert and no results (#903)', async () => {
+    mockQueue();
+    server.use(
+      http.post(`${API}/api/admin/data-quality/generate-images`, () =>
+        HttpResponse.json({message: 'boom'}, {status: 500}),
+      ),
+    );
+    await renderWithProviders(<AdminDataQualityPage />);
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Backfill all missing images',
+      }),
+    );
+    expect(
+      await screen.findByText(/Backfill all failed/),
+    ).toBeInTheDocument();
+  });
+
+  test('a failed generate image surfaces the page error alert (#903)', async () => {
+    mockQueue();
+    server.use(
+      http.post(`${API}/api/admin/data-quality/recipe-1/generate-image`, () =>
+        HttpResponse.json(
+          {
+            error:
+              'Image generation failed for this recipe; it stays in the queue',
+            outcome: 'failed',
+          },
+          {status: 502},
+        ),
+      ),
+    );
+    await renderWithProviders(<AdminDataQualityPage />);
+    const generateButtons = await screen.findAllByRole('button', {
+      name: 'Generate image for Soup One',
+    });
+    await userEvent.click(generateButtons[0]!);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
   test('an empty queue renders the DS empty state', async () => {
     server.use(
       http.get(`${API}/api/admin/data-quality`, () =>
