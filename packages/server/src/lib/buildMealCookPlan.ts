@@ -24,7 +24,7 @@ export const resolveMealCookTimingStatus = (
 };
 
 const INSTRUCTIONS_SQL = `
-  select id, step_number, body, estimated_duration_min
+  select id, step_number, kind, body, estimated_duration_min
   from instructions
   where recipe_version_id = $1
   order by step_number asc
@@ -102,9 +102,15 @@ export const buildMealCookPlan = async (
     for (const row of instructionsResult.rows as {
       id: string;
       step_number: number;
+      kind?: string;
       body: string;
       estimated_duration_min: number | null;
     }[]) {
+      // Heading rows (#896) are section markers, not cook steps: they
+      // never enter the meal timeline.
+      if (row.kind === 'heading') {
+        continue;
+      }
       timelineInputs.push({
         recipeId: member.recipeId,
         recipeTitle: refreshed.title,

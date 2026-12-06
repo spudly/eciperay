@@ -6,6 +6,7 @@ export const makeIngredient = (
   id: 'ingredient-uuid-1',
   recipeVersionId: 'version-uuid-1',
   sortOrder: 0,
+  kind: 'ingredient',
   name: 'Flour',
   quantity: 2,
   unit: 'cups',
@@ -18,6 +19,7 @@ export const makeIngredientInput = (
   overrides: Partial<IngredientInput> = {},
 ): IngredientInput => ({
   sortOrder: 0,
+  kind: 'ingredient',
   name: 'Flour',
   quantity: 2,
   unit: 'cups',

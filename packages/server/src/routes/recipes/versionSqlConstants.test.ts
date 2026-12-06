@@ -10,4 +10,10 @@ describe('versionSqlConstants', () => {
     expect(LIST_VERSIONS_SQL).toContain('order by rv.version_number desc');
     expect(LIST_VERSIONS_SQL).toContain('where rv.recipe_id = $1');
   });
+
+  test('version detail returns the #896 kind/title fields', () => {
+    expect(GET_VERSION_DETAIL_SQL).toContain("'kind', i.kind");
+    expect(GET_VERSION_DETAIL_SQL).toContain("'kind', ins.kind");
+    expect(GET_VERSION_DETAIL_SQL).toContain("'title', ins.title");
+  });
 });

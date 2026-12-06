@@ -22,6 +22,7 @@ export type VersionDiff = {
 };
 
 const normalizeIngredient = (ingredient: {
+  kind?: string;
   name: string;
   quantity?: number | null;
   unit?: string | null;
@@ -29,6 +30,7 @@ const normalizeIngredient = (ingredient: {
   isOptional?: boolean;
 }) =>
   [
+    ingredient.kind ?? 'ingredient',
     ingredient.name,
     ingredient.quantity ?? null,
     ingredient.unit ?? null,
@@ -38,8 +40,11 @@ const normalizeIngredient = (ingredient: {
 
 const normalizeInstruction = (instruction: {
   stepNumber: number;
+  kind?: string;
+  title?: string | null;
   body: string;
-}) => `${instruction.stepNumber}:${instruction.body}`;
+}) =>
+  `${instruction.stepNumber}:${instruction.kind ?? 'step'}:${instruction.title ?? ''}:${instruction.body}`;
 
 const collectChangedScalars = (
   parent: RecipeVersionDetail,
@@ -137,6 +142,7 @@ export const parentIngredientsInput = (
     // instruction references stay valid when the lists are reverted.
     id: ingredient.id,
     sortOrder: ingredient.sortOrder,
+    kind: ingredient.kind,
     name: ingredient.name,
     quantity: ingredient.quantity,
     unit: ingredient.unit,
@@ -149,6 +155,8 @@ export const parentInstructionsInput = (
 ): InstructionInput[] =>
   parent.instructions.map(instruction => ({
     stepNumber: instruction.stepNumber,
+    kind: instruction.kind,
+    title: instruction.title,
     body: instruction.body,
     ingredientReferences: [...instruction.ingredientReferences],
   }));

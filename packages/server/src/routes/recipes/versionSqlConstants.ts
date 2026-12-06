@@ -9,7 +9,7 @@ export const GET_VERSION_DETAIL_SQL = `
       select json_agg(
         jsonb_build_object(
           'id', i.id, 'recipeVersionId', i.recipe_version_id,
-          'sortOrder', i.sort_order, 'name', i.name,
+          'sortOrder', i.sort_order, 'kind', i.kind, 'name', i.name,
           'quantity', i.quantity, 'unit', i.unit, 'notes', i.notes,
           'isOptional', i.is_optional
         ) order by i.sort_order
@@ -21,7 +21,7 @@ export const GET_VERSION_DETAIL_SQL = `
       select json_agg(
         jsonb_build_object(
           'id', ins.id, 'recipeVersionId', ins.recipe_version_id,
-          'stepNumber', ins.step_number, 'body', ins.body,
+          'stepNumber', ins.step_number, 'kind', ins.kind, 'title', ins.title, 'body', ins.body,
           'estimatedDurationMin', ins.estimated_duration_min,
           'ingredientReferences', ins.ingredient_references
         ) order by ins.step_number

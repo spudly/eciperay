@@ -8,6 +8,7 @@ const ingredient = (overrides: Partial<Ingredient>): Ingredient => ({
   id: 'i-1',
   recipeVersionId: 'v-1',
   sortOrder: 0,
+  kind: 'ingredient',
   name: 'Flour',
   quantity: 2,
   unit: 'cups',

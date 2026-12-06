@@ -193,6 +193,8 @@ describe('CookingModeScreen', () => {
             id: 's-1',
             recipeVersionId: alternateVersionId,
             stepNumber: 1,
+            kind: 'step',
+            title: null,
             body: 'Alternate step',
             estimatedDurationMin: null,
             ingredientReferences: [],

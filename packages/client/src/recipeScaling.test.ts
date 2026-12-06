@@ -123,6 +123,32 @@ describe('sortIngredientsByInstructionUse', () => {
     ).toEqual(['flour', 'sugar']);
   });
 
+  test('grouped lists keep canonical order so headings pin their groups (#896)', () => {
+    const ingredients = [
+      {...ing('flour', 0)},
+      {
+        id: 'group-1',
+        sortOrder: 1,
+        kind: 'heading' as const,
+        name: 'For the sauce',
+        quantity: null,
+        unit: null,
+        notes: null,
+        isOptional: false,
+        recipeVersionId: 'v-1',
+      },
+      {...ing('salt', 2)},
+    ];
+    // Without the heading guard, first-use order would pull salt (used
+    // in step 1) ahead of the heading that groups it.
+    expect(
+      sortIngredientsByInstructionUse(ingredients, [
+        step(1, ['salt']),
+        step(2, ['flour']),
+      ]).map(i => i.id),
+    ).toEqual(['flour', 'group-1', 'salt']);
+  });
+
   test('references naming no ingredient are ignored', () => {
     const ingredients = [ing('flour', 0), ing('sugar', 1)];
     expect(

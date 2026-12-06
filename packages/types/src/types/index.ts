@@ -5,8 +5,16 @@ export type {
   AdminDataQualityResponse,
   AdminDataQualityWarning,
 } from './adminDataQuality.js';
-export type {Ingredient, IngredientInput} from './ingredient.js';
-export type {Instruction, InstructionInput} from './instruction.js';
+export type {
+  Ingredient,
+  IngredientInput,
+  IngredientKind,
+} from './ingredient.js';
+export type {
+  Instruction,
+  InstructionInput,
+  InstructionKind,
+} from './instruction.js';
 export type {Tag, TagInput} from './tag.js';
 export type {
   CreateRecipeResult,

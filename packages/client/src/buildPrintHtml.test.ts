@@ -30,6 +30,7 @@ describe('buildPrintHtml', () => {
             id: 'i-1',
             recipeVersionId: VERSION_ID,
             sortOrder: 0,
+            kind: 'ingredient',
             name: 'Sugar',
             quantity: 1,
             unit: 'cup',
@@ -41,6 +42,51 @@ describe('buildPrintHtml', () => {
     );
     expect(html).toContain('Yummy');
     expect(html).toContain('(fine)');
+  });
+
+  test('prints heading rows as section headings, not list items (#896)', () => {
+    const detail = makeRecipeDetail();
+    const html = buildPrintHtml(
+      makeRecipeDetail({
+        ingredients: [
+          {
+            id: 'i-h',
+            recipeVersionId: VERSION_ID,
+            sortOrder: 0,
+            kind: 'heading',
+            name: 'For the sauce',
+            quantity: null,
+            unit: null,
+            notes: null,
+            isOptional: false,
+          },
+          ...detail.ingredients.map(ingredient => ({
+            ...ingredient,
+            sortOrder: ingredient.sortOrder + 1,
+          })),
+        ],
+        instructions: [
+          {
+            id: 's-h',
+            recipeVersionId: VERSION_ID,
+            stepNumber: 1,
+            kind: 'heading',
+            title: null,
+            body: 'Make the sauce',
+            estimatedDurationMin: null,
+            ingredientReferences: [],
+          },
+          ...detail.instructions.map(instruction => ({
+            ...instruction,
+            stepNumber: instruction.stepNumber + 1,
+          })),
+        ],
+      }),
+    );
+    expect(html).toContain('<h3>For the sauce</h3>');
+    expect(html).toContain('<h3>Make the sauce</h3>');
+    expect(html).not.toContain('<li>Make the sauce</li>');
+    expect(html).not.toContain('<li> For the sauce</li>');
   });
 
   test('omits description when null', () => {
@@ -64,6 +110,7 @@ describe('buildPrintHtml', () => {
             id: 'i-1',
             recipeVersionId: VERSION_ID,
             sortOrder: 0,
+            kind: 'ingredient',
             name: 'Salt',
             quantity: null,
             unit: 'tsp',
@@ -85,6 +132,7 @@ describe('buildPrintHtml', () => {
             id: 'i-1',
             recipeVersionId: VERSION_ID,
             sortOrder: 0,
+            kind: 'ingredient',
             name: 'Eggs',
             quantity: 3,
             unit: null,
