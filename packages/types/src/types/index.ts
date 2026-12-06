@@ -1,5 +1,7 @@
 export type {
   AdminDataQualityActionResult,
+  AdminDataQualityImageBackfillResponse,
+  AdminDataQualityImageBackfillResult,
   AdminDataQualityItem,
   AdminDataQualityIssueKind,
   AdminDataQualityResponse,
