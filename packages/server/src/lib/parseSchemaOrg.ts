@@ -16,6 +16,9 @@ type SchemaRecipe = {
   'cookTime'?: string;
   'recipeIngredient'?: string[];
   'recipeInstructions'?: SchemaInstruction[];
+  'recipeCategory'?: string | string[];
+  'recipeCuisine'?: string | string[];
+  'keywords'?: string | string[];
   // Deliberately NOT declared (#609 tranche 2): the schema.org `image`
   // field names the source site's photograph, which is copyrighted and
   // must never be assigned to the imported recipe. Nothing in this
@@ -277,6 +280,46 @@ const parseWprmIngredients = (
   return ingredients;
 };
 
+export const MAX_SOURCE_TAG_NAMES = 10;
+
+/**
+ * Source classification (category, cuisine, keywords) becomes candidate
+ * tag names for import preparation to resolve against the user's tags.
+ * Category and cuisine come first because they are deliberate, structured
+ * values; keywords are free text and often run to dozens of SEO phrases,
+ * so the cap truncates them before it can crowd out the structured pair.
+ * A keywords string follows the schema.org comma-separated convention,
+ * while array elements are taken as whole values.
+ */
+const toSourceTagNames = (recipe: SchemaRecipe): string[] => {
+  const raw: string[] = [];
+  const pushField = (value: string | string[] | undefined) => {
+    for (const entry of Array.isArray(value) ? value : [value]) {
+      if (entry !== undefined) {
+        raw.push(entry);
+      }
+    }
+  };
+  pushField(recipe.recipeCategory);
+  pushField(recipe.recipeCuisine);
+  if (typeof recipe.keywords === 'string') {
+    raw.push(...recipe.keywords.split(','));
+  } else {
+    pushField(recipe.keywords);
+  }
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const entry of raw) {
+    const name = entry.trim();
+    const key = name.toLowerCase();
+    if (name && !seen.has(key)) {
+      seen.add(key);
+      names.push(name);
+    }
+  }
+  return names.slice(0, MAX_SOURCE_TAG_NAMES);
+};
+
 const toRecipeImport = (recipe: SchemaRecipe, $: CheerioAPI): RecipeImport => {
   const parsedYield = parseRecipeYield(recipe.recipeYield);
   return {
@@ -292,6 +335,7 @@ const toRecipeImport = (recipe: SchemaRecipe, $: CheerioAPI): RecipeImport => {
     prepTimeMin: parseDuration(recipe.prepTime ?? ''),
     cookTimeMin: parseDuration(recipe.cookTime ?? ''),
     sourceUrl: null,
+    sourceTagNames: toSourceTagNames(recipe),
     ingredients:
       parseWprmIngredients($, recipe) ??
       (recipe.recipeIngredient ?? []).map(toIngredient),
