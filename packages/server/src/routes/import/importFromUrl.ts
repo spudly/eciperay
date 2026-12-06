@@ -10,6 +10,11 @@ import {
   withRecipeCap,
 } from '../../lib/aiMetering.js';
 import type {EntitledRequest} from '../../middleware/loadEntitlement.js';
+import {
+  extractPageDescription,
+  isUsableDescriptionText,
+  NoUsableRecipeTextError,
+} from '../../lib/extractPageDescription.js';
 import {parseSchemaOrg} from '../../lib/parseSchemaOrg.js';
 import {parseWithClaude} from '../../lib/parseWithClaude.js';
 import {RecipeImportError} from '../../lib/recipeImportToInput.js';
@@ -34,6 +39,18 @@ const URL_IMPORT_FETCH_ERROR =
   "We couldn't fetch that page — the site may be blocking imports. Try pasting the recipe text instead.";
 const URL_IMPORT_NO_RECIPE_ERROR =
   "Sorry, we weren't able to find the recipe on that page.";
+// #873: the page carried nothing to extract from — no structured
+// recipe data and no usable description text (the fallback source for
+// video pages like Facebook Reels and TikTok). Name both missing
+// sources so the failure is specific and actionable, not generic.
+const URL_IMPORT_NO_DESCRIPTION_ERROR =
+  "We couldn't find a recipe on that page — it has no structured recipe data and no recipe text in its description. If the recipe is in the video or post text, try pasting that text instead.";
+
+// Body text shorter than this is a shell or a stub (a JS app shell, a
+// login wall, a one-line placeholder), not page content a recipe could
+// be read from: when the description fallback is also unusable, a
+// parse failure on such a page is the #873 no-usable-text case.
+const MIN_USABLE_PAGE_TEXT_LENGTH = 200;
 
 // Some recipe sites refuse the bot user agent from datacenter IPs
 // (#400: browneyedbaker.com answered 403 to EciperayBot while serving
@@ -321,8 +338,54 @@ const parseFromHtml = async (html: string, url: string) => {
   if (schemaResult) {
     return {...schemaResult, sourceUrl: url};
   }
-  const pageText = $('body').text().replaceAll(/\s+/g, ' ').trim();
-  return parseWithClaude(pageText, url);
+  // No structured recipe: fall back to unstructured extraction through
+  // the same Claude text-to-recipe path the pasted-text import uses.
+  // Video pages (Facebook Reels, TikTok — #873) keep the recipe as
+  // plain text in the video description, which lives in the page's
+  // meta tags / embedded data rather than its rendered body (the body
+  // of those pages is script noise or an empty shell), so the
+  // description is extracted explicitly and placed FIRST: the parser
+  // reads a bounded slice of the text, and the recipe must be inside
+  // it. The sourceUrl stays the original page URL either way.
+  const description = extractPageDescription($);
+  const bodyText = $('body').text().replaceAll(/\s+/g, ' ').trim();
+  const pageTitle =
+    $('meta[property="og:title"]').first().attr('content')?.trim() ??
+    $('title').first().text().trim();
+  const parts: string[] = [];
+  if (pageTitle && !bodyText.includes(pageTitle)) {
+    parts.push(pageTitle);
+  }
+  if (description && !bodyText.includes(description)) {
+    parts.push(description);
+  }
+  if (bodyText) {
+    parts.push(bodyText);
+  }
+  const pageText = parts.join('\n\n');
+  if (pageText.length === 0) {
+    // Nothing to extract from at all — fail specifically here instead
+    // of spending a parse call on empty text (#873).
+    throw new NoUsableRecipeTextError();
+  }
+  try {
+    return await parseWithClaude(pageText, url);
+  } catch (error) {
+    // A parse failure on a page with no usable description and only a
+    // stub of body text is the #873 case: neither extraction source
+    // existed, so say exactly that instead of the generic no-recipe
+    // message. A substantial body or a usable description means the
+    // text was there and merely unreadable — the generic mapping in
+    // the route still applies.
+    if (
+      error instanceof AiResponseParseError &&
+      !isUsableDescriptionText(description) &&
+      bodyText.length < MIN_USABLE_PAGE_TEXT_LENGTH
+    ) {
+      throw new NoUsableRecipeTextError();
+    }
+    throw error;
+  }
 };
 
 export const importFromUrl = async (
@@ -464,6 +527,31 @@ export const importFromUrl = async (
     }
     if (error instanceof RecipeImportError) {
       res.status(422).json({error: error.message});
+      return;
+    }
+    // #873: neither structured data nor usable description/body text
+    // existed on the page. Report that specifically (and log it as its
+    // own parse-stage outcome, token-free like the #497 lines) instead
+    // of the generic no-recipe message.
+    if (error instanceof NoUsableRecipeTextError) {
+      logger.warn(
+        {event: 'url_import_parse', host: hostOf(url), outcome: 'no_usable_text'},
+        'URL import page had no structured recipe and no usable description text',
+      );
+      serverLog(
+        'warn',
+        'URL import page had no structured recipe and no usable description text',
+        {
+          event: 'url_import_parse',
+          host: hostOf(url),
+          outcome: 'no_usable_text',
+        },
+      );
+      recordHandledFailure('recipe_import', 'no_usable_text', {
+        event: 'url_import_parse',
+        host: hostOf(url),
+      });
+      res.status(422).json({error: URL_IMPORT_NO_DESCRIPTION_ERROR});
       return;
     }
     // The Claude fallback produced no schema-valid recipe from the

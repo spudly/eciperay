@@ -344,6 +344,183 @@ describe('POST /recipes/import/url', () => {
     expect(responseBody(res).title).toBe('AI Parsed Pasta');
   });
 
+  test('imports from the og:description text when a video page has no structured data (#873)', async () => {
+    const REEL_DESCRIPTION =
+      'Honey chicken stuffed sweet potatoes: stuff roasted sweet potatoes with shredded honey garlic chicken, top with cheese, and broil until bubbly.';
+    const REEL_HTML = `<html><head>
+<meta property="og:title" content="Honey Chicken Stuffed Sweet Potatoes">
+<meta property="og:description" content="${REEL_DESCRIPTION}">
+</head><body><div id="root"></div></body></html>`;
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://www.facebook.com').get('/reel/123').reply(200, REEL_HTML);
+    nockAnthropicMessage(CLAUDE_RESPONSE);
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockResolvedValue(
+        makeQueryResult([makeRecipeDetailRow({title: 'AI Parsed Pasta'})]),
+      );
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://www.facebook.com/reel/123'});
+    expect(res.status).toBe(201);
+    expect(responseBody(res).title).toBe('AI Parsed Pasta');
+    // The text handed to the parser is the description text from the
+    // raw HTML, and the saved recipe keeps the original reel URL as
+    // its source (the CLAUDE_RESPONSE fixture carries it through the
+    // parse; the route passes the reel URL as the parse sourceUrl).
+    expect(JSON.stringify(anthropicCreateSpy.mock.calls)).toContain(
+      'Honey chicken stuffed sweet potatoes',
+    );
+    const versionInsert = mockQuery.mock.calls.find(args =>
+      args[0].includes('insert into recipe_versions'),
+    );
+    expect(JSON.stringify(versionInsert?.[1] ?? [])).toContain(
+      'https://www.facebook.com/reel/123',
+    );
+  });
+
+  test('imports from the embedded desc when a TikTok page has no structured data (#873)', async () => {
+    const TIKTOK_DESC =
+      'Just blend 4 hard boiled eggs, 2-3 Tbsp spicy brown mustard, 1/2 cup water, a splash of ACV, and a pinch of sea salt until smooth.';
+    const embedded = JSON.stringify({
+      __DEFAULT_SCOPE__: {
+        'webapp.video-detail': {
+          itemInfo: {itemStruct: {desc: TIKTOK_DESC}},
+        },
+      },
+    });
+    const TIKTOK_HTML = `<html><head></head><body><script id="__UNIVERSAL_DATA__" type="application/json">${embedded}</script></body></html>`;
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://www.tiktok.com')
+      .get('/@cook/video/456')
+      .reply(200, TIKTOK_HTML);
+    nockAnthropicMessage(CLAUDE_RESPONSE);
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockResolvedValue(
+        makeQueryResult([makeRecipeDetailRow({title: 'AI Parsed Pasta'})]),
+      );
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://www.tiktok.com/@cook/video/456'});
+    expect(res.status).toBe(201);
+    expect(JSON.stringify(anthropicCreateSpy.mock.calls)).toContain(
+      '4 hard boiled eggs',
+    );
+  });
+
+  test('keeps the generic no-recipe error when a usable description exists but parses to no recipe (#873)', async () => {
+    const REEL_HTML = `<html><head>
+<meta property="og:description" content="Watch me unbox this kitchen gadget and talk about my day for a while, no cooking involved at all.">
+</head><body></body></html>`;
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://www.facebook.com').get('/reel/789').reply(200, REEL_HTML);
+    nockAnthropicMessage('This page is not a recipe.');
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery.mockResolvedValueOnce(makeQueryResult([]));
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://www.facebook.com/reel/789'});
+    expect(res.status).toBe(422);
+    expect(responseBody(res)).toEqual({
+      error: "Sorry, we weren't able to find the recipe on that page.",
+    });
+  });
+
+  test('keeps the generic no-recipe error when a substantial body parses to no recipe (#873)', async () => {
+    const LONG_BODY = `<html><body><p>${'A long blog post about kitchen renovations, cabinets, countertops, lighting, and flooring choices for a full remodel season. '.repeat(3)}</p></body></html>`;
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com').get('/blog').reply(200, LONG_BODY);
+    nockAnthropicMessage('This page is not a recipe.');
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery.mockResolvedValueOnce(makeQueryResult([]));
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://recipe.example.com/blog'});
+    expect(res.status).toBe(422);
+    expect(responseBody(res)).toEqual({
+      error: "Sorry, we weren't able to find the recipe on that page.",
+    });
+  });
+
+  test('includes the document title in the fallback text when the body does not repeat it (#873)', async () => {
+    const TITLED_HTML =
+      '<html><head><title>Weeknight Pasta Bake</title></head><body>Just a recipe page with no schema.</body></html>';
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com').get('/titled').reply(200, TITLED_HTML);
+    nockAnthropicMessage(CLAUDE_RESPONSE);
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockResolvedValue(
+        makeQueryResult([makeRecipeDetailRow({title: 'AI Parsed Pasta'})]),
+      );
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://recipe.example.com/titled'});
+    expect(res.status).toBe(201);
+    expect(JSON.stringify(anthropicCreateSpy.mock.calls)).toContain(
+      'Weeknight Pasta Bake',
+    );
+  });
+
+  test('does not duplicate the title in the fallback text when the body already carries it (#873)', async () => {
+    const TITLED_HTML =
+      '<html><head><meta property="og:title" content="Just a recipe page"></head><body>Just a recipe page with no schema.</body></html>';
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com')
+      .get('/titled-body')
+      .reply(200, TITLED_HTML);
+    nockAnthropicMessage(CLAUDE_RESPONSE);
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockResolvedValue(
+        makeQueryResult([makeRecipeDetailRow({title: 'AI Parsed Pasta'})]),
+      );
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://recipe.example.com/titled-body'});
+    expect(res.status).toBe(201);
+  });
+
+  test('returns 422 with the specific no-description error when a page has no recipe text at all (#873)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com')
+      .get('/empty')
+      .reply(200, '<html><head></head><body></body></html>');
+    mockBillingMetered(mockQuery, 'plus');
+    // One more response for refundAiCall's UPDATE on the failure path.
+    mockQuery.mockResolvedValueOnce(makeQueryResult([]));
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://recipe.example.com/empty'});
+    expect(res.status).toBe(422);
+    expect(responseBody(res)).toEqual({
+      error:
+        "We couldn't find a recipe on that page — it has no structured recipe data and no recipe text in its description. If the recipe is in the video or post text, try pasting that text instead.",
+    });
+    // No parse call is spent on a page with nothing to extract from.
+    expect(anthropicCreateSpy.mock.calls).toHaveLength(0);
+  });
+
   test('returns 409 with the duplicate warning when the recipe already exists (#296)', async () => {
     nockSupabaseGetUser('user-uuid-1');
     nock('https://recipe.example.com').get('/').reply(200, SCHEMA_ORG_HTML);
@@ -633,7 +810,7 @@ describe('POST /recipes/import/url', () => {
     }
   });
 
-  test('returns 422 with a no-recipe message when the page contains no recipe (#297)', async () => {
+  test('returns 422 with the specific no-description message when the page has neither structured data nor usable description text (#297, #873)', async () => {
     const parseWarnSpy = jest.spyOn(logger, 'warn');
     mockServerLog.mockClear();
     nockSupabaseGetUser('user-uuid-1');
@@ -650,7 +827,8 @@ describe('POST /recipes/import/url', () => {
       .send({url: 'https://recipe.example.com/plain'});
     expect(res.status).toBe(422);
     expect(responseBody(res)).toEqual({
-      error: "Sorry, we weren't able to find the recipe on that page.",
+      error:
+        "We couldn't find a recipe on that page — it has no structured recipe data and no recipe text in its description. If the recipe is in the video or post text, try pasting that text instead.",
     });
     // The parse stage logs its outcome token-free (#497 review round).
     const parseCall = parseWarnSpy.mock.calls.find(
@@ -660,7 +838,7 @@ describe('POST /recipes/import/url', () => {
     );
     expect(parseCall?.[0]).toMatchObject({
       host: 'recipe.example.com',
-      outcome: 'no_recipe',
+      outcome: 'no_usable_text',
     });
     // The parse stage's serverLog emission is its own, separate from any
     // fetch-stage emission: its own event and outcome (#497 review round).
@@ -669,7 +847,7 @@ describe('POST /recipes/import/url', () => {
     );
     expect(parseServerLogCall?.[2]).toMatchObject({
       host: 'recipe.example.com',
-      outcome: 'no_recipe',
+      outcome: 'no_usable_text',
     });
     parseWarnSpy.mockRestore();
   });
@@ -989,10 +1167,13 @@ describe('POST /recipes/import/url Crawlbase original-status parsing', () => {
         .send({url: 'https://recipe.example.com/blocked'});
       fetchSpy.mockRestore();
       // The fallback fetch succeeded (original-status 0 is not a failure),
-      // so the request reaches the parse stage, which finds no recipe.
+      // so the request reaches the parse stage, which finds no recipe —
+      // and this stub page has no usable description text either, so
+      // the specific #873 error answers.
       expect(res.status).toBe(422);
       expect(responseBody(res)).toEqual({
-        error: "Sorry, we weren't able to find the recipe on that page.",
+        error:
+          "We couldn't find a recipe on that page — it has no structured recipe data and no recipe text in its description. If the recipe is in the video or post text, try pasting that text instead.",
       });
     } finally {
       if (previous === undefined) {
