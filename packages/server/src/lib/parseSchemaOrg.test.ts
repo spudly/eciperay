@@ -309,7 +309,7 @@ describe('parseSchemaOrg', () => {
     expect(parseSchemaOrg($)).toBeNull();
   });
 
-  test('handles instruction object with no text field (uses empty string fallback)', () => {
+  test('drops instruction objects with no text instead of saving an empty step', () => {
     const html = makeHtml(
       JSON.stringify({
         '@type': 'Recipe',
@@ -321,7 +321,42 @@ describe('parseSchemaOrg', () => {
     );
     const $ = load(html);
     const result = parseSchemaOrg($);
-    expect(result?.instructions[0]?.body).toBe('');
+    expect(result?.instructions).toHaveLength(0);
+  });
+
+  test('flattens HowToSection instructions (NYT Cooking shape) into steps', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Roast Chicken and Peach Salad With Feta',
+        'recipeYield': '4',
+        'recipeIngredient': ['1 whole chicken'],
+        'recipeInstructions': [
+          {
+            '@type': 'HowToSection',
+            'name': 'Make the chicken',
+            'itemListElement': [
+              {'@type': 'HowToStep', 'text': 'Heat the oven to 425 degrees.'},
+              {'@type': 'HowToStep', 'text': 'Roast until golden.'},
+            ],
+          },
+          {
+            '@type': 'HowToSection',
+            'name': 'Make the salad',
+            'itemListElement': [
+              {'@type': 'HowToStep', 'text': 'Toss the peaches with the greens.'},
+            ],
+          },
+        ],
+      }),
+    );
+    const $ = load(html);
+    const result = parseSchemaOrg($);
+    expect(result?.instructions).toEqual([
+      {stepNumber: 1, body: 'Heat the oven to 425 degrees.'},
+      {stepNumber: 2, body: 'Roast until golden.'},
+      {stepNumber: 3, body: 'Toss the peaches with the greens.'},
+    ]);
   });
 
   test('splits amount and unit out of JSON-LD ingredient strings', () => {

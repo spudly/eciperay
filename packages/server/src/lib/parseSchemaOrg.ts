@@ -15,7 +15,7 @@ type SchemaRecipe = {
   'prepTime'?: string;
   'cookTime'?: string;
   'recipeIngredient'?: string[];
-  'recipeInstructions'?: ({text?: string} | string)[];
+  'recipeInstructions'?: SchemaInstruction[];
   // Deliberately NOT declared (#609 tranche 2): the schema.org `image`
   // field names the source site's photograph, which is copyrighted and
   // must never be assigned to the imported recipe. Nothing in this
@@ -91,8 +91,35 @@ const parseDuration = (iso?: string): number | null => {
   return hours * 60 + minutes;
 };
 
-const toInstructionText = (step: {text?: string} | string): string =>
-  typeof step === 'string' ? step : (step.text ?? '');
+type SchemaInstruction =
+  | string
+  | {
+      'text'?: string;
+      'name'?: string;
+      'itemListElement'?: SchemaInstruction[];
+    };
+
+// Publishers like NYT Cooking nest steps in HowToSection entries whose
+// own text is empty and whose steps live in itemListElement — reading
+// only the top-level text turned each section into one empty step row.
+const flattenInstructionTexts = (entry: SchemaInstruction): string[] => {
+  if (typeof entry === 'string') {
+    return [entry];
+  }
+  if (entry.itemListElement) {
+    return entry.itemListElement.flatMap(flattenInstructionTexts);
+  }
+  return [entry.text ?? entry.name ?? ''];
+};
+
+const toInstructions = (
+  raw: SchemaInstruction[] | undefined,
+): {stepNumber: number; body: string}[] =>
+  (raw ?? [])
+    .flatMap(flattenInstructionTexts)
+    .map(body => body.trim())
+    .filter(body => body.length > 0)
+    .map((body, i) => ({stepNumber: i + 1, body}));
 
 const toIngredient = (raw: string, i: number): IngredientInput => {
   const parsed = parseIngredientText(raw);
@@ -268,10 +295,7 @@ const toRecipeImport = (recipe: SchemaRecipe, $: CheerioAPI): RecipeImport => {
     ingredients:
       parseWprmIngredients($, recipe) ??
       (recipe.recipeIngredient ?? []).map(toIngredient),
-    instructions: (recipe.recipeInstructions ?? []).map((s, i) => ({
-      stepNumber: i + 1,
-      body: toInstructionText(s),
-    })),
+    instructions: toInstructions(recipe.recipeInstructions),
   };
 };
 

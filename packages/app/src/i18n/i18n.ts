@@ -1,3 +1,8 @@
+// Hermes has no Intl.PluralRules / Intl.Locale, and Lingui constructs
+// Intl.PluralRules for every plural message — without this import the
+// polyfills module is never loaded and plural formatting throws
+// "undefined cannot be used as a constructor" on Android (#889).
+import './polyfills';
 import {createI18n as createSharedI18n, recipeCountLabel, type I18nCatalogs} from '@eciperay/client';
 import {messages as coreEnUSMessages} from '@eciperay/client/i18n/locales/en-US/messages.po';
 import {messages as coreEnXAMessages} from '@eciperay/client/i18n/locales/en-XA/messages.po';

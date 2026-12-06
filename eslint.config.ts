@@ -2,6 +2,7 @@ import {
   base,
   jest,
   node,
+  noDirectStacks,
   noPageStyling,
   react,
   reactNative,
@@ -300,6 +301,92 @@ export default [
   {
     files: ['packages/web/src/main.tsx'],
     rules: {'no-page-styling/no-page-styling': 'off'},
+  },
+
+  // ─── 10d. UI — no direct stacks in app/web source (#854) ────────────────
+  // Layout composes through the @spudly/ui Row/Col/Spacer primitives,
+  // never XStack/YStack directly. The shared `noDirectStacks` export
+  // is rules-only, so this repo attaches its app/web source paths the
+  // same way section 10b does, and keeps the severity the package
+  // prescribes ('warn' — the shared severity policy starts a newly
+  // enabled rule at 'warn' and promotes it to 'error' after one
+  // month, on/after 2027-01-05). Unlike #803, #854 names no Stephen
+  // directive to raise it early, so the prescribed severity stands.
+  ...noDirectStacks.map(block => ({
+    ...block,
+    files: ['packages/app/src/**/*.{ts,tsx}', 'packages/web/src/**/*.{ts,tsx}'],
+    // Same test boundary as sections 10a/10b: tests and test helpers
+    // wrap providers and fixtures, not host composition.
+    ignores: [
+      '**/*.test.{ts,tsx}',
+      '**/__tests__/**',
+      'packages/app/src/test/**',
+      'packages/web/src/test/**',
+    ],
+    // Same borrowed-parser arrangement as section 10b: the shared
+    // blocks keep ignoring app/web TypeScript, so this block carries
+    // the TypeScript parser itself (no project service — the rule is
+    // purely syntactic).
+    ...(typeScriptParser
+      ? {languageOptions: {parser: typeScriptParser}}
+      : {}),
+    plugins: {...stylingBoundaryPlugins, ...block.plugins},
+    linterOptions: {reportUnusedDisableDirectives: 'off'},
+    rules: {...block.rules},
+  })),
+
+  // ─── 10e. no-direct-stacks burn-down overrides (#854) ────────────────────
+  // The only direct-stack files in scope are the Tamagui panels that
+  // section 10c already exempts from no-page-styling: their stacks
+  // cannot move to Row/Col until the panels themselves move behind
+  // @spudly/ui, which their filed follow-ons own. Each block is
+  // scoped to exactly its follow-on's stack files; remove a file
+  // from its block as the follow-on fixes it, and remove the block
+  // when its follow-on closes.
+  {
+    // #811 — meal-plan picker panels (Tamagui YStack panels in the
+    // app and web hosts).
+    files: [
+      'packages/app/src/hosts/meals/MealPlanEntryPicker.tsx',
+      'packages/app/src/hosts/meals/MealPlanMovePicker.tsx',
+      'packages/web/src/components/MealPlanEntryPicker.tsx',
+      'packages/web/src/components/MealPlanMovePicker.tsx',
+    ],
+    rules: {'no-direct-stacks/no-direct-stacks': 'off'},
+  },
+  {
+    // #813 — app RecipeForm's Tamagui composition (XStack/YStack
+    // throughout the form).
+    files: ['packages/app/src/hosts/recipe/RecipeForm.tsx'],
+    rules: {'no-direct-stacks/no-direct-stacks': 'off'},
+  },
+
+  // ─── 10f. max-lines-per-function hold for packages/client (#854) ─────────
+  // The 0.10.0 bump this adoption rides on also carries the shared
+  // config's #97 replacement of the core max-lines-per-function rule,
+  // which arrives at 'error'. On the previously pinned 0.8.0 those
+  // same findings in packages/client were warnings (49 of them, all
+  // pre-existing, none in files this adoption touches), and their
+  // burn-down is already tracked by #858 — refactoring ~49 client
+  // hooks/functions is that issue's scope, not this adoption's. Hold
+  // the rule at 'warn' for packages/client only until #858 lands,
+  // then delete this block so the shared 'error' takes effect.
+  {
+    files: ['packages/client/**/*.{ts,tsx}'],
+    rules: {'max-lines-per-function/max-lines-per-function': 'warn'},
+  },
+
+  // ─── 10g. max-lines-per-function hold for packages/app root files (#854) ─
+  // Same bump, same rule, same #858 burn-down: the two pre-existing
+  // findings in the app package's root transformer files
+  // (jestPoTransformer.cjs, metroTransformer.cjs) were warnings on
+  // 0.8.0 and arrive at 'error' on 0.10.0 — CI on this PR's first head
+  // failed lint on exactly those two files. Neither file is touched
+  // by this adoption. Hold the rule at 'warn' for packages/app root
+  // script files only until #858 lands, then delete this block too.
+  {
+    files: ['packages/app/*.{js,cjs,mjs}'],
+    rules: {'max-lines-per-function/max-lines-per-function': 'warn'},
   },
 
   // ─── 10c. no-page-styling burn-down overrides (#803 follow-ons) ──────────
