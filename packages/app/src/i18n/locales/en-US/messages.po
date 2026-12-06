@@ -187,3 +187,18 @@ msgstr "Type your recipe from scratch"
 #: src/screens/auth/ResetPasswordScreen.tsx:32
 msgid "resetPassword.confirmationBody"
 msgstr "Your new password is set — use it to sign in from here on."
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/RecipesHeaderSearch.tsx
+msgid "recipes.headerSearchToggle"
+msgstr "Search"
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/RecipesHeaderSearch.tsx
+msgid "recipes.searchPlaceholder"
+msgstr "Search recipes…"
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/RecipesHeaderSearch.tsx
+msgid "recipes.searchLabel"
+msgstr "Search recipes"
