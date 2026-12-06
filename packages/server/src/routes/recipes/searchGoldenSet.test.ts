@@ -49,6 +49,7 @@ create table recipe_versions (
   yield_text text,
   prep_time_min integer,
   cook_time_min integer,
+  total_time_min integer,
   image_url text,
   source_url text,
   created_via text,

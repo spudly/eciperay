@@ -26,6 +26,7 @@ describe('recipeDetailToExportRecord', () => {
       yieldText: detail.yieldText,
       prepTimeMin: detail.prepTimeMin,
       cookTimeMin: detail.cookTimeMin,
+      totalTimeMin: detail.totalTimeMin,
       starRating: null,
       sourceUrl: detail.sourceUrl,
       tips: [],

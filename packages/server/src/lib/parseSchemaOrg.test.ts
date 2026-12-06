@@ -87,6 +87,28 @@ describe('parseSchemaOrg', () => {
     expect(result?.prepTimeMin).toBe(30);
   });
 
+  test('stores totalTime from a totalTime-only source (#899)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'One Pot Dinner',
+        'recipeYield': '4',
+        'totalTime': 'PT1H15M',
+        'recipeIngredient': ['200g pasta'],
+        'recipeInstructions': [{text: 'Cook everything'}],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.prepTimeMin).toBeNull();
+    expect(result?.cookTimeMin).toBeNull();
+    expect(result?.totalTimeMin).toBe(75);
+    // The stored total survives conversion to the saved recipe input.
+    if (!result) {
+      throw new Error('expected a parse result');
+    }
+    expect(recipeImportToInput(result).totalTimeMin).toBe(75);
+  });
+
   test('parses cookTime with hours and minutes', () => {
     const html = makeHtml(
       JSON.stringify({

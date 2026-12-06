@@ -47,6 +47,7 @@ describe('makePublicRecipeDiscoveryItem fixture', () => {
       servings: 4,
       prepTimeMin: 15,
       cookTimeMin: 30,
+      totalTimeMin: null,
       imageUrl: null,
       visibility: 'public',
       authorDisplayName: 'Pat Public',

@@ -494,6 +494,7 @@ describe('POST /admin/data-quality/:recipeId/reword', () => {
     servings: 4,
     prepTimeMin: 10,
     cookTimeMin: 20,
+    totalTimeMin: null,
     ingredients: [
       {
         sortOrder: 0,
@@ -523,6 +524,7 @@ describe('POST /admin/data-quality/:recipeId/reword', () => {
     servings: 4,
     prepTimeMin: 10,
     cookTimeMin: 20,
+    totalTimeMin: null,
     ingredients: [
       {
         sortOrder: 0,
@@ -633,6 +635,7 @@ describe('POST /admin/data-quality/:recipeId/reword', () => {
       servings: 4,
       prepTimeMin: 10,
       cookTimeMin: 20,
+      totalTimeMin: null,
       ingredients: [
         {
           sortOrder: 0,

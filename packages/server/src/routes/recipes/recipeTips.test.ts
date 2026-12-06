@@ -86,7 +86,7 @@ describe('recipe tips (#635)', () => {
         );
 
       expect(res.status).toBe(200);
-      expect(captured.updateParams?.[8]).toBe(
+      expect(captured.updateParams?.[9]).toBe(
         '["Chill the dough","Rest 10 min"]',
       );
       expect(responseBody(res).tips).toEqual(['Chill the dough', 'Rest 10 min']);
@@ -103,7 +103,7 @@ describe('recipe tips (#635)', () => {
         .send(makeRecipeInput({tips: []}));
 
       expect(res.status).toBe(200);
-      expect(captured.updateParams?.[8]).toBe('[]');
+      expect(captured.updateParams?.[9]).toBe('[]');
       expect(responseBody(res).tips).toEqual([]);
     });
 
@@ -119,7 +119,7 @@ describe('recipe tips (#635)', () => {
 
       expect(res.status).toBe(200);
       // Null param: the update's coalesce keeps the stored list.
-      expect(captured.updateParams?.[8]).toBeNull();
+      expect(captured.updateParams?.[9]).toBeNull();
       expect(responseBody(res).tips).toEqual(['Stored tip']);
     });
 
@@ -191,7 +191,7 @@ describe('recipe tips (#635)', () => {
         .set('Authorization', 'Bearer <redacted>');
 
       expect(res.status).toBe(201);
-      expect(findCallParams('insert into recipe_versions')[9]).toBe(
+      expect(findCallParams('insert into recipe_versions')[10]).toBe(
         '["Tip A","Tip B"]',
       );
       expect(responseBody(res).tips).toEqual(['Tip A', 'Tip B']);
@@ -235,7 +235,7 @@ describe('recipe tips (#635)', () => {
         .set('Authorization', 'Bearer <redacted>');
 
       expect(res.status).toBe(201);
-      expect(findCallParams('insert into recipe_versions')[9]).toBe(
+      expect(findCallParams('insert into recipe_versions')[10]).toBe(
         '["Tip A"]',
       );
       expect(responseBody(res).tips).toEqual(['Tip A']);
@@ -249,6 +249,7 @@ describe('recipe tips (#635)', () => {
       servings: 4,
       prepTimeMin: 10,
       cookTimeMin: 20,
+      totalTimeMin: null,
       imageUrl: null,
       sourceUrl: null,
       ingredients: [
@@ -309,7 +310,7 @@ describe('recipe tips (#635)', () => {
         .send(editBody());
 
       expect(res.status).toBe(201);
-      expect(findCallParams('insert into recipe_versions')[9]).toBe(
+      expect(findCallParams('insert into recipe_versions')[10]).toBe(
         '["Stored tip"]',
       );
       expect(responseBody(res).tips).toEqual(['Stored tip']);
@@ -325,7 +326,7 @@ describe('recipe tips (#635)', () => {
         .send(editBody({tips: ['New tip']}));
 
       expect(res.status).toBe(201);
-      expect(findCallParams('insert into recipe_versions')[9]).toBe(
+      expect(findCallParams('insert into recipe_versions')[10]).toBe(
         '["New tip"]',
       );
       expect(responseBody(res).tips).toEqual(['New tip']);
@@ -346,7 +347,7 @@ describe('recipe tips (#635)', () => {
         .send(makeRecipeInput({tips: ['Season early', 'Taste as you go']}));
 
       expect(res.status).toBe(201);
-      expect(findCallParams('insert into recipe_versions')[9]).toBe(
+      expect(findCallParams('insert into recipe_versions')[10]).toBe(
         '["Season early","Taste as you go"]',
       );
     });
@@ -364,7 +365,7 @@ describe('recipe tips (#635)', () => {
         .send(makeRecipeInput());
 
       expect(res.status).toBe(201);
-      expect(findCallParams('insert into recipe_versions')[9]).toBe('[]');
+      expect(findCallParams('insert into recipe_versions')[10]).toBe('[]');
     });
   });
 });

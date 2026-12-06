@@ -44,6 +44,7 @@ const mapContentToFormInitial = (detail: {
   servings: number;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
+  totalTimeMin: number | null;
   imageUrl: string | null;
   sourceUrl: string | null;
   tips?: string[];
@@ -56,6 +57,7 @@ const mapContentToFormInitial = (detail: {
   servings: detail.servings,
   prepTimeMin: detail.prepTimeMin,
   cookTimeMin: detail.cookTimeMin,
+  totalTimeMin: detail.totalTimeMin,
   imageUrl: detail.imageUrl,
   sourceUrl: detail.sourceUrl,
   tips: [...(detail.tips ?? [])],

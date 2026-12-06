@@ -106,6 +106,7 @@ describe('RecipeDetailPage', () => {
             tags: [],
             prepTimeMin: null,
             cookTimeMin: null,
+            totalTimeMin: null,
           }),
         ),
       ),

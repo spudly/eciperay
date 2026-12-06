@@ -48,8 +48,11 @@ export const recipeCategoryLabel = (
 export const formatTotalTimeLabel = (
   prepTimeMin?: number | null,
   cookTimeMin?: number | null,
+  totalTimeMin?: number | null,
 ): string | undefined => {
-  const total = (prepTimeMin ?? 0) + (cookTimeMin ?? 0);
+  // A stored total (#899) is authoritative — it may be the only time a
+  // source provided; otherwise fall back to summing prep + cook.
+  const total = totalTimeMin ?? (prepTimeMin ?? 0) + (cookTimeMin ?? 0);
   if (total <= 0) {
     return undefined;
   }

@@ -110,6 +110,7 @@ produce a complete updated recipe as JSON only (no markdown):
   "servings": number,
   "prepTimeMin": number | null,
   "cookTimeMin": number | null,
+  "totalTimeMin": number | null,
   "ingredients": [{"sortOrder": number, "name": string, "quantity": number|null, "unit": string|null, "notes": string|null, "isOptional": false}],
   "instructions": [{"stepNumber": number, "body": string}]
 }
@@ -266,7 +267,12 @@ const recipeInputFromParsed = async ({
     contentChanged,
   );
   const prepared = await prepareImportedRecipeInput({
-    recipe: {...parsed, description, sourceUrl: recipe.sourceUrl ?? null},
+    recipe: {
+      ...parsed,
+      description,
+      totalTimeMin: parsed.totalTimeMin ?? null,
+      sourceUrl: recipe.sourceUrl ?? null,
+    },
     userId,
     queryFn,
     options: {sourceUrl: recipe.sourceUrl ?? undefined},

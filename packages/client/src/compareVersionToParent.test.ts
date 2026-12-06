@@ -17,6 +17,7 @@ describe('compareVersionToParent', () => {
     servings: 4,
     prepTimeMin: 10,
     cookTimeMin: 20,
+    totalTimeMin: null,
     imageUrl: 'https://example.com/a.jpg',
     sourceUrl: 'https://example.com/source',
     tags: [
@@ -105,6 +106,7 @@ describe('compareVersionToParent', () => {
       description: null,
       prepTimeMin: null,
       cookTimeMin: null,
+      totalTimeMin: null,
       imageUrl: null,
       sourceUrl: null,
       tags: [],
@@ -125,6 +127,7 @@ describe('compareVersionToParent', () => {
       servings: 6,
       prepTimeMin: 5,
       cookTimeMin: 25,
+      totalTimeMin: null,
       imageUrl: 'https://example.com/b.jpg',
       sourceUrl: 'https://example.com/other',
       ingredients: [

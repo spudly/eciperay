@@ -15,6 +15,7 @@ and return ONLY valid JSON matching this exact shape (no markdown, no explanatio
   "servings": number,
   "prepTimeMin": number | null,
   "cookTimeMin": number | null,
+  "totalTimeMin": number | null,
   "ingredients": [{"sortOrder": number, "name": string, "quantity": number|null, "unit": string|null, "notes": string|null, "isOptional": false}],
   "instructions": [{"stepNumber": number, "body": string}]
 }
@@ -107,5 +108,11 @@ export const parseWithClaude = async (
     trimmedDescription && trimmedDescription.length > 0
       ? trimmedDescription
       : await generateDescription(pageText, parsed.title, client, signal);
-  return {...parsed, ingredients, description, sourceUrl};
+  return {
+    ...parsed,
+    ingredients,
+    description,
+    totalTimeMin: parsed.totalTimeMin ?? null,
+    sourceUrl,
+  };
 };

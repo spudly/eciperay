@@ -11,6 +11,7 @@ export const mergeVersionIntoRecipe = (
   yieldText: version.yieldText ?? null,
   prepTimeMin: version.prepTimeMin,
   cookTimeMin: version.cookTimeMin,
+  totalTimeMin: version.totalTimeMin,
   imageUrl: version.imageUrl,
   sourceUrl: version.sourceUrl,
   versionId: version.id,

@@ -14,6 +14,7 @@ describe('generateRecipeDescription', () => {
       instructions: ['Boil pasta', 'Stir in cream'],
       prepTimeMin: 10,
       cookTimeMin: 20,
+      totalTimeMin: null,
     });
     expect(description).toBe('A cozy bowl of creamy pasta with fresh herbs.');
   });

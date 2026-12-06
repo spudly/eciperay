@@ -50,6 +50,7 @@ export const createVersion = async (
         servings: recipe.servings,
         prepTimeMin: recipe.prepTimeMin,
         cookTimeMin: recipe.cookTimeMin,
+        totalTimeMin: recipe.totalTimeMin,
         imageUrl: recipe.imageUrl,
         sourceUrl: recipe.sourceUrl,
         tips: activeTips,

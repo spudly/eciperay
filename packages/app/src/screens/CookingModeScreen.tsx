@@ -65,6 +65,7 @@ export const CookingModeScreen = ({route, navigation}: CookingProps) => {
           servings: versionRecipe.servings,
           prepTimeMin: versionRecipe.prepTimeMin,
           cookTimeMin: versionRecipe.cookTimeMin,
+          totalTimeMin: versionRecipe.totalTimeMin,
           ingredients: versionRecipe.ingredients,
           instructions: versionRecipe.instructions,
           versionId: versionRecipe.id,

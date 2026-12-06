@@ -10,6 +10,7 @@ export const recipeExportRecordToInput = (
   yieldText: record.yieldText ?? null,
   prepTimeMin: record.prepTimeMin,
   cookTimeMin: record.cookTimeMin,
+  totalTimeMin: record.totalTimeMin ?? null,
   sourceUrl: record.sourceUrl,
   tips: record.tips,
   ingredients: record.ingredients,

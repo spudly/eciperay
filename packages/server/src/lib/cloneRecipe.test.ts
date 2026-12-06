@@ -87,7 +87,7 @@ describe('cloneRecipe helpers', () => {
 
     await cloneRecipeForUser('recipe-uuid-1', 'user-uuid-1', undefined, mockQuery);
 
-    expect(insertParams[9]).toBe('["Clone tip A","Clone tip B"]');
+    expect(insertParams[10]).toBe('["Clone tip A","Clone tip B"]');
   });
 
   test('clones a source whose version has no tips (null tips column)', async () => {
@@ -121,7 +121,7 @@ describe('cloneRecipe helpers', () => {
 
     await cloneRecipeForUser('recipe-uuid-1', 'user-uuid-1', undefined, mockQuery);
 
-    expect(insertParams[9]).toBe('[]');
+    expect(insertParams[10]).toBe('[]');
   });
 
   test('passes tips through recipeDetailToCloneInput (#635)', () => {

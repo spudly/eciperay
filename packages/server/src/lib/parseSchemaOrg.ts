@@ -14,6 +14,7 @@ type SchemaRecipe = {
   'recipeYield'?: string | number | (string | number)[];
   'prepTime'?: string;
   'cookTime'?: string;
+  'totalTime'?: string;
   'recipeIngredient'?: string[];
   'recipeInstructions'?: SchemaInstruction[];
   // Deliberately NOT declared (#609 tranche 2): the schema.org `image`
@@ -291,6 +292,7 @@ const toRecipeImport = (recipe: SchemaRecipe, $: CheerioAPI): RecipeImport => {
     yieldText: parsedYield.yieldText,
     prepTimeMin: parseDuration(recipe.prepTime ?? ''),
     cookTimeMin: parseDuration(recipe.cookTime ?? ''),
+    totalTimeMin: parseDuration(recipe.totalTime ?? ''),
     sourceUrl: null,
     ingredients:
       parseWprmIngredients($, recipe) ??

@@ -32,6 +32,7 @@ describe('versionQueries tips (#635)', () => {
     servings: 4,
     prepTimeMin: null,
     cookTimeMin: null,
+    totalTimeMin: null,
     imageUrl: null,
     sourceUrl: null,
     createdVia: 'manual' as const,
@@ -48,7 +49,7 @@ describe('versionQueries tips (#635)', () => {
     if (!params) {
       throw new Error('expected query params');
     }
-    expect(params[9]).toBe('["Chill the dough","Rest 10 min"]');
+    expect(params[10]).toBe('["Chill the dough","Rest 10 min"]');
   });
 
   test('insertVersion defaults to an empty list when tips are absent', async () => {
@@ -59,7 +60,7 @@ describe('versionQueries tips (#635)', () => {
     if (!params) {
       throw new Error('expected query params');
     }
-    expect(params[9]).toBe('[]');
+    expect(params[10]).toBe('[]');
   });
 
   test('buildVersionOptions carries input tips through', () => {
@@ -84,7 +85,7 @@ describe('versionQueries tips (#635)', () => {
     if (!params) {
       throw new Error('expected query params');
     }
-    expect(params[8]).toBe('["New tip"]');
+    expect(params[9]).toBe('["New tip"]');
   });
 
   test('updateVersion clears tips when an empty list is provided', async () => {
@@ -95,7 +96,7 @@ describe('versionQueries tips (#635)', () => {
     if (!params) {
       throw new Error('expected query params');
     }
-    expect(params[8]).toBe('[]');
+    expect(params[9]).toBe('[]');
   });
 
   test('updateVersion preserves stored tips when the list is omitted', async () => {
@@ -106,7 +107,7 @@ describe('versionQueries tips (#635)', () => {
     if (!params) {
       throw new Error('expected query params');
     }
-    expect(params[8]).toBeNull();
+    expect(params[9]).toBeNull();
   });
 });
 
@@ -135,7 +136,7 @@ describe('versionQueries yield text (#897)', () => {
     if (!params) {
       throw new Error('expected query params');
     }
-    expect(params[13]).toBe('24 cookies');
+    expect(params[14]).toBe('24 cookies');
   });
 
   test('insertVersion defaults the yield text to null when absent', async () => {
@@ -146,7 +147,7 @@ describe('versionQueries yield text (#897)', () => {
     if (!params) {
       throw new Error('expected query params');
     }
-    expect(params[13]).toBeNull();
+    expect(params[14]).toBeNull();
   });
 
   test('buildVersionOptions carries input yield text through', () => {
@@ -167,6 +168,6 @@ describe('versionQueries yield text (#897)', () => {
     if (!params) {
       throw new Error('expected query params');
     }
-    expect(params[9]).toBeNull();
+    expect(params[10]).toBeNull();
   });
 });

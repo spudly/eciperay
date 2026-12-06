@@ -20,6 +20,7 @@ const storedRecipe = {
   servings: 1,
   prepTimeMin: 10,
   cookTimeMin: 30,
+  totalTimeMin: null,
   imageUrl: 'https://example.com/taffy.jpg',
   sourceUrl: 'https://example.com/source',
   ingredients: [
@@ -341,6 +342,7 @@ describe('client.updateRecipe', () => {
       servings: 2,
       prepTimeMin: 5,
       cookTimeMin: 15,
+      totalTimeMin: null,
       imageUrl: null,
       sourceUrl: null,
       ingredients: [

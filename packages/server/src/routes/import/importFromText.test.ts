@@ -33,6 +33,7 @@ const CLAUDE_RESPONSE = JSON.stringify({
   servings: 4,
   prepTimeMin: null,
   cookTimeMin: null,
+  totalTimeMin: null,
   sourceUrl: null,
   ingredients: [
     {
