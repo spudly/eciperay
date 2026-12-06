@@ -43,7 +43,7 @@ export const RecipeImportSchema = z.object({
   servings: z.number().int().positive(),
   prepTimeMin: z.number().int().nonnegative().nullable(),
   cookTimeMin: z.number().int().nonnegative().nullable(),
-  totalTimeMin: z.number().int().nonnegative().nullish(),
+  totalTimeMin: z.number().int().nonnegative().nullable(),
   sourceUrl: z.url().nullish(),
   ingredients: z.array(IngredientInputSchema),
   instructions: z.array(InstructionInputSchema),

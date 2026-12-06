@@ -197,6 +197,20 @@ describe('recipePreviewViewData (#779 coverage)', () => {
     });
   });
 
+  test('shows total time only when prep and cook are absent (#899)', () => {
+    expect(
+      recipePreviewViewData({
+        ...input,
+        prepTimeMin: null,
+        cookTimeMin: null,
+        totalTimeMin: 45,
+      }).metaLabel,
+    ).toBe('Serves 4 · Total 45 min');
+    expect(
+      recipePreviewViewData({...input, totalTimeMin: 45}).metaLabel,
+    ).toBe('Serves 4 · Prep 10 min · Cook 20 min');
+  });
+
   test('includes only the recorded time segment', () => {
     expect(
       recipePreviewViewData({...input, prepTimeMin: null}).metaLabel,

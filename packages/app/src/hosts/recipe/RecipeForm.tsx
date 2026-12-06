@@ -705,6 +705,7 @@ export const RecipeForm = ({
           instructions: instructionBodies,
           prepTimeMin: prepTimeMin === '' ? null : Number(prepTimeMin),
           cookTimeMin: cookTimeMin === '' ? null : Number(cookTimeMin),
+          totalTimeMin: initial.totalTimeMin ?? null,
         });
       setDescription(generatedDescription);
     } catch (error_) {

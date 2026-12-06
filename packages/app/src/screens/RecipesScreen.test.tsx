@@ -159,7 +159,7 @@ describe('RecipesScreen', () => {
 
   test('shows recipes without cook time', async () => {
     mockList.mockResolvedValue([
-      makeRecipeDetail({title: 'Salad', cookTimeMin: null}),
+      makeRecipeDetail({title: 'Salad', cookTimeMin: null, totalTimeMin: null}),
     ]);
     const {findByLabelText, queryByLabelText} = await renderWithProviders(
       <RecipesScreen />,

@@ -81,6 +81,7 @@ produce a complete recipe as JSON only (no markdown):
   "servings": number,
   "prepTimeMin": number | null,
   "cookTimeMin": number | null,
+  "totalTimeMin": number | null,
   "ingredients": [{"sortOrder": number, "name": string, "quantity": number|null, "unit": string|null, "notes": string|null, "isOptional": false}],
   "instructions": [{"stepNumber": number, "body": string}]
 }
@@ -183,7 +184,11 @@ const implementCreateAiSessionCore = async (
   let input: RecipeInput;
   try {
     input = await prepareImportedRecipeInput({
-      recipe: {...parsed, sourceUrl: parsed.sourceUrl ?? null},
+      recipe: {
+        ...parsed,
+        totalTimeMin: parsed.totalTimeMin ?? null,
+        sourceUrl: parsed.sourceUrl ?? null,
+      },
       userId,
       queryFn,
     });

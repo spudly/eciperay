@@ -413,7 +413,7 @@ describe('RecipeForm', () => {
         instructions: ['Mix dry ingredients', 'Bake at 350°F'],
         prepTimeMin: 15,
         cookTimeMin: 30,
-        totalTimeMin: null,
+        totalTimeMin: 45,
       });
     });
     expect(
