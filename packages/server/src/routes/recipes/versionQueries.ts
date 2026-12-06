@@ -13,6 +13,7 @@ export type InsertVersionOptions = {
   servings: number;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
+  totalTimeMin?: number | null;
   imageUrl: string | null;
   sourceUrl: string | null;
   /** Version tips (#635); omitted on insert means no tips, on update it preserves the stored list. */
@@ -31,9 +32,9 @@ const INSERT_LINEAGE_SQL = `
 const INSERT_VERSION_SQL = `
   insert into recipe_versions (
     recipe_id, version_number, title, description, servings,
-    prep_time_min, cook_time_min, image_url, source_url, tips,
+    prep_time_min, cook_time_min, total_time_min, image_url, source_url, tips,
     created_via, change_summary, derived_from_version_id
-  ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+  ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
   returning id
 `;
 
@@ -71,6 +72,7 @@ export const insertVersion = (opts: InsertVersionOptions, queryFn: QueryFn) =>
     opts.servings,
     opts.prepTimeMin,
     opts.cookTimeMin,
+    opts.totalTimeMin ?? null,
     opts.imageUrl,
     opts.sourceUrl,
     JSON.stringify(normalizeRecipeTips(opts.tips)),
@@ -105,6 +107,7 @@ export const buildVersionOptions = ({
   servings: input.servings,
   prepTimeMin: input.prepTimeMin ?? null,
   cookTimeMin: input.cookTimeMin ?? null,
+  totalTimeMin: input.totalTimeMin ?? null,
   imageUrl: input.imageUrl ?? null,
   sourceUrl: input.sourceUrl ?? null,
   tips: input.tips,
@@ -131,8 +134,9 @@ export const updateVersion = (
   queryFn(
     `update recipe_versions set
        title = $2, description = $3, servings = $4,
-       prep_time_min = $5, cook_time_min = $6, image_url = $7, source_url = $8,
-       tips = coalesce($9::jsonb, tips)
+       prep_time_min = $5, cook_time_min = $6, total_time_min = $7,
+       image_url = $8, source_url = $9,
+       tips = coalesce($10::jsonb, tips)
      where id = $1 returning id`,
     [
       versionId,
@@ -141,6 +145,7 @@ export const updateVersion = (
       opts.servings,
       opts.prepTimeMin,
       opts.cookTimeMin,
+      opts.totalTimeMin ?? null,
       opts.imageUrl,
       opts.sourceUrl,
       // An omitted tips list preserves the stored one (metadata-only

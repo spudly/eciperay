@@ -32,6 +32,7 @@ vi.mock('../lib/api.js', () => ({
         servings: 4,
         prepTimeMin: 10,
         cookTimeMin: 20,
+        totalTimeMin: null,
         ingredients: [
           {
             id: 'i1',
@@ -149,6 +150,7 @@ describe('ImportReviewPage', () => {
       servings: 4,
       prepTimeMin: 10,
       cookTimeMin: 20,
+      totalTimeMin: null,
       ingredients: [],
       instructions: [],
       tags: [],
@@ -229,6 +231,7 @@ describe('ImportReviewPage', () => {
       servings: 4,
       prepTimeMin: 10,
       cookTimeMin: 20,
+      totalTimeMin: null,
       ingredients: [
         {
           id: 'i1',
@@ -278,6 +281,7 @@ describe('ImportReviewPage', () => {
       servings: 4,
       prepTimeMin: 10,
       cookTimeMin: 20,
+      totalTimeMin: null,
       ingredients: [],
       instructions: [],
       tags: [],
@@ -337,6 +341,7 @@ describe('ImportReviewPage', () => {
       servings: 4,
       prepTimeMin: 10,
       cookTimeMin: 20,
+      totalTimeMin: null,
       ingredients: [],
       instructions: [],
       tags: [],
@@ -378,6 +383,7 @@ describe('ImportReviewPage', () => {
       servings: 4,
       prepTimeMin: 10,
       cookTimeMin: 20,
+      totalTimeMin: null,
       ingredients: [],
       instructions: [],
       tags: [],

@@ -708,6 +708,7 @@ export const RecipeDetailHost = ({
         totalTimeLabel: formatTotalTimeLabel(
           displayRecipe.prepTimeMin,
           displayRecipe.cookTimeMin,
+          displayRecipe.totalTimeMin,
         ),
         prepTimeLabel: displayRecipe.prepTimeMin
           ? `${displayRecipe.prepTimeMin}m`

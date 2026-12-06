@@ -1016,6 +1016,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
         servings: 8,
         prepTimeMin: null,
         cookTimeMin: null,
+        totalTimeMin: null,
         imageUrl: null,
         sourceUrl: null,
         tags: [],
@@ -1138,6 +1139,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
         description: null,
         prepTimeMin: 25,
         cookTimeMin: 45,
+        totalTimeMin: null,
       });
       const {onSubmit} = await renderForm({parentVersion: parent});
       let remaining = await screen.findAllByRole('button', {

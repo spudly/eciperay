@@ -9,6 +9,7 @@ const VALID_RECIPE = {
   servings: 12,
   prepTimeMin: 15,
   cookTimeMin: 12,
+  totalTimeMin: null,
   ingredients: [
     {
       sortOrder: 0,

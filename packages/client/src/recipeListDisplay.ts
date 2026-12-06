@@ -127,6 +127,7 @@ export const formatRecipeListSubtitle = (
     RecipeDetail,
     | 'servings'
     | 'cookTimeMin'
+    | 'totalTimeMin'
     | 'starRating'
     | 'communityRating'
     | 'satietyScore'
@@ -138,7 +139,7 @@ export const formatRecipeListSubtitle = (
     | 'fiberG'
   >,
 ): string =>
-  `${formatServingsLabel(recipe.servings)}${recipe.cookTimeMin ? ` · ${recipe.cookTimeMin} min` : ''} · ${formatRecipeListMeta(recipe)}`;
+  `${formatServingsLabel(recipe.servings)}${(recipe.cookTimeMin ?? recipe.totalTimeMin) ? ` · ${(recipe.cookTimeMin ?? recipe.totalTimeMin)} min` : ''} · ${formatRecipeListMeta(recipe)}`;
 
 export const formatDiscoveryListMeta = (
   recipe: Pick<

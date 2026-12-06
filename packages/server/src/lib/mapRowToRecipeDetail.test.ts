@@ -162,6 +162,7 @@ describe('mapRowToPublicRecipeDiscoveryItem', () => {
       servings: 2,
       prepTimeMin: null,
       cookTimeMin: 15,
+      totalTimeMin: null,
       imageUrl: null,
       visibility: 'public',
       authorDisplayName: 'Alex',

@@ -60,9 +60,16 @@ const applyRecipeTimingFields = (
   if (cookTime) {
     jsonLd['cookTime'] = cookTime;
   }
-  // totalTime is only honest when both parts are known. A known
-  // zero-minute part still counts: decide from the nullable source
-  // values, not from the formatted (positive-only) durations.
+  // A stored total (#899) is emitted as-is: it may be the only time
+  // the source provided.
+  const storedTotal = formatSchemaDuration(recipe.totalTimeMin ?? null);
+  if (storedTotal) {
+    jsonLd['totalTime'] = storedTotal;
+    return;
+  }
+  // Otherwise totalTime is only honest when both parts are known. A
+  // known zero-minute part still counts: decide from the nullable
+  // source values, not from the formatted (positive-only) durations.
   if (recipe.prepTimeMin !== null && recipe.cookTimeMin !== null) {
     const totalTime = formatSchemaDuration(
       recipe.prepTimeMin + recipe.cookTimeMin,

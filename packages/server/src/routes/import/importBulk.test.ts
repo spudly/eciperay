@@ -37,6 +37,7 @@ const exportRecord = {
   servings: 2,
   prepTimeMin: 10,
   cookTimeMin: 20,
+  totalTimeMin: null,
   starRating: null,
   sourceUrl: null,
   tags: [{name: 'Dinner'}],

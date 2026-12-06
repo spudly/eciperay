@@ -413,6 +413,7 @@ describe('RecipeForm', () => {
         instructions: ['Mix dry ingredients', 'Bake at 350°F'],
         prepTimeMin: 15,
         cookTimeMin: 30,
+        totalTimeMin: null,
       });
     });
     expect(
@@ -804,6 +805,7 @@ describe('RecipeForm', () => {
       servings: 4,
       prepTimeMin: 10,
       cookTimeMin: 20,
+      totalTimeMin: null,
       sourceUrl: 'https://example.com/source',
       imageUrl: 'https://example.com/parent.jpg',
       tags: [
@@ -823,6 +825,7 @@ describe('RecipeForm', () => {
       servings: 6,
       prepTimeMin: 5,
       cookTimeMin: 25,
+      totalTimeMin: null,
       sourceUrl: 'https://other.com',
       imageUrl: 'https://example.com/changed.jpg',
       tagIds: ['tag-2'],
@@ -985,6 +988,7 @@ describe('RecipeForm', () => {
       description: null,
       prepTimeMin: null,
       cookTimeMin: null,
+      totalTimeMin: null,
       imageUrl: 'https://example.com/parent.jpg',
       sourceUrl: 'https://example.com/source',
     });
@@ -997,6 +1001,7 @@ describe('RecipeForm', () => {
           servings: 8,
           prepTimeMin: 15,
           cookTimeMin: 30,
+          totalTimeMin: null,
           imageUrl: 'https://example.com/changed.jpg',
           sourceUrl: 'https://example.com/changed',
         }}
@@ -1023,12 +1028,14 @@ describe('RecipeForm', () => {
     const parentVersion = makeRecipeVersionDetail({
       prepTimeMin: 10,
       cookTimeMin: null,
+      totalTimeMin: null,
     });
     const {getByText, getByLabelText} = await renderForm(
       <RecipeForm
         initial={{
           ...recipeVersionDetailToInput(parentVersion),
           cookTimeMin: 30,
+          totalTimeMin: null,
         }}
         parentVersion={parentVersion}
         submitLabel="Save"

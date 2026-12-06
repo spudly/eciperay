@@ -229,6 +229,7 @@ export const editVersionContent = async (
             servings: input.servings,
             prepTimeMin: input.prepTimeMin ?? null,
             cookTimeMin: input.cookTimeMin ?? null,
+            totalTimeMin: input.totalTimeMin ?? null,
             imageUrl: input.imageUrl ?? null,
             sourceUrl: input.sourceUrl ?? null,
             // An edit that omits tips branches with the named version's
@@ -263,6 +264,7 @@ export const editVersionContent = async (
           servings: input.servings,
           prepTimeMin: input.prepTimeMin ?? null,
           cookTimeMin: input.cookTimeMin ?? null,
+          totalTimeMin: input.totalTimeMin ?? null,
           imageUrl: input.imageUrl ?? null,
           sourceUrl: input.sourceUrl ?? null,
           tips: input.tips,

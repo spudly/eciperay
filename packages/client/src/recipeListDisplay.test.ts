@@ -142,6 +142,7 @@ describe('recipeListDisplay', () => {
       formatRecipeListSubtitle({
         servings: 1,
         cookTimeMin: null,
+        totalTimeMin: null,
         starRating: null,
         communityRating: null,
         satietyScore: null,
@@ -156,6 +157,7 @@ describe('recipeListDisplay', () => {
       formatRecipeListSubtitle({
         servings: 6,
         cookTimeMin: 40,
+        totalTimeMin: null,
         starRating: null,
         communityRating: null,
         satietyScore: 60,
@@ -170,6 +172,7 @@ describe('recipeListDisplay', () => {
       formatRecipeListSubtitle({
         servings: 6,
         cookTimeMin: 40,
+        totalTimeMin: null,
         starRating: null,
         communityRating: null,
         satietyScore: 60,
@@ -180,5 +183,24 @@ describe('recipeListDisplay', () => {
         fatG: 10,
       }),
     ).toContain('400 cal · 20g protein · 40g carbs · 10g fat · Satiety 60');
+  });
+
+  test('shows the stored total time when cook time is absent (#899)', () => {
+    expect(
+      formatRecipeListSubtitle({
+        servings: 4,
+        cookTimeMin: null,
+        totalTimeMin: 75,
+        starRating: null,
+        communityRating: null,
+        satietyScore: null,
+        nutritionStatus: null,
+        calories: null,
+        proteinG: null,
+        carbsG: null,
+        fatG: null,
+        fiberG: null,
+      }),
+    ).toContain('4 servings · 75 min ·');
   });
 });

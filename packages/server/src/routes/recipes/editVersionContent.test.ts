@@ -17,6 +17,7 @@ const editBody = (overrides: Record<string, unknown> = {}) => ({
   servings: 4,
   prepTimeMin: 10,
   cookTimeMin: 20,
+  totalTimeMin: null,
   imageUrl: null,
   sourceUrl: null,
   ingredients: [

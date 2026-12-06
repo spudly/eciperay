@@ -43,6 +43,7 @@ export const RecipeImportSchema = z.object({
   servings: z.number().int().positive(),
   prepTimeMin: z.number().int().nonnegative().nullable(),
   cookTimeMin: z.number().int().nonnegative().nullable(),
+  totalTimeMin: z.number().int().nonnegative().nullish(),
   sourceUrl: z.url().nullish(),
   ingredients: z.array(IngredientInputSchema),
   instructions: z.array(InstructionInputSchema),
@@ -90,6 +91,7 @@ export const RecipeInputSchema = z.object({
   servings: z.number().int().positive(),
   prepTimeMin: z.number().int().nonnegative().nullish(),
   cookTimeMin: z.number().int().nonnegative().nullish(),
+  totalTimeMin: z.number().int().nonnegative().nullish(),
   imageUrl: z.url().nullish(),
   sourceUrl: z.url().nullish(),
   provenance: RecipeProvenanceSchema.optional(),
@@ -109,6 +111,7 @@ export const RecipeMetadataInputSchema = z.object({
   servings: z.number().int().positive(),
   prepTimeMin: z.number().int().nonnegative().nullish(),
   cookTimeMin: z.number().int().nonnegative().nullish(),
+  totalTimeMin: z.number().int().nonnegative().nullish(),
   imageUrl: z.url().nullish(),
   sourceUrl: z.url().nullish(),
   tagIds: z.array(z.uuid()),
@@ -126,6 +129,7 @@ export const RecipeVersionInputSchema = z.object({
   servings: z.number().int().positive(),
   prepTimeMin: z.number().int().nonnegative().nullish(),
   cookTimeMin: z.number().int().nonnegative().nullish(),
+  totalTimeMin: z.number().int().nonnegative().nullish(),
   imageUrl: z.url().nullish(),
   sourceUrl: z.url().nullish(),
   tips: RecipeTipsSchema.optional(),
@@ -231,6 +235,7 @@ const RecipeExportRecordSchema = z.object({
   servings: z.number().int().positive(),
   prepTimeMin: z.number().int().nonnegative().nullable(),
   cookTimeMin: z.number().int().nonnegative().nullable(),
+  totalTimeMin: z.number().int().nonnegative().nullish(),
   starRating: StarRating.nullable(),
   sourceUrl: z.url().nullable(),
   tips: RecipeTipsSchema.optional(),
@@ -281,6 +286,7 @@ export const GenerateRecipeDescriptionSchema = z.object({
   instructions: z.array(z.string()).default([]),
   prepTimeMin: z.number().int().nonnegative().nullish(),
   cookTimeMin: z.number().int().nonnegative().nullish(),
+  totalTimeMin: z.number().int().nonnegative().nullish(),
 });
 
 // ─── AI response shapes ────────────────────────────────────────────────────────

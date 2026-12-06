@@ -19,6 +19,7 @@ export const makeRecipeDetailRow = (
     version_number?: number;
     prep_time_min?: number | null;
     cook_time_min?: number | null;
+    total_time_min?: number | null;
     image_url?: string | null;
     source_url?: string | null;
     tips?: string[];
@@ -47,6 +48,7 @@ export const makeRecipeDetailRow = (
     servings: detail.servings,
     prep_time_min: overrides.prep_time_min ?? detail.prepTimeMin,
     cook_time_min: overrides.cook_time_min ?? detail.cookTimeMin,
+    total_time_min: overrides.total_time_min ?? detail.totalTimeMin,
     image_url: overrides.image_url ?? detail.imageUrl,
     source_url: overrides.source_url ?? detail.sourceUrl,
     tips: overrides.tips ?? detail.tips ?? [],

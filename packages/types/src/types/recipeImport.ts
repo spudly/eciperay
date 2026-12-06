@@ -7,6 +7,7 @@ export type RecipeImport = {
   servings: number | null;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
+  totalTimeMin: number | null;
   sourceUrl: string | null;
   ingredients: IngredientInput[];
   instructions: InstructionInput[];

@@ -60,6 +60,7 @@ describe('buildPublicRecipePageProps', () => {
       ...body.recipe,
       prepTimeMin: null,
       cookTimeMin: null,
+      totalTimeMin: null,
       tags: [makeTag({color: '#000000'})],
       ingredients: [
         makeIngredient({

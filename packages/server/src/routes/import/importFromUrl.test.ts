@@ -56,6 +56,7 @@ const CLAUDE_RESPONSE = JSON.stringify({
   servings: 2,
   prepTimeMin: null,
   cookTimeMin: null,
+  totalTimeMin: null,
   sourceUrl: 'https://recipe.example.com',
   ingredients: [
     {

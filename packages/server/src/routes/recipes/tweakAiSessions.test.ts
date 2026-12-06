@@ -108,6 +108,7 @@ const IMPLEMENT_JSON = JSON.stringify({
   servings: 4,
   prepTimeMin: 10,
   cookTimeMin: 20,
+  totalTimeMin: null,
   ingredients: [
     {
       sortOrder: 0,

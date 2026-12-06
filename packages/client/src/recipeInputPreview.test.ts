@@ -14,6 +14,7 @@ describe('parseProposedRecipe', () => {
     servings: 4,
     prepTimeMin: 10,
     cookTimeMin: 20,
+    totalTimeMin: null,
     imageUrl: null,
     sourceUrl: null,
     ingredients: [
@@ -68,6 +69,7 @@ describe('parseProposedRecipe', () => {
       servings: 1,
       prepTimeMin: null,
       cookTimeMin: null,
+      totalTimeMin: null,
       imageUrl: null,
       sourceUrl: null,
       ingredients: [],
@@ -85,6 +87,7 @@ describe('sortedPreviewIngredients', () => {
       servings: 1,
       prepTimeMin: null,
       cookTimeMin: null,
+      totalTimeMin: null,
       imageUrl: null,
       sourceUrl: null,
       ingredients: [
@@ -122,6 +125,7 @@ describe('sortedPreviewInstructions', () => {
       servings: 1,
       prepTimeMin: null,
       cookTimeMin: null,
+      totalTimeMin: null,
       imageUrl: null,
       sourceUrl: null,
       ingredients: [],
@@ -145,6 +149,7 @@ describe('recipePreviewViewData (#779 coverage)', () => {
     servings: 4,
     prepTimeMin: 10,
     cookTimeMin: 20,
+    totalTimeMin: null,
     imageUrl: null,
     sourceUrl: null,
     ingredients: [

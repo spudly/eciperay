@@ -895,6 +895,9 @@ export const RecipeForm = ({
     servings: Number(servings),
     prepTimeMin: prepTimeMin === '' ? null : Number(prepTimeMin),
     cookTimeMin: cookTimeMin === '' ? null : Number(cookTimeMin),
+    // Total time (#899) has no form field; carry the stored value
+    // through so editing another field never erases it.
+    totalTimeMin: initial.totalTimeMin ?? null,
     /* istanbul ignore next -- saving is blocked while an image is pending (the form errors until it is used, cropped, or discarded), so the pending arm cannot be taken at submit */
     imageUrl: pendingImage ? null : stripImageCacheKey(imageUrl) || null,
     sourceUrl: sourceUrl || null,

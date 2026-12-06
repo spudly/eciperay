@@ -249,6 +249,7 @@ describe('recipe tips (#635)', () => {
       servings: 4,
       prepTimeMin: 10,
       cookTimeMin: 20,
+      totalTimeMin: null,
       imageUrl: null,
       sourceUrl: null,
       ingredients: [
