@@ -421,6 +421,22 @@ describe('RecipeForm', () => {
     ).toBeTruthy();
   });
 
+  test('generates a description with a null total time when the recipe has none (#899)', async () => {
+    const {getByLabelText} = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail({totalTimeMin: null}))}
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(getByLabelText('Generate description'));
+    await waitFor(() => {
+      expect(mockGenerateDescription).toHaveBeenCalledWith(
+        expect.objectContaining({totalTimeMin: null}),
+      );
+    });
+  });
+
   test('generates an image and uploads it when editing', async () => {
     const {getByLabelText} = await renderForm(
       <RecipeForm

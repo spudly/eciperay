@@ -142,6 +142,40 @@ describe('RecipesPage', () => {
     expect(screen.getByText(/2 servings/)).toBeInTheDocument();
   });
 
+  test('lists recipes with the total time when cook time is missing (#899)', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/recipes', () =>
+        HttpResponse.json([
+          {
+            id: '4',
+            title: 'Soup',
+            servings: 4,
+            cookTimeMin: null,
+            totalTimeMin: 45,
+            userId: 'u',
+            description: null,
+            prepTimeMin: null,
+            imageUrl: null,
+            versionId: 'version-1',
+            versionNumber: 1,
+            createdVia: 'manual',
+            sourceUrl: null,
+            createdAt: '',
+            updatedAt: '',
+            ingredients: [],
+            instructions: [],
+            tags: [],
+          },
+        ]),
+      ),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Soup')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/45 min/)).toBeInTheDocument();
+  });
+
   test('lists recipes and searches', async () => {
     await renderWithProviders(
       <>

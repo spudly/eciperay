@@ -1246,6 +1246,28 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       }
     });
 
+    test('sends a null total time when generating a description for a recipe without one (#899)', async () => {
+      const spy = vi.spyOn(eciperay.ai, 'generateDescription');
+      try {
+        await renderForm({
+          initial: recipeDetailToInput(
+            makeRecipeDetail({totalTimeMin: null}),
+          ),
+        });
+        await userEvent.click(
+          screen.getByRole('button', {
+            name: 'Generate description',
+          }),
+        );
+        await waitFor(() => {
+          expect(spy).toHaveBeenCalledTimes(1);
+        });
+        expect(spy.mock.calls[0]![0].totalTimeMin).toBeNull();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
     test('generates an image when the description is empty', async () => {
       const {onSubmit} = await renderForm();
       await userEvent.clear(screen.getByLabelText('Description'));
