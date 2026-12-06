@@ -46,35 +46,27 @@ const nextServingsToEatForRecipeEntry = (
   return {...servingsToEatByRecipeId, [recipeId]: value};
 };
 
-export const mealPlanEntryToggleResult = (args: {
+type MealPlanEntryToggleArgs = {
   key: string;
   previous: string[];
   quantityByKey: Record<string, number>;
   servingsByRecipeId: Record<string, number>;
   servingsToEatByRecipeId?: Record<string, number>;
   recipes: MealPlanEditRecipeOption[];
-}): {
+};
+
+type MealPlanEntryToggleResult = {
   selectedKeys: string[];
   quantityByKey: Record<string, number>;
   servingsByRecipeId: Record<string, number>;
   servingsToEatByRecipeId: Record<string, number>;
-} => {
-  const {
-    key,
-    previous,
-    quantityByKey,
-    servingsByRecipeId,
-    servingsToEatByRecipeId = {},
-    recipes,
-  } = args;
-  if (previous.includes(key)) {
-    return {
-      selectedKeys: previous.filter(item => item !== key),
-      quantityByKey,
-      servingsByRecipeId,
-      servingsToEatByRecipeId,
-    };
-  }
+};
+
+const addedEntryToggleResult = (
+  args: MealPlanEntryToggleArgs,
+  servingsToEatByRecipeId: Record<string, number>,
+): MealPlanEntryToggleResult => {
+  const {key, previous, quantityByKey, servingsByRecipeId, recipes} = args;
   const nextCook = nextServingsForRecipeEntry(key, servingsByRecipeId, recipes);
   return {
     selectedKeys: [...previous, key],
@@ -87,4 +79,25 @@ export const mealPlanEntryToggleResult = (args: {
       recipes,
     ),
   };
+};
+
+export const mealPlanEntryToggleResult = (
+  args: MealPlanEntryToggleArgs,
+): MealPlanEntryToggleResult => {
+  const {
+    key,
+    previous,
+    quantityByKey,
+    servingsByRecipeId,
+    servingsToEatByRecipeId = {},
+  } = args;
+  if (previous.includes(key)) {
+    return {
+      selectedKeys: previous.filter(item => item !== key),
+      quantityByKey,
+      servingsByRecipeId,
+      servingsToEatByRecipeId,
+    };
+  }
+  return addedEntryToggleResult(args, servingsToEatByRecipeId);
 };

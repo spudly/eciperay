@@ -49,6 +49,69 @@ export type MealPlanDragOutcome =
       day: string;
     };
 
+type EntryByKey = Map<string, MealPlanEntry>;
+
+const memberDragOutcome = (
+  entryByKey: EntryByKey,
+  member: {sourceEntryClientKey: string; recipeId: string},
+  target: NonNullable<ReturnType<typeof parseMealPlanDropId>>,
+): MealPlanDragOutcome | null => {
+  const source = entryByKey.get(member.sourceEntryClientKey);
+  if (source?.type !== 'meal') {
+    return null;
+  }
+  if (target.kind === 'day') {
+    return {
+      kind: 'memberToDay',
+      sourceEntryClientKey: member.sourceEntryClientKey,
+      recipeId: member.recipeId,
+      day: target.day,
+    };
+  }
+  return memberMoveOutcome(entryByKey, member, target);
+};
+
+const memberMoveOutcome = (
+  entryByKey: EntryByKey,
+  member: {sourceEntryClientKey: string; recipeId: string},
+  target: {clientKey: string},
+): MealPlanDragOutcome | null => {
+  const targetKey = target.clientKey;
+  if (targetKey === member.sourceEntryClientKey) {
+    return null;
+  }
+  const targetEntry = entryByKey.get(targetKey);
+  if (targetEntry?.type !== 'meal') {
+    return null;
+  }
+  return {
+    kind: 'memberMove',
+    sourceEntryClientKey: member.sourceEntryClientKey,
+    targetEntryClientKey: targetKey,
+    recipeId: member.recipeId,
+  };
+};
+
+const recipeEntryToMealOutcome = (
+  entryByKey: EntryByKey,
+  activeClientKey: string,
+  target: Extract<
+    NonNullable<ReturnType<typeof parseMealPlanDropId>>,
+    {kind: 'mealEntry'}
+  >,
+): MealPlanDragOutcome | null => {
+  const active = entryByKey.get(activeClientKey);
+  const mealEntry = entryByKey.get(target.clientKey);
+  if (active?.type !== 'recipe' || mealEntry?.type !== 'meal') {
+    return null;
+  }
+  return {
+    kind: 'recipeEntryToMeal',
+    entryClientKey: activeClientKey,
+    mealEntryClientKey: target.clientKey,
+  };
+};
+
 export const mealPlanDragOutcomeForDragIds = (
   entries: MealPlanEntry[],
   activeId: string,
@@ -61,55 +124,19 @@ export const mealPlanDragOutcomeForDragIds = (
   if (!target) {
     return null;
   }
-  const entryByKey = new Map(
+  const entryByKey: EntryByKey = new Map(
     entries.map(entry => [mealPlanEntryClientKey(entry), entry] as const),
   );
-
   const member = parseMealPlanMemberDragId(activeId);
   if (member) {
-    const source = entryByKey.get(member.sourceEntryClientKey);
-    if (source?.type !== 'meal') {
-      return null;
-    }
-    if (target.kind === 'day') {
-      return {
-        kind: 'memberToDay',
-        sourceEntryClientKey: member.sourceEntryClientKey,
-        recipeId: member.recipeId,
-        day: target.day,
-      };
-    }
-    const targetKey = target.clientKey;
-    if (targetKey === member.sourceEntryClientKey) {
-      return null;
-    }
-    const targetEntry = entryByKey.get(targetKey);
-    if (targetEntry?.type !== 'meal') {
-      return null;
-    }
-    return {
-      kind: 'memberMove',
-      sourceEntryClientKey: member.sourceEntryClientKey,
-      targetEntryClientKey: targetKey,
-      recipeId: member.recipeId,
-    };
+    return memberDragOutcome(entryByKey, member, target);
   }
-
   const activeClientKey = parseMealPlanEntryDragId(activeId);
   if (!activeClientKey) {
     return null;
   }
   if (target.kind === 'mealEntry') {
-    const active = entryByKey.get(activeClientKey);
-    const mealEntry = entryByKey.get(target.clientKey);
-    if (active?.type !== 'recipe' || mealEntry?.type !== 'meal') {
-      return null;
-    }
-    return {
-      kind: 'recipeEntryToMeal',
-      entryClientKey: activeClientKey,
-      mealEntryClientKey: target.clientKey,
-    };
+    return recipeEntryToMealOutcome(entryByKey, activeClientKey, target);
   }
   const edit = mealPlanEntryEditForDragIds(entries, activeId, overId);
   return edit ? {kind: 'planEdit', edit} : null;

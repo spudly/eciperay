@@ -25,11 +25,10 @@ import {buildMealPlanInputFromDetail} from './mealPlanInput.js';
  * that key.
  */
 
-export const mealPlanEntryClientKey = (entry: MealPlanEntry): string =>
-  `${mealPlanEntryKey(
-    entry.type,
-    entry.type === 'meal' ? entry.mealId : entry.recipeId,
-  )}@${entry.day ?? ''}`;
+export const mealPlanEntryClientKey = (entry: MealPlanEntry): string => {
+  const id = entry.type === 'meal' ? entry.mealId : entry.recipeId;
+  return `${mealPlanEntryKey(entry.type, id)}@${entry.day ?? ''}`;
+};
 
 /** One inline edit to a plan's entries. */
 export type MealPlanEntryEdit =
@@ -81,26 +80,27 @@ const applyMoveEntryEdit = (
   }
   const rest = entries.filter((_, index) => index !== fromIndex);
   const moved: MealPlanEntry = {...moving, day: edit.targetDay};
+  return insertMovedEntry(rest, moved, edit);
+};
+
+const insertMovedEntry = (
+  rest: MealPlanEntry[],
+  moved: MealPlanEntry,
+  edit: Extract<MealPlanEntryEdit, {type: 'moveEntry'}>,
+): MealPlanEntry[] => {
   if (edit.targetClientKey && edit.targetClientKey !== edit.clientKey) {
     const targetIndex = rest.findIndex(
       entry => mealPlanEntryClientKey(entry) === edit.targetClientKey,
     );
     if (targetIndex !== -1) {
-      const insertAt =
-        edit.placement === 'after' ? targetIndex + 1 : targetIndex;
-      return [
-        ...rest.slice(0, insertAt),
-        moved,
-        ...rest.slice(insertAt),
-      ];
+      const insertAt = targetIndex + (edit.placement === 'after' ? 1 : 0);
+      return [...rest.slice(0, insertAt), moved, ...rest.slice(insertAt)];
     }
   }
-  let lastOfDay = -1;
-  for (const [index, entry] of rest.entries()) {
-    if (entry.day === edit.targetDay) {
-      lastOfDay = index;
-    }
-  }
+  const lastOfDay = rest.reduce(
+    (last, entry, index) => (entry.day === edit.targetDay ? index : last),
+    -1,
+  );
   const insertAt = lastOfDay === -1 ? rest.length : lastOfDay + 1;
   return [...rest.slice(0, insertAt), moved, ...rest.slice(insertAt)];
 };
@@ -120,34 +120,45 @@ export const applyMealPlanEntryEdit = (
   if (edit.type === 'moveEntry') {
     return applyMoveEntryEdit(entries, edit);
   }
-  return entries.map(entry => {
-    if (mealPlanEntryClientKey(entry) !== edit.clientKey) {
-      return entry;
+  return entries
+    .map(entry => applyEntryEdit(entry, edit))
+    .filter((entry): entry is MealPlanEntry => entry !== null);
+};
+
+const applyRecipeServingsEdit = (
+  entry: MealPlanEntry,
+  edit: Extract<MealPlanEntryEdit, {type: 'setRecipeServings'}>,
+): MealPlanEntry =>
+  entry.type === 'recipe'
+    ? {
+        ...entry,
+        servingsToCook: edit.servingsToCook,
+        servingsToEat: edit.servingsToEat,
+      }
+    : entry;
+
+const applyEntryEdit = (
+  entry: MealPlanEntry,
+  edit: MealPlanEntryEdit,
+): MealPlanEntry | null => {
+  if (mealPlanEntryClientKey(entry) !== edit.clientKey) {
+    return entry;
+  }
+  switch (edit.type) {
+    case 'delete': {
+      return null;
     }
-    switch (edit.type) {
-      case 'delete': {
-        return null;
-      }
-      case 'setQuantity': {
-        return {...entry, quantity: edit.quantity};
-      }
-      case 'setRecipeServings': {
-        return entry.type === 'recipe'
-          ? {
-              ...entry,
-              servingsToCook: edit.servingsToCook,
-              servingsToEat: edit.servingsToEat,
-            }
-          : entry;
-      }
-      case 'moveToDay': {
-        return {...entry, day: edit.day};
-      }
-      default: {
-        return entry;
-      }
+    case 'setQuantity': {
+      return {...entry, quantity: edit.quantity};
     }
-  }).filter((entry): entry is MealPlanEntry => entry !== null);
+    case 'setRecipeServings': {
+      return applyRecipeServingsEdit(entry, edit);
+    }
+    case 'moveToDay': {
+      return {...entry, day: edit.day};
+    }
+  }
+  return entry;
 };
 
 /** Apply one edit to a whole plan detail. */

@@ -51,77 +51,101 @@ const mergeHeaders = (
   ...(headers ? toHeaderRecord(headers) : {}),
 });
 
+const networkError = (path: string, cause: unknown): ApiError => {
+  const error: ApiError = new Error(`Network error: ${path}`, {cause});
+  error.code = 'network_error';
+  error.status = 0;
+  return error;
+};
+
+const fetchResponse = async (
+  opts: ApiClientOptions,
+  path: string,
+  options: RequestInit,
+  token: string | null,
+): Promise<Response> => {
+  try {
+    return await fetch(`${opts.baseUrl}${path}`, {
+      ...options,
+      headers: mergeHeaders(token, options.headers),
+    });
+  } catch (error_) {
+    // A rejected fetch() is a network-level failure (offline, DNS, API
+    // unreachable): there is no response and no status. Surface it as a
+    // typed ApiError instead of the raw TypeError so callers can treat it
+    // as the transient failure it is (status 0 / code 'network_error')
+    // rather than an unhandled exception (#378). A caller-initiated abort
+    // is not a network failure: rethrow the original abort reason
+    // unchanged so cancellation detection keeps working.
+    if (options.signal?.aborted) {
+      throw error_;
+    }
+    throw networkError(path, error_);
+  }
+};
+
+const throwApiError = async (
+  response: Response,
+  path: string,
+): Promise<never> => {
+  let message = `API error ${response.status}: ${path}`;
+  let code: string | undefined;
+  try {
+    const body = await response.text();
+    const json = JSON.parse(body) as {error?: string; message?: string};
+    if (json.error) {
+      code = json.error;
+      // Prefer the human sentence when the server pairs one with the
+      // code (e.g. plan_required carries a message) — `error` alone can
+      // be a raw machine code, which is meaningless in UI. A body with
+      // only `message` is not our error shape and keeps the generic
+      // fallback below.
+      message = json.message ?? json.error;
+    }
+  } catch {
+    // keep default message when the body is not JSON
+  }
+  const error: ApiError = new Error(message);
+  error.code = code;
+  error.status = response.status;
+  throw error;
+};
+
+const readJsonBody = async <T>(
+  response: Response,
+  path: string,
+  options: RequestInit,
+): Promise<T> => {
+  try {
+    return (await response.json()) as T;
+  } catch (error_) {
+    // fetch() resolves when the headers arrive; a connection that drops
+    // while the body is read makes json() reject with a TypeError. That
+    // is the same network-level failure as a rejected fetch() (#378) —
+    // convert it the same way. Anything else (a SyntaxError from a
+    // malformed body, or the caller's own abort reason) is rethrown
+    // unchanged.
+    if (!(error_ instanceof TypeError) || options.signal?.aborted) {
+      throw error_;
+    }
+    throw networkError(path, error_);
+  }
+};
+
 export const createApiClient = (opts: ApiClientOptions): ApiClient => {
   const fetchApi = async <T>(
     path: string,
     options: RequestInit = {},
   ): Promise<T> => {
     const token = await opts.getToken();
-    let response: Response;
-    try {
-      response = await fetch(`${opts.baseUrl}${path}`, {
-        ...options,
-        headers: mergeHeaders(token, options.headers),
-      });
-    } catch (error_) {
-      // A rejected fetch() is a network-level failure (offline, DNS, API
-      // unreachable): there is no response and no status. Surface it as a
-      // typed ApiError instead of the raw TypeError so callers can treat it
-      // as the transient failure it is (status 0 / code 'network_error')
-      // rather than an unhandled exception (#378). A caller-initiated abort
-      // is not a network failure: rethrow the original abort reason
-      // unchanged so cancellation detection keeps working.
-      if (options.signal?.aborted) {
-        throw error_;
-      }
-      const error: ApiError = new Error(`Network error: ${path}`, {cause: error_});
-      error.code = 'network_error';
-      error.status = 0;
-      throw error;
-    }
+    const response = await fetchResponse(opts, path, options, token);
     if (!response.ok) {
-      let message = `API error ${response.status}: ${path}`;
-      let code: string | undefined;
-      try {
-        const body = await response.text();
-        const json = JSON.parse(body) as {error?: string; message?: string};
-        if (json.error) {
-          code = json.error;
-          // Prefer the human sentence when the server pairs one with the
-          // code (e.g. plan_required carries a message) — `error` alone can
-          // be a raw machine code, which is meaningless in UI. A body with
-          // only `message` is not our error shape and keeps the generic
-          // fallback below.
-          message = json.message ?? json.error;
-        }
-      } catch {
-        // keep default message when the body is not JSON
-      }
-      const error: ApiError = new Error(message);
-      error.code = code;
-      error.status = response.status;
-      throw error;
+      await throwApiError(response, path);
     }
     if (response.status === 204) {
       return undefined as unknown as T;
     }
-    try {
-      return (await response.json()) as T;
-    } catch (error_) {
-      // fetch() resolves when the headers arrive; a connection that drops
-      // while the body is read makes json() reject with a TypeError. That
-      // is the same network-level failure as a rejected fetch() (#378) —
-      // convert it the same way. Anything else (a SyntaxError from a
-      // malformed body, or the caller's own abort reason) is rethrown
-      // unchanged.
-      if (!(error_ instanceof TypeError) || options.signal?.aborted) {
-        throw error_;
-      }
-      const error: ApiError = new Error(`Network error: ${path}`, {cause: error_});
-      error.code = 'network_error';
-      error.status = 0;
-      throw error;
-    }
+    return readJsonBody<T>(response, path, options);
   };
   return {fetch: fetchApi};
 };

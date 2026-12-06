@@ -83,52 +83,38 @@ export const defaultNutritionGoals = (): NutritionGoals => ({
  * only). Returns null when there is no usable nutrition, so hosts can pass the
  * result straight to the page.
  */
-export const buildWeeklyTotalsBand = (
-  nutrition: MealPlanNutrition | null | undefined,
-): {
-  totals: {label: string; valueLabel: string}[];
-  averages: {label: string; valueLabel: string}[];
-} | null => {
-  if (!nutrition || nutrition.status === 'unavailable') {
-    return null;
-  }
-  // DS #414 contract: rows are labelled by field only — the DS page
-  // pairs each average to its total by exact label match and composes
-  // the kind wording into the rendered label itself ("Calories ·
-  // Weekly total" / "Calories · Daily average").
-  const fields: {
-    label: string;
-    pick: (n: AggregatedNutrition) => number;
-    format: (value: number) => string;
-  }[] = [
-    {
-      label: 'Calories',
-      pick: n => n.calories,
-      format: v => `${Math.round(v)} cal`,
-    },
-    {
-      label: 'Protein',
-      pick: n => n.proteinG,
-      format: v => `${Math.round(v)}g protein`,
-    },
-    {
-      label: 'Carbs',
-      pick: n => n.carbsG,
-      format: v => `${Math.round(v)}g carbs`,
-    },
-    {label: 'Fat', pick: n => n.fatG, format: v => `${Math.round(v)}g fat`},
-  ];
-  const totals = fields.map(field => ({
-    label: field.label,
-    valueLabel: field.format(field.pick(nutrition)),
-  }));
-  const perDay = nutrition.perDay;
-  const averages = perDay
-    ? fields.map(field => ({
-        label: field.label,
-        valueLabel: field.format(field.pick(perDay)),
-      }))
-    : [];
+type WeeklyTotalsField = {
+  label: string;
+  pick: (n: AggregatedNutrition) => number;
+  format: (value: number) => string;
+};
+
+// DS #414 contract: rows are labelled by field only — the DS page
+// pairs each average to its total by exact label match and composes
+// the kind wording into the rendered label itself ("Calories ·
+// Weekly total" / "Calories · Daily average").
+const WEEKLY_TOTALS_FIELDS: WeeklyTotalsField[] = [
+  {
+    label: 'Calories',
+    pick: n => n.calories,
+    format: v => `${Math.round(v)} cal`,
+  },
+  {
+    label: 'Protein',
+    pick: n => n.proteinG,
+    format: v => `${Math.round(v)}g protein`,
+  },
+  {label: 'Carbs', pick: n => n.carbsG, format: v => `${Math.round(v)}g carbs`},
+  {label: 'Fat', pick: n => n.fatG, format: v => `${Math.round(v)}g fat`},
+];
+
+type WeeklyTotalsRow = {label: string; valueLabel: string};
+
+const insertNetCarbsRows = (
+  totals: WeeklyTotalsRow[],
+  averages: WeeklyTotalsRow[],
+  nutrition: MealPlanNutrition,
+): void => {
   // Net carbs row (#613) sits immediately after Carbs in both bands, via
   // the canonical helper on the summed values; omitted when fiber is
   // unknown. The DS pairs totals/averages by label, and both bands omit
@@ -149,6 +135,30 @@ export const buildWeeklyTotalsBand = (
       });
     }
   }
+};
+
+export const buildWeeklyTotalsBand = (
+  nutrition: MealPlanNutrition | null | undefined,
+): {
+  totals: {label: string; valueLabel: string}[];
+  averages: {label: string; valueLabel: string}[];
+} | null => {
+  if (!nutrition || nutrition.status === 'unavailable') {
+    return null;
+  }
+  const fields = WEEKLY_TOTALS_FIELDS;
+  const totals = fields.map(field => ({
+    label: field.label,
+    valueLabel: field.format(field.pick(nutrition)),
+  }));
+  const perDay = nutrition.perDay;
+  const averages = perDay
+    ? fields.map(field => ({
+        label: field.label,
+        valueLabel: field.format(field.pick(perDay)),
+      }))
+    : [];
+  insertNetCarbsRows(totals, averages, nutrition);
   return {totals, averages};
 };
 

@@ -58,8 +58,7 @@ const loadCatalogList = () => {
   return catalogListPromise;
 };
 
-const compilePoFile = async ({filename}) => {
-  const {allCatalogs, config} = await loadCatalogList();
+const requireCatalogFile = (allCatalogs, config, filename) => {
   const catalogPathRelativeToLinguiConfig = path.relative(
     config.rootDir,
     filename,
@@ -77,6 +76,12 @@ const compilePoFile = async ({filename}) => {
         'the Metro server.',
     );
   }
+  return catalogFile;
+};
+
+const compilePoFile = async ({filename}) => {
+  const {allCatalogs, config} = await loadCatalogList();
+  const catalogFile = requireCatalogFile(allCatalogs, config, filename);
   const {catalog, locale} = catalogFile;
   const {messages} = await catalog.getTranslations(locale, {
     fallbackLocales: config.fallbackLocales,
