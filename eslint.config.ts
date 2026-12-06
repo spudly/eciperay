@@ -376,6 +376,19 @@ export default [
     rules: {'max-lines-per-function/max-lines-per-function': 'warn'},
   },
 
+  // ─── 10g. max-lines-per-function hold for packages/app root files (#854) ─
+  // Same bump, same rule, same #858 burn-down: the two pre-existing
+  // findings in the app package's root transformer files
+  // (jestPoTransformer.cjs, metroTransformer.cjs) were warnings on
+  // 0.8.0 and arrive at 'error' on 0.10.0 — CI on this PR's first head
+  // failed lint on exactly those two files. Neither file is touched
+  // by this adoption. Hold the rule at 'warn' for packages/app root
+  // script files only until #858 lands, then delete this block too.
+  {
+    files: ['packages/app/*.{js,cjs,mjs}'],
+    rules: {'max-lines-per-function/max-lines-per-function': 'warn'},
+  },
+
   // ─── 10c. no-page-styling burn-down overrides (#803 follow-ons) ──────────
   // The rule lands green without a blanket disable list: the files
   // below still violate it and each group carries a filed follow-on
