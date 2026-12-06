@@ -6,6 +6,8 @@ export const makeInstruction = (
   id: 'instruction-uuid-1',
   recipeVersionId: 'version-uuid-1',
   stepNumber: 1,
+  kind: 'step',
+  title: null,
   body: 'Mix the ingredients together.',
   estimatedDurationMin: null,
   ingredientReferences: [],

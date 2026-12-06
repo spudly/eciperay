@@ -69,16 +69,26 @@ export const sortIngredientsByOrder = <T extends {sortOrder: number}>(
  * nutrition, which keep consuming it unsorted-by-use.
  */
 export const sortIngredientsByInstructionUse = <
-  T extends {id: string; sortOrder: number},
+  T extends {id: string; sortOrder: number; kind?: string},
 >(
   ingredients: T[],
-  instructions: Pick<Instruction, 'stepNumber' | 'ingredientReferences'>[],
+  instructions: (Pick<Instruction, 'stepNumber' | 'ingredientReferences'> &
+    Partial<Pick<Instruction, 'kind'>>)[],
 ): T[] => {
   const baseline = sortIngredientsByOrder(ingredients);
+  // Grouped lists (#896): heading rows pin their groups in place, so a
+  // use-order sort would tear groups apart — the canonical order IS the
+  // grouped order and wins whenever any heading row is present.
+  if (baseline.some(ingredient => ingredient.kind === 'heading')) {
+    return baseline;
+  }
   const knownIds = new Set(baseline.map(ingredient => ingredient.id));
   const firstUseStep = new Map<string, number>();
   const steps = [...instructions].sort((a, b) => a.stepNumber - b.stepNumber);
   for (const [stepIndex, step] of steps.entries()) {
+    if (step.kind === 'heading') {
+      continue;
+    }
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- payloads from before #643 (and the web e2e fixtures) omit ingredientReferences, whatever the current type says; the detail render must tolerate the absent field instead of crashing
     for (const id of step.ingredientReferences ?? []) {
       if (knownIds.has(id) && !firstUseStep.has(id)) {

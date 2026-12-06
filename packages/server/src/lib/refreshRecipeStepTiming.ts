@@ -7,7 +7,12 @@ import {parseAiJson} from './schemas.js';
 
 type QueryFn = typeof defaultQuery;
 
-type InstructionRow = {id: string; step_number: number; body: string};
+type InstructionRow = {
+  id: string;
+  step_number: number;
+  kind?: string;
+  body: string;
+};
 
 type VersionMeta = {
   version_id: string;
@@ -25,7 +30,7 @@ const FETCH_VERSION_SQL = `
 `;
 
 const FETCH_INSTRUCTIONS_SQL = `
-  select id, step_number, body
+  select id, step_number, kind, body
   from instructions
   where recipe_version_id = $1
   order by step_number asc
@@ -87,7 +92,9 @@ export const refreshRecipeStepTiming = async (
     const instructionsResult = await queryFn(FETCH_INSTRUCTIONS_SQL, [
       versionId,
     ]);
-    const instructions = instructionsResult.rows as InstructionRow[];
+    const instructions = (
+      instructionsResult.rows as InstructionRow[]
+    ).filter(row => row.kind !== 'heading');
     if (instructions.length === 0) {
       await queryFn(
         `update recipe_versions
