@@ -280,7 +280,7 @@ const parseWprmIngredients = (
   return ingredients;
 };
 
-export const MAX_SOURCE_TAG_NAMES = 10;
+const MAX_SOURCE_TAG_NAMES = 10;
 
 /**
  * Source classification (category, cuisine, keywords) becomes candidate
