@@ -30,6 +30,7 @@ const config: KnipConfig = {
         'metro-resolver', // required in metro.config.js (knip doesn't scan CJS configs)
         '@tamagui/native', // resolved by Metro for @tamagui/create-menu's native code; not imported directly (#457)
         '@posthog/cli', // invoked by the native source-map upload build scripts, not imported (#792)
+        '@formatjs/intl-localematcher', // imported by @formatjs/intl-pluralrules' polyfill.js at runtime; pinned in app, not imported directly (#889)
         'babel-jest', // jest transform named as a string in jest.config.cjs; shipped with jest
         '@react-native/metro-babel-transformer', // required by metroTransformer.cjs; shipped with the RN metro toolchain
         '@react-native-community/cli-types', // type-only import in react-native.config.cjs; shipped with the RN CLI
