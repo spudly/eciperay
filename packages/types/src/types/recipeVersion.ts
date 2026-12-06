@@ -34,6 +34,7 @@ export type RecipeVersionSummary = {
 export type RecipeVersionDetail = RecipeVersionSummary & {
   description: string | null;
   servings: number;
+  yieldText?: string | null;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
   imageUrl: string | null;
@@ -50,6 +51,7 @@ export type RecipeVersionInput = {
   title: string;
   description?: string | null;
   servings: number;
+  yieldText?: string | null;
   prepTimeMin?: number | null;
   cookTimeMin?: number | null;
   imageUrl?: string | null;

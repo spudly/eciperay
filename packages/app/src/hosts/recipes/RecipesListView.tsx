@@ -10,7 +10,7 @@ import {
   formatSatietyLabel,
   hasRecipeWarnings,
   RECIPE_WARNING_INDICATOR,
-  formatServingsLabel,
+  formatYieldLabel,
   getDisplayRating,
   invalidateRecipeQueries,
   makeRecipeDetail,
@@ -121,7 +121,7 @@ type RecipesListViewOwnProps = Omit<
  * (#278) matches the cards.
  */
 const formatRecipesPageSubtitle = (recipe: RecipeDetail) =>
-  `${formatServingsLabel(recipe.servings)}${recipe.cookTimeMin ? ` · ${recipe.cookTimeMin} min` : ''} · ${[
+  `${formatYieldLabel(recipe)}${recipe.cookTimeMin ? ` · ${recipe.cookTimeMin} min` : ''} · ${[
     ...formatCondensedNutritionParts(recipe),
     formatSatietyLabel(recipe.satietyScore, recipe.nutritionStatus),
   ].join(' · ')}`;

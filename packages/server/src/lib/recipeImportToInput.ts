@@ -24,6 +24,7 @@ export const recipeImportToInput = (
     title: recipe.title,
     description: recipe.description,
     servings: recipe.servings,
+    yieldText: recipe.yieldText ?? null,
     prepTimeMin: recipe.prepTimeMin,
     cookTimeMin: recipe.cookTimeMin,
     imageUrl: imageUrl ?? null,

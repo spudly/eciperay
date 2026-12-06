@@ -22,6 +22,7 @@ export const makeRecipeDetail = (
   title: 'Test Recipe',
   description: 'A test recipe',
   servings: 4,
+  yieldText: null,
   prepTimeMin: 15,
   cookTimeMin: 30,
   imageUrl: null,

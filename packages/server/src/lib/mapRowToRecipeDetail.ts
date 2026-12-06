@@ -39,6 +39,7 @@ type RecipeDetailRow = {
   title: string;
   description: string | null;
   servings: number;
+  yield_text?: string | null;
   prep_time_min: number | null;
   cook_time_min: number | null;
   image_url: string | null;
@@ -68,6 +69,7 @@ export type RecipeListRow = {
   title: string;
   description: string | null;
   servings: number;
+  yield_text?: string | null;
   prep_time_min: number | null;
   cook_time_min: number | null;
   image_url: string | null;
@@ -87,6 +89,7 @@ type VersionDetailRow = {
   title: string;
   description: string | null;
   servings: number;
+  yield_text?: string | null;
   prep_time_min: number | null;
   cook_time_min: number | null;
   image_url: string | null;
@@ -137,6 +140,7 @@ export const mapRowToRecipeListItem = (row: RecipeListRow): RecipeDetail => ({
   title: row.title,
   description: row.description,
   servings: row.servings,
+  yieldText: row.yield_text ?? null,
   prepTimeMin: row.prep_time_min,
   cookTimeMin: row.cook_time_min,
   imageUrl: row.image_url,
@@ -159,6 +163,7 @@ export type PublicRecipeDiscoveryRow = {
   title: string;
   description: string | null;
   servings: number;
+  yield_text?: string | null;
   prep_time_min: number | null;
   cook_time_min: number | null;
   image_url: string | null;
@@ -176,6 +181,7 @@ export const mapRowToPublicRecipeDiscoveryItem = (
   title: row.title,
   description: row.description,
   servings: row.servings,
+  yieldText: row.yield_text ?? null,
   prepTimeMin: row.prep_time_min,
   cookTimeMin: row.cook_time_min,
   imageUrl: row.image_url,
@@ -200,6 +206,7 @@ export const mapRowToRecipeDetail = (row: RecipeDetailRow): RecipeDetail => ({
   title: row.title,
   description: row.description,
   servings: row.servings,
+  yieldText: row.yield_text ?? null,
   prepTimeMin: row.prep_time_min,
   cookTimeMin: row.cook_time_min,
   imageUrl: row.image_url,
@@ -283,6 +290,7 @@ export const mapRowToVersionDetail = (
     }),
   description: row.description,
   servings: row.servings,
+  yieldText: row.yield_text ?? null,
   prepTimeMin: row.prep_time_min,
   cookTimeMin: row.cook_time_min,
   imageUrl: row.image_url,

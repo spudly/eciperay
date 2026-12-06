@@ -362,6 +362,8 @@ export {
   formatRecipeListSubtitle,
   formatSatietyLabel,
   formatServingsLabel,
+  formatYieldLabel,
+  formatServingsOverviewLabel,
   getDisplayRating,
 } from './recipeListDisplay.js';
 export {

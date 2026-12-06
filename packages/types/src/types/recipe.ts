@@ -56,6 +56,8 @@ export type Recipe = {
   title: string;
   description: string | null;
   servings: number;
+  /** The yield as stated at the source (e.g. "24 cookies"), preserved alongside the numeric servings count; absent/null when no yield text was stated. */
+  yieldText?: string | null;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
   imageUrl: string | null;
@@ -87,6 +89,7 @@ export type RecipeInput = {
   title: string;
   description?: string | null;
   servings: number;
+  yieldText?: string | null;
   prepTimeMin?: number | null;
   cookTimeMin?: number | null;
   imageUrl?: string | null;
@@ -117,6 +120,7 @@ export type RecipeMetadataInput = {
   title: string;
   description?: string | null;
   servings: number;
+  yieldText?: string | null;
   prepTimeMin?: number | null;
   cookTimeMin?: number | null;
   imageUrl?: string | null;
@@ -133,6 +137,7 @@ export type RecipeUpdatePatch = {
   title?: string;
   description?: string | null;
   servings?: number;
+  yieldText?: string | null;
   prepTimeMin?: number | null;
   cookTimeMin?: number | null;
   sourceUrl?: string | null;
@@ -202,6 +207,7 @@ export type PublicRecipeDiscoveryItem = {
   title: string;
   description: string | null;
   servings: number;
+  yieldText?: string | null;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
   imageUrl: string | null;
