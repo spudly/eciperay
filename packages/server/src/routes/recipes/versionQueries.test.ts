@@ -136,7 +136,7 @@ describe('versionQueries yield text (#897)', () => {
     if (!params) {
       throw new Error('expected query params');
     }
-    expect(params[13]).toBe('24 cookies');
+    expect(params[14]).toBe('24 cookies');
   });
 
   test('insertVersion defaults the yield text to null when absent', async () => {
@@ -147,7 +147,7 @@ describe('versionQueries yield text (#897)', () => {
     if (!params) {
       throw new Error('expected query params');
     }
-    expect(params[13]).toBeNull();
+    expect(params[14]).toBeNull();
   });
 
   test('buildVersionOptions carries input yield text through', () => {
@@ -168,6 +168,6 @@ describe('versionQueries yield text (#897)', () => {
     if (!params) {
       throw new Error('expected query params');
     }
-    expect(params[9]).toBeNull();
+    expect(params[10]).toBeNull();
   });
 });

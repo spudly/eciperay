@@ -150,6 +150,7 @@ describe('recipeListDisplay', () => {
         servings: 24,
         yieldText: '24 cookies',
         cookTimeMin: null,
+        totalTimeMin: null,
         starRating: null,
         communityRating: null,
         satietyScore: null,
