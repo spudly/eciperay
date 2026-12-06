@@ -107,7 +107,7 @@ const insertInstruction = (opts: InsertInstructionOptions) =>
  * a heading with no text is a contract violation, not user input to
  * sanitize, exactly like a dangling ingredient reference (#643).
  */
-export const normalizeInstructionTitle = (
+const normalizeInstructionTitle = (
   title: string | null | undefined,
 ): string | null => {
   const trimmed = title?.trim();

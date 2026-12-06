@@ -89,6 +89,43 @@ describe('buildPrintHtml', () => {
     expect(html).not.toContain('<li> For the sauce</li>');
   });
 
+  test('closes the current list before a mid-list heading (#896)', () => {
+    const detail = makeRecipeDetail();
+    const html = buildPrintHtml(
+      makeRecipeDetail({
+        ingredients: [
+          ...detail.ingredients,
+          {
+            id: 'i-h2',
+            recipeVersionId: VERSION_ID,
+            sortOrder: 99,
+            kind: 'heading',
+            name: 'For the topping',
+            quantity: null,
+            unit: null,
+            notes: null,
+            isOptional: false,
+          },
+        ],
+        instructions: [
+          ...detail.instructions,
+          {
+            id: 's-h2',
+            recipeVersionId: VERSION_ID,
+            stepNumber: 99,
+            kind: 'heading',
+            title: null,
+            body: 'Finish',
+            estimatedDurationMin: null,
+            ingredientReferences: [],
+          },
+        ],
+      }),
+    );
+    expect(html).toContain('</ul><h3>For the topping</h3>');
+    expect(html).toContain('</ol><h3>Finish</h3>');
+  });
+
   test('omits description when null', () => {
     const html = buildPrintHtml(makeRecipeDetail({description: null}));
     expect(html).not.toContain('A test recipe');

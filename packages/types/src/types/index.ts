@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- barrel re-exports for the shared types package */
 export type {
   AdminDataQualityActionResult,
   AdminDataQualityItem,

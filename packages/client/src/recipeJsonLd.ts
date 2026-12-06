@@ -52,7 +52,7 @@ type SchemaInstruction = Record<string, unknown>;
  * defines no ingredient grouping, and emitting heading text as an
  * ingredient string would corrupt other parsers.
  */
-export const buildSchemaInstructions = (
+const buildSchemaInstructions = (
   instructions: PublicRecipeDetail['instructions'],
 ): SchemaInstruction[] => {
   const out: SchemaInstruction[] = [];
