@@ -10,6 +10,8 @@ export type RecipeImport = {
   prepTimeMin: number | null;
   cookTimeMin: number | null;
   sourceUrl: string | null;
+  /** The source author's name as stated by the source (#900: schema.org `author` on a URL import); null when the source named no author. Stored on the recipe's provenance record at save. */
+  sourceAuthor?: string | null;
   ingredients: IngredientInput[];
   instructions: InstructionInput[];
 };

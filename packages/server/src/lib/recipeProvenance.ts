@@ -75,10 +75,13 @@ export const resolveExplicitProvenance = (
   provenance: RecipeProvenance,
   input: Pick<RecipeInput, 'sourceUrl'>,
 ): RecipeProvenance => {
+  // The captured source author (#900) is optional metadata like the
+  // detail: trimmed when supplied, null when blank or absent.
+  const author = provenance.author?.trim() ? provenance.author.trim() : null;
   if (provenance.source === 'import_url') {
     const detail = provenance.detail ?? input.sourceUrl ?? null;
     if (detail === null) {
-      return {source: provenance.source, detail: null};
+      return {source: provenance.source, detail: null, author};
     }
     let parsed: URL;
     try {
@@ -93,7 +96,7 @@ export const resolveExplicitProvenance = (
         'Provenance detail for a website source must be an http(s) URL',
       );
     }
-    return {source: provenance.source, detail};
+    return {source: provenance.source, detail, author};
   }
   if (
     provenance.source === 'import_cookbook_photo' ||
@@ -102,9 +105,10 @@ export const resolveExplicitProvenance = (
     return {
       source: provenance.source,
       detail: provenance.detail?.trim() ? provenance.detail.trim() : null,
+      author,
     };
   }
-  return {source: provenance.source, detail: null};
+  return {source: provenance.source, detail: null, author};
 };
 
 export const defaultVisibilityForProvenance = (
