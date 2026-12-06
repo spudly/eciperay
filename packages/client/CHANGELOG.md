@@ -1,5 +1,57 @@
 # @eciperay/client
 
+## 1.36.2
+
+### Patch Changes
+
+- 464747e: Meal plan drag and delete now offer single-step Undo (#777, tranche
+  1): after a drag (or a "Move to day…" move) or a delete on the meal plan
+  detail, a snackbar names the change and its Undo action restores the plan's
+  exact prior entries through the whole-plan save path. A second edit replaces
+  the pending undo, other edits clear it, and the snackbar dismisses itself
+  after 8 seconds.
+- 13a9b2d: Product copy no longer credits AI as the actor (#833, host side of
+  the voice rule): feature names read "Tweak" and "Generate" instead of "Tweak
+  with AI" / "Generate with AI", the recipe-form actions read "Generate
+  description", "Generate image", and "Suggest links", and descriptions that
+  said "let AI draft…" / "AI drafts a plan…" now speak in first person ("I'll
+  draft…"). Landing, subscription, recipe-image voice strings, the web page meta
+  descriptions, and generated version summaries ("Tweak: …", "Generated recipe:
+  …") follow the same rule.
+- 428112d: Move eciperay to Node 26.3.0, the shared standard with the other
+  repos: .nvmrc pins 26.3.0, CI and the Docker images run Node 26, and engines
+  require >=26.0.0. This removes the npm EBADENGINE warning for
+  pseudolocale@3.1.0, which requires Node >=24.
+- a04530e: Harden the recipe detail page's auth fallback so a signed-in viewer
+  whose authenticated fetch fails no longer silently settles on the guest form
+  (#885, the undiagnosed layer of #877). AuthProvider now logs a failed session
+  restore (`auth.session_restore_failed`, distinguishing a getSession error
+  result from a throw — both previously read as an ordinary signed-out state),
+  and the recipe page logs its own auth decision when the authenticated fetch
+  fails (`recipe_detail.authed_fetch_failed`). On the recipe page, a non-404
+  authenticated-fetch failure with a session present now renders a recoverable
+  error state with a retry instead of the guest form, re-runs the fetch when the
+  session arrives or changes, and the app route's error view gains the same
+  retry; a 404 still lets the public fetch govern, as before. Also verified the
+  recipeComments cache key: both comment list routes (requireAuth and
+  optionalAuth) build the payload from the comment rows and the recipe's content
+  revision only — viewer-relative fields are derived client-side at render — so
+  the viewer-independent key is correct and unchanged, now covered by a server
+  test asserting anonymous and signed-in viewers receive identical payloads.
+- fea9392: Fix URL imports mangling a text recipe yield to 4 servings (#897).
+  The schema.org parser now extracts the count from common yield forms — a
+  leading number ("24 cookies", "1 loaf"), ranges ("6-8 servings"), and "Makes
+  12 muffins" — and only falls back to 4 when the source states no yield (or a
+  yield with no number). The yield as stated is preserved in a new optional
+  `yieldText` field on the recipe version (migration 034 adds
+  `recipe_versions.yield_text`), carried through import, clone, and export, and
+  shown by the display surfaces instead of a servings label: recipe list and
+  home subtitles, the recipe detail overview at its base servings, the public
+  recipe page, and the recipe JSON-LD `recipeYield`.
+- Updated dependencies [428112d]
+- Updated dependencies [fea9392]
+  - @eciperay/types@1.36.2
+
 ## 1.36.1
 
 ### Patch Changes
