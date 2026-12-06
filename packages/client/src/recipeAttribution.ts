@@ -45,7 +45,16 @@ export const recipeAttribution = (
     if (!sourceName) {
       return undefined;
     }
-    return {label: `Recipe from ${sourceName}`, href: detail};
+    // #900: when the import captured the source author's name, credit
+    // them alongside the source link ("Recipe from juliasalbum.com
+    // by Julia").
+    const author = provenance.author?.trim();
+    return {
+      label: author
+        ? `Recipe from ${sourceName} by ${author}`
+        : `Recipe from ${sourceName}`,
+      href: detail,
+    };
   }
   if (
     provenance.source === 'import_cookbook_photo' ||

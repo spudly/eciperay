@@ -13,6 +13,19 @@ describe('recipeAttribution (#609)', () => {
     });
   });
 
+  test('credits the captured source author alongside the source link (#900)', () => {
+    expect(
+      recipeAttribution({
+        source: 'import_url',
+        detail: 'https://www.juliasalbum.com/recipes/pasta',
+        author: 'Julia',
+      }),
+    ).toEqual({
+      label: 'Recipe from juliasalbum.com by Julia',
+      href: 'https://www.juliasalbum.com/recipes/pasta',
+    });
+  });
+
   test('maps a cookbook photo import to a text-only attribution', () => {
     expect(
       recipeAttribution({

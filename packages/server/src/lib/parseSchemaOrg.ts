@@ -7,9 +7,15 @@ import {
   splitPreparationQualifier,
 } from './parseIngredientText.js';
 
+type SchemaAuthor =
+  | string
+  | {'@type'?: string; 'name'?: string}
+  | (string | {'@type'?: string; 'name'?: string})[];
+
 type SchemaRecipe = {
   '@type': string;
   'name'?: string;
+  'author'?: SchemaAuthor;
   'description'?: string;
   'recipeYield'?: string | number | (string | number)[];
   'prepTime'?: string;
@@ -277,6 +283,25 @@ const parseWprmIngredients = (
   return ingredients;
 };
 
+/**
+ * The source author's name (#900): schema.org `author` arrives as a
+ * plain string, a Person/Organization object with a `name`, or an
+ * array of either. The first usable name wins; anything else (missing
+ * name, blank string, unexpected shape) reads as no author.
+ */
+const parseAuthorName = (raw: SchemaAuthor | undefined): string | null => {
+  const candidates = Array.isArray(raw) ? raw : [raw];
+  for (const candidate of candidates) {
+    const name =
+      typeof candidate === 'string' ? candidate : candidate?.name;
+    const trimmed = name?.trim().replace(/\s+/g, ' ');
+    if (trimmed) {
+      return trimmed;
+    }
+  }
+  return null;
+};
+
 const toRecipeImport = (recipe: SchemaRecipe, $: CheerioAPI): RecipeImport => {
   const parsedYield = parseRecipeYield(recipe.recipeYield);
   return {
@@ -292,6 +317,7 @@ const toRecipeImport = (recipe: SchemaRecipe, $: CheerioAPI): RecipeImport => {
     prepTimeMin: parseDuration(recipe.prepTime ?? ''),
     cookTimeMin: parseDuration(recipe.cookTime ?? ''),
     sourceUrl: null,
+    sourceAuthor: parseAuthorName(recipe.author),
     ingredients:
       parseWprmIngredients($, recipe) ??
       (recipe.recipeIngredient ?? []).map(toIngredient),

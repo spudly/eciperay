@@ -21,7 +21,25 @@ describe('mapRowToRecipeDetail', () => {
       provenance_source: 'import_url',
       provenance_detail: null,
     });
-    expect(mapped.provenance).toEqual({source: 'import_url', detail: null});
+    expect(mapped.provenance).toEqual({
+      source: 'import_url',
+      detail: null,
+      author: null,
+    });
+  });
+
+  test('maps the captured source author onto the detail (#900)', () => {
+    const mapped = mapRowToRecipeDetail({
+      ...makeRecipeDetailRow(),
+      provenance_source: 'import_url',
+      provenance_detail: 'https://www.juliasalbum.com/recipes/pasta',
+      provenance_author: 'Julia',
+    });
+    expect(mapped.provenance).toEqual({
+      source: 'import_url',
+      detail: 'https://www.juliasalbum.com/recipes/pasta',
+      author: 'Julia',
+    });
   });
 
   test('returns the stored slug verbatim, suffix included (#498)', () => {
