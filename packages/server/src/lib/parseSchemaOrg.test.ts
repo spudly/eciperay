@@ -270,7 +270,7 @@ describe('parseSchemaOrg', () => {
     const $ = load(html);
     const result = parseSchemaOrg($);
     expect(result?.servings).toBe(4);
-    expect(result?.yieldText).toBeNull();
+    expect(result?.yieldText).toBe('a dozen');
   });
 
   test('defaults to empty arrays when ingredients and instructions are missing', () => {
@@ -299,6 +299,7 @@ describe('parseSchemaOrg', () => {
     const $ = load(html);
     const result = parseSchemaOrg($);
     expect(result?.servings).toBe(4);
+    expect(result?.yieldText).toBeNull();
   });
 
   test('returns null when script element has empty content', () => {

@@ -24,7 +24,7 @@ type SchemaRecipe = {
   // own photo later, and the auto-image flow supplies one meanwhile.
 };
 
-export type ParsedYield = {servings: number; yieldText: string | null};
+type ParsedYield = {servings: number; yieldText: string | null};
 
 const DEFAULT_SERVINGS = 4;
 
@@ -43,7 +43,7 @@ const firstYieldCount = (text: string): number | null => {
   return Number.isFinite(value) && value > 0 ? value : null;
 };
 
-export const parseRecipeYield = (
+const parseRecipeYield = (
   raw: string | number | (string | number)[] | undefined,
 ): ParsedYield => {
   const value = Array.isArray(raw) ? raw[0] : raw;
