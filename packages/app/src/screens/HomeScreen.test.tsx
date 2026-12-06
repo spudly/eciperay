@@ -329,9 +329,35 @@ describe('HomeScreen cook-log flow', () => {
     });
   });
 
+  test('falls back to the total time in the subtitle when the recipe has no cook time (#899)', async () => {
+    mockGet.mockResolvedValue(
+      makeRecipeDetail({
+        id: 'recipe-1',
+        title: 'Soup',
+        cookTimeMin: null,
+        totalTimeMin: 45,
+      }),
+    );
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-1');
+    const {findByLabelText} = await renderWithProviders(
+      <HomeScreen {...homeProps} />,
+      makeQueryClient(),
+    );
+    expect(
+      await findByLabelText('Soup, 4 servings · 45 min · Satiety —'),
+    ).toBeTruthy();
+  });
+
   test('omits the cook-time segment from the subtitle when the recipe has no cook time', async () => {
     mockGet.mockResolvedValue(
-      makeRecipeDetail({id: 'recipe-1', title: 'Soup', cookTimeMin: null}),
+      // #899: the subtitle falls back to totalTimeMin when cookTimeMin
+      // is null, so both must be null to omit the time segment.
+      makeRecipeDetail({
+        id: 'recipe-1',
+        title: 'Soup',
+        cookTimeMin: null,
+        totalTimeMin: null,
+      }),
     );
     await recordRecipeView(recipeViewHistoryStorage, 'recipe-1');
     const {findByLabelText} = await renderWithProviders(
