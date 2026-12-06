@@ -404,6 +404,27 @@ export const importFromUrl = async (
           // and the auto-image flow supplies one later.
           cleanDescription: true,
         });
+        // An import whose steps all came back empty used to save
+        // silently (#871); count it as a handled failure so the
+        // data-quality signal exists even though the recipe itself saves.
+        if (
+          input.instructions.length === 0 ||
+          input.instructions.every(step => step.body.trim().length === 0)
+        ) {
+          logger.warn(
+            {event: 'url_import_parse', host: hostOf(url), outcome: 'empty_instructions'},
+            'URL import produced no instruction steps with text',
+          );
+          serverLog('warn', 'URL import produced no instruction steps with text', {
+            event: 'url_import_parse',
+            host: hostOf(url),
+            outcome: 'empty_instructions',
+          });
+          recordHandledFailure('recipe_import', 'empty_instructions', {
+            event: 'url_import_parse',
+            host: hostOf(url),
+          });
+        }
         // Duplicate warning (#296): checked inside the cap callback so a
         // warned import never saves; the match rides out as a sentinel
         // because this handler responds after the cap scope closes.
