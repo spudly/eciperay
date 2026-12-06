@@ -172,6 +172,18 @@ describe('AdminDataQualityPage (#842)', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 
+  test('the missing-images section uses the singular copy for one imageless recipe (#903)', async () => {
+    server.use(
+      http.get(`${API}/api/admin/data-quality`, () =>
+        HttpResponse.json({items: [provenancedItem]}),
+      ),
+    );
+    await renderWithProviders(<AdminDataQualityPage />);
+    expect(
+      await screen.findByText('1 recipe in the queue has no image.'),
+    ).toBeInTheDocument();
+  });
+
   test('backfill all posts to the backfill endpoint and lists per-recipe results (#903)', async () => {
     mockQueue();
     let backfillCalls = 0;
