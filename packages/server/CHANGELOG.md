@@ -1,5 +1,70 @@
 # @eciperay/server
 
+## 1.36.2
+
+### Patch Changes
+
+- f12e69e: Add production verification (#838): a post-deploy smoke suite runs
+  after each production release (the Release workflow now calls prod-smoke.yml —
+  a Playwright suite against www.eciperay.com covering the signed-in GET
+  /recipes full-document contract from #793 and a search sanity query, plus an
+  Android release-build sign-in + data-load Maestro smoke for the #822 failure
+  class), with failures filing/commenting a prod-smoke bug instead of passing
+  silently. Handled failures are now counted: auto recipe image generation,
+  explicit image generation, auth session rejections, and URL-import failures
+  emit a uniform `Handled failure` line (failure_kind + failure_signature) to
+  the PostHog log pipeline, with the daily-triage queries documented in
+  docs/prod-verification.md.
+- ee01f04: Convert the remaining `.mjs` scripts to TypeScript run with tsx
+  (#853): `packages/server/scripts/buildSsrBundle.ts` (invoked via `tsx` from
+  `build:ssr`), the root `scripts/i18nDedupeCatalogs.ts` (invoked via `tsx` from
+  the root `i18n:dedupe` script and both hosts' `i18n:extract` scripts), and the
+  SSR test fixtures `fakeSsrBundle.ts` / `renderRecipes.ts`, which the server
+  Jest suite loads directly. Behavior is unchanged; the built SSR bundles are
+  still emitted as `dist-ssr/*.mjs`, and the SSR loader now resolves the sibling
+  recipes bundle with the named bundle's own extension so the `.ts` fixtures and
+  the built `.mjs` bundle both work. tsx was already a dependency of the root
+  and server packages, so no dependency changes were needed.
+- 428112d: Move eciperay to Node 26.3.0, the shared standard with the other
+  repos: .nvmrc pins 26.3.0, CI and the Docker images run Node 26, and engines
+  require >=26.0.0. This removes the npm EBADENGINE warning for
+  pseudolocale@3.1.0, which requires Node >=24.
+- 9f75cdd: Fix recipe image generation requesting 1536x1024 from the image model
+  instead of 1200x1200, which gpt-image-2.5-flare rejects — this broke all
+  automatic recipe image generation.
+- 862a009: Fix URL imports producing empty instruction steps (#871): the
+  schema.org parser now flattens HowToSection entries (the NYT Cooking shape,
+  where steps nest in itemListElement) into real steps, drops instruction
+  entries with no text instead of saving empty step rows, and counts an import
+  that still ends up with no non-empty steps as a handled failure so it is
+  visible in the production log pipeline instead of succeeding silently.
+- bb6da7d: Fix URL import failing on Facebook Reels and TikTok videos: when a
+  fetched page has no structured recipe data, the importer now falls back to the
+  recipe text in the page's description (og:description / Twitter / meta
+  description, or the description embedded in the page's data) through the same
+  text-to-recipe extraction used for pasted-text imports, keeping the original
+  URL as the source. Pages with neither structured data nor usable description
+  text now fail with a specific error naming both missing sources instead of a
+  generic one.
+- fea9392: Fix URL imports mangling a text recipe yield to 4 servings (#897).
+  The schema.org parser now extracts the count from common yield forms — a
+  leading number ("24 cookies", "1 loaf"), ranges ("6-8 servings"), and "Makes
+  12 muffins" — and only falls back to 4 when the source states no yield (or a
+  yield with no number). The yield as stated is preserved in a new optional
+  `yieldText` field on the recipe version (migration 034 adds
+  `recipe_versions.yield_text`), carried through import, clone, and export, and
+  shown by the display surfaces instead of a servings label: recipe list and
+  home subtitles, the recipe detail overview at its base servings, the public
+  recipe page, and the recipe JSON-LD `recipeYield`.
+- Updated dependencies [464747e]
+- Updated dependencies [13a9b2d]
+- Updated dependencies [428112d]
+- Updated dependencies [a04530e]
+- Updated dependencies [fea9392]
+  - @eciperay/client@1.36.2
+  - @eciperay/mcp-server@1.36.2
+  - @eciperay/types@1.36.2
+
 ## 1.36.1
 
 ### Patch Changes

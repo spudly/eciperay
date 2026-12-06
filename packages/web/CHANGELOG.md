@@ -1,5 +1,96 @@
 # @eciperay/web
 
+## 1.36.2
+
+### Patch Changes
+
+- 464747e: Meal plan drag and delete now offer single-step Undo (#777, tranche
+  1): after a drag (or a "Move to day…" move) or a delete on the meal plan
+  detail, a snackbar names the change and its Undo action restores the plan's
+  exact prior entries through the whole-plan save path. A second edit replaces
+  the pending undo, other edits clear it, and the snackbar dismisses itself
+  after 8 seconds.
+- a11aa15: Burn down the remaining four `no-page-styling` inline-style
+  violations from #815, now that @spudly/ui 16.3.0 ships the surfaces they
+  waited on: CookingModeParts mounts the DS SwipeShellView (#982) instead of a
+  host View with a flex style, MealPlanDrag and SortableDragHandle render the DS
+  DragActivatorView (#983) with drag state as semantic props instead of a
+  hand-styled host button, and the web RecipesPage passes its "Recipes" heading
+  through the DS page's signed-in `title` prop (#984) instead of a token-styled
+  host `<h1>`. Their per-file overrides in `eslint.config.ts` section 10c are
+  removed, completing the #815 burn-down.
+- f12e69e: Add production verification (#838): a post-deploy smoke suite runs
+  after each production release (the Release workflow now calls prod-smoke.yml —
+  a Playwright suite against www.eciperay.com covering the signed-in GET
+  /recipes full-document contract from #793 and a search sanity query, plus an
+  Android release-build sign-in + data-load Maestro smoke for the #822 failure
+  class), with failures filing/commenting a prod-smoke bug instead of passing
+  silently. Handled failures are now counted: auto recipe image generation,
+  explicit image generation, auth session rejections, and URL-import failures
+  emit a uniform `Handled failure` line (failure_kind + failure_signature) to
+  the PostHog log pipeline, with the daily-triage queries documented in
+  docs/prod-verification.md.
+- 47b6939: Add a production-like Playwright e2e tier (#839): a separate config
+  and spec directory that runs the critical signed-out, read-only paths — the
+  /recipes SSR full-document contract (doctype, script bootstrap, header)
+  asserted on the raw response body, a public recipe page, and header search —
+  against an already-deployed server with SSR on and the real API
+  (E2E_PRODLIKE_BASE_URL, defaulting to the eciperay-next preview app), wired as
+  its own CI workflow on master pushes, workflow_dispatch, and a weekly
+  schedule. The mocked suite keeps its interaction-depth role unchanged.
+- 7950000: Wire the admin section into the web app: the data-quality queue is
+  now reachable at /admin/data-quality behind the admin guard, both admin pages
+  carry the shared admin section navigation, and admins get an Admin link in the
+  top nav leading to a new admin landing page that links to Tags and Data
+  Quality.
+- 428112d: Move eciperay to Node 26.3.0, the shared standard with the other
+  repos: .nvmrc pins 26.3.0, CI and the Docker images run Node 26, and engines
+  require >=26.0.0. This removes the npm EBADENGINE warning for
+  pseudolocale@3.1.0, which requires Node >=24.
+- 36a45a6: Fix the recipe detail page rendering the owner the guest form with no
+  Edit button (#877): the public recipe response is viewer-relative (it only
+  carries `viewerIsOwner` when the request presented the viewer's token), but
+  the web host cached it under a viewer-independent query key. A public fetch
+  fired before the session was restored went out without a token, and that
+  anonymous response stayed cached and kept serving the guest view after sign-in
+  resolved. The public recipe query is now keyed by viewer, so a signed-in
+  viewer always re-fetches with the token attached and the owner form renders.
+  The viewer variant matrix now asserts the Edit link for every owner case, and
+  a new host regression test covers the anonymous-to-owner upgrade.
+- a04530e: Harden the recipe detail page's auth fallback so a signed-in viewer
+  whose authenticated fetch fails no longer silently settles on the guest form
+  (#885, the undiagnosed layer of #877). AuthProvider now logs a failed session
+  restore (`auth.session_restore_failed`, distinguishing a getSession error
+  result from a throw — both previously read as an ordinary signed-out state),
+  and the recipe page logs its own auth decision when the authenticated fetch
+  fails (`recipe_detail.authed_fetch_failed`). On the recipe page, a non-404
+  authenticated-fetch failure with a session present now renders a recoverable
+  error state with a retry instead of the guest form, re-runs the fetch when the
+  session arrives or changes, and the app route's error view gains the same
+  retry; a 404 still lets the public fetch govern, as before. Also verified the
+  recipeComments cache key: both comment list routes (requireAuth and
+  optionalAuth) build the payload from the comment rows and the recipe's content
+  revision only — viewer-relative fields are derived client-side at render — so
+  the viewer-independent key is correct and unchanged, now covered by a server
+  test asserting anonymous and signed-in viewers receive identical payloads.
+- fea9392: Fix URL imports mangling a text recipe yield to 4 servings (#897).
+  The schema.org parser now extracts the count from common yield forms — a
+  leading number ("24 cookies", "1 loaf"), ranges ("6-8 servings"), and "Makes
+  12 muffins" — and only falls back to 4 when the source states no yield (or a
+  yield with no number). The yield as stated is preserved in a new optional
+  `yieldText` field on the recipe version (migration 034 adds
+  `recipe_versions.yield_text`), carried through import, clone, and export, and
+  shown by the display surfaces instead of a servings label: recipe list and
+  home subtitles, the recipe detail overview at its base servings, the public
+  recipe page, and the recipe JSON-LD `recipeYield`.
+- Updated dependencies [464747e]
+- Updated dependencies [13a9b2d]
+- Updated dependencies [428112d]
+- Updated dependencies [a04530e]
+- Updated dependencies [fea9392]
+  - @eciperay/client@1.36.2
+  - @eciperay/types@1.36.2
+
 ## 1.36.1
 
 ### Patch Changes
