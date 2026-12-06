@@ -78,7 +78,7 @@ const buildSchemaInstructions = (
     const step: SchemaInstruction = {
       '@type': 'HowToStep',
       'text': row.body,
-      'position': position,
+      position,
     };
     if (row.title) {
       step['name'] = row.title;

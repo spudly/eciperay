@@ -126,6 +126,28 @@ describe('buildPrintHtml', () => {
     expect(html).toContain('</ol><h3>Finish</h3>');
   });
 
+  test('prints an empty heading for a heading row with no name or body (#896)', () => {
+    const html = buildPrintHtml(
+      makeRecipeDetail({
+        ingredients: [
+          {
+            id: 'i-h3',
+            recipeVersionId: VERSION_ID,
+            sortOrder: 0,
+            kind: 'heading',
+            name: undefined as unknown as string,
+            quantity: null,
+            unit: null,
+            notes: null,
+            isOptional: false,
+          },
+        ],
+        instructions: [],
+      }),
+    );
+    expect(html).toContain('<h3></h3>');
+  });
+
   test('omits description when null', () => {
     const html = buildPrintHtml(makeRecipeDetail({description: null}));
     expect(html).not.toContain('A test recipe');

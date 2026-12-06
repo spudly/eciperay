@@ -149,6 +149,21 @@ describe('sortIngredientsByInstructionUse', () => {
     ).toEqual(['flour', 'group-1', 'salt']);
   });
 
+  test('heading instruction rows are skipped when scanning first use (#896)', () => {
+    const ingredients = [ing('flour', 0), ing('sugar', 1), ing('salt', 2)];
+    const headingStep = {
+      stepNumber: 1,
+      kind: 'heading' as const,
+      ingredientReferences: ['flour'],
+    };
+    expect(
+      sortIngredientsByInstructionUse(ingredients, [
+        headingStep,
+        step(2, ['salt']),
+      ]).map(i => i.id),
+    ).toEqual(['salt', 'flour', 'sugar']);
+  });
+
   test('references naming no ingredient are ignored', () => {
     const ingredients = [ing('flour', 0), ing('sugar', 1)];
     expect(
