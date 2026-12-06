@@ -361,6 +361,21 @@ export default [
     rules: {'no-direct-stacks/no-direct-stacks': 'off'},
   },
 
+  // ─── 10f. max-lines-per-function hold for packages/client (#854) ─────────
+  // The 0.10.0 bump this adoption rides on also carries the shared
+  // config's #97 replacement of the core max-lines-per-function rule,
+  // which arrives at 'error'. On the previously pinned 0.8.0 those
+  // same findings in packages/client were warnings (49 of them, all
+  // pre-existing, none in files this adoption touches), and their
+  // burn-down is already tracked by #858 — refactoring ~49 client
+  // hooks/functions is that issue's scope, not this adoption's. Hold
+  // the rule at 'warn' for packages/client only until #858 lands,
+  // then delete this block so the shared 'error' takes effect.
+  {
+    files: ['packages/client/**/*.{ts,tsx}'],
+    rules: {'max-lines-per-function/max-lines-per-function': 'warn'},
+  },
+
   // ─── 10c. no-page-styling burn-down overrides (#803 follow-ons) ──────────
   // The rule lands green without a blanket disable list: the files
   // below still violate it and each group carries a filed follow-on
