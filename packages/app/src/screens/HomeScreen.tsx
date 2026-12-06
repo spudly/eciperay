@@ -1,7 +1,7 @@
 import {
   formatCondensedNutritionParts,
   formatSatietyLabel,
-  formatServingsLabel,
+  formatYieldLabel,
   getDisplayRating,
   homeRecentlyViewedRecipesQueryOptions,
   invalidateRecipeQueries,
@@ -35,7 +35,7 @@ type Props = BottomTabScreenProps<RootTabParamList, 'Home'>;
  * stars).
  */
 const formatHomeRecipeSubtitle = (recipe: RecipeDetail) =>
-  `${formatServingsLabel(recipe.servings)}${recipe.cookTimeMin ? ` · ${recipe.cookTimeMin} min` : ''} · ${[
+  `${formatYieldLabel(recipe)}${recipe.cookTimeMin ? ` · ${recipe.cookTimeMin} min` : ''} · ${[
     ...formatCondensedNutritionParts(recipe),
     formatSatietyLabel(recipe.satietyScore, recipe.nutritionStatus),
   ].join(' · ')}`;

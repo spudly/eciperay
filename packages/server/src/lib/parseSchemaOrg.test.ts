@@ -180,6 +180,83 @@ describe('parseSchemaOrg', () => {
     expect(result?.description).toBe('A wonderful pasta dish');
   });
 
+  test.each([
+    ['24 cookies', 24, '24 cookies'],
+    ['1 loaf', 1, '1 loaf'],
+    ['6-8 servings', 6, '6-8 servings'],
+    ['6 to 8 servings', 6, '6 to 8 servings'],
+    ['Makes 12 muffins', 12, 'Makes 12 muffins'],
+    ['Serves 8', 8, 'Serves 8'],
+    ['Yield: 2 dozen cookies', 2, 'Yield: 2 dozen cookies'],
+  ])(
+    'extracts the count and preserves the text for recipeYield %j (#897)',
+    (recipeYield, servings, yieldText) => {
+      const html = makeHtml(
+        JSON.stringify({
+          '@type': 'Recipe',
+          'name': 'Yield Test',
+          recipeYield,
+          'recipeIngredient': [],
+          'recipeInstructions': [],
+        }),
+      );
+      const result = parseSchemaOrg(load(html));
+      expect(result?.servings).toBe(servings);
+      expect(result?.yieldText).toBe(yieldText);
+    },
+  );
+
+  test('uses a numeric recipeYield with no yield text (#897)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Numeric Yield',
+        'recipeYield': 8,
+        'recipeIngredient': [],
+        'recipeInstructions': [],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.servings).toBe(8);
+    expect(result?.yieldText).toBeNull();
+  });
+
+  test('uses the first entry of an array recipeYield (#897)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Array Yield',
+        'recipeYield': ['24 cookies', '24'],
+        'recipeIngredient': [],
+        'recipeInstructions': [],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.servings).toBe(24);
+    expect(result?.yieldText).toBe('24 cookies');
+  });
+
+  test('keeps yieldText null for a bare numeric string yield (#897)', () => {
+    const result = parseSchemaOrg(load(makeHtml(RECIPE_JSON)));
+    expect(result?.servings).toBe(4);
+    expect(result?.yieldText).toBeNull();
+  });
+
+  test('preserves a yield text with no number while servings fall back (#897)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Dozen',
+        'recipeYield': 'a dozen',
+        'recipeIngredient': [],
+        'recipeInstructions': [],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.servings).toBe(4);
+    expect(result?.yieldText).toBe('a dozen');
+  });
+
   test('falls back to 4 servings when recipeYield is not a number', () => {
     const html = makeHtml(
       JSON.stringify({
@@ -193,6 +270,7 @@ describe('parseSchemaOrg', () => {
     const $ = load(html);
     const result = parseSchemaOrg($);
     expect(result?.servings).toBe(4);
+    expect(result?.yieldText).toBeNull();
   });
 
   test('defaults to empty arrays when ingredients and instructions are missing', () => {

@@ -6,6 +6,7 @@ import {
   formatCommunityRatingLabel,
   formatTotalTimeLabel,
   formatScaledIngredientLine,
+  formatServingsOverviewLabel,
   invalidateRecipeQueries,
   isActiveScaleMultiplier,
   makeRecipeDetail,
@@ -601,7 +602,7 @@ export const RecipeDetailView = ({
       // import); undefined for every other provenance, so
       // non-imported recipes render no attribution line.
       attribution: recipeAttribution(displayRecipe.provenance),
-      servingsLabel: String(currentServings),
+      servingsLabel: formatServingsOverviewLabel(displayRecipe, currentServings),
       categoryLabel: recipeCategoryLabel(displayRecipe.tags),
       totalTimeLabel: formatTotalTimeLabel(
         displayRecipe.prepTimeMin,

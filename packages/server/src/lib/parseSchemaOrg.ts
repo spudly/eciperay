@@ -11,7 +11,7 @@ type SchemaRecipe = {
   '@type': string;
   'name'?: string;
   'description'?: string;
-  'recipeYield'?: string | number;
+  'recipeYield'?: string | number | (string | number)[];
   'prepTime'?: string;
   'cookTime'?: string;
   'recipeIngredient'?: string[];
@@ -22,6 +22,60 @@ type SchemaRecipe = {
   // parser reads it, RecipeImport carries no source image, and
   // recipeImportToInput leaves imageUrl null — the user can add their
   // own photo later, and the auto-image flow supplies one meanwhile.
+};
+
+export type ParsedYield = {servings: number; yieldText: string | null};
+
+const DEFAULT_SERVINGS = 4;
+
+const firstYieldCount = (text: string): number | null => {
+  const match = /(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)/.exec(
+    text,
+  );
+  if (!match) {
+    return null;
+  }
+  if (match[1] !== undefined && match[2] !== undefined) {
+    const denominator = Number(match[2]);
+    return denominator > 0 ? Number(match[1]) / denominator : null;
+  }
+  const value = Number(match[3]);
+  return Number.isFinite(value) && value > 0 ? value : null;
+};
+
+export const parseRecipeYield = (
+  raw: string | number | (string | number)[] | undefined,
+): ParsedYield => {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (value === undefined || value === null) {
+    return {servings: DEFAULT_SERVINGS, yieldText: null};
+  }
+  if (typeof value === 'number') {
+    return {
+      servings:
+        Number.isFinite(value) && value > 0
+          ? Math.max(1, Math.round(value))
+          : DEFAULT_SERVINGS,
+      yieldText: null,
+    };
+  }
+  const text = value.trim().replace(/\s+/g, ' ');
+  if (!text) {
+    return {servings: DEFAULT_SERVINGS, yieldText: null};
+  }
+  if (/^\d+(?:\.\d+)?$/.test(text)) {
+    const count = Number(text);
+    return {
+      servings: count > 0 ? Math.max(1, Math.round(count)) : DEFAULT_SERVINGS,
+      yieldText: null,
+    };
+  }
+  const count = firstYieldCount(text);
+  return {
+    servings:
+      count === null ? DEFAULT_SERVINGS : Math.max(1, Math.round(count)),
+    yieldText: text,
+  };
 };
 
 const parseDuration = (iso?: string): number | null => {
@@ -196,26 +250,30 @@ const parseWprmIngredients = (
   return ingredients;
 };
 
-const toRecipeImport = (recipe: SchemaRecipe, $: CheerioAPI): RecipeImport => ({
-  title: recipe.name ?? 'Imported Recipe',
-  // Structured fields only (#609 tranche 2): the page's headnote/intro
-  // narrative is never read here — the only prose carried over is the
-  // schema.org description, and the import pipeline's cleanup pass
-  // (cleanImportedRecipeDescription, via prepareImportedRecipeInput)
-  // rewrites it in different words or drops it before anything saves.
-  description: recipe.description ?? null,
-  servings: Number(recipe.recipeYield ?? 4) || 4,
-  prepTimeMin: parseDuration(recipe.prepTime ?? ''),
-  cookTimeMin: parseDuration(recipe.cookTime ?? ''),
-  sourceUrl: null,
-  ingredients:
-    parseWprmIngredients($, recipe) ??
-    (recipe.recipeIngredient ?? []).map(toIngredient),
-  instructions: (recipe.recipeInstructions ?? []).map((s, i) => ({
-    stepNumber: i + 1,
-    body: toInstructionText(s),
-  })),
-});
+const toRecipeImport = (recipe: SchemaRecipe, $: CheerioAPI): RecipeImport => {
+  const parsedYield = parseRecipeYield(recipe.recipeYield);
+  return {
+    title: recipe.name ?? 'Imported Recipe',
+    // Structured fields only (#609 tranche 2): the page's headnote/intro
+    // narrative is never read here — the only prose carried over is the
+    // schema.org description, and the import pipeline's cleanup pass
+    // (cleanImportedRecipeDescription, via prepareImportedRecipeInput)
+    // rewrites it in different words or drops it before anything saves.
+    description: recipe.description ?? null,
+    servings: parsedYield.servings,
+    yieldText: parsedYield.yieldText,
+    prepTimeMin: parseDuration(recipe.prepTime ?? ''),
+    cookTimeMin: parseDuration(recipe.cookTime ?? ''),
+    sourceUrl: null,
+    ingredients:
+      parseWprmIngredients($, recipe) ??
+      (recipe.recipeIngredient ?? []).map(toIngredient),
+    instructions: (recipe.recipeInstructions ?? []).map((s, i) => ({
+      stepNumber: i + 1,
+      body: toInstructionText(s),
+    })),
+  };
+};
 
 const findRecipeInJson = (raw: string): SchemaRecipe | null => {
   const json = JSON.parse(raw) as SchemaRecipe | {['@graph']?: SchemaRecipe[]};

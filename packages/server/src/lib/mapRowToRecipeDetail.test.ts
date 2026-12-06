@@ -160,6 +160,7 @@ describe('mapRowToPublicRecipeDiscoveryItem', () => {
       title: 'Public Pasta',
       description: 'Shared',
       servings: 2,
+      yieldText: null,
       prepTimeMin: null,
       cookTimeMin: 15,
       imageUrl: null,

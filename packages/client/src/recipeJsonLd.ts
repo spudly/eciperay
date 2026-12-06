@@ -101,7 +101,7 @@ export const buildRecipeJsonLd = (
     'name': recipe.title,
     'description': buildRecipeDescription(recipe),
     'url': canonicalUrl,
-    'recipeYield': `${recipe.servings} servings`,
+    'recipeYield': recipe.yieldText ?? `${recipe.servings} servings`,
     'recipeIngredient': recipe.ingredients.map(formatIngredientForSchema),
     'recipeInstructions': recipe.instructions.map(step => ({
       '@type': 'HowToStep',

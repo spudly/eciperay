@@ -46,6 +46,7 @@ create table recipe_versions (
   title text not null,
   description text,
   servings double precision,
+  yield_text text,
   prep_time_min integer,
   cook_time_min integer,
   image_url text,

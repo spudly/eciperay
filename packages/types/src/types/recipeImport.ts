@@ -5,6 +5,8 @@ export type RecipeImport = {
   title: string;
   description: string | null;
   servings: number | null;
+  /** The yield exactly as the source stated it (e.g. "24 cookies"), when it was not a bare servings count; null when the source gave no yield text worth preserving. */
+  yieldText?: string | null;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
   sourceUrl: string | null;

@@ -37,6 +37,7 @@ const saveMetadata = async (
       title: opts.input.title,
       description: opts.input.description ?? null,
       servings: opts.input.servings,
+      yieldText: opts.input.yieldText,
       prepTimeMin: opts.input.prepTimeMin ?? null,
       cookTimeMin: opts.input.cookTimeMin ?? null,
       imageUrl: opts.input.imageUrl ?? null,

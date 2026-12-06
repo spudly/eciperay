@@ -69,6 +69,7 @@ export const recipeDetailToCloneInput = (
   title: recipe.title,
   description: recipe.description,
   servings: recipe.servings,
+  yieldText: recipe.yieldText ?? null,
   prepTimeMin: recipe.prepTimeMin,
   cookTimeMin: recipe.cookTimeMin,
   imageUrl: recipe.imageUrl,
