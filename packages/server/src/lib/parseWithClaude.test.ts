@@ -164,6 +164,60 @@ describe('parseWithClaude', () => {
     expect(firstCall[1]).toEqual({signal});
   });
 
+  test('carries source tag names the model extracted (#898)', async () => {
+    const client = makeClient([
+      {
+        type: 'text',
+        text: JSON.stringify({
+          ...VALID_RECIPE,
+          sourceTagNames: ['Dinner', 'Italian'],
+        }),
+      },
+    ]);
+    const result = await parseWithClaude(
+      'some page text',
+      'https://example.com',
+      client,
+    );
+    expect(result.sourceTagNames).toEqual(['Dinner', 'Italian']);
+  });
+
+  test('normalizes extracted source tag names: trim, dedupe, cap (#898)', async () => {
+    const client = makeClient([
+      {
+        type: 'text',
+        text: JSON.stringify({
+          ...VALID_RECIPE,
+          sourceTagNames: [
+            ' Dinner ',
+            'dinner',
+            '',
+            ...Array.from({length: 12}, (_, i) => `keyword-${i + 1}`),
+          ],
+        }),
+      },
+    ]);
+    const result = await parseWithClaude(
+      'some page text',
+      'https://example.com',
+      client,
+    );
+    expect(result.sourceTagNames).toHaveLength(10);
+    expect(result.sourceTagNames?.[0]).toBe('Dinner');
+  });
+
+  test('yields empty source tag names when the model returns none (#898)', async () => {
+    const client = makeClient([
+      {type: 'text', text: JSON.stringify(VALID_RECIPE)},
+    ]);
+    const result = await parseWithClaude(
+      'some page text',
+      'https://example.com',
+      client,
+    );
+    expect(result.sourceTagNames).toEqual([]);
+  });
+
   test('generates a description when the parsed recipe has none', async () => {
     const create = jest
       .fn<() => Promise<Anthropic.Message>>()
