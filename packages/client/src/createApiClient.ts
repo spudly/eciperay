@@ -84,10 +84,10 @@ const fetchResponse = async (
   }
 };
 
-const throwApiError = async (
+const buildApiError = async (
   response: Response,
   path: string,
-): Promise<never> => {
+): Promise<ApiError> => {
   let message = `API error ${response.status}: ${path}`;
   let code: string | undefined;
   try {
@@ -108,7 +108,7 @@ const throwApiError = async (
   const error: ApiError = new Error(message);
   error.code = code;
   error.status = response.status;
-  throw error;
+  return error;
 };
 
 const readJsonBody = async <T>(
@@ -140,7 +140,8 @@ export const createApiClient = (opts: ApiClientOptions): ApiClient => {
     const token = await opts.getToken();
     const response = await fetchResponse(opts, path, options, token);
     if (!response.ok) {
-      await throwApiError(response, path);
+      const error = await buildApiError(response, path);
+      throw error;
     }
     if (response.status === 204) {
       return undefined as unknown as T;

@@ -12,7 +12,7 @@ import type {RecipeSharingViewProps} from './ui/recipeDetailViewComponents.js';
 import type {useRecipeSharingMutations} from './useRecipeSharingMutations.js';
 import type {RecipeSharingPlatform} from './useRecipeSharingProps.js';
 
-export type RecipeSharingState = {
+type RecipeSharingState = {
   pendingVisibility: RecipeVisibility | null;
   setPendingVisibility: Dispatch<SetStateAction<RecipeVisibility | null>>;
   publishingConsent: boolean;

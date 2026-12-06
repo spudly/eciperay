@@ -139,7 +139,7 @@ const applyRecipeServingsEdit = (
 
 const applyEntryEdit = (
   entry: MealPlanEntry,
-  edit: MealPlanEntryEdit,
+  edit: Exclude<MealPlanEntryEdit, {type: 'add'} | {type: 'moveEntry'}>,
 ): MealPlanEntry | null => {
   if (mealPlanEntryClientKey(entry) !== edit.clientKey) {
     return entry;
@@ -157,8 +157,10 @@ const applyEntryEdit = (
     case 'moveToDay': {
       return {...entry, day: edit.day};
     }
+    default: {
+      return entry;
+    }
   }
-  return entry;
 };
 
 /** Apply one edit to a whole plan detail. */
