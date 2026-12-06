@@ -110,3 +110,64 @@ describe('versionQueries tips (#635)', () => {
     expect(params[9]).toBeNull();
   });
 });
+
+describe('versionQueries yield text (#897)', () => {
+  const baseOptions = {
+    recipeId: 'recipe-uuid-1',
+    versionNumber: 1,
+    title: 'Cookies',
+    description: null,
+    servings: 24,
+    prepTimeMin: null,
+    cookTimeMin: null,
+    imageUrl: null,
+    sourceUrl: null,
+    createdVia: 'manual' as const,
+  };
+
+  test('insertVersion stores the yield text as the last param', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(makeQueryResult([{id: 'version-uuid-1'}]));
+    await insertVersion(
+      {...baseOptions, yieldText: '24 cookies'},
+      mockQuery,
+    );
+    const params = mockQuery.mock.calls[0]?.[1];
+    if (!params) {
+      throw new Error('expected query params');
+    }
+    expect(params[13]).toBe('24 cookies');
+  });
+
+  test('insertVersion defaults the yield text to null when absent', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(makeQueryResult([{id: 'version-uuid-1'}]));
+    await insertVersion(baseOptions, mockQuery);
+    const params = mockQuery.mock.calls[0]?.[1];
+    if (!params) {
+      throw new Error('expected query params');
+    }
+    expect(params[13]).toBeNull();
+  });
+
+  test('buildVersionOptions carries input yield text through', () => {
+    const options = buildVersionOptions({
+      input: makeRecipeInput({yieldText: '1 loaf'}),
+      recipeId: 'recipe-uuid-1',
+      versionNumber: 2,
+      createdVia: 'manual',
+    });
+    expect(options.yieldText).toBe('1 loaf');
+  });
+
+  test('updateVersion passes null when yield text is omitted so the stored value is preserved', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(makeQueryResult([{id: 'version-uuid-1'}]));
+    await updateVersion('version-uuid-1', baseOptions, mockQuery);
+    const params = mockQuery.mock.calls[0]?.[1];
+    if (!params) {
+      throw new Error('expected query params');
+    }
+    expect(params[9]).toBeNull();
+  });
+});

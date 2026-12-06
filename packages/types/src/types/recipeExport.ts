@@ -9,6 +9,8 @@ export type RecipeExportRecord = {
   title: string;
   description: string | null;
   servings: number;
+  /** The yield as stated (e.g. "24 cookies"); absent in bundles exported before yield text existed. */
+  yieldText?: string | null;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
   /** Absent in bundles exported before total time existed. */

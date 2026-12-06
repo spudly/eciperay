@@ -39,6 +39,7 @@ type RecipeDetailRow = {
   title: string;
   description: string | null;
   servings: number;
+  yield_text?: string | null;
   prep_time_min: number | null;
   cook_time_min: number | null;
   /** Total time (#899); absent on rows from queries that do not select it. */
@@ -70,6 +71,7 @@ export type RecipeListRow = {
   title: string;
   description: string | null;
   servings: number;
+  yield_text?: string | null;
   prep_time_min: number | null;
   cook_time_min: number | null;
   /** Total time (#899); absent on rows from queries that do not select it. */
@@ -91,6 +93,7 @@ type VersionDetailRow = {
   title: string;
   description: string | null;
   servings: number;
+  yield_text?: string | null;
   prep_time_min: number | null;
   cook_time_min: number | null;
   /** Total time (#899); absent on rows from queries that do not select it. */
@@ -143,6 +146,7 @@ export const mapRowToRecipeListItem = (row: RecipeListRow): RecipeDetail => ({
   title: row.title,
   description: row.description,
   servings: row.servings,
+  yieldText: row.yield_text ?? null,
   prepTimeMin: row.prep_time_min,
   cookTimeMin: row.cook_time_min,
   totalTimeMin: row.total_time_min ?? null,
@@ -166,6 +170,7 @@ export type PublicRecipeDiscoveryRow = {
   title: string;
   description: string | null;
   servings: number;
+  yield_text?: string | null;
   prep_time_min: number | null;
   cook_time_min: number | null;
   /** Total time (#899); absent on rows from queries that do not select it. */
@@ -185,6 +190,7 @@ export const mapRowToPublicRecipeDiscoveryItem = (
   title: row.title,
   description: row.description,
   servings: row.servings,
+  yieldText: row.yield_text ?? null,
   prepTimeMin: row.prep_time_min,
   cookTimeMin: row.cook_time_min,
   totalTimeMin: row.total_time_min ?? null,
@@ -210,6 +216,7 @@ export const mapRowToRecipeDetail = (row: RecipeDetailRow): RecipeDetail => ({
   title: row.title,
   description: row.description,
   servings: row.servings,
+  yieldText: row.yield_text ?? null,
   prepTimeMin: row.prep_time_min,
   cookTimeMin: row.cook_time_min,
   totalTimeMin: row.total_time_min ?? null,
@@ -294,6 +301,7 @@ export const mapRowToVersionDetail = (
     }),
   description: row.description,
   servings: row.servings,
+  yieldText: row.yield_text ?? null,
   prepTimeMin: row.prep_time_min,
   cookTimeMin: row.cook_time_min,
   totalTimeMin: row.total_time_min ?? null,

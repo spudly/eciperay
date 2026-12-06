@@ -60,6 +60,19 @@ export const formatSatietyLabel = (
 export const formatServingsLabel = (servings: number): string =>
   `${servings} ${servings === 1 ? 'serving' : 'servings'}`;
 
+export const formatYieldLabel = (recipe: {
+  servings: number;
+  yieldText?: string | null;
+}): string => recipe.yieldText?.trim() || formatServingsLabel(recipe.servings);
+
+export const formatServingsOverviewLabel = (
+  recipe: {servings: number; yieldText?: string | null},
+  currentServings: number,
+): string =>
+  currentServings === recipe.servings && recipe.yieldText?.trim()
+    ? recipe.yieldText
+    : String(currentServings);
+
 /**
  * The condensed nutrition parts of a recipe summary (#361): calories, protein,
  * carbs, and fat, in that order, each shown only when its value is non-null —
@@ -126,6 +139,7 @@ export const formatRecipeListSubtitle = (
   recipe: Pick<
     RecipeDetail,
     | 'servings'
+    | 'yieldText'
     | 'cookTimeMin'
     | 'totalTimeMin'
     | 'starRating'
@@ -139,7 +153,7 @@ export const formatRecipeListSubtitle = (
     | 'fiberG'
   >,
 ): string =>
-  `${formatServingsLabel(recipe.servings)}${(recipe.cookTimeMin ?? recipe.totalTimeMin) ? ` · ${(recipe.cookTimeMin ?? recipe.totalTimeMin)} min` : ''} · ${formatRecipeListMeta(recipe)}`;
+  `${formatYieldLabel(recipe)}${(recipe.cookTimeMin ?? recipe.totalTimeMin) ? ` · ${recipe.cookTimeMin ?? recipe.totalTimeMin} min` : ''} · ${formatRecipeListMeta(recipe)}`;
 
 export const formatDiscoveryListMeta = (
   recipe: Pick<

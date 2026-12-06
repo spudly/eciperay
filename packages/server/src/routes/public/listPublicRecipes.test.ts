@@ -69,6 +69,7 @@ describe('GET /public/recipes', () => {
       title: 'Public Pasta',
       description: 'A shared recipe',
       servings: 4,
+      yieldText: null,
       prepTimeMin: 10,
       cookTimeMin: 20,
       totalTimeMin: null,

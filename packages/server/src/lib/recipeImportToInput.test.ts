@@ -24,6 +24,16 @@ const baseImport: RecipeImport = {
 };
 
 describe('recipeImportToInput', () => {
+  test('carries the preserved yield text onto the input (#897)', () => {
+    const input = recipeImportToInput({
+      ...baseImport,
+      servings: 24,
+      yieldText: '24 cookies',
+    });
+    expect(input.servings).toBe(24);
+    expect(input.yieldText).toBe('24 cookies');
+  });
+
   test('sorts ingredients by sortOrder before renumbering', () => {
     const input = recipeImportToInput({
       ...baseImport,

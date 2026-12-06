@@ -23,6 +23,7 @@ describe('recipeDetailToExportRecord', () => {
       title: detail.title,
       description: detail.description,
       servings: detail.servings,
+      yieldText: detail.yieldText,
       prepTimeMin: detail.prepTimeMin,
       cookTimeMin: detail.cookTimeMin,
       totalTimeMin: detail.totalTimeMin,

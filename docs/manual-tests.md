@@ -791,7 +791,9 @@ small set of known inputs so results are comparable across runs).
 3. **URL import.** Add → Import from URL (`/add/url`) with a recipe page from a
    mainstream recipe site. **Expected:** the importer extracts title, image,
    ingredients, and steps; review shows the extracted recipe, and saving adds it
-   to the library.
+   to the library. When the source yield is text (e.g. "24 cookies",
+   "6-8 servings"), the extracted servings come from that yield and the recipe
+   displays the yield as stated, not "N servings" (#897).
 4. **URL import failure.** Submit a URL that is not a recipe (e.g. a news
    article). **Expected:** a clear "couldn't find a recipe" style message; no
    junk recipe is created. Also submit a recipe URL whose page cannot be fetched

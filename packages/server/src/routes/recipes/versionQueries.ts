@@ -11,6 +11,7 @@ export type InsertVersionOptions = {
   title: string;
   description: string | null;
   servings: number;
+  yieldText?: string | null;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
   totalTimeMin?: number | null;
@@ -33,8 +34,8 @@ const INSERT_VERSION_SQL = `
   insert into recipe_versions (
     recipe_id, version_number, title, description, servings,
     prep_time_min, cook_time_min, total_time_min, image_url, source_url, tips,
-    created_via, change_summary, derived_from_version_id
-  ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+    created_via, change_summary, derived_from_version_id, yield_text
+  ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
   returning id
 `;
 
@@ -79,6 +80,7 @@ export const insertVersion = (opts: InsertVersionOptions, queryFn: QueryFn) =>
     opts.createdVia,
     opts.changeSummary ?? null,
     opts.derivedFromVersionId ?? null,
+    opts.yieldText ?? null,
   ]);
 
 export const setActiveVersion = (
@@ -105,6 +107,7 @@ export const buildVersionOptions = ({
   title: input.title,
   description: input.description ?? null,
   servings: input.servings,
+  yieldText: input.yieldText,
   prepTimeMin: input.prepTimeMin ?? null,
   cookTimeMin: input.cookTimeMin ?? null,
   totalTimeMin: input.totalTimeMin ?? null,
@@ -136,7 +139,8 @@ export const updateVersion = (
        title = $2, description = $3, servings = $4,
        prep_time_min = $5, cook_time_min = $6, total_time_min = $7,
        image_url = $8, source_url = $9,
-       tips = coalesce($10::jsonb, tips)
+       tips = coalesce($10::jsonb, tips),
+       yield_text = coalesce($11, yield_text)
      where id = $1 returning id`,
     [
       versionId,
@@ -153,6 +157,7 @@ export const updateVersion = (
       opts.tips === undefined
         ? null
         : JSON.stringify(normalizeRecipeTips(opts.tips)),
+      opts.yieldText ?? null,
     ],
   );
 

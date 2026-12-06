@@ -50,6 +50,14 @@ describe('recipeSeo', () => {
     expect(formatSchemaDuration(90)).toBe('PT1H30M');
   });
 
+  test('emits the stated yield text as recipeYield (#897)', () => {
+    const jsonLd = buildRecipeJsonLd(
+      {...recipe, yieldText: '24 cookies'},
+      'https://www.eciperay.com/recipe/r1/pasta',
+    );
+    expect(jsonLd['recipeYield']).toBe('24 cookies');
+  });
+
   test('builds recipe JSON-LD without ratings', () => {
     const jsonLd = buildRecipeJsonLd(
       recipe,

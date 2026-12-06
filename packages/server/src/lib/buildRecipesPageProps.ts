@@ -3,7 +3,7 @@ import {
   formatDiscoveryListMeta,
   formatRecipeListSubtitle,
   formatSatietyLabel,
-  formatServingsLabel,
+  formatYieldLabel,
   getDisplayRating,
 } from '@eciperay/client/recipeListDisplay';
 import {resizedImageUrl} from '@eciperay/client/resizedImageUrl';
@@ -97,7 +97,7 @@ const buildOwnRecipePath = (recipe: RecipeDetail): string => {
 };
 
 const formatOwnSubtitle = (recipe: RecipeDetail): string =>
-  `${formatServingsLabel(recipe.servings)}${(recipe.cookTimeMin ?? recipe.totalTimeMin) ? ` · ${recipe.cookTimeMin ?? recipe.totalTimeMin} min` : ''} · ${[
+  `${formatYieldLabel(recipe)}${(recipe.cookTimeMin ?? recipe.totalTimeMin) ? ` · ${recipe.cookTimeMin ?? recipe.totalTimeMin} min` : ''} · ${[
     ...formatCondensedNutritionParts(recipe),
     formatSatietyLabel(recipe.satietyScore, recipe.nutritionStatus),
   ].join(' · ')}`;
