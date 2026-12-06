@@ -1,3 +1,4 @@
+import type {QueryClient} from '@tanstack/react-query';
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 
 import {useAnalytics} from './AnalyticsProvider.js';
@@ -33,15 +34,17 @@ export type UseDeleteRecipeOptions = {
  * host's edge — RN's Alert in the app, the page's confirmation dialog
  * on web — as do navigation and error rendering.
  */
-export const useDeleteRecipe = (
-  client: EciperayClient,
-  recipeId: string,
-  options: UseDeleteRecipeOptions,
-) => {
-  const queryClient = useQueryClient();
-  const analytics = useAnalytics();
+type DeleteRecipeMutationArgs = {
+  client: EciperayClient;
+  recipeId: string;
+  options: UseDeleteRecipeOptions;
+  queryClient: QueryClient;
+  analytics: ReturnType<typeof useAnalytics>;
+};
 
-  const deleteMutation = useMutation({
+const buildDeleteRecipeMutationOptions = (args: DeleteRecipeMutationArgs) => {
+  const {client, recipeId, options, queryClient, analytics} = args;
+  return {
     mutationFn: async () => {
       await client.recipes.delete(recipeId);
       await options.removeFromHistory?.();
@@ -49,7 +52,9 @@ export const useDeleteRecipe = (
     onSuccess: () => {
       analytics.track('recipe_deleted', {recipe_id: recipeId});
       if (options.invalidateLists !== false) {
-        void queryClient.invalidateQueries({queryKey: queryKeys.recipeLists()});
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.recipeLists(),
+        });
       }
       options.onDeleted();
     },
@@ -60,7 +65,26 @@ export const useDeleteRecipe = (
           },
         }
       : {}),
-  });
+  };
+};
+
+export const useDeleteRecipe = (
+  client: EciperayClient,
+  recipeId: string,
+  options: UseDeleteRecipeOptions,
+) => {
+  const queryClient = useQueryClient();
+  const analytics = useAnalytics();
+
+  const deleteMutation = useMutation(
+    buildDeleteRecipeMutationOptions({
+      client,
+      recipeId,
+      options,
+      queryClient,
+      analytics,
+    }),
+  );
 
   return {
     deleteRecipe: () => {
