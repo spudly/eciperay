@@ -9,7 +9,9 @@ import {
 const AnalyticsContext = createContext<AnalyticsClient | null>(null);
 
 type AnalyticsProviderProps = {
+  /** The analytics client provided to descendants through context. */
   analytics: AnalyticsClient;
+  /** Content that can consume the analytics client via useAnalytics. */
   children: React.ReactNode;
 };
 

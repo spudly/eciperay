@@ -6,59 +6,109 @@ import type {
 import {netCarbsG} from './nutritionTabRows.js';
 import type {MealPlanDayGroup} from './mealPlanDayGroups.js';
 
-export const sumDayTotals = (entries: MealPlanEntry[]): AggregatedNutrition | null => {
-  let contributing = 0;
-  let partial = false;
-  const totals = {
+type DayTotalsAccumulator = {
+  contributing: number;
+  partial: boolean;
+  totals: {
+    calories: number;
+    proteinG: number;
+    carbsG: number;
+    fatG: number;
+    fiberG: number | null;
+    sugarG: number;
+    sodiumMg: number;
+    preparedWeightG: number;
+  };
+  satietyWeightedSum: number;
+  satietyWeight: number;
+};
+
+const emptyDayTotalsAccumulator = (): DayTotalsAccumulator => ({
+  contributing: 0,
+  partial: false,
+  totals: {
     calories: 0,
     proteinG: 0,
     carbsG: 0,
     fatG: 0,
-    fiberG: 0 as number | null,
+    fiberG: 0,
     sugarG: 0,
     sodiumMg: 0,
     preparedWeightG: 0,
-  };
-  let satietyWeightedSum = 0;
-  let satietyWeight = 0;
-  for (const entry of entries) {
-    const nutrition = entry.nutrition;
-    if (!nutrition || nutrition.status === 'unavailable') {
-      partial = true;
-      continue;
-    }
-    contributing += 1;
-    if (nutrition.status !== 'ready') {
-      partial = true;
-    }
-    const scale = entry.quantity;
-    totals.calories += nutrition.calories * scale;
-    totals.proteinG += nutrition.proteinG * scale;
-    totals.carbsG += nutrition.carbsG * scale;
-    totals.fatG += nutrition.fatG * scale;
-    // Unknown fiber (any contributor) makes the day's fiber unknown, so
-    // net carbs is omitted for the day rather than overstated (#613).
-    totals.fiberG =
-      totals.fiberG === null || nutrition.fiberG === null
-        ? null
-        : totals.fiberG + nutrition.fiberG * scale;
-    totals.sugarG += nutrition.sugarG * scale;
-    totals.sodiumMg += nutrition.sodiumMg * scale;
-    totals.preparedWeightG += nutrition.preparedWeightG * scale;
-    if (nutrition.satietyScore !== null && nutrition.preparedWeightG > 0) {
-      satietyWeightedSum +=
-        nutrition.satietyScore * nutrition.preparedWeightG * scale;
-      satietyWeight += nutrition.preparedWeightG * scale;
-    }
+  },
+  satietyWeightedSum: 0,
+  satietyWeight: 0,
+});
+
+const addEntryToDayTotals = (
+  acc: DayTotalsAccumulator,
+  entry: MealPlanEntry,
+): void => {
+  const nutrition = entry.nutrition;
+  if (!nutrition || nutrition.status === 'unavailable') {
+    acc.partial = true;
+    return;
   }
-  if (contributing === 0) {
+  acc.contributing += 1;
+  if (nutrition.status !== 'ready') {
+    acc.partial = true;
+  }
+  const scale = entry.quantity;
+  const {totals} = acc;
+  totals.calories += nutrition.calories * scale;
+  totals.proteinG += nutrition.proteinG * scale;
+  totals.carbsG += nutrition.carbsG * scale;
+  totals.fatG += nutrition.fatG * scale;
+  totals.sugarG += nutrition.sugarG * scale;
+  totals.sodiumMg += nutrition.sodiumMg * scale;
+  totals.preparedWeightG += nutrition.preparedWeightG * scale;
+  addFiberAndSatietyToDayTotals(acc, nutrition, scale);
+};
+
+const addFiberAndSatietyToDayTotals = (
+  acc: DayTotalsAccumulator,
+  nutrition: NonNullable<MealPlanEntry['nutrition']>,
+  scale: number,
+): void => {
+  const {totals} = acc;
+  // Unknown fiber (any contributor) makes the day's fiber unknown, so
+  // net carbs is omitted for the day rather than overstated (#613).
+  totals.fiberG =
+    totals.fiberG === null || nutrition.fiberG === null
+      ? null
+      : totals.fiberG + nutrition.fiberG * scale;
+  if (nutrition.satietyScore !== null && nutrition.preparedWeightG > 0) {
+    acc.satietyWeightedSum +=
+      nutrition.satietyScore * nutrition.preparedWeightG * scale;
+    acc.satietyWeight += nutrition.preparedWeightG * scale;
+  }
+};
+
+export const sumDayTotals = (
+  entries: MealPlanEntry[],
+): AggregatedNutrition | null => {
+  const acc = emptyDayTotalsAccumulator();
+  for (const entry of entries) {
+    addEntryToDayTotals(acc, entry);
+  }
+  if (acc.contributing === 0) {
     return null;
   }
   return {
-    ...totals,
-    satietyScore: satietyWeight > 0 ? satietyWeightedSum / satietyWeight : null,
-    status: partial ? 'partial' : 'ready',
+    ...acc.totals,
+    satietyScore:
+      acc.satietyWeight > 0 ? acc.satietyWeightedSum / acc.satietyWeight : null,
+    status: acc.partial ? 'partial' : 'ready',
   };
+};
+
+const netCarbsRow = (
+  totals: AggregatedNutrition,
+): {label: string; valueLabel: string}[] => {
+  const net = netCarbsG(totals);
+  return net === null
+    ? []
+    : [{label: 'Net carbs', valueLabel: `${Math.round(net)}g net carbs`}];
 };
 
 /**
@@ -84,17 +134,7 @@ export const buildMealPlanDayTotals = (
       {label: 'Carbs', valueLabel: `${Math.round(totals.carbsG)}g carbs`},
       // Net carbs via the canonical helper (#613); the row is omitted
       // when the day's fiber is unknown.
-      ...(() => {
-        const net = netCarbsG(totals);
-        return net === null
-          ? []
-          : [
-              {
-                label: 'Net carbs',
-                valueLabel: `${Math.round(net)}g net carbs`,
-              },
-            ];
-      })(),
+      ...netCarbsRow(totals),
       {label: 'Fat', valueLabel: `${Math.round(totals.fatG)}g fat`},
     ],
     ...(totals.satietyScore === null

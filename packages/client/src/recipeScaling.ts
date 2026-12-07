@@ -68,14 +68,11 @@ export const sortIngredientsByOrder = <T extends {sortOrder: number}>(
  * flat list itself stays canonical for scaling, shopping, and
  * nutrition, which keep consuming it unsorted-by-use.
  */
-export const sortIngredientsByInstructionUse = <
-  T extends {id: string; sortOrder: number},
->(
-  ingredients: T[],
+const buildFirstUseStepMap = (
+  ingredients: readonly {id: string}[],
   instructions: Pick<Instruction, 'stepNumber' | 'ingredientReferences'>[],
-): T[] => {
-  const baseline = sortIngredientsByOrder(ingredients);
-  const knownIds = new Set(baseline.map(ingredient => ingredient.id));
+): Map<string, number> => {
+  const knownIds = new Set(ingredients.map(ingredient => ingredient.id));
   const firstUseStep = new Map<string, number>();
   const steps = [...instructions].sort((a, b) => a.stepNumber - b.stepNumber);
   for (const [stepIndex, step] of steps.entries()) {
@@ -86,6 +83,17 @@ export const sortIngredientsByInstructionUse = <
       }
     }
   }
+  return firstUseStep;
+};
+
+export const sortIngredientsByInstructionUse = <
+  T extends {id: string; sortOrder: number},
+>(
+  ingredients: T[],
+  instructions: Pick<Instruction, 'stepNumber' | 'ingredientReferences'>[],
+): T[] => {
+  const baseline = sortIngredientsByOrder(ingredients);
+  const firstUseStep = buildFirstUseStepMap(baseline, instructions);
   if (firstUseStep.size === 0) {
     return baseline;
   }

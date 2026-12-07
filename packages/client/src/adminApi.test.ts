@@ -34,6 +34,14 @@ describe('createAdminApi', () => {
     });
   });
 
+  test('generateAllImages posts to the backfill-all endpoint (#903)', async () => {
+    const {fetch, admin} = makeApi();
+    await admin.generateAllImages();
+    expect(fetch).toHaveBeenCalledWith('/admin/data-quality/generate-images', {
+      method: 'POST',
+    });
+  });
+
   test('setProvenance posts the provenance record', async () => {
     const {fetch, admin} = makeApi();
     await admin.setProvenance('r1', {source: 'unknown', detail: null});

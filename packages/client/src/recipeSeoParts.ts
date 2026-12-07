@@ -61,6 +61,21 @@ export const formatTotalTimeLabel = (
   return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
 };
 
+const remainingKeywords = (
+  tagNames: string[],
+  used: ReadonlySet<string>,
+): string[] => {
+  const keywords: string[] = [];
+  for (const name of tagNames) {
+    const key = name.toLowerCase();
+    if (used.has(key) || keywords.some(k => k.toLowerCase() === key)) {
+      continue;
+    }
+    keywords.push(name);
+  }
+  return keywords;
+};
+
 export const applyCategoryCuisineKeywords = (
   jsonLd: Record<string, unknown>,
   recipe: PublicRecipeDetail,
@@ -82,14 +97,7 @@ export const applyCategoryCuisineKeywords = (
     used.add(cuisine.toLowerCase());
   }
   // Google: keywords must not duplicate category/cuisine values.
-  const keywords: string[] = [];
-  for (const name of tagNames) {
-    const key = name.toLowerCase();
-    if (used.has(key) || keywords.some(k => k.toLowerCase() === key)) {
-      continue;
-    }
-    keywords.push(name);
-  }
+  const keywords = remainingKeywords(tagNames, used);
   if (keywords.length > 0) {
     jsonLd['keywords'] = keywords.join(', ');
   }

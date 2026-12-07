@@ -101,6 +101,16 @@ export const mealPlanMonthLabel = (ref: MealPlanMonthRef): string =>
  * inside the displayed month (or on its padding days) render in
  * their cells, in plan order, with their per-day totals.
  */
+const canBuildMonthView = (
+  plan: MealPlanDetail,
+  groupCount: number,
+): boolean =>
+  groupCount > 0 &&
+  // Same guard as the week builder: an undated entry in a plan
+  // with no startsOn anchor can never be grouped; returning a
+  // month view would hide it from the grid.
+  !plan.entries.some(entry => !entry.day && !plan.startsOn);
+
 export const buildMealPlanMonthView = <TEntry>(
   plan: MealPlanDetail,
   mapEntry: (entry: MealPlanEntry) => TEntry,
@@ -117,50 +127,66 @@ export const buildMealPlanMonthView = <TEntry>(
   }[][];
 } | null => {
   const groups = groupMealPlanEntriesByDay(plan);
-  if (
-    groups.length === 0 ||
-    // Same guard as the week builder: an undated entry in a plan
-    // with no startsOn anchor can never be grouped; returning a
-    // month view would hide it from the grid.
-    plan.entries.some(entry => !entry.day && !plan.startsOn)
-  ) {
+  if (!canBuildMonthView(plan, groups.length)) {
     return null;
   }
   const groupByDay = new Map<string, MealPlanDayGroup>(
     groups.map(group => [group.day, group]),
   );
+  const {gridStartMs, weekCount} = mealPlanMonthGrid(displayedMonth);
+  return {
+    label: mealPlanMonthLabel(displayedMonth),
+    weeks: buildMonthWeeks(gridStartMs, weekCount, groupByDay, mapEntry),
+  };
+};
 
+const buildMonthWeeks = <TEntry>(
+  gridStartMs: number,
+  weekCount: number,
+  groupByDay: Map<string, MealPlanDayGroup>,
+  mapEntry: (entry: MealPlanEntry) => TEntry,
+) =>
+  Array.from({length: weekCount}, (_, weekIndex) =>
+    Array.from({length: 7}, (_, weekdayIndex) =>
+      buildMonthDay(
+        toDayString(gridStartMs + (weekIndex * 7 + weekdayIndex) * DAY_MS),
+        groupByDay,
+        mapEntry,
+      ),
+    ),
+  );
+
+const mealPlanMonthGrid = (
+  displayedMonth: MealPlanMonthRef,
+): {gridStartMs: number; weekCount: number} => {
   const firstOfMonthMs = Date.parse(
     `${displayedMonth.year}-${pad2(displayedMonth.month)}-01T00:00:00.000Z`,
   );
   const firstWeekday = new Date(firstOfMonthMs).getUTCDay();
   const gridStartMs = firstOfMonthMs - firstWeekday * DAY_MS;
   const nextMonth = shiftMealPlanMonth(displayedMonth, 1);
-  const daysInMonth =
-    Math.round(
-      (Date.parse(`${nextMonth.year}-${pad2(nextMonth.month)}-01T00:00:00.000Z`) -
-        firstOfMonthMs) /
-        DAY_MS,
-    );
+  const daysInMonth = Math.round(
+    (Date.parse(
+      `${nextMonth.year}-${pad2(nextMonth.month)}-01T00:00:00.000Z`,
+    ) -
+      firstOfMonthMs) /
+      DAY_MS,
+  );
   const weekCount = Math.ceil((firstWeekday + daysInMonth) / 7);
+  return {gridStartMs, weekCount};
+};
 
-  const buildDay = (day: string) => {
-    const group = groupByDay.get(day);
-    return {
-      id: day,
-      label: mealPlanDayLabel(day),
-      dateLabel: day,
-      entries: group ? group.entries.map(mapEntry) : [],
-      ...buildMealPlanDayTotals(group ?? {day, entries: [], totals: null}),
-    };
-  };
-
+const buildMonthDay = <TEntry>(
+  day: string,
+  groupByDay: Map<string, MealPlanDayGroup>,
+  mapEntry: (entry: MealPlanEntry) => TEntry,
+) => {
+  const group = groupByDay.get(day);
   return {
-    label: mealPlanMonthLabel(displayedMonth),
-    weeks: Array.from({length: weekCount}, (_, weekIndex) =>
-      Array.from({length: 7}, (_, weekdayIndex) =>
-        buildDay(toDayString(gridStartMs + (weekIndex * 7 + weekdayIndex) * DAY_MS)),
-      ),
-    ),
+    id: day,
+    label: mealPlanDayLabel(day),
+    dateLabel: day,
+    entries: group ? group.entries.map(mapEntry) : [],
+    ...buildMealPlanDayTotals(group ?? {day, entries: [], totals: null}),
   };
 };

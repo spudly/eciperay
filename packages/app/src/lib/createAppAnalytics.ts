@@ -24,14 +24,10 @@ export const resolveAppAnalyticsPlatform = (
 };
 
 const getAppFeatureFlagPayload = (client: PostHog, key: string): unknown => {
-  if (typeof client.getFeatureFlagResult === 'function') {
-    const result = client.getFeatureFlagResult(key) as
-      | {payload?: unknown}
-      | undefined;
-    return result?.payload;
-  }
-  /* eslint-disable-next-line @typescript-eslint/no-deprecated -- older RN SDKs only expose getFeatureFlagPayload */
-  return client.getFeatureFlagPayload(key);
+  const result = client.getFeatureFlagResult(key) as
+    | {payload?: unknown}
+    | undefined;
+  return result?.payload;
 };
 
 const createAppPostHogAdapter = (
