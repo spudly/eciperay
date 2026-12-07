@@ -164,6 +164,70 @@ describe('prepareImportedRecipeInput', () => {
     expect(firstCall[1]).toEqual({signal});
   });
 
+  test('attaches source-declared tags deterministically and reports dropped names (#898)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValueOnce(
+      makeQueryResult([
+        {id: 'tag-dinner', name: 'Dinner'},
+        {id: 'tag-italian', name: 'Italian'},
+        {id: 'tag-quick', name: 'Quick'},
+      ]),
+    );
+    const client = {
+      messages: {
+        create: jest
+          .fn<() => Promise<{content: {type: string; text: string}[]}>>()
+          .mockResolvedValue({
+            content: [{type: 'text', text: JSON.stringify(['Quick'])}],
+          }),
+      },
+    };
+    const dropped: string[][] = [];
+    const input = await prepareImportedRecipeInput({
+      recipe: {
+        ...recipe,
+        sourceTagNames: ['Dinner', 'Italian', 'weeknight'],
+      },
+      userId: 'user-uuid-1',
+      queryFn: mockQuery,
+      client: client as never,
+      onDroppedSourceTagNames: names => dropped.push(names),
+    });
+    expect(input.tagIds).toEqual(['tag-dinner', 'tag-italian', 'tag-quick']);
+    expect(dropped).toEqual([['weeknight']]);
+  });
+
+  test('matches source tag names case-insensitively and dedupes against AI picks (#898)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValueOnce(
+      makeQueryResult([
+        {id: 'tag-dinner', name: 'Dinner'},
+        {id: 'tag-quick', name: 'Quick'},
+      ]),
+    );
+    const client = {
+      messages: {
+        create: jest
+          .fn<() => Promise<{content: {type: string; text: string}[]}>>()
+          .mockResolvedValue({
+            content: [
+              {type: 'text', text: JSON.stringify(['Dinner', 'Quick'])},
+            ],
+          }),
+      },
+    };
+    const dropped: string[][] = [];
+    const input = await prepareImportedRecipeInput({
+      recipe: {...recipe, sourceTagNames: ['dinner']},
+      userId: 'user-uuid-1',
+      queryFn: mockQuery,
+      client: client as never,
+      onDroppedSourceTagNames: names => dropped.push(names),
+    });
+    expect(input.tagIds).toEqual(['tag-dinner', 'tag-quick']);
+    expect(dropped).toEqual([]);
+  });
+
   test('does not start tag selection when the signal aborted during the tag query', async () => {
     const mockQuery = createMockQuery();
     mockQuery.mockResolvedValueOnce(

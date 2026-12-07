@@ -17,8 +17,10 @@ and return ONLY valid JSON matching this exact shape (no markdown, no explanatio
   "cookTimeMin": number | null,
   "totalTimeMin": number | null,
   "ingredients": [{"sortOrder": number, "name": string, "quantity": number|null, "unit": string|null, "notes": string|null, "isOptional": false}],
-  "instructions": [{"stepNumber": number, "body": string}]
+  "instructions": [{"stepNumber": number, "body": string}],
+  "sourceTagNames": string[]
 }
+For "sourceTagNames", list the classification the page itself declares for the recipe: its category (e.g. "Dinner", "Dessert"), its cuisine (e.g. "Italian"), and any keywords it states, in that order, at most 10 values. Use only values the page states — do not invent classifications — and return an empty array when the page declares none.
 Extract structured recipe fields only: do not reproduce the page's intro, headnote, or blog narrative anywhere in the output. For "description", describe the dish itself in your own words (its key ingredients, flavors, and how it is served) — never copy the source's wording, stories, personal references, or mentions of the author or site.
 Preserve the original ingredient and instruction order from the source text. Number ingredients with sortOrder starting at 0 and steps starting at 1 in sequence.
 Put each ingredient's preparation qualifier (words like chopped, diced, minced, divided, or "to taste" that follow the ingredient name after a comma) in that ingredient's "notes" field, never appended to its "name": for example, "3 carrots, chopped" becomes {"name": "carrots", "quantity": 3, "unit": null, "notes": "chopped"}.
@@ -108,11 +110,25 @@ export const parseWithClaude = async (
     trimmedDescription && trimmedDescription.length > 0
       ? trimmedDescription
       : await generateDescription(pageText, parsed.title, client, signal);
+  // The model is asked for at most 10 declared values, but its output is
+  // untrusted: apply the same trim / dedupe / cap the schema.org parser
+  // guarantees so downstream resolution sees one normalized shape.
+  const seenSourceTags = new Set<string>();
+  const sourceTagNames: string[] = [];
+  for (const entry of parsed.sourceTagNames ?? []) {
+    const name = entry.trim();
+    const key = name.toLowerCase();
+    if (name && !seenSourceTags.has(key)) {
+      seenSourceTags.add(key);
+      sourceTagNames.push(name);
+    }
+  }
   return {
     ...parsed,
     ingredients,
     description,
     totalTimeMin: parsed.totalTimeMin ?? null,
     sourceUrl,
+    sourceTagNames: sourceTagNames.slice(0, 10),
   };
 };

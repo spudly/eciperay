@@ -29,6 +29,17 @@ const parseFormIngredient = (
   if (quantity !== null && (!Number.isFinite(quantity) || quantity <= 0)) {
     throw new Error(`Enter a valid quantity for “${name}”.`);
   }
+  const {servingsToCook, servingsToEat} = parseFormServings(
+    formIngredient,
+    name,
+  );
+  return {name, quantity, unit: unit || null, servingsToCook, servingsToEat};
+};
+
+const parseFormServings = (
+  formIngredient: MealFormIngredient,
+  name: string,
+): {servingsToCook: number; servingsToEat: number} => {
   const servingsText = formIngredient.servings.trim();
   const servingsToCook = servingsText === '' ? 1 : Number(servingsText);
   if (!Number.isInteger(servingsToCook) || servingsToCook < 0) {
@@ -50,7 +61,7 @@ const parseFormIngredient = (
   if (!Number.isFinite(servingsToEat) || servingsToEat < 0) {
     throw new Error(`Enter valid servings to eat for “${name}”.`);
   }
-  return {name, quantity, unit: unit || null, servingsToCook, servingsToEat};
+  return {servingsToCook, servingsToEat};
 };
 
 export const mealPlanEntryKey = (kind: 'meal' | 'recipe', id: string): string =>

@@ -303,6 +303,99 @@ describe('POST /admin/data-quality/:recipeId/generate-image', () => {
   });
 });
 
+describe('POST /admin/data-quality/:recipeId/generate-image outcomes (#903)', () => {
+  test('a failed generation is a visible 502, not a silent 200', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow());
+    mockAutoGenerateRecipeImage.mockResolvedValue('failed');
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/generate-image`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(502);
+    expect(responseBody(res).outcome).toBe('failed');
+    expect(responseBody(res).error).toContain('stays in the queue');
+  });
+
+  test('an already-attempted skip is a visible 409', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow());
+    mockAutoGenerateRecipeImage.mockResolvedValue(
+      'skipped-already-attempted',
+    );
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/generate-image`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(409);
+    expect(responseBody(res).outcome).toBe('skipped-already-attempted');
+  });
+
+  test('a quota-exhausted skip is a visible 429', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow());
+    mockAutoGenerateRecipeImage.mockResolvedValue('skipped-quota-exhausted');
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/generate-image`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(429);
+    expect(responseBody(res).outcome).toBe('skipped-quota-exhausted');
+  });
+});
+
+describe('POST /admin/data-quality/generate-images (#903)', () => {
+  test('backfill all reports the per-recipe outcome for the no-image queue', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow());
+    mockAutoGenerateRecipeImage.mockResolvedValue('attached');
+    const res = await request(getApp())
+      .post('/api/admin/data-quality/generate-images')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(200);
+    expect(responseBody(res).results).toEqual([
+      {recipeId: RECIPE_ID, title: 'Test Recipe', outcome: 'attached'},
+    ]);
+    expect(mockAutoGenerateRecipeImage).toHaveBeenCalledTimes(1);
+    const args = mockAutoGenerateRecipeImage.mock.calls[0]?.[0];
+    expect(args?.userId).toBe(OWNER_ID);
+    expect(args?.supabaseUid).toBe('supabase-owner-1');
+  });
+
+  test('backfill all still reports a failed outcome per recipe (no silent no-op)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow());
+    mockAutoGenerateRecipeImage.mockResolvedValue('failed');
+    const res = await request(getApp())
+      .post('/api/admin/data-quality/generate-images')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(200);
+    expect(responseBody(res).results).toEqual([
+      {recipeId: RECIPE_ID, title: 'Test Recipe', outcome: 'failed'},
+    ]);
+  });
+
+  test('backfill all skips recipes that already have an image', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(
+      makeRecipeDetailRow({image_url: 'https://example.com/pasta.jpg'}),
+    );
+    const res = await request(getApp())
+      .post('/api/admin/data-quality/generate-images')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(200);
+    expect(responseBody(res).results).toEqual([]);
+    expect(mockAutoGenerateRecipeImage).not.toHaveBeenCalled();
+  });
+
+  test('backfill all returns 403 for a non-admin caller', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow(), false);
+    const res = await request(getApp())
+      .post('/api/admin/data-quality/generate-images')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(403);
+    expect(mockAutoGenerateRecipeImage).not.toHaveBeenCalled();
+  });
+});
+
 describe('POST /admin/data-quality/:recipeId/link-ingredients', () => {
   test('runs the linking pass and persists the links', async () => {
     nockSupabaseGetUser('user-uuid-1');

@@ -11,6 +11,7 @@ import type {EntitledRequest} from '../../middleware/loadEntitlement.js';
 import {anthropic, SONNET} from '../../lib/anthropic.js';
 import {RecipeImportError} from '../../lib/recipeImportToInput.js';
 import {prepareImportedRecipeInput} from '../../lib/prepareImportedRecipeInput.js';
+import {logDroppedSourceTagNames} from '../../lib/resolveSourceTagIds.js';
 import {saveNewRecipeFromInput} from '../../lib/saveRecipeFromInput.js';
 import {
   ImportImageSchema,
@@ -115,6 +116,7 @@ export const importFromImage = async (
     throw error;
   }
   try {
+    let droppedSourceTagNames: string[] = [];
     const input = await prepareImportedRecipeInput({
       recipe: {
         ...parsed,
@@ -123,6 +125,9 @@ export const importFromImage = async (
       },
       userId: req.userId,
       queryFn,
+      onDroppedSourceTagNames: names => {
+        droppedSourceTagNames = names;
+      },
       // #609 tranche 2: a photographed recipe can carry the source's
       // narrative prose in its description; it is rewritten or
       // dropped, never saved verbatim.
@@ -145,6 +150,7 @@ export const importFromImage = async (
       {userId: req.userId, supabaseUid: req.supabaseUid, input, createdVia: 'import_image'},
       queryFn,
     );
+    logDroppedSourceTagNames(recipeId, droppedSourceTagNames);
     res.status(201).json({...recipe, recipeId, versionId});
   } catch (error) {
     if (error instanceof RecipeImportError) {

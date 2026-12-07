@@ -11,6 +11,14 @@ export type RecipeImport = {
   cookTimeMin: number | null;
   totalTimeMin: number | null;
   sourceUrl: string | null;
+  /**
+   * Classification the source declared for the recipe (schema.org
+   * category / cuisine / keywords, or the fallback parser's equivalent),
+   * normalized and capped by the producer. Import preparation resolves
+   * these names against the importing user's existing tags; producers
+   * that have no source metadata leave the field undefined.
+   */
+  sourceTagNames?: string[];
   ingredients: IngredientInput[];
   instructions: InstructionInput[];
 };

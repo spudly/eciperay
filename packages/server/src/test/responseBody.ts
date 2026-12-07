@@ -84,6 +84,7 @@ export type ResponseBody = {
   recipientUserId: ResponseBody;
   reply: ResponseBody;
   requiredPlan: ResponseBody;
+  results: ResponseBody;
   satietyScoreMin: ResponseBody;
   savedByFollowee: ResponseBody;
   servings: ResponseBody;

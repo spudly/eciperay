@@ -42,23 +42,17 @@ export const validateUserFeedbackReplyEmail = (
   return null;
 };
 
-export const submitUserFeedback = async (
+const validateSubmitUserFeedbackInput = (
+  input: SubmitUserFeedbackInput,
+): string | null =>
+  validateUserFeedbackMessage(input.message) ??
+  validateUserFeedbackReplyEmail(input.reply_email);
+
+const buildUserFeedbackProperties = (
   adapter: AnalyticsAdapter,
   platform: AnalyticsPlatform,
   input: SubmitUserFeedbackInput,
-): Promise<{error: string | null}> => {
-  const validationError = validateUserFeedbackMessage(input.message);
-  if (validationError) {
-    return {error: validationError};
-  }
-
-  const replyEmailError = validateUserFeedbackReplyEmail(input.reply_email);
-  if (replyEmailError) {
-    return {error: replyEmailError};
-  }
-
-  await adapter.ensureSessionRecordingForFeedback?.();
-
+): Record<string, unknown> => {
   const sessionId = adapter.getSessionId?.();
   const replayUrl = adapter.getSessionReplayUrl?.();
   const route = input.route?.trim();
@@ -66,7 +60,7 @@ export const submitUserFeedback = async (
   const userId = input.user_id?.trim();
   const appVersion = input.app_version?.trim();
 
-  adapter.capture('user_feedback', {
+  return {
     message: input.message.trim(),
     is_bug: input.is_bug,
     platform,
@@ -76,7 +70,25 @@ export const submitUserFeedback = async (
     ...(appVersion ? {app_version: appVersion} : {}),
     ...(sessionId ? {session_id: sessionId} : {}),
     ...(replayUrl ? {replay_url: replayUrl} : {}),
-  });
+  };
+};
+
+export const submitUserFeedback = async (
+  adapter: AnalyticsAdapter,
+  platform: AnalyticsPlatform,
+  input: SubmitUserFeedbackInput,
+): Promise<{error: string | null}> => {
+  const validationError = validateSubmitUserFeedbackInput(input);
+  if (validationError) {
+    return {error: validationError};
+  }
+
+  await adapter.ensureSessionRecordingForFeedback?.();
+
+  adapter.capture(
+    'user_feedback',
+    buildUserFeedbackProperties(adapter, platform, input),
+  );
 
   return {error: null};
 };

@@ -63,7 +63,13 @@ export const formatServingsLabel = (servings: number): string =>
 export const formatYieldLabel = (recipe: {
   servings: number;
   yieldText?: string | null;
-}): string => recipe.yieldText?.trim() || formatServingsLabel(recipe.servings);
+}): string => {
+  const trimmedYield = recipe.yieldText?.trim();
+  if (trimmedYield) {
+    return trimmedYield;
+  }
+  return formatServingsLabel(recipe.servings);
+};
 
 export const formatServingsOverviewLabel = (
   recipe: {servings: number; yieldText?: string | null},

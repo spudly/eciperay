@@ -119,25 +119,20 @@ export const computeUnreferencedIngredientWarnings = (
     }));
 };
 
-export const computeRecipeWarnings = (
-  recipe: WarnableRecipe,
+type CollectiveEntry = (typeof collectiveEntries)[number];
+
+const collectiveFormsForStep = (stepRawTokens: Set<string>): Set<string> =>
+  new Set(
+    collectiveEntries
+      .filter(entry => entry.tokens.every(token => stepRawTokens.has(token)))
+      .flatMap(entry => [...formsOf(entry.tokens)]),
+  );
+
+const collectMissingIngredientWarnings = (
+  instructions: WarnableRecipe['instructions'],
+  listedTokenSets: string[][],
 ): RecipeWarning[] => {
   const warnings: RecipeWarning[] = [];
-  const ingredients = recipe.ingredients.filter(
-    ingredient => ingredient.name.trim().length > 0,
-  );
-  const instructions = [...recipe.instructions].sort(
-    (a, b) => a.stepNumber - b.stepNumber,
-  );
-
-  // Kind 1: listed but referenced by no instruction (stored links
-  // only; a link-less version never warns — see the helper above).
-  warnings.push(...computeUnreferencedIngredientWarnings(recipe));
-
-  // Kind 2: mentioned in a step but not on the list.
-  const listedTokenSets = ingredients.map(ingredient =>
-    ingredientNameTokens(ingredient.name),
-  );
   const warnedTerms = new Set<string>();
   for (const instruction of instructions) {
     const stepForms = formsOf(tokenize(instruction.body));
@@ -147,11 +142,7 @@ export const computeRecipeWarnings = (
     // round: "the cheeses" with cheddar listed double-warned as
     // missing "cheese" + collective "cheeses").
     const stepRawTokens = new Set(tokenize(instruction.body));
-    const collectiveForms = new Set(
-      collectiveEntries
-        .filter(entry => entry.tokens.every(token => stepRawTokens.has(token)))
-        .flatMap(entry => [...formsOf(entry.tokens)]),
-    );
+    const collectiveForms = collectiveFormsForStep(stepRawTokens);
     for (const entry of lexiconEntries) {
       if (warnedTerms.has(entry.name)) continue;
       if (!allTokensPresent(entry.tokens, stepForms)) continue;
@@ -165,12 +156,28 @@ export const computeRecipeWarnings = (
       });
     }
   }
+  return warnings;
+};
 
-  // Kind 3: a step referring to ingredients collectively instead of
-  // naming each one (#768). One warning per term, at its first step.
-  // A specific phrase ("dry ingredients") suppresses the generic
-  // term it contains ("ingredients") in the same step — one warning
-  // per collective reference, not two.
+const specificCollectiveTokens = (matched: CollectiveEntry[]): Set<string> =>
+  new Set(
+    matched
+      .filter(entry => entry.tokens.length > 1)
+      .flatMap(entry => entry.tokens),
+  );
+
+const isSuppressedGenericTerm = (
+  entry: CollectiveEntry,
+  specificTokens: Set<string>,
+): boolean =>
+  entry.tokens.length === 1 &&
+  /* c8 ignore next -- collective entries are built by splitting non-empty term names, so tokens[0] is always defined; the ?? '' fallback is defensive only */
+  specificTokens.has(entry.tokens[0] ?? '');
+
+const collectCollectiveMentionWarnings = (
+  instructions: WarnableRecipe['instructions'],
+): RecipeWarning[] => {
+  const warnings: RecipeWarning[] = [];
   const warnedCollectiveTerms = new Set<string>();
   for (const instruction of instructions) {
     // Collective terms match as written (no singularization): "add
@@ -182,17 +189,9 @@ export const computeRecipeWarnings = (
         !warnedCollectiveTerms.has(entry.name) &&
         entry.tokens.every(token => stepTokens.has(token)),
     );
-    const specificTokens = new Set(
-      matched
-        .filter(entry => entry.tokens.length > 1)
-        .flatMap(entry => entry.tokens),
-    );
+    const specificTokens = specificCollectiveTokens(matched);
     for (const entry of matched) {
-      if (
-        entry.tokens.length === 1 &&
-        /* c8 ignore next -- collective entries are built by splitting non-empty term names, so tokens[0] is always defined; the ?? '' fallback is defensive only */
-        specificTokens.has(entry.tokens[0] ?? '')
-      ) {
+      if (isSuppressedGenericTerm(entry, specificTokens)) {
         continue;
       }
       warnedCollectiveTerms.add(entry.name);
@@ -203,8 +202,34 @@ export const computeRecipeWarnings = (
       });
     }
   }
-
   return warnings;
+};
+
+export const computeRecipeWarnings = (
+  recipe: WarnableRecipe,
+): RecipeWarning[] => {
+  const ingredients = recipe.ingredients.filter(
+    ingredient => ingredient.name.trim().length > 0,
+  );
+  const instructions = [...recipe.instructions].sort(
+    (a, b) => a.stepNumber - b.stepNumber,
+  );
+  const listedTokenSets = ingredients.map(ingredient =>
+    ingredientNameTokens(ingredient.name),
+  );
+  return [
+    // Kind 1: listed but referenced by no instruction (stored links
+    // only; a link-less version never warns — see the helper above).
+    ...computeUnreferencedIngredientWarnings(recipe),
+    // Kind 2: mentioned in a step but not on the list.
+    ...collectMissingIngredientWarnings(instructions, listedTokenSets),
+    // Kind 3: a step referring to ingredients collectively instead of
+    // naming each one (#768). One warning per term, at its first step.
+    // A specific phrase ("dry ingredients") suppresses the generic
+    // term it contains ("ingredients") in the same step — one warning
+    // per collective reference, not two.
+    ...collectCollectiveMentionWarnings(instructions),
+  ];
 };
 
 export const hasRecipeWarnings = (recipe: WarnableRecipe): boolean =>

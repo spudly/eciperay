@@ -117,6 +117,14 @@ export const mealPlanEntryEditForDrop = (
       targetDay: target.day,
     };
   }
+  return mealPlanEntryEditForEntryTarget(entries, activeClientKey, target);
+};
+
+const mealPlanEntryEditForEntryTarget = (
+  entries: MealPlanEntry[],
+  activeClientKey: string,
+  target: Extract<MealPlanDropTarget, {kind: 'entry'}>,
+): MealPlanEntryEdit | null => {
   if (target.clientKey === activeClientKey) {
     return null;
   }

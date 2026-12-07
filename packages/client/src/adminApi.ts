@@ -1,5 +1,6 @@
 import type {
   AdminDataQualityActionResult,
+  AdminDataQualityImageBackfillResponse,
   AdminDataQualityResponse,
   RecipeProvenance,
 } from '@eciperay/types';
@@ -18,6 +19,11 @@ export const createAdminApi = (client: ApiClient) => ({
   generateImage: (recipeId: string) =>
     client.fetch<AdminDataQualityActionResult>(
       `/admin/data-quality/${recipeId}/generate-image`,
+      {method: 'POST'},
+    ),
+  generateAllImages: () =>
+    client.fetch<AdminDataQualityImageBackfillResponse>(
+      '/admin/data-quality/generate-images',
       {method: 'POST'},
     ),
   runLinking: (recipeId: string) =>
