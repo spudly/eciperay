@@ -503,7 +503,15 @@ export const importFromUrl = async (
           return {kind: 'duplicate', duplicate} as const;
         }
         const saved = await saveNewRecipeFromInput(
-          {userId: req.userId, supabaseUid: req.supabaseUid, input, createdVia: 'import_url'},
+          {
+            userId: req.userId,
+            supabaseUid: req.supabaseUid,
+            input,
+            createdVia: 'import_url',
+            // #900: the schema.org author the parser captured rides
+            // into the recipe's provenance record at save.
+            provenanceAuthor: parsed.sourceAuthor ?? null,
+          },
           q,
         );
         logDroppedSourceTagNames(saved.recipeId, droppedSourceTagNames);

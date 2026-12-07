@@ -11,6 +11,8 @@ export type RecipeImport = {
   cookTimeMin: number | null;
   totalTimeMin: number | null;
   sourceUrl: string | null;
+  /** The source author's name as stated by the source (#900: schema.org `author` on a URL import); null when the source named no author. Stored on the recipe's provenance record at save. */
+  sourceAuthor?: string | null;
   /**
    * Classification the source declared for the recipe (schema.org
    * category / cuisine / keywords, or the fallback parser's equivalent),

@@ -106,6 +106,8 @@ describe('POST /recipes', () => {
       'import_url',
       // Detail omitted: falls back to the input's sourceUrl.
       'https://example.com/soup',
+      // No source author declared (#900).
+      null,
       'public',
     ]);
   });
@@ -132,6 +134,8 @@ describe('POST /recipes', () => {
     expect(provenanceCall?.[1]).toEqual([
       'recipe-uuid-1',
       'original',
+      null,
+      // No source author declared (#900).
       null,
       'private',
     ]);
