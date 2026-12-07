@@ -4,7 +4,9 @@ import React from 'react';
 import {useAnalytics} from './AnalyticsProvider.js';
 
 type AnalyticsErrorBoundaryProps = {
+  /** Content rendered inside the boundary; replaced by the fallback when a descendant throws. */
   children: React.ReactNode;
+  /** Content rendered instead of the children after the boundary catches an error; when omitted, nothing is rendered on error. */
   fallback?: React.ReactNode;
 };
 
