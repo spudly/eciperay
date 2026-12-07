@@ -109,6 +109,7 @@ describe('discoveryQueries', () => {
         yieldText: null,
         prepTimeMin: 10,
         cookTimeMin: 20,
+        totalTimeMin: null,
         imageUrl: 'https://cdn.example/soup.jpg',
         authorDisplayName: 'Chef Alex',
         updatedAt: '2026-11-20T00:00:00.000Z',

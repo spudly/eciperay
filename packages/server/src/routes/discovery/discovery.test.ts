@@ -276,6 +276,7 @@ describe('/discovery (#622 tranche 1)', () => {
         yieldText: null,
         prepTimeMin: null,
         cookTimeMin: null,
+        totalTimeMin: null,
         imageUrl: null,
         authorDisplayName: 'Viewer',
         updatedAt: '2026-11-21T00:00:00.000Z',
