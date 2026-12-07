@@ -10,7 +10,7 @@ import type {
 
 import type {ApiClient} from './createApiClient.js';
 
-export const createAccountApi = (client: ApiClient) => ({
+const createAccountSettingsApi = (client: ApiClient) => ({
   exportData: () => client.fetch<AccountExportBundle>('/account/export'),
   getNutritionGoals: () =>
     client.fetch<NutritionGoals>('/account/nutrition-goals'),
@@ -30,6 +30,9 @@ export const createAccountApi = (client: ApiClient) => ({
   getEntitlement: () => client.fetch<Entitlement>('/account/entitlement'),
   refreshEntitlement: () =>
     client.fetch<Entitlement>('/account/entitlement/refresh', {method: 'POST'}),
+});
+
+const createPersonalAccessTokenApi = (client: ApiClient) => ({
   listPersonalAccessTokens: () =>
     client.fetch<PersonalAccessToken[]>('/account/personal-access-tokens'),
   createPersonalAccessToken: (name: string) =>
@@ -41,6 +44,9 @@ export const createAccountApi = (client: ApiClient) => ({
     client.fetch<undefined>(`/account/personal-access-tokens/${id}`, {
       method: 'DELETE',
     }),
+});
+
+const createFamilySharingApi = (client: ApiClient) => ({
   // Family sharing (#617): the owner's standing designations. Creating
   // one designates by the recipient's account email — the server looks
   // the account up and errors when no account has that email.
@@ -55,4 +61,10 @@ export const createAccountApi = (client: ApiClient) => ({
     client.fetch<undefined>(`/account/family-sharing/${recipientUserId}`, {
       method: 'DELETE',
     }),
+});
+
+export const createAccountApi = (client: ApiClient) => ({
+  ...createAccountSettingsApi(client),
+  ...createPersonalAccessTokenApi(client),
+  ...createFamilySharingApi(client),
 });

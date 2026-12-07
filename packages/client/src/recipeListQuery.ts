@@ -94,6 +94,69 @@ export const RECIPE_FORM_SEARCH_LIMIT = 20;
 // same recipe twice. Uses its own query
 // key — see queryKeys.recipeFormSearch for why sharing the infinite
 // list's key crashes both consumers (#171, #172).
+const throwIfRecipeSearchAborted = (signal?: AbortSignal): void => {
+  if (signal?.aborted) {
+    throw signal.reason instanceof Error
+      ? signal.reason
+      : new Error('The recipe search was aborted.');
+  }
+};
+
+const recipeFormSearchPageParams = (
+  search: string,
+  offset: number,
+): RecipeListParams => ({
+  ...(search ? {search} : {}),
+  sort: 'newest',
+  sortDir: 'desc',
+  limit: RECIPE_FORM_SEARCH_LIMIT,
+  offset,
+});
+
+const appendUnseenRecipes = (
+  page: RecipeDetail[],
+  seenIds: Set<string>,
+  results: RecipeDetail[],
+): void => {
+  for (const recipe of page) {
+    if (!seenIds.has(recipe.id)) {
+      seenIds.add(recipe.id);
+      results.push(recipe);
+    }
+  }
+};
+
+const collectRecipeFormSearchResults = async (
+  list: ListRecipesFn,
+  search: string,
+  signal?: AbortSignal,
+): Promise<RecipeDetail[]> => {
+  const results: RecipeDetail[] = [];
+  // Suggestions are assembled from every matching page, concatenated
+  // here — dedupe by recipe id, first occurrence wins (#386): a
+  // recipe that appears on two pages (or twice on one page) must
+  // appear at most once in the picker's suggestion list, or the DS
+  // Autocomplete renders the same recipe twice.
+  const seenIds = new Set<string>();
+  let offset = 0;
+  for (;;) {
+    // TanStack Query aborts the signal when this search is superseded
+    // (new search text) or its host unmounts. The signal is forwarded
+    // to the list call so the in-flight request itself aborts; the
+    // between-pages check covers list implementations that ignore the
+    // signal, so an abandoned search never keeps paging through every
+    // remaining match either way.
+    throwIfRecipeSearchAborted(signal);
+    const params = recipeFormSearchPageParams(search, offset);
+    const page = await list(params, signal);
+    appendUnseenRecipes(page, seenIds, results);
+    if (page.length < RECIPE_FORM_SEARCH_LIMIT) {
+      return results;
+    }
+    offset += page.length;
+  }
+};
+
 export const recipeFormSearchQueryOptions = (
   list: ListRecipesFn,
   searchText: string,
@@ -101,51 +164,8 @@ export const recipeFormSearchQueryOptions = (
   const search = searchText.trim();
   return {
     queryKey: queryKeys.recipeFormSearch(search),
-    queryFn: async ({signal}: {signal?: AbortSignal} = {}): Promise<
-      RecipeDetail[]
-    > => {
-      const results: RecipeDetail[] = [];
-      // Suggestions are assembled from every matching page, concatenated
-      // here — dedupe by recipe id, first occurrence wins (#386): a
-      // recipe that appears on two pages (or twice on one page) must
-      // appear at most once in the picker's suggestion list, or the DS
-      // Autocomplete renders the same recipe twice.
-      const seenIds = new Set<string>();
-      let offset = 0;
-      for (;;) {
-        // TanStack Query aborts the signal when this search is superseded
-        // (new search text) or its host unmounts. The signal is forwarded
-        // to the list call so the in-flight request itself aborts; the
-        // between-pages check below covers list implementations that
-        // ignore the signal, so an abandoned search never keeps paging
-        // through every remaining match either way.
-        if (signal?.aborted) {
-          throw signal.reason instanceof Error
-            ? signal.reason
-            : new Error('The recipe search was aborted.');
-        }
-        const page = await list(
-          {
-            ...(search ? {search} : {}),
-            sort: 'newest',
-            sortDir: 'desc',
-            limit: RECIPE_FORM_SEARCH_LIMIT,
-            offset,
-          },
-          signal,
-        );
-        for (const recipe of page) {
-          if (!seenIds.has(recipe.id)) {
-            seenIds.add(recipe.id);
-            results.push(recipe);
-          }
-        }
-        if (page.length < RECIPE_FORM_SEARCH_LIMIT) {
-          return results;
-        }
-        offset += page.length;
-      }
-    },
+    queryFn: ({signal}: {signal?: AbortSignal} = {}) =>
+      collectRecipeFormSearchResults(list, search, signal),
   };
 };
 
