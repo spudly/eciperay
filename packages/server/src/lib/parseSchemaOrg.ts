@@ -444,6 +444,8 @@ const parseWprmInstructions = (
     }
   }
   return rows.some(row => row.kind === 'step') ? withStepNumbers(rows) : null;
+};
+
 /**
  * The source author's name (#900): schema.org `author` arrives as a
  * plain string, a Person/Organization object with a `name`, or an
