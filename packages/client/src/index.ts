@@ -520,6 +520,7 @@ export {
 export {createVersionsApi, type TweakWithAiResult} from './versionsApi.js';
 export {createCookLogsApi} from './cookLogsApi.js';
 export {createDiscoveryApi} from './discoveryApi.js';
+export type {DiscoveryPageParams} from './discoveryApi.js';
 export {createTweakAiApi} from './tweakAiApi.js';
 export {createCreateAiApi} from './createAiApi.js';
 export {

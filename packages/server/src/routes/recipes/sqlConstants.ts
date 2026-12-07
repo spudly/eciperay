@@ -91,6 +91,11 @@ export const buildListPublicRecipesSql = (
   sortDir: RecipeListSortDir,
   searchSql = '',
   relevanceScore = '(0)',
+  // Per-user hard-hide exclusion (#794 tranche 1): when the caller resolved
+  // an authenticated viewer, it passes the bind index holding that viewer's
+  // user id and the viewer's recipe_disinterest set is excluded. Anonymous
+  // callers pass nothing, so their SQL is byte-identical to before.
+  hideExclusionUserParam?: number,
 ) => `
   select r.id, r.slug, r.visibility,
          rv.title, rv.description, rv.servings, rv.yield_text, rv.prep_time_min,
@@ -111,7 +116,15 @@ export const buildListPublicRecipesSql = (
   left join tags t on t.id = rt.tag_id
   where r.visibility = 'public'
     ${ingredientFilterSql(3)}
-    ${nutritionFilterSql(4)}${searchSql}
+    ${nutritionFilterSql(4)}${searchSql}${
+      hideExclusionUserParam === undefined
+        ? ''
+        : `
+    and not exists (
+      select 1 from recipe_disinterest rd
+      where rd.recipe_id = r.id and rd.user_id = $${hideExclusionUserParam}
+    )`
+    }
   group by r.id, rv.id, u.display_name, u.show_author_on_public_recipes
   order by ${orderBySql(sort, sortDir, {relevanceScore})}
   limit $1 offset $2

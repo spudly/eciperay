@@ -221,7 +221,7 @@ describe('/discovery (#622 tranche 1)', () => {
     expect(responseBody(res)[0].savedByFollowee).toBe(false);
   });
 
-  test('GET saved lists saved recipes', async () => {
+  test('GET saved lists saved recipes with full card data', async () => {
     nockSupabaseGetUser('user-uuid-1');
     mockQuery.mockResolvedValue(
       makeQueryResult([
@@ -229,7 +229,33 @@ describe('/discovery (#622 tranche 1)', () => {
           user_id: 'user-uuid-1',
           recipe_id: 'recipe-uuid-1',
           created_at: '2026-11-21T00:00:00.000Z',
+          id: 'recipe-uuid-1',
+          slug: 'soup',
+          visibility: 'public',
           title: 'Soup',
+          description: null,
+          servings: 4,
+          yield_text: null,
+          prep_time_min: null,
+          cook_time_min: null,
+          image_url: null,
+          updated_at: '2026-11-21T00:00:00.000Z',
+          author_display_name: 'Viewer',
+          tags: [],
+          calories: null,
+          protein_g: null,
+          carbs_g: null,
+          fat_g: null,
+          fiber_g: null,
+          sugar_g: null,
+          sodium_mg: null,
+          prepared_weight_g: null,
+          satiety_score: null,
+          nutrition_status: 'missing',
+          nutrition_disclaimer: null,
+          nutrition_updated_at: null,
+          community_rating_average: null,
+          community_rating_count: 0,
         },
       ]),
     );
@@ -242,7 +268,26 @@ describe('/discovery (#622 tranche 1)', () => {
         userId: 'user-uuid-1',
         recipeId: 'recipe-uuid-1',
         createdAt: '2026-11-21T00:00:00.000Z',
+        visibility: 'public',
+        slug: 'soup',
         title: 'Soup',
+        description: null,
+        servings: 4,
+        yieldText: null,
+        prepTimeMin: null,
+        cookTimeMin: null,
+        imageUrl: null,
+        authorDisplayName: 'Viewer',
+        updatedAt: '2026-11-21T00:00:00.000Z',
+        tags: [],
+        satietyScore: null,
+        nutritionStatus: 'missing',
+        calories: null,
+        proteinG: null,
+        carbsG: null,
+        fatG: null,
+        fiberG: null,
+        communityRating: null,
       },
     ]);
   });
