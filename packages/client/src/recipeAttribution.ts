@@ -1,6 +1,52 @@
 import type {RecipeProvenance} from '@eciperay/types';
 import type {RecipeDetailPageAttribution} from '@spudly/ui';
 
+const importUrlAttribution = (
+  detailValue: string | null | undefined,
+  authorValue?: string | null,
+): RecipeDetailPageAttribution | undefined => {
+  const detail = detailValue?.trim();
+  if (!detail) {
+    return undefined;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(detail);
+  } catch {
+    return undefined;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return undefined;
+  }
+  // The provenance record stores only the source URL, so the
+  // source name the plan calls for is the URL's host (sans the
+  // conventional www. prefix).
+  const sourceName = parsed.hostname.replace(/^www\./, '');
+  if (!sourceName) {
+    return undefined;
+  }
+  // #900: when the import captured the source author's name, credit
+  // them alongside the source link ("Recipe from juliasalbum.com
+  // by Julia").
+  const author = authorValue?.trim();
+  return {
+    label: author
+      ? `Recipe from ${sourceName} by ${author}`
+      : `Recipe from ${sourceName}`,
+    href: detail,
+  };
+};
+
+const identifiedSourceAttribution = (
+  detailValue: string | null | undefined,
+): RecipeDetailPageAttribution | undefined => {
+  const detail = detailValue?.trim();
+  if (!detail) {
+    return undefined;
+  }
+  return {label: `From ${detail}`};
+};
+
 /**
  * The recipe detail overview's attribution line (#609 attribution
  * tranche, DS #945): maps a recipe's provenance record to the
@@ -25,46 +71,13 @@ export const recipeAttribution = (
     return undefined;
   }
   if (provenance.source === 'import_url') {
-    const detail = provenance.detail?.trim();
-    if (!detail) {
-      return undefined;
-    }
-    let parsed: URL;
-    try {
-      parsed = new URL(detail);
-    } catch {
-      return undefined;
-    }
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return undefined;
-    }
-    // The provenance record stores only the source URL, so the
-    // source name the plan calls for is the URL's host (sans the
-    // conventional www. prefix).
-    const sourceName = parsed.hostname.replace(/^www\./, '');
-    if (!sourceName) {
-      return undefined;
-    }
-    // #900: when the import captured the source author's name, credit
-    // them alongside the source link ("Recipe from juliasalbum.com
-    // by Julia").
-    const author = provenance.author?.trim();
-    return {
-      label: author
-        ? `Recipe from ${sourceName} by ${author}`
-        : `Recipe from ${sourceName}`,
-      href: detail,
-    };
+    return importUrlAttribution(provenance.detail, provenance.author);
   }
   if (
     provenance.source === 'import_cookbook_photo' ||
     provenance.source === 'other'
   ) {
-    const detail = provenance.detail?.trim();
-    if (!detail) {
-      return undefined;
-    }
-    return {label: `From ${detail}`};
+    return identifiedSourceAttribution(provenance.detail);
   }
   return undefined;
 };

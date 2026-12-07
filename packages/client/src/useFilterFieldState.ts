@@ -40,14 +40,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * filter object at all, so callers can tell "no saved filters" apart from
  * "saved filters that happen to equal the defaults".
  */
-export const parseRecipeListFilterValues = (
-  carrier: unknown,
-): Partial<RecipeListFilterValues> | undefined => {
-  if (!isRecord(carrier) || !isRecord(carrier['recipeListFilters'])) {
-    return undefined;
-  }
-  const raw = carrier['recipeListFilters'];
-  const values: Partial<RecipeListFilterValues> = {};
+const parseStringFilterFields = (
+  raw: Record<string, unknown>,
+  values: Partial<RecipeListFilterValues>,
+) => {
   const stringFields = [
     'search',
     'ingredient',
@@ -61,6 +57,12 @@ export const parseRecipeListFilterValues = (
       values[field] = raw[field];
     }
   }
+};
+
+const parseSortFilterFields = (
+  raw: Record<string, unknown>,
+  values: Partial<RecipeListFilterValues>,
+) => {
   if (
     typeof raw['sort'] === 'string' &&
     SORT_VALUES.has(raw['sort'] as RecipeListSort)
@@ -73,6 +75,18 @@ export const parseRecipeListFilterValues = (
   ) {
     values.sortDir = raw['sortDir'] as RecipeListSortDir;
   }
+};
+
+export const parseRecipeListFilterValues = (
+  carrier: unknown,
+): Partial<RecipeListFilterValues> | undefined => {
+  if (!isRecord(carrier) || !isRecord(carrier['recipeListFilters'])) {
+    return undefined;
+  }
+  const raw = carrier['recipeListFilters'];
+  const values: Partial<RecipeListFilterValues> = {};
+  parseStringFilterFields(raw, values);
+  parseSortFilterFields(raw, values);
   return values;
 };
 
@@ -95,12 +109,9 @@ export type FilterFieldState = {
   setSortDir: (value: RecipeListSortDir) => void;
 };
 
-/** State bag for list filter form fields. */
-// eslint-disable-next-line max-lines-per-function -- many useState pairs for filter controls
-export const useFilterFieldState = (
-  defaultSort: RecipeListSort,
+const useTextFilterFields = (
   initialValues?: Partial<RecipeListFilterValues>,
-): FilterFieldState => {
+) => {
   const [search, setSearch] = useState(initialValues?.search ?? '');
   const [ingredient, setIngredient] = useState(initialValues?.ingredient ?? '');
   const [minCalories, setMinCalories] = useState(
@@ -109,15 +120,6 @@ export const useFilterFieldState = (
   const [maxCalories, setMaxCalories] = useState(
     initialValues?.maxCalories ?? '',
   );
-  const [minSatiety, setMinSatiety] = useState(initialValues?.minSatiety ?? '');
-  const [maxSatiety, setMaxSatiety] = useState(initialValues?.maxSatiety ?? '');
-  const [sort, setSort] = useState<RecipeListSort>(
-    initialValues?.sort ?? defaultSort,
-  );
-  const [sortDir, setSortDir] = useState<RecipeListSortDir>(
-    initialValues?.sortDir ?? 'desc',
-  );
-
   return {
     search,
     setSearch,
@@ -127,6 +129,22 @@ export const useFilterFieldState = (
     setMinCalories,
     maxCalories,
     setMaxCalories,
+  };
+};
+
+const useRangeAndSortFilterFields = (
+  defaultSort: RecipeListSort,
+  initialValues?: Partial<RecipeListFilterValues>,
+) => {
+  const [minSatiety, setMinSatiety] = useState(initialValues?.minSatiety ?? '');
+  const [maxSatiety, setMaxSatiety] = useState(initialValues?.maxSatiety ?? '');
+  const [sort, setSort] = useState<RecipeListSort>(
+    initialValues?.sort ?? defaultSort,
+  );
+  const [sortDir, setSortDir] = useState<RecipeListSortDir>(
+    initialValues?.sortDir ?? 'desc',
+  );
+  return {
     minSatiety,
     setMinSatiety,
     maxSatiety,
@@ -136,4 +154,17 @@ export const useFilterFieldState = (
     sortDir,
     setSortDir,
   };
+};
+
+/** State bag for list filter form fields. */
+export const useFilterFieldState = (
+  defaultSort: RecipeListSort,
+  initialValues?: Partial<RecipeListFilterValues>,
+): FilterFieldState => {
+  const textFields = useTextFilterFields(initialValues);
+  const rangeAndSortFields = useRangeAndSortFilterFields(
+    defaultSort,
+    initialValues,
+  );
+  return {...textFields, ...rangeAndSortFields};
 };

@@ -13,8 +13,7 @@ export type TweakWithAiResult = {
   version: RecipeVersionDetail;
 };
 
-/* eslint-disable max-lines-per-function -- API method map */
-export const createVersionsApi = (client: ApiClient) => ({
+const createVersionReadApi = (client: ApiClient) => ({
   list: (recipeId: string) =>
     client.fetch<RecipeVersionSummary[]>(`/recipes/${recipeId}/versions`),
   get: (recipeId: string, versionId: string) =>
@@ -25,6 +24,9 @@ export const createVersionsApi = (client: ApiClient) => ({
     client.fetch<RecipeVersionDetail>(`/recipes/${recipeId}/versions`, {
       method: 'POST',
     }),
+});
+
+const createVersionWriteApi = (client: ApiClient) => ({
   put: (recipeId: string, versionId: string, input: RecipeVersionInput) =>
     client.fetch<RecipeVersionDetail>(
       `/recipes/${recipeId}/versions/${versionId}`,
@@ -45,4 +47,9 @@ export const createVersionsApi = (client: ApiClient) => ({
       `/recipes/${recipeId}/import/start-edits`,
       {method: 'POST'},
     ),
+});
+
+export const createVersionsApi = (client: ApiClient) => ({
+  ...createVersionReadApi(client),
+  ...createVersionWriteApi(client),
 });

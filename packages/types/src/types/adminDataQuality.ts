@@ -61,3 +61,21 @@ export type AdminDataQualityActionResult = {
   /** Present when the action created a new recipe version (reword). */
   versionId?: string;
 };
+
+/**
+ * One recipe's result in a Backfill all run (#903): the outcome of
+ * the same auto-generation flow the per-entry Generate image action
+ * runs, reported per recipe so a failure is visible in the page
+ * instead of silent (#826's root defect).
+ */
+export type AdminDataQualityImageBackfillResult = {
+  recipeId: string;
+  title: string;
+  /** Machine outcome of the auto-generation flow, e.g. `attached`. */
+  outcome: string;
+};
+
+/** Backfill all (#903): every no-image queue entry, processed sequentially. */
+export type AdminDataQualityImageBackfillResponse = {
+  results: AdminDataQualityImageBackfillResult[];
+};

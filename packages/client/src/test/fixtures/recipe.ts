@@ -7,6 +7,61 @@ import type {
 
 export const VERSION_ID = 'version-uuid-1';
 
+const recipeNutritionFields = (): Pick<
+  RecipeDetail,
+  | 'satietyScore'
+  | 'nutritionStatus'
+  | 'calories'
+  | 'proteinG'
+  | 'carbsG'
+  | 'fatG'
+  | 'nutrition'
+  | 'communityRating'
+> => ({
+  satietyScore: null,
+  nutritionStatus: null,
+  calories: null,
+  proteinG: null,
+  carbsG: null,
+  fatG: null,
+  nutrition: null,
+  communityRating: null,
+});
+
+const recipeIngredients = (): RecipeDetail['ingredients'] => [
+  {
+    id: 'i-1',
+    recipeVersionId: VERSION_ID,
+    sortOrder: 0,
+    name: 'Flour',
+    quantity: 2,
+    unit: 'cups',
+    notes: null,
+    isOptional: false,
+  },
+];
+
+const recipeInstructions = (): RecipeDetail['instructions'] => [
+  {
+    id: 'ins-1',
+    recipeVersionId: VERSION_ID,
+    stepNumber: 1,
+    body: 'Mix dry ingredients',
+    estimatedDurationMin: null,
+    ingredientReferences: [],
+  },
+];
+
+const recipeTags = (): RecipeDetail['tags'] => [
+  {
+    id: 'tag-1',
+    userId: 'user-uuid-1',
+    name: 'Dinner',
+    color: '#6366f1',
+    isPreset: false,
+  },
+];
+
 export const makeRecipeDetail = (
   overrides: Partial<RecipeDetail> = {},
 ): RecipeDetail => ({
@@ -30,45 +85,10 @@ export const makeRecipeDetail = (
   createdVia: 'manual',
   createdAt: '2024-01-01T00:00:00.000Z',
   updatedAt: '2024-01-01T00:00:00.000Z',
-  satietyScore: null,
-  nutritionStatus: null,
-  calories: null,
-  proteinG: null,
-  carbsG: null,
-  fatG: null,
-  nutrition: null,
-  communityRating: null,
-  ingredients: [
-    {
-      id: 'i-1',
-      recipeVersionId: VERSION_ID,
-      sortOrder: 0,
-      name: 'Flour',
-      quantity: 2,
-      unit: 'cups',
-      notes: null,
-      isOptional: false,
-    },
-  ],
-  instructions: [
-    {
-      id: 'ins-1',
-      recipeVersionId: VERSION_ID,
-      stepNumber: 1,
-      body: 'Mix dry ingredients',
-      estimatedDurationMin: null,
-      ingredientReferences: [],
-    },
-  ],
-  tags: [
-    {
-      id: 'tag-1',
-      userId: 'user-uuid-1',
-      name: 'Dinner',
-      color: '#6366f1',
-      isPreset: false,
-    },
-  ],
+  ...recipeNutritionFields(),
+  ingredients: recipeIngredients(),
+  instructions: recipeInstructions(),
+  tags: recipeTags(),
   ...overrides,
 });
 
