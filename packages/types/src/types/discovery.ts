@@ -1,4 +1,7 @@
-import type {PublicRecipeDiscoveryItem} from './recipe.js';
+import type {
+  PublicRecipeDiscoveryItem,
+  RecipeVisibility,
+} from './recipe.js';
 
 /**
  * Discovery models (#622, tranche 1).
@@ -8,8 +11,18 @@ import type {PublicRecipeDiscoveryItem} from './recipe.js';
  */
 export type SavedRecipe = {userId: string; recipeId: string; createdAt: string};
 
-/** A saved recipe joined with the card data the browse surfaces render. */
-export type SavedRecipeItem = SavedRecipe & {title: string};
+/**
+ * A saved recipe joined with the full card data the browse surfaces render
+ * (#794 tranche 1): the PublicRecipeDiscoveryItem fields (slug, image,
+ * author display name, rating/satiety meta, tags, nutrition summary),
+ * flattened onto the save. `visibility` is the recipe's actual visibility —
+ * a saved recipe surfaces only while it is public, owned by the saver, or
+ * shared with the saver, so it is not always 'public'.
+ */
+export type SavedRecipeItem = SavedRecipe &
+  Omit<PublicRecipeDiscoveryItem, 'id' | 'visibility'> & {
+    visibility: RecipeVisibility;
+  };
 
 /**
  * Hard hide ("not interested"): the recipe is excluded from every discovery

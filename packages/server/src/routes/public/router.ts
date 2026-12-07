@@ -11,7 +11,9 @@ type QueryFn = typeof defaultQuery;
 
 export const createPublicRecipesRouter = (queryFn: QueryFn) => {
   const router = Router();
-  router.get('/', (req, res) => listPublicRecipes(req, res, queryFn));
+  router.get('/', optionalAuth, (req, res) =>
+    listPublicRecipes(req, res, queryFn),
+  );
   router.get('/:id', optionalAuth, (req, res) =>
     getPublicRecipe(req, res, queryFn),
   );
