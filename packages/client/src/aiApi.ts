@@ -36,6 +36,29 @@ const createGenerateDescription =
       {method: 'POST', body: JSON.stringify(input)},
     );
 
+const createNutrition =
+  (client: ApiClient) => (recipeId: string, options?: {refresh?: boolean}) => {
+    const params = new URLSearchParams();
+    if (options?.refresh) {
+      params.set('refresh', 'true');
+    }
+    const query = params.toString();
+    return client.fetch<NutritionInfo>(
+      `/recipes/${recipeId}/ai/nutrition${query ? `?${query}` : ''}`,
+    );
+  };
+
+const createSubstitutions =
+  (client: ApiClient) => (recipeId: string, missing: string[]) => {
+    const params = new URLSearchParams();
+    for (const item of missing) {
+      params.append('missing', item);
+    }
+    return client.fetch<Substitution[]>(
+      `/recipes/${recipeId}/ai/substitutions?${params.toString()}`,
+    );
+  };
+
 export type LinkIngredientsInput = {
   ingredients: {id: string; name: string}[];
   instructions: {id: string; body: string}[];
@@ -47,25 +70,8 @@ export type LinkIngredientsResult = {
 };
 
 export const createAiApi = (client: ApiClient) => ({
-  nutrition: (recipeId: string, options?: {refresh?: boolean}) => {
-    const params = new URLSearchParams();
-    if (options?.refresh) {
-      params.set('refresh', 'true');
-    }
-    const query = params.toString();
-    return client.fetch<NutritionInfo>(
-      `/recipes/${recipeId}/ai/nutrition${query ? `?${query}` : ''}`,
-    );
-  },
-  substitutions: (recipeId: string, missing: string[]) => {
-    const params = new URLSearchParams();
-    for (const item of missing) {
-      params.append('missing', item);
-    }
-    return client.fetch<Substitution[]>(
-      `/recipes/${recipeId}/ai/substitutions?${params.toString()}`,
-    );
-  },
+  nutrition: createNutrition(client),
+  substitutions: createSubstitutions(client),
   generateImage: (input: GenerateImageInput) =>
     client.fetch<GenerateImageResult>('/recipes/ai/generate-image', {
       method: 'POST',

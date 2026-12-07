@@ -88,6 +88,20 @@ const applyAuthorField = (
   }
 };
 
+const applyImageAndDateFields = (
+  jsonLd: Record<string, unknown>,
+  recipe: PublicRecipeDetail,
+): void => {
+  // The recipe model carries exactly one image URL; emit what exists
+  // and never fabricate aspect-ratio crops that were never generated.
+  if (recipe.imageUrl) {
+    jsonLd['image'] = recipe.imageUrl;
+  }
+  if (recipe.createdAt) {
+    jsonLd['datePublished'] = recipe.createdAt;
+  }
+};
+
 /** Preset course tags (002_seed_preset_tags.sql) shown as tag pills. */
 
 export const buildRecipeJsonLd = (
@@ -110,16 +124,7 @@ export const buildRecipeJsonLd = (
     })),
   };
 
-  // The recipe model carries exactly one image URL; emit what exists
-  // and never fabricate aspect-ratio crops that were never generated.
-  if (recipe.imageUrl) {
-    jsonLd['image'] = recipe.imageUrl;
-  }
-
-  if (recipe.createdAt) {
-    jsonLd['datePublished'] = recipe.createdAt;
-  }
-
+  applyImageAndDateFields(jsonLd, recipe);
   applyRecipeTimingFields(jsonLd, recipe);
   applyAuthorField(jsonLd, recipe);
   applyCategoryCuisineKeywords(jsonLd, recipe);

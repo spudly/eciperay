@@ -14,6 +14,7 @@ import {parseWithClaude} from '../../lib/parseWithClaude.js';
 import {AiResponseParseError} from '../../lib/validate.js';
 import {RecipeImportError} from '../../lib/recipeImportToInput.js';
 import {prepareImportedRecipeInput} from '../../lib/prepareImportedRecipeInput.js';
+import {logDroppedSourceTagNames} from '../../lib/resolveSourceTagIds.js';
 import {saveNewRecipeFromInput} from '../../lib/saveRecipeFromInput.js';
 import {
   IMPORT_TEXT_PLAIN_MAX,
@@ -129,6 +130,7 @@ export const importFromText = async (
     }
     throw error;
   }
+  let droppedSourceTagNames: string[] = [];
   try {
     let input: Awaited<ReturnType<typeof prepareImportedRecipeInput>>;
     try {
@@ -142,6 +144,9 @@ export const importFromText = async (
             userId: req.userId,
             queryFn,
             signal,
+            onDroppedSourceTagNames: names => {
+              droppedSourceTagNames = names;
+            },
             // #609 tranche 2: pasted text can carry the source's
             // narrative prose; its description is rewritten or
             // dropped, never saved verbatim.
@@ -256,6 +261,7 @@ export const importFromText = async (
       }
     }
     const {recipeId, versionId, recipe} = saved;
+    logDroppedSourceTagNames(recipeId, droppedSourceTagNames);
     if (imageCandidate) {
       // resolveImportedImageUrl bounds itself and resolves null on a
       // download/upload timeout; this race is the route-level backstop

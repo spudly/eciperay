@@ -7,8 +7,7 @@ import type {
 
 import type {ApiClient} from './createApiClient.js';
 
-/* eslint-disable max-lines-per-function -- API method map */
-export const createTweakAiApi = (client: ApiClient) => ({
+const createSessionApi = (client: ApiClient) => ({
   start: (recipeId: string, prompt: string) =>
     client.fetch<CreateTweakAiSessionResult>(
       `/recipes/${recipeId}/tweak-ai-sessions`,
@@ -23,6 +22,9 @@ export const createTweakAiApi = (client: ApiClient) => ({
       `/recipes/${recipeId}/tweak-ai-sessions/${sessionId}/messages`,
       {method: 'POST', body: JSON.stringify({content})},
     ),
+});
+
+const createSessionActionApi = (client: ApiClient) => ({
   approvePlan: (recipeId: string, sessionId: string) =>
     client.fetch<TweakAiImplementResult>(
       `/recipes/${recipeId}/tweak-ai-sessions/${sessionId}/approve-plan`,
@@ -43,4 +45,9 @@ export const createTweakAiApi = (client: ApiClient) => ({
       `/recipes/${recipeId}/tweak-ai-sessions/${sessionId}/cancel`,
       {method: 'POST'},
     ),
+});
+
+export const createTweakAiApi = (client: ApiClient) => ({
+  ...createSessionApi(client),
+  ...createSessionActionApi(client),
 });

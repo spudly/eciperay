@@ -47,6 +47,109 @@ export const supabaseAuthStorageKeys = (
   }
 };
 
+const resolveStorageKeys = async (
+  storage: AuthSessionStorage,
+  ownKeys: readonly string[] | null,
+): Promise<string[]> => {
+  if (ownKeys) {
+    const present = await Promise.all(
+      ownKeys.map(async key => {
+        const value = await storage.getItem(key);
+        if (value === null) {
+          return null;
+        }
+        return key;
+      }),
+    );
+    return present.filter((key): key is string => key !== null);
+  }
+  const allKeys = await storage.getAllKeys();
+  return allKeys.filter(key => SUPABASE_AUTH_STORAGE_KEY.test(key));
+};
+
+type StoredIdentity = {
+  identityBaseline: string | null;
+  belongsToRejectedSession: boolean;
+};
+
+const readStoredIdentity = async (
+  storage: AuthSessionStorage,
+  mainKey: string | undefined,
+  session: Session,
+): Promise<StoredIdentity> => {
+  if (!mainKey) {
+    return {identityBaseline: null, belongsToRejectedSession: true};
+  }
+  const stored = await storage.getItem(mainKey);
+  if (!stored) {
+    return {identityBaseline: null, belongsToRejectedSession: true};
+  }
+  try {
+    const parsed: unknown = JSON.parse(stored);
+    const storedToken =
+      parsed !== null && typeof parsed === 'object' && 'access_token' in parsed
+        ? (parsed as {access_token?: unknown}).access_token
+        : undefined;
+    if (
+      typeof storedToken === 'string' &&
+      storedToken !== session.access_token
+    ) {
+      return {identityBaseline: stored, belongsToRejectedSession: false};
+    }
+  } catch {
+    // Unparseable stored value: it cannot belong to a working newer
+    // session, so it is safe to remove.
+  }
+  return {identityBaseline: stored, belongsToRejectedSession: true};
+};
+
+const removeStoredKeys = async (
+  storage: AuthSessionStorage,
+  keys: string[],
+  mainKey: string | undefined,
+  identityBaseline: string | null,
+): Promise<boolean> => {
+  if (keys.length === 0) {
+    return true;
+  }
+  if (identityBaseline !== null && mainKey) {
+    // Confirm the identity immediately before removal: a value that
+    // changed since the identity read is a replacement session
+    // persisted in between, and its keys must be spared.
+    const confirmed = await storage.getItem(mainKey);
+    if (confirmed !== identityBaseline) {
+      return false;
+    }
+  }
+  await storage.removeMany(keys);
+  return true;
+};
+
+const clearStoredSession = async (
+  storage: AuthSessionStorage,
+  ownStorageKeys: readonly string[] | null | undefined,
+  session: Session,
+): Promise<boolean> => {
+  try {
+    const ownKeys = ownStorageKeys ?? null;
+    const keys = await resolveStorageKeys(storage, ownKeys);
+    const mainKey = ownKeys
+      ? ownKeys[0]
+      : keys.find(key => SUPABASE_AUTH_MAIN_KEY.test(key));
+    const {identityBaseline, belongsToRejectedSession} =
+      await readStoredIdentity(storage, mainKey, session);
+    if (!belongsToRejectedSession) {
+      return false;
+    }
+    return await removeStoredKeys(storage, keys, mainKey, identityBaseline);
+  } catch {
+    // Storage unavailable (private mode / quota): nothing more can be
+    // cleared locally; the caller still surfaces the sign-out failure and
+    // runs the signed-out cleanup.
+    return true;
+  }
+};
+
 /**
  * Builds the persisted-session clear both hosts inject into the lifecycle.
  * When `ownStorageKeys` are given (web, derived from the configured
@@ -68,71 +171,6 @@ export const createClearStoredSession = (
   storage: AuthSessionStorage,
   ownStorageKeys?: readonly string[] | null,
 ): ClearStoredSession => {
-  return async (session: Session): Promise<boolean> => {
-    try {
-      const ownKeys = ownStorageKeys ?? null;
-      let keys: string[];
-      if (ownKeys) {
-        const present = await Promise.all(
-          ownKeys.map(async key => {
-            const value = await storage.getItem(key);
-            if (value === null) {
-              return null;
-            }
-            return key;
-          }),
-        );
-        keys = present.filter((key): key is string => key !== null);
-      } else {
-        const allKeys = await storage.getAllKeys();
-        keys = allKeys.filter(key => SUPABASE_AUTH_STORAGE_KEY.test(key));
-      }
-      const mainKey = ownKeys
-        ? ownKeys[0]
-        : keys.find(key => SUPABASE_AUTH_MAIN_KEY.test(key));
-      let identityBaseline: string | null = null;
-      if (mainKey) {
-        const stored = await storage.getItem(mainKey);
-        if (stored) {
-          identityBaseline = stored;
-          try {
-            const parsed: unknown = JSON.parse(stored);
-            const storedToken =
-              parsed !== null &&
-              typeof parsed === 'object' &&
-              'access_token' in parsed
-                ? (parsed as {access_token?: unknown}).access_token
-                : undefined;
-            if (
-              typeof storedToken === 'string' &&
-              storedToken !== session.access_token
-            ) {
-              return false;
-            }
-          } catch {
-            // Unparseable stored value: it cannot belong to a working newer
-            // session, so it is safe to remove.
-          }
-        }
-      }
-      if (keys.length > 0) {
-        if (identityBaseline !== null && mainKey) {
-          // Confirm the identity immediately before removal: a value that
-          // changed since the identity read is a replacement session
-          // persisted in between, and its keys must be spared.
-          const confirmed = await storage.getItem(mainKey);
-          if (confirmed !== identityBaseline) {
-            return false;
-          }
-        }
-        await storage.removeMany(keys);
-      }
-      return true;
-    } catch {
-      // Storage unavailable (private mode / quota): nothing more can be
-      // cleared locally; the caller still surfaces the sign-out failure and
-      // runs the signed-out cleanup.
-      return true;
-    }
-  };
+  return async (session: Session): Promise<boolean> =>
+    clearStoredSession(storage, ownStorageKeys, session);
 };

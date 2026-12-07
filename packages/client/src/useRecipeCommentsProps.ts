@@ -1,3 +1,4 @@
+import type {RecipeComment} from '@eciperay/types';
 import {useLingui} from '@lingui/react';
 import {useQuery} from '@tanstack/react-query';
 import {useState} from 'react';
@@ -5,6 +6,7 @@ import {useState} from 'react';
 import {useAuth} from './AuthProvider.js';
 import type {EciperayClient} from './createEciperayClient.js';
 import {queryKeys} from './queryKeys.js';
+import {buildRecipeCommentsProps} from './recipeCommentsPropsBuilders.js';
 import {useRecipeCommentMutations} from './useRecipeCommentMutations.js';
 import type {RecipeCommentsViewProps} from './ui/recipeDetailViewComponents.js';
 
@@ -43,33 +45,32 @@ export type UseRecipeCommentsPropsOptions = {
  * comment list (the composed section rendered the message above the
  * list).
  */
-export const useRecipeCommentsProps = (
-  client: EciperayClient,
-  {
-    recipeId,
-    ownerUserId,
-    shareToken,
-    publicList = false,
-    surfaceMutationErrors = false,
-  }: UseRecipeCommentsPropsOptions,
-): RecipeCommentsViewProps => {
-  const {i18n} = useLingui();
-  const {session} = useAuth();
-  const currentUserId = session?.user.id;
+
+const useCommentDraftState = () => {
   const [draft, setDraft] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
   const [commentError, setCommentError] = useState<string | null>(null);
+  return {
+    draft,
+    setDraft,
+    editingId,
+    setEditingId,
+    editDraft,
+    setEditDraft,
+    commentError,
+    setCommentError,
+  };
+};
 
+type CommentDraftState = ReturnType<typeof useCommentDraftState>;
+
+const useCommentsQuery = (client: EciperayClient, options: Options) => {
+  const {recipeId, shareToken, publicList = false} = options;
   const commentsQueryKey = publicList
     ? queryKeys.recipeComments(recipeId, shareToken)
     : queryKeys.recipeComments(recipeId);
-
-  const {
-    data,
-    isLoading,
-    error: queryError,
-  } = useQuery({
+  const query = useQuery({
     queryKey: commentsQueryKey,
     queryFn: () =>
       publicList
@@ -79,88 +80,56 @@ export const useRecipeCommentsProps = (
     // (empty id); the detail hosts always have an id.
     enabled: recipeId.length > 0,
   });
-  const comments = Array.isArray(data) ? data : [];
+  const comments: RecipeComment[] = Array.isArray(query.data)
+    ? query.data
+    : [];
+  return {commentsQueryKey, comments, ...query};
+};
 
-  const {createMutation, updateMutation, deleteMutation} =
-    useRecipeCommentMutations({
-      client,
-      recipeId,
-      commentsQueryKey,
-      surfaceMutationErrors,
-      i18n,
-      setDraft,
-      setEditingId,
-      setEditDraft,
-      setCommentError,
-    });
+type Options = UseRecipeCommentsPropsOptions;
 
+type CommentsMutationsArgs = {
+  client: EciperayClient;
+  options: Options;
+  commentsQueryKey: readonly unknown[];
+  i18n: ReturnType<typeof useLingui>['i18n'];
+  state: CommentDraftState;
+};
 
-  return {
-    comments: comments.map(comment => ({
-      id: comment.id,
-      authorName:
-        comment.authorDisplayName?.trim() ??
-        i18n._({id: 'recipeComments.anonymousAuthor', message: 'Anonymous'}),
-      body: comment.body,
-      isStale: comment.isStale,
-      canEdit: comment.authorUserId === currentUserId,
-      // A signed-out viewer has no id: without the guard, the public
-      // page's omitted ownerUserId (undefined) would equal the viewer's
-      // undefined id and grant delete eligibility on every comment.
-      canDelete:
-        currentUserId !== undefined &&
-        (comment.authorUserId === currentUserId ||
-          ownerUserId === currentUserId),
-    })),
-    loading: isLoading,
-    error:
-      commentError ??
-      (queryError
-        ? i18n._({
-            id: 'recipeComments.loadError',
-            message: "Couldn't load comments.",
-          })
-        : null),
-    staleHintLabel: i18n._({
-      id: 'recipeComments.staleHint',
-      message: 'This comment dates from an earlier version — the recipe may have evolved since.',
-    }),
-    editingCommentId: editingId,
-    editDraft,
-    isUpdatePending: updateMutation.isPending,
-    isDeletePending: deleteMutation.isPending,
-    onEditDraftChange: setEditDraft,
-    onStartEdit: (commentId: string) => {
-      const comment = comments.find(item => item.id === commentId);
-      if (!comment) {
-        return;
-      }
-      setEditingId(comment.id);
-      setEditDraft(comment.body);
-    },
-    onCancelEdit: () => {
-      setEditingId(null);
-      setEditDraft('');
-    },
-    onSaveEdit: (commentId: string) => {
-      updateMutation.mutate({commentId, body: editDraft.trim()});
-    },
-    onDeleteComment: (commentId: string) => {
-      deleteMutation.mutate(commentId);
-    },
-    ...(currentUserId
-      ? {
-          draft,
-          onDraftChange: setDraft,
-          onPost: () => {
-            createMutation.mutate(draft.trim());
-          },
-          isPostPending: createMutation.isPending,
-          composerPlaceholder: i18n._({
-            id: 'recipeComments.composerPlaceholder',
-            message: 'Add a comment',
-          }),
-        }
-      : {}),
-  };
+const useCommentsMutations = (args: CommentsMutationsArgs) =>
+  useRecipeCommentMutations({
+    client: args.client,
+    recipeId: args.options.recipeId,
+    commentsQueryKey: args.commentsQueryKey,
+    surfaceMutationErrors: args.options.surfaceMutationErrors ?? false,
+    i18n: args.i18n,
+    setDraft: args.state.setDraft,
+    setEditingId: args.state.setEditingId,
+    setEditDraft: args.state.setEditDraft,
+    setCommentError: args.state.setCommentError,
+  });
+
+export const useRecipeCommentsProps = (
+  client: EciperayClient,
+  options: UseRecipeCommentsPropsOptions,
+): RecipeCommentsViewProps => {
+  const {i18n} = useLingui();
+  const {session} = useAuth();
+  const state = useCommentDraftState();
+  const query = useCommentsQuery(client, options);
+  const mutations = useCommentsMutations({
+    client,
+    options,
+    commentsQueryKey: query.commentsQueryKey,
+    i18n,
+    state,
+  });
+  return buildRecipeCommentsProps({
+    i18n,
+    currentUserId: session?.user.id,
+    ownerUserId: options.ownerUserId,
+    state,
+    query,
+    mutations,
+  });
 };
