@@ -7,7 +7,7 @@ h1{font-size:28px;margin-bottom:4px}.meta{color:#666;font-size:14px;margin-botto
 h2{font-size:18px;border-bottom:1px solid #ddd;padding-bottom:4px;margin-top:24px}
 ul,ol{padding-left:20px;line-height:1.8}`;
 
-export const escapeHtml = (value: string): string =>
+const escapeHtml = (value: string): string =>
   value
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
