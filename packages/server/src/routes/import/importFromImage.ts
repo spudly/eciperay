@@ -35,6 +35,7 @@ narrative prose printed around the recipe:
   "servings": number,
   "prepTimeMin": number | null,
   "cookTimeMin": number | null,
+  "totalTimeMin": number | null,
   "ingredients": [{"sortOrder": number, "name": string, "quantity": number|null, "unit": string|null, "notes": string|null, "isOptional": false}],
   "instructions": [{"stepNumber": number, "body": string}]
 }`;
@@ -117,7 +118,11 @@ export const importFromImage = async (
   try {
     let droppedSourceTagNames: string[] = [];
     const input = await prepareImportedRecipeInput({
-      recipe: {...parsed, sourceUrl: parsed.sourceUrl ?? null},
+      recipe: {
+        ...parsed,
+        totalTimeMin: parsed.totalTimeMin ?? null,
+        sourceUrl: parsed.sourceUrl ?? null,
+      },
       userId: req.userId,
       queryFn,
       onDroppedSourceTagNames: names => {

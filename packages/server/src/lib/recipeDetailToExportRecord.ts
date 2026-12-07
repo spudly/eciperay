@@ -17,6 +17,7 @@ export const recipeDetailToExportRecord = (
   yieldText: detail.yieldText ?? null,
   prepTimeMin: detail.prepTimeMin,
   cookTimeMin: detail.cookTimeMin,
+  totalTimeMin: detail.totalTimeMin,
   starRating: null,
   sourceUrl: detail.sourceUrl,
   tips: [...tips],

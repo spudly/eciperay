@@ -55,6 +55,7 @@ export type GuestRecipe = Pick<
   | 'servings'
   | 'prepTimeMin'
   | 'cookTimeMin'
+  | 'totalTimeMin'
   | 'imageUrl'
   | 'tags'
   | 'provenance'

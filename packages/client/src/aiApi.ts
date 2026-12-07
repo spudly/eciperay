@@ -25,6 +25,7 @@ type GenerateDescriptionInput = {
   instructions?: string[];
   prepTimeMin?: number | null;
   cookTimeMin?: number | null;
+  totalTimeMin?: number | null;
 };
 
 type GenerateDescriptionResult = {description: string};

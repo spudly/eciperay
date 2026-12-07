@@ -66,6 +66,7 @@ export type Recipe = {
   yieldText?: string | null;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
+  totalTimeMin: number | null;
   imageUrl: string | null;
   sourceUrl: string | null;
   createdVia: VersionCreatedVia;
@@ -98,6 +99,7 @@ export type RecipeInput = {
   yieldText?: string | null;
   prepTimeMin?: number | null;
   cookTimeMin?: number | null;
+  totalTimeMin?: number | null;
   imageUrl?: string | null;
   sourceUrl?: string | null;
   /**
@@ -129,6 +131,7 @@ export type RecipeMetadataInput = {
   yieldText?: string | null;
   prepTimeMin?: number | null;
   cookTimeMin?: number | null;
+  totalTimeMin?: number | null;
   imageUrl?: string | null;
   sourceUrl?: string | null;
   tagIds: string[];
@@ -146,6 +149,7 @@ export type RecipeUpdatePatch = {
   yieldText?: string | null;
   prepTimeMin?: number | null;
   cookTimeMin?: number | null;
+  totalTimeMin?: number | null;
   sourceUrl?: string | null;
   /** Version tips (#635); providing the list replaces the stored one. */
   tips?: string[];
@@ -216,6 +220,7 @@ export type PublicRecipeDiscoveryItem = {
   yieldText?: string | null;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
+  totalTimeMin: number | null;
   imageUrl: string | null;
   visibility: 'public';
   authorDisplayName: string | null;

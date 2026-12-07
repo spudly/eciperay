@@ -203,6 +203,7 @@ describe('RecipeGuestHost (#798 tranche A)', () => {
         tips: ['Rest the dough overnight'],
         prepTimeMin: null,
         cookTimeMin: null,
+        totalTimeMin: null,
       },
     });
     expect(await screen.findByText('Test Recipe')).toBeInTheDocument();

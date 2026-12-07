@@ -18,6 +18,7 @@ describe('publicRecipeToRecipeDetail', () => {
       servings: 4,
       prepTimeMin: null,
       cookTimeMin: null,
+      totalTimeMin: null,
       imageUrl: null,
       sourceUrl: null,
       createdVia: 'manual',

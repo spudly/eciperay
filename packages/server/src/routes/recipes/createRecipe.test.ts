@@ -50,6 +50,7 @@ describe('POST /recipes', () => {
           description: null,
           prepTimeMin: null,
           cookTimeMin: null,
+          totalTimeMin: null,
           ingredients: [
             makeIngredientInput({quantity: null, unit: null, notes: null}),
           ],

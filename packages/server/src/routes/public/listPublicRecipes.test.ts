@@ -72,6 +72,7 @@ describe('GET /public/recipes', () => {
       yieldText: null,
       prepTimeMin: 10,
       cookTimeMin: 20,
+      totalTimeMin: null,
       imageUrl: 'https://cdn.example/pasta.jpg',
       visibility: 'public',
       authorDisplayName: 'Chef Alex',

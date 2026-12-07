@@ -19,6 +19,7 @@ describe('recipeSeo', () => {
       servings: 4,
       prepTimeMin: 10,
       cookTimeMin: 25,
+      totalTimeMin: null,
       imageUrl: 'https://cdn.example/pasta.jpg',
       visibility: 'public',
     });
@@ -137,6 +138,14 @@ describe('recipeSeo', () => {
       'https://www.eciperay.com/recipe/r1/pasta',
     );
     expect(bothZero['totalTime']).toBeUndefined();
+  });
+
+  test('emits a stored totalTime when prep and cook are unknown (#899)', () => {
+    const jsonLd = buildRecipeJsonLd(
+      {...recipe, prepTimeMin: null, cookTimeMin: null, totalTimeMin: 75},
+      'https://www.eciperay.com/recipe/r1/pasta',
+    );
+    expect(jsonLd['totalTime']).toBe('PT1H15M');
   });
 
   test('omits totalTime when either prep or cook time is unknown', () => {
@@ -371,6 +380,7 @@ describe('recipeSeo', () => {
           servings: 4,
           prepTimeMin: null,
           cookTimeMin: null,
+          totalTimeMin: null,
           imageUrl: null,
           visibility: 'public',
           authorDisplayName: 'Chef Alex',
@@ -392,6 +402,7 @@ describe('recipeSeo', () => {
           servings: 2,
           prepTimeMin: null,
           cookTimeMin: null,
+          totalTimeMin: null,
           imageUrl: null,
           visibility: 'public',
           authorDisplayName: null,

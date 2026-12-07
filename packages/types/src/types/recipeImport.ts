@@ -9,6 +9,7 @@ export type RecipeImport = {
   yieldText?: string | null;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
+  totalTimeMin: number | null;
   sourceUrl: string | null;
   /** The source author's name as stated by the source (#900: schema.org `author` on a URL import); null when the source named no author. Stored on the recipe's provenance record at save. */
   sourceAuthor?: string | null;

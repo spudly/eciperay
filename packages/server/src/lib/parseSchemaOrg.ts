@@ -20,6 +20,7 @@ type SchemaRecipe = {
   'recipeYield'?: string | number | (string | number)[];
   'prepTime'?: string;
   'cookTime'?: string;
+  'totalTime'?: string;
   'recipeIngredient'?: string[];
   'recipeInstructions'?: SchemaInstruction[];
   'recipeCategory'?: string | string[];
@@ -359,6 +360,7 @@ const toRecipeImport = (recipe: SchemaRecipe, $: CheerioAPI): RecipeImport => {
     yieldText: parsedYield.yieldText,
     prepTimeMin: parseDuration(recipe.prepTime ?? ''),
     cookTimeMin: parseDuration(recipe.cookTime ?? ''),
+    totalTimeMin: parseDuration(recipe.totalTime ?? ''),
     sourceUrl: null,
     sourceAuthor: parseAuthorName(recipe.author),
     sourceTagNames: toSourceTagNames(recipe),

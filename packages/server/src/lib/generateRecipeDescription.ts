@@ -6,6 +6,7 @@ type RecipeDescriptionContext = {
   instructions: string[];
   prepTimeMin?: number | null;
   cookTimeMin?: number | null;
+  totalTimeMin?: number | null;
 };
 
 const formatTime = (minutes: number | null | undefined): string | null => {
@@ -21,6 +22,7 @@ export const generateRecipeDescription = async ({
   instructions,
   prepTimeMin,
   cookTimeMin,
+  totalTimeMin,
 }: RecipeDescriptionContext): Promise<string> => {
   const ingredientList =
     ingredients.filter(Boolean).join(', ') || 'various ingredients';
@@ -28,9 +30,11 @@ export const generateRecipeDescription = async ({
     instructions.filter(Boolean).join('\n') || 'No instructions provided';
   const prepTime = formatTime(prepTimeMin);
   const cookTime = formatTime(cookTimeMin);
+  const totalTime = formatTime(totalTimeMin);
   const timingParts = [
     prepTime && `Prep: ${prepTime}`,
     cookTime && `Cook: ${cookTime}`,
+    totalTime && `Total: ${totalTime}`,
   ]
     .filter(Boolean)
     .join(', ');

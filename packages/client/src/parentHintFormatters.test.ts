@@ -11,6 +11,7 @@ describe('formatParentScalarHint', () => {
     description: '',
     prepTimeMin: null,
     cookTimeMin: null,
+    totalTimeMin: null,
     imageUrl: null,
     sourceUrl: null,
   });
@@ -53,6 +54,7 @@ describe('formatParentScalarHint', () => {
       servings: 6,
       prepTimeMin: 15,
       cookTimeMin: 45,
+      totalTimeMin: null,
       sourceUrl: 'https://example.com/recipe',
     });
     expect(formatParentScalarHint(parent, 'title')).toBe('Stew');

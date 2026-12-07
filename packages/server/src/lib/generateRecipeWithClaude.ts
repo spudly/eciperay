@@ -13,6 +13,7 @@ const SYSTEM_PROMPT = `You are a creative recipe developer. Given a user's descr
   "servings": number,
   "prepTimeMin": number | null,
   "cookTimeMin": number | null,
+  "totalTimeMin": number | null,
   "ingredients": [{"sortOrder": number, "name": string, "quantity": number|null, "unit": string|null, "notes": string|null, "isOptional": false}],
   "instructions": [{"stepNumber": number, "body": string}]
 }
@@ -50,6 +51,7 @@ export const generateRecipeWithClaude = async (
       trimmedDescription && trimmedDescription.length > 0
         ? trimmedDescription
         : null,
+    totalTimeMin: parsed.totalTimeMin ?? null,
     sourceUrl: null,
   };
 };

@@ -22,6 +22,7 @@ const RECIPE_JSON = JSON.stringify({
   servings: 8,
   prepTimeMin: null,
   cookTimeMin: null,
+  totalTimeMin: null,
   sourceUrl: null,
   ingredients: [
     {

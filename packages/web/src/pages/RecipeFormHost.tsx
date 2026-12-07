@@ -660,6 +660,7 @@ export const RecipeFormHost = ({
           instructions: instructionBodies,
           prepTimeMin: prepTimeMin === '' ? null : Number(prepTimeMin),
           cookTimeMin: cookTimeMin === '' ? null : Number(cookTimeMin),
+          totalTimeMin: initial.totalTimeMin ?? null,
         });
       setDescription(generatedDescription);
     } catch (error_) {
@@ -908,6 +909,9 @@ export const RecipeFormHost = ({
     servings: Number(servings),
     prepTimeMin: prepTimeMin === '' ? null : Number(prepTimeMin),
     cookTimeMin: cookTimeMin === '' ? null : Number(cookTimeMin),
+    // Total time (#899) has no form field; carry the stored value
+    // through so editing another field never erases it.
+    totalTimeMin: initial.totalTimeMin ?? null,
     imageUrl: pendingImageFile ? null : stripImageCacheKey(imageUrl) || null,
     sourceUrl: sourceUrl || null,
     // Blank rows are editing scaffolding, never content: the server

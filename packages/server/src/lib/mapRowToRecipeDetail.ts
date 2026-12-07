@@ -43,6 +43,8 @@ type RecipeDetailRow = {
   yield_text?: string | null;
   prep_time_min: number | null;
   cook_time_min: number | null;
+  /** Total time (#899); absent on rows from queries that do not select it. */
+  total_time_min?: number | null;
   image_url: string | null;
   source_url: string | null;
   /** Active version's tips (#635); mapped onto RecipeDetail for display (tranche 2) and read by clone/export. */
@@ -73,6 +75,8 @@ export type RecipeListRow = {
   yield_text?: string | null;
   prep_time_min: number | null;
   cook_time_min: number | null;
+  /** Total time (#899); absent on rows from queries that do not select it. */
+  total_time_min?: number | null;
   image_url: string | null;
   source_url: string | null;
   created_via: VersionCreatedVia;
@@ -93,6 +97,8 @@ type VersionDetailRow = {
   yield_text?: string | null;
   prep_time_min: number | null;
   cook_time_min: number | null;
+  /** Total time (#899); absent on rows from queries that do not select it. */
+  total_time_min?: number | null;
   image_url: string | null;
   source_url: string | null;
   /** Version tips (#635); absent/null on rows from before the column existed. */
@@ -144,6 +150,7 @@ export const mapRowToRecipeListItem = (row: RecipeListRow): RecipeDetail => ({
   yieldText: row.yield_text ?? null,
   prepTimeMin: row.prep_time_min,
   cookTimeMin: row.cook_time_min,
+  totalTimeMin: row.total_time_min ?? null,
   imageUrl: row.image_url,
   sourceUrl: row.source_url,
   createdVia: row.created_via,
@@ -167,6 +174,8 @@ export type PublicRecipeDiscoveryRow = {
   yield_text?: string | null;
   prep_time_min: number | null;
   cook_time_min: number | null;
+  /** Total time (#899); absent on rows from queries that do not select it. */
+  total_time_min?: number | null;
   image_url: string | null;
   updated_at: string;
   author_display_name: string | null;
@@ -185,6 +194,7 @@ export const mapRowToPublicRecipeDiscoveryItem = (
   yieldText: row.yield_text ?? null,
   prepTimeMin: row.prep_time_min,
   cookTimeMin: row.cook_time_min,
+  totalTimeMin: row.total_time_min ?? null,
   imageUrl: row.image_url,
   visibility: 'public' as const,
   authorDisplayName: row.author_display_name,
@@ -210,6 +220,7 @@ export const mapRowToRecipeDetail = (row: RecipeDetailRow): RecipeDetail => ({
   yieldText: row.yield_text ?? null,
   prepTimeMin: row.prep_time_min,
   cookTimeMin: row.cook_time_min,
+  totalTimeMin: row.total_time_min ?? null,
   imageUrl: row.image_url,
   sourceUrl: row.source_url,
   createdVia: row.created_via,
@@ -295,6 +306,7 @@ export const mapRowToVersionDetail = (
   yieldText: row.yield_text ?? null,
   prepTimeMin: row.prep_time_min,
   cookTimeMin: row.cook_time_min,
+  totalTimeMin: row.total_time_min ?? null,
   imageUrl: row.image_url,
   sourceUrl: row.source_url,
   tips: row.tips ?? [],

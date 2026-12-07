@@ -82,6 +82,7 @@ describe('RecipesPage', () => {
             title: 'Cake',
             servings: 8,
             cookTimeMin: 45,
+            totalTimeMin: null,
             userId: 'u',
             description: null,
             prepTimeMin: null,
@@ -116,6 +117,7 @@ describe('RecipesPage', () => {
             title: 'Salad',
             servings: 2,
             cookTimeMin: null,
+            totalTimeMin: null,
             userId: 'u',
             description: null,
             prepTimeMin: null,
@@ -138,6 +140,40 @@ describe('RecipesPage', () => {
       expect(screen.getByText('Salad')).toBeInTheDocument();
     });
     expect(screen.getByText(/2 servings/)).toBeInTheDocument();
+  });
+
+  test('lists recipes with the total time when cook time is missing (#899)', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/recipes', () =>
+        HttpResponse.json([
+          {
+            id: '4',
+            title: 'Soup',
+            servings: 4,
+            cookTimeMin: null,
+            totalTimeMin: 45,
+            userId: 'u',
+            description: null,
+            prepTimeMin: null,
+            imageUrl: null,
+            versionId: 'version-1',
+            versionNumber: 1,
+            createdVia: 'manual',
+            sourceUrl: null,
+            createdAt: '',
+            updatedAt: '',
+            ingredients: [],
+            instructions: [],
+            tags: [],
+          },
+        ]),
+      ),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Soup')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/45 min/)).toBeInTheDocument();
   });
 
   test('lists recipes and searches', async () => {
@@ -197,6 +233,7 @@ describe('RecipesPage', () => {
       title: `Recipe ${index}`,
       servings: 4,
       cookTimeMin: null,
+      totalTimeMin: null,
       userId: 'u',
       description: null,
       prepTimeMin: null,
@@ -606,6 +643,7 @@ describe('RecipesPage', () => {
             servings: 4,
             prepTimeMin: 10,
             cookTimeMin: 25,
+            totalTimeMin: null,
             imageUrl: null,
             visibility: 'public',
             authorDisplayName: null,
@@ -1313,6 +1351,7 @@ describe('RecipesPage', () => {
             servings: 4,
             prepTimeMin: 10,
             cookTimeMin: 25,
+            totalTimeMin: null,
             imageUrl: null,
             visibility: 'public',
             authorDisplayName: 'Chef Alex',
@@ -1361,6 +1400,7 @@ describe('RecipesPage', () => {
               servings: 4,
               prepTimeMin: 10,
               cookTimeMin: 25,
+              totalTimeMin: null,
               imageUrl: null,
               visibility: 'public',
               authorDisplayName: 'Chef Alex',
@@ -1507,6 +1547,7 @@ describe('RecipesPage (signed-out public browse)', () => {
     servings: 4,
     prepTimeMin: 10,
     cookTimeMin: 25,
+    totalTimeMin: null,
     imageUrl: null,
     visibility: 'public',
     authorDisplayName: 'Chef Alex',

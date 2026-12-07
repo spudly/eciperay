@@ -27,7 +27,8 @@ const buildBody = (recipe: RecipeDetail): string =>
   `<h1>${escapeHtml(recipe.title)}</h1>
   <p class="meta">${recipe.servings} servings
     ${recipe.prepTimeMin ? `· Prep: ${recipe.prepTimeMin} min` : ''}
-    ${recipe.cookTimeMin ? `· Cook: ${recipe.cookTimeMin} min` : ''}</p>
+    ${recipe.cookTimeMin ? `· Cook: ${recipe.cookTimeMin} min` : ''}
+    ${!recipe.prepTimeMin && !recipe.cookTimeMin && recipe.totalTimeMin ? `· Total: ${recipe.totalTimeMin} min` : ''}</p>
   ${recipe.description ? `<p>${escapeHtml(recipe.description)}</p>` : ''}
   <h2>Ingredients</h2><ul>${sortIngredientsByInstructionUse(recipe.ingredients, recipe.instructions).map(ingredientLine).join('')}</ul>
   <h2>Instructions</h2><ol>${recipe.instructions.map(instructionItem).join('')}</ol>`;

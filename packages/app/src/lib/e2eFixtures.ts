@@ -105,6 +105,7 @@ const buildFixtureRecipe = (spec: FixtureRecipeSpec): RecipeDetail => ({
   servings: spec.servings,
   prepTimeMin: spec.prepTimeMin,
   cookTimeMin: spec.cookTimeMin,
+  totalTimeMin: spec.prepTimeMin + spec.cookTimeMin,
   imageUrl: null,
   sourceUrl: null,
   createdVia: 'manual',

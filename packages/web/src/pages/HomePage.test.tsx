@@ -86,11 +86,31 @@ describe('HomePage', () => {
     expect(submittedBody).toEqual({authorStarRating: 4, notes: 'Great'});
   });
 
+  test('renders a recently viewed recipe with the total time in its subtitle when it has no cook time (#899)', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/recipes/:id', () =>
+        HttpResponse.json({
+          ...makeRecipeDetail({cookTimeMin: null, totalTimeMin: 45}),
+          communityRating: null,
+          viewerRating: null,
+          viewerRatingIsStale: false,
+        }),
+      ),
+    );
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-uuid-1');
+    await renderWithProviders(<HomePage />);
+    expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+    expect(screen.getByText(/45 min/)).toBeInTheDocument();
+  });
+
   test('renders a recently viewed recipe with no cook time in its subtitle', async () => {
     server.use(
       http.get('http://localhost:8080/api/recipes/:id', () =>
         HttpResponse.json({
-          ...makeRecipeDetail({cookTimeMin: null}),
+          // #899: the subtitle falls back to totalTimeMin when
+          // cookTimeMin is null, so both must be null to omit the
+          // time segment.
+          ...makeRecipeDetail({cookTimeMin: null, totalTimeMin: null}),
           communityRating: null,
           viewerRating: null,
           viewerRatingIsStale: false,

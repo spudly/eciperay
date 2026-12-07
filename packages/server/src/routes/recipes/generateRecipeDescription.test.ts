@@ -26,6 +26,7 @@ describe('POST /recipes/ai/generate-description', () => {
         instructions: ['Boil pasta', 'Toss with sauce'],
         prepTimeMin: 10,
         cookTimeMin: 15,
+        totalTimeMin: null,
       });
     expect(res.status).toBe(200);
     expect(responseBody(res)).toEqual({
