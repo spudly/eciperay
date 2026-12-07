@@ -7,6 +7,17 @@ import type {
 
 import type {ApiClient} from './createApiClient.js';
 
+const postDataQualityAction = (
+  client: ApiClient,
+  recipeId: string,
+  action: string,
+  body?: string,
+): Promise<AdminDataQualityActionResult> =>
+  client.fetch<AdminDataQualityActionResult>(
+    `/admin/data-quality/${recipeId}/${action}`,
+    {method: 'POST', ...(body ? {body} : {})},
+  );
+
 /**
  * Admin data-quality API (#831): the aggregate backfill queue across
  * all users plus the in-page mechanical fixes. Every endpoint is
@@ -17,33 +28,22 @@ export const createAdminApi = (client: ApiClient) => ({
   dataQuality: () =>
     client.fetch<AdminDataQualityResponse>('/admin/data-quality'),
   generateImage: (recipeId: string) =>
-    client.fetch<AdminDataQualityActionResult>(
-      `/admin/data-quality/${recipeId}/generate-image`,
-      {method: 'POST'},
-    ),
+    postDataQualityAction(client, recipeId, 'generate-image'),
   generateAllImages: () =>
     client.fetch<AdminDataQualityImageBackfillResponse>(
       '/admin/data-quality/generate-images',
       {method: 'POST'},
     ),
   runLinking: (recipeId: string) =>
-    client.fetch<AdminDataQualityActionResult>(
-      `/admin/data-quality/${recipeId}/link-ingredients`,
-      {method: 'POST'},
-    ),
+    postDataQualityAction(client, recipeId, 'link-ingredients'),
   setProvenance: (recipeId: string, provenance: RecipeProvenance) =>
-    client.fetch<AdminDataQualityActionResult>(
-      `/admin/data-quality/${recipeId}/provenance`,
-      {method: 'POST', body: JSON.stringify(provenance)},
+    postDataQualityAction(
+      client,
+      recipeId,
+      'provenance',
+      JSON.stringify(provenance),
     ),
-  reword: (recipeId: string) =>
-    client.fetch<AdminDataQualityActionResult>(
-      `/admin/data-quality/${recipeId}/reword`,
-      {method: 'POST'},
-    ),
+  reword: (recipeId: string) => postDataQualityAction(client, recipeId, 'reword'),
   makePublic: (recipeId: string) =>
-    client.fetch<AdminDataQualityActionResult>(
-      `/admin/data-quality/${recipeId}/make-public`,
-      {method: 'POST'},
-    ),
+    postDataQualityAction(client, recipeId, 'make-public'),
 });

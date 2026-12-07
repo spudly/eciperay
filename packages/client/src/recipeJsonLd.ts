@@ -5,6 +5,7 @@ import type {
 } from '@eciperay/types';
 
 import {formatScaledIngredientLine} from './recipeScaling.js';
+import {buildSchemaInstructions} from './recipeSchemaInstructions.js';
 import {
   applyCategoryCuisineKeywords,
   applyCommunityRating,
@@ -39,59 +40,6 @@ const formatIngredientForSchema = (ingredient: Ingredient): string =>
     },
     1,
   );
-
-type SchemaInstruction = Record<string, unknown>;
-
-/**
- * Regroup the flat instruction list into schema.org sections (#896):
- * steps before the first heading emit as bare HowToSteps; each heading
- * row opens a HowToSection collecting the step rows that follow it.
- * `position` counts step rows only (continuous across sections, per
- * Stephen's approved answer) and a step's `title` emits as its `name`.
- * Ingredient heading rows are omitted from recipeIngredient — schema.org
- * defines no ingredient grouping, and emitting heading text as an
- * ingredient string would corrupt other parsers.
- */
-const buildSchemaInstructions = (
-  instructions: PublicRecipeDetail['instructions'],
-): SchemaInstruction[] => {
-  const out: SchemaInstruction[] = [];
-  let section: SchemaInstruction | null = null;
-  let sectionSteps: SchemaInstruction[] = [];
-  let position = 0;
-  const flushSection = () => {
-    if (section) {
-      section['itemListElement'] = sectionSteps;
-      out.push(section);
-      section = null;
-      sectionSteps = [];
-    }
-  };
-  for (const row of instructions) {
-    if (row.kind === 'heading') {
-      flushSection();
-      section = {'@type': 'HowToSection', 'name': row.body};
-      sectionSteps = [];
-      continue;
-    }
-    position += 1;
-    const step: SchemaInstruction = {
-      '@type': 'HowToStep',
-      'text': row.body,
-      position,
-    };
-    if (row.title) {
-      step['name'] = row.title;
-    }
-    if (section) {
-      sectionSteps.push(step);
-    } else {
-      out.push(step);
-    }
-  }
-  flushSection();
-  return out;
-};
 
 const buildRecipeDescription = (recipe: PublicRecipeDetail): string => {
   const trimmed = recipe.description?.trim();
@@ -169,6 +117,9 @@ export const buildRecipeJsonLd = (
     'description': buildRecipeDescription(recipe),
     'url': canonicalUrl,
     'recipeYield': recipe.yieldText ?? `${recipe.servings} servings`,
+    // Heading rows are omitted from recipeIngredient — schema.org
+    // defines no ingredient grouping, and emitting heading text as an
+    // ingredient string would corrupt other parsers.
     'recipeIngredient': recipe.ingredients
       .filter(ingredient => ingredient.kind !== 'heading')
       .map(formatIngredientForSchema),
