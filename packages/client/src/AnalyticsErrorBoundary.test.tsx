@@ -7,21 +7,23 @@ import {
   createNoopAnalyticsAdapter,
 } from './createAnalytics.js';
 
+const Broken = () => {
+  throw new Error('render failed');
+};
+
+const silenceConsoleError = () =>
+  jest.spyOn(console, 'error').mockImplementation(() => {
+    void 0;
+  });
+
 describe('AnalyticsErrorBoundaryProvider', () => {
   test('captures render errors through analytics', () => {
     const captureException = jest.fn();
-    const consoleError = jest
-      .spyOn(console, 'error')
-      .mockImplementation(() => {
-        void 0;
-      });
+    const consoleError = silenceConsoleError();
     const analytics = createAnalytics(
       {...createNoopAnalyticsAdapter(), captureException},
       'web',
     );
-    const Broken = () => {
-      throw new Error('render failed');
-    };
     const fallbackLabel = 'fallback';
 
     render(
@@ -38,15 +40,8 @@ describe('AnalyticsErrorBoundaryProvider', () => {
   });
 
   test('renders nothing when no fallback is provided', () => {
-    const consoleError = jest
-      .spyOn(console, 'error')
-      .mockImplementation(() => {
-        void 0;
-      });
+    const consoleError = silenceConsoleError();
     const analytics = createAnalytics(createNoopAnalyticsAdapter(), 'web');
-    const Broken = () => {
-      throw new Error('render failed');
-    };
 
     const {container} = render(
       <AnalyticsProvider analytics={analytics}>

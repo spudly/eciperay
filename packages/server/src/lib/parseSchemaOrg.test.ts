@@ -46,6 +46,44 @@ describe('parseSchemaOrg', () => {
     expect(recipeImportToInput(result).imageUrl).toBeNull();
   });
 
+  test('captures the schema.org author name (#900)', () => {
+    const withAuthor = (author: unknown) =>
+      parseSchemaOrg(
+        load(
+          makeHtml(
+            JSON.stringify({
+              '@type': 'Recipe',
+              'name': 'Pasta',
+              author,
+              'recipeYield': '4',
+              'recipeIngredient': ['200g pasta'],
+              'recipeInstructions': [{text: 'Boil water'}],
+            }),
+          ),
+        ),
+      );
+    // Person object
+    expect(
+      withAuthor({'@type': 'Person', 'name': 'Julia'})?.sourceAuthor,
+    ).toBe('Julia');
+    // Organization object
+    expect(
+      withAuthor({'@type': 'Organization', 'name': 'Test Kitchen'})
+        ?.sourceAuthor,
+    ).toBe('Test Kitchen');
+    // Array of authors: the first usable name wins
+    expect(
+      withAuthor([{'@type': 'Person'}, {'name': '  Julia  Alba '}])
+        ?.sourceAuthor,
+    ).toBe('Julia Alba');
+    // Plain string
+    expect(withAuthor('Julia')?.sourceAuthor).toBe('Julia');
+    // No author stated
+    expect(withAuthor(undefined)?.sourceAuthor).toBeNull();
+    expect(withAuthor({'@type': 'Person'})?.sourceAuthor).toBeNull();
+    expect(withAuthor('   ')?.sourceAuthor).toBeNull();
+  });
+
   test('returns null when no JSON-LD script tags are present', () => {
     const $ = load('<html><head></head></html>');
     expect(parseSchemaOrg($)).toBeNull();
@@ -85,6 +123,28 @@ describe('parseSchemaOrg', () => {
     const $ = load(html);
     const result = parseSchemaOrg($);
     expect(result?.prepTimeMin).toBe(30);
+  });
+
+  test('stores totalTime from a totalTime-only source (#899)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'One Pot Dinner',
+        'recipeYield': '4',
+        'totalTime': 'PT1H15M',
+        'recipeIngredient': ['200g pasta'],
+        'recipeInstructions': [{text: 'Cook everything'}],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.prepTimeMin).toBeNull();
+    expect(result?.cookTimeMin).toBeNull();
+    expect(result?.totalTimeMin).toBe(75);
+    // The stored total survives conversion to the saved recipe input.
+    if (!result) {
+      throw new Error('expected a parse result');
+    }
+    expect(recipeImportToInput(result).totalTimeMin).toBe(75);
   });
 
   test('parses cookTime with hours and minutes', () => {
@@ -720,6 +780,115 @@ describe('parseSchemaOrg with WP Recipe Maker markup', () => {
     const result = parseSchemaOrg($);
     expect(result?.ingredients[1]?.quantity).toBeNull();
     expect(result?.ingredients[1]?.notes).toBe('a few');
+  });
+
+  test('carries category and cuisine strings as source tag names (#898)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Pasta',
+        'recipeCategory': 'Dinner',
+        'recipeCuisine': 'Italian',
+        'recipeIngredient': ['200g pasta'],
+        'recipeInstructions': [{text: 'Boil water'}],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.sourceTagNames).toEqual(['Dinner', 'Italian']);
+  });
+
+  test('contributes every element of an array cuisine (#898)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Fusion bowl',
+        'recipeCuisine': ['Japanese', 'Peruvian'],
+        'recipeIngredient': ['rice'],
+        'recipeInstructions': [{text: 'Mix'}],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.sourceTagNames).toEqual(['Japanese', 'Peruvian']);
+  });
+
+  test('splits a keywords string on commas and takes a keywords array as-is (#898)', () => {
+    const fromString = parseSchemaOrg(
+      load(
+        makeHtml(
+          JSON.stringify({
+            '@type': 'Recipe',
+            'name': 'Pasta',
+            'keywords': 'weeknight, easy , pasta night',
+            'recipeIngredient': ['200g pasta'],
+            'recipeInstructions': [{text: 'Boil water'}],
+          }),
+        ),
+      ),
+    );
+    expect(fromString?.sourceTagNames).toEqual([
+      'weeknight',
+      'easy',
+      'pasta night',
+    ]);
+    const fromArray = parseSchemaOrg(
+      load(
+        makeHtml(
+          JSON.stringify({
+            '@type': 'Recipe',
+            'name': 'Pasta',
+            'keywords': ['weeknight, easy', 'pasta night'],
+            'recipeIngredient': ['200g pasta'],
+            'recipeInstructions': [{text: 'Boil water'}],
+          }),
+        ),
+      ),
+    );
+    expect(fromArray?.sourceTagNames).toEqual([
+      'weeknight, easy',
+      'pasta night',
+    ]);
+  });
+
+  test('dedupes source tag names case-insensitively and drops empties (#898)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Pasta',
+        'recipeCategory': 'Dinner',
+        'recipeCuisine': 'dinner',
+        'keywords': ' , DINNER, Quick, ',
+        'recipeIngredient': ['200g pasta'],
+        'recipeInstructions': [{text: 'Boil water'}],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.sourceTagNames).toEqual(['Dinner', 'Quick']);
+  });
+
+  test('caps source tag names at 10 with category and cuisine surviving (#898)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Pasta',
+        'recipeCategory': 'Dinner',
+        'recipeCuisine': 'Italian',
+        'keywords': Array.from({length: 15}, (_, i) => `keyword-${i + 1}`),
+        'recipeIngredient': ['200g pasta'],
+        'recipeInstructions': [{text: 'Boil water'}],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.sourceTagNames).toHaveLength(10);
+    expect(result?.sourceTagNames?.slice(0, 2)).toEqual([
+      'Dinner',
+      'Italian',
+    ]);
+  });
+
+  test('yields empty source tag names when the source declares none (#898)', () => {
+    const $ = load(makeHtml(RECIPE_JSON));
+    const result = parseSchemaOrg($);
+    expect(result?.sourceTagNames).toEqual([]);
   });
 
   test('falls back to the JSON-LD strings when a WPRM item has no name', () => {

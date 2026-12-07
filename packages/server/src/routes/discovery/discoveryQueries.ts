@@ -464,7 +464,7 @@ export const recordInterestSignal = async (
 export const DISCOVERY_FEED_SQL = `
   select r.id, r.slug, r.visibility,
          rv.title, rv.description, rv.servings, rv.prep_time_min,
-         rv.cook_time_min, rv.image_url, rv.updated_at,
+         rv.cook_time_min, rv.total_time_min, rv.image_url, rv.updated_at,
          case when u.show_author_on_public_recipes
            then u.display_name else null end as author_display_name,
          ${nutritionSelectSql},

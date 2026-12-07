@@ -51,6 +51,8 @@ type SaveRecipeFromInputOptions = {
   createdVia?: VersionCreatedVia;
   /** Explicit provenance detail where the creation path collects one (e.g. cookbook identification for a photo import, #609). */
   provenanceDetail?: string | null;
+  /** Source author name the creation path captured (e.g. the schema.org `author` on a URL import, #900); stored on the provenance record. */
+  provenanceAuthor?: string | null;
 };
 
 export class RecipeNotFoundError extends Error {
@@ -75,7 +77,7 @@ const replaceVersionChildren = async (
 
 const SET_PROVENANCE_SQL = `
   update recipes
-  set provenance_source = $2, provenance_detail = $3, visibility = $4
+  set provenance_source = $2, provenance_detail = $3, provenance_author = $4, visibility = $5
   where id = $1
 `;
 
@@ -85,8 +87,9 @@ const createLineageWithVersion = async (opts: {
   createdVia: VersionCreatedVia;
   queryFn: QueryFn;
   provenanceDetail?: string | null;
+  provenanceAuthor?: string | null;
 }): Promise<CreateRecipeResult> => {
-  const {input, userId, createdVia, queryFn, provenanceDetail} = opts;
+  const {input, userId, createdVia, queryFn, provenanceDetail, provenanceAuthor} = opts;
   // #609: every new recipe records its provenance at creation (derived
   // from the creation path; validated per type) and takes the
   // public-by-default visibility for that provenance. A caller-declared
@@ -115,10 +118,16 @@ const createLineageWithVersion = async (opts: {
   if (!versionId) {
     throw new Error('Failed to create recipe version');
   }
+  // #900: a caller-declared provenance author wins; otherwise the
+  // creation path's captured author (e.g. a URL import's schema.org
+  // author) is stored. Blank names record as no author.
+  const authorName =
+    provenance.author?.trim() || provenanceAuthor?.trim() || null;
   await queryFn(SET_PROVENANCE_SQL, [
     recipeId,
     provenance.source,
     provenance.detail,
+    authorName,
     visibility,
   ]);
   await setActiveVersion(recipeId, versionId, queryFn);
@@ -180,6 +189,7 @@ const saveRecipe = async (
     createdVia: opts.createdVia ?? 'manual',
     queryFn,
     provenanceDetail: opts.provenanceDetail,
+    provenanceAuthor: opts.provenanceAuthor,
   });
 };
 
@@ -215,6 +225,7 @@ export const saveNewRecipeFromInput = async (
       createdVia: opts.createdVia,
       queryFn: q,
       provenanceDetail: opts.provenanceDetail,
+      provenanceAuthor: opts.provenanceAuthor,
     }),
   );
   scheduleNutritionRefresh(ids.versionId, queryFn);

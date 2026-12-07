@@ -3,6 +3,7 @@ import {
   jest,
   node,
   noDirectStacks,
+  noMarginSpacing,
   noPageStyling,
   react,
   reactNative,
@@ -361,33 +362,67 @@ export default [
     rules: {'no-direct-stacks/no-direct-stacks': 'off'},
   },
 
-  // ─── 10f. max-lines-per-function hold for packages/client (#854) ─────────
-  // The 0.10.0 bump this adoption rides on also carries the shared
-  // config's #97 replacement of the core max-lines-per-function rule,
-  // which arrives at 'error'. On the previously pinned 0.8.0 those
-  // same findings in packages/client were warnings (49 of them, all
-  // pre-existing, none in files this adoption touches), and their
-  // burn-down is already tracked by #858 — refactoring ~49 client
-  // hooks/functions is that issue's scope, not this adoption's. Hold
-  // the rule at 'warn' for packages/client only until #858 lands,
-  // then delete this block so the shared 'error' takes effect.
+  // ─── 10h. UI — no margin spacing in app/web source (#855) ───────────────
+  // Spacing discipline: inter-item spacing is expressed by the parent
+  // — gap on the parent stack or padding on the parent container —
+  // never by margin props or margin keys on individual elements. The
+  // shared `noMarginSpacing` export is rules-only, so this repo
+  // attaches its app/web source paths the same way sections 10b/10d
+  // do, and keeps the severity the package prescribes ('warn' — the
+  // shared severity policy starts a newly enabled rule at 'warn' and
+  // promotes it to 'error' after one month, on/after 2027-01-05).
+  // #855 names no directive to raise it early, so the prescribed
+  // severity stands; the shared block's rules are spread through
+  // unchanged.
+  ...noMarginSpacing.map(block => ({
+    ...block,
+    files: ['packages/app/src/**/*.{ts,tsx}', 'packages/web/src/**/*.{ts,tsx}'],
+    // Same test boundary as sections 10a/10b/10d: tests and test
+    // helpers wrap providers and fixtures, not host composition.
+    ignores: [
+      '**/*.test.{ts,tsx}',
+      '**/__tests__/**',
+      'packages/app/src/test/**',
+      'packages/web/src/test/**',
+    ],
+    // Same borrowed-parser arrangement as sections 10b/10d: the
+    // shared blocks keep ignoring app/web TypeScript, so this block
+    // carries the TypeScript parser itself (no project service — the
+    // rule is purely syntactic).
+    ...(typeScriptParser
+      ? {languageOptions: {parser: typeScriptParser}}
+      : {}),
+    plugins: {...stylingBoundaryPlugins, ...block.plugins},
+    linterOptions: {reportUnusedDisableDirectives: 'off'},
+    rules: {...block.rules},
+  })),
+
+  // ─── 10i. no-margin-spacing burn-down overrides (#855) ───────────────────
+  // The only margin-spacing files in scope are the files section 10c
+  // already exempts from no-page-styling: their margins cannot move
+  // to parent gap/padding until the surfaces themselves move behind
+  // @spudly/ui, which their filed follow-ons own. Each block is
+  // scoped to exactly its follow-on's files; remove a file from its
+  // block as the follow-on fixes it, and remove the block when its
+  // follow-on closes.
   {
-    files: ['packages/client/**/*.{ts,tsx}'],
-    rules: {'max-lines-per-function/max-lines-per-function': 'warn'},
+    // #811 — meal-plan picker panels (one margin prop each in the
+    // app and web hosts).
+    files: [
+      'packages/app/src/hosts/meals/MealPlanEntryPicker.tsx',
+      'packages/app/src/hosts/meals/MealPlanMovePicker.tsx',
+      'packages/web/src/components/MealPlanEntryPicker.tsx',
+      'packages/web/src/components/MealPlanMovePicker.tsx',
+    ],
+    rules: {'no-margin-spacing/no-margin-spacing': 'off'},
+  },
+  {
+    // #814 — web RecipeFormHost's inline dialog/layout styles
+    // (margin keys throughout its style objects).
+    files: ['packages/web/src/pages/RecipeFormHost.tsx'],
+    rules: {'no-margin-spacing/no-margin-spacing': 'off'},
   },
 
-  // ─── 10g. max-lines-per-function hold for packages/app root files (#854) ─
-  // Same bump, same rule, same #858 burn-down: the two pre-existing
-  // findings in the app package's root transformer files
-  // (jestPoTransformer.cjs, metroTransformer.cjs) were warnings on
-  // 0.8.0 and arrive at 'error' on 0.10.0 — CI on this PR's first head
-  // failed lint on exactly those two files. Neither file is touched
-  // by this adoption. Hold the rule at 'warn' for packages/app root
-  // script files only until #858 lands, then delete this block too.
-  {
-    files: ['packages/app/*.{js,cjs,mjs}'],
-    rules: {'max-lines-per-function/max-lines-per-function': 'warn'},
-  },
 
   // ─── 10c. no-page-styling burn-down overrides (#803 follow-ons) ──────────
   // The rule lands green without a blanket disable list: the files

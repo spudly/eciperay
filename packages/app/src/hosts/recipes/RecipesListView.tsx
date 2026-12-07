@@ -121,7 +121,7 @@ type RecipesListViewOwnProps = Omit<
  * (#278) matches the cards.
  */
 const formatRecipesPageSubtitle = (recipe: RecipeDetail) =>
-  `${formatYieldLabel(recipe)}${recipe.cookTimeMin ? ` · ${recipe.cookTimeMin} min` : ''} · ${[
+  `${formatYieldLabel(recipe)}${(recipe.cookTimeMin ?? recipe.totalTimeMin) ? ` · ${recipe.cookTimeMin ?? recipe.totalTimeMin} min` : ''} · ${[
     ...formatCondensedNutritionParts(recipe),
     formatSatietyLabel(recipe.satietyScore, recipe.nutritionStatus),
   ].join(' · ')}`;

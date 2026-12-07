@@ -1016,6 +1016,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
         servings: 8,
         prepTimeMin: null,
         cookTimeMin: null,
+        totalTimeMin: null,
         imageUrl: null,
         sourceUrl: null,
         tags: [],
@@ -1138,6 +1139,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
         description: null,
         prepTimeMin: 25,
         cookTimeMin: 45,
+        totalTimeMin: null,
       });
       const {onSubmit} = await renderForm({parentVersion: parent});
       let remaining = await screen.findAllByRole('button', {
@@ -1239,6 +1241,28 @@ describe('RecipeFormHost (#798 tranche A)', () => {
         });
         expect(spy.mock.calls[0]![0].prepTimeMin).toBeNull();
         expect(spy.mock.calls[0]![0].cookTimeMin).toBeNull();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    test('sends a null total time when generating a description for a recipe without one (#899)', async () => {
+      const spy = vi.spyOn(eciperay.ai, 'generateDescription');
+      try {
+        await renderForm({
+          initial: recipeDetailToInput(
+            makeRecipeDetail({totalTimeMin: null}),
+          ),
+        });
+        await userEvent.click(
+          screen.getByRole('button', {
+            name: 'Generate description',
+          }),
+        );
+        await waitFor(() => {
+          expect(spy).toHaveBeenCalledTimes(1);
+        });
+        expect(spy.mock.calls[0]![0].totalTimeMin).toBeNull();
       } finally {
         spy.mockRestore();
       }

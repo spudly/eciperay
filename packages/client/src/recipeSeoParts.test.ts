@@ -41,6 +41,12 @@ describe('formatTotalTimeLabel (#779 coverage)', () => {
     expect(formatTotalTimeLabel(120, null)).toBe('2 h');
   });
 
+  test('uses a stored total when one is recorded (#899)', () => {
+    expect(formatTotalTimeLabel(null, null, 75)).toBe('1 h 15 min');
+    expect(formatTotalTimeLabel(10, 20, 90)).toBe('1 h 30 min');
+    expect(formatTotalTimeLabel(null, null, 0)).toBeUndefined();
+  });
+
   test('formats hours with a minute remainder', () => {
     expect(formatTotalTimeLabel(45, 30)).toBe('1 h 15 min');
     expect(formatTotalTimeLabel(null, 125)).toBe('2 h 5 min');

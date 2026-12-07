@@ -845,6 +845,7 @@ describe('RecipeDetailView remaining arms (#787 tranche C residuals)', () => {
     const {findByText, queryByText} = await renderView({
       prepTimeMin: null,
       cookTimeMin: null,
+      totalTimeMin: null,
     });
     expect(await findByText('Test Recipe')).toBeTruthy();
     expect(queryByText(/min •/)).toBeNull();

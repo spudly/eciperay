@@ -56,6 +56,7 @@ const CLAUDE_RESPONSE = JSON.stringify({
   servings: 2,
   prepTimeMin: null,
   cookTimeMin: null,
+  totalTimeMin: null,
   sourceUrl: 'https://recipe.example.com',
   ingredients: [
     {
@@ -106,6 +107,33 @@ describe('POST /recipes/import/url', () => {
     expect(responseBody(res).title).toBe('Pasta');
     expect(responseBody(res).servings).toBe(4);
     expect(responseBody(res).userId).toBe('user-uuid-1');
+  });
+
+  test('stores the schema.org author on the provenance record (#900)', async () => {
+    const htmlWithAuthor = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Pasta","author":{"@type":"Person","name":"Julia"},
+"recipeYield":"4","recipeIngredient":["200g pasta"],
+"recipeInstructions":[{"text":"Boil water"}]}
+</script></head></html>`;
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com').get('/authored').reply(200, htmlWithAuthor);
+    mockSaveFlow();
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({url: 'https://recipe.example.com/authored'});
+    expect(res.status).toBe(201);
+    const provenanceCall = mockQuery.mock.calls.find(args =>
+      args[0].includes('set provenance_source'),
+    );
+    expect(provenanceCall?.[1]).toEqual([
+      'recipe-uuid-1',
+      'import_url',
+      'https://recipe.example.com/authored',
+      'Julia',
+      'public',
+    ]);
   });
 
   test('rewrites the source description and never assigns the source photo (#609 tranche 2)', async () => {

@@ -26,6 +26,7 @@ const toRecipeSummary = (recipe: RecipeDetail) => ({
   servings: recipe.servings,
   prepTimeMin: recipe.prepTimeMin,
   cookTimeMin: recipe.cookTimeMin,
+  totalTimeMin: recipe.totalTimeMin,
   ingredients: recipe.ingredients.map(toIngredientSummary),
   instructions: recipe.instructions.map(toInstructionSummary),
 });
@@ -36,6 +37,7 @@ const toVersionSummary = (version: RecipeVersionDetail) => ({
   servings: version.servings,
   prepTimeMin: version.prepTimeMin,
   cookTimeMin: version.cookTimeMin,
+  totalTimeMin: version.totalTimeMin,
   ingredients: version.ingredients.map(toIngredientSummary),
   instructions: version.instructions.map(toInstructionSummary),
 });

@@ -25,7 +25,7 @@ import {recipeViewHistoryStorage} from '../lib/recipeViewHistoryStorage.js';
  * stars).
  */
 const formatHomeRecipeSubtitle = (recipe: RecipeDetail) =>
-  `${formatYieldLabel(recipe)}${recipe.cookTimeMin ? ` · ${recipe.cookTimeMin} min` : ''} · ${[
+  `${formatYieldLabel(recipe)}${(recipe.cookTimeMin ?? recipe.totalTimeMin) ? ` · ${recipe.cookTimeMin ?? recipe.totalTimeMin} min` : ''} · ${[
     ...formatCondensedNutritionParts(recipe),
     formatSatietyLabel(recipe.satietyScore, recipe.nutritionStatus),
   ].join(' · ')}`;

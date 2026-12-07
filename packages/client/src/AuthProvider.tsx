@@ -26,9 +26,13 @@ const AuthContext = createContext<AuthContextValue>({
 export const useAuth = () => useContext(AuthContext);
 
 type AuthProviderProps = {
+  /** The Supabase client whose auth session this provider tracks. */
   supabase: SupabaseClient;
+  /** Content that can consume the auth session via useAuth. */
   children: React.ReactNode;
+  /** Called with the new session when the user becomes authenticated. */
   onAuthenticated?: (session: Session) => Promise<void>;
+  /** Called when the user signs out. */
   onSignedOut?: () => Promise<void> | void;
 };
 

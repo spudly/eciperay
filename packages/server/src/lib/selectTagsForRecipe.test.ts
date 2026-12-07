@@ -10,6 +10,7 @@ const recipe: RecipeImport = {
   servings: 4,
   prepTimeMin: 10,
   cookTimeMin: 20,
+  totalTimeMin: null,
   sourceUrl: null,
   ingredients: [
     {

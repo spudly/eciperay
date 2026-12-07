@@ -41,6 +41,7 @@ const RECIPE_IMPORT_TEXT = JSON.stringify({
   servings: 2,
   prepTimeMin: 5,
   cookTimeMin: 10,
+  totalTimeMin: 15,
   ingredients: [
     {
       sortOrder: 0,

@@ -40,8 +40,7 @@ const buildPublicRecipePath = (
   return `/public/recipes/${id}${slugSegment}${query}`;
 };
 
-/* eslint-disable max-lines-per-function -- API method map */
-export const createRecipesApi = (client: ApiClient) => ({
+const createRecipeReadApi = (client: ApiClient) => ({
   list: (params?: RecipeListParams, signal?: AbortSignal) =>
     signal
       ? client.fetch<RecipeDetail[]>(buildListUrl(params), {signal})
@@ -59,6 +58,9 @@ export const createRecipesApi = (client: ApiClient) => ({
     client.fetch<PublicRecipeResponse>(buildPublicRecipePath(id, opts)),
   listPublic: (params?: PublicRecipeDiscoveryParams) =>
     client.fetch<PublicRecipeDiscoveryItem[]>(buildPublicRecipesUrl(params)),
+});
+
+const createRecipeWriteApi = (client: ApiClient) => ({
   create: (input: RecipeInput) =>
     client.fetch<RecipeDetail & CreateRecipeResult>('/recipes', {
       method: 'POST',
@@ -84,6 +86,9 @@ export const createRecipesApi = (client: ApiClient) => ({
       `/recipes/${id}/sharing/share-link`,
       {method: 'POST'},
     ),
+});
+
+const createRecipeManageApi = (client: ApiClient) => ({
   delete: (id: string) =>
     client.fetch<undefined>(`/recipes/${id}`, {method: 'DELETE'}),
   exportRecipes: (recipeIds: string[]) =>
@@ -105,6 +110,9 @@ export const createRecipesApi = (client: ApiClient) => ({
       method: 'POST',
       body: JSON.stringify(opts ?? {}),
     }),
+});
+
+const createRecipeRatingApi = (client: ApiClient) => ({
   putRating: (id: string, input: RecipeRatingInput) =>
     client.fetch<RecipeDetail & RecipeRatingSummary>(`/recipes/${id}/rating`, {
       method: 'PUT',
@@ -114,6 +122,9 @@ export const createRecipesApi = (client: ApiClient) => ({
     client.fetch<RecipeDetail & RecipeRatingSummary>(`/recipes/${id}/rating`, {
       method: 'DELETE',
     }),
+});
+
+const createRecipeCommentApi = (client: ApiClient) => ({
   listComments: (id: string) =>
     client.fetch<RecipeComment[]>(`/recipes/${id}/comments`),
   createComment: (id: string, input: RecipeCommentInput) =>
@@ -138,4 +149,12 @@ export const createRecipesApi = (client: ApiClient) => ({
       `/public/recipes/${id}/comments${query}`,
     );
   },
+});
+
+export const createRecipesApi = (client: ApiClient) => ({
+  ...createRecipeReadApi(client),
+  ...createRecipeWriteApi(client),
+  ...createRecipeManageApi(client),
+  ...createRecipeRatingApi(client),
+  ...createRecipeCommentApi(client),
 });

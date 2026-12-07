@@ -21,6 +21,7 @@ const recipeInputFromCandidate = (
     typeof candidate['servings'] === 'number' ? candidate['servings'] : 1,
   prepTimeMin: (candidate['prepTimeMin'] as number | null | undefined) ?? null,
   cookTimeMin: (candidate['cookTimeMin'] as number | null | undefined) ?? null,
+  totalTimeMin: (candidate['totalTimeMin'] as number | null | undefined) ?? null,
   imageUrl: (candidate['imageUrl'] as string | null | undefined) ?? null,
   sourceUrl: (candidate['sourceUrl'] as string | null | undefined) ?? null,
   ingredients: candidate['ingredients'] as RecipeVersionInput['ingredients'],
@@ -71,6 +72,14 @@ export const recipePreviewViewData = (
   }
   if (input.cookTimeMin !== null && input.cookTimeMin !== undefined) {
     metaParts.push(`Cook ${input.cookTimeMin} min`);
+  }
+  if (
+    (input.prepTimeMin === null || input.prepTimeMin === undefined) &&
+    (input.cookTimeMin === null || input.cookTimeMin === undefined) &&
+    input.totalTimeMin !== null &&
+    input.totalTimeMin !== undefined
+  ) {
+    metaParts.push(`Total ${input.totalTimeMin} min`);
   }
   return {
     title: input.title,

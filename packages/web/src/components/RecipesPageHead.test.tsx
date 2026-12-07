@@ -15,6 +15,7 @@ const makeDiscoveryItem = (
   servings: 4,
   prepTimeMin: 10,
   cookTimeMin: 25,
+  totalTimeMin: null,
   imageUrl: null,
   visibility: 'public',
   authorDisplayName: 'Chef Alex',

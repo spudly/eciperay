@@ -1,5 +1,6 @@
 import type {Session, SupabaseClient} from '@supabase/supabase-js';
 
+import {restoreSession} from './authSessionRestore.js';
 import type {LogLevel} from './createAnalytics.js';
 
 export type AuthContextValue = {session: Session | null; isLoading: boolean};
@@ -56,106 +57,78 @@ const applyAuthSessionChange = (
   return {...prev, session};
 };
 
-export const subscribeSupabaseAuth = ({
-  supabase,
-  setAuth,
-  log,
-  onAuthenticated,
-  onSignedOut,
-}: SubscribeSupabaseAuthOptions) => {
-  void (async () => {
-    let restoredSession: Session | null;
-    try {
-      const {data, error} = await supabase.auth.getSession();
-      if (error) {
-        // getSession can RESOLVE with an error (e.g. a failed token
-        // refresh during restore) instead of throwing. The session
-        // value alone cannot distinguish that from a genuine
-        // signed-out state — downstream, a signed-in viewer whose
-        // restore failed reads as signed out (#885) — so log the
-        // failure path explicitly. The returned session (a
-        // still-valid session can accompany the error) is used
-        // exactly as before.
-        log('warn', 'auth.session_restore_failed', {
-          failure: 'returned_error',
-          error_name: error.name,
-        });
-      }
-      restoredSession = data.session;
-    } catch (error) {
-      log('warn', 'auth.session_restore_failed', {
-        failure: 'thrown',
-        error_name: error instanceof Error ? error.name : 'UnknownError',
-      });
-      setAuth({session: null, isLoading: false});
-      return;
+const handleAuthenticatedRejection = (
+  error: unknown,
+  session: Session,
+  setAuth: SubscribeSupabaseAuthOptions['setAuth'],
+  onSignedOut: SubscribeSupabaseAuthOptions['onSignedOut'],
+): void => {
+  if (!isAuthSessionRejectedError(error)) {
+    // Ordinary sync failure (e.g. a transient 503 during
+    // TOKEN_REFRESHED): the provider still holds this valid
+    // session, so preserve it and skip signed-out cleanup. The
+    // lifecycle reports the error; swallowing it here keeps it
+    // from becoming an unhandled rejection.
+    return;
+  }
+  // The lifecycle rejected this session's token and its
+  // recovery sign-out itself failed, so no SIGNED_OUT event is
+  // coming. Drop the session rather than leaving a stale
+  // authenticated state — unless a newer session has since
+  // replaced the one that failed.
+  setAuth(prev => {
+    if (prev.session?.access_token !== session.access_token) {
+      return prev;
     }
-    setAuth({session: restoredSession, isLoading: false});
-    if (!restoredSession) {
-      return;
-    }
-    try {
-      await onAuthenticated?.(restoredSession);
-    } catch (error) {
-      // Only a failed token-rejection recovery ends the restored session;
-      // an ordinary sync failure leaves the still-valid session in place.
-      // The drop is guarded by access token, like the auth-event path: a
-      // newer session installed by an auth event while the restored
-      // session's lifecycle was still in flight must not be cleared by the
-      // restored session's late rejection.
-      if (isAuthSessionRejectedError(error)) {
-        setAuth(prev => {
-          if (prev.session?.access_token !== restoredSession.access_token) {
-            return prev;
-          }
-          return {session: null, isLoading: false};
-        });
-      }
-    }
-  })();
+    return applyAuthSessionChange(prev, null, onSignedOut);
+  });
+};
+
+const invokeOnAuthenticated = (
+  session: Session,
+  {setAuth, onAuthenticated, onSignedOut}: SubscribeSupabaseAuthOptions,
+): void => {
+  // Invoke the callback inside a try/catch and hand any synchronous
+  // throw to the same recovery path as a rejected promise: evaluating
+  // `onAuthenticated(session)` as the argument to `Promise.resolve(...)`
+  // would let a synchronous throw escape before `.catch` is attached.
+  let authenticated: Promise<void> | undefined;
+  try {
+    authenticated = onAuthenticated?.(session);
+  } catch (error) {
+    authenticated = Promise.reject(
+      error instanceof Error
+        ? error
+        : new Error('onAuthenticated threw a non-Error value', {
+            cause: error,
+          }),
+    );
+  }
+  void Promise.resolve(authenticated).catch((error: unknown) => {
+    handleAuthenticatedRejection(error, session, setAuth, onSignedOut);
+  });
+};
+
+const handleAuthStateChange = (
+  session: Session | null,
+  options: SubscribeSupabaseAuthOptions,
+): void => {
+  const {setAuth, onSignedOut} = options;
+  setAuth(prev => applyAuthSessionChange(prev, session, onSignedOut));
+  if (session) {
+    invokeOnAuthenticated(session, options);
+  }
+};
+
+export const subscribeSupabaseAuth = (
+  options: SubscribeSupabaseAuthOptions,
+) => {
+  const {supabase} = options;
+  void restoreSession(options);
 
   const {data: listener} = supabase.auth.onAuthStateChange(
     (_event, session) => {
-      setAuth(prev => applyAuthSessionChange(prev, session, onSignedOut));
-      if (session) {
-        // Invoke the callback inside a try/catch and hand any synchronous
-        // throw to the same recovery path as a rejected promise: evaluating
-        // `onAuthenticated(session)` as the argument to `Promise.resolve(...)`
-        // would let a synchronous throw escape before `.catch` is attached.
-        let authenticated: Promise<void> | undefined;
-        try {
-          authenticated = onAuthenticated?.(session);
-        } catch (error) {
-          authenticated = Promise.reject(
-            error instanceof Error
-              ? error
-              : new Error('onAuthenticated threw a non-Error value', {
-                  cause: error,
-                }),
-          );
-        }
-        void Promise.resolve(authenticated).catch((error: unknown) => {
-          if (!isAuthSessionRejectedError(error)) {
-            // Ordinary sync failure (e.g. a transient 503 during
-            // TOKEN_REFRESHED): the provider still holds this valid
-            // session, so preserve it and skip signed-out cleanup. The
-            // lifecycle reports the error; swallowing it here keeps it
-            // from becoming an unhandled rejection.
-            return;
-          }
-          // The lifecycle rejected this session's token and its
-          // recovery sign-out itself failed, so no SIGNED_OUT event is
-          // coming. Drop the session rather than leaving a stale
-          // authenticated state — unless a newer session has since
-          // replaced the one that failed.
-          setAuth(prev => {
-            if (prev.session?.access_token !== session.access_token) {
-              return prev;
-            }
-            return applyAuthSessionChange(prev, null, onSignedOut);
-          });
-        });
-      }
+      handleAuthStateChange(session, options);
     },
   );
 

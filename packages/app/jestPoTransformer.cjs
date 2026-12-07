@@ -46,42 +46,51 @@ const activeEntries = catalog => {
   return entries;
 };
 
-const compilePoFile = (sourceText, sourcePath, rootDir) => {
-  const config = getConfig({cwd: rootDir});
-  const locale = localeOf(sourcePath);
-  const fallbackLocale =
-    config.fallbackLocales?.[locale] ??
-    config.fallbackLocales?.default ??
-    config.sourceLocale;
-  const sourceLocale = config.sourceLocale;
+// Parse one locale's catalog in the resolution chain; the target
+// locale's content is the sourceText Jest handed us, the others are
+// read from their sibling catalog files.
+const parseCatalog = (otherLocale, locale, sourceText, sourcePath) => {
+  if (otherLocale === locale) {
+    return poFormatter.parse(sourceText);
+  }
+  const catalogPath = path.join(
+    path.dirname(sourcePath),
+    '..',
+    otherLocale,
+    'messages.po',
+  );
+  return poFormatter.parse(fs.readFileSync(catalogPath, 'utf8'));
+};
 
-  // Parse the active (non-obsolete) entries of every locale in the
-  // resolution chain; the target locale's content is the sourceText Jest
-  // handed us, the others are read from their sibling catalog files.
-  const catalogFor = otherLocale => {
-    if (otherLocale === locale) {
-      return poFormatter.parse(sourceText);
-    }
-    const catalogPath = path.join(
-      path.dirname(sourcePath),
-      '..',
-      otherLocale,
-      'messages.po',
-    );
-    return poFormatter.parse(fs.readFileSync(catalogPath, 'utf8'));
-  };
-  const targetEntries = activeEntries(catalogFor(locale));
+// The active entries of every locale in the resolution chain.
+const chainEntries = ({
+  locale,
+  fallbackLocale,
+  sourceLocale,
+  sourceText,
+  sourcePath,
+}) => {
+  const targetEntries = activeEntries(
+    parseCatalog(locale, locale, sourceText, sourcePath),
+  );
   const fallbackEntries =
     fallbackLocale === locale
       ? targetEntries
-      : activeEntries(catalogFor(fallbackLocale));
+      : activeEntries(
+          parseCatalog(fallbackLocale, locale, sourceText, sourcePath),
+        );
   const sourceEntries =
     sourceLocale === locale
       ? targetEntries
       : sourceLocale === fallbackLocale
         ? fallbackEntries
-        : activeEntries(catalogFor(sourceLocale));
+        : activeEntries(
+            parseCatalog(sourceLocale, locale, sourceText, sourcePath),
+          );
+  return {targetEntries, fallbackEntries, sourceEntries};
+};
 
+const buildMessages = ({targetEntries, fallbackEntries, sourceEntries}) => {
   const ids = new Set([
     ...targetEntries.keys(),
     ...fallbackEntries.keys(),
@@ -97,7 +106,24 @@ const compilePoFile = (sourceText, sourcePath, rootDir) => {
       sourceEntries.get(id)?.message ||
       id;
   }
+  return messages;
+};
 
+const compilePoFile = (sourceText, sourcePath, rootDir) => {
+  const config = getConfig({cwd: rootDir});
+  const locale = localeOf(sourcePath);
+  const fallbackLocale =
+    config.fallbackLocales?.[locale] ??
+    config.fallbackLocales?.default ??
+    config.sourceLocale;
+  const entries = chainEntries({
+    locale,
+    fallbackLocale,
+    sourceLocale: config.sourceLocale,
+    sourceText,
+    sourcePath,
+  });
+  const messages = buildMessages(entries);
   const {source, errors} = createCompiledCatalog(locale, messages, {
     strict: false,
     namespace: 'cjs',

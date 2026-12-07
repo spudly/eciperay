@@ -33,6 +33,12 @@ export type RecipeProvenance = {
   /** Source URL for import_url, cookbook identification for
    * import_cookbook_photo, free text for other; null otherwise. */
   detail: string | null;
+  /**
+   * The source author's name as captured at import (#900): the
+   * schema.org `author` name on a URL import. Absent/null when the
+   * source named no author or the provenance was recorded another way.
+   */
+  author?: string | null;
 };
 
 export type RecipeListSort =
@@ -60,6 +66,7 @@ export type Recipe = {
   yieldText?: string | null;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
+  totalTimeMin: number | null;
   imageUrl: string | null;
   sourceUrl: string | null;
   createdVia: VersionCreatedVia;
@@ -92,6 +99,7 @@ export type RecipeInput = {
   yieldText?: string | null;
   prepTimeMin?: number | null;
   cookTimeMin?: number | null;
+  totalTimeMin?: number | null;
   imageUrl?: string | null;
   sourceUrl?: string | null;
   /**
@@ -123,6 +131,7 @@ export type RecipeMetadataInput = {
   yieldText?: string | null;
   prepTimeMin?: number | null;
   cookTimeMin?: number | null;
+  totalTimeMin?: number | null;
   imageUrl?: string | null;
   sourceUrl?: string | null;
   tagIds: string[];
@@ -140,6 +149,7 @@ export type RecipeUpdatePatch = {
   yieldText?: string | null;
   prepTimeMin?: number | null;
   cookTimeMin?: number | null;
+  totalTimeMin?: number | null;
   sourceUrl?: string | null;
   /** Version tips (#635); providing the list replaces the stored one. */
   tips?: string[];
@@ -210,6 +220,7 @@ export type PublicRecipeDiscoveryItem = {
   yieldText?: string | null;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
+  totalTimeMin: number | null;
   imageUrl: string | null;
   visibility: 'public';
   authorDisplayName: string | null;

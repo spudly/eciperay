@@ -8,6 +8,7 @@ const baseImport: RecipeImport = {
   servings: 4,
   prepTimeMin: 10,
   cookTimeMin: 20,
+  totalTimeMin: 30,
   sourceUrl: null,
   ingredients: [
     {
@@ -94,6 +95,7 @@ describe('recipeImportToInput', () => {
     });
     expect(input.tagIds).toEqual([]);
     expect(input.sourceUrl).toBe('https://example.com/soup');
+    expect(input.totalTimeMin).toBe(30);
     expect(input.ingredients[0]?.sortOrder).toBe(0);
     expect(input.instructions[0]?.stepNumber).toBe(1);
   });

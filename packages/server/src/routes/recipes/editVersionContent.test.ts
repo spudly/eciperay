@@ -17,6 +17,7 @@ const editBody = (overrides: Record<string, unknown> = {}) => ({
   servings: 4,
   prepTimeMin: 10,
   cookTimeMin: 20,
+  totalTimeMin: null,
   imageUrl: null,
   sourceUrl: null,
   ingredients: [
@@ -234,8 +235,8 @@ describe('POST /recipes/:id/versions/:versionId/edit', () => {
     if (!insertParams) {
       throw new Error('expected recipe_versions insert params');
     }
-    // change_summary is the 12th insert parameter ($12) — tips is $10.
-    expect(insertParams[11]).toBe('Make it spicier');
+    // change_summary is the 13th insert parameter ($13) — tips is $11.
+    expect(insertParams[12]).toBe('Make it spicier');
   });
 
   test('branches and activates in one request when activate is true', async () => {

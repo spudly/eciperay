@@ -22,7 +22,7 @@ export const buildListRecipesSql = (
   select r.id, r.visibility, r.slug, r.content_revision,
          r.cloned_from_recipe_id, r.star_rating, r.active_version_id,
          rv.id as version_id, rv.version_number, rv.title, rv.description,
-         rv.servings, rv.yield_text, rv.prep_time_min, rv.cook_time_min, rv.image_url,
+         rv.servings, rv.yield_text, rv.prep_time_min, rv.cook_time_min, rv.total_time_min, rv.image_url,
          rv.source_url, rv.created_via, rv.created_at, rv.updated_at,
          ${listNutritionAndRatingSelect},
          coalesce(
@@ -52,7 +52,7 @@ export const buildListSharedWithMeSql = (
   select r.id, r.visibility, r.slug, r.content_revision,
          r.cloned_from_recipe_id, r.star_rating, r.active_version_id,
          rv.id as version_id, rv.version_number, rv.title, rv.description,
-         rv.servings, rv.yield_text, rv.prep_time_min, rv.cook_time_min, rv.image_url,
+         rv.servings, rv.yield_text, rv.prep_time_min, rv.cook_time_min, rv.total_time_min, rv.image_url,
          rv.source_url, rv.created_via, rv.created_at, rv.updated_at,
          case when g.recipe_id is not null then 'individual' else 'family' end as shared_via,
          coalesce(g.granted_at, fg.created_at) as shared_granted_at,
@@ -99,7 +99,7 @@ export const buildListPublicRecipesSql = (
 ) => `
   select r.id, r.slug, r.visibility,
          rv.title, rv.description, rv.servings, rv.yield_text, rv.prep_time_min,
-         rv.cook_time_min, rv.image_url, rv.updated_at,
+         rv.cook_time_min, rv.total_time_min, rv.image_url, rv.updated_at,
          case when u.show_author_on_public_recipes
            then u.display_name else null end as author_display_name,
          ${listNutritionAndRatingSelect},
@@ -141,10 +141,10 @@ export const LIST_PUBLIC_RECIPES_SITEMAP_SQL = `
 export const GET_RECIPE_DETAIL_SQL = `
   select r.id, r.user_id, r.visibility, r.slug, r.share_token_hash,
          r.content_revision, r.cloned_from_recipe_id,
-         r.provenance_source, r.provenance_detail,
+         r.provenance_source, r.provenance_detail, r.provenance_author,
          r.star_rating, r.active_version_id,
          rv.id as version_id, rv.version_number, rv.title, rv.description,
-         rv.servings, rv.yield_text, rv.prep_time_min, rv.cook_time_min, rv.image_url,
+         rv.servings, rv.yield_text, rv.prep_time_min, rv.cook_time_min, rv.total_time_min, rv.image_url,
          rv.source_url, coalesce(rv.tips, '[]'::jsonb) as tips,
          rv.created_via, rv.created_at, rv.updated_at,
          ${nutritionSelectSql},
@@ -186,10 +186,10 @@ export const GET_RECIPE_DETAIL_SQL = `
 export const GET_PUBLIC_RECIPE_DETAIL_SQL = `
   select r.id, r.user_id, r.visibility, r.slug, r.share_token_hash,
          r.content_revision, r.cloned_from_recipe_id,
-         r.provenance_source, r.provenance_detail,
+         r.provenance_source, r.provenance_detail, r.provenance_author,
          r.star_rating, r.active_version_id,
          rv.id as version_id, rv.version_number, rv.title, rv.description,
-         rv.servings, rv.yield_text, rv.prep_time_min, rv.cook_time_min, rv.image_url,
+         rv.servings, rv.yield_text, rv.prep_time_min, rv.cook_time_min, rv.total_time_min, rv.image_url,
          rv.source_url, coalesce(rv.tips, '[]'::jsonb) as tips,
          rv.created_via, rv.created_at, rv.updated_at,
          case when u.show_author_on_public_recipes

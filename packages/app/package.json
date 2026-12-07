@@ -32,8 +32,7 @@
     "expo-application": "~58.1.2",
     "expo-image-manipulator": "~58.0.15",
     "expo-share-intent": "^9.0.0",
-    "posthog-react-native": "^4.87.3",
-    "posthog-react-native-session-replay": "^1.6.0",
+    "posthog-react-native": "^5.0.0",
     "react": "19.3.1",
     "react-native": "0.88.1",
     "react-native-blob-util": "^1.2.0",
@@ -55,7 +54,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.29.13",
-    "@babel/plugin-transform-class-static-block": "^7.29.7",
+    "@babel/plugin-transform-class-static-block": "^8.1.5",
     "@babel/plugin-transform-export-namespace-from": "^8.1.3",
     "@babel/preset-env": "^8.0.7",
     "@babel/runtime": "^7.29.15",

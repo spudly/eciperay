@@ -51,11 +51,88 @@ export type CookingModeStepHeadings = {
   miseEnPlace: string;
 };
 
+const panelFor = (
+  stepIngredients: Ingredient[],
+  heading: string,
+  scaleFactor: number,
+): CookingModeStepIngredients | null =>
+  stepIngredients.length === 0
+    ? null
+    : {
+        heading,
+        lines: stepIngredients.map(ingredient =>
+          formatScaledIngredientLine(ingredient, scaleFactor),
+        ),
+      };
+
+type CookingModeInstruction = Pick<
+  Instruction,
+  'stepNumber' | 'body' | 'ingredientReferences'
+>;
+
+type StepPanelContext = {
+  orderedIngredients: Ingredient[];
+  unreferenced: Ingredient[];
+  scaleFactor: number;
+  headings: CookingModeStepHeadings;
+};
+
+const miseEnPlaceStep = (
+  step: CookingModeInstruction,
+  own: Ingredient[],
+  context: StepPanelContext,
+): CookingModeStep => {
+  // Mise en place: the first step gathers everything no step
+  // references, alongside its own ingredients, in sort order.
+  const gatheredIds = new Set([
+    ...own.map(ingredient => ingredient.id),
+    ...context.unreferenced.map(ingredient => ingredient.id),
+  ]);
+  return {
+    stepNumber: step.stepNumber,
+    body: step.body,
+    ingredients: panelFor(
+      context.orderedIngredients.filter(ingredient =>
+        gatheredIds.has(ingredient.id),
+      ),
+      context.headings.miseEnPlace,
+      context.scaleFactor,
+    ),
+  };
+};
+
+const buildCookingModeStep = (
+  step: CookingModeInstruction,
+  index: number,
+  context: StepPanelContext,
+): CookingModeStep => {
+  const own = context.orderedIngredients.filter(ingredient =>
+    step.ingredientReferences.includes(ingredient.id),
+  );
+  if (index === 0 && context.unreferenced.length > 0) {
+    return miseEnPlaceStep(step, own, context);
+  }
+  return {
+    stepNumber: step.stepNumber,
+    body: step.body,
+    ingredients: panelFor(
+      own,
+      context.headings.forThisStep,
+      context.scaleFactor,
+    ),
+  };
+};
+
+const referencedIngredientIds = (
+  steps: CookingModeInstruction[],
+  byId: Map<string, Ingredient>,
+): Set<string> =>
+  new Set(
+    steps.flatMap(step => step.ingredientReferences.filter(id => byId.has(id))),
+  );
+
 export const buildCookingModeSteps = (
-  instructions: Pick<
-    Instruction,
-    'stepNumber' | 'body' | 'ingredientReferences'
-  >[],
+  instructions: CookingModeInstruction[],
   ingredients: Ingredient[],
   scaleFactor: number,
   headings: CookingModeStepHeadings,
@@ -65,62 +142,20 @@ export const buildCookingModeSteps = (
     orderedIngredients.map(ingredient => [ingredient.id, ingredient]),
   );
   const steps = [...instructions].sort((a, b) => a.stepNumber - b.stepNumber);
-
-  const referencedIds = new Set(
-    steps.flatMap(step =>
-      step.ingredientReferences.filter(id => byId.has(id)),
-    ),
-  );
-
+  const referencedIds = referencedIngredientIds(steps, byId);
   // No links at all: leave the field absent so the DS page falls
   // back to the page-level full-list panel on every step.
   if (referencedIds.size === 0) {
     return steps.map(step => ({stepNumber: step.stepNumber, body: step.body}));
   }
-
   const unreferenced = orderedIngredients.filter(
     ingredient => !referencedIds.has(ingredient.id),
   );
-
-  const panelFor = (
-    stepIngredients: Ingredient[],
-    heading: string,
-  ): CookingModeStepIngredients | null =>
-    stepIngredients.length === 0
-      ? null
-      : {
-          heading,
-          lines: stepIngredients.map(ingredient =>
-            formatScaledIngredientLine(ingredient, scaleFactor),
-          ),
-        };
-
-  return steps.map((step, index) => {
-    const own = orderedIngredients.filter(ingredient =>
-      step.ingredientReferences.includes(ingredient.id),
-    );
-    if (index === 0 && unreferenced.length > 0) {
-      // Mise en place: the first step gathers everything no step
-      // references, alongside its own ingredients, in sort order.
-      const gatheredIds = new Set([
-        ...own.map(ingredient => ingredient.id),
-        ...unreferenced.map(ingredient => ingredient.id),
-      ]);
-      return {
-        stepNumber: step.stepNumber,
-        body: step.body,
-        ingredients: panelFor(
-          orderedIngredients.filter(ingredient =>
-            gatheredIds.has(ingredient.id),
-          ),
-          headings.miseEnPlace,
-        ),
-      };
-    }
-    return {
-      stepNumber: step.stepNumber,
-      body: step.body,
-      ingredients: panelFor(own, headings.forThisStep),
-    };
-  });
+  const context: StepPanelContext = {
+    orderedIngredients,
+    unreferenced,
+    scaleFactor,
+    headings,
+  };
+  return steps.map((step, index) => buildCookingModeStep(step, index, context));
 };

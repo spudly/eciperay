@@ -3,10 +3,9 @@ import type {I18n} from '@lingui/core';
 
 const visibilityOptions: RecipeVisibility[] = ['private', 'unlisted', 'public'];
 
-export const buildVisibilityOptions = (
+const buildVisibilityLabels = (
   i18n: I18n,
-): {value: RecipeVisibility; label: string; description: string}[] => {
-const visibilityLabels: Record<RecipeVisibility, string> = {
+): Record<RecipeVisibility, string> => ({
   private: i18n._({
     id: 'recipeSharing.visibilityPrivateLabel',
     message: 'Private',
@@ -19,8 +18,11 @@ const visibilityLabels: Record<RecipeVisibility, string> = {
     id: 'recipeSharing.visibilityPublicLabel',
     message: 'Public',
   }),
-};
-const visibilityDescriptions: Record<RecipeVisibility, string> = {
+});
+
+const buildVisibilityDescriptions = (
+  i18n: I18n,
+): Record<RecipeVisibility, string> => ({
   private: i18n._({
     id: 'recipeSharing.visibilityPrivateDescription',
     message:
@@ -35,7 +37,13 @@ const visibilityDescriptions: Record<RecipeVisibility, string> = {
     message:
       "Out in the open — anyone can view it, and once it's past the idea stage, anyone can discover it and it may turn up in search results.",
   }),
-};
+});
+
+export const buildVisibilityOptions = (
+  i18n: I18n,
+): {value: RecipeVisibility; label: string; description: string}[] => {
+  const visibilityLabels = buildVisibilityLabels(i18n);
+  const visibilityDescriptions = buildVisibilityDescriptions(i18n);
   return visibilityOptions.map(option => ({
     value: option,
     label: visibilityLabels[option],

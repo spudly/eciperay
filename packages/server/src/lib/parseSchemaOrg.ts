@@ -7,15 +7,25 @@ import {
   splitPreparationQualifier,
 } from './parseIngredientText.js';
 
+type SchemaAuthor =
+  | string
+  | {'@type'?: string; 'name'?: string}
+  | (string | {'@type'?: string; 'name'?: string})[];
+
 type SchemaRecipe = {
   '@type': string;
   'name'?: string;
+  'author'?: SchemaAuthor;
   'description'?: string;
   'recipeYield'?: string | number | (string | number)[];
   'prepTime'?: string;
   'cookTime'?: string;
+  'totalTime'?: string;
   'recipeIngredient'?: string[];
   'recipeInstructions'?: SchemaInstruction[];
+  'recipeCategory'?: string | string[];
+  'recipeCuisine'?: string | string[];
+  'keywords'?: string | string[];
   // Deliberately NOT declared (#609 tranche 2): the schema.org `image`
   // field names the source site's photograph, which is copyrighted and
   // must never be assigned to the imported recipe. Nothing in this
@@ -277,6 +287,65 @@ const parseWprmIngredients = (
   return ingredients;
 };
 
+/**
+ * The source author's name (#900): schema.org `author` arrives as a
+ * plain string, a Person/Organization object with a `name`, or an
+ * array of either. The first usable name wins; anything else (missing
+ * name, blank string, unexpected shape) reads as no author.
+ */
+const parseAuthorName = (raw: SchemaAuthor | undefined): string | null => {
+  const candidates = Array.isArray(raw) ? raw : [raw];
+  for (const candidate of candidates) {
+    const name =
+      typeof candidate === 'string' ? candidate : candidate?.name;
+    const trimmed = name?.trim().replace(/\s+/g, ' ');
+    if (trimmed) {
+      return trimmed;
+    }
+  }
+  return null;
+};
+
+const MAX_SOURCE_TAG_NAMES = 10;
+
+/**
+ * Source classification (category, cuisine, keywords) becomes candidate
+ * tag names for import preparation to resolve against the user's tags.
+ * Category and cuisine come first because they are deliberate, structured
+ * values; keywords are free text and often run to dozens of SEO phrases,
+ * so the cap truncates them before it can crowd out the structured pair.
+ * A keywords string follows the schema.org comma-separated convention,
+ * while array elements are taken as whole values.
+ */
+const toSourceTagNames = (recipe: SchemaRecipe): string[] => {
+  const raw: string[] = [];
+  const pushField = (value: string | string[] | undefined) => {
+    for (const entry of Array.isArray(value) ? value : [value]) {
+      if (entry !== undefined) {
+        raw.push(entry);
+      }
+    }
+  };
+  pushField(recipe.recipeCategory);
+  pushField(recipe.recipeCuisine);
+  if (typeof recipe.keywords === 'string') {
+    raw.push(...recipe.keywords.split(','));
+  } else {
+    pushField(recipe.keywords);
+  }
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const entry of raw) {
+    const name = entry.trim();
+    const key = name.toLowerCase();
+    if (name && !seen.has(key)) {
+      seen.add(key);
+      names.push(name);
+    }
+  }
+  return names.slice(0, MAX_SOURCE_TAG_NAMES);
+};
+
 const toRecipeImport = (recipe: SchemaRecipe, $: CheerioAPI): RecipeImport => {
   const parsedYield = parseRecipeYield(recipe.recipeYield);
   return {
@@ -291,7 +360,10 @@ const toRecipeImport = (recipe: SchemaRecipe, $: CheerioAPI): RecipeImport => {
     yieldText: parsedYield.yieldText,
     prepTimeMin: parseDuration(recipe.prepTime ?? ''),
     cookTimeMin: parseDuration(recipe.cookTime ?? ''),
+    totalTimeMin: parseDuration(recipe.totalTime ?? ''),
     sourceUrl: null,
+    sourceAuthor: parseAuthorName(recipe.author),
+    sourceTagNames: toSourceTagNames(recipe),
     ingredients:
       parseWprmIngredients($, recipe) ??
       (recipe.recipeIngredient ?? []).map(toIngredient),

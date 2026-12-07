@@ -3,12 +3,7 @@ import {useLingui} from '@lingui/react';
 import {useEffect, useState} from 'react';
 
 import type {EciperayClient} from './createEciperayClient.js';
-import {
-  buildRecipePermalink,
-  requiresPublishingConsent,
-} from './recipeVisibility.js';
-import {buildVisibilityOptions} from './recipeSharingLabels.js';
-import {buildPendingSharingProps} from './recipeSharingPendingProps.js';
+import {buildRecipeSharingProps} from './recipeSharingPropsBuilders.js';
 import type {RecipeSharingViewProps} from './ui/recipeDetailViewComponents.js';
 import {useRecipeSharingMutations} from './useRecipeSharingMutations.js';
 
@@ -55,6 +50,28 @@ export type RecipeSharingPlatform = {
  * message; without it (app) mutation failures stay silent, as the
  * app's panel behaved.
  */
+
+const useRecipeSharingState = (recipe: RecipeDetail) => {
+  const [pendingVisibility, setPendingVisibility] =
+    useState<RecipeVisibility | null>(null);
+  const [publishingConsent, setPublishingConsent] = useState(false);
+  const [shareToken, setShareToken] = useState<string | null>(null);
+  const [activeVisibility, setActiveVisibility] = useState(recipe.visibility);
+  useEffect(() => {
+    setActiveVisibility(recipe.visibility);
+  }, [recipe.visibility]);
+  return {
+    pendingVisibility,
+    setPendingVisibility,
+    publishingConsent,
+    setPublishingConsent,
+    shareToken,
+    setShareToken,
+    activeVisibility,
+    setActiveVisibility,
+  };
+};
+
 export const useRecipeSharingProps = (
   client: EciperayClient,
   recipe: RecipeDetail,
@@ -62,118 +79,24 @@ export const useRecipeSharingProps = (
   platform: RecipeSharingPlatform,
 ): RecipeSharingViewProps => {
   const {i18n} = useLingui();
-  const [pendingVisibility, setPendingVisibility] =
-    useState<RecipeVisibility | null>(null);
-  const [publishingConsent, setPublishingConsent] = useState(false);
-  const [shareToken, setShareToken] = useState<string | null>(null);
-  const [activeVisibility, setActiveVisibility] = useState(recipe.visibility);
-
-  useEffect(() => {
-    setActiveVisibility(recipe.visibility);
-  }, [recipe.visibility]);
-
-  const {sharingMutation, rotateMutation} = useRecipeSharingMutations({
+  const state = useRecipeSharingState(recipe);
+  const mutations = useRecipeSharingMutations({
     client,
     recipe,
     onActionMessage,
     platform,
     i18n,
-    setActiveVisibility,
-    setShareToken,
-    setPendingVisibility,
-    setPublishingConsent,
+    setActiveVisibility: state.setActiveVisibility,
+    setShareToken: state.setShareToken,
+    setPendingVisibility: state.setPendingVisibility,
+    setPublishingConsent: state.setPublishingConsent,
   });
-
-  const permalink = buildRecipePermalink(platform.baseUrl, recipe);
-  const shareUrl =
-    activeVisibility === 'unlisted' && shareToken
-      ? buildRecipePermalink(platform.baseUrl, recipe, shareToken)
-      : activeVisibility === 'public'
-        ? permalink
-        : null;
-
-  const consentRequired =
-    pendingVisibility !== null &&
-    requiresPublishingConsent(recipe.visibility, pendingVisibility);
-
-  return {
-    options: buildVisibilityOptions(i18n),
-    value: pendingVisibility ?? recipe.visibility,
-    onValueChange: (value: string) => {
-      setPendingVisibility(value as RecipeVisibility);
-    },
-    pending: sharingMutation.isPending,
-    publicWarning:
-      pendingVisibility === 'public'
-        ? i18n._({
-            id: 'recipeSharing.publicWarning',
-            message:
-              "Heads up — once public, anyone can view this recipe, and once it's past the idea stage, anyone browsing Eciperay can discover it.",
-          })
-        : null,
-    ...buildPendingSharingProps({
-      i18n,
-      consentRequired,
-      publishingConsent,
-      setPublishingConsent,
-      pendingVisibility,
-      recipeVisibility: recipe.visibility,
-      sharingMutation,
-    }),
-    ...(activeVisibility === 'unlisted'
-      ? {
-          shareLinkUrl: shareUrl,
-          onRotateShareLink: () => {
-            rotateMutation.mutate();
-          },
-          rotateShareLinkLabel: shareToken
-            ? i18n._({
-                id: 'recipeSharing.rotateLabel',
-                message: 'Rotate share link',
-              })
-            : i18n._({
-                id: 'recipeSharing.generateLabel',
-                message: 'Generate share link',
-              }),
-          shareLinkPending: rotateMutation.isPending,
-          ...(shareUrl
-            ? {
-                onCopyShareLink: () => {
-                  platform.shareUrl(shareUrl);
-                  if (platform.notifyOnShare) {
-                    onActionMessage(
-                      i18n._({
-                        id: 'recipeSharing.linkCopied',
-                        message: 'Share link copied',
-                      }),
-                    );
-                  }
-                },
-                copyShareLinkLabel: platform.copyShareLinkLabel,
-              }
-            : {}),
-        }
-      : {}),
-    ...(activeVisibility === 'public'
-      ? {
-          permalinkLabel: i18n._({
-            id: 'recipeSharing.permalinkLabel',
-            message: 'Public permalink',
-          }),
-          permalinkUrl: permalink,
-          onCopyPermalink: () => {
-            platform.shareUrl(permalink);
-            if (platform.notifyOnShare) {
-              onActionMessage(
-                i18n._({
-                  id: 'recipeSharing.permalinkCopied',
-                  message: 'Permalink copied',
-                }),
-              );
-            }
-          },
-          copyPermalinkLabel: platform.copyPermalinkLabel,
-        }
-      : {}),
-  };
+  return buildRecipeSharingProps({
+    i18n,
+    recipe,
+    onActionMessage,
+    platform,
+    state,
+    mutations,
+  });
 };

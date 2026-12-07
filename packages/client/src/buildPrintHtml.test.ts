@@ -77,6 +77,62 @@ describe('buildPrintHtml', () => {
     expect(html).not.toContain('null');
   });
 
+  test('escapes HTML in the title and description', () => {
+    const html = buildPrintHtml(
+      makeRecipeDetail({
+        title: 'Fish & "Chips" <Deluxe>',
+        description: "It's <b>great</b> & tasty",
+      }),
+    );
+    expect(html).toContain('Fish &amp; &quot;Chips&quot; &lt;Deluxe&gt;');
+    expect(html).toContain('It&#39;s &lt;b&gt;great&lt;/b&gt; &amp; tasty');
+    expect(html).not.toContain('<Deluxe>');
+    expect(html).not.toContain('<b>great</b>');
+  });
+
+  test('escapes HTML in ingredient name, unit, and notes', () => {
+    const html = buildPrintHtml(
+      makeRecipeDetail({
+        ingredients: [
+          {
+            id: 'i-1',
+            recipeVersionId: VERSION_ID,
+            sortOrder: 0,
+            name: 'Salt & Pepper <mix>',
+            quantity: 1,
+            unit: 'tsp "heaped"',
+            notes: 'a > b & c',
+            isOptional: false,
+          },
+        ],
+      }),
+    );
+    expect(html).toContain('Salt &amp; Pepper &lt;mix&gt;');
+    expect(html).toContain('tsp &quot;heaped&quot;');
+    expect(html).toContain('(a &gt; b &amp; c)');
+    expect(html).not.toContain('<mix>');
+  });
+
+  test('escapes HTML in instruction bodies so markup cannot break out', () => {
+    const html = buildPrintHtml(
+      makeRecipeDetail({
+        instructions: [
+          {
+            id: 'ins-1',
+            recipeVersionId: VERSION_ID,
+            stepNumber: 1,
+            body: 'Cook < 5 minutes, then <script>alert(1)</script> & serve',
+            estimatedDurationMin: null,
+            ingredientReferences: [],
+          },
+        ],
+      }),
+    );
+    expect(html).toContain('Cook &lt; 5 minutes');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).not.toContain('<script>');
+  });
+
   test('renders quantity without unit when unit is null', () => {
     const html = buildPrintHtml(
       makeRecipeDetail({

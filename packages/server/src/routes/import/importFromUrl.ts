@@ -19,6 +19,7 @@ import {parseSchemaOrg} from '../../lib/parseSchemaOrg.js';
 import {parseWithClaude} from '../../lib/parseWithClaude.js';
 import {RecipeImportError} from '../../lib/recipeImportToInput.js';
 import {prepareImportedRecipeInput} from '../../lib/prepareImportedRecipeInput.js';
+import {logDroppedSourceTagNames} from '../../lib/resolveSourceTagIds.js';
 import {saveNewRecipeFromInput} from '../../lib/saveRecipeFromInput.js';
 import {ImportUrlSchema, validate} from '../../lib/schemas.js';
 import {AiResponseParseError} from '../../lib/validate.js';
@@ -454,11 +455,15 @@ export const importFromUrl = async (
       req.entitlement.plan,
       queryFn,
       async q => {
+        let droppedSourceTagNames: string[] = [];
         const input = await prepareImportedRecipeInput({
           recipe: parsed,
           userId: req.userId,
           queryFn: q,
           options: {sourceUrl: url},
+          onDroppedSourceTagNames: names => {
+            droppedSourceTagNames = names;
+          },
           // #609 tranche 2: the source page's narrative prose (above
           // all its description) is rewritten or dropped, never saved
           // verbatim. The source site's photograph is likewise never
@@ -498,9 +503,18 @@ export const importFromUrl = async (
           return {kind: 'duplicate', duplicate} as const;
         }
         const saved = await saveNewRecipeFromInput(
-          {userId: req.userId, supabaseUid: req.supabaseUid, input, createdVia: 'import_url'},
+          {
+            userId: req.userId,
+            supabaseUid: req.supabaseUid,
+            input,
+            createdVia: 'import_url',
+            // #900: the schema.org author the parser captured rides
+            // into the recipe's provenance record at save.
+            provenanceAuthor: parsed.sourceAuthor ?? null,
+          },
           q,
         );
+        logDroppedSourceTagNames(saved.recipeId, droppedSourceTagNames);
         return {kind: 'saved', saved} as const;
       },
     );

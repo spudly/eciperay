@@ -11,6 +11,7 @@ import {
   adminRunLinking,
   adminSetProvenance,
 } from './actions.js';
+import {adminGenerateAllImages} from './backfillImages.js';
 import {getDataQuality} from './getDataQuality.js';
 import {adminRewordRecipe} from './rewordRecipe.js';
 
@@ -27,6 +28,12 @@ export const createAdminRouter = (queryFn: QueryFn) => {
   const router = Router();
   router.get('/data-quality', requireAuth, requireAdmin(queryFn), (_req, res) =>
     getDataQuality(res, queryFn),
+  );
+  router.post(
+    '/data-quality/generate-images',
+    requireAuth,
+    requireAdmin(queryFn),
+    (_req, res) => adminGenerateAllImages(res, queryFn),
   );
   router.post(
     '/data-quality/:recipeId/generate-image',

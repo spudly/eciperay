@@ -14,6 +14,7 @@ describe('parseProposedRecipe', () => {
     servings: 4,
     prepTimeMin: 10,
     cookTimeMin: 20,
+    totalTimeMin: null,
     imageUrl: null,
     sourceUrl: null,
     ingredients: [
@@ -68,6 +69,7 @@ describe('parseProposedRecipe', () => {
       servings: 1,
       prepTimeMin: null,
       cookTimeMin: null,
+      totalTimeMin: null,
       imageUrl: null,
       sourceUrl: null,
       ingredients: [],
@@ -85,6 +87,7 @@ describe('sortedPreviewIngredients', () => {
       servings: 1,
       prepTimeMin: null,
       cookTimeMin: null,
+      totalTimeMin: null,
       imageUrl: null,
       sourceUrl: null,
       ingredients: [
@@ -122,6 +125,7 @@ describe('sortedPreviewInstructions', () => {
       servings: 1,
       prepTimeMin: null,
       cookTimeMin: null,
+      totalTimeMin: null,
       imageUrl: null,
       sourceUrl: null,
       ingredients: [],
@@ -145,6 +149,7 @@ describe('recipePreviewViewData (#779 coverage)', () => {
     servings: 4,
     prepTimeMin: 10,
     cookTimeMin: 20,
+    totalTimeMin: null,
     imageUrl: null,
     sourceUrl: null,
     ingredients: [
@@ -190,6 +195,20 @@ describe('recipePreviewViewData (#779 coverage)', () => {
       ingredients: ['400 g Pasta', 'Parmesan'],
       instructions: ['Cook the pasta', 'Serve'],
     });
+  });
+
+  test('shows total time only when prep and cook are absent (#899)', () => {
+    expect(
+      recipePreviewViewData({
+        ...input,
+        prepTimeMin: null,
+        cookTimeMin: null,
+        totalTimeMin: 45,
+      }).metaLabel,
+    ).toBe('Serves 4 · Total 45 min');
+    expect(
+      recipePreviewViewData({...input, totalTimeMin: 45}).metaLabel,
+    ).toBe('Serves 4 · Prep 10 min · Cook 20 min');
   });
 
   test('includes only the recorded time segment', () => {
