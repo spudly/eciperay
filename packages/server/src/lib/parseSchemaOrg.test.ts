@@ -46,6 +46,44 @@ describe('parseSchemaOrg', () => {
     expect(recipeImportToInput(result).imageUrl).toBeNull();
   });
 
+  test('captures the schema.org author name (#900)', () => {
+    const withAuthor = (author: unknown) =>
+      parseSchemaOrg(
+        load(
+          makeHtml(
+            JSON.stringify({
+              '@type': 'Recipe',
+              'name': 'Pasta',
+              author,
+              'recipeYield': '4',
+              'recipeIngredient': ['200g pasta'],
+              'recipeInstructions': [{text: 'Boil water'}],
+            }),
+          ),
+        ),
+      );
+    // Person object
+    expect(
+      withAuthor({'@type': 'Person', 'name': 'Julia'})?.sourceAuthor,
+    ).toBe('Julia');
+    // Organization object
+    expect(
+      withAuthor({'@type': 'Organization', 'name': 'Test Kitchen'})
+        ?.sourceAuthor,
+    ).toBe('Test Kitchen');
+    // Array of authors: the first usable name wins
+    expect(
+      withAuthor([{'@type': 'Person'}, {'name': '  Julia  Alba '}])
+        ?.sourceAuthor,
+    ).toBe('Julia Alba');
+    // Plain string
+    expect(withAuthor('Julia')?.sourceAuthor).toBe('Julia');
+    // No author stated
+    expect(withAuthor(undefined)?.sourceAuthor).toBeNull();
+    expect(withAuthor({'@type': 'Person'})?.sourceAuthor).toBeNull();
+    expect(withAuthor('   ')?.sourceAuthor).toBeNull();
+  });
+
   test('returns null when no JSON-LD script tags are present', () => {
     const $ = load('<html><head></head></html>');
     expect(parseSchemaOrg($)).toBeNull();

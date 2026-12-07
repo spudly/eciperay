@@ -32,6 +32,7 @@ type RecipeDetailRow = {
   cloned_from_recipe_id: string | null;
   provenance_source?: RecipeProvenanceSource | null;
   provenance_detail?: string | null;
+  provenance_author?: string | null;
   star_rating: RecipeDetail['starRating'];
   active_version_id: string;
   version_id: string;
@@ -217,6 +218,7 @@ export const mapRowToRecipeDetail = (row: RecipeDetailRow): RecipeDetail => ({
         provenance: {
           source: row.provenance_source,
           detail: row.provenance_detail ?? null,
+          author: row.provenance_author ?? null,
         },
       }
     : {}),

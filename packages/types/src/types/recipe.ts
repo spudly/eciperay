@@ -33,6 +33,12 @@ export type RecipeProvenance = {
   /** Source URL for import_url, cookbook identification for
    * import_cookbook_photo, free text for other; null otherwise. */
   detail: string | null;
+  /**
+   * The source author's name as captured at import (#900): the
+   * schema.org `author` name on a URL import. Absent/null when the
+   * source named no author or the provenance was recorded another way.
+   */
+  author?: string | null;
 };
 
 export type RecipeListSort =
