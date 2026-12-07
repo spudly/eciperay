@@ -3,7 +3,11 @@ import {queryKeys, useAuth, useFeedbackShortcutEnabled} from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
-import {eciperayTheme} from '@spudly/ui';
+import {
+  eciperayTheme,
+  NavIconView,
+  type AppShellPageNavItemKind,
+} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
 
 import {AddScreen} from '../screens/AddScreen';
@@ -212,15 +216,25 @@ const ProfileStackNavigator = () => {
 export const tabNavigatorScreenOptions = {
   tabBarActiveTintColor: eciperayTheme.semantic.primary,
   tabBarInactiveTintColor: eciperayTheme.semantic.textMuted,
-  // Hosts no longer pick glyphs (#668): DS surfaces select their own
-  // icons from semantic identity (DS #880), and @spudly/ui exports no
-  // tab-bar surface or icon for this react-navigation chrome, so the
-  // tabs render label-only. The renderer must be explicit: with
-  // tabBarIcon undefined, react-navigation falls back to its
-  // MissingIcon placeholder (U+23F7), which Android's font has no
-  // glyph for — it renders as a placeholder box (#887).
-  tabBarIcon: () => null,
 };
+
+// The tab bar's icons (Stephen's direction on #891, superseding
+// the label-only treatment): the tabs render the SAME icons as
+// web. The host passes only each tab's semantic kind — the same
+// kind the web shell passes for its nav items (AppShell) — and
+// @spudly/ui's NavIconView chooses and renders the glyph for
+// that kind (design-system #1093, the #880 pattern: DS surfaces
+// select their own icons from semantic identity; hosts never
+// pick glyphs). react-navigation supplies the tint and size for
+// the tab's state, which cross as data. An explicit renderer
+// per tab is also what keeps react-navigation's MissingIcon
+// placeholder fallback (U+23F7, which Android's font cannot
+// draw — the placeholder boxes in #887) from ever engaging.
+export const tabBarIconForKind =
+  (kind: AppShellPageNavItemKind) =>
+  ({color, size}: {color: string; size: number}) => (
+    <NavIconView kind={kind} color={color} size={size} />
+  );
 
 export const TabNavigator = () => {
   const {enabled: feedbackShortcutEnabled} = useFeedbackShortcutEnabled();
@@ -230,33 +244,49 @@ export const TabNavigator = () => {
       <Tab.Screen
         name="Home"
         component={HomeScreen}
+        options={{tabBarIcon: tabBarIconForKind('home')}}
       />
       <Tab.Screen
         name="Recipes"
         component={RecipesStackNavigator}
-        options={{headerShown: false}}
+        options={{
+          headerShown: false,
+          tabBarIcon: tabBarIconForKind('recipes'),
+        }}
       />
       <Tab.Screen
         name="Meals"
         component={MealsStackNavigator}
-        options={{headerShown: false}}
+        options={{
+          headerShown: false,
+          tabBarIcon: tabBarIconForKind('meals'),
+        }}
       />
       <Tab.Screen
         name="Add"
         component={AddStackNavigator}
-        options={{headerShown: false}}
+        options={{
+          headerShown: false,
+          tabBarIcon: tabBarIconForKind('add'),
+        }}
       />
       {showFeedbackTab ? (
         <Tab.Screen
           name="Feedback"
           component={FeedbackScreen}
-          options={{title: 'Feedback'}}
+          options={{
+            title: 'Feedback',
+            tabBarIcon: tabBarIconForKind('feedback'),
+          }}
         />
       ) : null}
       <Tab.Screen
         name="Profile"
         component={ProfileStackNavigator}
-        options={{headerShown: false}}
+        options={{
+          headerShown: false,
+          tabBarIcon: tabBarIconForKind('profile'),
+        }}
       />
     </Tab.Navigator>
   );

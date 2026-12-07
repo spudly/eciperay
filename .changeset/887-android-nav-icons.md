@@ -2,9 +2,12 @@
 '@eciperay/app': patch
 ---
 
-Android: the bottom tab bar no longer renders placeholder boxes above
-the Home / Recipes / Meals / Add / Profile labels (#887). The tabs are
-label-only by design (#668), but with no icon renderer supplied,
-react-navigation fell back to its MissingIcon placeholder glyph, which
-Android's font cannot draw. The tab navigator now supplies an explicit
-empty icon renderer so the tabs stay label-only.
+Android: the bottom tab bar now renders the same icons as web for
+Home / Recipes / Meals / Add / Profile (and Feedback when shown)
+instead of placeholder boxes (#887). The host passes only each
+tab's semantic kind — the same kind the web shell passes for its
+nav items — and @spudly/ui's NavIconView (design-system #1093)
+chooses and renders the glyph. Previously the tab navigator
+supplied no icon renderer, so react-navigation fell back to its
+MissingIcon placeholder glyph, which Android's font cannot draw.
+Requires the @spudly/ui release carrying NavIconView.
