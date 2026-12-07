@@ -41,7 +41,7 @@ describe('createAppAnalytics', () => {
     const reset = jest.fn();
     const isFeatureEnabled = jest.fn();
     const getFeatureFlag = jest.fn();
-    const getFeatureFlagPayload = jest.fn();
+    const getFeatureFlagResult = jest.fn(() => ({payload: undefined}));
     const reloadFeatureFlags = jest.fn();
     const captureException = jest.fn();
     const logger = {
@@ -61,7 +61,7 @@ describe('createAppAnalytics', () => {
           reset,
           isFeatureEnabled,
           getFeatureFlag,
-          getFeatureFlagPayload,
+          getFeatureFlagResult,
           onFeatureFlags: jest.fn(() => jest.fn()),
           reloadFeatureFlags,
           captureException,
@@ -105,7 +105,7 @@ describe('createAppAnalytics', () => {
     client.getFeatureFlag('flag-a');
     expect(getFeatureFlag).toHaveBeenCalledWith('flag-a');
     client.getFeatureFlagPayload('flag-a');
-    expect(getFeatureFlagPayload).toHaveBeenCalledWith('flag-a');
+    expect(getFeatureFlagResult).toHaveBeenCalledWith('flag-a');
     client.reloadFeatureFlags();
     expect(reloadFeatureFlags).toHaveBeenCalled();
     client.onFeatureFlags(() => {});
