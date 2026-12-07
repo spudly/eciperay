@@ -7,23 +7,20 @@ import type {
 
 import type {ApiClient} from './createApiClient.js';
 
-/**
- * Admin data-quality API (#831): the aggregate backfill queue across
- * all users plus the in-page mechanical fixes. Every endpoint is
- * admin-only server-side (`requireAdmin`); a non-admin caller gets a
- * 403 from the server, never data.
- */
-export const createAdminApi = (client: ApiClient) => ({
+const createAdminQueueApi = (client: ApiClient) => ({
   dataQuality: () =>
     client.fetch<AdminDataQualityResponse>('/admin/data-quality'),
-  generateImage: (recipeId: string) =>
-    client.fetch<AdminDataQualityActionResult>(
-      `/admin/data-quality/${recipeId}/generate-image`,
-      {method: 'POST'},
-    ),
   generateAllImages: () =>
     client.fetch<AdminDataQualityImageBackfillResponse>(
       '/admin/data-quality/generate-images',
+      {method: 'POST'},
+    ),
+});
+
+const createAdminRecipeApi = (client: ApiClient) => ({
+  generateImage: (recipeId: string) =>
+    client.fetch<AdminDataQualityActionResult>(
+      `/admin/data-quality/${recipeId}/generate-image`,
       {method: 'POST'},
     ),
   runLinking: (recipeId: string) =>
@@ -46,4 +43,15 @@ export const createAdminApi = (client: ApiClient) => ({
       `/admin/data-quality/${recipeId}/make-public`,
       {method: 'POST'},
     ),
+});
+
+/**
+ * Admin data-quality API (#831): the aggregate backfill queue across
+ * all users plus the in-page mechanical fixes. Every endpoint is
+ * admin-only server-side (`requireAdmin`); a non-admin caller gets a
+ * 403 from the server, never data.
+ */
+export const createAdminApi = (client: ApiClient) => ({
+  ...createAdminQueueApi(client),
+  ...createAdminRecipeApi(client),
 });
