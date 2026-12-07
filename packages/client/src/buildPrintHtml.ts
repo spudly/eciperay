@@ -7,16 +7,13 @@ h1{font-size:28px;margin-bottom:4px}.meta{color:#666;font-size:14px;margin-botto
 h2{font-size:18px;border-bottom:1px solid #ddd;padding-bottom:4px;margin-top:24px}
 ul,ol{padding-left:20px;line-height:1.8}`;
 
-const HTML_ESCAPES: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-};
-
 export const escapeHtml = (value: string): string =>
-  value.replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch] ?? ch);
+  value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 
 const ingredientLine = (i: RecipeDetail['ingredients'][number]): string => {
   const qty = i.quantity ? `${i.quantity} ${escapeHtml(i.unit ?? '')}` : '';
