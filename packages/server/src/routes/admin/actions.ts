@@ -67,7 +67,42 @@ export const adminGenerateImage = async (
     },
     queryFn,
   );
-  res.json({recipeId, outcome});
+  // Outcomes are visible, never silent (#903, from #826's root
+  // defect): only an attach counts as success. Every other outcome
+  // is a non-2xx response carrying the outcome, so the page surfaces
+  // its error for the action and the recipe stays in the queue —
+  // a 200 with a `failed`/`skipped-*` outcome would read as success
+  // in the page and the failure would vanish.
+  if (outcome === 'attached') {
+    res.json({recipeId, outcome});
+    return;
+  }
+  const failure: Record<string, {status: number; error: string}> = {
+    failed: {
+      status: 502,
+      error: 'Image generation failed for this recipe; it stays in the queue',
+    },
+    'skipped-quota-exhausted': {
+      status: 429,
+      error:
+        "The recipe owner's image-generation quota is exhausted; it stays in the queue",
+    },
+    'skipped-already-attempted': {
+      status: 409,
+      error:
+        'Image generation was already attempted for this recipe; it stays in the queue',
+    },
+    'skipped-image-raced': {
+      status: 409,
+      error:
+        'An image was added to this recipe while generation ran; it stays in the queue',
+    },
+  };
+  const {status, error} = failure[outcome] ?? {
+    status: 502,
+    error: `Image generation did not attach an image (${outcome}); the recipe stays in the queue`,
+  };
+  res.status(status).json({error, outcome});
 };
 
 /**
