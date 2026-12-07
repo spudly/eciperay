@@ -86,6 +86,55 @@ export type PostHogAdapterBindings = {
  * property casting and log routing live here, once, instead of in parallel
  * copies in the web and app hosts.
  */
+const attachFeatureFlagBindings = (
+  adapter: AnalyticsAdapter,
+  bindings: PostHogAdapterBindings,
+): void => {
+  if (bindings.isFeatureEnabled) {
+    adapter.isFeatureEnabled = bindings.isFeatureEnabled;
+  }
+  if (bindings.getFeatureFlag) {
+    adapter.getFeatureFlag = bindings.getFeatureFlag;
+  }
+  if (bindings.getFeatureFlagPayload) {
+    adapter.getFeatureFlagPayload = bindings.getFeatureFlagPayload;
+  }
+  if (bindings.onFeatureFlags) {
+    adapter.onFeatureFlags = bindings.onFeatureFlags;
+  }
+  if (bindings.reloadFeatureFlags) {
+    adapter.reloadFeatureFlags = bindings.reloadFeatureFlags;
+  }
+};
+
+const attachCaptureExceptionBinding = (
+  adapter: AnalyticsAdapter,
+  bindings: PostHogAdapterBindings,
+): void => {
+  if (bindings.captureException) {
+    const captureException = bindings.captureException;
+    adapter.captureException = (error, properties) => {
+      captureException(error, castPostHogProperties(properties));
+    };
+  }
+};
+
+const attachSessionBindings = (
+  adapter: AnalyticsAdapter,
+  bindings: PostHogAdapterBindings,
+): void => {
+  if (bindings.ensureSessionRecordingForFeedback) {
+    adapter.ensureSessionRecordingForFeedback =
+      bindings.ensureSessionRecordingForFeedback;
+  }
+  if (bindings.getSessionId) {
+    adapter.getSessionId = bindings.getSessionId;
+  }
+  if (bindings.getSessionReplayUrl) {
+    adapter.getSessionReplayUrl = bindings.getSessionReplayUrl;
+  }
+};
+
 export const createPostHogAdapter = (
   bindings: PostHogAdapterBindings,
 ): AnalyticsAdapter => {
@@ -105,36 +154,8 @@ export const createPostHogAdapter = (
     },
     log: createPosthogLog(getLogger),
   };
-  if (bindings.isFeatureEnabled) {
-    adapter.isFeatureEnabled = bindings.isFeatureEnabled;
-  }
-  if (bindings.getFeatureFlag) {
-    adapter.getFeatureFlag = bindings.getFeatureFlag;
-  }
-  if (bindings.getFeatureFlagPayload) {
-    adapter.getFeatureFlagPayload = bindings.getFeatureFlagPayload;
-  }
-  if (bindings.onFeatureFlags) {
-    adapter.onFeatureFlags = bindings.onFeatureFlags;
-  }
-  if (bindings.reloadFeatureFlags) {
-    adapter.reloadFeatureFlags = bindings.reloadFeatureFlags;
-  }
-  if (bindings.captureException) {
-    const captureException = bindings.captureException;
-    adapter.captureException = (error, properties) => {
-      captureException(error, castPostHogProperties(properties));
-    };
-  }
-  if (bindings.ensureSessionRecordingForFeedback) {
-    adapter.ensureSessionRecordingForFeedback =
-      bindings.ensureSessionRecordingForFeedback;
-  }
-  if (bindings.getSessionId) {
-    adapter.getSessionId = bindings.getSessionId;
-  }
-  if (bindings.getSessionReplayUrl) {
-    adapter.getSessionReplayUrl = bindings.getSessionReplayUrl;
-  }
+  attachFeatureFlagBindings(adapter, bindings);
+  attachCaptureExceptionBinding(adapter, bindings);
+  attachSessionBindings(adapter, bindings);
   return adapter;
 };

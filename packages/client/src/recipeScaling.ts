@@ -68,6 +68,28 @@ export const sortIngredientsByOrder = <T extends {sortOrder: number}>(
  * flat list itself stays canonical for scaling, shopping, and
  * nutrition, which keep consuming it unsorted-by-use.
  */
+const buildFirstUseStepMap = (
+  ingredients: readonly {id: string}[],
+  instructions: (Pick<Instruction, 'stepNumber' | 'ingredientReferences'> &
+    Partial<Pick<Instruction, 'kind'>>)[],
+): Map<string, number> => {
+  const knownIds = new Set(ingredients.map(ingredient => ingredient.id));
+  const firstUseStep = new Map<string, number>();
+  const steps = [...instructions].sort((a, b) => a.stepNumber - b.stepNumber);
+  for (const [stepIndex, step] of steps.entries()) {
+    if (step.kind === 'heading') {
+      continue;
+    }
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- payloads from before #643 (and the web e2e fixtures) omit ingredientReferences, whatever the current type says; the detail render must tolerate the absent field instead of crashing
+    for (const id of step.ingredientReferences ?? []) {
+      if (knownIds.has(id) && !firstUseStep.has(id)) {
+        firstUseStep.set(id, stepIndex);
+      }
+    }
+  }
+  return firstUseStep;
+};
+
 export const sortIngredientsByInstructionUse = <
   T extends {id: string; sortOrder: number; kind?: string},
 >(
@@ -82,20 +104,7 @@ export const sortIngredientsByInstructionUse = <
   if (baseline.some(ingredient => ingredient.kind === 'heading')) {
     return baseline;
   }
-  const knownIds = new Set(baseline.map(ingredient => ingredient.id));
-  const firstUseStep = new Map<string, number>();
-  const steps = [...instructions].sort((a, b) => a.stepNumber - b.stepNumber);
-  for (const [stepIndex, step] of steps.entries()) {
-    if (step.kind === 'heading') {
-      continue;
-    }
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- payloads from before #643 (and the web e2e fixtures) omit ingredientReferences, whatever the current type says; the detail render must tolerate the absent field instead of crashing
-    for (const id of step.ingredientReferences ?? []) {
-      if (knownIds.has(id) && !firstUseStep.has(id)) {
-        firstUseStep.set(id, stepIndex);
-      }
-    }
-  }
+  const firstUseStep = buildFirstUseStepMap(baseline, instructions);
   if (firstUseStep.size === 0) {
     return baseline;
   }

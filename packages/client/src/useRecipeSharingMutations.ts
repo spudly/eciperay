@@ -7,7 +7,7 @@ import type {EciperayClient} from './createEciperayClient.js';
 import {invalidateRecipeQueries} from './invalidateRecipeQueries.js';
 import type {RecipeSharingPlatform} from './useRecipeSharingProps.js';
 
-export const useRecipeSharingMutations = (args: {
+type UseRecipeSharingMutationsArgs = {
   client: EciperayClient;
   recipe: RecipeDetail;
   onActionMessage: (message: string) => void;
@@ -17,98 +17,123 @@ export const useRecipeSharingMutations = (args: {
   setShareToken: Dispatch<SetStateAction<string | null>>;
   setPendingVisibility: Dispatch<SetStateAction<RecipeVisibility | null>>;
   setPublishingConsent: Dispatch<SetStateAction<boolean>>;
-}) => {
-  const {
-    client,
-    recipe,
-    onActionMessage,
-    platform,
-    i18n,
-    setActiveVisibility,
-    setShareToken,
-    setPendingVisibility,
-    setPublishingConsent,
-  } = args;
+};
+
+type RecipeSharingMutationHelpers = {
+  tryAgain: () => string;
+  invalidate: () => Promise<unknown>;
+};
+
+const createSharingMutationErrorHandler =
+  (
+    args: UseRecipeSharingMutationsArgs,
+    helpers: RecipeSharingMutationHelpers,
+  ) =>
+  (error: Error) => {
+    // A rejected sharing change must not stay selected as if it
+    // had saved (#418): drop the pending selection so the
+    // controls match the server's visibility again, and surface
+    // the reason.
+    args.setPendingVisibility(null);
+    args.setPublishingConsent(false);
+    args.onActionMessage(
+      args.i18n._({
+        id: 'recipeSharing.couldNotUpdate',
+        message: 'Could not update sharing settings: {error}',
+        values: {
+          error: error instanceof Error ? error.message : helpers.tryAgain(),
+        },
+      }),
+    );
+  };
+
+const useSharingMutation = (
+  args: UseRecipeSharingMutationsArgs,
+  helpers: RecipeSharingMutationHelpers,
+) =>
+  useMutation({
+    mutationFn: (input: {
+      visibility: RecipeVisibility;
+      publishingConsent?: boolean;
+    }) => args.client.recipes.patchSharing(args.recipe.id, input),
+    onSuccess: result => {
+      args.setActiveVisibility(result.visibility);
+      if (result.shareToken) {
+        args.setShareToken(result.shareToken);
+      }
+      args.setPendingVisibility(null);
+      args.setPublishingConsent(false);
+      void helpers.invalidate();
+      args.onActionMessage(
+        args.i18n._({
+          id: 'recipeSharing.settingsUpdated',
+          message: 'Sharing settings updated',
+        }),
+      );
+    },
+    ...(args.platform.surfaceMutationErrors
+      ? {onError: createSharingMutationErrorHandler(args, helpers)}
+      : {}),
+  });
+
+const createRotateMutationErrorHandler =
+  (
+    args: UseRecipeSharingMutationsArgs,
+    helpers: RecipeSharingMutationHelpers,
+  ) =>
+  (error: Error) => {
+    args.onActionMessage(
+      args.i18n._({
+        id: 'recipeSharing.couldNotRotate',
+        message: 'Could not rotate the share link: {error}',
+        values: {
+          error: error instanceof Error ? error.message : helpers.tryAgain(),
+        },
+      }),
+    );
+  };
+
+const useRotateShareTokenMutation = (
+  args: UseRecipeSharingMutationsArgs,
+  helpers: RecipeSharingMutationHelpers,
+) =>
+  useMutation({
+    mutationFn: () => args.client.recipes.rotateShareToken(args.recipe.id),
+    onSuccess: result => {
+      if (result.shareToken) {
+        args.setShareToken(result.shareToken);
+      }
+      void helpers.invalidate();
+      args.onActionMessage(
+        args.i18n._({
+          id: 'recipeSharing.linkRotated',
+          message: 'Share link rotated',
+        }),
+      );
+    },
+    ...(args.platform.surfaceMutationErrors
+      ? {onError: createRotateMutationErrorHandler(args, helpers)}
+      : {}),
+  });
+
+export const useRecipeSharingMutations = (
+  args: UseRecipeSharingMutationsArgs,
+) => {
   const queryClient = useQueryClient();
-  const tryAgain = () =>
-    i18n._({id: 'recipeDetail.pleaseTryAgain', message: 'Please try again.'});
-
-  const invalidate = () =>
-    invalidateRecipeQueries(queryClient, recipe.id, recipe.versionId);
-
-const sharingMutation = useMutation({
-  mutationFn: (input: {
-    visibility: RecipeVisibility;
-    publishingConsent?: boolean;
-  }) => client.recipes.patchSharing(recipe.id, input),
-  onSuccess: result => {
-    setActiveVisibility(result.visibility);
-    if (result.shareToken) {
-      setShareToken(result.shareToken);
-    }
-    setPendingVisibility(null);
-    setPublishingConsent(false);
-    void invalidate();
-    onActionMessage(
-      i18n._({
-        id: 'recipeSharing.settingsUpdated',
-        message: 'Sharing settings updated',
+  const helpers: RecipeSharingMutationHelpers = {
+    tryAgain: () =>
+      args.i18n._({
+        id: 'recipeDetail.pleaseTryAgain',
+        message: 'Please try again.',
       }),
-    );
-  },
-  ...(platform.surfaceMutationErrors
-    ? {
-        onError: (error: Error) => {
-          // A rejected sharing change must not stay selected as if it
-          // had saved (#418): drop the pending selection so the
-          // controls match the server's visibility again, and surface
-          // the reason.
-          setPendingVisibility(null);
-          setPublishingConsent(false);
-          onActionMessage(
-            i18n._({
-              id: 'recipeSharing.couldNotUpdate',
-              message: 'Could not update sharing settings: {error}',
-              values: {
-                error: error instanceof Error ? error.message : tryAgain(),
-              },
-            }),
-          );
-        },
-      }
-    : {}),
-});
-
-const rotateMutation = useMutation({
-  mutationFn: () => client.recipes.rotateShareToken(recipe.id),
-  onSuccess: result => {
-    if (result.shareToken) {
-      setShareToken(result.shareToken);
-    }
-    void invalidate();
-    onActionMessage(
-      i18n._({
-        id: 'recipeSharing.linkRotated',
-        message: 'Share link rotated',
-      }),
-    );
-  },
-  ...(platform.surfaceMutationErrors
-    ? {
-        onError: (error: Error) => {
-          onActionMessage(
-            i18n._({
-              id: 'recipeSharing.couldNotRotate',
-              message: 'Could not rotate the share link: {error}',
-              values: {
-                error: error instanceof Error ? error.message : tryAgain(),
-              },
-            }),
-          );
-        },
-      }
-    : {}),
-});
-
+    invalidate: () =>
+      invalidateRecipeQueries(
+        queryClient,
+        args.recipe.id,
+        args.recipe.versionId,
+      ),
+  };
+  const sharingMutation = useSharingMutation(args, helpers);
+  const rotateMutation = useRotateShareTokenMutation(args, helpers);
   return {sharingMutation, rotateMutation};
 };

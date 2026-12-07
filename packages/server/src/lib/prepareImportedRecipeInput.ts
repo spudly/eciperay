@@ -7,6 +7,10 @@ import {
   recipeImportToInput,
   type RecipeImportOptions,
 } from './recipeImportToInput.js';
+import {
+  findDroppedSourceTagNames,
+  resolveSourceTagIds,
+} from './resolveSourceTagIds.js';
 import {cleanImportedRecipeDescription} from './rewriteImportedDescription.js';
 import {selectTagIdsForRecipe} from './selectTagsForRecipe.js';
 import {listTagOptionsForUser} from './tagQueries.js';
@@ -28,6 +32,13 @@ type PrepareImportedRecipeInputParams = {
    * descriptions are the user's own) leave this off.
    */
   cleanDescription?: boolean;
+  /**
+   * Receives the source-declared tag names that matched no existing tag.
+   * The recipe id a drop should be logged against only exists after the
+   * caller saves, so the caller collects the names here and logs them
+   * once the save returns an id.
+   */
+  onDroppedSourceTagNames?: (names: string[]) => void;
 };
 
 export const prepareImportedRecipeInput = async ({
@@ -38,6 +49,7 @@ export const prepareImportedRecipeInput = async ({
   client = defaultAnthropic,
   signal,
   cleanDescription = false,
+  onDroppedSourceTagNames,
 }: PrepareImportedRecipeInputParams): Promise<RecipeInput> => {
   // Clean before tag selection so tags are derived from the saved
   // (rewritten) description, not from source prose.
@@ -50,11 +62,28 @@ export const prepareImportedRecipeInput = async ({
   // can start its Anthropic request (selectTagIdsForRecipe checks it
   // again immediately before the request).
   signal?.throwIfAborted();
-  const tagIds = await selectTagIdsForRecipe(
+  const aiTagIds = await selectTagIdsForRecipe(
     cleanedRecipe,
     availableTags,
     client,
     signal,
   );
+  // Source-declared names resolve deterministically and lead the union:
+  // the source stated them outright, while the AI selection is an
+  // inference that supplements rather than gates them.
+  const sourceTagIds = resolveSourceTagIds(
+    cleanedRecipe.sourceTagNames,
+    availableTags,
+  );
+  const tagIds = [...new Set([...sourceTagIds, ...aiTagIds])];
+  if (onDroppedSourceTagNames) {
+    const dropped = findDroppedSourceTagNames(
+      cleanedRecipe.sourceTagNames,
+      availableTags,
+    );
+    if (dropped.length > 0) {
+      onDroppedSourceTagNames(dropped);
+    }
+  }
   return recipeImportToInput(cleanedRecipe, {...options, tagIds});
 };
