@@ -49,6 +49,7 @@ describe('compareVersionToParent', () => {
           id: 'i-1',
           recipeVersionId: parent.id,
           sortOrder: 0,
+          kind: 'ingredient',
           name: 'Salt',
           quantity: null,
           unit: null,
@@ -75,6 +76,7 @@ describe('compareVersionToParent', () => {
           id: 'i-1',
           recipeVersionId: parent.id,
           sortOrder: 0,
+          kind: 'ingredient',
           name: 'Salt',
           quantity: null,
           unit: null,
@@ -155,6 +157,35 @@ describe('compareVersionToParent', () => {
     expect(diff.ingredientsChanged).toBe(true);
     expect(diff.instructionsChanged).toBe(true);
     expect(diff.tagsChanged).toBe(true);
+  });
+
+  test('a heading or title change counts as a collection change (#896)', () => {
+    const current = recipeVersionDetailToInput(parent);
+    const withHeading = compareVersionToParent(parent, {
+      ...current,
+      instructions: current.instructions.map((instruction, index) =>
+        index === 0
+          ? {...instruction, kind: 'heading' as const, title: null}
+          : instruction,
+      ),
+    });
+    expect(withHeading.instructionsChanged).toBe(true);
+    const withTitle = compareVersionToParent(parent, {
+      ...current,
+      instructions: current.instructions.map((instruction, index) =>
+        index === 0 ? {...instruction, title: 'New name'} : instruction,
+      ),
+    });
+    expect(withTitle.instructionsChanged).toBe(true);
+    // The parent's own heading rows round-trip through the revert
+    // helpers with kind/title intact.
+    expect(parentInstructionsInput(parent)[0]).toMatchObject({
+      kind: 'step',
+      title: null,
+    });
+    expect(parentIngredientsInput(parent)[0]).toMatchObject({
+      kind: 'ingredient',
+    });
   });
 
   test('reverts scalar fields and parent collections from parent', () => {

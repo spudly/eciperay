@@ -5,6 +5,7 @@ import type {
 } from '@eciperay/types';
 
 import {formatScaledIngredientLine} from './recipeScaling.js';
+import {buildSchemaInstructions} from './recipeSchemaInstructions.js';
 import {
   applyCategoryCuisineKeywords,
   applyCommunityRating,
@@ -123,12 +124,13 @@ export const buildRecipeJsonLd = (
     'description': buildRecipeDescription(recipe),
     'url': canonicalUrl,
     'recipeYield': recipe.yieldText ?? `${recipe.servings} servings`,
-    'recipeIngredient': recipe.ingredients.map(formatIngredientForSchema),
-    'recipeInstructions': recipe.instructions.map(step => ({
-      '@type': 'HowToStep',
-      'text': step.body,
-      'position': step.stepNumber,
-    })),
+    // Heading rows are omitted from recipeIngredient — schema.org
+    // defines no ingredient grouping, and emitting heading text as an
+    // ingredient string would corrupt other parsers.
+    'recipeIngredient': recipe.ingredients
+      .filter(ingredient => ingredient.kind !== 'heading')
+      .map(formatIngredientForSchema),
+    'recipeInstructions': buildSchemaInstructions(recipe.instructions),
   };
 
   applyImageAndDateFields(jsonLd, recipe);

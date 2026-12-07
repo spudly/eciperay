@@ -16,6 +16,7 @@ describe('recipeDetailToInput', () => {
       key: 'i-1',
       id: 'i-1',
       sortOrder: 0,
+      kind: 'ingredient',
       name: 'Flour',
       quantity: 2,
       unit: 'cups',
@@ -25,10 +26,67 @@ describe('recipeDetailToInput', () => {
     expect(input.instructions[0]).toEqual({
       key: 'ins-1',
       stepNumber: 1,
+      kind: 'step',
+      title: null,
       body: 'Mix dry ingredients',
       ingredientReferences: [],
     });
     expect(input.tagIds).toEqual(['tag-1']);
+  });
+
+  test('passes heading rows and step titles through untouched (#896)', () => {
+    const detail = makeRecipeDetail();
+    const input = recipeDetailToInput(
+      makeRecipeDetail({
+        ingredients: [
+          {
+            id: 'i-h',
+            recipeVersionId: VERSION_ID,
+            sortOrder: 0,
+            kind: 'heading',
+            name: 'For the sauce',
+            quantity: null,
+            unit: null,
+            notes: null,
+            isOptional: false,
+          },
+          ...detail.ingredients.map(ingredient => ({
+            ...ingredient,
+            sortOrder: ingredient.sortOrder + 1,
+          })),
+        ],
+        instructions: [
+          {
+            id: 'ins-h',
+            recipeVersionId: VERSION_ID,
+            stepNumber: 1,
+            kind: 'heading',
+            title: null,
+            body: 'Make the sauce',
+            estimatedDurationMin: null,
+            ingredientReferences: [],
+          },
+          ...detail.instructions.map(instruction => ({
+            ...instruction,
+            stepNumber: instruction.stepNumber + 1,
+            title: 'First step',
+          })),
+        ],
+      }),
+    );
+    expect(input.ingredients[0]).toMatchObject({
+      kind: 'heading',
+      name: 'For the sauce',
+    });
+    expect(input.instructions[0]).toMatchObject({
+      kind: 'heading',
+      title: null,
+      body: 'Make the sauce',
+    });
+    expect(input.instructions[1]).toMatchObject({
+      kind: 'step',
+      title: 'First step',
+    });
   });
 
   test('sorts ingredients by sortOrder', () => {
@@ -39,6 +97,7 @@ describe('recipeDetailToInput', () => {
             id: 'i-3',
             recipeVersionId: VERSION_ID,
             sortOrder: 2,
+            kind: 'ingredient',
             name: 'Salt',
             quantity: 1,
             unit: 'tsp',
@@ -49,6 +108,7 @@ describe('recipeDetailToInput', () => {
             id: 'i-1',
             recipeVersionId: VERSION_ID,
             sortOrder: 0,
+            kind: 'ingredient',
             name: 'Flour',
             quantity: 2,
             unit: 'cups',
@@ -59,6 +119,7 @@ describe('recipeDetailToInput', () => {
             id: 'i-2',
             recipeVersionId: VERSION_ID,
             sortOrder: 1,
+            kind: 'ingredient',
             name: 'Sugar',
             quantity: 1,
             unit: 'cup',
@@ -83,6 +144,8 @@ describe('recipeDetailToInput', () => {
             id: 'ins-3',
             recipeVersionId: VERSION_ID,
             stepNumber: 3,
+            kind: 'step',
+            title: null,
             body: 'Serve',
             estimatedDurationMin: null,
             ingredientReferences: [],
@@ -91,6 +154,8 @@ describe('recipeDetailToInput', () => {
             id: 'ins-1',
             recipeVersionId: VERSION_ID,
             stepNumber: 1,
+            kind: 'step',
+            title: null,
             body: 'Prep',
             estimatedDurationMin: null,
             ingredientReferences: [],
@@ -99,6 +164,8 @@ describe('recipeDetailToInput', () => {
             id: 'ins-2',
             recipeVersionId: VERSION_ID,
             stepNumber: 2,
+            kind: 'step',
+            title: null,
             body: 'Cook',
             estimatedDurationMin: null,
             ingredientReferences: [],

@@ -475,9 +475,14 @@ export const importFromUrl = async (
         // An import whose steps all came back empty used to save
         // silently (#871); count it as a handled failure so the
         // data-quality signal exists even though the recipe itself saves.
+        // Step rows only (#896): a heading-only import is still an
+        // empty import — headings are section markers, not steps.
+        const stepRows = input.instructions.filter(
+          step => (step.kind ?? 'step') === 'step',
+        );
         if (
-          input.instructions.length === 0 ||
-          input.instructions.every(step => step.body.trim().length === 0)
+          stepRows.length === 0 ||
+          stepRows.every(step => step.body.trim().length === 0)
         ) {
           logger.warn(
             {event: 'url_import_parse', host: hostOf(url), outcome: 'empty_instructions'},

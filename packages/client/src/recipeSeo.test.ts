@@ -79,6 +79,93 @@ describe('recipeSeo', () => {
     ]);
   });
 
+  test('regroups heading rows into HowToSections with continuous step positions (#896)', () => {
+    const sectioned: PublicRecipeDetail = {
+      ...recipe,
+      ingredients: [
+        {
+          id: 'i-h',
+          recipeVersionId: recipe.versionId,
+          sortOrder: 0,
+          kind: 'heading',
+          name: 'For the sauce',
+          quantity: null,
+          unit: null,
+          notes: null,
+          isOptional: false,
+        },
+        {
+          id: 'i-1',
+          recipeVersionId: recipe.versionId,
+          sortOrder: 1,
+          kind: 'ingredient',
+          name: 'Tomatoes',
+          quantity: 2,
+          unit: null,
+          notes: null,
+          isOptional: false,
+        },
+      ],
+      instructions: [
+        {
+          id: 's-1',
+          recipeVersionId: recipe.versionId,
+          stepNumber: 1,
+          kind: 'step',
+          title: 'Prep',
+          body: 'Chop the onions.',
+          estimatedDurationMin: null,
+          ingredientReferences: [],
+        },
+        {
+          id: 's-2',
+          recipeVersionId: recipe.versionId,
+          stepNumber: 2,
+          kind: 'heading',
+          title: null,
+          body: 'Make the sauce',
+          estimatedDurationMin: null,
+          ingredientReferences: [],
+        },
+        {
+          id: 's-3',
+          recipeVersionId: recipe.versionId,
+          stepNumber: 3,
+          kind: 'step',
+          title: null,
+          body: 'Simmer for 20 minutes.',
+          estimatedDurationMin: null,
+          ingredientReferences: [],
+        },
+      ],
+    };
+    const jsonLd = buildRecipeJsonLd(
+      sectioned,
+      'https://www.eciperay.com/recipe/r1/pasta',
+    );
+    // Ingredient headings are omitted from recipeIngredient.
+    expect(jsonLd['recipeIngredient']).toEqual(['2 Tomatoes']);
+    expect(jsonLd['recipeInstructions']).toEqual([
+      {
+        '@type': 'HowToStep',
+        'text': 'Chop the onions.',
+        'position': 1,
+        'name': 'Prep',
+      },
+      {
+        '@type': 'HowToSection',
+        'name': 'Make the sauce',
+        'itemListElement': [
+          {
+            '@type': 'HowToStep',
+            'text': 'Simmer for 20 minutes.',
+            'position': 2,
+          },
+        ],
+      },
+    ]);
+  });
+
   test('includes aggregateRating when community ratings exist', () => {
     const jsonLd = buildRecipeJsonLd(
       recipe,

@@ -11,6 +11,7 @@ export {
 type QueryFn = typeof defaultQuery;
 
 type IngredientData = {
+  kind: string;
   name: string;
   quantity: number | null;
   unit: string | null;
@@ -20,8 +21,8 @@ type IngredientData = {
 };
 
 const INGREDIENT_SQL = `insert into ingredients
-     (id, recipe_version_id, sort_order, name, quantity, unit, notes, is_optional)
-   values (coalesce($8, gen_random_uuid()), $1,$2,$3,$4,$5,$6,$7)`;
+     (id, recipe_version_id, sort_order, kind, name, quantity, unit, notes, is_optional)
+   values (coalesce($8, gen_random_uuid()), $1,$2,$9,$3,$4,$5,$6,$7)`;
 
 const ingredientParams = (
   versionId: string,
@@ -36,11 +37,13 @@ const ingredientParams = (
   data.notes,
   data.isOptional,
   data.id,
+  data.kind,
 ];
 
 const toIngredientData = (
   ing: RecipeInput['ingredients'][number],
 ): IngredientData => ({
+  kind: ing.kind ?? 'ingredient',
   name: ing.name,
   quantity: ing.quantity ?? null,
   unit: ing.unit ?? null,
@@ -60,8 +63,9 @@ export const insertIngredients = (
   versionId: string,
   ingredients: RecipeInput['ingredients'],
   queryFn: QueryFn,
-) =>
-  Promise.all(
+) => {
+  assertHeadingRowsHaveText([], ingredients);
+  return Promise.all(
     ingredients.map(ing =>
       insertIngredient(
         versionId,
@@ -71,10 +75,13 @@ export const insertIngredients = (
       ),
     ),
   );
+};
 
 type InsertInstructionOptions = {
   versionId: string;
   stepNumber: number;
+  kind: string;
+  title: string | null;
   body: string;
   ingredientReferences: string[];
   queryFn: QueryFn;
@@ -82,14 +89,51 @@ type InsertInstructionOptions = {
 
 const insertInstruction = (opts: InsertInstructionOptions) =>
   opts.queryFn(
-    'insert into instructions (recipe_version_id, step_number, body, ingredient_references) values ($1,$2,$3,$4)',
+    'insert into instructions (recipe_version_id, step_number, kind, title, body, ingredient_references) values ($1,$2,$3,$4,$5,$6)',
     [
       opts.versionId,
       opts.stepNumber,
+      opts.kind,
+      opts.title,
       opts.body,
       JSON.stringify(opts.ingredientReferences),
     ],
   );
+
+/**
+ * Write-path normalization for the #896 heading-row model: a step's
+ * title is trimmed and an empty title reads as null; heading rows
+ * (instructions and ingredients alike) must carry non-empty text —
+ * a heading with no text is a contract violation, not user input to
+ * sanitize, exactly like a dangling ingredient reference (#643).
+ */
+const normalizeInstructionTitle = (
+  title: string | null | undefined,
+): string | null => {
+  const trimmed = title?.trim();
+  return trimmed ? trimmed : null;
+};
+
+const assertHeadingRowsHaveText = (
+  instructions: RecipeInput['instructions'],
+  ingredients: RecipeInput['ingredients'],
+) => {
+  for (const ins of instructions) {
+    if ((ins.kind ?? 'step') === 'heading' && ins.body.trim().length === 0) {
+      throw new Error(
+        'instruction heading rows must have non-empty body text',
+      );
+    }
+  }
+  for (const ing of ingredients) {
+    if (
+      (ing.kind ?? 'ingredient') === 'heading' &&
+      ing.name.trim().length === 0
+    ) {
+      throw new Error('ingredient heading rows must have non-empty name text');
+    }
+  }
+};
 
 /**
  * Every referenced ingredient ID must belong to this version (#643):
@@ -133,14 +177,23 @@ export const insertInstructions = async (
   instructions: RecipeInput['instructions'],
   queryFn: QueryFn,
 ) => {
+  assertHeadingRowsHaveText(instructions, []);
   await assertReferencesBelongToVersion(versionId, instructions, queryFn);
   await Promise.all(
     instructions.map(ins =>
       insertInstruction({
         versionId,
         stepNumber: ins.stepNumber,
+        kind: ins.kind ?? 'step',
+        title:
+          (ins.kind ?? 'step') === 'heading'
+            ? null
+            : normalizeInstructionTitle(ins.title),
         body: ins.body,
-        ingredientReferences: ins.ingredientReferences ?? [],
+        ingredientReferences:
+          (ins.kind ?? 'step') === 'heading'
+            ? []
+            : (ins.ingredientReferences ?? []),
         queryFn,
       }),
     ),

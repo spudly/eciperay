@@ -251,17 +251,17 @@ export const cloneVersionChildren = async (
   await queryFn(
     `with mapping as (
        select id as old_id, gen_random_uuid() as new_id,
-              sort_order, name, quantity, unit, notes, is_optional
+              sort_order, kind, name, quantity, unit, notes, is_optional
        from ingredients where recipe_version_id = $1
      ),
      cloned_ingredients as (
-       insert into ingredients (id, recipe_version_id, sort_order, name, quantity, unit, notes, is_optional)
-       select new_id, $2, sort_order, name, quantity, unit, notes, is_optional
+       insert into ingredients (id, recipe_version_id, sort_order, kind, name, quantity, unit, notes, is_optional)
+       select new_id, $2, sort_order, kind, name, quantity, unit, notes, is_optional
        from mapping
        returning id
      )
-     insert into instructions (recipe_version_id, step_number, body, ingredient_references)
-     select $2, ins.step_number, ins.body,
+     insert into instructions (recipe_version_id, step_number, kind, title, body, ingredient_references)
+     select $2, ins.step_number, ins.kind, ins.title, ins.body,
             coalesce((
               select jsonb_agg(to_jsonb(m.new_id::text) order by ref.ord)
               from jsonb_array_elements_text(ins.ingredient_references)

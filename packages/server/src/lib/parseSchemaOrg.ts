@@ -1,5 +1,9 @@
-import type {CheerioAPI} from 'cheerio';
-import type {IngredientInput, RecipeImport} from '@eciperay/types';
+import type {Cheerio, CheerioAPI} from 'cheerio';
+import type {
+  IngredientInput,
+  InstructionInput,
+  RecipeImport,
+} from '@eciperay/types';
 
 import {
   parseIngredientAmount,
@@ -109,27 +113,74 @@ type SchemaInstruction =
       'itemListElement'?: SchemaInstruction[];
     };
 
+type ParsedInstructionRow = {
+  kind: 'step' | 'heading';
+  title: string | null;
+  body: string;
+};
+
 // Publishers like NYT Cooking nest steps in HowToSection entries whose
-// own text is empty and whose steps live in itemListElement — reading
-// only the top-level text turned each section into one empty step row.
-const flattenInstructionTexts = (entry: SchemaInstruction): string[] => {
+// own text is empty and whose steps live in itemListElement. The walk is
+// structure-preserving (#896): a named section emits a heading row
+// instead of being flattened away (the #882 flattening behavior), a
+// section nested inside a section emits its own heading row at that
+// position (the model is one level deep, so deeper nesting flattens to
+// sibling headings), and an unnamed section flattens silently. A step
+// with both name and text keeps both (title + body); a name-only step
+// keeps #882's fallback (body = name, title = null — the name is not
+// duplicated into both). Empty-text entries are still dropped (#882).
+const walkInstruction = (
+  entry: SchemaInstruction,
+  out: ParsedInstructionRow[],
+): void => {
   if (typeof entry === 'string') {
-    return [entry];
+    const body = entry.trim();
+    if (body) {
+      out.push({kind: 'step', title: null, body});
+    }
+    return;
   }
   if (entry.itemListElement) {
-    return entry.itemListElement.flatMap(flattenInstructionTexts);
+    const name = entry.name?.trim();
+    if (name) {
+      out.push({kind: 'heading', title: null, body: name});
+    }
+    for (const child of entry.itemListElement) {
+      walkInstruction(child, out);
+    }
+    return;
   }
-  return [entry.text ?? entry.name ?? ''];
+  const text = entry.text?.trim();
+  const name = entry.name?.trim();
+  if (text) {
+    out.push({kind: 'step', title: name ? name : null, body: text});
+  } else if (name) {
+    out.push({kind: 'step', title: null, body: name});
+  }
 };
+
+const withStepNumbers = (
+  rows: ParsedInstructionRow[],
+): InstructionInput[] =>
+  rows.map((row, i) => ({
+    stepNumber: i + 1,
+    // Plain step rows keep the pre-#896 shape ({stepNumber, body});
+    // kind/title are present only where they carry information — the
+    // server defaults an omitted kind to 'step' and title to null.
+    ...(row.kind === 'heading' ? {kind: 'heading' as const} : {}),
+    ...(row.title ? {title: row.title} : {}),
+    body: row.body,
+  }));
 
 const toInstructions = (
   raw: SchemaInstruction[] | undefined,
-): {stepNumber: number; body: string}[] =>
-  (raw ?? [])
-    .flatMap(flattenInstructionTexts)
-    .map(body => body.trim())
-    .filter(body => body.length > 0)
-    .map((body, i) => ({stepNumber: i + 1, body}));
+): InstructionInput[] => {
+  const rows: ParsedInstructionRow[] = [];
+  for (const entry of raw ?? []) {
+    walkInstruction(entry, rows);
+  }
+  return withStepNumbers(rows);
+};
 
 const toIngredient = (raw: string, i: number): IngredientInput => {
   const parsed = parseIngredientText(raw);
@@ -200,6 +251,7 @@ const parseWprmIngredients = (
     comparisonName(parseIngredientText(raw).name),
   );
   let items: (typeof cardItems)[number] | null = null;
+  let matchedContainer: (typeof containers)[number] | null = null;
   for (const [index, candidate] of cardItems.entries()) {
     if (
       candidate.length === 0 ||
@@ -209,6 +261,7 @@ const parseWprmIngredients = (
     }
     if (expected === undefined || containers.length === 0) {
       items = candidate;
+      matchedContainer = containers[index] ?? null;
       break;
     }
     const container = containers[index];
@@ -235,12 +288,15 @@ const parseWprmIngredients = (
       }
     }
     items = candidate;
+    matchedContainer = container ?? null;
     break;
   }
   if (!items) {
     return null;
   }
-  const ingredients = items.map((el, i): IngredientInput => {
+  const parseWprmIngredient = (
+    el: (typeof items)[number],
+  ): Omit<IngredientInput, 'sortOrder'> => {
     const $el = $(el);
     const amountText = $el
       .find('.wprm-recipe-ingredient-amount')
@@ -273,18 +329,122 @@ const parseWprmIngredients = (
     // parseIngredientText (a range note keeps "honey, divided" whole).
     const split = splitPreparationQualifier(name, combinedNotes);
     return {
-      sortOrder: i,
       name: split.name,
       quantity: amount.quantity,
       unit: unit ? unit.toLowerCase() : null,
       notes: split.notes,
       isOptional: false,
     };
-  });
+  };
+  // Walk the matched card in DOM order over ingredient rows AND group
+  // headings (#896): a `.wprm-recipe-ingredient-group` emits a heading
+  // row at its position; a group with no following ingredients before
+  // the next group still emits its heading (fidelity over tidiness).
+  // Card identity/count matching above counts only ingredient rows, so
+  // headings never disturb it.
+  const itemSet = new Set(items);
+  const orderedNodes = (
+    matchedContainer
+      ? $(matchedContainer)
+          .find('.wprm-recipe-ingredient, .wprm-recipe-ingredient-group')
+          .toArray()
+      : $('.wprm-recipe-ingredient, .wprm-recipe-ingredient-group').toArray()
+  ).filter(
+    el => itemSet.has(el) || $(el).hasClass('wprm-recipe-ingredient-group'),
+  );
+  const ingredients: IngredientInput[] = [];
+  for (const el of orderedNodes) {
+    const $el = $(el);
+    if ($el.hasClass('wprm-recipe-ingredient-group')) {
+      // A group element may wrap its rows; only a group that is a
+      // sibling row (not an ancestor of matched ingredients) is a
+      // heading — an ancestor group's text would duplicate its rows.
+      if (items.some(item => $.contains(el, item))) {
+        continue;
+      }
+      const text = wprmGroupHeadingText($el);
+      if (text) {
+        ingredients.push({
+          sortOrder: ingredients.length,
+          kind: 'heading',
+          name: text,
+          quantity: null,
+          unit: null,
+          notes: null,
+          isOptional: false,
+        });
+      }
+      continue;
+    }
+    ingredients.push({
+      ...parseWprmIngredient(el),
+      sortOrder: ingredients.length,
+    });
+  }
   if (ingredients.some(ingredient => !ingredient.name)) {
     return null;
   }
   return ingredients;
+};
+
+/** Heading text of a WPRM group element: its dedicated name element, else its heading element, else its own text. */
+const wprmGroupHeadingText = ($el: Cheerio<any>): string => {
+  const named = $el
+    .find(
+      '.wprm-recipe-ingredient-group-name, .wprm-recipe-instruction-group-name',
+    )
+    .first()
+    .text()
+    .trim();
+  if (named) {
+    return named;
+  }
+  const heading = $el.find('h1, h2, h3, h4, h5, h6').first().text().trim();
+  if (heading) {
+    return heading;
+  }
+  return $el.clone().children().remove().end().text().trim() || $el.text().trim();
+};
+
+/**
+ * WPRM instruction groups (#896, Stephen's option b): when the matched
+ * card renders `.wprm-recipe-instruction-group` headings, walk its
+ * instruction list in DOM order emitting heading rows between step
+ * rows. Returns null when the card has no instruction groups — the
+ * JSON-LD instruction walk stays authoritative then.
+ */
+const parseWprmInstructions = (
+  $: CheerioAPI,
+): InstructionInput[] | null => {
+  const container = $('.wprm-recipe-container').first();
+  const scope = (container.length > 0 ? container : $.root()) as Cheerio<any>;
+  const groups = scope.find('.wprm-recipe-instruction-group').toArray();
+  if (groups.length === 0) {
+    return null;
+  }
+  const nodes = scope
+    .find('.wprm-recipe-instruction, .wprm-recipe-instruction-group')
+    .toArray();
+  const rows: ParsedInstructionRow[] = [];
+  for (const el of nodes) {
+    const $el = $(el);
+    if ($el.hasClass('wprm-recipe-instruction-group')) {
+      if (nodes.some(other => other !== el && $.contains(el, other))) {
+        continue;
+      }
+      const text = wprmGroupHeadingText($el);
+      if (text) {
+        rows.push({kind: 'heading', title: null, body: text});
+      }
+      continue;
+    }
+    const textEl = $el.find('.wprm-recipe-instruction-text').first();
+    const body = (textEl.length > 0 ? textEl.text() : $el.text()).trim();
+    if (body) {
+      rows.push({kind: 'step', title: null, body});
+    }
+  }
+  return rows.some(row => row.kind === 'step') ? withStepNumbers(rows) : null;
 };
 
 /**
@@ -367,7 +527,8 @@ const toRecipeImport = (recipe: SchemaRecipe, $: CheerioAPI): RecipeImport => {
     ingredients:
       parseWprmIngredients($, recipe) ??
       (recipe.recipeIngredient ?? []).map(toIngredient),
-    instructions: toInstructions(recipe.recipeInstructions),
+    instructions:
+      parseWprmInstructions($) ?? toInstructions(recipe.recipeInstructions),
   };
 };
 

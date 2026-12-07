@@ -30,6 +30,7 @@ describe('buildPrintHtml', () => {
             id: 'i-1',
             recipeVersionId: VERSION_ID,
             sortOrder: 0,
+            kind: 'ingredient',
             name: 'Sugar',
             quantity: 1,
             unit: 'cup',
@@ -41,6 +42,110 @@ describe('buildPrintHtml', () => {
     );
     expect(html).toContain('Yummy');
     expect(html).toContain('(fine)');
+  });
+
+  test('prints heading rows as section headings, not list items (#896)', () => {
+    const detail = makeRecipeDetail();
+    const html = buildPrintHtml(
+      makeRecipeDetail({
+        ingredients: [
+          {
+            id: 'i-h',
+            recipeVersionId: VERSION_ID,
+            sortOrder: 0,
+            kind: 'heading',
+            name: 'For the sauce',
+            quantity: null,
+            unit: null,
+            notes: null,
+            isOptional: false,
+          },
+          ...detail.ingredients.map(ingredient => ({
+            ...ingredient,
+            sortOrder: ingredient.sortOrder + 1,
+          })),
+        ],
+        instructions: [
+          {
+            id: 's-h',
+            recipeVersionId: VERSION_ID,
+            stepNumber: 1,
+            kind: 'heading',
+            title: null,
+            body: 'Make the sauce',
+            estimatedDurationMin: null,
+            ingredientReferences: [],
+          },
+          ...detail.instructions.map(instruction => ({
+            ...instruction,
+            stepNumber: instruction.stepNumber + 1,
+          })),
+        ],
+      }),
+    );
+    expect(html).toContain('<h3>For the sauce</h3>');
+    expect(html).toContain('<h3>Make the sauce</h3>');
+    expect(html).not.toContain('<li>Make the sauce</li>');
+    expect(html).not.toContain('<li> For the sauce</li>');
+  });
+
+  test('closes the current list before a mid-list heading (#896)', () => {
+    const detail = makeRecipeDetail();
+    const html = buildPrintHtml(
+      makeRecipeDetail({
+        ingredients: [
+          ...detail.ingredients,
+          {
+            id: 'i-h2',
+            recipeVersionId: VERSION_ID,
+            sortOrder: 99,
+            kind: 'heading',
+            name: 'For the topping',
+            quantity: null,
+            unit: null,
+            notes: null,
+            isOptional: false,
+          },
+        ],
+        instructions: [
+          ...detail.instructions,
+          {
+            id: 's-h2',
+            recipeVersionId: VERSION_ID,
+            stepNumber: 99,
+            kind: 'heading',
+            title: null,
+            body: 'Finish',
+            estimatedDurationMin: null,
+            ingredientReferences: [],
+          },
+        ],
+      }),
+    );
+    expect(html).toContain('</ul><h3>For the topping</h3>');
+    expect(html).toContain('</ol><h3>Finish</h3>');
+  });
+
+  test('prints an empty heading for a heading row with no name or body (#896)', () => {
+    const html = buildPrintHtml(
+      makeRecipeDetail({
+        ingredients: [
+          {
+            id: 'i-h3',
+            recipeVersionId: VERSION_ID,
+            sortOrder: 0,
+            kind: 'heading',
+            name: undefined as unknown as string,
+            quantity: null,
+            unit: null,
+            notes: null,
+            isOptional: false,
+          },
+        ],
+        instructions: [],
+      }),
+    );
+    expect(html).toContain('<h3></h3>');
   });
 
   test('omits description when null', () => {
@@ -64,6 +169,7 @@ describe('buildPrintHtml', () => {
             id: 'i-1',
             recipeVersionId: VERSION_ID,
             sortOrder: 0,
+            kind: 'ingredient',
             name: 'Salt',
             quantity: null,
             unit: 'tsp',
@@ -98,6 +204,7 @@ describe('buildPrintHtml', () => {
             id: 'i-1',
             recipeVersionId: VERSION_ID,
             sortOrder: 0,
+            kind: 'ingredient',
             name: 'Salt & Pepper <mix>',
             quantity: 1,
             unit: 'tsp "heaped"',
@@ -121,6 +228,8 @@ describe('buildPrintHtml', () => {
             id: 'ins-1',
             recipeVersionId: VERSION_ID,
             stepNumber: 1,
+            kind: 'step',
+            title: null,
             body: 'Cook < 5 minutes, then <script>alert(1)</script> & serve',
             estimatedDurationMin: null,
             ingredientReferences: [],
@@ -141,6 +250,7 @@ describe('buildPrintHtml', () => {
             id: 'i-1',
             recipeVersionId: VERSION_ID,
             sortOrder: 0,
+            kind: 'ingredient',
             name: 'Eggs',
             quantity: 3,
             unit: null,

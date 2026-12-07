@@ -68,4 +68,54 @@ describe('recipeFormRows', () => {
       {stepNumber: 1, body: 'Serve'},
     ]);
   });
+
+  test('heading rows and step titles survive a form round-trip with positions intact (#896)', () => {
+    const ingredients = ensureIngredientRowKeys([
+      {
+        sortOrder: 5,
+        kind: 'heading',
+        name: 'For the sauce',
+        quantity: null,
+        unit: null,
+        notes: null,
+        isOptional: false,
+      },
+      {
+        sortOrder: 6,
+        name: 'Tomatoes',
+        quantity: 2,
+        unit: null,
+        notes: null,
+        isOptional: false,
+      },
+    ]);
+    expect(toRecipeInputIngredients(ingredients)).toEqual([
+      {
+        sortOrder: 0,
+        kind: 'heading',
+        name: 'For the sauce',
+        quantity: null,
+        unit: null,
+        notes: null,
+        isOptional: false,
+      },
+      {
+        sortOrder: 1,
+        name: 'Tomatoes',
+        quantity: 2,
+        unit: null,
+        notes: null,
+        isOptional: false,
+      },
+    ]);
+
+    const instructions = ensureInstructionRowKeys([
+      {stepNumber: 9, kind: 'heading', title: null, body: 'Make the sauce'},
+      {stepNumber: 10, kind: 'step', title: 'Simmer', body: 'Simmer gently.'},
+    ]);
+    expect(toRecipeInputInstructions(instructions)).toEqual([
+      {stepNumber: 1, kind: 'heading', title: null, body: 'Make the sauce'},
+      {stepNumber: 2, kind: 'step', title: 'Simmer', body: 'Simmer gently.'},
+    ]);
+  });
 });

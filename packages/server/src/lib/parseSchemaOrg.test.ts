@@ -384,7 +384,7 @@ describe('parseSchemaOrg', () => {
     expect(result?.instructions).toHaveLength(0);
   });
 
-  test('flattens HowToSection instructions (NYT Cooking shape) into steps', () => {
+  test('preserves HowToSection instructions (NYT Cooking shape) as heading rows (#896)', () => {
     const html = makeHtml(
       JSON.stringify({
         '@type': 'Recipe',
@@ -413,9 +413,118 @@ describe('parseSchemaOrg', () => {
     const $ = load(html);
     const result = parseSchemaOrg($);
     expect(result?.instructions).toEqual([
-      {stepNumber: 1, body: 'Heat the oven to 425 degrees.'},
-      {stepNumber: 2, body: 'Roast until golden.'},
-      {stepNumber: 3, body: 'Toss the peaches with the greens.'},
+      {stepNumber: 1, kind: 'heading', body: 'Make the chicken'},
+      {stepNumber: 2, body: 'Heat the oven to 425 degrees.'},
+      {stepNumber: 3, body: 'Roast until golden.'},
+      {stepNumber: 4, kind: 'heading', body: 'Make the salad'},
+      {stepNumber: 5, body: 'Toss the peaches with the greens.'},
+    ]);
+  });
+
+  test('keeps a named step name as its title when text is also present (#896)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Named Steps',
+        'recipeYield': '4',
+        'recipeIngredient': [],
+        'recipeInstructions': [
+          {
+            '@type': 'HowToStep',
+            'name': 'Brown the meat',
+            'text': 'Sear the beef on all sides.',
+          },
+          {'@type': 'HowToStep', 'name': 'Name only step'},
+          {'@type': 'HowToStep', 'text': 'Plain step.'},
+        ],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.instructions).toEqual([
+      {stepNumber: 1, title: 'Brown the meat', body: 'Sear the beef on all sides.'},
+      // Name-only keeps the #882 fallback: body = name, no title.
+      {stepNumber: 2, body: 'Name only step'},
+      {stepNumber: 3, body: 'Plain step.'},
+    ]);
+  });
+
+  test('flattens unnamed sections and emits nested sections as sibling headings (#896)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Nested',
+        'recipeYield': '4',
+        'recipeIngredient': [],
+        'recipeInstructions': [
+          {
+            '@type': 'HowToSection',
+            'itemListElement': [{'@type': 'HowToStep', 'text': 'Unnamed step.'}],
+          },
+          {
+            '@type': 'HowToSection',
+            'name': 'Outer',
+            'itemListElement': [
+              {'@type': 'HowToStep', 'text': 'Outer step.'},
+              {
+                '@type': 'HowToSection',
+                'name': 'Inner',
+                'itemListElement': [
+                  {'@type': 'HowToStep', 'text': 'Inner step.'},
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.instructions).toEqual([
+      {stepNumber: 1, body: 'Unnamed step.'},
+      {stepNumber: 2, kind: 'heading', body: 'Outer'},
+      {stepNumber: 3, body: 'Outer step.'},
+      {stepNumber: 4, kind: 'heading', body: 'Inner'},
+      {stepNumber: 5, body: 'Inner step.'},
+    ]);
+  });
+
+  test('round-trips the JSON-LD shape buildRecipeJsonLd emits for sectioned recipes (#896)', () => {
+    // This is the exact shape the client's buildRecipeJsonLd produces
+    // for a sectioned recipe (see recipeSeo.test.ts): bare steps before
+    // the first heading, HowToSections after it, step names as `name`,
+    // positions counting step rows only. Parsing it must reproduce the
+    // same heading/title/order structure.
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Sectioned',
+        'recipeYield': '4',
+        'recipeIngredient': ['2 Tomatoes'],
+        'recipeInstructions': [
+          {
+            '@type': 'HowToStep',
+            'text': 'Chop the onions.',
+            'position': 1,
+            'name': 'Prep',
+          },
+          {
+            '@type': 'HowToSection',
+            'name': 'Make the sauce',
+            'itemListElement': [
+              {
+                '@type': 'HowToStep',
+                'text': 'Simmer for 20 minutes.',
+                'position': 2,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.instructions).toEqual([
+      {stepNumber: 1, title: 'Prep', body: 'Chop the onions.'},
+      {stepNumber: 2, kind: 'heading', body: 'Make the sauce'},
+      {stepNumber: 3, body: 'Simmer for 20 minutes.'},
     ]);
   });
 
@@ -780,6 +889,74 @@ describe('parseSchemaOrg with WP Recipe Maker markup', () => {
     const result = parseSchemaOrg($);
     expect(result?.ingredients[1]?.quantity).toBeNull();
     expect(result?.ingredients[1]?.notes).toBe('a few');
+  });
+
+  test('emits heading rows for WPRM ingredient groups in DOM order (#896)', () => {
+    const grouped = WPRM_HTML.replace(
+      '<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1-2</span>',
+      '<li class="wprm-recipe-ingredient-group"><h4 class="wprm-recipe-ingredient-group-name">For the dressing</h4></li>\n<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1-2</span>',
+    ).replace(
+      '<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1/2</span>',
+      '<li class="wprm-recipe-ingredient-group"><h4 class="wprm-recipe-ingredient-group-name">To finish</h4></li>\n<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1/2</span>',
+    );
+    const result = parseSchemaOrg(load(grouped));
+    // Card matching still passes: the count check counts ingredient
+    // rows only, so the two group headings do not disturb it.
+    expect(
+      result?.ingredients.map(ingredient => [
+        ingredient.kind ?? 'ingredient',
+        ingredient.name,
+      ]),
+    ).toEqual([
+      ['ingredient', 'avocado'],
+      ['ingredient', 'lemon juice, fresh'],
+      ['ingredient', 'dill'],
+      ['ingredient', 'Hey Old Sport Overachiever to taste'],
+      ['heading', 'For the dressing'],
+      ['ingredient', 'honey'],
+      ['heading', 'To finish'],
+      ['ingredient', 'red onion'],
+    ]);
+    const heading = result?.ingredients[4];
+    expect(heading).toMatchObject({
+      kind: 'heading',
+      quantity: null,
+      unit: null,
+      notes: null,
+      isOptional: false,
+    });
+    // sortOrder stays positional across heading rows.
+    expect(result?.ingredients.map(i => i.sortOrder)).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7,
+    ]);
+  });
+
+  test('emits heading rows for WPRM instruction groups (#896)', () => {
+    const html = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Grouped Steps","recipeYield":"4",
+"recipeIngredient":["1 cup flour"],
+"recipeInstructions":[{"text":"JSON-LD fallback step"}]}
+</script></head><body>
+<div class="wprm-recipe-container">
+<ul class="wprm-recipe-ingredients">
+<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-unit">cup</span> <span class="wprm-recipe-ingredient-name">flour</span></li>
+</ul>
+<ul class="wprm-recipe-instructions">
+<li class="wprm-recipe-instruction-group"><h4 class="wprm-recipe-instruction-group-name">Make the dough</h4></li>
+<li class="wprm-recipe-instruction"><span class="wprm-recipe-instruction-text">Mix the flour and water.</span></li>
+<li class="wprm-recipe-instruction-group"><h4 class="wprm-recipe-instruction-group-name">Bake</h4></li>
+<li class="wprm-recipe-instruction"><span class="wprm-recipe-instruction-text">Bake for 30 minutes.</span></li>
+</ul>
+</div>
+</body></html>`;
+    const result = parseSchemaOrg(load(html));
+    expect(result?.instructions).toEqual([
+      {stepNumber: 1, kind: 'heading', body: 'Make the dough'},
+      {stepNumber: 2, body: 'Mix the flour and water.'},
+      {stepNumber: 3, kind: 'heading', body: 'Bake'},
+      {stepNumber: 4, body: 'Bake for 30 minutes.'},
+    ]);
   });
 
   test('carries category and cuisine strings as source tag names (#898)', () => {

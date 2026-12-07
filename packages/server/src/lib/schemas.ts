@@ -11,6 +11,8 @@ const IngredientInputSchema = z.object({
   // keeps instruction ingredientReferences pointing at live rows.
   id: z.string().min(1).optional(),
   sortOrder: z.number().int().nonnegative(),
+  // #896: group heading rows carry their text in name and null the rest.
+  kind: z.enum(['ingredient', 'heading']).optional(),
   name: z.string().min(1),
   quantity: z.number().nullable(),
   unit: z.string().nullable(),
@@ -20,6 +22,10 @@ const IngredientInputSchema = z.object({
 
 const InstructionInputSchema = z.object({
   stepNumber: z.number().int().positive(),
+  // #896: section heading rows carry their text in body; a step's name
+  // (HowToStep.name) rides in title. Both optional for older hosts.
+  kind: z.enum(['step', 'heading']).optional(),
+  title: z.string().nullable().optional(),
   body: z.string().min(1),
   // #643: IDs of this version's ingredients the step uses; validated
   // against the version's ingredients again on write.

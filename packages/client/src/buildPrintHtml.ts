@@ -23,6 +23,39 @@ const ingredientLine = (i: RecipeDetail['ingredients'][number]): string => {
 const instructionItem = (s: RecipeDetail['instructions'][number]): string =>
   `<li>${escapeHtml(s.body)}</li>`;
 
+/**
+ * Render a flat row list as HTML list segments split at heading rows
+ * (#896): a heading row closes the current list, prints as a section
+ * heading, and a fresh list opens for the rows that follow it.
+ */
+const buildSectionedList = (
+  rows: {kind: string}[],
+  listTag: 'ul' | 'ol',
+  renderRow: (row: never) => string,
+): string => {
+  let html = '';
+  let listOpen = false;
+  for (const row of rows) {
+    if (row.kind === 'heading') {
+      if (listOpen) {
+        html += `</${listTag}>`;
+        listOpen = false;
+      }
+      html += `<h3>${(row as {name?: string; body?: string}).name ?? (row as {body?: string}).body ?? ''}</h3>`;
+      continue;
+    }
+    if (!listOpen) {
+      html += `<${listTag}>`;
+      listOpen = true;
+    }
+    html += renderRow(row as never);
+  }
+  if (listOpen) {
+    html += `</${listTag}>`;
+  }
+  return html;
+};
+
 const buildBody = (recipe: RecipeDetail): string =>
   `<h1>${escapeHtml(recipe.title)}</h1>
   <p class="meta">${recipe.servings} servings
@@ -30,8 +63,8 @@ const buildBody = (recipe: RecipeDetail): string =>
     ${recipe.cookTimeMin ? `· Cook: ${recipe.cookTimeMin} min` : ''}
     ${!recipe.prepTimeMin && !recipe.cookTimeMin && recipe.totalTimeMin ? `· Total: ${recipe.totalTimeMin} min` : ''}</p>
   ${recipe.description ? `<p>${escapeHtml(recipe.description)}</p>` : ''}
-  <h2>Ingredients</h2><ul>${sortIngredientsByInstructionUse(recipe.ingredients, recipe.instructions).map(ingredientLine).join('')}</ul>
-  <h2>Instructions</h2><ol>${recipe.instructions.map(instructionItem).join('')}</ol>`;
+  <h2>Ingredients</h2>${buildSectionedList(sortIngredientsByInstructionUse(recipe.ingredients, recipe.instructions), 'ul', ingredientLine)}
+  <h2>Instructions</h2>${buildSectionedList(recipe.instructions, 'ol', instructionItem)}`;
 
 export const buildPrintHtml = (recipe: RecipeDetail): string =>
   `<html><head><style>${CSS}</style></head><body>${buildBody(recipe)}</body></html>`;

@@ -110,9 +110,17 @@ Rules:
 };
 
 export const linkIngredientsWithAi = async (
-  ingredients: MatchableIngredient[],
-  instructions: MatchableInstruction[],
+  allIngredients: MatchableIngredient[],
+  allInstructions: MatchableInstruction[],
 ): Promise<IngredientLinkProposal> => {
+  // Heading rows (#896) are not linkable: filter them out before the
+  // matcher seed, the prompt, and the merged proposal.
+  const ingredients = allIngredients.filter(
+    ingredient => ingredient.kind !== 'heading',
+  );
+  const instructions = allInstructions.filter(
+    instruction => instruction.kind !== 'heading',
+  );
   const seed = matchInstructionIngredients(ingredients, instructions);
   const response = await anthropic.messages.create({
     model: HAIKU,
