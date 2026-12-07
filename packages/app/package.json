@@ -33,7 +33,6 @@
     "expo-image-manipulator": "~58.0.15",
     "expo-share-intent": "^9.0.0",
     "posthog-react-native": "^5.0.0",
-    "posthog-react-native-session-replay": "^1.6.0",
     "react": "19.3.1",
     "react-native": "0.88.1",
     "react-native-blob-util": "^1.2.0",
