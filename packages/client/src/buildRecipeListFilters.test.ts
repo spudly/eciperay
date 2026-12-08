@@ -82,4 +82,20 @@ describe('buildRecipeListFilters', () => {
       sortDir: 'desc',
     });
   });
+
+  test('searches with the default sort use relevance (#921)', () => {
+    expect(buildRecipeListFilters(fields(), 'creami', '').sort).toBe(
+      'relevance',
+    );
+  });
+
+  test('a sort the user picked still wins while searching (#921)', () => {
+    expect(
+      buildRecipeListFilters(fields({sort: 'rating'}), 'creami', '').sort,
+    ).toBe('rating');
+  });
+
+  test('no search keeps the default newest sort (#921)', () => {
+    expect(buildRecipeListFilters(fields(), '', '').sort).toBe('newest');
+  });
 });

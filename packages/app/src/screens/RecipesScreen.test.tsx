@@ -459,7 +459,7 @@ describe('RecipesScreen', () => {
         search: 'Nonexistent Recipe',
         limit: RECIPE_LIST_PAGE_SIZE,
         offset: 0,
-        sort: 'newest',
+        sort: 'relevance',
         sortDir: 'desc',
       });
     });
