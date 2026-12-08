@@ -70,6 +70,39 @@ describe('eciperayVoice', () => {
     );
   });
 
+  it('formats the DS v17 heading, tips, and ingredient-link formatters', () => {
+    expect(eciperayVoice.recipeIngredientRowView.headingLabel(2)).toBe(
+      'Ingredient heading 2',
+    );
+    expect(eciperayVoice.recipeIngredientRowView.removeHeadingLabel(2)).toBe(
+      'Remove ingredient heading 2',
+    );
+    expect(eciperayVoice.recipeInstructionRowView.headingLabel(3)).toBe(
+      'Section heading 3',
+    );
+    expect(eciperayVoice.recipeInstructionRowView.titleLabel(3)).toBe(
+      'Step 3 title',
+    );
+    expect(eciperayVoice.recipeInstructionRowView.removeHeadingLabel(3)).toBe(
+      'Remove section heading 3',
+    );
+    expect(
+      eciperayVoice.recipeIngredientLinksView.stepSummary(1, 'flour, eggs'),
+    ).toBe('Step 1: flour, eggs');
+    expect(
+      eciperayVoice.recipeIngredientLinksView.unreferencedWarning('salt'),
+    ).toBe(
+      'Not linked to any step: salt. Link them so cook mode does not miss them.',
+    );
+    expect(eciperayVoice.recipeIngredientLinkingView.heading(2, 5)).toBe(
+      'Step 2 of 5',
+    );
+    expect(eciperayVoice.recipeTipRowView.tipLabel(2)).toBe('Tip 2');
+    expect(eciperayVoice.recipeTipRowView.removeTipLabel(2)).toBe(
+      'Remove tip 2',
+    );
+  });
+
   it('formats the family sharing added and remove labels', () => {
     expect(voiceWidgets.familySharingView.addedLabel('Jan 2, 2026')).toBe(
       'Added Jan 2, 2026',
