@@ -557,6 +557,19 @@ describe('MealPlanDetailView', () => {
       undoLastEdit: onUndo,
       dismissUndo: onDismiss,
       mealDetailsByMealId: new Map(),
+      picker: null,
+      searchText: '',
+      setSearchText: jest.fn(),
+      isSearching: false,
+      pickerOptions: [],
+      selectPickerOption: jest.fn(),
+      closePicker: jest.fn(),
+      isMovePickerOpen: false,
+      moveEntries: [],
+      moveDays: [],
+      moveEntryToDay: jest.fn(),
+      openMovePicker: jest.fn(),
+      closeMovePicker: jest.fn(),
     } as unknown as MealPlanInlineEditing;
     const {findByLabelText, findByText} = await renderWithProviders(
       <MealPlanDetailView
