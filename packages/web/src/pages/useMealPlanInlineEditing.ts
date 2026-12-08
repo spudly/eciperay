@@ -4,6 +4,7 @@ import {
   buildMealInputWithoutMember,
   buildMealInputsForMemberMove,
   buildWrappedMealInput,
+  captureMealPlanDragUndo,
   captureMealPlanUndo,
   errorMessage,
   groupMealPlanEntriesByDay,
@@ -12,6 +13,7 @@ import {
   queryKeys,
   recipeFormSearchQueryOptions,
   saveMealEdit,
+  saveMealPlanDragUndo,
   saveMealPlanEdit,
   saveMealPlanUndo,
   useDebouncedValue,
@@ -169,16 +171,38 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
   });
 
   const undoMutation = useMutation({
-    mutationFn: (undo: MealPlanUndo) =>
-      saveMealPlanUndo({
+    mutationFn: async (undo: MealPlanUndo): Promise<MealPlanDetail> => {
+      // A meal-content drag undo (#931) also restores the
+      // meals the drag wrote (and deletes a wrapped meal);
+      // a plan-only undo is the original whole-plan restore.
+      if (undo.meals?.length || undo.createdMealId) {
+        const saved = await saveMealPlanDragUndo({
+          plan,
+          undo,
+          putPlan: (id, input) => api.mealPlans.put(id, input),
+          refetchPlan: id => api.mealPlans.get(id),
+          putMeal: (id, input) => api.meals.put(id, input),
+          refetchMeal: id => api.meals.get(id),
+          deleteMeal: id => api.meals.delete(id),
+        });
+        return saved ?? plan;
+      }
+      return saveMealPlanUndo({
         plan,
         undo,
         put: (id, input) => api.mealPlans.put(id, input),
         refetch: id => api.mealPlans.get(id),
-      }),
-    onSuccess: saved => {
+      });
+    },
+    onSuccess: (saved, undo) => {
       setEditingError(null);
       setPendingUndo(null);
+      for (const meal of undo.meals ?? []) {
+        void queryClient.invalidateQueries({queryKey: queryKeys.meal(meal.id)});
+      }
+      if (undo.meals?.length || undo.createdMealId) {
+        void queryClient.invalidateQueries({queryKey: queryKeys.meals()});
+      }
       invalidatePlan(saved);
     },
     onError: error => {
@@ -263,11 +287,23 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
   // a member moving between meals, a member wrapping onto a day)
   // are multi-write meals-API flows, orchestrated here in an
   // order that never loses the dragged item: the destination
-  // write lands before the source removal.
+  // write lands before the source removal. Every completed drag
+  // outcome is undoable (#931): meal-content outcomes capture
+  // their pre-drag meal snapshots (see dragUndoCaptureRef).
+  // Meal-content drag undo (#931): the drag mutation captures
+  // the pre-drag meal snapshots (from the fresh meals it
+  // fetches for the drag) into this ref before its first write;
+  // onSuccess promotes the capture to the pending undo. A drag
+  // that writes nothing (a stale outcome the guards drop)
+  // leaves the ref null, so it offers no undo and clears any
+  // pending one, exactly like a non-undoable edit.
+  const dragUndoCaptureRef = useRef<MealPlanUndo | null>(null);
+
   const dragMutation = useMutation({
     mutationFn: async (
       outcome: Exclude<MealPlanDragOutcome, {kind: 'planEdit'}>,
     ): Promise<MealPlanDetail | null> => {
+      dragUndoCaptureRef.current = null;
       if (outcome.kind === 'recipeEntryToMeal') {
         const recipeEntry = plan.entries.find(
           entry =>
@@ -283,6 +319,11 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
           return null;
         }
         const freshMeal = await api.meals.get(mealEntry.mealId);
+        dragUndoCaptureRef.current = captureMealPlanDragUndo({
+          plan,
+          outcome,
+          meals: [freshMeal],
+        });
         await saveMealEdit({
           meal: freshMeal,
           buildInput: meal =>
@@ -326,6 +367,11 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
         if (!inputs) {
           return null;
         }
+        dragUndoCaptureRef.current = captureMealPlanDragUndo({
+          plan,
+          outcome,
+          meals: [source, target],
+        });
         await api.meals.put(target.id, inputs.targetInput);
         await api.meals.put(source.id, inputs.sourceInput);
         return null;
@@ -357,6 +403,12 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
           },
         }),
       );
+      dragUndoCaptureRef.current = captureMealPlanDragUndo({
+        plan,
+        outcome,
+        meals: [source],
+        createdMealId: created.id,
+      });
       const savedPlan = await saveMealPlanEdit({
         plan,
         edit: {
@@ -385,14 +437,17 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
     },
     onSuccess: saved => {
       setEditingError(null);
-      // Meal-content drag outcomes write through the meals API
-      // too, so a plan-entry snapshot cannot undo them (#777):
-      // they capture no undo and clear any pending one.
-      setPendingUndo(null);
+      // Meal-content drag outcomes capture their undo from the
+      // pre-drag meal snapshots (#931): a completed drag offers
+      // it; a no-op drag captured nothing and clears any
+      // pending undo, like a non-undoable edit.
+      setPendingUndo(dragUndoCaptureRef.current);
+      dragUndoCaptureRef.current = null;
       void queryClient.invalidateQueries({queryKey: queryKeys.meals()});
       invalidatePlan(saved ?? undefined);
     },
     onError: error => {
+      dragUndoCaptureRef.current = null;
       setEditingError(errorMessage(error));
       invalidatePlan();
     },

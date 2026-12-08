@@ -9,6 +9,7 @@ import {
   queryKeys,
   recipeFormSearchQueryOptions,
   saveMealEdit,
+  saveMealPlanDragUndo,
   saveMealPlanEdit,
   saveMealPlanUndo,
   useDebouncedValue,
@@ -172,16 +173,42 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
   });
 
   const undoMutation = useMutation({
-    mutationFn: (undo: MealPlanUndo) =>
-      saveMealPlanUndo({
+    mutationFn: async (undo: MealPlanUndo): Promise<MealPlanDetail> => {
+      // A meal-content drag undo (#931) also restores the
+      // meals the drag wrote (and deletes a wrapped meal);
+      // a plan-only undo is the original whole-plan restore.
+      // Native has no drag surface (see the move-picker note
+      // below), so this host never captures a drag undo today —
+      // the restore path is shared so any meal-snapshot undo
+      // behaves identically in both hosts.
+      if (undo.meals?.length || undo.createdMealId) {
+        const saved = await saveMealPlanDragUndo({
+          plan,
+          undo,
+          putPlan: (id, input) => api.mealPlans.put(id, input),
+          refetchPlan: id => api.mealPlans.get(id),
+          putMeal: (id, input) => api.meals.put(id, input),
+          refetchMeal: id => api.meals.get(id),
+          deleteMeal: id => api.meals.delete(id),
+        });
+        return saved ?? plan;
+      }
+      return saveMealPlanUndo({
         plan,
         undo,
         put: (id, input) => api.mealPlans.put(id, input),
         refetch: id => api.mealPlans.get(id),
-      }),
-    onSuccess: saved => {
+      });
+    },
+    onSuccess: (saved, undo) => {
       setEditingError(null);
       setPendingUndo(null);
+      for (const meal of undo.meals ?? []) {
+        void queryClient.invalidateQueries({queryKey: queryKeys.meal(meal.id)});
+      }
+      if (undo.meals?.length || undo.createdMealId) {
+        void queryClient.invalidateQueries({queryKey: queryKeys.meals()});
+      }
       invalidatePlan(saved);
     },
     onError: error => {
