@@ -1,5 +1,153 @@
 # @eciperay/server
 
+## 1.36.4
+
+### Patch Changes
+
+- ff30272: Repair and complete the recipe-finding foundation (#794, tranche 1,
+  no UI): the discovery feed SQL no longer filters on the dropped
+  `recipes.status` column; the saved-recipes list returns full card data (slug,
+  image, author, rating/satiety meta) and only surfaces a saved recipe while it
+  is public, owned by the saver, or shared with the saver; `GET /public/recipes`
+  resolves optional auth and excludes an authenticated viewer's hard-hidden
+  recipes (anonymous behavior unchanged); and the client discovery API is
+  complete — feed, save/unsave/listSaved, hide/unhide/listHidden, recordSignal,
+  and listFollowing/follow/unfollow — with `discoveryFeed`, `savedRecipes`, and
+  `hiddenRecipes` query keys.
+- aa6c6c5: Serve Digital Asset Links (#823): `GET /.well-known/assetlinks.json`
+  now returns the real association JSON (content-type application/json)
+  declaring the Android app `com.eciperay` with the Play App Signing key's
+  SHA-256 fingerprint, instead of the SPA fallback's index.html — so Android
+  password managers can offer the saved eciperay.com credential inside the app.
+  The route is registered with the other server-served top-level files
+  (robots.txt, sitemap.xml) ahead of the web static/SPA fallback.
+- f12e69e: Add production verification (#838): a post-deploy smoke suite runs
+  after each production release (the Release workflow now calls prod-smoke.yml —
+  a Playwright suite against www.eciperay.com covering the signed-in GET
+  /recipes full-document contract from #793 and a search sanity query, plus an
+  Android release-build sign-in + data-load Maestro smoke for the #822 failure
+  class), with failures filing/commenting a prod-smoke bug instead of passing
+  silently. Handled failures are now counted: auto recipe image generation,
+  explicit image generation, auth session rejections, and URL-import failures
+  emit a uniform `Handled failure` line (failure_kind + failure_signature) to
+  the PostHog log pipeline, with the daily-triage queries documented in
+  docs/prod-verification.md.
+- ee01f04: Convert the remaining `.mjs` scripts to TypeScript run with tsx
+  (#853): `packages/server/scripts/buildSsrBundle.ts` (invoked via `tsx` from
+  `build:ssr`), the root `scripts/i18nDedupeCatalogs.ts` (invoked via `tsx` from
+  the root `i18n:dedupe` script and both hosts' `i18n:extract` scripts), and the
+  SSR test fixtures `fakeSsrBundle.ts` / `renderRecipes.ts`, which the server
+  Jest suite loads directly. Behavior is unchanged; the built SSR bundles are
+  still emitted as `dist-ssr/*.mjs`, and the SSR loader now resolves the sibling
+  recipes bundle with the named bundle's own extension so the `.ts` fixtures and
+  the built `.mjs` bundle both work. tsx was already a dependency of the root
+  and server packages, so no dependency changes were needed.
+- 428112d: Move eciperay to Node 26.3.0, the shared standard with the other
+  repos: .nvmrc pins 26.3.0, CI and the Docker images run Node 26, and engines
+  require >=26.0.0. This removes the npm EBADENGINE warning for
+  pseudolocale@3.1.0, which requires Node >=24.
+- 9f75cdd: Fix recipe image generation requesting 1536x1024 from the image model
+  instead of 1200x1200, which gpt-image-2.5-flare rejects — this broke all
+  automatic recipe image generation.
+- 862a009: Fix URL imports producing empty instruction steps (#871): the
+  schema.org parser now flattens HowToSection entries (the NYT Cooking shape,
+  where steps nest in itemListElement) into real steps, drops instruction
+  entries with no text instead of saving empty step rows, and counts an import
+  that still ends up with no non-empty steps as a handled failure so it is
+  visible in the production log pipeline instead of succeeding silently.
+- bb6da7d: Fix URL import failing on Facebook Reels and TikTok videos: when a
+  fetched page has no structured recipe data, the importer now falls back to the
+  recipe text in the page's description (og:description / Twitter / meta
+  description, or the description embedded in the page's data) through the same
+  text-to-recipe extraction used for pasted-text imports, keeping the original
+  URL as the source. Pages with neither structured data nor usable description
+  text now fail with a specific error naming both missing sources instead of a
+  generic one.
+- 4f1d7ca: Instruction sections, ingredient groups, and step names — model,
+  import, and export (#896 tranche 1): `Instruction` gains
+  `kind: 'step' | 'heading'` plus `title: string | null` (a step's
+  HowToStep.name), and `Ingredient` gains `kind: 'ingredient' | 'heading'`;
+  heading rows carry their text in the existing body/name fields and occupy a
+  normal ordering slot (migration 036, defaults only, no backfill). The
+  schema.org importer now preserves structure instead of flattening it — named
+  HowToSections emit heading rows, named steps keep their name as the title,
+  nested sections become sibling headings — and the WPRM importer walks
+  ingredient groups and instruction groups in DOM order emitting heading rows
+  (card identity/count matching still counts only ingredient/step rows).
+  `buildRecipeJsonLd` regroups consecutive step runs back into HowToSections
+  with continuous step-only positions and step names, and omits ingredient
+  headings from `recipeIngredient`. Flat-list consumers (scaling, print, version
+  compare, AI ingredient linking, step timing, meal cook plans) skip heading
+  rows; clone, form, and MCP round-trips pass kind/title through untouched. No
+  visual change — DS rendering is tranche 2 (spudly/design-system#1081) and host
+  wiring is tranche 3.
+- fea9392: Fix URL imports mangling a text recipe yield to 4 servings (#897).
+  The schema.org parser now extracts the count from common yield forms — a
+  leading number ("24 cookies", "1 loaf"), ranges ("6-8 servings"), and "Makes
+  12 muffins" — and only falls back to 4 when the source states no yield (or a
+  yield with no number). The yield as stated is preserved in a new optional
+  `yieldText` field on the recipe version (migration 034 adds
+  `recipe_versions.yield_text`), carried through import, clone, and export, and
+  shown by the display surfaces instead of a servings label: recipe list and
+  home subtitles, the recipe detail overview at its base servings, the public
+  recipe page, and the recipe JSON-LD `recipeYield`.
+- 52d62d7: Map source category, cuisine, and keywords to tags on import (#898).
+  The schema.org parser and the Claude fallback parser now carry the source's
+  declared classification on `RecipeImport.sourceTagNames` (normalized, deduped,
+  capped at 10), and import preparation resolves those names deterministically
+  against the importing user's existing tags — matched tags attach ahead of the
+  AI-selected tags, and unmatched values are dropped and logged to the PostHog
+  log pipeline with the saved recipe's id for later review and backfill.
+- 96c32a6: Store and show schema.org totalTime on imported recipes (#899): URL
+  import now reads `totalTime` and stores it as `totalTimeMin` on the recipe
+  version (migration 034), so a totalTime-only source no longer imports with no
+  time info. The stored total is shown on the recipe detail page through the
+  existing total-time label, used as the list-card time when no cook time is
+  recorded, carried through edits, exports, and clones, and emitted as
+  `totalTime` in the recipe JSON-LD.
+- 4882102: Capture the source author name on URL import (#900). The schema.org
+  parser now reads `author` — a Person/Organization object, an array of them, or
+  a plain string — and carries the name through the import shape onto the
+  recipe's provenance record (migration 035 adds `recipes.provenance_author`,
+  following the #609 provenance pattern). The recipe detail attribution line
+  credits the author alongside the linked source when one was captured: "Recipe
+  from juliasalbum.com by Julia". Imports whose source names no author are
+  unchanged.
+- b90af92: Admin data quality: backfill missing recipe images from the queue
+  (#903). The Data Quality page gains a Backfill all action for the whole
+  no-image queue: a new admin-only endpoint processes the queue sequentially
+  through the same auto-generation flow used at import (same model/size and
+  once-per-recipe claim semantics, keyed to each recipe's owner) and reports a
+  per-recipe outcome, which the page lists — attached recipes leave the queue,
+  failed ones stay queued with their outcome visible. Per-entry Generate image
+  failures are no longer silent either: the endpoint now answers non-2xx (502
+  failed, 429 quota exhausted, 409 already attempted / image raced) carrying the
+  outcome, so the page surfaces its error alert instead of a 200 that read as
+  success.
+- Updated dependencies [464747e]
+- Updated dependencies [ff30272]
+- Updated dependencies [13a9b2d]
+- Updated dependencies [60c87fc]
+- Updated dependencies [9eb3cb7]
+- Updated dependencies [68e6b69]
+- Updated dependencies [b1a6141]
+- Updated dependencies [428112d]
+- Updated dependencies [02dd754]
+- Updated dependencies [5eb3a40]
+- Updated dependencies [a04530e]
+- Updated dependencies [4f1d7ca]
+- Updated dependencies [fea9392]
+- Updated dependencies [52d62d7]
+- Updated dependencies [96c32a6]
+- Updated dependencies [4882102]
+- Updated dependencies [b90af92]
+- Updated dependencies [758687c]
+- Updated dependencies [c8768d9]
+- Updated dependencies [34ac309]
+  - @eciperay/client@1.36.4
+  - @eciperay/types@1.36.4
+  - @eciperay/mcp-server@1.36.4
+
 ## 1.36.1
 
 ### Patch Changes

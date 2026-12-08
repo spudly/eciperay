@@ -1,5 +1,0 @@
----
-'@eciperay/web': patch
----
-
-Recipe detail slim bar (#818): the web app shell now supplies the DS contextual (slim) header on the recipe detail routes — the app routes `/recipes/:recipeId[/:slug]` and the public permalink `/recipe/:id/:slug` — with the title "Recipe", a back link to the recipes browse, and a share action wired to the existing share flow (an Eciperay link, minting a share token for non-public recipes for signed-in viewers). Which header renders is the design system's viewport decision (@spudly/ui 17, DS #1069): the slim bar on native and mobile web, the standard brand/nav/search header on desktop web; the host writes no viewport code. The favorite action is fully plumbed (the viewer's saved-recipes state from the discovery API decides it, and the toggle saves/unsaves through the same API) but the button itself is not shown yet — #881 enables it when saved recipes ship. The Android detail composition (no chip row above the photo, a single metadata pill, ingredients on the first screen) is delivered by the @spudly/ui 17 RecipeDetailPage already in the tree, with no host composition change.

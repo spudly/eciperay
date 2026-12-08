@@ -1,5 +1,185 @@
 # @eciperay/web
 
+## 1.36.4
+
+### Patch Changes
+
+- 464747e: Meal plan drag and delete now offer single-step Undo (#777, tranche
+  1): after a drag (or a "Move to day…" move) or a delete on the meal plan
+  detail, a snackbar names the change and its Undo action restores the plan's
+  exact prior entries through the whole-plan save path. A second edit replaces
+  the pending undo, other edits clear it, and the snackbar dismisses itself
+  after 8 seconds.
+- a11aa15: Burn down the remaining four `no-page-styling` inline-style
+  violations from #815, now that @spudly/ui 16.3.0 ships the surfaces they
+  waited on: CookingModeParts mounts the DS SwipeShellView (#982) instead of a
+  host View with a flex style, MealPlanDrag and SortableDragHandle render the DS
+  DragActivatorView (#983) with drag state as semantic props instead of a
+  hand-styled host button, and the web RecipesPage passes its "Recipes" heading
+  through the DS page's signed-in `title` prop (#984) instead of a token-styled
+  host `<h1>`. Their per-file overrides in `eslint.config.ts` section 10c are
+  removed, completing the #815 burn-down.
+- 3702731: Recipe detail slim bar (#818): the web app shell now supplies the DS
+  contextual (slim) header on the recipe detail routes — the app routes
+  `/recipes/:recipeId[/:slug]` and the public permalink `/recipe/:id/:slug` —
+  with the title "Recipe", a back link to the recipes browse, and a share action
+  wired to the existing share flow (an Eciperay link, minting a share token for
+  non-public recipes for signed-in viewers). Which header renders is the design
+  system's viewport decision (@spudly/ui 17, DS #1069): the slim bar on native
+  and mobile web, the standard brand/nav/search header on desktop web; the host
+  writes no viewport code. The favorite action is fully plumbed (the viewer's
+  saved-recipes state from the discovery API decides it, and the toggle
+  saves/unsaves through the same API) but the button itself is not shown yet —
+  #881 enables it when saved recipes ship. The Android detail composition (no
+  chip row above the photo, a single metadata pill, ingredients on the first
+  screen) is delivered by the @spudly/ui 17 RecipeDetailPage already in the
+  tree, with no host composition change.
+- f12e69e: Add production verification (#838): a post-deploy smoke suite runs
+  after each production release (the Release workflow now calls prod-smoke.yml —
+  a Playwright suite against www.eciperay.com covering the signed-in GET
+  /recipes full-document contract from #793 and a search sanity query, plus an
+  Android release-build sign-in + data-load Maestro smoke for the #822 failure
+  class), with failures filing/commenting a prod-smoke bug instead of passing
+  silently. Handled failures are now counted: auto recipe image generation,
+  explicit image generation, auth session rejections, and URL-import failures
+  emit a uniform `Handled failure` line (failure_kind + failure_signature) to
+  the PostHog log pipeline, with the daily-triage queries documented in
+  docs/prod-verification.md.
+- 47b6939: Add a production-like Playwright e2e tier (#839): a separate config
+  and spec directory that runs the critical signed-out, read-only paths — the
+  /recipes SSR full-document contract (doctype, script bootstrap, header)
+  asserted on the raw response body, a public recipe page, and header search —
+  against an already-deployed server with SSR on and the real API
+  (E2E_PRODLIKE_BASE_URL, defaulting to the eciperay-next preview app), wired as
+  its own CI workflow on master pushes, workflow_dispatch, and a weekly
+  schedule. The mocked suite keeps its interaction-depth role unchanged.
+- 7950000: Wire the admin section into the web app: the data-quality queue is
+  now reachable at /admin/data-quality behind the admin guard, both admin pages
+  carry the shared admin section navigation, and admins get an Admin link in the
+  top nav leading to a new admin landing page that links to Tags and Data
+  Quality.
+- 428112d: Move eciperay to Node 26.3.0, the shared standard with the other
+  repos: .nvmrc pins 26.3.0, CI and the Docker images run Node 26, and engines
+  require >=26.0.0. This removes the npm EBADENGINE warning for
+  pseudolocale@3.1.0, which requires Node >=24.
+- 02dd754: Complete the RecipeDetailPage rework adoption (#869, DS #1067): the
+  recipe detail hosts (web owner, web guest, and the app) now pass the comments
+  section through the client's new `toRecipeDetailPageCommentsProps` stripper,
+  which drops the composer members from the hook's view-model before the props
+  reach @spudly/ui's RecipeDetailPage. The standalone comment form is gone from
+  the detail page — the page spreads its comments prop straight into
+  RecipeCommentsView, which renders a composer whenever `onPost` is present, so
+  passing the hook's props through untouched kept the form alive. Writing a
+  comment now happens only inside the log-a-cook flow, where the form's rating
+  and comment (its notes field) submit together as one cook log; the comments
+  section itself renders only when the recipe already has comments, and
+  editing/deleting an existing comment stays. The hero star-overlay ratings and
+  the servings pill + sheet selectors were already adopted with the @spudly/ui
+  v17 contract (#891); this change removes the last in-flow remnant of the old
+  page.
+- 36a45a6: Fix the recipe detail page rendering the owner the guest form with no
+  Edit button (#877): the public recipe response is viewer-relative (it only
+  carries `viewerIsOwner` when the request presented the viewer's token), but
+  the web host cached it under a viewer-independent query key. A public fetch
+  fired before the session was restored went out without a token, and that
+  anonymous response stayed cached and kept serving the guest view after sign-in
+  resolved. The public recipe query is now keyed by viewer, so a signed-in
+  viewer always re-fetches with the token attached and the owner form renders.
+  The viewer variant matrix now asserts the Edit link for every owner case, and
+  a new host regression test covers the anonymous-to-owner upgrade.
+- 5eb3a40: Recipe detail now polls for the auto-generated image (#879): while a
+  freshly saved recipe's imageUrl is still null and its ~2-minute generation
+  window is open, the web and app detail hosts mark the view image-pending —
+  RecipeDetailPage renders its skeleton hero at the host-supplied aspect ratio
+  derived from the generation size (1536x1024 → 3/2, held once in
+  @eciperay/client) — and refetch the detail query every 5 seconds until the
+  image arrives or the window expires. Recipes that already have an image, and
+  imageless recipes past the window, are never polled and render as before.
+- a04530e: Harden the recipe detail page's auth fallback so a signed-in viewer
+  whose authenticated fetch fails no longer silently settles on the guest form
+  (#885, the undiagnosed layer of #877). AuthProvider now logs a failed session
+  restore (`auth.session_restore_failed`, distinguishing a getSession error
+  result from a throw — both previously read as an ordinary signed-out state),
+  and the recipe page logs its own auth decision when the authenticated fetch
+  fails (`recipe_detail.authed_fetch_failed`). On the recipe page, a non-404
+  authenticated-fetch failure with a session present now renders a recoverable
+  error state with a retry instead of the guest form, re-runs the fetch when the
+  session arrives or changes, and the app route's error view gains the same
+  retry; a 404 still lets the public fetch govern, as before. Also verified the
+  recipeComments cache key: both comment list routes (requireAuth and
+  optionalAuth) build the payload from the comment rows and the recipe's content
+  revision only — viewer-relative fields are derived client-side at render — so
+  the viewer-independent key is correct and unchanged, now covered by a server
+  test asserting anonymous and signed-in viewers receive identical payloads.
+- fea9392: Fix URL imports mangling a text recipe yield to 4 servings (#897).
+  The schema.org parser now extracts the count from common yield forms — a
+  leading number ("24 cookies", "1 loaf"), ranges ("6-8 servings"), and "Makes
+  12 muffins" — and only falls back to 4 when the source states no yield (or a
+  yield with no number). The yield as stated is preserved in a new optional
+  `yieldText` field on the recipe version (migration 034 adds
+  `recipe_versions.yield_text`), carried through import, clone, and export, and
+  shown by the display surfaces instead of a servings label: recipe list and
+  home subtitles, the recipe detail overview at its base servings, the public
+  recipe page, and the recipe JSON-LD `recipeYield`.
+- 96c32a6: Store and show schema.org totalTime on imported recipes (#899): URL
+  import now reads `totalTime` and stores it as `totalTimeMin` on the recipe
+  version (migration 034), so a totalTime-only source no longer imports with no
+  time info. The stored total is shown on the recipe detail page through the
+  existing total-time label, used as the list-card time when no cook time is
+  recorded, carried through edits, exports, and clones, and emitted as
+  `totalTime` in the recipe JSON-LD.
+- 4882102: Capture the source author name on URL import (#900). The schema.org
+  parser now reads `author` — a Person/Organization object, an array of them, or
+  a plain string — and carries the name through the import shape onto the
+  recipe's provenance record (migration 035 adds `recipes.provenance_author`,
+  following the #609 provenance pattern). The recipe detail attribution line
+  credits the author alongside the linked source when one was captured: "Recipe
+  from juliasalbum.com by Julia". Imports whose source names no author are
+  unchanged.
+- b90af92: Admin data quality: backfill missing recipe images from the queue
+  (#903). The Data Quality page gains a Backfill all action for the whole
+  no-image queue: a new admin-only endpoint processes the queue sequentially
+  through the same auto-generation flow used at import (same model/size and
+  once-per-recipe claim semantics, keyed to each recipe's owner) and reports a
+  per-recipe outcome, which the page lists — attached recipes leave the queue,
+  failed ones stay queued with their outcome visible. Per-entry Generate image
+  failures are no longer silent either: the endpoint now answers non-2xx (502
+  failed, 429 quota exhausted, 409 already attempted / image raced) carrying the
+  outcome, so the page surfaces its error alert instead of a 200 that read as
+  success.
+- 94e765c: Fix the meal-plan undo snackbar's auto-dismiss timer not restarting
+  when a replacement undo has an identical message (#930): both hosts now key
+  the timer on a per-capture id instead of the message text, so moving the same
+  entry twice gets a full 8-second window for the second undo.
+- 663dee8: Extend meal-plan undo to meal-content drags (#931): dragging a recipe
+  entry onto a meal, moving a member between meals, or wrapping a member onto a
+  day now offers an Undo snackbar like plan-entry drags and deletes already did,
+  and Undo restores the plan entries and the pre-drag contents of every meal the
+  drag wrote (deleting the meal a wrap-to-day drag created). Both hosts share
+  the extended undo restore path in the client core.
+- Updated dependencies [464747e]
+- Updated dependencies [ff30272]
+- Updated dependencies [13a9b2d]
+- Updated dependencies [60c87fc]
+- Updated dependencies [9eb3cb7]
+- Updated dependencies [68e6b69]
+- Updated dependencies [b1a6141]
+- Updated dependencies [428112d]
+- Updated dependencies [02dd754]
+- Updated dependencies [5eb3a40]
+- Updated dependencies [a04530e]
+- Updated dependencies [4f1d7ca]
+- Updated dependencies [fea9392]
+- Updated dependencies [52d62d7]
+- Updated dependencies [96c32a6]
+- Updated dependencies [4882102]
+- Updated dependencies [b90af92]
+- Updated dependencies [758687c]
+- Updated dependencies [c8768d9]
+- Updated dependencies [34ac309]
+  - @eciperay/client@1.36.4
+  - @eciperay/types@1.36.4
+
 ## 1.36.1
 
 ### Patch Changes

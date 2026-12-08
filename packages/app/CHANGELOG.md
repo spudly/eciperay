@@ -1,5 +1,162 @@
 # @eciperay/app
 
+## 1.36.4
+
+### Patch Changes
+
+- 464747e: Meal plan drag and delete now offer single-step Undo (#777, tranche
+  1): after a drag (or a "Move to day…" move) or a delete on the meal plan
+  detail, a snackbar names the change and its Undo action restores the plan's
+  exact prior entries through the whole-plan save path. A second edit replaces
+  the pending undo, other edits clear it, and the snackbar dismisses itself
+  after 8 seconds.
+- 945b783: Meal plan detail: the entry and move picker panels and the "Move to
+  day…" trigger now render inside @spudly/ui's MealPlanDetailPage from
+  host-supplied picker view-models (design-system #1062), instead of
+  host-composed Tamagui panels (#811). The hosts keep the picker state, search,
+  and callbacks only — no page-level styling remains in the meal-plan picker
+  files, and their no-page-styling / no-direct-stacks / no-margin-spacing ESLint
+  overrides are removed.
+- 0e253d0: Burn down the app RecipeForm's `no-page-styling` violations (#813):
+  the tips editor, ingredient-links section, linking walk-through, and
+  pending-image / crop dialogs now render through @spudly/ui's RecipeFormPage
+  data props (`tips`, `ingredientLinks`, `ingredientLinking`, `pendingImage`,
+  `imageCrop` — DS #1056) instead of the host's Tamagui composition and inline
+  styles, and the file's per-file overrides in `eslint.config.ts` sections 10c
+  and 10e are removed.
+- a11aa15: Burn down the remaining four `no-page-styling` inline-style
+  violations from #815, now that @spudly/ui 16.3.0 ships the surfaces they
+  waited on: CookingModeParts mounts the DS SwipeShellView (#982) instead of a
+  host View with a flex style, MealPlanDrag and SortableDragHandle render the DS
+  DragActivatorView (#983) with drag state as semantic props instead of a
+  hand-styled host button, and the web RecipesPage passes its "Recipes" heading
+  through the DS page's signed-in `title` prop (#984) instead of a token-styled
+  host `<h1>`. Their per-file overrides in `eslint.config.ts` section 10c are
+  removed, completing the #815 burn-down.
+- f12e69e: Add production verification (#838): a post-deploy smoke suite runs
+  after each production release (the Release workflow now calls prod-smoke.yml —
+  a Playwright suite against www.eciperay.com covering the signed-in GET
+  /recipes full-document contract from #793 and a search sanity query, plus an
+  Android release-build sign-in + data-load Maestro smoke for the #822 failure
+  class), with failures filing/commenting a prod-smoke bug instead of passing
+  silently. Handled failures are now counted: auto recipe image generation,
+  explicit image generation, auth session rejections, and URL-import failures
+  emit a uniform `Handled failure` line (failure_kind + failure_signature) to
+  the PostHog log pipeline, with the daily-triage queries documented in
+  docs/prod-verification.md.
+- b1a6141: Burn down the `max-lines-per-function` ESLint warnings tracked in
+  #858: every oversized function in packages/client and the packages/app root
+  transformers (jestPoTransformer.cjs, metroTransformer.cjs) is split into small
+  internal helpers with no behavior change, and the temporary 'warn' hold blocks
+  for this rule in eslint.config.ts are removed so the shared config's 'error'
+  severity and test-file exemption now apply as designed.
+- 428112d: Move eciperay to Node 26.3.0, the shared standard with the other
+  repos: .nvmrc pins 26.3.0, CI and the Docker images run Node 26, and engines
+  require >=26.0.0. This removes the npm EBADENGINE warning for
+  pseudolocale@3.1.0, which requires Node >=24.
+- 02dd754: Complete the RecipeDetailPage rework adoption (#869, DS #1067): the
+  recipe detail hosts (web owner, web guest, and the app) now pass the comments
+  section through the client's new `toRecipeDetailPageCommentsProps` stripper,
+  which drops the composer members from the hook's view-model before the props
+  reach @spudly/ui's RecipeDetailPage. The standalone comment form is gone from
+  the detail page — the page spreads its comments prop straight into
+  RecipeCommentsView, which renders a composer whenever `onPost` is present, so
+  passing the hook's props through untouched kept the form alive. Writing a
+  comment now happens only inside the log-a-cook flow, where the form's rating
+  and comment (its notes field) submit together as one cook log; the comments
+  section itself renders only when the recipe already has comments, and
+  editing/deleting an existing comment stays. The hero star-overlay ratings and
+  the servings pill + sheet selectors were already adopted with the @spudly/ui
+  v17 contract (#891); this change removes the last in-flow remnant of the old
+  page.
+- 5eb3a40: Recipe detail now polls for the auto-generated image (#879): while a
+  freshly saved recipe's imageUrl is still null and its ~2-minute generation
+  window is open, the web and app detail hosts mark the view image-pending —
+  RecipeDetailPage renders its skeleton hero at the host-supplied aspect ratio
+  derived from the generation size (1536x1024 → 3/2, held once in
+  @eciperay/client) — and refetch the detail query every 5 seconds until the
+  image arrives or the window expires. Recipes that already have an image, and
+  imageless recipes past the window, are never polled and render as before.
+- 93b05d5: Android: the bottom tab bar now renders the same icons as web for
+  Home / Recipes / Meals / Add / Profile (and Feedback when shown) instead of
+  placeholder boxes (#887). The host passes only each tab's semantic kind — the
+  same kind the web shell passes for its nav items — and @spudly/ui's
+  NavIconView (design-system #1093) chooses and renders the glyph. Previously
+  the tab navigator supplied no icon renderer, so react-navigation fell back to
+  its MissingIcon placeholder glyph, which Android's font cannot draw. Requires
+  the @spudly/ui release carrying NavIconView.
+- fb233cc: Android: add a search entry point to the Recipes header (#888). The
+  native stack header now carries a Search toggle that expands to the design
+  system's SearchField in the header's title slot, wired to the screen's
+  existing recipe search state — the same single search the web header drives —
+  including the #611 syntax-help content. The field collapses back to the toggle
+  when it loses focus with an empty term (the design-system #1066 mobile
+  pattern); the labeled toggle stands in for the icon-only affordance until the
+  design system ships a search glyph and the collapsing header search (#1066).
+- 13acc2b: Fix an Android crash ("undefined cannot be used as a constructor")
+  when a screen formatted a plural message — for example the Meals hub's entry
+  and recipe counts. Hermes provides no Intl.PluralRules, and the @formatjs
+  polyfills that supply it were never imported, so Lingui's plural formatting
+  threw; the app's i18n module now loads the polyfills before any plural message
+  is formatted.
+- fea9392: Fix URL imports mangling a text recipe yield to 4 servings (#897).
+  The schema.org parser now extracts the count from common yield forms — a
+  leading number ("24 cookies", "1 loaf"), ranges ("6-8 servings"), and "Makes
+  12 muffins" — and only falls back to 4 when the source states no yield (or a
+  yield with no number). The yield as stated is preserved in a new optional
+  `yieldText` field on the recipe version (migration 034 adds
+  `recipe_versions.yield_text`), carried through import, clone, and export, and
+  shown by the display surfaces instead of a servings label: recipe list and
+  home subtitles, the recipe detail overview at its base servings, the public
+  recipe page, and the recipe JSON-LD `recipeYield`.
+- 96c32a6: Store and show schema.org totalTime on imported recipes (#899): URL
+  import now reads `totalTime` and stores it as `totalTimeMin` on the recipe
+  version (migration 034), so a totalTime-only source no longer imports with no
+  time info. The stored total is shown on the recipe detail page through the
+  existing total-time label, used as the list-card time when no cook time is
+  recorded, carried through edits, exports, and clones, and emitted as
+  `totalTime` in the recipe JSON-LD.
+- 4882102: Capture the source author name on URL import (#900). The schema.org
+  parser now reads `author` — a Person/Organization object, an array of them, or
+  a plain string — and carries the name through the import shape onto the
+  recipe's provenance record (migration 035 adds `recipes.provenance_author`,
+  following the #609 provenance pattern). The recipe detail attribution line
+  credits the author alongside the linked source when one was captured: "Recipe
+  from juliasalbum.com by Julia". Imports whose source names no author are
+  unchanged.
+- 94e765c: Fix the meal-plan undo snackbar's auto-dismiss timer not restarting
+  when a replacement undo has an identical message (#930): both hosts now key
+  the timer on a per-capture id instead of the message text, so moving the same
+  entry twice gets a full 8-second window for the second undo.
+- 663dee8: Extend meal-plan undo to meal-content drags (#931): dragging a recipe
+  entry onto a meal, moving a member between meals, or wrapping a member onto a
+  day now offers an Undo snackbar like plan-entry drags and deletes already did,
+  and Undo restores the plan entries and the pre-drag contents of every meal the
+  drag wrote (deleting the meal a wrap-to-day drag created). Both hosts share
+  the extended undo restore path in the client core.
+- Updated dependencies [464747e]
+- Updated dependencies [ff30272]
+- Updated dependencies [13a9b2d]
+- Updated dependencies [60c87fc]
+- Updated dependencies [9eb3cb7]
+- Updated dependencies [68e6b69]
+- Updated dependencies [b1a6141]
+- Updated dependencies [428112d]
+- Updated dependencies [02dd754]
+- Updated dependencies [5eb3a40]
+- Updated dependencies [a04530e]
+- Updated dependencies [4f1d7ca]
+- Updated dependencies [fea9392]
+- Updated dependencies [52d62d7]
+- Updated dependencies [96c32a6]
+- Updated dependencies [4882102]
+- Updated dependencies [b90af92]
+- Updated dependencies [758687c]
+- Updated dependencies [c8768d9]
+- Updated dependencies [34ac309]
+  - @eciperay/client@1.36.4
+  - @eciperay/types@1.36.4
+
 ## 1.36.1
 
 ### Patch Changes
