@@ -5,8 +5,20 @@ export type ShareRecipeResult = 'shared' | 'copied';
 
 type ShareRecipeOptions = {shareToken?: string};
 
+/**
+ * The fields sharing actually reads: the permalink builder's input
+ * plus the title for the share payload. The public detail payload
+ * (PublicRecipeDetail — a RecipeDetail without the owner id) is
+ * shareable too, which the recipe detail slim bar's share action
+ * relies on for signed-out viewers (#818).
+ */
+export type ShareableRecipe = Pick<
+  RecipeDetail,
+  'id' | 'slug' | 'title' | 'visibility'
+>;
+
 export const shareRecipe = async (
-  recipe: RecipeDetail,
+  recipe: ShareableRecipe,
   options: ShareRecipeOptions = {},
 ): Promise<ShareRecipeResult> => {
   // Share a link, never the recipe text (#534): the payload is the title
