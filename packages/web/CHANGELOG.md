@@ -1,5 +1,17 @@
 # @eciperay/web
 
+## 1.36.5
+
+### Patch Changes
+
+- 151a0a5: Fix the recipe detail owner check comparing the recipe's owner (an
+  app `users.id`) against the session's Supabase auth uid, which silently served
+  every owner the non-owner guest form with no Edit action. Ownership is now
+  decided against the app user id returned by GET /auth/me in the web page, the
+  web detail host, and the app detail view.
+- @eciperay/client@1.36.5
+  - @eciperay/types@1.36.5
+
 ## 1.36.4
 
 ### Patch Changes
