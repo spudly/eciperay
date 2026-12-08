@@ -1,8 +1,11 @@
 import {act, waitFor} from '@testing-library/react';
 import {http, HttpResponse} from 'msw';
 import {vi} from 'vitest';
-import {STALE_COMMENT_HINT, useRecipeCommentsProps} from '@eciperay/client';
-import type {RecipeDetailPageComments} from '@spudly/ui';
+import {
+  STALE_COMMENT_HINT,
+  useRecipeCommentsProps,
+  type RecipeCommentsViewProps,
+} from '@eciperay/client';
 
 import {eciperay} from '../lib/api.js';
 import {server} from '../test/msw/server.js';
@@ -28,6 +31,11 @@ const sampleComment = {
  * through a probe that captures the props it returns for RecipeCommentsView,
  * and pin the mapping and mutation wiring the composed RecipeCommentsSection
  * used to render directly (including its #418 error surfacing).
+ *
+ * The probe captures the hook's own return type: @spudly/ui 17's
+ * RecipeDetailPageComments omits the composer members (DS #1067 —
+ * comments are written through the log-a-cook flow now), while the
+ * hook still owns the composer state and mutations.
  */
 const renderCommentsProps = async (
   options: {
@@ -38,7 +46,7 @@ const renderCommentsProps = async (
   } = {},
   renderOptions: {withAuth?: boolean; locale?: 'en-XA'} = {},
 ) => {
-  let captured: RecipeDetailPageComments | null = null;
+  let captured: RecipeCommentsViewProps | null = null;
   const Probe = () => {
     captured = useRecipeCommentsProps(eciperay, {
       recipeId: options.recipeId ?? 'recipe-uuid-1',

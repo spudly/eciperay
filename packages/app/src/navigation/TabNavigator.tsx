@@ -213,7 +213,7 @@ const ProfileStackNavigator = () => {
 // eciperayTamaguiConfig wraps eciperayTheme), instead of a direct
 // tamagui useTheme import — app source must not import tamagui
 // (#803, no-page-styling).
-export const tabNavigatorScreenOptions = {
+const tabNavigatorScreenOptions = {
   tabBarActiveTintColor: eciperayTheme.semantic.primary,
   tabBarInactiveTintColor: eciperayTheme.semantic.textMuted,
 };

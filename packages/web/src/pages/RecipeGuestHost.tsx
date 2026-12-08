@@ -1,6 +1,5 @@
 /* eslint-disable max-lines -- guest recipe host: every section's queries, mutations, and view-model mapping */
 import {
-  formatCommunityRatingLabel,
   formatScaledIngredientLine,
   isActiveScaleMultiplier,
   queryKeys,
@@ -21,7 +20,7 @@ import type {
 import {useLingui} from '@lingui/react';
 import {tagColorNameForHex} from '@spudly/ui';
 import {RecipeDetailPage} from '@spudly/ui';
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useQuery} from '@tanstack/react-query';
 import {useState} from 'react';
 
 import {eciperay} from '../lib/api.js';
@@ -101,14 +100,11 @@ export const RecipeGuestHost = ({
   recipe,
   communityRating,
   viewerRating,
-  viewerRatingIsStale = false,
   shareToken,
-  slug,
   publicList = false,
 }: RecipeGuestHostProps) => {
   const {i18n} = useLingui();
   const {session} = useAuth();
-  const queryClient = useQueryClient();
   const id = recipe.id;
 
   // Comments: the section's query, drafts, and mutations live in
@@ -121,24 +117,6 @@ export const RecipeGuestHost = ({
     shareToken,
     publicList,
     surfaceMutationErrors: true,
-  });
-
-  // Ratings: the community rating is display data; the viewer's star
-  // input is controlled, with the put/delete mutation behind the change
-  // callback and the recipe queries invalidated on success.
-  const ratingMutation = useMutation({
-    mutationFn: async (stars: RecipeStarRating | null) => {
-      if (stars === null) {
-        return eciperay.recipes.deleteRating(id);
-      }
-      return eciperay.recipes.putRating(id, {stars});
-    },
-    onSuccess: data => {
-      queryClient.setQueryData(queryKeys.recipe(id), data);
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.publicRecipe(id, slug, shareToken),
-      });
-    },
   });
 
   // @spudly/ui 16.2.0 removed the guest CTA card and its clone /
@@ -195,24 +173,15 @@ export const RecipeGuestHost = ({
       ? scaleSelection.value
       : deriveScaleValue(baseServings, currentServings);
 
+  // Ratings (@spudly/ui 17, DS #1067 — the v17 adoption needed by
+  // #891): the hero ratings overlay is two numbers plus press
+  // intents. The guest page has no log-a-cook flow, so the row is
+  // display-only here — the viewer's own rating when they have
+  // one, the community average otherwise; the old controlled star
+  // input and its put/delete rating mutation left the contract.
   const ratings = {
-    community: communityRating
-      ? {
-          stars: '★'.repeat(Math.round(communityRating.average)),
-          label: formatCommunityRatingLabel(
-            communityRating.average,
-            communityRating.count,
-          ),
-          hasStaleRatings: communityRating.hasStaleRatings,
-        }
-      : null,
-    viewer: session
-      ? {
-          value: viewerRating ?? null,
-          isStale: viewerRatingIsStale,
-          isPending: ratingMutation.isPending,
-        }
-      : null,
+    communityRating: communityRating?.average ?? null,
+    personalRating: session ? (viewerRating ?? null) : null,
   };
 
   return (
@@ -297,9 +266,6 @@ export const RecipeGuestHost = ({
         })),
       }}
       ratings={ratings}
-      onViewerRatingChange={(stars: number | null) => {
-        ratingMutation.mutate(stars as RecipeStarRating | null);
-      }}
       comments={commentsProps}
     />
   );

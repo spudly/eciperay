@@ -69,44 +69,42 @@ const renderGuest = async (
 };
 
 describe('RecipeGuestHost (#798 tranche A)', () => {
-  test('renders the community rating and the viewer rating with stale hints', async () => {
-    await renderGuest({
-      communityRating: {average: 4.4, count: 12, hasStaleRatings: true},
-      viewerRating: 3,
-      viewerRatingIsStale: true,
-    });
+  test('renders the ratings as a hero overlay display with no star input', async () => {
+    await renderGuest(
+      {
+        recipe: {imageUrl: 'https://example.com/recipe.jpg'},
+        communityRating: {average: 4.4, count: 12, hasStaleRatings: true},
+        viewerRating: 3,
+        viewerRatingIsStale: true,
+      },
+    );
     expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
-    // Community: 4.4 rounds to four stars, with the count label and
-    // the stale-ratings hint.
-    expect(screen.getByText('★★★★')).toBeInTheDocument();
-    expect(screen.getByText(/12/)).toBeInTheDocument();
-    // The viewer's own rating is pre-selected at 3 stars.
+    // @spudly/ui 17 (#1067): the guest host supplies no press
+    // intent, so the hero overlay is a plain five-star display row
+    // (the viewer's rating wins over the community average) — the
+    // old star radio input, count label, and stale hints are gone.
+    expect(document.body.textContent?.match(/★/g)).toHaveLength(5);
     expect(
-      screen.getByRole('radio', {name: 'Rate 3 out of 5 stars'}),
-    ).toBeChecked();
+      screen.queryByRole('radio', {name: /Rate \d out of 5 stars/}),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/12/)).not.toBeInTheDocument();
   });
 
-  test('rates the recipe and clears the rating from the star input', async () => {
+  test('does not rate or clear a rating from the guest page', async () => {
     const putRating = vi.spyOn(eciperay.recipes, 'putRating');
     const deleteRating = vi.spyOn(eciperay.recipes, 'deleteRating');
-    await renderGuest({viewerRating: 4});
+    await renderGuest({
+      recipe: {imageUrl: 'https://example.com/recipe.jpg'},
+      viewerRating: 4,
+    });
     expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
-
-    // Pressing the currently selected star clears the rating.
-    await userEvent.click(
-      screen.getByRole('radio', {name: 'Rate 4 out of 5 stars'}),
-    );
-    await waitFor(() => {
-      expect(deleteRating).toHaveBeenCalledWith('recipe-uuid-1');
-    });
-
-    // A different star saves a new rating.
-    await userEvent.click(
-      screen.getByRole('radio', {name: 'Rate 5 out of 5 stars'}),
-    );
-    await waitFor(() => {
-      expect(putRating).toHaveBeenCalledWith('recipe-uuid-1', {stars: 5});
-    });
+    // No star input exists to press anymore (#1067): rating entry
+    // moved to the log-a-cook flow, which the guest page lacks.
+    expect(
+      screen.queryByRole('radio', {name: 'Rate 4 out of 5 stars'}),
+    ).not.toBeInTheDocument();
+    expect(putRating).not.toHaveBeenCalled();
+    expect(deleteRating).not.toHaveBeenCalled();
   });
 
   test('marks an ingredient missing, shows substitutions, and unmarks it', async () => {
@@ -149,6 +147,11 @@ describe('RecipeGuestHost (#798 tranche A)', () => {
     expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
     expect(screen.getByText(/2 cups Flour/)).toBeInTheDocument();
 
+    // @spudly/ui 17 (#1067): the stepper and scale presets live
+    // in the DS servings sheet — open it via the servings badge.
+    await userEvent.click(screen.getByRole('button', {
+          name: 'Servings and scale, currently 4 servings',
+        }));
     // One step up: 5 servings is a custom 1.25 ratio (no preset), so
     // the scale value re-derives as the plain ratio.
     await userEvent.click(
@@ -170,6 +173,9 @@ describe('RecipeGuestHost (#798 tranche A)', () => {
   test('re-derives the scale value when the recipe servings change under a selection', async () => {
     const {recipe, rerender} = await renderGuest();
     expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', {
+          name: 'Servings and scale, currently 4 servings',
+        }));
     await userEvent.click(screen.getByRole('button', {name: '2×'}));
     expect(await screen.findByText(/4 cups Flour/)).toBeInTheDocument();
 

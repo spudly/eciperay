@@ -13,6 +13,7 @@ import {eciperay} from '../lib/api.js';
 import {sharedFooter} from '../pages/legal/legalDocumentData.js';
 
 import {AuthenticatedPageHead} from './AuthenticatedPageHead.js';
+import {useFeedbackBubbleProps} from './useFeedbackBubbleProps.js';
 import {useShellBannerProps} from './useShellBannerProps.js';
 
 // The ONE app shell (#451; unified in #622 at Stephen's direction
@@ -102,6 +103,7 @@ export const AppShell = ({children}: AppShellProps) => {
       ? navItems
       : navItems.filter(item => item.id !== 'admin');
   const {consentBanner, installBanner} = useShellBannerProps();
+  const feedbackBubble = useFeedbackBubbleProps();
   const {pathname} = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -167,6 +169,7 @@ export const AppShell = ({children}: AppShellProps) => {
         footer={sharedFooter}
         consentBanner={consentBanner}
         installBanner={installBanner}
+        feedbackBubble={feedbackBubble}
       >
         {children ?? <Outlet />}
       </AppShellPage>

@@ -115,8 +115,11 @@ describe('metroResolveRequest platform variants for explicit .js imports', () =>
   // resolver's variant pass the bundle loads the plain module and its
   // compiled picker entry, and Android bundling fails with "Could not
   // find component config for native component" (#851).
+  // @spudly/ui is installed per-package (the monorepo root carries
+  // no copy since the @spudly/ui 17 install layout, #891), so the
+  // origin module is the app-local copy Metro actually bundles.
   const selectFieldPath = path.join(
-    monorepoRoot,
+    appRoot,
     'node_modules/@spudly/ui/dist/widgets/form/SelectField.js',
   );
 

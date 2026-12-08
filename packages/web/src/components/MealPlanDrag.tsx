@@ -5,7 +5,6 @@ import {
 } from '@eciperay/client';
 import {useDraggable, useDroppable} from '@dnd-kit/core';
 import {CSS} from '@dnd-kit/utilities';
-import {DragActivatorView} from '@spudly/ui';
 import type {ReactNode} from 'react';
 
 import {dragRowOpacity} from './recipe/sortableDrag.js';
@@ -21,33 +20,48 @@ import {dragRowOpacity} from './recipe/sortableDrag.js';
  * translates drag-end into the shared client drag core
  * (mealPlanDrag.ts) — drag ids are the core's encodings verbatim.
  *
- * Each activator is the DS DragActivatorView (#983): it owns the
- * activator surface and its grip, carries the accessible name, and
- * forwards the dnd-kit listeners/attributes and node ref it is
- * handed (PointerSensor + KeyboardSensor in the host context), so
- * drag is never the only path: keyboard drag works through the
- * same handle, and the "Move to day…" picker beside the page
- * covers pointer-free moves. The grip the DS page renders for the
- * host's render prop is superseded by the view's own grip, so the
- * render props no longer pass it through.
+ * Each activator is a real button carrying the grip, an accessible
+ * name, and the dnd-kit listeners/attributes (PointerSensor +
+ * KeyboardSensor in the host context), so drag is never the only
+ * path: keyboard drag works through the same handle, and the
+ * "Move to day…" picker beside the page covers pointer-free moves.
+ * (@spudly/ui 17 removed the DragActivatorView root export —
+ * DS #1046 — so the host activator button is back; this is the
+ * v17 adoption needed by #891.)
  */
 export const MealPlanDragHandle = ({
   dragId,
   label,
+  grip,
 }: {
   dragId: string;
   label: string;
+  grip: ReactNode;
 }) => {
   const {attributes, listeners, setNodeRef, transform, isDragging} =
     useDraggable({id: dragId});
   return (
-    <DragActivatorView
-      accessibilityLabel={label}
-      dragTransform={CSS.Translate.toString(transform)}
-      dragOpacity={dragRowOpacity(isDragging)}
-      isDragging={isDragging}
-      activatorProps={{...attributes, ...listeners, ref: setNodeRef}}
-    />
+    <button
+      ref={setNodeRef}
+      type="button"
+      aria-label={label}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        cursor: 'grab',
+        border: 'none',
+        backgroundColor: 'transparent',
+        padding: 0,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: dragRowOpacity(isDragging),
+        touchAction: 'none',
+      }}
+      {...attributes}
+      {...listeners}
+    >
+      {grip}
+    </button>
   );
 };
 

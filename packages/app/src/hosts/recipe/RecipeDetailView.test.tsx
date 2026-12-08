@@ -200,6 +200,20 @@ const scaleSelected = (
   return node?.props.accessibilityState?.selected;
 };
 
+/**
+ * @spudly/ui 17 (#1067): the servings / scale controls live in the
+ * DS servings sheet — press the "N servings" badge to open it
+ * before driving the stepper or the scale buttons inside.
+ */
+const openServingsSheet = async (
+  utils: {findByText: (text: string) => Promise<unknown>},
+  servings: number,
+) => {
+  await fireEvent.press(
+    (await utils.findByText(`${servings} servings`)) as never,
+  );
+};
+
 describe('RecipeDetailView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -250,8 +264,12 @@ describe('RecipeDetailView', () => {
     expect(await findByText('Tweak manually')).toBeTruthy();
     expect(await findByText('Tweak')).toBeTruthy();
     expect(await findByText('Sharing')).toBeTruthy();
-    expect(await findByText('No community ratings yet')).toBeTruthy();
-    expect(await findByText('Comments')).toBeTruthy();
+    // @spudly/ui 17 (#1067): an unrated recipe's hero overlay
+    // collapses to a single gray star — there is no "No community
+    // ratings yet" line — and the comments section renders only
+    // when the recipe actually has comments.
+    expect(queryByText('No community ratings yet')).toBeNull();
+    expect(queryByText('Comments')).toBeNull();
     // The default fixture's version is not an editable draft.
     expect(queryByText('Edit draft')).toBeNull();
   });
@@ -356,23 +374,34 @@ describe('RecipeDetailView', () => {
   });
 
 
-  test('maps the community rating and sends viewer stars to the mutation', async () => {
-    const {recipe, findByText, getByLabelText} = await renderView({
+  test('shows the community rating on the hero overlay and opens log-a-cook on press', async () => {
+    const {findByText, getByLabelText} = await renderView({
+      imageUrl: 'https://example.com/recipe.jpg',
       communityRating: {average: 4.6, count: 9, hasStaleRatings: false},
     });
-    expect(await findByText('4.6 (9)')).toBeTruthy();
-    expect(await findByText('Your rating')).toBeTruthy();
-    await fireEvent.press(getByLabelText('Rate 4 out of 5 stars'));
-    await waitFor(() => {
-      expect(mockPutRating).toHaveBeenCalledWith(recipe.id, {stars: 4});
-    });
+    // @spudly/ui 17 (#1067): the ratings overlay is one press target
+    // carrying the rating's accessible name — the stars are a
+    // display, not an input — and its press opens the log-a-cook
+    // flow, where the rating is entered. No rating mutation fires
+    // from the detail page itself anymore.
+    await fireEvent.press(getByLabelText('Community rating'));
+    expect(await findByText('How did it go?')).toBeTruthy();
+    expect(mockPutRating).not.toHaveBeenCalled();
+    expect(mockDeleteRating).not.toHaveBeenCalled();
   });
 
-  test('hides the viewer rating input when signed out', async () => {
+  test('renders no rating press target when signed out', async () => {
     mockUseAuth.mockReturnValue({session: null});
-    const {findByText, queryByText} = await renderView();
-    expect(await findByText('No community ratings yet')).toBeTruthy();
-    expect(queryByText('Your rating')).toBeNull();
+    const {findByText, queryByLabelText} = await renderView({
+      imageUrl: 'https://example.com/recipe.jpg',
+      communityRating: {average: 4.6, count: 9, hasStaleRatings: false},
+    });
+    expect(await findByText('Test Recipe')).toBeTruthy();
+    // Signed out, the host supplies no press intent: the hero
+    // overlay is a plain display row with no accessible press
+    // target (#1067).
+    expect(queryByLabelText('Community rating')).toBeNull();
+    expect(queryByLabelText('Your rating')).toBeNull();
   });
 
   test('scales ingredients and runs the substitutions flow', async () => {
@@ -389,6 +418,7 @@ describe('RecipeDetailView', () => {
       archived,
     ]);
     expect(await findByText('2 cups Flour')).toBeTruthy();
+    await openServingsSheet({findByText}, 4);
     await fireEvent.press(await findByText('2×'));
     expect(await findByText('4 cups Flour')).toBeTruthy();
     await fireEvent.press(await findByText('4 cups Flour'));
@@ -409,42 +439,49 @@ describe('RecipeDetailView', () => {
   test('echoes a committed custom scale back as the selected scale value', async () => {
     const utils = await renderView();
     const {findByText, getByLabelText, queryByText} = utils;
-    await fireEvent.press(await findByText('Custom'));
-    // The field's accessible label tracks the typed value in 1.15.0,
-    // so hold the element reference across the edit.
-    const customField = getByLabelText('Custom scale');
-    await userEvent.type(customField, '2.5');
-    fireEvent(customField, 'submitEditing');
-    // The servings actually apply: 4 * 2.5 = 10, so the flour rescales
-    // by the same factor the scale selection reports.
+    await openServingsSheet(utils, 4);
+    // @spudly/ui 17 (#1067): there is no Custom field anymore — the
+    // dynamic scale button replaces it. Landing the servings
+    // stepper on a non-preset factor (4 -> 10 servings = 2.5x)
+    // commits that factor, and the dynamic button carries it.
+    for (let i = 0; i < 6; i += 1) {
+      await fireEvent.press(getByLabelText('Increase Servings'));
+    }
+    // The servings actually apply: 4 * 2.5 = 10, so the flour
+    // rescales by the same factor the scale selection reports.
     expect(await findByText('5 cups Flour')).toBeTruthy();
-    // The custom chip shows the committed value selected instead of
-    // falling back to the ½× preset (the pre-1.8.1 host derivation).
-    expect(await findByText('2.5×')).toBeTruthy();
+    // The dynamic button shows the committed value selected
+    // instead of falling back to the ½× preset.
+    expect(await findByText('2½×')).toBeTruthy();
     expect(queryByText('Custom')).toBeNull();
     expect(scaleSelected(utils, '½×')).toBe(false);
     expect(scaleSelected(utils, '2×')).toBe(false);
   });
 
   test('derives the scale when the servings stepper lands off-preset', async () => {
-    const {findByText, getByLabelText, getByText} = await renderView();
+    const utils = await renderView();
+    const {findByText, getByLabelText, getByText} = utils;
     await findByText('Test Recipe');
+    await openServingsSheet(utils, 4);
     await fireEvent.press(getByLabelText('Increase Servings'));
     await fireEvent.press(getByLabelText('Increase Servings'));
-    // 4 → 6 servings is a 1.5 ratio: no preset matches, so the custom
-    // chip carries the derived ratio as the selected value.
-    expect(await findByText('1.5×')).toBeTruthy();
+    // 4 → 6 servings is a 1.5 ratio: no preset matches, so the
+    // dynamic scale button carries the derived ratio as the
+    // selected value, formatted with the precomposed fraction.
+    expect(await findByText('1½×')).toBeTruthy();
     expect(scaleSelected({getByText}, '½×')).toBe(false);
   });
 
   test('passes the preset string through when a preset chip is chosen', async () => {
     const utils = await renderView();
     const {findByText} = utils;
+    await openServingsSheet(utils, 4);
     await fireEvent.press(await findByText('2×'));
     expect(await findByText('4 cups Flour')).toBeTruthy();
     expect(scaleSelected(utils, '2×')).toBe(true);
-    // The custom chip stays at its resting label for a preset selection.
-    expect(await findByText('Custom')).toBeTruthy();
+    // The dynamic button stays at its resting label (3×, the preset
+    // it replaced) for a preset selection (#1067).
+    expect(await findByText('3×')).toBeTruthy();
   });
 
   test('derives the initial scale for servings starting on a preset', async () => {
@@ -453,8 +490,9 @@ describe('RecipeDetailView', () => {
     const utils = await renderView({}, undefined, 8);
     const {findByText} = utils;
     expect(await findByText('4 cups Flour')).toBeTruthy();
+    await openServingsSheet(utils, 8);
     expect(scaleSelected(utils, '2×')).toBe(true);
-    expect(await findByText('Custom')).toBeTruthy();
+    expect(await findByText('3×')).toBeTruthy();
   });
 
   test('derives the initial scale for servings starting off-preset', async () => {
@@ -462,7 +500,8 @@ describe('RecipeDetailView', () => {
     // selection is the 1.5 ratio on the custom chip, not the ½× fallback.
     const utils = await renderView({}, undefined, 6);
     const {findByText} = utils;
-    expect(await findByText('1.5×')).toBeTruthy();
+    await openServingsSheet(utils, 6);
+    expect(await findByText('1½×')).toBeTruthy();
     expect(scaleSelected(utils, '½×')).toBe(false);
   });
 
@@ -623,16 +662,19 @@ describe('RecipeDetailView', () => {
     expect(mockActivateVersion).not.toHaveBeenCalled();
   });
 
-  test('pressing the current viewer star again clears the rating', async () => {
-    const {recipe, findByText, getByLabelText} = await renderView({
+  test('pressing the viewer rating overlay opens log-a-cook instead of clearing the rating', async () => {
+    const {findByText, getByLabelText} = await renderView({
+      imageUrl: 'https://example.com/recipe.jpg',
       viewerRating: 4,
       viewerRatingIsStale: false,
     });
-    expect(await findByText('Your rating')).toBeTruthy();
-    await fireEvent.press(getByLabelText('Rate 4 out of 5 stars'));
-    await waitFor(() => {
-      expect(mockDeleteRating).toHaveBeenCalledWith(recipe.id);
-    });
+    // @spudly/ui 17 (#1067): the viewer's own rating shows on the
+    // hero overlay as one press target; pressing it opens the
+    // log-a-cook flow — the old press-again-to-clear star input
+    // and its delete mutation are gone.
+    await fireEvent.press(getByLabelText('Your rating'));
+    expect(await findByText('How did it go?')).toBeTruthy();
+    expect(mockDeleteRating).not.toHaveBeenCalled();
     expect(mockPutRating).not.toHaveBeenCalled();
   });
 
@@ -654,10 +696,11 @@ describe('RecipeDetailView', () => {
     const {findByText, getByTestId, getByText} = utils;
     await findByText('Test Recipe');
     await fireEvent.press(getByTestId('external-servings-6'));
-    // 6 servings against a base of 4 is a 1.5 ratio with no preset, so
-    // the custom chip carries the re-derived value and the flour
-    // rescales by the same factor.
-    expect(await findByText('1.5×')).toBeTruthy();
+    // 6 servings against a base of 4 is a 1.5 ratio with no preset,
+    // so the dynamic scale button carries the re-derived value and
+    // the flour rescales by the same factor.
+    await openServingsSheet(utils, 6);
+    expect(await findByText('1½×')).toBeTruthy();
     expect(await findByText('3 cups Flour')).toBeTruthy();
     expect(scaleSelected({getByText}, '½×')).toBe(false);
   });

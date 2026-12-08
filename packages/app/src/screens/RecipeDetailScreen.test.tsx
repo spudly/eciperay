@@ -97,6 +97,9 @@ describe('RecipeDetailScreen', () => {
     );
     await findByText('Test Recipe');
     await fireEvent.press(getByText('Ingredients'));
+    // @spudly/ui 17 (#1067): the scale controls live in the DS
+    // servings sheet — open it via the "N servings" badge first.
+    await fireEvent.press(await findByText('4 servings'));
     await fireEvent.press(await findByText('2×'));
     // No return trip to an overview tab: the single-scroll page keeps
     // every section mounted, so Start Cooking is already on screen.
