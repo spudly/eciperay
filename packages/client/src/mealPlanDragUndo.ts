@@ -1,7 +1,6 @@
 import type {
   MealDetail,
   MealPlanDetail,
-  MealPlanEntry,
   MealPlanInput,
   MealInput,
 } from '@eciperay/types';
