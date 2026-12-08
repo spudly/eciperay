@@ -71,6 +71,11 @@ test.describe('live recipes', () => {
 
     await expect(page.getByText(/400\s*g/)).toBeVisible();
 
+    // @spudly/ui 17: the scale controls live in the DS servings sheet —
+    // press the "N servings" badge to open it before driving them
+    // (mirrors openServingsSheet in RecipeDetailView.test.tsx).
+    await page.getByText('4 servings', {exact: true}).click();
+
     await page.getByText('2×', {exact: true}).click();
     await expect(page.getByText(/800\s*g/)).toBeVisible({timeout: 15_000});
   });
