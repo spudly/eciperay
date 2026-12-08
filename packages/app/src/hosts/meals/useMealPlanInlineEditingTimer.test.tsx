@@ -201,8 +201,8 @@ describe('useMealPlanInlineEditing auto-dismiss', () => {
       }
       return captured;
     };
-    const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
-    const clearTimeoutSpy = jest.spyOn(global, 'clearTimeout');
+    const setTimeoutSpy = jest.spyOn(globalThis, 'setTimeout');
+    const clearTimeoutSpy = jest.spyOn(globalThis, 'clearTimeout');
     try {
       const autoDismissTimers = () =>
         setTimeoutSpy.mock.calls
