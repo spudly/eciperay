@@ -1461,6 +1461,98 @@ describe('RecipesPage', () => {
     });
   });
 
+  test('own pagination continues while the ranked feed is in its first-page error state', async () => {
+    // Regression (design-system#559 wiring, the #794 tranche-2 e2e
+    // failure): the DS page's discovery pagination instance is
+    // gated off while the discovery error shows, so own pagination
+    // can only fire through the own instance's `onOwnLoadMore`
+    // continuation. With every query wired through the discovery
+    // continuation alone, this scroll fetched nothing at all.
+    server.use(
+      http.get('http://localhost:8080/api/discovery/feed', () =>
+        HttpResponse.json({error: 'boom'}, {status: 500}),
+      ),
+      http.get('http://localhost:8080/api/recipes', ({request}) => {
+        const offset = Number(
+          new URL(request.url).searchParams.get('offset') ?? 0,
+        );
+        return HttpResponse.json(
+          offset === 0
+            ? makeOwnPage('Own', 20)
+            : makeOwnPage('Own', 21).slice(20),
+        );
+      }),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Own 0')).toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          "We couldn't load public recipes. Check your connection and try again.",
+        ),
+      ).toBeInTheDocument();
+    });
+    await scrollWindowToEnd();
+    await waitFor(() => {
+      expect(screen.getByText('Own 20')).toBeInTheDocument();
+    });
+    resetWindowScroll();
+  });
+
+  test('a failed own next page latches its error row and retries manually while the ranked feed is in its error state', async () => {
+    // The failed-next-page half of the same regression (the e2e
+    // manual-retry case): the own next page is never even requested
+    // when the discovery gate silences the only continuation, so
+    // the load-more error never latches and no retry is offered.
+    let failNextPage = true;
+    let ownNextCalls = 0;
+    server.use(
+      http.get('http://localhost:8080/api/discovery/feed', () =>
+        HttpResponse.json({error: 'boom'}, {status: 500}),
+      ),
+      http.get('http://localhost:8080/api/recipes', ({request}) => {
+        const offset = Number(
+          new URL(request.url).searchParams.get('offset') ?? 0,
+        );
+        if (offset === 0) {
+          return HttpResponse.json(makeOwnPage('Own', 20));
+        }
+        ownNextCalls += 1;
+        if (failNextPage) {
+          return HttpResponse.json({error: 'boom'}, {status: 500});
+        }
+        return HttpResponse.json(makeOwnPage('Own', 21).slice(20));
+      }),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Own 0')).toBeInTheDocument();
+    });
+    await scrollWindowToEnd();
+    await waitFor(() => {
+      expect(
+        screen.getByText("Couldn't load more recipes."),
+      ).toBeInTheDocument();
+    });
+    const attemptsWhenErrorSurfaced = ownNextCalls;
+    expect(attemptsWhenErrorSurfaced).toBeGreaterThanOrEqual(1);
+    // No further automatic attempts happen while the error stands.
+    await scrollWindowToEnd();
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 300));
+    });
+    expect(ownNextCalls).toBe(attemptsWhenErrorSurfaced);
+    // The manual retry loads the page once the endpoint recovers.
+    failNextPage = false;
+    fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
+    await waitFor(() => {
+      expect(screen.getByText('Own 20')).toBeInTheDocument();
+    });
+    resetWindowScroll();
+  });
+
   test('discovery section shows the search empty title when a search matches no public recipes', async () => {
     server.use(
       http.get('http://localhost:8080/api/public/recipes', () =>
@@ -1679,6 +1771,58 @@ describe('RecipesPage discovery actions + saved merge (#794 tranche 2)', () => {
     expect(screen.getByText('Saved')).toBeInTheDocument();
     // Decision 4b: no distinct Saved section heading.
     expect(screen.queryByText('Saved recipes')).not.toBeInTheDocument();
+  });
+
+  test('a saved recipe with no author display name merges in without a byline', async () => {
+    // The author byline is omitted entirely when the author has no
+    // display name (#498, mirrored in the saved-item mapping): the
+    // merged row's subtitle is the discovery meta line alone.
+    server.use(
+      http.get('http://localhost:8080/api/discovery/saved', () =>
+        HttpResponse.json([
+          {
+            userId: 'test-user',
+            recipeId: 'saved-recipe-anon',
+            createdAt: '2024-01-01T00:00:00.000Z',
+            slug: 'saved-anon-soup',
+            title: 'Saved Anon Soup',
+            description: 'A saved recipe',
+            servings: 2,
+            yieldText: null,
+            prepTimeMin: 5,
+            cookTimeMin: 15,
+            totalTimeMin: null,
+            imageUrl: null,
+            visibility: 'public',
+            authorDisplayName: null,
+            updatedAt: '2024-01-01T00:00:00.000Z',
+            tags: [],
+            communityRating: null,
+            satietyScore: null,
+            nutritionStatus: null,
+            calories: null,
+            proteinG: null,
+            carbsG: null,
+            fatG: null,
+          },
+        ]),
+      ),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Saved Anon Soup')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+    // The saved row itself carries no byline segment (the discovery
+    // row below it keeps its own "By Chef Alex" byline): neither of
+    // the row's links (image + text) names a "By …" byline.
+    const savedLinks = screen.getAllByRole('link', {
+      name: /Saved Anon Soup/,
+    });
+    expect(savedLinks.length).toBeGreaterThan(0);
+    for (const link of savedLinks) {
+      expect(link.getAttribute('aria-label')).not.toContain('By ');
+    }
   });
 });
 

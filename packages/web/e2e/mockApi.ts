@@ -193,6 +193,35 @@ export const installMocks = async (
       await route.fulfill(json(items));
       return;
     }
+    // The signed-in ranked discovery feed (#794 tranche 2): with no
+    // search/filter active the signed-in Recipes browse runs on this
+    // authenticated endpoint instead of the public catalog, in the
+    // feed's shape (author id + ranking facts), paged by
+    // offset/limit like the real API.
+    if (path === '/api/discovery/feed' && method === 'GET') {
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      const limit = Number(url.searchParams.get('limit') ?? 20);
+      const feedItem = {
+        ...publicRecipeSummary,
+        authorId: 'e2e-chef-user',
+        discoveryScore: 3,
+        fromFollowee: false,
+        savedByFollowee: false,
+      };
+      await route.fulfill(json([feedItem].slice(offset, offset + limit)));
+      return;
+    }
+    // The discovery card actions' state lists (#794 tranche 2): the
+    // signed-in browse reads the viewer's saved list (merged into
+    // the own list) and following list on load.
+    if (path === '/api/discovery/saved' && method === 'GET') {
+      await route.fulfill(json([]));
+      return;
+    }
+    if (path === '/api/discovery/following' && method === 'GET') {
+      await route.fulfill(json([]));
+      return;
+    }
     const publicMatch = /^\/api\/public\/recipes\/([^/]+)(\/[^/]+)?$/.exec(
       path,
     );

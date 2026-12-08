@@ -235,7 +235,29 @@ export const RecipesScreen = ({navigation}: Props) => {
   // page stops automatic loading for that query instead of cycling
   // retries, and the own section's load-more error row offers the
   // manual retry (#371, mirroring the web hosts in #319).
+  //
+  // The continuations are SPLIT by section (design-system#559): the
+  // DS page runs two independent pagination instances — the discovery
+  // instance drives `onLoadMore` and is gated on the discovery
+  // section's own state, and the own instance drives `onOwnLoadMore`
+  // and is gated on the own section's state only. Wiring every query
+  // through `onLoadMore` alone leaves the own section's pagination
+  // hostage to the discovery instance's gate: a discovery first-page
+  // error (since #794 tranche 2, a ranked-feed failure) silences the
+  // discovery instance, and with no `onOwnLoadMore` wired the own
+  // instance has no continuation at all — own/shared next pages
+  // never load and the own load-more error never latches.
   const loadMore = useCallback(() => {
+    if (
+      discoveryQuery.hasNextPage &&
+      !discoveryQuery.isFetchingNextPage &&
+      !discoveryQuery.isFetchNextPageError
+    ) {
+      void discoveryQuery.fetchNextPage();
+    }
+  }, [discoveryQuery]);
+
+  const loadMoreOwn = useCallback(() => {
     if (
       ownQuery.hasNextPage &&
       !ownQuery.isFetchingNextPage &&
@@ -250,14 +272,7 @@ export const RecipesScreen = ({navigation}: Props) => {
     ) {
       void sharedQuery.fetchNextPage();
     }
-    if (
-      discoveryQuery.hasNextPage &&
-      !discoveryQuery.isFetchingNextPage &&
-      !discoveryQuery.isFetchNextPageError
-    ) {
-      void discoveryQuery.fetchNextPage();
-    }
-  }, [ownQuery, sharedQuery, discoveryQuery]);
+  }, [ownQuery, sharedQuery]);
 
   return (
     <RecipesListView
@@ -285,6 +300,7 @@ export const RecipesScreen = ({navigation}: Props) => {
       }
       isFetchingNextPage={discoveryQuery.isFetchingNextPage}
       onLoadMore={loadMore}
+      onOwnLoadMore={loadMoreOwn}
       loadMoreErrorMessage={loadMoreErrorMessage}
       onLoadMoreRetry={handleOwnLoadMoreRetry}
     />

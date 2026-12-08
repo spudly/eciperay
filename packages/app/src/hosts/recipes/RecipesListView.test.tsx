@@ -548,6 +548,60 @@ describe('RecipesListView unified sections (#412)', () => {
     expect(queryByLabelText('Log a cook of Saved Soup')).toBeNull();
   });
 
+  test('merges a saved recipe with no author display name without a byline (#794 tranche 2)', async () => {
+    // The author byline is omitted entirely when the author has no
+    // display name (#498, mirrored in the saved-item mapping): the
+    // row's subtitle is the discovery meta line alone.
+    const {getByLabelText, container} = await renderWithProviders(
+      <RecipesListView
+        {...controls}
+        isLoading={false}
+        recipes={[pasta]}
+        savedRecipes={[
+          {
+            userId: 'me',
+            recipeId: 'saved-anon-1',
+            createdAt: '2024-01-01T00:00:00.000Z',
+            slug: 'saved-anon-soup',
+            title: 'Saved Anon Soup',
+            description: 'A saved recipe',
+            servings: 2,
+            yieldText: null,
+            prepTimeMin: 5,
+            cookTimeMin: 15,
+            totalTimeMin: null,
+            imageUrl: null,
+            visibility: 'public',
+            authorDisplayName: null,
+            updatedAt: '2024-01-01T00:00:00.000Z',
+            tags: [],
+            communityRating: null,
+            satietyScore: null,
+            nutritionStatus: null,
+            calories: null,
+            proteinG: null,
+            carbsG: null,
+            fatG: null,
+            fiberG: null,
+          },
+        ]}
+        isFetchingNextPage={false}
+        onLoadMore={jest.fn()}
+      />,
+    );
+
+    expect(getByLabelText('Saved Anon Soup')).toBeTruthy();
+    expect(getByLabelText(/, Saved$/)).toBeTruthy();
+    const labels = container
+      .queryAll(node => typeof node.props?.accessibilityLabel === 'string')
+      .map(node => node.props.accessibilityLabel as string);
+    const savedLabel = labels.find(label =>
+      label.startsWith('Saved Anon Soup'),
+    );
+    expect(savedLabel).toBeDefined();
+    expect(savedLabel).not.toContain('By ');
+  });
+
   test('passes the screen-supplied discovery actions through to discovery cards (#794 tranche 2)', async () => {
     const onSelect = jest.fn();
     const {getByLabelText} = await renderWithProviders(
@@ -848,5 +902,61 @@ describe('RecipesListView remaining arms (#787 tranche C residuals)', () => {
     // The replacement form stays open; only invalidation ran.
     expect(queryByText('How did it go?')).toBeTruthy();
     expect(getByLabelText('Log a cook of Pasta Night')).toBeTruthy();
+  });
+});
+
+/**
+ * Section pagination wiring (design-system#559): the DS page runs
+ * two pagination instances — the discovery instance drives
+ * `onLoadMore`, gated on the discovery section's state, and the own
+ * instance drives `onOwnLoadMore`, gated on the own section's state
+ * only. The view must forward BOTH continuations: with only
+ * `onLoadMore` forwarded (the #794 tranche-2 regression), a
+ * discovery first-page error silences the discovery instance and
+ * the own instance has no continuation, so own/shared next pages
+ * never load.
+ */
+describe('RecipesListView section pagination (#559)', () => {
+  const controls = demoRecipeListFilters();
+
+  test('end-reached fires onOwnLoadMore while the discovery error state gates onLoadMore off', async () => {
+    const onLoadMore = jest.fn();
+    const onOwnLoadMore = jest.fn();
+    const recipes = Array.from({length: 20}, (_, index) =>
+      makeRecipeDetail({id: `own-${index}`, title: `Own ${index}`}),
+    );
+    const {findByLabelText, container} = await renderWithProviders(
+      <RecipesListView
+        {...controls}
+        isLoading={false}
+        recipes={recipes}
+        isFetchingNextPage={false}
+        onLoadMore={onLoadMore}
+        onOwnLoadMore={onOwnLoadMore}
+        discoveryRecipes={[]}
+        loadingDiscovery={false}
+        discoveryErrorMessage={DISCOVER_ERROR_MESSAGE}
+      />,
+    );
+    await findByLabelText('Own 0');
+
+    const list = container.queryAll(
+      node => typeof node.props?.onEndReached === 'function',
+    )[0];
+    await act(async () => {
+      // Arm pagination with a real scroll first (DS #570), exactly
+      // as a user reaching the end of the list would.
+      list.props.onScroll?.({
+        nativeEvent: {
+          contentOffset: {x: 0, y: 120},
+          contentSize: {width: 400, height: 2000},
+          layoutMeasurement: {width: 400, height: 800},
+        },
+      });
+      list.props.onEndReached?.();
+    });
+
+    expect(onOwnLoadMore).toHaveBeenCalled();
+    expect(onLoadMore).not.toHaveBeenCalled();
   });
 });

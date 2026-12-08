@@ -79,6 +79,15 @@ type RecipesListViewOwnProps = Omit<
   /** The load-more error row's retry intent. */
   onLoadMoreRetry?: () => void;
   /**
+   * The own section's pagination continuation (design-system#559):
+   * the DS page's own pagination instance drives this callback,
+   * gated on the own section's state only — distinct from
+   * `onLoadMore`, which is the discovery section's continuation.
+   * Without it, a discovery-section error state silences the whole
+   * list's end-reached signal and own/shared next pages never load.
+   */
+  onOwnLoadMore?: () => void;
+  /**
    * The own list's first-load failure, composed by the screen (which owns the
    * infinite query): the page renders it as the own section's error state
    * (`ownErrorMessage`), distinct from the load-more failure above.
@@ -216,6 +225,7 @@ export const RecipesListView = ({
   isFetchingNextOwnPage = false,
   isFetchingNextPage,
   onLoadMore,
+  onOwnLoadMore,
   search,
   onSearchChange,
   loadMoreErrorMessage,
@@ -357,9 +367,11 @@ export const RecipesListView = ({
   // recipes followed by the recipes shared with them, and the
   // discovery section below it carries the public catalog — both
   // under the page's one search / filter state, with each section's
-  // pagination and errors carried on its own props (the host's
-  // onLoadMore stays the shared end-reached signal; the screen
-  // coordinates which queries it continues).
+  // pagination and errors carried on its own props (design-system
+  // #559: `onLoadMore` continues the discovery section and
+  // `onOwnLoadMore` continues the own section, each gated on its
+  // own section's state; the screen coordinates which queries each
+  // continuation drives).
   return (
     <RecipesPage
       ownTitle={i18n._({id: 'recipes.ownTitle', message: 'Your recipes'})}
@@ -415,6 +427,7 @@ export const RecipesListView = ({
           : null
       }
       onLoadMore={onLoadMore}
+      onOwnLoadMore={onOwnLoadMore}
       search={search}
       onSearchChange={onSearchChange}
     />

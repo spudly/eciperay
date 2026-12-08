@@ -148,10 +148,11 @@ const toSavedItem = (
  * `ownLoadMoreErrorMessage` / `onOwnLoadMoreRetry`, which the page renders as
  * the own section's error row.
  *
- * Pagination: the page's end-reached signal (`onLoadMore`) is the discovery
- * section's continuation in the page's contract, and the own section paginates
- * separately on the host's own queries — so the host's handler continues every
- * query that has a next page, each gated on its own fetch state. A failed next
+ * Pagination: the page's end-reached signal fans out to two continuations
+ * (design-system#559): `onLoadMore` is the discovery section's continuation
+ * and `onOwnLoadMore` is the own section's, each gated on its own section's
+ * state — so each host handler continues only its own section's queries,
+ * each gated on its own fetch state. A failed next
  * page latches that query's isFetchNextPageError, automatic loading for it
  * stops instead of cycling retries (the shared pagination pattern re-fires
  * onLoadMore when a fetch completes having added no rows, design-system#285,
@@ -508,7 +509,29 @@ const SignedInRecipesPage = () => {
     }
   }, [ownQuery, sharedQuery]);
 
+  // The continuations are SPLIT by section (design-system#559):
+  // the DS page runs two independent pagination instances — the
+  // discovery instance drives `onLoadMore`, gated on the discovery
+  // section's own state, and the own instance drives
+  // `onOwnLoadMore`, gated on the own section's state only. Wiring
+  // every query through `onLoadMore` alone leaves the own section's
+  // pagination hostage to the discovery instance's gate: a
+  // discovery first-page error (since #794 tranche 2, a ranked-feed
+  // failure) silences the discovery instance, and with no
+  // `onOwnLoadMore` wired the own instance has no continuation at
+  // all — own/shared next pages never load and the own load-more
+  // error never latches (the tranche-2 e2e regression).
   const handleLoadMore = useCallback(() => {
+    if (
+      discoveryQuery.hasNextPage &&
+      !discoveryQuery.isFetchingNextPage &&
+      !discoveryQuery.isFetchNextPageError
+    ) {
+      void discoveryQuery.fetchNextPage();
+    }
+  }, [discoveryQuery]);
+
+  const handleOwnLoadMore = useCallback(() => {
     if (
       ownQuery.hasNextPage &&
       !ownQuery.isFetchingNextPage &&
@@ -523,14 +546,7 @@ const SignedInRecipesPage = () => {
     ) {
       void sharedQuery.fetchNextPage();
     }
-    if (
-      discoveryQuery.hasNextPage &&
-      !discoveryQuery.isFetchingNextPage &&
-      !discoveryQuery.isFetchNextPageError
-    ) {
-      void discoveryQuery.fetchNextPage();
-    }
-  }, [ownQuery, sharedQuery, discoveryQuery]);
+  }, [ownQuery, sharedQuery]);
 
   // The cook-log form's open state: DS 14's RecipesPage renders ONE
   // expanded form from the `cookLogForm` data prop (#687), so a single
@@ -764,6 +780,7 @@ const SignedInRecipesPage = () => {
             : null
         }
         onLoadMore={handleLoadMore}
+        onOwnLoadMore={handleOwnLoadMore}
         search={controls.search}
         onSearchChange={controls.onSearchChange}
       />

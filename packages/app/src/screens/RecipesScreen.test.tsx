@@ -25,6 +25,22 @@ import type {TestInstance} from 'test-renderer';
 
 jest.mock('../lib/api');
 
+// The signed-in composition (#794 tranche 2) is driven by the auth
+// session: the default session is null (the signed-out composition
+// every pre-tranche test renders), and the signed-in describe at the
+// bottom of this file swaps in a session through this mock.
+const mockUseAuth = jest.fn(
+  (): {session: {user: {id: string}} | null; isLoading: boolean} => ({
+    session: null,
+    isLoading: false,
+  }),
+);
+
+jest.mock('@eciperay/client', () => ({
+  ...jest.requireActual('@eciperay/client'),
+  useAuth: () => mockUseAuth(),
+}));
+
 // The props the screen most recently passed its list view, captured by
 // the wrapper mock below. Since @spudly/ui 6.x the load-more error row
 // sits after a full page of own rows, beyond the virtualized list's
@@ -65,6 +81,7 @@ const mockList = eciperay.recipes.list as jest.Mock;
 const mockListSharedWithMe = eciperay.recipes.listSharedWithMe as jest.Mock;
 const mockListPublic = eciperay.recipes.listPublic as jest.Mock;
 const mockDelete = eciperay.recipes.delete as jest.Mock;
+const mockFeed = eciperay.discovery.feed as jest.Mock;
 
 // RNTL v14 renders host elements only: the list is the host scroll view
 // that receives the FlatList onEndReached prop.
@@ -971,6 +988,150 @@ describe('RecipesScreen unified browse (#412)', () => {
     expect(await findByLabelText('Pasta Night')).toBeTruthy();
     await waitFor(() => {
       expect(mockListViewProps?.ownErrorMessage).toBeNull();
+    });
+  });
+});
+
+/**
+ * The signed-in ranked feed (#794 tranche 2): with a session and no
+ * search/filter active, the discovery section runs on the
+ * authenticated ranked feed instead of the public catalog — and the
+ * sections paginate independently (design-system#559): the own
+ * section's continuation is wired through `onOwnLoadMore`, gated on
+ * the own section's state only, so a ranked-feed failure must not
+ * silence own/shared pagination the way it did when every query was
+ * wired through the discovery continuation alone.
+ */
+describe('RecipesScreen signed-in ranked feed (#794 tranche 2)', () => {
+  const makeFeedItem = (
+    overrides: Partial<
+      ReturnType<typeof makePublicRecipeDiscoveryItem>
+    > = {},
+  ) => ({
+    ...makePublicRecipeDiscoveryItem(overrides),
+    authorId: 'chef-alex-user-id',
+    discoveryScore: 3,
+    fromFollowee: false,
+    savedByFollowee: false,
+  });
+
+  beforeEach(() => {
+    mockListViewProps = null;
+    mockUseAuth.mockReturnValue({
+      session: {user: {id: 'user-1'}},
+      isLoading: false,
+    });
+    mockList.mockResolvedValue([]);
+    mockListSharedWithMe.mockResolvedValue([]);
+    mockListPublic.mockResolvedValue([]);
+    mockFeed.mockResolvedValue([]);
+    jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    mockUseAuth.mockReturnValue({session: null, isLoading: false});
+  });
+
+  test('renders discovery from the ranked feed, not the public catalog', async () => {
+    mockFeed.mockResolvedValue([
+      makeFeedItem({id: 'feed-1', slug: 'feed-pie', title: 'Feed Pie'}),
+    ]);
+    const {findByLabelText} = await renderWithProviders(<RecipesScreen />);
+
+    expect(await findByLabelText(/^Feed Pie/)).toBeTruthy();
+    expect(mockFeed).toHaveBeenCalledWith({
+      limit: RECIPE_LIST_PAGE_SIZE,
+      offset: 0,
+    });
+    expect(mockListPublic).not.toHaveBeenCalled();
+    expect(mockListViewProps?.discoveryRecipes).toHaveLength(1);
+    expect(mockListViewProps?.discoveryErrorMessage).toBeNull();
+  });
+
+  test('end-reached paginates the ranked feed by offset', async () => {
+    const feedFirstPage = Array.from(
+      {length: RECIPE_LIST_PAGE_SIZE},
+      (_, index) =>
+        makeFeedItem({
+          id: `feed-${index}`,
+          slug: `feed-${index}`,
+          title: `Feed ${index}`,
+        }),
+    );
+    mockFeed.mockImplementation(
+      async (params?: {offset?: number}) =>
+        params?.offset === 0
+          ? feedFirstPage
+          : [
+              makeFeedItem({
+                id: 'feed-20',
+                slug: 'feed-20',
+                title: 'Feed 20',
+              }),
+            ],
+    );
+    const {findByLabelText, container} = await renderWithProviders(
+      <RecipesScreen />,
+    );
+    await findByLabelText(/^Feed 0/);
+
+    await triggerEndReached(findList(container));
+
+    await waitFor(() => {
+      expect(mockFeed).toHaveBeenCalledWith({
+        limit: RECIPE_LIST_PAGE_SIZE,
+        offset: RECIPE_LIST_PAGE_SIZE,
+      });
+    });
+    // The second page's rows sit beyond the virtualized list's
+    // rendered window in Jest, so the loaded page is asserted
+    // through the props the screen passes its view.
+    await waitFor(() => {
+      expect(mockListViewProps?.discoveryRecipes).toHaveLength(21);
+    });
+  });
+
+  test('own pagination continues while the ranked feed is in its first-page error state', async () => {
+    // Regression (design-system#559 wiring): the DS page's discovery
+    // pagination instance is gated off while the discovery error
+    // shows, so own pagination can only fire through the own
+    // instance's `onOwnLoadMore` continuation. With every query wired
+    // through the discovery continuation (the tranche-2 regression),
+    // this end-reached signal fetched nothing at all.
+    mockFeed.mockRejectedValue(new Error('Feed failed'));
+    const ownFirstPage = Array.from(
+      {length: RECIPE_LIST_PAGE_SIZE},
+      (_, index) =>
+        makeRecipeDetail({id: `recipe-${index}`, title: `Recipe ${index}`}),
+    );
+    mockList.mockImplementation(async (params?: {offset?: number}) =>
+      params?.offset === 0
+        ? ownFirstPage
+        : [makeRecipeDetail({id: 'recipe-20', title: 'Recipe 20'})],
+    );
+    const {findByLabelText, container} =
+      await renderWithProviders(<RecipesScreen />);
+    await findByLabelText('Recipe 0');
+    // The discovery error row sits after the full page of own rows,
+    // beyond the virtualized list's rendered window in Jest, so the
+    // error state is asserted through the props the screen passes
+    // its view (the row's own rendering is pinned in
+    // RecipesListView's tests, where the row is in window).
+    await waitFor(() => {
+      expect(mockListViewProps?.discoveryErrorMessage).toBe(
+        DISCOVER_ERROR_MESSAGE,
+      );
+    });
+
+    await triggerEndReached(findList(container));
+
+    await waitFor(() => {
+      expect(mockList).toHaveBeenCalledWith({
+        limit: RECIPE_LIST_PAGE_SIZE,
+        offset: RECIPE_LIST_PAGE_SIZE,
+        sort: 'newest',
+        sortDir: 'desc',
+      });
     });
   });
 });
