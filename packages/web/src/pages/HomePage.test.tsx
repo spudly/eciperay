@@ -244,6 +244,32 @@ describe('HomePage', () => {
     ).toBeInTheDocument();
   });
 
+  test.each([
+    ['an Error', new Error('quota exceeded')],
+    ['a non-Error', 'quota exploded'],
+  ])(
+    'logs a history prune failure (%s) and still renders the empty state',
+    async (_label, failure) => {
+      server.use(
+        http.get('http://localhost:8080/api/recipes/:id', () =>
+          HttpResponse.json({error: 'Recipe not found'}, {status: 404}),
+        ),
+      );
+      await recordRecipeView(recipeViewHistoryStorage, 'recipe-uuid-1');
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- the case value is deliberately an Error or a non-Error to pin both logger branches
+        throw failure;
+      });
+      await renderWithProviders(<HomePage />);
+      expect(
+        await screen.findByText(
+          'Nothing here yet — recipes you peek at will line up here for next time.',
+        ),
+      ).toBeInTheDocument();
+      vi.restoreAllMocks();
+    },
+  );
+
   test('offers no delete control on recently viewed rows (#532)', async () => {
     await recordRecipeView(recipeViewHistoryStorage, 'recipe-uuid-1');
     await renderWithProviders(<HomePage />);

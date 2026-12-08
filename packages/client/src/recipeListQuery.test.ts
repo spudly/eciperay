@@ -464,6 +464,31 @@ describe('recipeListQuery', () => {
     expect(recipes.map(recipe => recipe.id)).toEqual(['recipe-a']);
   });
 
+  test('reports a history prune failure through the supplied logger', async () => {
+    const storage: RecipeViewHistoryStorage = {
+      getItem: () =>
+        Promise.resolve(
+          JSON.stringify([{recipeId: 'recipe-b', viewedAt: 2}]),
+        ),
+      setItem: () => Promise.reject(new Error('storage unavailable')),
+      removeItem: () => Promise.resolve(),
+    };
+    const getRecipe = jest
+      .fn()
+      .mockRejectedValue(new Error('not found'));
+    const logPruneFailure = jest.fn();
+    const options = homeRecentlyViewedRecipesQueryOptions(
+      getRecipe,
+      storage,
+      logPruneFailure,
+    );
+    const recipes = await options.queryFn();
+    expect(recipes).toEqual([]);
+    expect(logPruneFailure).toHaveBeenCalledWith(
+      expect.objectContaining({message: 'storage unavailable'}),
+    );
+  });
+
   test('builds the home recipe rail as one highest-rated public page', async () => {
     const listPublic = jest.fn().mockResolvedValue([]);
     const options = homeRecipeRailQueryOptions(listPublic);

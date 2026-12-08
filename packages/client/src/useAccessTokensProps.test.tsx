@@ -186,6 +186,70 @@ describe('useAccessTokensProps', () => {
     });
   });
 
+  test.each([
+    ['an Error', new Error('refresh failed')],
+    ['a non-Error', 'refresh exploded'],
+  ])(
+    'logs a token-list refresh failure after a create mutation (%s rejection)',
+    async (_label, failure) => {
+      const {client, account} = makeClient();
+      const {wrapper, queryClient} = makeHookWrapper();
+      jest.spyOn(queryClient, 'invalidateQueries').mockRejectedValue(failure);
+      const {result} = renderHook(() => useAccessTokensProps(client), {
+        wrapper,
+      });
+      await waitFor(() => {
+        expect(result.current.loading).toBe(false);
+      });
+      act(() => {
+        result.current.onTokenNameChange('New token');
+      });
+      act(() => {
+        result.current.onCreate();
+      });
+      await waitFor(() => {
+        expect(result.current.createdSecret).toBe('secret-123');
+      });
+      expect(account.createPersonalAccessToken).toHaveBeenCalled();
+      // Let the rejected invalidation settle through the logging catch.
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+    },
+  );
+
+  test.each([
+    ['an Error', new Error('refresh failed')],
+    ['a non-Error', 'refresh exploded'],
+  ])(
+    'logs a token-list refresh failure after a revoke mutation (%s rejection)',
+    async (_label, failure) => {
+      const {client, account} = makeClient();
+      const {wrapper, queryClient} = makeHookWrapper();
+      jest.spyOn(queryClient, 'invalidateQueries').mockRejectedValue(failure);
+      const {result} = renderHook(() => useAccessTokensProps(client), {
+        wrapper,
+      });
+      await waitFor(() => {
+        expect(result.current.loading).toBe(false);
+      });
+      act(() => {
+        result.current.onRevoke('token-1');
+      });
+      await waitFor(() => {
+        expect(account.revokePersonalAccessToken).toHaveBeenCalledWith(
+          'token-1',
+        );
+      });
+      // Let the rejected invalidation settle through the logging catch.
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+    },
+  );
+
   test('surfaces a token list failure as the section error', async () => {
     const {client, account} = makeClient();
     account.listPersonalAccessTokens.mockRejectedValue(

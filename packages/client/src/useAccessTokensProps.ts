@@ -98,17 +98,12 @@ const useRevokeTokenMutation = (
     },
   });
 
-export const useAccessTokensProps = (client: EciperayClient) => {
-  const {i18n} = useLingui();
-  const {session} = useAuth();
+const useTokenMutations = (
+  client: EciperayClient,
+  setters: TokenMutationSetters,
+) => {
   const queryClient = useQueryClient();
   const logger = useAnalyticsLogger();
-  const [tokenName, setTokenName] = useState('');
-  const [createdSecret, setCreatedSecret] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const tokensQuery = useTokensQuery(client);
-  const setters = {setCreatedSecret, setTokenName, setError};
-  const planNotice = usePlanNotice(client, session?.user.id ?? 'anonymous');
   const createMutation = useCreateTokenMutation(
     client,
     queryClient,
@@ -121,6 +116,19 @@ export const useAccessTokensProps = (client: EciperayClient) => {
     setters,
     logger,
   );
+  return {createMutation, revokeMutation};
+};
+
+export const useAccessTokensProps = (client: EciperayClient) => {
+  const {i18n} = useLingui();
+  const {session} = useAuth();
+  const [tokenName, setTokenName] = useState('');
+  const [createdSecret, setCreatedSecret] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const tokensQuery = useTokensQuery(client);
+  const setters = {setCreatedSecret, setTokenName, setError};
+  const planNotice = usePlanNotice(client, session?.user.id ?? 'anonymous');
+  const {createMutation, revokeMutation} = useTokenMutations(client, setters);
   return buildAccessTokensProps({
     i18n,
     tokensQuery,

@@ -49,12 +49,12 @@ type SubscribeSupabaseAuthOptions = {
 const applyAuthSessionChange = (
   prev: AuthContextValue,
   session: Session | null,
-  onSignedOut?: () => Promise<void> | void,
-  log?: AuthLog,
+  onSignedOut: (() => Promise<void> | void) | undefined,
+  log: AuthLog,
 ): AuthContextValue => {
   if (prev.session && !session) {
     Promise.resolve(onSignedOut?.()).catch((error: unknown) => {
-      log?.('warn', 'onSignedOut callback failed during sign-out transition', {
+      log('warn', 'onSignedOut callback failed during sign-out transition', {
         error: error instanceof Error ? error.message : String(error),
       });
     });
@@ -62,20 +62,28 @@ const applyAuthSessionChange = (
   return {...prev, session};
 };
 
-const handleAuthenticatedRejection = (
-  error: unknown,
-  session: Session,
-  setAuth: SubscribeSupabaseAuthOptions['setAuth'],
-  onSignedOut: SubscribeSupabaseAuthOptions['onSignedOut'],
-  log?: AuthLog,
-): void => {
+type HandleAuthenticatedRejectionArgs = {
+  error: unknown;
+  session: Session;
+  setAuth: SubscribeSupabaseAuthOptions['setAuth'];
+  onSignedOut: SubscribeSupabaseAuthOptions['onSignedOut'];
+  log: AuthLog;
+};
+
+const handleAuthenticatedRejection = ({
+  error,
+  session,
+  setAuth,
+  onSignedOut,
+  log,
+}: HandleAuthenticatedRejectionArgs): void => {
   if (!isAuthSessionRejectedError(error)) {
     // Ordinary sync failure (e.g. a transient 503 during
     // TOKEN_REFRESHED): the provider still holds this valid
     // session, so preserve it and skip signed-out cleanup. The
     // lifecycle reports the error; logging it here keeps it
     // from becoming an unhandled rejection.
-    log?.('warn', 'onAuthenticated rejected: session preserved', {
+    log('warn', 'onAuthenticated rejected: session preserved', {
       error: error instanceof Error ? error.message : String(error),
     });
     return;
@@ -114,7 +122,7 @@ const invokeOnAuthenticated = (
     );
   }
   Promise.resolve(authenticated).catch((error: unknown) => {
-    handleAuthenticatedRejection(error, session, setAuth, onSignedOut, log);
+    handleAuthenticatedRejection({error, session, setAuth, onSignedOut, log});
   });
 };
 

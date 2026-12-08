@@ -558,6 +558,111 @@ describe('AuthProvider', () => {
     expect(unsubscribe).toHaveBeenCalled();
   });
 
+  test.each([
+    ['an Error', new Error('sign-out failed')],
+    ['a non-Error', 'sign-out exploded'],
+  ])(
+    'keeps the signed-out state when onSignedOut rejects with %s',
+    async (_label, failure) => {
+      const {client, onAuthStateChange} = makeSupabase();
+      const onSignedOut = jest.fn().mockRejectedValue(failure);
+      const wrapper = ({children}: {children: React.ReactNode}) => (
+        <AuthProvider supabase={client} onSignedOut={onSignedOut}>
+          {children}
+        </AuthProvider>
+      );
+      const {result} = renderHook(() => useAuth(), {wrapper});
+      await act(async () => {
+        await Promise.resolve();
+      });
+      const callback = onAuthStateChange.mock.calls[0]?.[0];
+      if (!callback) {
+        throw new Error('onAuthStateChange was not registered');
+      }
+      act(() => {
+        callback('SIGNED_IN', {access_token: 'xyz', user: {id: 'u2'}});
+      });
+      expect(result.current.session).not.toBeNull();
+      act(() => {
+        callback('SIGNED_OUT', null);
+      });
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(onSignedOut).toHaveBeenCalled();
+      expect(result.current.session).toBeNull();
+    },
+  );
+
+  test('preserves the session when onAuthenticated rejects with a non-Error value', async () => {
+    const {client, onAuthStateChange} = makeSupabase();
+    const onAuthenticated = jest.fn().mockRejectedValue('sync exploded');
+    const onSignedOut = jest.fn();
+    const wrapper = ({children}: {children: React.ReactNode}) => (
+      <AuthProvider
+        supabase={client}
+        onAuthenticated={onAuthenticated}
+        onSignedOut={onSignedOut}
+      >
+        {children}
+      </AuthProvider>
+    );
+    const {result} = renderHook(() => useAuth(), {wrapper});
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const callback = onAuthStateChange.mock.calls[0]?.[0];
+    if (!callback) {
+      throw new Error('onAuthStateChange was not registered');
+    }
+    const newSession = {access_token: 'xyz', user: {id: 'u2'}};
+    act(() => {
+      callback('TOKEN_REFRESHED', newSession);
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.session).toEqual(newSession);
+    expect(onSignedOut).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['an Error', new Error('log broke'), 'log broke'],
+    ['a non-Error', 'log exploded', 'log exploded'],
+  ])(
+    'logs through the subscription catch when the restore logger throws %s',
+    async (_label, failure, expectedMessage) => {
+      const {client, getSession} = makeSupabase();
+      getSession.mockResolvedValue({
+        data: {session: null},
+        error: new Error('refresh token failure'),
+      });
+      const log = jest.fn((_level: string, message: string) => {
+        if (message === 'auth.session_restore_failed') {
+          // eslint-disable-next-line @typescript-eslint/only-throw-error -- the test deliberately throws the case value (Error or not) to force restoreSession to reject
+          throw failure;
+        }
+      });
+      const analytics = {log} as unknown as AnalyticsClient;
+      const wrapper = ({children}: {children: React.ReactNode}) => (
+        <AnalyticsProvider analytics={analytics}>
+          <AuthProvider supabase={client}>{children}</AuthProvider>
+        </AnalyticsProvider>
+      );
+      const {result} = renderHook(() => useAuth(), {wrapper});
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(result.current.session).toBeNull();
+      expect(log).toHaveBeenCalledWith('warn', 'session restore failed', {
+        error: expectedMessage,
+      });
+    },
+  );
+
   test('useAuth returns default outside provider', () => {
     const {result} = renderHook(() => useAuth());
     expect(result.current.session).toBeNull();

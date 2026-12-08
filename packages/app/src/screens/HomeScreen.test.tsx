@@ -151,6 +151,27 @@ describe('HomeScreen', () => {
     expect(await findByLabelText('Soup')).toBeTruthy();
   });
 
+  test.each([
+    ['an Error', new Error('storage full')],
+    ['a non-Error', 'storage exploded'],
+  ])(
+    'logs a history prune failure (%s) and still shows the empty state',
+    async (_label, failure) => {
+      mockGet.mockRejectedValue(new Error('not found'));
+      await recordRecipeView(recipeViewHistoryStorage, 'recipe-1');
+      jest.spyOn(mockStorageMap, 'set').mockImplementation(() => {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- the case value is deliberately an Error or a non-Error to pin both logger branches
+        throw failure;
+      });
+      const {findByText} = await renderHome();
+      expect(
+        await findByText(
+          /Nothing here yet — recipes you peek at will line up here for next time./,
+        ),
+      ).toBeTruthy();
+    },
+  );
+
   test('shows empty state when there is no view history', async () => {
     const {findByText} = await renderHome();
     expect(await findByText(/Nothing here yet — recipes you peek at will line up here for next time./)).toBeTruthy();

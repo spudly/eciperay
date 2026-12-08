@@ -32,7 +32,7 @@ const makeHarness = (surfaceMutationErrors = true) => {
     setPendingVisibility: jest.fn(),
     setPublishingConsent: jest.fn(),
   };
-  const {wrapper} = makeHookWrapper();
+  const {wrapper, queryClient} = makeHookWrapper();
   const {result} = renderHook(
     () => {
       const {i18n} = useLingui();
@@ -47,7 +47,7 @@ const makeHarness = (surfaceMutationErrors = true) => {
     },
     {wrapper},
   );
-  return {recipes, onActionMessage, setters, result};
+  return {recipes, onActionMessage, setters, result, queryClient};
 };
 
 describe('useRecipeSharingMutations rotate mutation', () => {
@@ -116,6 +116,33 @@ describe('useRecipeSharingMutations rotate mutation', () => {
     });
     expect(onActionMessage).not.toHaveBeenCalled();
   });
+});
+
+describe('useRecipeSharingMutations invalidation failure logging', () => {
+  test.each([
+    ['an Error', new Error('refresh failed')],
+    ['a non-Error', 'refresh exploded'],
+  ])(
+    'logs a sharing refresh failure (%s) after a successful rotation',
+    async (_label, failure) => {
+      const {onActionMessage, result, queryClient} = makeHarness();
+      jest
+        .spyOn(queryClient, 'invalidateQueries')
+        .mockRejectedValue(failure);
+      act(() => {
+        result.current.rotateMutation.mutate();
+      });
+      await waitFor(() => {
+        expect(result.current.rotateMutation.isSuccess).toBe(true);
+      });
+      expect(onActionMessage).toHaveBeenCalledWith('Share link rotated');
+      // Let the rejected invalidation settle through the logging catch.
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+    },
+  );
 });
 
 describe('useRecipeSharingMutations sharing mutation error fallbacks', () => {

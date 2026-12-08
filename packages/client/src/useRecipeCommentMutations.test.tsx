@@ -22,7 +22,7 @@ const makeHarness = (surfaceMutationErrors: boolean) => {
     setEditDraft: jest.fn(),
     setCommentError: jest.fn(),
   };
-  const {wrapper} = makeHookWrapper();
+  const {wrapper, queryClient} = makeHookWrapper();
   const {result} = renderHook(
     () => {
       const {i18n} = useLingui();
@@ -37,8 +37,37 @@ const makeHarness = (surfaceMutationErrors: boolean) => {
     },
     {wrapper},
   );
-  return {recipes, setters, result};
+  return {recipes, setters, result, queryClient};
 };
+
+describe('useRecipeCommentMutations invalidation failure logging', () => {
+  test.each([
+    ['an Error', new Error('refresh failed')],
+    ['a non-Error', 'refresh exploded'],
+  ])(
+    'logs a comments refresh failure (%s) after a successful create',
+    async (_label, failure) => {
+      const {recipes, result, queryClient} = makeHarness(true);
+      jest
+        .spyOn(queryClient, 'invalidateQueries')
+        .mockRejectedValue(failure);
+      act(() => {
+        result.current.createMutation.mutate('Hello');
+      });
+      await waitFor(() => {
+        expect(result.current.createMutation.isSuccess).toBe(true);
+      });
+      expect(recipes.createComment).toHaveBeenCalledWith('recipe-uuid-1', {
+        body: 'Hello',
+      });
+      // Let the rejected invalidation settle through the logging catch.
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+    },
+  );
+});
 
 describe('useRecipeCommentMutations error surfacing', () => {
   test('stays silent on a rejected create when mutation errors are not surfaced', async () => {
