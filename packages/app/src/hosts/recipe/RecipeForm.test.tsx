@@ -162,7 +162,7 @@ describe('RecipeForm', () => {
     expect(getByLabelText('Reorder step 1~')).toBeTruthy();
   });
 
-  test('renders the pending-image action from the en-XA catalog (#465)', async () => {
+  test('renders the pending-image action through the DS voice (#813)', async () => {
     const {launchImageLibrary} = require('react-native-image-picker');
     launchImageLibrary.mockResolvedValue({
       assets: [
@@ -197,10 +197,11 @@ describe('RecipeForm', () => {
       {locale: 'en-XA'},
     );
     await fireEvent.press(getByText('Browse images'));
-    // The pending-image action resolves through recipeForm.useImage:
-    // the en-XA marker fails if it reverts to the English literal.
-    expect(await findByText('Use image~')).toBeTruthy();
-    expect(getByLabelText('Use image~')).toBeTruthy();
+    // The pending-image dialog renders through the DS voice object
+    // (#1056): its actions carry the voice's labels, not the host's
+    // Lingui catalog strings.
+    expect(await findByText('Use image')).toBeTruthy();
+    expect(getByText('Use image')).toBeTruthy();
   });
 
   test.skip('reorders ingredients before submit', async () => {
@@ -797,7 +798,7 @@ describe('RecipeForm', () => {
     );
     await fireEvent.press(getByText('Browse images'));
     await waitFor(() => {
-      expect(getByLabelText('Use image')).toBeTruthy();
+      expect(getByText('Use image')).toBeTruthy();
     });
     // The picked image is still pending (not used, cropped, or discarded):
     // saving now must refuse instead of silently dropping the selection.
@@ -1070,7 +1071,7 @@ describe('RecipeForm', () => {
     expect(getByLabelText('Cook (min)')).toHaveProp('value', '');
   });
 
-  test('edits, reorders, removes and saves tips (#635)', async () => {
+  test('edits, adds, removes and saves tips (#635)', async () => {
     const onSubmit = mockOnSubmit();
     const {getByLabelText, getByText} = await renderForm(
       <RecipeForm
@@ -1083,15 +1084,13 @@ describe('RecipeForm', () => {
     );
     expect(getByLabelText('Tip 1')).toHaveProp('value', 'First tip');
     expect(getByLabelText('Tip 2')).toHaveProp('value', 'Second tip');
-    await fireEvent.press(getByLabelText('Move tip 2 up'));
-    expect(getByLabelText('Tip 1')).toHaveProp('value', 'Second tip');
     await fireEvent.changeText(
-      getByLabelText('Tip 2'),
+      getByLabelText('Tip 1'),
       '  First tip edited  ',
     );
     await fireEvent.press(getByLabelText('Add tip'));
     await fireEvent.changeText(getByLabelText('Tip 3'), 'Third tip');
-    await fireEvent.press(getByLabelText('Remove tip 1'));
+    await fireEvent.press(getByLabelText('Remove tip 2'));
     await fireEvent.press(getByText('Save'));
     await waitFor(() => {
       expect(onSubmit).toHaveBeenCalledWith(
@@ -1112,7 +1111,7 @@ describe('RecipeForm', () => {
         onSubmit={onSubmit}
       />,
     );
-    expect(await findByText('No tips yet.')).toBeTruthy();
+    expect(await findByText('No tips yet')).toBeTruthy();
     await fireEvent.press(getByLabelText('Add tip'));
     await fireEvent.changeText(getByLabelText('Tip 1'), 'Rest the meat');
     await fireEvent.press(getByText('Save'));
@@ -1172,27 +1171,44 @@ describe('RecipeForm (#787 tranche B)', () => {
   });
 
 
-  // Walk from a rendered element inside a Modal up to the Modal instance
-  // itself and invoke its onRequestClose (the hardware-back path).
-  const requestCloseFrom = async (
-    utils: {
-      getByText: (t: string) => {props: Record<string, unknown>; parent: unknown};
-      getByLabelText: (t: string) => {props: Record<string, unknown>; parent: unknown};
-    },
-    text: string,
-    byLabel = false,
-  ) => {
-    let el: {props: Record<string, unknown>; parent: unknown} | null =
-      byLabel ? utils.getByLabelText(text) : utils.getByText(text);
-    while (el && typeof el.props.onRequestClose !== 'function') {
-      el = el.parent as typeof el;
+  // Dismiss the open DS Dialog through its onOpenChange(false) —
+  // the hardware-back / Escape path: the DS views map dismissal to
+  // their discard / cancel / done intents (and the crop view
+  // swallows it while a crop is busy). RNTL v14 queries reach only
+  // host elements and the Dialog's props live on composite fibers,
+  // so the walk goes through the root fiber tree (the test
+  // renderer's unstable_fiber escape hatch) to the outermost open
+  // Dialog — the DS Dialog itself.
+  type DialogFiber = {
+    memoizedProps: Record<string, unknown>;
+    child: DialogFiber | null;
+    sibling: DialogFiber | null;
+  };
+  const dismissDialog = async (utils: {
+    root: {unstable_fiber: unknown} | null;
+  }) => {
+    const found: {props: Record<string, unknown> | null} = {props: null};
+    const visit = (fiber: DialogFiber | null) => {
+      if (!fiber || found.props) {
+        return;
+      }
+      const props = fiber.memoizedProps ?? {};
+      if (props.open === true && typeof props.onOpenChange === 'function') {
+        found.props = props;
+        return;
+      }
+      visit(fiber.child);
+      visit(fiber.sibling);
+    };
+    visit(utils.root?.unstable_fiber as DialogFiber | null);
+    if (!found.props) {
+      throw new Error('No open Dialog found');
     }
-    if (!el) {
-      throw new Error(`No Modal ancestor found for "${text}"`);
-    }
-    const onRequestClose = el.props.onRequestClose as () => void;
+    const onOpenChange = found.props.onOpenChange as (
+      open: boolean,
+    ) => void;
     await act(async () => {
-      onRequestClose();
+      onOpenChange(false);
     });
   };
 
@@ -1348,7 +1364,7 @@ describe('RecipeForm (#787 tranche B)', () => {
     });
   });
 
-  test('discards a pending selection via the modal request-close', async () => {
+  test('discards a pending selection via the dialog dismissal', async () => {
     const utils = await renderForm(
       <RecipeForm
         initial={{
@@ -1364,7 +1380,7 @@ describe('RecipeForm (#787 tranche B)', () => {
     );
     await pickImage(utils);
     expect(await utils.findByText('Use image')).toBeTruthy();
-    await requestCloseFrom(utils, 'Use image');
+    await dismissDialog(utils);
     await waitFor(() => {
       expect(utils.queryByText('Use image')).toBeNull();
     });
@@ -1431,7 +1447,7 @@ describe('RecipeForm (#787 tranche B)', () => {
       cropArea.props.onResponderRelease(touchEvent(130, 115));
     });
     // The crop UI is still intact after the ignored gestures.
-    expect(utils.getByLabelText('Apply crop')).toBeTruthy();
+    expect(utils.getByText('Apply crop')).toBeTruthy();
   });
 
   test('hides the crop action when the picked asset has no dimensions', async () => {
@@ -1461,7 +1477,7 @@ describe('RecipeForm (#787 tranche B)', () => {
     await fireEvent.press(utils.getByText('Browse images'));
     expect(await utils.findByText('Use image')).toBeTruthy();
     expect(utils.queryByText('Crop image')).toBeNull();
-    await fireEvent.press(utils.getByLabelText('Use image'));
+    await fireEvent.press(utils.getByText('Use image'));
     await waitFor(() => {
       expect(utils.getByLabelText('Recipe preview')).toBeTruthy();
     });
@@ -1479,7 +1495,7 @@ describe('RecipeForm (#787 tranche B)', () => {
     await pickImage(utils);
     await fireEvent.press(await utils.findByText('Crop image'));
     expect(
-      await utils.findByText(/Crop image — drag the box to move it/),
+      await utils.findByText(/Drag the box to move it, drag its corner/),
     ).toBeTruthy();
     // Give the PanResponder callbacks a real frame size to scale against.
     const cropImage = utils.getByLabelText('Image to crop');
@@ -1534,7 +1550,7 @@ describe('RecipeForm (#787 tranche B)', () => {
     ]) {
       await fireEvent.press(utils.getByLabelText(label));
     }
-    await fireEvent.press(utils.getByLabelText('Apply crop'));
+    await fireEvent.press(utils.getByText('Apply crop'));
     await waitFor(() => {
       expect(mockManipulate).toHaveBeenCalled();
     });
@@ -1560,13 +1576,13 @@ describe('RecipeForm (#787 tranche B)', () => {
     );
     await pickImage(utils);
     await fireEvent.press(await utils.findByText('Crop image'));
-    await fireEvent.press(utils.getByLabelText('Apply crop'));
+    await fireEvent.press(utils.getByText('Apply crop'));
     expect(
       await utils.findByText(
         'Failed to crop image — try again or cancel to use the original.',
       ),
     ).toBeTruthy();
-    await fireEvent.press(utils.getByLabelText('Cancel crop'));
+    await fireEvent.press(utils.getByText('Cancel crop'));
     await waitFor(() => {
       expect(mockUploadRecipeImageFromBase64).toHaveBeenCalledWith(
         expect.anything(),
@@ -1577,7 +1593,7 @@ describe('RecipeForm (#787 tranche B)', () => {
     });
   });
 
-  test('crop modal request-close is guarded while a crop is in flight', async () => {
+  test('crop dialog dismissal is guarded while a crop is in flight', async () => {
     let resolveCrop: (value: unknown) => void = () => {};
     mockManipulate.mockImplementation(
       () =>
@@ -1595,9 +1611,9 @@ describe('RecipeForm (#787 tranche B)', () => {
     );
     await pickImage(utils);
     await fireEvent.press(await utils.findByText('Crop image'));
-    await fireEvent.press(utils.getByLabelText('Apply crop'));
+    await fireEvent.press(utils.getByText('Apply crop'));
     expect(await utils.findByText('Cropping…')).toBeTruthy();
-    await requestCloseFrom(utils, 'Apply crop', true);
+    await dismissDialog(utils);
     // Mid-crop, the back press must not deliver the original asset.
     expect(mockUploadRecipeImageFromBase64).not.toHaveBeenCalled();
     await act(async () => {
@@ -1613,7 +1629,7 @@ describe('RecipeForm (#787 tranche B)', () => {
     });
   });
 
-  test('crop modal request-close cancels to the original when idle', async () => {
+  test('crop dialog dismissal cancels to the original when idle', async () => {
     const utils = await renderForm(
       <RecipeForm
         initial={recipeDetailToInput(makeRecipeDetail())}
@@ -1624,7 +1640,7 @@ describe('RecipeForm (#787 tranche B)', () => {
     );
     await pickImage(utils);
     await fireEvent.press(await utils.findByText('Crop image'));
-    await requestCloseFrom(utils, 'Apply crop');
+    await dismissDialog(utils);
     await waitFor(() => {
       expect(mockUploadRecipeImageFromBase64).toHaveBeenCalledWith(
         expect.anything(),
@@ -1652,7 +1668,7 @@ describe('RecipeForm (#787 tranche B)', () => {
     );
     await pickImage(utils);
     await fireEvent.press(await utils.findByText('Crop image'));
-    await fireEvent.press(utils.getByLabelText('Apply crop'));
+    await fireEvent.press(utils.getByText('Apply crop'));
     await waitFor(() => {
       expect(mockManipulate).toHaveBeenCalled();
     });
@@ -1675,7 +1691,7 @@ describe('RecipeForm (#787 tranche B)', () => {
     );
     await fireEvent.press(utils.getByText('Browse images'));
     await fireEvent.press(await utils.findByText('Crop image'));
-    await fireEvent.press(utils.getByLabelText('Apply crop'));
+    await fireEvent.press(utils.getByText('Apply crop'));
     await waitFor(() => {
       expect(mockManipulate).toHaveBeenCalledWith(
         pickedAsset.uri,
@@ -1698,17 +1714,17 @@ describe('RecipeForm (#787 tranche B)', () => {
     expect(
       utils.getByText(/Not linked to any step: Flour, Salt/),
     ).toBeTruthy();
-    await fireEvent.press(utils.getByLabelText('Link ingredients'));
+    await fireEvent.press(utils.getByText('Link ingredients'));
     expect(await utils.findByText('Step 1 of 2')).toBeTruthy();
     expect(utils.getByText('Mix dry ingredients')).toBeTruthy();
-    await fireEvent.press(utils.getByLabelText('Flour'));
-    await fireEvent.press(utils.getByLabelText('Next step'));
+    await fireEvent.press(utils.getByText('Flour'));
+    await fireEvent.press(utils.getByText('Next step'));
     expect(await utils.findByText('Step 2 of 2')).toBeTruthy();
     expect(utils.getByText('Bake at 350°F')).toBeTruthy();
-    expect(utils.queryByLabelText('Next step')).toBeNull();
-    await fireEvent.press(utils.getByLabelText('Previous step'));
+    expect(utils.queryByText('Next step')).toBeNull();
+    await fireEvent.press(utils.getByText('Previous step'));
     expect(await utils.findByText('Step 1 of 2')).toBeTruthy();
-    await fireEvent.press(utils.getByLabelText('Done'));
+    await fireEvent.press(utils.getByText('Done'));
     await waitFor(() => {
       expect(utils.queryByText('Step 1 of 2')).toBeNull();
     });
@@ -1721,7 +1737,7 @@ describe('RecipeForm (#787 tranche B)', () => {
     expect(submitted.instructions[0].ingredientReferences).toEqual(['i-1']);
   });
 
-  test('linking modal closes via request-close and handles a textless step', async () => {
+  test('linking dialog closes via dismissal and handles a textless step', async () => {
     const utils = await renderForm(
       <RecipeForm
         initial={{
@@ -1744,9 +1760,9 @@ describe('RecipeForm (#787 tranche B)', () => {
         onSubmit={jest.fn()}
       />,
     );
-    await fireEvent.press(utils.getByLabelText('Link ingredients'));
+    await fireEvent.press(utils.getByText('Link ingredients'));
     expect(await utils.findByText('(This step has no text yet)')).toBeTruthy();
-    await requestCloseFrom(utils, 'Done');
+    await dismissDialog(utils);
     await waitFor(() => {
       expect(utils.queryByText('Step 1 of 1')).toBeNull();
     });
@@ -1807,7 +1823,7 @@ describe('RecipeForm (#787 tranche B)', () => {
         onSubmit={jest.fn()}
       />,
     );
-    await fireEvent.press(utils.getByLabelText('Suggest links'));
+    await fireEvent.press(utils.getByText('Suggest links'));
     await waitFor(() => {
       expect(mockLinkIngredients).toHaveBeenCalledWith(
         'recipe-uuid-1',
@@ -1838,7 +1854,7 @@ describe('RecipeForm (#787 tranche B)', () => {
         onSubmit={jest.fn()}
       />,
     );
-    await fireEvent.press(utils.getByLabelText('Suggest links'));
+    await fireEvent.press(utils.getByText('Suggest links'));
     expect(await utils.findByText('Suggesting links…')).toBeTruthy();
     await act(async () => {
       resolveProposal({links: []});
@@ -1855,10 +1871,10 @@ describe('RecipeForm (#787 tranche B)', () => {
         onSubmit={jest.fn()}
       />,
     );
-    await fireEvent.press(utils.getByLabelText('Suggest links'));
+    await fireEvent.press(utils.getByText('Suggest links'));
     expect(await utils.findByText('AI link failed')).toBeTruthy();
     mockLinkIngredients.mockRejectedValueOnce('offline');
-    await fireEvent.press(utils.getByLabelText('Suggest links'));
+    await fireEvent.press(utils.getByText('Suggest links'));
     expect(
       await utils.findByText('Failed to suggest ingredient links'),
     ).toBeTruthy();
@@ -1879,7 +1895,7 @@ describe('RecipeForm (#787 tranche B)', () => {
         onSubmit={jest.fn()}
       />,
     );
-    await fireEvent.press(utils.getByLabelText('Suggest links'));
+    await fireEvent.press(utils.getByText('Suggest links'));
     expect(
       await utils.findByText(
         'Add ingredient names and step text before suggesting links.',
@@ -1935,19 +1951,23 @@ describe('RecipeForm (#787 tranche B)', () => {
     });
   });
 
-  test('moves a tip down', async () => {
+  test('offers no add action once the tip cap is reached (#813)', async () => {
     const utils = await renderForm(
       <RecipeForm
         initial={recipeVersionDetailToInput(
-          makeRecipeVersionDetail({tips: ['First tip', 'Second tip']}),
+          makeRecipeVersionDetail({
+            tips: Array.from({length: 10}, (_, i) => `Tip text ${i + 1}`),
+          }),
         )}
         submitLabel="Save"
         onSubmit={jest.fn()}
       />,
     );
-    await fireEvent.press(utils.getByLabelText('Move tip 1 down'));
-    expect(utils.getByLabelText('Tip 1')).toHaveProp('value', 'Second tip');
-    expect(utils.getByLabelText('Tip 2')).toHaveProp('value', 'First tip');
+    expect(utils.getByLabelText('Tip 10')).toHaveProp(
+      'value',
+      'Tip text 10',
+    );
+    expect(utils.queryByLabelText('Add tip')).toBeNull();
   });
 
   test('summarizes a parent with no ingredients or steps', async () => {
@@ -1999,7 +2019,7 @@ describe('RecipeForm (#787 tranche B)', () => {
     );
     await fireEvent.press(utils.getByText('Browse images'));
     await fireEvent.press(await utils.findByText('Crop image'));
-    await fireEvent.press(utils.getByLabelText('Apply crop'));
+    await fireEvent.press(utils.getByText('Apply crop'));
     await waitFor(() => {
       expect(mockUploadRecipeImageFromBase64).toHaveBeenCalledWith(
         expect.anything(),
