@@ -52,6 +52,8 @@ export const renderRecipesStream = (
           {
             signedIn: data.signedIn !== null,
             isAdmin: data.signedIn?.isAdmin ?? false,
+            displayName: data.signedIn?.displayName ?? null,
+            email: data.signedIn?.email ?? null,
           },
           'recipes',
         )}

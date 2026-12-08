@@ -30,6 +30,10 @@ export type RecipesPageData = {
     own: RecipeDetail[];
     shared: RecipeDetail[];
     isAdmin: boolean;
+    /** Display name from the user record — the shell avatar name (#941). */
+    displayName: string | null;
+    /** Account email — the shell avatar name's fallback (#941). */
+    email: string;
   } | null;
 };
 
@@ -118,7 +122,14 @@ export const loadRecipesPageData = async (
     {supabaseUid: authUser.id, email, displayName: null},
     queryFn,
   );
-  const row = result.rows[0] as {id: string; is_admin?: boolean} | undefined;
+  const row = result.rows[0] as
+    | {
+        id: string;
+        is_admin?: boolean;
+        display_name?: string | null;
+        email?: string | null;
+      }
+    | undefined;
   if (!row) {
     throw new Error('Failed to resolve user record');
   }
@@ -128,6 +139,12 @@ export const loadRecipesPageData = async (
   ]);
   return {
     discovery,
-    signedIn: {own, shared, isAdmin: row.is_admin === true},
+    signedIn: {
+      own,
+      shared,
+      isAdmin: row.is_admin === true,
+      displayName: row.display_name ?? null,
+      email: row.email ?? email,
+    },
   };
 };

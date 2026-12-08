@@ -38,6 +38,38 @@ describe('buildAppShellProps', () => {
     expect(props.actions).toBeUndefined();
   });
 
+  test('signed-in: profile item carries the display name as avatarName (#941)', () => {
+    const props = buildAppShellProps(
+      {
+        signedIn: true,
+        isAdmin: false,
+        displayName: 'Stephen Sorensen',
+        email: 'stephen@example.com',
+      },
+      'recipes',
+    );
+
+    expect(props.navItems.find(item => item.id === 'profile')).toEqual(
+      expect.objectContaining({avatarName: 'Stephen Sorensen'}),
+    );
+  });
+
+  test('signed-in without a display name: avatarName is derived from the email (#941)', () => {
+    const props = buildAppShellProps(
+      {
+        signedIn: true,
+        isAdmin: false,
+        displayName: null,
+        email: 'stephen.sorensen@example.com',
+      },
+      'recipes',
+    );
+
+    expect(props.navItems.find(item => item.id === 'profile')).toEqual(
+      expect.objectContaining({avatarName: 'Stephen Sorensen'}),
+    );
+  });
+
   test('signed-in admin: Tags item included', () => {
     const props = buildAppShellProps({signedIn: true, isAdmin: true}, null);
 

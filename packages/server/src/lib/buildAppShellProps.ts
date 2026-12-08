@@ -1,3 +1,4 @@
+import {profileAvatarName} from '@eciperay/client/profileAvatarName';
 import type {AppShellPageProps} from '@spudly/ui';
 
 /**
@@ -16,6 +17,10 @@ import type {AppShellPageProps} from '@spudly/ui';
 export type SsrShellVariant = {
   signedIn: boolean;
   isAdmin: boolean;
+  /** The signed-in user's display name from their user record, when set. */
+  displayName?: string | null;
+  /** The signed-in user's account email — the avatar-name fallback. */
+  email?: string | null;
 };
 
 const noop = () => {
@@ -74,11 +79,24 @@ export const buildAppShellProps = (
   activeItemId: string | null,
 ): Omit<AppShellPageProps, 'children'> => ({
   brand: {label: 'Eciperay', href: '/'},
-  navItems: !variant.signedIn
-    ? allNavItems.filter(item => publicNavItemIds.has(item.id))
-    : variant.isAdmin
-      ? allNavItems
-      : allNavItems.filter(item => item.id !== 'tags'),
+  // The profile item's avatarName (#941) mirrors the web host: the
+  // signed-in user's name (display name, else email-derived), never
+  // the label "Profile". This package's @spudly/ui v11 nav-item type
+  // predates avatarName (the same version skew as the search cast
+  // below), so the item is cast at this boundary — the v11 runtime
+  // ignores the extra field and the client takeover renders the
+  // current shell with it live.
+  navItems: (
+    !variant.signedIn
+      ? allNavItems.filter(item => publicNavItemIds.has(item.id))
+      : variant.isAdmin
+        ? allNavItems
+        : allNavItems.filter(item => item.id !== 'tags')
+  ).map(item => {
+    const avatarName =
+      item.id === 'profile' ? profileAvatarName(variant) : undefined;
+    return avatarName ? {...item, avatarName} : item;
+  }) as NonNullable<AppShellPageProps['navItems']>,
   navLabel: 'Eciperay sections',
   activeItemId,
   actions: !variant.signedIn

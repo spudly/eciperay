@@ -14,6 +14,7 @@
     "./recipeListDisplay": "./src/recipeListDisplay.ts",
     "./recipeWarnings": "./src/recipeWarnings.ts",
     "./resizedImageUrl": "./src/resizedImageUrl.ts",
+    "./profileAvatarName": "./src/profileAvatarName.ts",
     "./test/fixtures/recipe": "./src/test/fixtures/recipe.ts"
   },
   "scripts": {

@@ -340,6 +340,7 @@ export {
   sanitizePostHogEventProperties,
 } from './sanitizeAnalyticsProperties.js';
 export {queryKeys} from './queryKeys.js';
+export {profileAvatarName} from './profileAvatarName.js';
 export {
   formatCommunityRatingLabel,
   STALE_COMMENT_HINT,
