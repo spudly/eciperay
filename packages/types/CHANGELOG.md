@@ -1,5 +1,85 @@
 # @eciperay/types
 
+## 1.36.4
+
+### Patch Changes
+
+- ff30272: Repair and complete the recipe-finding foundation (#794, tranche 1,
+  no UI): the discovery feed SQL no longer filters on the dropped
+  `recipes.status` column; the saved-recipes list returns full card data (slug,
+  image, author, rating/satiety meta) and only surfaces a saved recipe while it
+  is public, owned by the saver, or shared with the saver; `GET /public/recipes`
+  resolves optional auth and excludes an authenticated viewer's hard-hidden
+  recipes (anonymous behavior unchanged); and the client discovery API is
+  complete — feed, save/unsave/listSaved, hide/unhide/listHidden, recordSignal,
+  and listFollowing/follow/unfollow — with `discoveryFeed`, `savedRecipes`, and
+  `hiddenRecipes` query keys.
+- 428112d: Move eciperay to Node 26.3.0, the shared standard with the other
+  repos: .nvmrc pins 26.3.0, CI and the Docker images run Node 26, and engines
+  require >=26.0.0. This removes the npm EBADENGINE warning for
+  pseudolocale@3.1.0, which requires Node >=24.
+- 4f1d7ca: Instruction sections, ingredient groups, and step names — model,
+  import, and export (#896 tranche 1): `Instruction` gains
+  `kind: 'step' | 'heading'` plus `title: string | null` (a step's
+  HowToStep.name), and `Ingredient` gains `kind: 'ingredient' | 'heading'`;
+  heading rows carry their text in the existing body/name fields and occupy a
+  normal ordering slot (migration 036, defaults only, no backfill). The
+  schema.org importer now preserves structure instead of flattening it — named
+  HowToSections emit heading rows, named steps keep their name as the title,
+  nested sections become sibling headings — and the WPRM importer walks
+  ingredient groups and instruction groups in DOM order emitting heading rows
+  (card identity/count matching still counts only ingredient/step rows).
+  `buildRecipeJsonLd` regroups consecutive step runs back into HowToSections
+  with continuous step-only positions and step names, and omits ingredient
+  headings from `recipeIngredient`. Flat-list consumers (scaling, print, version
+  compare, AI ingredient linking, step timing, meal cook plans) skip heading
+  rows; clone, form, and MCP round-trips pass kind/title through untouched. No
+  visual change — DS rendering is tranche 2 (spudly/design-system#1081) and host
+  wiring is tranche 3.
+- fea9392: Fix URL imports mangling a text recipe yield to 4 servings (#897).
+  The schema.org parser now extracts the count from common yield forms — a
+  leading number ("24 cookies", "1 loaf"), ranges ("6-8 servings"), and "Makes
+  12 muffins" — and only falls back to 4 when the source states no yield (or a
+  yield with no number). The yield as stated is preserved in a new optional
+  `yieldText` field on the recipe version (migration 034 adds
+  `recipe_versions.yield_text`), carried through import, clone, and export, and
+  shown by the display surfaces instead of a servings label: recipe list and
+  home subtitles, the recipe detail overview at its base servings, the public
+  recipe page, and the recipe JSON-LD `recipeYield`.
+- 52d62d7: Map source category, cuisine, and keywords to tags on import (#898).
+  The schema.org parser and the Claude fallback parser now carry the source's
+  declared classification on `RecipeImport.sourceTagNames` (normalized, deduped,
+  capped at 10), and import preparation resolves those names deterministically
+  against the importing user's existing tags — matched tags attach ahead of the
+  AI-selected tags, and unmatched values are dropped and logged to the PostHog
+  log pipeline with the saved recipe's id for later review and backfill.
+- 96c32a6: Store and show schema.org totalTime on imported recipes (#899): URL
+  import now reads `totalTime` and stores it as `totalTimeMin` on the recipe
+  version (migration 034), so a totalTime-only source no longer imports with no
+  time info. The stored total is shown on the recipe detail page through the
+  existing total-time label, used as the list-card time when no cook time is
+  recorded, carried through edits, exports, and clones, and emitted as
+  `totalTime` in the recipe JSON-LD.
+- 4882102: Capture the source author name on URL import (#900). The schema.org
+  parser now reads `author` — a Person/Organization object, an array of them, or
+  a plain string — and carries the name through the import shape onto the
+  recipe's provenance record (migration 035 adds `recipes.provenance_author`,
+  following the #609 provenance pattern). The recipe detail attribution line
+  credits the author alongside the linked source when one was captured: "Recipe
+  from juliasalbum.com by Julia". Imports whose source names no author are
+  unchanged.
+- b90af92: Admin data quality: backfill missing recipe images from the queue
+  (#903). The Data Quality page gains a Backfill all action for the whole
+  no-image queue: a new admin-only endpoint processes the queue sequentially
+  through the same auto-generation flow used at import (same model/size and
+  once-per-recipe claim semantics, keyed to each recipe's owner) and reports a
+  per-recipe outcome, which the page lists — attached recipes leave the queue,
+  failed ones stay queued with their outcome visible. Per-entry Generate image
+  failures are no longer silent either: the endpoint now answers non-2xx (502
+  failed, 429 quota exhausted, 409 already attempted / image raced) carrying the
+  outcome, so the page surfaces its error alert instead of a 200 that read as
+  success.
+
 ## 1.36.1
 
 ### Patch Changes

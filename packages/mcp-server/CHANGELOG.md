@@ -1,5 +1,23 @@
 # @eciperay/mcp-server
 
+## 1.36.4
+
+### Patch Changes
+
+- 428112d: Move eciperay to Node 26.3.0, the shared standard with the other
+  repos: .nvmrc pins 26.3.0, CI and the Docker images run Node 26, and engines
+  require >=26.0.0. This removes the npm EBADENGINE warning for
+  pseudolocale@3.1.0, which requires Node >=24.
+- Updated dependencies [ff30272]
+- Updated dependencies [428112d]
+- Updated dependencies [4f1d7ca]
+- Updated dependencies [fea9392]
+- Updated dependencies [52d62d7]
+- Updated dependencies [96c32a6]
+- Updated dependencies [4882102]
+- Updated dependencies [b90af92]
+  - @eciperay/types@1.36.4
+
 ## 1.36.1
 
 ### Patch Changes
