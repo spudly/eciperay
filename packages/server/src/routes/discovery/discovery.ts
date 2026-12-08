@@ -45,12 +45,14 @@ export const getDiscoveryFeed = async (
   res.json(
     result.rows.map(row => {
       const typed = row as PublicRecipeDiscoveryRow & {
+        author_id: string;
         discovery_score: number | string;
         from_followee: number;
         saved_by_followee: number;
       };
       return {
         ...mapRowToPublicRecipeDiscoveryItem(typed),
+        authorId: typed.author_id,
         discoveryScore: Number(typed.discovery_score),
         fromFollowee: typed.from_followee === 1,
         savedByFollowee: typed.saved_by_followee === 1,

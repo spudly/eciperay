@@ -1,7 +1,10 @@
 import {
+  discoveryFeedInfiniteQueryOptions,
   publicRecipeDiscoveryInfiniteQueryOptions,
   recipeListInfiniteQueryOptions,
   sharedWithMeInfiniteQueryOptions,
+  useAuth,
+  useDiscoveryCardActions,
   useRecipeListFilters,
 } from '@eciperay/client';
 import {useLingui} from '@lingui/react';
@@ -53,6 +56,33 @@ type Props = {
 export const RecipesScreen = ({navigation}: Props) => {
   const {i18n} = useLingui();
   const {filters, controls} = useRecipeListFilters();
+  const {session} = useAuth();
+  const userId = session?.user.id ?? 'anonymous';
+
+  // Discovery card actions + the viewer's saved list (#794 tranche
+  // 2): the shared client hook owns the saved/following state and
+  // the four actions both hosts pass into their discovery items.
+  const {savedRecipes, actionsFor} = useDiscoveryCardActions({
+    client: eciperay,
+    userId,
+    labels: {
+      save: i18n._({id: 'discover.actionSave', message: 'Save'}),
+      unsave: i18n._({id: 'discover.actionUnsave', message: 'Unsave'}),
+      notInterested: i18n._({
+        id: 'discover.actionNotInterested',
+        message: 'Not interested',
+      }),
+      showLess: i18n._({
+        id: 'discover.actionShowLess',
+        message: 'Show less like this',
+      }),
+      follow: i18n._({id: 'discover.actionFollow', message: 'Follow author'}),
+      unfollow: i18n._({
+        id: 'discover.actionUnfollow',
+        message: 'Unfollow author',
+      }),
+    },
+  });
   const [headerSearchExpanded, setHeaderSearchExpanded] = useState(false);
 
   const expandHeaderSearch = useCallback(() => {
@@ -107,11 +137,29 @@ export const RecipesScreen = ({navigation}: Props) => {
       filters,
     ),
   );
+  // Signed-in discovery (#794 tranche 2, mirroring the web host):
+  // with no search/filter active, the discovery section runs on the
+  // authenticated ranked feed; with a search or filter active it
+  // keeps the #611/#612 public search (hide-excluding since
+  // tranche 1).
+  const discoverySearchActive = Boolean(
+    filters.search?.trim() ||
+      filters.ingredient?.trim() ||
+      filters.minCalories != null ||
+      filters.maxCalories != null ||
+      filters.minSatiety != null ||
+      filters.maxSatiety != null,
+  );
   const discoveryQuery = useInfiniteQuery(
-    publicRecipeDiscoveryInfiniteQueryOptions(
-      params => eciperay.recipes.listPublic(params),
-      filters,
-    ),
+    discoverySearchActive
+      ? publicRecipeDiscoveryInfiniteQueryOptions(
+          params => eciperay.recipes.listPublic(params),
+          filters,
+        )
+      : discoveryFeedInfiniteQueryOptions(
+          params => eciperay.discovery.feed(params),
+          userId,
+        ),
   );
 
   const recipes = ownQuery.data?.pages.flat() ?? [];
@@ -202,6 +250,8 @@ export const RecipesScreen = ({navigation}: Props) => {
       isLoading={ownQuery.isLoading || sharedQuery.isLoading}
       recipes={recipes}
       sharedRecipes={sharedRecipes}
+      savedRecipes={discoverySearchActive ? [] : savedRecipes}
+      discoveryActionsFor={actionsFor}
       discoveryRecipes={discoveryRecipes}
       loadingDiscovery={discoveryQuery.isLoading}
       discoveryErrorMessage={

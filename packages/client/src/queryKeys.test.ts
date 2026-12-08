@@ -106,6 +106,10 @@ describe('queryKeys user-scoped keys (#779 coverage)', () => {
     expect(queryKeys.hiddenRecipes('user-2')).not.toEqual(
       queryKeys.hiddenRecipes('user-1'),
     );
+    expect(queryKeys.following('user-1')).toEqual(['following', 'user-1']);
+    expect(queryKeys.following('user-2')).not.toEqual(
+      queryKeys.following('user-1'),
+    );
   });
 
   test('showLess, currentUser, and familySharing key on the user id', () => {

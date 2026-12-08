@@ -11,18 +11,22 @@ import {
   invalidateRecipeQueries,
   parseRecipeListFilterValues,
   useDebouncedValue,
+  discoveryFeedInfiniteQueryOptions,
   publicRecipeDiscoveryInfiniteQueryOptions,
   recipeListInfiniteQueryOptions,
   resizedImageUrl,
   sharedWithMeInfiniteQueryOptions,
   useAuth,
+  useDiscoveryCardActions,
   useRecipeListFilters,
+  type DiscoveryCardActionData,
   type RecipeListFilterValues,
 } from '@eciperay/client';
 import type {
   CookLogInput,
   PublicRecipeDiscoveryItem,
   RecipeDetail,
+  SavedRecipeItem,
 } from '@eciperay/types';
 import {useLingui} from '@lingui/react';
 import {
@@ -77,6 +81,7 @@ const formatDiscoveryAuthorName = (
 const toDiscoveryItem = (
   recipe: PublicRecipeDiscoveryItem,
   authorByline: (authorName: string) => string,
+  actions?: DiscoveryCardActionData[],
 ): RecipesPageDiscoveryItem => {
   const authorName = formatDiscoveryAuthorName(recipe.authorDisplayName);
   return {
@@ -85,6 +90,31 @@ const toDiscoveryItem = (
     subtitle: `${authorName ? authorByline(authorName) : ''}${formatDiscoveryListMeta(recipe)}`,
     imageUrl: resizedImageUrl(recipe.imageUrl, 400),
     href: `/recipe/${recipe.id}/${recipe.slug}`,
+    ...(actions && actions.length > 0 ? {actions} : {}),
+  };
+};
+
+// One saved recipe merged into the own list (#794 tranche 2,
+// Stephen's decision 4b): saved recipes are "my stuff" (#409) but are
+// not the viewer's own work, so the row carries the caller-supplied
+// "Saved" badge instead of living in a distinct Saved section, and it
+// gets no log-cook control (cook logs are owner-only, like shared
+// rows). Its destination is the recipe's public permalink, as for
+// shared rows.
+const toSavedItem = (
+  saved: SavedRecipeItem,
+  authorByline: (authorName: string) => string,
+  savedBadgeLabel: string,
+): RecipesPageItem => {
+  const authorName = formatDiscoveryAuthorName(saved.authorDisplayName);
+  return {
+    id: saved.recipeId,
+    href: `/recipe/${saved.recipeId}/${saved.slug}`,
+    title: saved.title,
+    subtitle: `${authorName ? authorByline(authorName) : ''}${formatDiscoveryListMeta(saved)}`,
+    imageUrl: resizedImageUrl(saved.imageUrl, 400),
+    badgeLabel: savedBadgeLabel,
+    canLogCook: false,
   };
 };
 
@@ -350,6 +380,35 @@ const SignedInRecipesPage = () => {
     };
   }, [writeFilterState]);
 
+  const {session} = useAuth();
+  const userId = session?.user.id ?? 'anonymous';
+
+  // Discovery card actions + the viewer's saved list (#794 tranche 2):
+  // the shared hook owns the saved/following state and the four
+  // actions (Save/Unsave, Not interested, Show less like this,
+  // Follow/Unfollow) both hosts pass into their discovery items.
+  const {savedRecipes, actionsFor} = useDiscoveryCardActions({
+    client: eciperay,
+    userId,
+    labels: {
+      save: i18n._({id: 'discover.actionSave', message: 'Save'}),
+      unsave: i18n._({id: 'discover.actionUnsave', message: 'Unsave'}),
+      notInterested: i18n._({
+        id: 'discover.actionNotInterested',
+        message: 'Not interested',
+      }),
+      showLess: i18n._({
+        id: 'discover.actionShowLess',
+        message: 'Show less like this',
+      }),
+      follow: i18n._({id: 'discover.actionFollow', message: 'Follow author'}),
+      unfollow: i18n._({
+        id: 'discover.actionUnfollow',
+        message: 'Unfollow author',
+      }),
+    },
+  });
+
   const ownQuery = useInfiniteQuery(
     recipeListInfiniteQueryOptions(
       params => eciperay.recipes.list(params),
@@ -362,11 +421,29 @@ const SignedInRecipesPage = () => {
       filters,
     ),
   );
+  // Signed-in discovery (#794 tranche 2): with no search/filter
+  // active, the discovery section runs on the authenticated ranked
+  // feed (personalized: hides excluded, follows/saves ranked); with a
+  // search or filter active it keeps the #611/#612 public search
+  // (which itself excludes the viewer's hides since tranche 1).
+  const discoverySearchActive = Boolean(
+    values.search.trim() ||
+      values.ingredient.trim() ||
+      values.minCalories.trim() ||
+      values.maxCalories.trim() ||
+      values.minSatiety.trim() ||
+      values.maxSatiety.trim(),
+  );
   const discoveryQuery = useInfiniteQuery(
-    publicRecipeDiscoveryInfiniteQueryOptions(
-      params => eciperay.recipes.listPublic(params),
-      filters,
-    ),
+    discoverySearchActive
+      ? publicRecipeDiscoveryInfiniteQueryOptions(
+          params => eciperay.recipes.listPublic(params),
+          filters,
+        )
+      : discoveryFeedInfiniteQueryOptions(
+          params => eciperay.discovery.feed(params),
+          userId,
+        ),
   );
 
   const ownRecipes = ownQuery.data?.pages.flat() ?? [];
@@ -536,12 +613,40 @@ const SignedInRecipesPage = () => {
     badgeLabel: recipe.sharedVia === 'family' ? 'Family' : 'Shared',
   }));
 
+  // Saved recipes merged into the own list with the "Saved" badge
+  // (#794 tranche 2, Stephen's decision 4b — NOT a distinct section):
+  // appended after own + shared, skipping any recipe already present
+  // in either (a saved own/shared recipe renders once, in its primary
+  // form). Under an active search/filter the personal area is the
+  // filtered own/shared lists, so unfiltered saved rows stay out
+  // until the search clears.
+  const ownAndSharedIds = new Set([
+    ...ownRecipes.map(recipe => recipe.id),
+    ...sharedRecipes.map(recipe => recipe.id),
+  ]);
+  const savedItems: RecipesPageItem[] = discoverySearchActive
+    ? []
+    : savedRecipes
+        .filter(saved => !ownAndSharedIds.has(saved.recipeId))
+        .map(saved =>
+          toSavedItem(
+            saved,
+            authorName =>
+              i18n._({
+                id: 'recipes.authorByline',
+                message: 'By {authorName} · ',
+                values: {authorName},
+              }),
+            i18n._({id: 'recipes.savedBadge', message: 'Saved'}),
+          ),
+        );
+
   return (
     <>
       <RecipesPageView
         title="Recipes"
         ownTitle={i18n._({id: 'recipes.ownTitle', message: 'Your recipes'})}
-        ownRecipes={[...ownItems, ...sharedItems]}
+        ownRecipes={[...ownItems, ...sharedItems, ...savedItems]}
         loadingOwn={ownQuery.isLoading || sharedQuery.isLoading}
         ownErrorMessage={ownErrorMessage}
         isFetchingNextOwnPage={
@@ -551,11 +656,23 @@ const SignedInRecipesPage = () => {
         onOwnLoadMoreRetry={handleOwnLoadMoreRetry}
         discoveryTitle="Discover"
         discoveryRecipes={discoveryRecipes.map(recipe =>
-          toDiscoveryItem(recipe, authorName =>
-            i18n._({
-              id: 'recipes.authorByline',
-              message: 'By {authorName} · ',
-              values: {authorName},
+          toDiscoveryItem(
+            recipe,
+            authorName =>
+              i18n._({
+                id: 'recipes.authorByline',
+                message: 'By {authorName} · ',
+                values: {authorName},
+              }),
+            // Signed-in discovery items carry the four card actions
+            // (#794 tranche 2); feed items also carry their author's
+            // id, which is what enables the Follow/Unfollow action —
+            // public-search items have no author id and get the
+            // other three.
+            actionsFor({
+              id: recipe.id,
+              authorId:
+                'authorId' in recipe ? (recipe.authorId ?? null) : null,
             }),
           ),
         )}

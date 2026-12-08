@@ -501,6 +501,77 @@ describe('RecipesListView unified sections (#412)', () => {
     expect(getByLabelText(/, Family$/)).toBeTruthy();
   });
 
+  test('merges saved recipes into the own section with the Saved badge (#794 tranche 2, decision 4b)', async () => {
+    const {getByLabelText, queryByLabelText} = await renderWithProviders(
+      <RecipesListView
+        {...controls}
+        isLoading={false}
+        recipes={[pasta]}
+        savedRecipes={[
+          {
+            userId: 'me',
+            recipeId: 'saved-1',
+            createdAt: '2024-01-01T00:00:00.000Z',
+            slug: 'saved-soup',
+            title: 'Saved Soup',
+            description: 'A saved recipe',
+            servings: 2,
+            yieldText: null,
+            prepTimeMin: 5,
+            cookTimeMin: 15,
+            totalTimeMin: null,
+            imageUrl: null,
+            visibility: 'public',
+            authorDisplayName: 'Pat Public',
+            updatedAt: '2024-01-01T00:00:00.000Z',
+            tags: [],
+            communityRating: null,
+            satietyScore: null,
+            nutritionStatus: null,
+            calories: null,
+            proteinG: null,
+            carbsG: null,
+            fatG: null,
+            fiberG: null,
+          },
+        ]}
+        isFetchingNextPage={false}
+        onLoadMore={jest.fn()}
+      />,
+    );
+
+    expect(getByLabelText('Saved Soup')).toBeTruthy();
+    // The Saved badge folds into the row's composite accessible
+    // label, as with the Shared badge above; there is no distinct
+    // Saved section.
+    expect(getByLabelText(/, Saved$/)).toBeTruthy();
+    expect(queryByLabelText('Log a cook of Saved Soup')).toBeNull();
+  });
+
+  test('passes the screen-supplied discovery actions through to discovery cards (#794 tranche 2)', async () => {
+    const onSelect = jest.fn();
+    const {getByLabelText} = await renderWithProviders(
+      <RecipesListView
+        {...controls}
+        isLoading={false}
+        recipes={[pasta]}
+        discoveryRecipes={[makePublicRecipeDiscoveryItem()]}
+        discoveryActionsFor={() => [
+          {id: 'save', label: 'Save', onSelect},
+          {id: 'not-interested', label: 'Not interested', onSelect},
+          {id: 'show-less', label: 'Show less like this', onSelect},
+          {id: 'follow', label: 'Follow author', onSelect},
+        ]}
+        isFetchingNextPage={false}
+        onLoadMore={jest.fn()}
+      />,
+    );
+
+    // The DS card renders its overflow-menu trigger named for the
+    // card when actions are present.
+    expect(getByLabelText('Actions for Public Test Recipe')).toBeTruthy();
+  });
+
   // A created row's card is an href surface (#491): pressing it must
   // open the recipe's scheme deep link, which the navigation linking
   // config routes to RecipeDetail (see navigation/linking.test.ts).

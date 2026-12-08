@@ -90,6 +90,13 @@ export type RecordInterestSignalInput = {
  * feed query computed for the requesting user.
  */
 export type DiscoveryFeedItem = PublicRecipeDiscoveryItem & {
+  /**
+   * The recipe author's user id (#794 tranche 2): the feed is the one
+   * discovery surface whose payload carries it, because the Follow /
+   * Unfollow card action needs a followee id — the public discovery item
+   * deliberately carries no owner identifier (see PublicRecipeResponse).
+   */
+  authorId: string;
   /** Higher ranks first; see the feed query for the (simple) formula. */
   discoveryScore: number;
   /** True when the author is someone the requester follows. */

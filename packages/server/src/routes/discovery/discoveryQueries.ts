@@ -462,7 +462,7 @@ export const recordInterestSignal = async (
  * Ordering: discovery_score desc, then most recently updated.
  */
 export const DISCOVERY_FEED_SQL = `
-  select r.id, r.slug, r.visibility,
+  select r.id, r.slug, r.visibility, r.user_id as author_id,
          rv.title, rv.description, rv.servings, rv.prep_time_min,
          rv.cook_time_min, rv.total_time_min, rv.image_url, rv.updated_at,
          case when u.show_author_on_public_recipes

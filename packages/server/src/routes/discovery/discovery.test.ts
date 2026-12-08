@@ -205,6 +205,7 @@ describe('/discovery (#622 tranche 1)', () => {
           nutrition_updated_at: null,
           community_rating_average: null,
           community_rating_count: 0,
+          author_id: 'author-uuid-1',
           discovery_score: 3,
           from_followee: 1,
           saved_by_followee: 0,
@@ -216,6 +217,7 @@ describe('/discovery (#622 tranche 1)', () => {
       .set('Authorization', AUTH);
     expect(res.status).toBe(200);
     expect(responseBody(res)).toHaveLength(1);
+    expect(responseBody(res)[0].authorId).toBe('author-uuid-1');
     expect(responseBody(res)[0].discoveryScore).toBe(3);
     expect(responseBody(res)[0].fromFollowee).toBe(true);
     expect(responseBody(res)[0].savedByFollowee).toBe(false);

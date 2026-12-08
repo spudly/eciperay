@@ -180,6 +180,42 @@ export const handlers = [
     const limit = Number(url.searchParams.get('limit') ?? 100);
     return HttpResponse.json([discoveryRecipe].slice(offset, offset + limit));
   }),
+  // The signed-in ranked discovery feed (#794 tranche 2): the same
+  // recipe the public handler serves, in the feed's shape (author id
+  // + ranking facts), paged the same way.
+  http.get(`${API}/api/discovery/feed`, ({request}) => {
+    const url = new URL(request.url);
+    const feedRecipe = {
+      id: 'public-recipe-1',
+      slug: 'shared-pasta',
+      title: 'Shared Pasta',
+      description: 'A public recipe',
+      servings: 4,
+      prepTimeMin: 10,
+      cookTimeMin: 25,
+      totalTimeMin: null,
+      imageUrl: null,
+      visibility: 'public' as const,
+      authorDisplayName: 'Chef Alex',
+      authorId: 'chef-alex-user-id',
+      updatedAt: '2024-01-01T00:00:00.000Z',
+      tags: [],
+      communityRating: null,
+      satietyScore: null,
+      nutritionStatus: null,
+      calories: null,
+      proteinG: null,
+      carbsG: null,
+      fatG: null,
+      discoveryScore: 3,
+      fromFollowee: false,
+      savedByFollowee: false,
+    };
+    const offset = Number(url.searchParams.get('offset') ?? 0);
+    const limit = Number(url.searchParams.get('limit') ?? 100);
+    return HttpResponse.json([feedRecipe].slice(offset, offset + limit));
+  }),
+  http.get(`${API}/api/discovery/following`, () => HttpResponse.json([])),
   http.get(`${API}/api/public/recipes/:id`, ({params}) => {
     const {userId: _userId, ...publicRecipe} = recipe;
     return HttpResponse.json({

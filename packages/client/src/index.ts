@@ -234,6 +234,12 @@ export {
   useDeleteRecipe,
   type UseDeleteRecipeOptions,
 } from './useDeleteRecipe.js';
+export {
+  useDiscoveryCardActions,
+  type DiscoveryActionItem,
+  type DiscoveryCardActionData,
+  type DiscoveryCardActionLabels,
+} from './useDiscoveryCardActions.js';
 export type {
   RecipeCommentsViewComment,
   RecipeCommentsViewProps,
@@ -488,6 +494,7 @@ export type {
   ShoppingListViewProps,
 } from './ui/mealViewComponents.js';
 export {
+  discoveryFeedInfiniteQueryOptions,
   getRecipeListNextPageParam,
   homeRecipeRailQueryOptions,
   homeRecentlyViewedRecipesQueryOptions,
