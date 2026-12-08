@@ -3,7 +3,10 @@ import type {I18n} from '@lingui/core';
 import type {Dispatch, SetStateAction} from 'react';
 
 import type {useRecipeCommentMutations} from './useRecipeCommentMutations.js';
-import type {RecipeCommentsViewProps} from './ui/recipeDetailViewComponents.js';
+import type {
+  RecipeCommentsViewProps,
+  RecipeDetailPageCommentsProps,
+} from './ui/recipeDetailViewComponents.js';
 
 export type RecipeCommentsPropsArgs = {
   i18n: I18n;
@@ -113,3 +116,31 @@ export const buildRecipeCommentsProps = (
   ...buildCommentEditProps(args),
   ...buildCommentComposerProps(args),
 });
+
+/**
+ * The page-shaped comments props for RecipeDetailPage (#869, DS
+ * #1067): strips the composer members (and the empty message) from
+ * the hook's full view-model. The design-system page spreads its
+ * `comments` prop straight into RecipeCommentsView, which renders
+ * its composer whenever `onPost` is present — passing the hook's
+ * props through untouched would keep the standalone comment form
+ * alive on the detail page. The hook keeps owning the composer
+ * state and mutations for its other consumers; the detail hosts
+ * pass the section through this stripper.
+ */
+export const toRecipeDetailPageCommentsProps = (
+  props: RecipeCommentsViewProps,
+): RecipeDetailPageCommentsProps => {
+  const {
+    draft: _draft,
+    onDraftChange: _onDraftChange,
+    onPost: _onPost,
+    isPostPending: _isPostPending,
+    composerLabel: _composerLabel,
+    composerPlaceholder: _composerPlaceholder,
+    postLabel: _postLabel,
+    emptyMessage: _emptyMessage,
+    ...pageProps
+  } = props;
+  return pageProps;
+};

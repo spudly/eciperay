@@ -18,6 +18,7 @@ import {
   resizedImageUrl,
   servingsForMultiplier,
   sortIngredientsByInstructionUse,
+  toRecipeDetailPageCommentsProps,
   truncateChangeSummary,
   useAuth,
   useDeleteRecipe,
@@ -200,11 +201,20 @@ export const RecipeDetailHost = ({
       surfaceMutationErrors: true,
     },
   );
-  const commentsProps = useRecipeCommentsProps(eciperay, {
-    recipeId: recipe.id,
-    ownerUserId: recipe.userId,
-    surfaceMutationErrors: true,
-  });
+  // Comments (#869, DS #1067): the page's comments contract carries
+  // no composer — the standalone comment form is gone; writing a
+  // comment happens in the log-a-cook flow below, where the form's
+  // rating and comment (its notes field) submit together as one
+  // cook log. The stripper drops the hook's composer members before
+  // the props reach the page, whose comments section then renders
+  // only when the recipe already has comments.
+  const commentsProps = toRecipeDetailPageCommentsProps(
+    useRecipeCommentsProps(eciperay, {
+      recipeId: recipe.id,
+      ownerUserId: recipe.userId,
+      surfaceMutationErrors: true,
+    }),
+  );
 
   // Lifecycle mutations (the retired OverviewActions): version
   // restore (#936) and tweak-manually version creation.

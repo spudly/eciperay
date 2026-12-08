@@ -293,6 +293,29 @@ describe('RecipeDetailView', () => {
     expect(queryByText('Edit draft')).toBeNull();
   });
 
+  test('renders existing comments without a standalone comment form (#869)', async () => {
+    mockListComments.mockResolvedValue([
+      {
+        id: 'comment-1',
+        recipeId: 'recipe-uuid-1',
+        authorUserId: 'someone-else',
+        authorDisplayName: 'Alex',
+        body: 'Loved it!',
+        contentRevision: 1,
+        isStale: false,
+        createdAt: '2024-01-01T00:00:00.000Z',
+        updatedAt: '2024-01-01T00:00:00.000Z',
+      },
+    ]);
+    const {findByText, queryByText} = await renderView();
+    expect(await findByText('Comments')).toBeTruthy();
+    expect(await findByText('Loved it!')).toBeTruthy();
+    // DS #1067: the detail page carries no standalone comment form —
+    // writing a comment happens inside the log-a-cook flow, where
+    // rating and comment submit together.
+    expect(queryByText('Add a comment')).toBeNull();
+  });
+
   test('routes the overview actions: hrefs open deep links, actions stay callbacks', async () => {
     const {callbacks, recipe, findByText, getByLabelText} = await renderView();
     await fireEvent.press(await findByText('Start Cooking'));
