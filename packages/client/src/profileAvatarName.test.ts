@@ -35,7 +35,8 @@ describe('profileAvatarName', () => {
 
   test('returns undefined when neither source yields a name', () => {
     expect(profileAvatarName(null)).toBeUndefined();
-    expect(profileAvatarName(undefined)).toBeUndefined();
+    const noUser: {user?: Parameters<typeof profileAvatarName>[0]} = {};
+    expect(profileAvatarName(noUser.user)).toBeUndefined();
     expect(profileAvatarName({})).toBeUndefined();
     expect(profileAvatarName({displayName: null, email: null})).toBeUndefined();
     expect(profileAvatarName({email: '   '})).toBeUndefined();

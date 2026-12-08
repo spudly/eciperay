@@ -1,16 +1,12 @@
 /**
- * The name the header profile Avatar renders for a signed-in user
- * (#941): @spudly/ui's Avatar derives its initials fallback (and its
- * accessible name) from this name, so hosts must pass the user's own
- * name as the profile nav item's `avatarName` — never the item's
- * label ("Profile", whose initials render as "PR").
- *
- * Source order: the display name from /auth/me when one is set;
- * otherwise a name derived from the account email's local part
- * ("stephen.sorensen@…" → "Stephen Sorensen", whose initials are
- * "SS"; a single-word local part yields that word, whose first two
- * letters the Avatar renders). Undefined when neither source exists
- * (signed-out, or the profile has not loaded and no email is known).
+ * The name the header profile Avatar renders for a signed-in user (#941):
+ * @spudly/ui's Avatar derives its initials fallback (and accessible name)
+ * from this name, so hosts pass the user's own name as the profile nav
+ * item's `avatarName` — never the item's label ("Profile" → "PR").
+ * Source order: the display name from /auth/me when set; otherwise a name
+ * derived from the email local part ("stephen.sorensen@…" → "Stephen
+ * Sorensen"; a single-word local part yields that word). Undefined when
+ * neither source exists (signed-out / profile not loaded, no email).
  */
 export const profileAvatarName = (
   user: {
