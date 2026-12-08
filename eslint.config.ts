@@ -355,12 +355,6 @@ export default [
     ],
     rules: {'no-direct-stacks/no-direct-stacks': 'off'},
   },
-  {
-    // #813 — app RecipeForm's Tamagui composition (XStack/YStack
-    // throughout the form).
-    files: ['packages/app/src/hosts/recipe/RecipeForm.tsx'],
-    rules: {'no-direct-stacks/no-direct-stacks': 'off'},
-  },
 
   // ─── 10h. UI — no margin spacing in app/web source (#855) ───────────────
   // Spacing discipline: inter-item spacing is expressed by the parent
@@ -441,11 +435,6 @@ export default [
       'packages/web/src/components/MealPlanEntryPicker.tsx',
       'packages/web/src/components/MealPlanMovePicker.tsx',
     ],
-    rules: {'no-page-styling/no-page-styling': 'off'},
-  },
-  {
-    // #813 — app RecipeForm's Tamagui composition and inline styles.
-    files: ['packages/app/src/hosts/recipe/RecipeForm.tsx'],
     rules: {'no-page-styling/no-page-styling': 'off'},
   },
   {

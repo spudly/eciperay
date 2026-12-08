@@ -162,7 +162,7 @@ describe('RecipeForm', () => {
     expect(getByLabelText('Reorder step 1~')).toBeTruthy();
   });
 
-  test('renders the pending-image action from the en-XA catalog (#465)', async () => {
+  test('renders the pending-image action through the DS voice (#813)', async () => {
     const {launchImageLibrary} = require('react-native-image-picker');
     launchImageLibrary.mockResolvedValue({
       assets: [
@@ -197,10 +197,11 @@ describe('RecipeForm', () => {
       {locale: 'en-XA'},
     );
     await fireEvent.press(getByText('Browse images'));
-    // The pending-image action resolves through recipeForm.useImage:
-    // the en-XA marker fails if it reverts to the English literal.
-    expect(await findByText('Use image~')).toBeTruthy();
-    expect(getByLabelText('Use image~')).toBeTruthy();
+    // The pending-image dialog renders through the DS voice object
+    // (#1056): its actions carry the voice's labels, not the host's
+    // Lingui catalog strings.
+    expect(await findByText('Use image')).toBeTruthy();
+    expect(getByLabelText('Use image')).toBeTruthy();
   });
 
   test.skip('reorders ingredients before submit', async () => {
@@ -1070,7 +1071,7 @@ describe('RecipeForm', () => {
     expect(getByLabelText('Cook (min)')).toHaveProp('value', '');
   });
 
-  test('edits, reorders, removes and saves tips (#635)', async () => {
+  test('edits, adds, removes and saves tips (#635)', async () => {
     const onSubmit = mockOnSubmit();
     const {getByLabelText, getByText} = await renderForm(
       <RecipeForm
@@ -1083,15 +1084,13 @@ describe('RecipeForm', () => {
     );
     expect(getByLabelText('Tip 1')).toHaveProp('value', 'First tip');
     expect(getByLabelText('Tip 2')).toHaveProp('value', 'Second tip');
-    await fireEvent.press(getByLabelText('Move tip 2 up'));
-    expect(getByLabelText('Tip 1')).toHaveProp('value', 'Second tip');
     await fireEvent.changeText(
-      getByLabelText('Tip 2'),
+      getByLabelText('Tip 1'),
       '  First tip edited  ',
     );
     await fireEvent.press(getByLabelText('Add tip'));
     await fireEvent.changeText(getByLabelText('Tip 3'), 'Third tip');
-    await fireEvent.press(getByLabelText('Remove tip 1'));
+    await fireEvent.press(getByLabelText('Remove tip 2'));
     await fireEvent.press(getByText('Save'));
     await waitFor(() => {
       expect(onSubmit).toHaveBeenCalledWith(
@@ -1112,7 +1111,7 @@ describe('RecipeForm', () => {
         onSubmit={onSubmit}
       />,
     );
-    expect(await findByText('No tips yet.')).toBeTruthy();
+    expect(await findByText('No tips yet')).toBeTruthy();
     await fireEvent.press(getByLabelText('Add tip'));
     await fireEvent.changeText(getByLabelText('Tip 1'), 'Rest the meat');
     await fireEvent.press(getByText('Save'));
@@ -1479,7 +1478,7 @@ describe('RecipeForm (#787 tranche B)', () => {
     await pickImage(utils);
     await fireEvent.press(await utils.findByText('Crop image'));
     expect(
-      await utils.findByText(/Crop image — drag the box to move it/),
+      await utils.findByText(/Drag the box to move it, drag its corner/),
     ).toBeTruthy();
     // Give the PanResponder callbacks a real frame size to scale against.
     const cropImage = utils.getByLabelText('Image to crop');
@@ -1935,19 +1934,23 @@ describe('RecipeForm (#787 tranche B)', () => {
     });
   });
 
-  test('moves a tip down', async () => {
+  test('offers no add action once the tip cap is reached (#813)', async () => {
     const utils = await renderForm(
       <RecipeForm
         initial={recipeVersionDetailToInput(
-          makeRecipeVersionDetail({tips: ['First tip', 'Second tip']}),
+          makeRecipeVersionDetail({
+            tips: Array.from({length: 10}, (_, i) => `Tip text ${i + 1}`),
+          }),
         )}
         submitLabel="Save"
         onSubmit={jest.fn()}
       />,
     );
-    await fireEvent.press(utils.getByLabelText('Move tip 1 down'));
-    expect(utils.getByLabelText('Tip 1')).toHaveProp('value', 'Second tip');
-    expect(utils.getByLabelText('Tip 2')).toHaveProp('value', 'First tip');
+    expect(utils.getByLabelText('Tip 10')).toHaveProp(
+      'value',
+      'Tip text 10',
+    );
+    expect(utils.queryByLabelText('Add tip')).toBeNull();
   });
 
   test('summarizes a parent with no ingredients or steps', async () => {
