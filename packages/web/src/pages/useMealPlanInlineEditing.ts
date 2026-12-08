@@ -127,7 +127,24 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
   // runPlanEdit to the mutation's onSuccess — a failed save
   // offers no undo, and a second mutation replaces (or, for a
   // non-undoable edit, clears) the pending one.
-  const [pendingUndo, setPendingUndo] = useState<MealPlanUndo | null>(null);
+  // Each capture carries a monotonically increasing id (#930):
+  // two captures can share the same message (the same entry moved
+  // twice), so the message alone cannot identify a capture — the
+  // auto-dismiss effect below keys on this id instead.
+  const [pendingUndoCapture, setPendingUndoCapture] = useState<{
+    undo: MealPlanUndo;
+    captureId: number;
+  } | null>(null);
+  const pendingUndo = pendingUndoCapture?.undo ?? null;
+  const pendingUndoCaptureIdRef = useRef(0);
+  const setPendingUndo = (undo: MealPlanUndo | null) => {
+    if (!undo) {
+      setPendingUndoCapture(null);
+      return;
+    }
+    pendingUndoCaptureIdRef.current += 1;
+    setPendingUndoCapture({undo, captureId: pendingUndoCaptureIdRef.current});
+  };
   const undoCaptureRef = useRef<MealPlanUndo | null>(null);
 
   const planMutation = useMutation({
@@ -184,20 +201,21 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
   // presentational and runs no timer — its contract leaves the
   // lifecycle, including auto-dismiss timing, to the host's
   // pending-undo hook. A pending undo dismisses itself after
-  // the snackbar window; a replaced undo (a new message)
-  // restarts the window.
-  const pendingUndoMessage = pendingUndo?.message;
+  // the snackbar window; a replaced undo restarts the window
+  // even when its message is identical to the previous one
+  // (#930) — the effect keys on the capture id, not the message.
+  const pendingUndoCaptureId = pendingUndoCapture?.captureId;
   useEffect(() => {
-    if (!pendingUndoMessage) {
+    if (pendingUndoCaptureId === undefined) {
       return undefined;
     }
     const timer = setTimeout(() => {
-      setPendingUndo(null);
+      setPendingUndoCapture(null);
     }, UNDO_SNACKBAR_AUTO_DISMISS_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [pendingUndoMessage]);
+  }, [pendingUndoCaptureId]);
 
   const mealMutation = useMutation({
     mutationFn: (args: {
