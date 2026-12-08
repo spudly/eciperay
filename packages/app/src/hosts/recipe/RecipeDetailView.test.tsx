@@ -80,11 +80,13 @@ const Harness = ({
   versions,
   callbacks,
   initialServings,
+  isImagePending,
 }: {
   recipe: RecipeDetail;
   versions: RecipeVersionSummary[];
   callbacks: Callbacks;
   initialServings?: number;
+  isImagePending?: boolean;
 }) => {
   const [servings, setServings] = useState<number | null>(
     initialServings ?? null,
@@ -126,6 +128,7 @@ const Harness = ({
       <RecipeDetailView
         recipe={recipe}
         displayRecipe={displayRecipe}
+        isImagePending={isImagePending}
         versions={versions}
         currentServings={currentServings}
         scaleFactor={currentServings / displayRecipe.servings}
@@ -143,6 +146,7 @@ const renderView = async (
   versions: RecipeVersionSummary[] = [makeRecipeVersionSummary()],
   initialServings?: number,
   locale?: 'en-XA',
+  isImagePending?: boolean,
 ) => {
   const callbacks = makeCallbacks();
   const recipe = makeRecipeDetail(
@@ -155,6 +159,7 @@ const renderView = async (
       versions={versions}
       callbacks={callbacks}
       initialServings={initialServings}
+      isImagePending={isImagePending}
     />,
     makeQueryClient(),
     locale ? {locale} : undefined,
@@ -247,6 +252,20 @@ describe('RecipeDetailView', () => {
       await findByText('Tip: Let it rest for juicier meat'),
     ).toBeTruthy();
     expect(await findByText('Tip: Season generously')).toBeTruthy();
+  });
+
+  test('renders the overview with the image pending (#879)', async () => {
+    // The pending flag crosses to the DS page's overview (its skeleton
+    // hero); the rest of the overview renders as usual.
+    const {findByText} = await renderView(
+      {imageUrl: null},
+      [makeRecipeVersionSummary()],
+      undefined,
+      undefined,
+      true,
+    );
+    expect(await findByText('Test Recipe')).toBeTruthy();
+    expect(await findByText('Start Cooking')).toBeTruthy();
   });
 
   test('renders the overview mapping: stats, chips, lifecycle, engagement', async () => {

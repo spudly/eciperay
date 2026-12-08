@@ -1,8 +1,10 @@
 import {
   queryKeys,
+  recipeImageRefetchInterval,
   recordRecipeView,
   removeRecipeView,
   useDeleteRecipe,
+  useRecipeImagePending,
 } from '@eciperay/client';
 import type {RecipeDetail} from '@eciperay/types';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -67,6 +69,10 @@ export const RecipeDetailScreen = ({route, navigation}: DetailProps) => {
   const {data: recipe, isLoading} = useQuery({
     queryKey: queryKeys.recipe(recipeId),
     queryFn: () => eciperay.recipes.get(recipeId),
+    // #879: while the recipe's auto-generated image may still be in
+    // flight, re-check on the poll interval; the helper returns false
+    // (no polling) once the image arrives or the window expires.
+    refetchInterval: query => recipeImageRefetchInterval(query.state.data),
   });
 
   const activeVersionId = selectedVersionId ?? recipe?.versionId ?? '';
@@ -96,6 +102,11 @@ export const RecipeDetailScreen = ({route, navigation}: DetailProps) => {
     return recipe;
   }, [recipe, viewingAlternateVersion, versionDetail]);
 
+  // #879: the image-pending state the view passes to the DS page (its
+  // skeleton hero); the hook clears it when the generation window
+  // expires, and the query above stops polling then too.
+  const isImagePending = useRecipeImagePending(displayRecipe);
+
   useEffect(() => {
     if (route.params.versionId) {
       setSelectedVersionId(route.params.versionId);
@@ -122,6 +133,7 @@ export const RecipeDetailScreen = ({route, navigation}: DetailProps) => {
     <RecipeDetailView
       recipe={recipe}
       displayRecipe={displayRecipe}
+      isImagePending={isImagePending}
       versions={versions}
       currentServings={currentServings}
       scaleFactor={scaleFactor}

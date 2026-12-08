@@ -4,10 +4,12 @@ import {
   buildRecipePermalink,
   mergeVersionIntoRecipe,
   queryKeys,
+  recipeImageRefetchInterval,
   recipeSlugFor,
   recordRecipeView,
   useAnalyticsLogger,
   useAuth,
+  useRecipeImagePending,
 } from '@eciperay/client';
 import type {
   PublicRecipeDetail,
@@ -124,6 +126,11 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
       eciperay.recipes.getPublic(recipeId, {slug, shareToken}),
     enabled: publicRoute && recipeId.length > 0 && Boolean(slug),
     retry: false,
+    // #879: while the recipe's auto-generated image may still be in
+    // flight, re-check on the poll interval; the helper returns false
+    // (no polling) once the image arrives or the window expires.
+    refetchInterval: query =>
+      recipeImageRefetchInterval(query.state.data?.recipe),
   });
 
   // The authenticated fetch (tranche 1 made it honor share grants and
@@ -134,6 +141,9 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
     queryKey: queryKeys.recipe(recipeId),
     queryFn: () => eciperay.recipes.get(recipeId, {shareToken}),
     enabled: recipeId.length > 0 && Boolean(session),
+    // #879: poll for the auto-generated image while it may be in
+    // flight (see the public query's note above).
+    refetchInterval: query => recipeImageRefetchInterval(query.state.data),
   });
 
   // Owner upgrade from the public response (#825): the public fetch
@@ -257,6 +267,15 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
     }
     return authedRecipe;
   }, [authedRecipe, viewingAlternateVersion, versionDetail]);
+
+  // #879: the image-pending state the detail hosts pass to the DS
+  // page (its skeleton hero). The displayed recipe governs when there
+  // is one; on the public route before sign-in resolves, the public
+  // recipe does. The hook clears the state itself when the generation
+  // window expires, and the queries above stop polling then too.
+  const isImagePending = useRecipeImagePending(
+    displayRecipe ?? publicQuery.data?.recipe ?? null,
+  );
 
   useEffect(() => {
     setServings(null);
@@ -393,6 +412,7 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
       <RecipeDetailHost
         recipe={authedRecipe}
         displayRecipe={displayRecipe}
+        isImagePending={isImagePending}
         versions={versions}
         onSelectVersion={setSelectedVersionId}
         currentServings={currentServings}
@@ -410,6 +430,7 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
       <RecipeGuestHost
         key={authedRecipe.id}
         recipe={authedRecipe}
+        isImagePending={isImagePending}
         communityRating={authedRecipe.communityRating}
         viewerRating={authedRecipe.viewerRating}
         viewerRatingIsStale={authedRecipe.viewerRatingIsStale}
@@ -446,6 +467,7 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
         <RecipeGuestHost
           key={data.recipe.id}
           recipe={data.recipe}
+          isImagePending={isImagePending}
           communityRating={data.communityRating}
           viewerRating={data.viewerRating}
           viewerRatingIsStale={data.viewerRatingIsStale}

@@ -6,6 +6,7 @@ import {
   formatTotalTimeLabel,
   formatScaledIngredientLine,
   formatServingsOverviewLabel,
+  GENERATED_RECIPE_IMAGE_ASPECT_RATIO,
   invalidateRecipeQueries,
   isActiveScaleMultiplier,
   nutritionFacts,
@@ -48,6 +49,9 @@ import {shareRecipe} from '../lib/shareRecipe.js';
 type RecipeDetailHostProps = {
   recipe: RecipeDetail;
   displayRecipe: RecipeDetail;
+  /** #879: the auto-generated image may still be in flight — the page
+   * renders its skeleton hero at the generated image's aspect ratio. */
+  isImagePending?: boolean;
   versions: RecipeVersionSummary[];
   onSelectVersion: (versionId: string) => void;
   currentServings: number;
@@ -118,6 +122,7 @@ const formatCookLogDate = (cookedAt: string): string =>
 export const RecipeDetailHost = ({
   recipe,
   displayRecipe,
+  isImagePending = false,
   versions,
   onSelectVersion,
   currentServings,
@@ -671,6 +676,13 @@ export const RecipeDetailHost = ({
       }}
       overview={{
         imageUrl: resizedImageUrl(displayRecipe.imageUrl, 1200),
+        // #879: while the auto-generated image is in flight, the page
+        // holds the hero box as a skeleton at the host's generation
+        // aspect ratio (1536x1024 → 3/2, from the client's one
+        // source of truth), so the arriving image swaps in with zero
+        // layout shift.
+        isImagePending,
+        imageAspectRatio: GENERATED_RECIPE_IMAGE_ASPECT_RATIO,
         title: displayRecipe.title,
         description: displayRecipe.description,
         // Attribution (#609): @spudly/ui 15.1's overview carries the

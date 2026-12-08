@@ -28,9 +28,11 @@ import {RecipeDetailHost} from './RecipeDetailHost.js';
 const Harness = ({
   recipe,
   versions,
+  isImagePending,
 }: {
   recipe: RecipeDetail;
   versions: RecipeVersionSummary[];
+  isImagePending?: boolean;
 }) => {
   const [servings, setServings] = useState<number | null>(null);
   const [selectedVersionId, setSelectedVersionId] = useState(recipe.versionId);
@@ -44,6 +46,7 @@ const Harness = ({
     <RecipeDetailHost
       recipe={recipe}
       displayRecipe={displayRecipe}
+      isImagePending={isImagePending}
       versions={versions}
       onSelectVersion={setSelectedVersionId}
       currentServings={currentServings}
@@ -57,12 +60,14 @@ const renderHost = async (
   overrides: Partial<RecipeDetail> = {},
   versions: RecipeVersionSummary[] = [makeRecipeVersionSummary()],
   locale?: 'en-XA',
+  isImagePending?: boolean,
 ) => {
   const recipe = makeRecipeDetail(overrides);
   const utils = await renderWithProviders(
     <Harness
       recipe={recipe}
       versions={versions}
+      isImagePending={isImagePending}
     />,
     {locale},
   );
@@ -70,6 +75,20 @@ const renderHost = async (
 };
 
 describe('RecipeDetailHost', () => {
+  describe('image pending (#879)', () => {
+    test('renders the overview with the image pending', async () => {
+      // The pending flag crosses to the DS page's overview (its
+      // skeleton hero); the rest of the overview renders as usual.
+      await renderHost(
+        {imageUrl: null},
+        [makeRecipeVersionSummary()],
+        undefined,
+        true,
+      );
+      expect(await screen.findByText('Start Cooking')).toBeInTheDocument();
+    });
+  });
+
   describe('tips (#635)', () => {
     test('shows the version tips under Start Cooking', async () => {
       await renderHost({

@@ -347,6 +347,18 @@ export {
 } from './recipeEngagement.js';
 export {recipeAttribution} from './recipeAttribution.js';
 export {
+  GENERATED_RECIPE_IMAGE_ASPECT_RATIO,
+  GENERATED_RECIPE_IMAGE_HEIGHT,
+  GENERATED_RECIPE_IMAGE_WIDTH,
+  isRecipeImagePending,
+  RECIPE_IMAGE_GENERATION_WINDOW_MS,
+  RECIPE_IMAGE_POLL_INTERVAL_MS,
+  recipeImageGenerationDeadline,
+  recipeImageRefetchInterval,
+  useRecipeImagePending,
+  type RecipeImagePollCandidate,
+} from './recipeImagePolling.js';
+export {
   IMPORT_REVIEW_PROVENANCE_OPTIONS,
   initialImportReviewProvenance,
   isSameProvenance,
