@@ -18,6 +18,12 @@ test.describe('mobile web layout (390px)', () => {
   // Regression check for spudly/design-system#564 (the DS AppTopBar
   // nav overflowed phone widths, clipping the Profile link): fixed in
   // @spudly/ui 9.2.0, which this repo now resolves.
+  // @spudly/ui 17 (DS #1066 review round 2): the nav item of kind
+  // `profile` no longer renders in the nav list — it renders in the
+  // bar's right-hand group as an Avatar link whose label stays its
+  // accessible name, OUTSIDE the navigation landmark. The in-nav
+  // labels are checked in the landmark; Profile is checked as the
+  // page-level avatar link below.
   test('every nav destination is reachable and no label is clipped', async ({
     page,
   }) => {
@@ -31,8 +37,9 @@ test.describe('mobile web layout (390px)', () => {
     // the host's navLabel, not as a <nav> inside a <header>.
     const nav = page.getByRole('navigation', {name: 'Eciperay sections'});
     // No 'Shared with me': it lives on the unified Recipes browse
-    // now (#409) instead of taking a nav slot.
-    const labels = ['Home', 'Recipes', 'Meals', 'Add', 'Admin', 'Profile'];
+    // now (#409) instead of taking a nav slot. No 'Profile' either:
+    // it is the avatar link in the right-hand group (see above).
+    const labels = ['Home', 'Recipes', 'Meals', 'Add', 'Admin'];
     for (const label of labels) {
       const link = nav.getByRole('link', {name: label});
       await expect(link).toBeVisible();
@@ -41,6 +48,17 @@ test.describe('mobile web layout (390px)', () => {
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(390);
     }
+
+    // Profile (#1066 review round 2): the avatar link in the bar's
+    // right-hand group, still reachable at phone width and still
+    // inside the viewport — the #564 clipping regression check now
+    // applies to it in its new location.
+    const profileLink = page.getByRole('link', {name: 'Profile'});
+    await expect(profileLink).toBeVisible();
+    const profileBox = await profileLink.boundingBox();
+    expect(profileBox).not.toBeNull();
+    expect(profileBox!.x).toBeGreaterThanOrEqual(0);
+    expect(profileBox!.x + profileBox!.width).toBeLessThanOrEqual(390);
 
     // The page itself must not scroll sideways.
     const scrollWidth = await page.evaluate(

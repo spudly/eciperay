@@ -3,7 +3,11 @@ import {queryKeys, useAuth, useFeedbackShortcutEnabled} from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
-import {eciperayTheme} from '@spudly/ui';
+import {
+  eciperayTheme,
+  NavIconView,
+  type AppShellPageNavItemKind,
+} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
 
 import {AddScreen} from '../screens/AddScreen';
@@ -201,60 +205,88 @@ const ProfileStackNavigator = () => {
   );
 };
 
+// Tint colors come from the app's Tamagui theme (Warm Harvest
+// terracotta primary), not hardcoded hexes — the previous hardcoded
+// indigo was a styling-migration leftover (spudly/eciperay#149).
+// The theme values are read from the DS theme object the app's
+// Tamagui config is built from (@eciperay/client's
+// eciperayTamaguiConfig wraps eciperayTheme), instead of a direct
+// tamagui useTheme import — app source must not import tamagui
+// (#803, no-page-styling).
+const tabNavigatorScreenOptions = {
+  tabBarActiveTintColor: eciperayTheme.semantic.primary,
+  tabBarInactiveTintColor: eciperayTheme.semantic.textMuted,
+};
+
+// The tab bar's icons (Stephen's direction on #891, superseding
+// the label-only treatment): the tabs render the SAME icons as
+// web. The host passes only each tab's semantic kind — the same
+// kind the web shell passes for its nav items (AppShell) — and
+// @spudly/ui's NavIconView chooses and renders the glyph for
+// that kind (design-system #1093, the #880 pattern: DS surfaces
+// select their own icons from semantic identity; hosts never
+// pick glyphs). react-navigation supplies the tint and size for
+// the tab's state, which cross as data. An explicit renderer
+// per tab is also what keeps react-navigation's MissingIcon
+// placeholder fallback (U+23F7, which Android's font cannot
+// draw — the placeholder boxes in #887) from ever engaging.
+export const tabBarIconForKind =
+  (kind: AppShellPageNavItemKind) =>
+  ({color, size}: {color: string; size: number}) => (
+    <NavIconView kind={kind} color={color} size={size} />
+  );
+
 export const TabNavigator = () => {
   const {enabled: feedbackShortcutEnabled} = useFeedbackShortcutEnabled();
   const showFeedbackTab = feedbackShortcutEnabled && POSTHOG_KEY.length > 0;
-  // Tint colors come from the app's Tamagui theme (Warm Harvest
-  // terracotta primary), not hardcoded hexes — the previous hardcoded
-  // indigo was a styling-migration leftover (spudly/eciperay#149).
-  // The theme values are read from the DS theme object the app's
-  // Tamagui config is built from (@eciperay/client's
-  // eciperayTamaguiConfig wraps eciperayTheme), instead of a direct
-  // tamagui useTheme import — app source must not import tamagui
-  // (#803, no-page-styling).
   return (
-    <Tab.Navigator
-      screenOptions={{
-        tabBarActiveTintColor: eciperayTheme.semantic.primary,
-        tabBarInactiveTintColor: eciperayTheme.semantic.textMuted,
-        // No tabBarIcon (#668): hosts no longer pick glyphs — DS
-        // surfaces select their own icons from semantic identity
-        // (DS #880), and @spudly/ui exports no tab-bar surface or
-        // icon for this react-navigation chrome, so the tabs render
-        // label-only from their route identity (the documented
-        // label-only default for tabs a DS surface does not map).
-      }}
-    >
+    <Tab.Navigator screenOptions={tabNavigatorScreenOptions}>
       <Tab.Screen
         name="Home"
         component={HomeScreen}
+        options={{tabBarIcon: tabBarIconForKind('home')}}
       />
       <Tab.Screen
         name="Recipes"
         component={RecipesStackNavigator}
-        options={{headerShown: false}}
+        options={{
+          headerShown: false,
+          tabBarIcon: tabBarIconForKind('recipes'),
+        }}
       />
       <Tab.Screen
         name="Meals"
         component={MealsStackNavigator}
-        options={{headerShown: false}}
+        options={{
+          headerShown: false,
+          tabBarIcon: tabBarIconForKind('meals'),
+        }}
       />
       <Tab.Screen
         name="Add"
         component={AddStackNavigator}
-        options={{headerShown: false}}
+        options={{
+          headerShown: false,
+          tabBarIcon: tabBarIconForKind('add'),
+        }}
       />
       {showFeedbackTab ? (
         <Tab.Screen
           name="Feedback"
           component={FeedbackScreen}
-          options={{title: 'Feedback'}}
+          options={{
+            title: 'Feedback',
+            tabBarIcon: tabBarIconForKind('feedback'),
+          }}
         />
       ) : null}
       <Tab.Screen
         name="Profile"
         component={ProfileStackNavigator}
-        options={{headerShown: false}}
+        options={{
+          headerShown: false,
+          tabBarIcon: tabBarIconForKind('profile'),
+        }}
       />
     </Tab.Navigator>
   );

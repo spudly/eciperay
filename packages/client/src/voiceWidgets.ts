@@ -1,6 +1,8 @@
 import type {Voice} from '@spudly/ui';
 
-export const voiceWidgets: Pick<Voice, 'common' | 'commentItem' | 'ratingsCard' | 'backLink' | 'prevNextNav' | 'bulkSelectToolbar' | 'recipeImageView' | 'recipeIngredientListView' | 'recipeIngredientRowView' | 'recipeInstructionListView' | 'recipeInstructionRowView' | 'accessTokensPanel' | 'accountDataView' | 'feedbackPreferenceView' | 'authorDisplayView' | 'familySharingView'> = {
+import {voiceWidgetRecipes} from './voiceWidgetRecipes.js';
+
+export const voiceWidgets: Pick<Voice, 'common' | 'commentItem' | 'ratingsCard' | 'backLink' | 'prevNextNav' | 'bulkSelectToolbar' | 'accessTokensPanel' | 'accountDataView' | 'feedbackPreferenceView' | 'authorDisplayView' | 'familySharingView' | 'recipeImageView' | 'recipeIngredientListView' | 'recipeIngredientRowView' | 'recipeInstructionListView' | 'recipeInstructionRowView' | 'recipeTipsEditorView' | 'recipePendingImageView' | 'recipeImageCropView' | 'recipeIngredientLinksView' | 'recipeIngredientLinkingView' | 'recipeTipRowView'> = {
   common: {
     cancelLabel: 'Cancel',
     saveLabel: 'Save',
@@ -33,48 +35,7 @@ export const voiceWidgets: Pick<Voice, 'common' | 'commentItem' | 'ratingsCard' 
     searchPlaceholder: 'Search\u2026',
     selectedLabel: (count: number) => `${count} selected`,
   },
-  recipeImageView: {
-    label: 'Recipe image',
-    emptyMessage:
-      "No photo yet — add one from your library, or I'll conjure one up",
-    previewLabel: 'Recipe preview',
-    browseLabel: 'Browse images',
-    uploadingLabel: 'Uploading\u2026',
-    takePhotoLabel: 'Take photo',
-    generateLabel: 'Generate',
-    generatingLabel: 'Generating\u2026',
-    generateAccessibilityLabel: 'Generate image',
-    removeLabel: 'Remove image',
-  },
-  recipeIngredientListView: {
-    label: 'Ingredients',
-    emptyMessage:
-      'No ingredients yet — every great dish starts with a first one',
-    addLabel: '+ Add',
-    addIngredientLabel: 'Add ingredient',
-  },
-  recipeIngredientRowView: {
-    quantityPlaceholder: 'Qty',
-    unitPlaceholder: 'Unit',
-    namePlaceholder: 'Name',
-    quantityLabel: (position: number) => `Ingredient ${position} quantity`,
-    unitLabel: (position: number) => `Ingredient ${position} unit`,
-    nameLabel: (position: number) => `Ingredient ${position} name`,
-    removeLabel: 'Remove',
-    removeIngredientLabel: (position: number) =>
-      `Remove ingredient ${position}`,
-  },
-  recipeInstructionListView: {
-    label: 'Instructions',
-    emptyMessage: 'No instructions yet',
-    addLabel: '+ Add',
-    addInstructionLabel: 'Add instruction',
-  },
-  recipeInstructionRowView: {
-    stepLabel: (position: number) => `Step ${position}`,
-    removeLabel: 'Remove',
-    removeStepLabel: (position: number) => `Remove step ${position}`,
-  },
+  ...voiceWidgetRecipes,
   accessTokensPanel: {
     title: 'API access tokens',
     infoText:

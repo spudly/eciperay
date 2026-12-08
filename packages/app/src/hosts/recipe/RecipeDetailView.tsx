@@ -3,7 +3,6 @@ import {
   canEditActiveRecipeMetadata,
   canEditDraftVersion,
   computeRecipeWarnings,
-  formatCommunityRatingLabel,
   formatTotalTimeLabel,
   formatScaledIngredientLine,
   formatServingsOverviewLabel,
@@ -29,7 +28,6 @@ import type {
   CookLogInput,
   RecipeDetail,
   RecipeRatingSummary,
-  RecipeStarRating,
   RecipeVersionSummary,
 } from '@eciperay/types';
 import {
@@ -241,40 +239,24 @@ export const RecipeDetailView = ({
       }
     : null;
 
-  // Ratings (the old RecipeRatingsSection): the community rating is
-  // display data; the viewer's star input is controlled, with the
-  // put/delete mutation behind the change callback.
+  // Ratings (@spudly/ui 17, DS #1067 — the v17 adoption needed by
+  // #891): the hero ratings overlay is two numbers plus press
+  // intents — the viewer's own rating when they have one, the
+  // community average otherwise. A press opens the log-a-cook flow,
+  // where the rating is actually entered; the old controlled star
+  // input and its put/delete rating mutation left the contract.
   const ratingsSummary = recipe as RecipeDetail & RecipeRatingSummary;
-  const ratingMutation = useMutation({
-    mutationFn: async (stars: RecipeStarRating | null) => {
-      if (stars === null) {
-        return eciperay.recipes.deleteRating(recipe.id);
-      }
-      return eciperay.recipes.putRating(recipe.id, {stars});
-    },
-    onSuccess: data => {
-      queryClient.setQueryData(queryKeys.recipe(recipe.id), data);
-    },
-  });
   const communityRating = ratingsSummary.communityRating;
   const ratings = {
-    community: communityRating
+    communityRating: communityRating?.average ?? null,
+    personalRating: session ? (ratingsSummary.viewerRating ?? null) : null,
+    ...(session
       ? {
-          stars: '★'.repeat(Math.round(communityRating.average)),
-          label: formatCommunityRatingLabel(
-            communityRating.average,
-            communityRating.count,
-          ),
-          hasStaleRatings: communityRating.hasStaleRatings,
+          onPersonalRatingPress: () => {
+            setShowCookLogForm(true);
+          },
         }
-      : null,
-    viewer: session
-      ? {
-          value: ratingsSummary.viewerRating,
-          isStale: ratingsSummary.viewerRatingIsStale,
-          isPending: ratingMutation.isPending,
-        }
-      : null,
+      : {}),
   };
 
   // Ingredients (the old IngredientsTab): the missing set and the
@@ -678,9 +660,6 @@ export const RecipeDetailView = ({
         color: tagColorNameForHex(tag.color),
       })),
       ratings,
-      onViewerRatingChange: (stars: number | null) => {
-        ratingMutation.mutate(stars as RecipeStarRating | null);
-      },
       sharing: sharingProps,
       comments: commentsProps,
     }}

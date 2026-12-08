@@ -41,13 +41,20 @@ const mockCreateCookLog = eciperay.cookLogs.create as jest.Mock;
  * page), and this host renders the DS page's owner form. The variant
  * axes the host itself decides are ownership and session:
  * - owner → owner warnings (the fixture's Flour is mentioned by no
- *   step, so the owner sees the warning), the viewer rating input,
- *   and the owner actions (Edit / Delete).
- * - signed-in non-owner → NO owner warnings, but the viewer rating
- *   input still renders (ratings are a signed-in treatment).
+ *   step, so the owner sees the warning), the ratings overlay press
+ *   target, and the owner actions (Edit / Delete).
+ * - signed-in non-owner → NO owner warnings, but the ratings
+ *   overlay press target still renders (ratings are a signed-in
+ *   treatment).
  * - signed-out (session null, e.g. an expired session reaching the
- *   view) → NO owner warnings and NO viewer rating input; only the
- *   community rating display remains.
+ *   view) → NO owner warnings and NO ratings press target; the
+ *   hero overlay is a plain display row.
+ *
+ * @spudly/ui 17 (#1067): the ratings treatment is the hero overlay
+ * — one press target carrying the rating's accessible name when
+ * the host supplies a press intent (signed-in), a display row
+ * otherwise. The old "No community ratings yet" line and the
+ * viewer star input are gone.
  */
 const VIEWER_VARIANTS = ['owner', 'signed-in-non-owner', 'signed-out'] as const;
 type ViewerVariant = (typeof VIEWER_VARIANTS)[number];
@@ -59,7 +66,7 @@ type MatrixCase = {
   variant: ViewerVariant;
   sessionUserId: string | null;
   expectWarning: boolean;
-  expectViewerRating: boolean;
+  expectRatingPressTarget: boolean;
   expectOwnerActions: boolean | null;
 };
 
@@ -68,21 +75,21 @@ const MATRIX: MatrixCase[] = [
     variant: 'owner',
     sessionUserId: OWNER_ID,
     expectWarning: true,
-    expectViewerRating: true,
+    expectRatingPressTarget: true,
     expectOwnerActions: true,
   },
   {
     variant: 'signed-in-non-owner',
     sessionUserId: 'other-user',
     expectWarning: false,
-    expectViewerRating: true,
+    expectRatingPressTarget: true,
     expectOwnerActions: null,
   },
   {
     variant: 'signed-out',
     sessionUserId: null,
     expectWarning: false,
-    expectViewerRating: false,
+    expectRatingPressTarget: false,
     expectOwnerActions: null,
   },
 ];
@@ -111,7 +118,7 @@ describe('RecipeDetailView viewer variant matrix (#840, native)', () => {
 
   test.each(MATRIX)(
     '$variant',
-    async ({sessionUserId, expectWarning, expectViewerRating, expectOwnerActions}) => {
+    async ({sessionUserId, expectWarning, expectRatingPressTarget, expectOwnerActions}) => {
       mockUseAuth.mockReturnValue({
         session: sessionUserId
           ? {user: {id: sessionUserId, email: 'test@example.com'}}
@@ -123,6 +130,8 @@ describe('RecipeDetailView viewer variant matrix (#840, native)', () => {
       // owner warning names.
       const recipe = makeRecipeDetail({
         userId: OWNER_ID,
+        // The hero ratings overlay renders only over a hero image.
+        imageUrl: 'https://example.com/recipe.jpg',
         instructions: [
           {
             id: 'ins-1',
@@ -161,8 +170,6 @@ describe('RecipeDetailView viewer variant matrix (#840, native)', () => {
         makeQueryClient(),
       );
       expect(await utils.findByText('Test Recipe')).toBeTruthy();
-      // The community rating display is variant-independent.
-      expect(await utils.findByText('No community ratings yet')).toBeTruthy();
       if (expectWarning) {
         expect(await utils.findByText(WARNING_TEXT)).toBeTruthy();
       } else {
@@ -170,10 +177,12 @@ describe('RecipeDetailView viewer variant matrix (#840, native)', () => {
           expect(utils.queryByText(WARNING_TEXT)).toBeNull();
         });
       }
-      if (expectViewerRating) {
-        expect(await utils.findByText('Your rating')).toBeTruthy();
+      if (expectRatingPressTarget) {
+        // No personal or community rating in the fixture, so the
+        // overlay's press target carries the community label.
+        expect(utils.getByLabelText('Community rating')).toBeTruthy();
       } else {
-        expect(utils.queryByText('Your rating')).toBeNull();
+        expect(utils.queryByLabelText('Community rating')).toBeNull();
       }
       if (expectOwnerActions) {
         expect(await utils.findByText('Edit')).toBeTruthy();

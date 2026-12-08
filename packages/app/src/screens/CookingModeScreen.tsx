@@ -16,10 +16,7 @@ import {useEffect, useState} from 'react';
 import KeepAwake from 'react-native-keep-awake';
 import type {CookLogInput} from '@eciperay/types';
 
-import {
-  CookingModeShell,
-  useSwipeNav,
-} from '../components/cooking/CookingModeParts';
+import {useSwipeNav} from '../components/cooking/CookingModeParts';
 import {eciperay} from '../lib/api';
 import type {RecipesStackParamList} from '../navigation/types';
 
@@ -114,11 +111,9 @@ export const CookingModeScreen = ({route, navigation}: CookingProps) => {
   // posts to an empty-version URL and is silently lost (#247).
   if (isLoading || !recipe) {
     return (
-      <CookingModeShell
-        onResponderGrant={onStart}
-        onResponderRelease={onEnd}
-      >
         <CookingModePage
+          onResponderGrant={onStart}
+          onResponderRelease={onEnd}
           loading
           recipeTitle=""
           steps={[]}
@@ -134,14 +129,13 @@ export const CookingModeScreen = ({route, navigation}: CookingProps) => {
             }
           }
         />
-      </CookingModeShell>
     );
   }
 
   // The DS CookingModePage composes the step overlay, the scaled-ingredients
   // panel, the progress dots and prev/next nav; the host supplies the step
   // state, the pre-composed ingredients heading/lines (scaling + formatting
-  // stay host-side), and the callbacks, wrapped in the host swipe shell.
+  // stay host-side), and the callbacks; the swipe handlers cross as the page's own responder props (DS #1046, @spudly/ui 17).
   // Per-step ingredients (#643 tranche 3): buildCookingModeSteps derives
   // each step's own panel from its ingredientReferences — a recipe with
   // no links leaves the field absent and keeps the page-level panel
@@ -153,11 +147,9 @@ export const CookingModeScreen = ({route, navigation}: CookingProps) => {
   // the step view while the prop is present; the host keeps only the open
   // state, the mutation, and navigation.
   return (
-    <CookingModeShell
-      onResponderGrant={onStart}
-      onResponderRelease={onEnd}
-    >
       <CookingModePage
+        onResponderGrant={onStart}
+        onResponderRelease={onEnd}
         recipeTitle={/* istanbul ignore next -- the loading gate above returns until the recipe loads, so displayRecipe is always defined in this render */ displayRecipe?.title ?? ''}
         steps={buildCookingModeSteps(
           steps,
@@ -223,6 +215,5 @@ export const CookingModeScreen = ({route, navigation}: CookingProps) => {
           setShowCookLogForm(true);
         }}
       />
-    </CookingModeShell>
   );
 };

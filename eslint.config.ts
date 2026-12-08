@@ -453,6 +453,18 @@ export default [
     files: ['packages/web/src/pages/RecipeFormHost.tsx'],
     rules: {'no-page-styling/no-page-styling': 'off'},
   },
+  {
+    // #891 — the web drag activators' inline drag-state styles
+    // (transform / transition / opacity from dnd-kit): @spudly/ui 17
+    // removed the DragActivatorView root export (DS #1046), so the
+    // host activator buttons are back until the DS composes the
+    // drag surface inside its pages again.
+    files: [
+      'packages/web/src/components/MealPlanDrag.tsx',
+      'packages/web/src/components/recipe/SortableDragHandle.tsx',
+    ],
+    rules: {'no-page-styling/no-page-styling': 'off'},
+  },
   // ─── 10a. UI — className only inside src/components ───────────────────────
   // Stays local until the design-system rule (spudly/design-system#119)
   // exists; page components must not apply styling directly.

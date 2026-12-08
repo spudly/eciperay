@@ -368,10 +368,14 @@ const planDetailViewProps = (
           // dnd-kit bindings, and the day/entry wrappers
           // registering the host's droppable nodes. Entry/member
           // drag ids are the shared client core's encodings.
-          renderEntryDragHandle: (entry: MealPlanDetailPageEntry) => (
+          renderEntryDragHandle: (
+            entry: MealPlanDetailPageEntry,
+            grip: ReactNode,
+          ) => (
             <MealPlanDragHandle
               dragId={mealPlanEntryDragId(entry.id)}
               label={`Drag ${entry.title}`}
+              grip={grip}
             />
           ),
           renderMemberDragHandle: (
@@ -383,6 +387,7 @@ const planDetailViewProps = (
               <MealPlanDragHandle
                 dragId={mealPlanMemberDragId(entry.id, member.targetId)}
                 label={`Drag ${member.title}`}
+                grip={grip}
               />
             ) : (
               /* c8 ignore next -- members are built by toDetailEntry above with targetId always set to the member's recipeId, so a member without a targetId cannot occur */

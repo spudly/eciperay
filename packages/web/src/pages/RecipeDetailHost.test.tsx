@@ -220,28 +220,37 @@ describe('RecipeDetailHost', () => {
     });
 
 
-    test('shows the server error when saving a rating fails (#418)', async () => {
-      vi.spyOn(eciperay.recipes, 'putRating').mockRejectedValue(
-        new Error('Server rejected the change'),
-      );
-      await renderHost();
+    test('the ratings overlay opens log-a-cook and never saves a rating from the page (#418)', async () => {
+      const putRating = vi
+        .spyOn(eciperay.recipes, 'putRating')
+        .mockRejectedValue(new Error('Server rejected the change'));
+      // @spudly/ui 17 (#1067): the detail page no longer carries a
+      // star input or a rating mutation — the #418 rating-save
+      // error surface went with it. The hero overlay's press opens
+      // the log-a-cook form, where the rating is entered.
+      await renderHost({
+        imageUrl: 'https://example.com/recipe.jpg',
+        communityRating: {average: 4.4, count: 12, hasStaleRatings: false},
+      });
       await userEvent.click(
-        await screen.findByRole('radio', {name: 'Rate 4 out of 5 stars'}),
+        await screen.findByRole('button', {name: 'Community rating'}),
       );
+      expect(await screen.findByText('How did it go?')).toBeInTheDocument();
+      expect(putRating).not.toHaveBeenCalled();
       expect(
-        await screen.findByText(
-          'Could not save your rating: Server rejected the change',
-        ),
-      ).toBeInTheDocument();
+        screen.queryByText(/Could not save your rating/),
+      ).not.toBeInTheDocument();
     });
 
     test('a second action message is not cleared by the first message timer (#418)', async () => {
       vi.useFakeTimers({shouldAdvanceTime: true});
-      const activate = vi
-        .spyOn(eciperay.recipes, 'putRating')
-        .mockRejectedValue(new Error('first failure'));
-      const patchStatus = vi
+      // @spudly/ui 17 (#1067) removed the rating mutation that used
+      // to produce the first message; both messages now come from
+      // the tweak-manually mutation, which exercises the same
+      // showActionMessage timer path.
+      const createVersion = vi
         .spyOn(eciperay.versions, 'create')
+        .mockRejectedValueOnce(new Error('first failure'))
         .mockRejectedValue(new Error('second failure'));
       try {
         const user = userEvent.setup({advanceTimers: vi.advanceTimersByTime});
@@ -253,12 +262,10 @@ describe('RecipeDetailHost', () => {
             changeSummary: 'More spice',
           }),
         ]);
-        await user.click(
-          await screen.findByRole('radio', {name: 'Rate 4 out of 5 stars'}),
-        );
+        await user.click(await screen.findByText('Tweak manually'));
         expect(
           await screen.findByText(
-            'Could not save your rating: first failure',
+            'Could not create a new version: first failure',
           ),
         ).toBeInTheDocument();
         act(() => {
@@ -286,8 +293,7 @@ describe('RecipeDetailHost', () => {
           screen.queryByText('Could not create a new version: second failure'),
         ).not.toBeInTheDocument();
       } finally {
-        activate.mockRestore();
-        patchStatus.mockRestore();
+        createVersion.mockRestore();
         vi.useRealTimers();
       }
     });
@@ -715,46 +721,45 @@ describe('RecipeDetailHost (#798 tranche A)', () => {
     );
 
   describe('ratings', () => {
-    test('renders the community rating and saves a viewer rating', async () => {
+    test('shows the community rating on the hero overlay and opens log-a-cook on press', async () => {
       const putRating = vi.spyOn(eciperay.recipes, 'putRating');
-      const recipe = withRatings(makeRecipeDetail(), {
-        communityRating: {average: 4.4, count: 12, hasStaleRatings: true},
-        viewerRating: null,
-        viewerRatingIsStale: false,
-      });
+      const recipe = withRatings(
+        makeRecipeDetail({imageUrl: 'https://example.com/recipe.jpg'}),
+        {
+          communityRating: {average: 4.4, count: 12, hasStaleRatings: true},
+          viewerRating: null,
+          viewerRatingIsStale: false,
+        },
+      );
       await renderDirect(recipe, recipe);
       expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
-      // 4.4 rounds to four filled stars in the community line.
-      expect(screen.getAllByText('★★★★').length).toBeGreaterThan(0);
-
+      // @spudly/ui 17 (#1067): the ratings treatment is one press
+      // target over the hero image carrying the rating's accessible
+      // name; the stars are a display, not an input.
       await userEvent.click(
-        screen.getByRole('radio', {name: 'Rate 5 out of 5 stars'}),
+        screen.getByRole('button', {name: 'Community rating'}),
       );
-      await waitFor(() => {
-        expect(putRating).toHaveBeenCalledWith('recipe-uuid-1', {stars: 5});
-      });
-      // The success path stores the returned recipe silently — no
-      // error or action message appears.
-      expect(
-        screen.queryByText(/Could not save your rating/),
-      ).not.toBeInTheDocument();
+      expect(await screen.findByText('How did it go?')).toBeInTheDocument();
+      expect(putRating).not.toHaveBeenCalled();
     });
 
-    test('clears the viewer rating when the current star is pressed again', async () => {
+    test('pressing the viewer rating overlay opens log-a-cook instead of clearing the rating', async () => {
       const deleteRating = vi.spyOn(eciperay.recipes, 'deleteRating');
-      const recipe = withRatings(makeRecipeDetail(), {
-        communityRating: null,
-        viewerRating: 4,
-        viewerRatingIsStale: false,
-      });
+      const recipe = withRatings(
+        makeRecipeDetail({imageUrl: 'https://example.com/recipe.jpg'}),
+        {
+          communityRating: null,
+          viewerRating: 4,
+          viewerRatingIsStale: false,
+        },
+      );
       await renderDirect(recipe, recipe);
       expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
       await userEvent.click(
-        screen.getByRole('radio', {name: 'Rate 4 out of 5 stars'}),
+        screen.getByRole('button', {name: 'Your rating'}),
       );
-      await waitFor(() => {
-        expect(deleteRating).toHaveBeenCalledWith('recipe-uuid-1');
-      });
+      expect(await screen.findByText('How did it go?')).toBeInTheDocument();
+      expect(deleteRating).not.toHaveBeenCalled();
     });
   });
 
@@ -952,6 +957,13 @@ describe('RecipeDetailHost (#798 tranche A)', () => {
       await renderHost();
       expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
 
+      // @spudly/ui 17 (#1067): the stepper and scale presets live
+      // in the DS servings sheet — open it via the servings badge.
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: 'Servings and scale, currently 4 servings',
+        }),
+      );
       await userEvent.click(
         screen.getByRole('button', {name: 'Increase Servings'}),
       );

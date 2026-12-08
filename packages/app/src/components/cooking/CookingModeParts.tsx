@@ -1,14 +1,12 @@
-import {SwipeShellView} from '@spudly/ui';
-import type {SwipeShellViewProps} from '@spudly/ui';
-import type {ReactNode} from 'react';
+import type {CookingModePageProps} from '@spudly/ui';
 import {useState} from 'react';
 
-// The shell's responder event type comes from the DS prop contract itself:
-// the react-native GestureResponderEvent the host imports resolves to a
-// structurally different event shape than the one @spudly/ui was built
-// against, so deriving the handler type from SwipeShellViewProps keeps the
-// host callbacks assignable to the shell by construction.
-type ResponderHandler = NonNullable<SwipeShellViewProps['onResponderGrant']>;
+// The shell's responder event type comes from the DS page prop contract
+// itself: the react-native GestureResponderEvent the host imports resolves
+// to a structurally different event shape than the one @spudly/ui was built
+// against, so deriving the handler type from CookingModePageProps keeps the
+// host callbacks assignable to the page by construction.
+type ResponderHandler = NonNullable<CookingModePageProps['onResponderGrant']>;
 type ResponderEvent = Parameters<ResponderHandler>[0];
 
 /**
@@ -24,8 +22,10 @@ type ResponderEvent = Parameters<ResponderHandler>[0];
  *
  * - The swipe navigation logic (gestures are host behavior; the page
  *   deliberately has no swipe navigation). The shell itself is the DS
- *   SwipeShellView (#982): the flex-fill frame forwarding the host's
- *   responder callbacks.
+ *   page's own SwipeShellView frame (#982): @spudly/ui 17 removed the
+ *   SwipeShellView root export (DS #1046), and CookingModePage now
+ *   takes the host's responder handlers directly as props, so the
+ *   host shell wrapper is deleted (v17 adoption for #891).
  *
  * The cook-log shell that used to live here is gone (#664): the DS
  * CookingModePage renders its cook-log form itself from the host's
@@ -33,30 +33,13 @@ type ResponderEvent = Parameters<ResponderHandler>[0];
  * local form remains for that state.
  */
 
-export const CookingModeShell = ({
-  children,
-  onResponderGrant,
-  onResponderRelease,
-}: {
-  children: ReactNode;
-  onResponderGrant?: ResponderHandler;
-  onResponderRelease?: ResponderHandler;
-}) => (
-  <SwipeShellView
-    onResponderGrant={onResponderGrant}
-    onResponderRelease={onResponderRelease}
-  >
-    {children}
-  </SwipeShellView>
-);
-
 /* istanbul ignore next -- swipe gesture handlers; tested via button navigation; not simulatable in RNTL */
 export const useSwipeNav = (onNext: () => void, onPrev: () => void) => {
   const [startX, setStartX] = useState(0);
-  const onStart = (e: ResponderEvent) => {
+  const onStart: ResponderHandler = (e: ResponderEvent) => {
     setStartX(e.nativeEvent.pageX);
   };
-  const onEnd = (e: ResponderEvent) => {
+  const onEnd: ResponderHandler = (e: ResponderEvent) => {
     const delta = startX - e.nativeEvent.pageX;
     if (delta > 50) {
       onNext();
