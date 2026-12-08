@@ -136,6 +136,15 @@ export const RecipeDetailHost = ({
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const {session} = useAuth();
+  // The app user id from /auth/me: a recipe's `userId` is a
+  // `users.id`, not the session's Supabase auth uid (#877), so
+  // ownership comparisons use this id. The shell already runs this
+  // query under the same key, so this usually reads a warm cache.
+  const {data: currentUser} = useQuery({
+    queryKey: queryKeys.currentUser(session?.user?.id ?? 'anonymous'),
+    queryFn: () => eciperay.auth.me(),
+    enabled: Boolean(session),
+  });
 
   // Transient action feedback ("Version activated", "Sharing settings
   // updated", share outcomes), held by the retired OverviewTab and
@@ -573,7 +582,7 @@ export const RecipeDetailHost = ({
   // mentions, and ingredients steps mention that are not on the
   // list. Non-owners (shared/public viewers) never see them.
   const isOwner =
-    session?.user.id !== undefined && session.user.id === recipe.userId;
+    currentUser?.id !== undefined && currentUser.id === recipe.userId;
   const recipeWarnings = isOwner ? computeRecipeWarnings(displayRecipe) : [];
   const recipeWarningLines = recipeWarnings.map(warning =>
     warning.kind === 'unmentioned-ingredient'

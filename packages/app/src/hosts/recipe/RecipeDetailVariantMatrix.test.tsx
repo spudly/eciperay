@@ -19,6 +19,7 @@ jest.mock('@eciperay/client', () => ({
 }));
 
 const mockUseAuth = useAuth as jest.Mock;
+const mockMe = eciperay.auth.me as jest.Mock;
 const mockNutrition = eciperay.ai.nutrition as jest.Mock;
 const mockSubstitutions = eciperay.ai.substitutions as jest.Mock;
 const mockListCookLogs = eciperay.cookLogs.list as jest.Mock;
@@ -123,6 +124,18 @@ describe('RecipeDetailView viewer variant matrix (#840, native)', () => {
         session: sessionUserId
           ? {user: {id: sessionUserId, email: 'test@example.com'}}
           : null,
+      });
+      // Ownership is decided against the /auth/me app user id (#877),
+      // so the matrix must vary it per viewer: the owner case resolves
+      // the recipe owner's id, everyone else a different id. Signed-out
+      // has no session, so the query is disabled and this is unused.
+      mockMe.mockResolvedValue({
+        id: sessionUserId ?? 'other-user',
+        supabaseUid: sessionUserId ?? 'other-user',
+        email: 'test@example.com',
+        displayName: 'Test User',
+        isAdmin: false,
+        createdAt: '2024-01-01T00:00:00.000Z',
       });
       // The instruction override mirrors the existing owner-warning
       // tests in RecipeDetailView.test.tsx: step 1 references Flour

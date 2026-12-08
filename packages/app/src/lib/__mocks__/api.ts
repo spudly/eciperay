@@ -25,7 +25,20 @@ export const eciperay = {
     createRecipe: jest.fn(),
     cancel: jest.fn(),
   },
-  auth: {syncUser: jest.fn(), me: jest.fn(async () => ({isAdmin: false}))},
+  auth: {
+    syncUser: jest.fn(),
+    // The app user id matches the shared recipe fixture's owner
+    // ('user-uuid-1'): /auth/me's `id` is the app `users.id` that
+    // ownership comparisons use (#877).
+    me: jest.fn(async () => ({
+      id: 'user-uuid-1',
+      supabaseUid: 'user-uuid-1',
+      email: 'test@example.com',
+      displayName: 'Test User',
+      isAdmin: false,
+      createdAt: '2024-01-01T00:00:00.000Z',
+    })),
+  },
   tags: {
     list: jest.fn(),
     create: jest.fn(),

@@ -141,8 +141,23 @@ describe('RecipeDetailPage authenticated-fetch fallback (#885)', () => {
 
   test('re-runs the authenticated fetch when the session changes after a failure', async () => {
     let authedFails = true;
+    // /auth/me follows the session flip: the page decides ownership
+    // against the app user id it returns (#877), so the mocked
+    // profile must belong to the new session's account, exactly as
+    // the real endpoint resolves the presented token.
+    let meId = 'user-1';
     server.use(
       publicRecipeHandler,
+      http.get(`${API}/api/auth/me`, () =>
+        HttpResponse.json({
+          id: meId,
+          supabaseUid: meId,
+          email: 'test@example.com',
+          displayName: 'Test User',
+          isAdmin: false,
+          createdAt: '2024-01-01T00:00:00.000Z',
+        }),
+      ),
       http.get(`${API}/api/recipes/:id`, ({params}) => {
         if (authedFails) {
           return HttpResponse.json(
@@ -168,6 +183,7 @@ describe('RecipeDetailPage authenticated-fetch fallback (#885)', () => {
     ).toBeInTheDocument();
 
     authedFails = false;
+    meId = 'user-2';
     mockUseAuth.mockReturnValue(sessionFor('user-2'));
     view.rerender(
       <Routes>
@@ -216,8 +232,12 @@ describe('RecipeDetailPage authenticated-fetch fallback (#885)', () => {
 
     await renderPage();
 
+    // The owner decision now also waits on the /auth/me lookup
+    // (#877), one more sequential fetch before the owner form
+    // renders — give the assertion the same 5s budget the
+    // session-change test above carries for CI runner load.
     expect(
-      await screen.findByRole('link', {name: 'Edit'}),
+      await screen.findByRole('link', {name: 'Edit'}, {timeout: 5000}),
     ).toBeInTheDocument();
   });
 });

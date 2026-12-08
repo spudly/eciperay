@@ -1065,9 +1065,25 @@ describe('RecipeDetailHost (#798 tranche A)', () => {
 
   describe('owner warnings', () => {
     test('shows unmentioned, missing, and collective-mention warnings to the owner', async () => {
+      // The owner is identified by the APP user id from /auth/me,
+      // not the session's auth uid (#877): the test session's id is
+      // 'user-1' (the auth uid in setup.ts), so the profile and the
+      // recipe carry a distinct app id — the production shape.
+      server.use(
+        http.get('http://localhost:8080/api/auth/me', () =>
+          HttpResponse.json({
+            id: 'app-user-1',
+            supabaseUid: 'user-1',
+            email: 'test@example.com',
+            displayName: 'Test User',
+            isAdmin: true,
+            createdAt: '2024-01-01T00:00:00.000Z',
+          }),
+        ),
+      );
       const base = makeRecipeDetail();
       const recipe = makeRecipeDetail({
-        userId: 'user-1',
+        userId: 'app-user-1',
         instructions: [
           // Step 1 links Flour (i-1) only: Salt stays unreferenced,
           // which is what the unmentioned-ingredient warning reads.

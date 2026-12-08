@@ -146,34 +146,49 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
     refetchInterval: query => recipeImageRefetchInterval(query.state.data),
   });
 
+  // Ownership is decided against the APP user id, never the
+  // session's (#877): a recipe's `userId` is a `users.id`, while
+  // `session.user.id` is the Supabase auth uid (`users.supabase_uid`)
+  // — two different UUIDs for the same account, so comparing the
+  // recipe's owner to the session id judged every owner a non-owner
+  // and the page settled on the guest form. GET /auth/me returns the
+  // app id as its User `id`; the shell already runs this query under
+  // the same key, so this usually reads a warm cache.
+  const currentUserQuery = useQuery({
+    queryKey: queryKeys.currentUser(session?.user.id ?? 'anonymous'),
+    queryFn: () => eciperay.auth.me(),
+    enabled: Boolean(session),
+  });
+  const currentUserId = currentUserQuery.data?.id;
+
   // Owner upgrade from the public response (#825): the public fetch
   // carries the viewer's token, and the server flags the response
   // `viewerIsOwner` when that viewer owns the recipe. The public
   // payload deliberately carries no owner identifier, so the owner
-  // form's recipe is completed with the session's own user id (and
-  // the response's rating summary, which the owner host reads off
-  // the recipe). This path matters when the authenticated fetch did
-  // not produce the recipe — a transient auth/API failure settles it
-  // with no data, and without this signal the owner silently fell
-  // back to the guest form on the public route: the guest host has
-  // no owner awareness of its own and renders the guest composition
-  // for whoever it is fed.
+  // form's recipe is completed with the viewer's app user id from
+  // /auth/me (and the response's rating summary, which the owner
+  // host reads off the recipe). This path matters when the
+  // authenticated fetch did not produce the recipe — a transient
+  // auth/API failure settles it with no data, and without this
+  // signal the owner silently fell back to the guest form on the
+  // public route: the guest host has no owner awareness of its own
+  // and renders the guest composition for whoever it is fed.
   const publicOwnerRecipe = useMemo<RecipeDetail & RecipeRatingSummary | null>(
     () => {
-      if (!session || !publicQuery.data?.viewerIsOwner) {
+      if (!session || !currentUserId || !publicQuery.data?.viewerIsOwner) {
         return null;
       }
       const {recipe, communityRating, viewerRating, viewerRatingIsStale} =
         publicQuery.data;
       return {
         ...recipe,
-        userId: session.user.id,
+        userId: currentUserId,
         communityRating,
         viewerRating,
         viewerRatingIsStale,
       };
     },
-    [session, publicQuery.data],
+    [session, currentUserId, publicQuery.data],
   );
 
   const authedRecipe = authedQuery.data ?? publicOwnerRecipe ?? undefined;
@@ -181,7 +196,8 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
     session !== null &&
     session !== undefined &&
     authedRecipe !== undefined &&
-    authedRecipe.userId === session.user.id;
+    currentUserId !== undefined &&
+    authedRecipe.userId === currentUserId;
 
   // The authenticated fetch's failure modes split in two (#885). A
   // 404 is an answer — this viewer has no authenticated access — and
@@ -383,9 +399,13 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   // resolved auth before this page renders there). A signed-in owner
   // whose public response already carries the ownership flag needs
   // no wait for the authenticated fetch either: the owner form
-  // renders from the public data (#825).
+  // renders from the public data (#825). The /auth/me lookup is part
+  // of the decision too (#877): until the app user id resolves, a
+  // signed-in viewer must not settle on the guest form, because the
+  // ownership comparison cannot be made yet.
   const decidingPending = session
-    ? authedQuery.isPending && !publicOwnerRecipe
+    ? (authedQuery.isPending || currentUserQuery.isPending) &&
+      !publicOwnerRecipe
     : publicRoute
       ? publicQuery.isLoading
       : authedQuery.isPending && !authedRecipe;
