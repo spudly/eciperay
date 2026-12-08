@@ -181,4 +181,59 @@ describe('useMealPlanInlineEditing auto-dismiss', () => {
       {timeout: UNDO_SNACKBAR_AUTO_DISMISS_MS + 4000, interval: 250},
     );
   });
+
+  test('a replacement undo with an identical message restarts the auto-dismiss timer (#930)', async () => {
+    const queryClient: QueryClient = makeQueryClient();
+    let captured: MealPlanInlineEditing | null = null;
+    const Probe = () => {
+      captured = useMealPlanInlineEditing(makePlan());
+      return null;
+    };
+    await renderWithProviders(
+      <QueryClientProvider client={queryClient}>
+        <Probe />
+      </QueryClientProvider>,
+      queryClient,
+    );
+    const result = (): MealPlanInlineEditing => {
+      if (!captured) {
+        throw new Error('hook did not render');
+      }
+      return captured;
+    };
+    const setTimeoutSpy = jest.spyOn(globalThis, 'setTimeout');
+    const clearTimeoutSpy = jest.spyOn(globalThis, 'clearTimeout');
+    try {
+      const autoDismissTimers = () =>
+        setTimeoutSpy.mock.calls
+          .map((call, index) => ({
+            delay: call[1],
+            result: setTimeoutSpy.mock.results[index]?.value as unknown,
+          }))
+          .filter(({delay}) => delay === UNDO_SNACKBAR_AUTO_DISMISS_MS);
+      await act(async () => {
+        result().moveEntryToDay('meal:meal-1@2026-10-19', '2026-10-20');
+      });
+      await waitFor(() => {
+        expect(result().pendingUndo?.message).toBe('Moved \u201cSunday Dinner\u201d');
+      });
+      expect(autoDismissTimers()).toHaveLength(1);
+      const firstTimer = autoDismissTimers()[0]!.result;
+      // Move the same entry again: the replacement undo's message
+      // is identical, so a message-keyed effect would not re-run.
+      await act(async () => {
+        result().moveEntryToDay('meal:meal-1@2026-10-19', '2026-10-19');
+      });
+      await waitFor(() => {
+        expect(autoDismissTimers()).toHaveLength(2);
+      });
+      expect(clearTimeoutSpy).toHaveBeenCalledWith(firstTimer);
+      expect(result().pendingUndo?.message).toBe(
+        'Moved \u201cSunday Dinner\u201d',
+      );
+    } finally {
+      setTimeoutSpy.mockRestore();
+      clearTimeoutSpy.mockRestore();
+    }
+  });
 });

@@ -1,5 +1,6 @@
 import {act, waitFor} from '@testing-library/react';
 import {http, HttpResponse} from 'msw';
+import {vi} from 'vitest';
 
 import type {MealPlanDetail, MealPlanEntry} from '@eciperay/types';
 
@@ -1176,6 +1177,46 @@ describe('useMealPlanInlineEditing', () => {
     },
     30000,
   );
+
+  test('undo (#930): a replacement undo with an identical message restarts the auto-dismiss timer', async () => {
+    const calls: RecordedCall[] = [];
+    wireApi(calls);
+    const {hook} = await renderHook(
+      planWithEntries([mealEntry(), recipeEntry()]),
+    );
+    const setTimeoutSpy = vi.spyOn(global, 'setTimeout');
+    const clearTimeoutSpy = vi.spyOn(global, 'clearTimeout');
+    try {
+      const autoDismissTimers = () =>
+        setTimeoutSpy.mock.calls
+          .map((call, index) => ({
+            delay: call[1],
+            result: setTimeoutSpy.mock.results[index]?.value as unknown,
+          }))
+          .filter(({delay}) => delay === 8000);
+      await act(async () => {
+        hook().moveEntryToDay(`meal:${MEAL_ID}@${DAY1}`, DAY2);
+      });
+      await waitFor(() => {
+        expect(hook().pendingUndo?.message).toBe('Moved \u201cSunday Dinner\u201d');
+      });
+      expect(autoDismissTimers()).toHaveLength(1);
+      const firstTimer = autoDismissTimers()[0]!.result;
+      // Move the same entry again: the replacement undo's message
+      // is identical, so a message-keyed effect would not re-run.
+      await act(async () => {
+        hook().moveEntryToDay(`meal:${MEAL_ID}@${DAY1}`, DAY1);
+      });
+      await waitFor(() => {
+        expect(autoDismissTimers()).toHaveLength(2);
+      });
+      expect(clearTimeoutSpy).toHaveBeenCalledWith(firstTimer);
+      expect(hook().pendingUndo?.message).toBe('Moved \u201cSunday Dinner\u201d');
+    } finally {
+      setTimeoutSpy.mockRestore();
+      clearTimeoutSpy.mockRestore();
+    }
+  });
 
   test('a failing drag write surfaces the error', async () => {
     wireApi([]);
