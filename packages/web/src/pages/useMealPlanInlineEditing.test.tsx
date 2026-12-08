@@ -1335,6 +1335,59 @@ describe('useMealPlanInlineEditing', () => {
     });
   });
 
+  test('undo (#931): a 409 on the drag-undo restore refetches the plan and the meal and retries both', async () => {
+    const calls: RecordedCall[] = [];
+    wireApi(calls);
+    let planPuts = 0;
+    let mealPuts = 0;
+    server.use(
+      http.put(`${API}/api/meal-plans/:id`, async ({request}) => {
+        planPuts += 1;
+        const body = await request.json();
+        calls.push({method: 'PUT plan', url: '', body});
+        if (planPuts === 2) {
+          return HttpResponse.json({error: 'Conflict'}, {status: 409});
+        }
+        return HttpResponse.json(makeMealPlanDetail());
+      }),
+      http.get(`${API}/api/meal-plans/:id`, () =>
+        HttpResponse.json(planWithEntries([mealEntry(), recipeEntry()])),
+      ),
+      http.put(`${API}/api/meals/:id`, async ({params, request}) => {
+        mealPuts += 1;
+        const body = await request.json();
+        calls.push({method: 'PUT meal', url: String(params['id']), body});
+        if (mealPuts === 2) {
+          return HttpResponse.json({error: 'Conflict'}, {status: 409});
+        }
+        return HttpResponse.json(makeMealDetail({id: String(params['id'])}));
+      }),
+    );
+    const {hook} = await renderHook(
+      planWithEntries([mealEntry(), recipeEntry()]),
+    );
+    await act(async () => {
+      hook().handleDragEnd(
+        `entry:recipe:recipe-uuid-2@${DAY1}`,
+        `meal:meal:${MEAL_ID}@${DAY1}`,
+      );
+    });
+    await waitFor(() => {
+      expect(hook().pendingUndo?.message).toBe('Moved “Side Salad”');
+    });
+    await act(async () => {
+      hook().undoLastEdit();
+    });
+    await waitFor(() => {
+      expect(planPuts).toBe(3);
+      expect(mealPuts).toBe(3);
+    });
+    await waitFor(() => {
+      expect(hook().pendingUndo).toBeNull();
+    });
+    expect(hook().editingError).toBeNull();
+  });
+
   test('undo (#931 + #930): a repeated identical drag replaces the undo and restarts the auto-dismiss timer', async () => {
     const calls: RecordedCall[] = [];
     wireApi(calls);

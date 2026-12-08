@@ -181,6 +181,7 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
       // below), so this host never captures a drag undo today —
       // the restore path is shared so any meal-snapshot undo
       // behaves identically in both hosts.
+      /* istanbul ignore next -- this host never captures a drag undo (no native drag surface, see above), so the meal-snapshot branch is exercised through the web host and the client core tests */
       if (undo.meals?.length || undo.createdMealId) {
         const saved = await saveMealPlanDragUndo({
           plan,
@@ -203,9 +204,11 @@ export const useMealPlanInlineEditing = (plan: MealPlanDetail) => {
     onSuccess: (saved, undo) => {
       setEditingError(null);
       setPendingUndo(null);
+      /* istanbul ignore next -- this host never captures a drag undo (see the mutation above), so there are never meal snapshots to invalidate here */
       for (const meal of undo.meals ?? []) {
         void queryClient.invalidateQueries({queryKey: queryKeys.meal(meal.id)});
       }
+      /* istanbul ignore next -- same as above: no drag undo is ever pending in this host */
       if (undo.meals?.length || undo.createdMealId) {
         void queryClient.invalidateQueries({queryKey: queryKeys.meals()});
       }

@@ -3,19 +3,13 @@ import type {
   MealPlanDetail,
   MealPlanEntry,
   MealPlanInput,
-  MealInput,
 } from '@eciperay/types';
 
-import {
-  buildMealInputFromDetail,
-  isConflictError,
-  saveMealEdit,
-} from './mealEditInputs.js';
+import {isConflictError} from './mealEditInputs.js';
 import {
   mealPlanEntryClientKey,
   type MealPlanEntryEdit,
 } from './mealPlanInlineEdits.js';
-import type {MealPlanDragOutcome} from './mealPlanDragOutcome.js';
 import {buildMealPlanInputFromDetail} from './mealPlanInput.js';
 
 /**
@@ -90,152 +84,6 @@ export const captureMealPlanUndo = (
         ? `Deleted “${entry.title}”`
         : `Moved “${entry.title}”`,
   };
-};
-
-type MealContentDragOutcome = Exclude<MealPlanDragOutcome, {kind: 'planEdit'}>;
-
-const copyMealSnapshot = (meal: MealDetail): MealDetail => ({
-  ...meal,
-  members: meal.members.map(member => ({...member})),
-  ingredients: meal.ingredients.map(ingredient => ({...ingredient})),
-});
-
-/**
- * Capture the undo for one meal-content drag outcome (#931),
- * or null when the drag's entries or meals cannot be found (a
- * stale drag the host's own guards will also drop). The host
- * calls this with the FRESH meal details it fetched for the
- * drag, before any of the drag's writes land, so the snapshots
- * are the exact pre-drag meal contents. For `memberToDay` the
- * host calls it after creating the wrapped meal and passes
- * `createdMealId`, so undo can delete that meal once the plan
- * no longer references it.
- *
- * Restore order inside the capture matters: for a member move
- * the meals are [source, target], so undo puts the member back
- * in the source before removing it from the target — the member
- * is transiently in both meals, never in neither (the same
- * never-lose-the-item rule the drag itself follows).
- */
-export const captureMealPlanDragUndo = (args: {
-  plan: MealPlanDetail;
-  outcome: MealContentDragOutcome;
-  meals: readonly MealDetail[];
-  createdMealId?: string;
-}): MealPlanUndo | null => {
-  const {plan, outcome} = args;
-  const snapshotFor = (mealId: string): MealDetail | undefined =>
-    args.meals.find(meal => meal.id === mealId);
-  const entryFor = (clientKey: string): MealPlanEntry | undefined =>
-    plan.entries.find(
-      candidate => mealPlanEntryClientKey(candidate) === clientKey,
-    );
-  if (outcome.kind === 'recipeEntryToMeal') {
-    const recipeEntry = entryFor(outcome.entryClientKey);
-    const mealEntry = entryFor(outcome.mealEntryClientKey);
-    if (recipeEntry?.type !== 'recipe' || mealEntry?.type !== 'meal') {
-      return null;
-    }
-    const meal = snapshotFor(mealEntry.mealId);
-    if (!meal) {
-      return null;
-    }
-    return {
-      entries: [...plan.entries],
-      message: `Moved “${recipeEntry.title}”`,
-      meals: [copyMealSnapshot(meal)],
-    };
-  }
-  if (outcome.kind === 'memberMove') {
-    const sourceEntry = entryFor(outcome.sourceEntryClientKey);
-    const targetEntry = entryFor(outcome.targetEntryClientKey);
-    if (sourceEntry?.type !== 'meal' || targetEntry?.type !== 'meal') {
-      return null;
-    }
-    const source = snapshotFor(sourceEntry.mealId);
-    const target = snapshotFor(targetEntry.mealId);
-    const member = source?.members.find(
-      candidate => candidate.recipeId === outcome.recipeId,
-    );
-    if (!source || !target || !member) {
-      return null;
-    }
-    return {
-      entries: [...plan.entries],
-      message: `Moved “${member.title}”`,
-      meals: [copyMealSnapshot(source), copyMealSnapshot(target)],
-      restorePlanEntries: false,
-    };
-  }
-  // memberToDay: the member wraps into a newly created meal.
-  const sourceEntry = entryFor(outcome.sourceEntryClientKey);
-  if (sourceEntry?.type !== 'meal' || !args.createdMealId) {
-    return null;
-  }
-  const source = snapshotFor(sourceEntry.mealId);
-  const member = source?.members.find(
-    candidate => candidate.recipeId === outcome.recipeId,
-  );
-  if (!source || !member) {
-    return null;
-  }
-  return {
-    entries: [...plan.entries],
-    message: `Moved “${member.title}”`,
-    meals: [copyMealSnapshot(source)],
-    createdMealId: args.createdMealId,
-  };
-};
-
-/**
- * Restore a captured meal-content drag undo (#931), in an
- * order that never loses the dragged item:
- *
- * 1. Restore the plan entries (skipped for a member move,
- *    which changed none) — this re-adds a dragged recipe entry
- *    and detaches a wrapped meal from the plan before it is
- *    deleted.
- * 2. Restore each meal snapshot through the meals API's
- *    409-rebase protocol: the snapshot's contents ride on the
- *    fresh meal's `expectedUpdatedAt`, so a conflict retries
- *    with the snapshot, not the post-drag contents.
- * 3. Delete the meal a wrap-to-day drag created.
- *
- * Returns the saved plan when the plan was restored, else null.
- */
-export const saveMealPlanDragUndo = async (args: {
-  plan: MealPlanDetail;
-  undo: MealPlanUndo;
-  putPlan: (id: string, input: MealPlanInput) => Promise<MealPlanDetail>;
-  refetchPlan: (id: string) => Promise<MealPlanDetail>;
-  putMeal: (id: string, input: MealInput) => Promise<MealDetail>;
-  refetchMeal: (id: string) => Promise<MealDetail>;
-  deleteMeal: (id: string) => Promise<unknown>;
-}): Promise<MealPlanDetail | null> => {
-  let saved: MealPlanDetail | null = null;
-  if (args.undo.restorePlanEntries !== false) {
-    saved = await saveMealPlanUndo({
-      plan: args.plan,
-      undo: args.undo,
-      put: args.putPlan,
-      refetch: args.refetchPlan,
-    });
-  }
-  for (const snapshot of args.undo.meals ?? []) {
-    await saveMealEdit({
-      meal: snapshot,
-      buildInput: fresh => ({
-        ...buildMealInputFromDetail(snapshot),
-        expectedUpdatedAt: fresh.updatedAt,
-      }),
-      put: args.putMeal,
-      refetch: args.refetchMeal,
-    });
-  }
-  if (args.undo.createdMealId) {
-    await args.deleteMeal(args.undo.createdMealId);
-  }
-  return saved;
 };
 
 /**
