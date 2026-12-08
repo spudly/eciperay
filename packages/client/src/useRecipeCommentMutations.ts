@@ -3,6 +3,7 @@ import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {Dispatch, SetStateAction} from 'react';
 
 import type {EciperayClient} from './createEciperayClient.js';
+import {useAnalyticsLogger} from './useAnalyticsLogger.js';
 
 type UseRecipeCommentMutationsArgs = {
   client: EciperayClient;
@@ -108,12 +109,17 @@ export const useRecipeCommentMutations = (
   args: UseRecipeCommentMutationsArgs,
 ) => {
   const queryClient = useQueryClient();
+  const logger = useAnalyticsLogger();
   const helpers: CommentMutationHelpers = {
     showCommentError: createShowCommentError(args),
     invalidateComments: () => {
       queryClient
         .invalidateQueries({queryKey: args.commentsQueryKey})
-        .catch(() => null);
+        .catch((error: unknown) => {
+          logger.warn('failed to refresh comments after a comment change', {
+            error: error instanceof Error ? error.message : String(error),
+          });
+        });
     },
   };
   const createMutation = useCreateCommentMutation(args, helpers);

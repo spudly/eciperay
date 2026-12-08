@@ -54,7 +54,16 @@ const buildDeleteRecipeMutationOptions = (args: DeleteRecipeMutationArgs) => {
       if (options.invalidateLists !== false) {
         queryClient
           .invalidateQueries({queryKey: queryKeys.recipeLists()})
-          .catch(() => null);
+          .catch((error: unknown) => {
+            analytics.log(
+              'warn',
+              'failed to refresh recipe lists after delete',
+              {
+                error:
+                  error instanceof Error ? error.message : String(error),
+              },
+            );
+          });
       }
       options.onDeleted();
     },

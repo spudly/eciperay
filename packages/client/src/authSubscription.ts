@@ -50,9 +50,14 @@ const applyAuthSessionChange = (
   prev: AuthContextValue,
   session: Session | null,
   onSignedOut?: () => Promise<void> | void,
+  log?: AuthLog,
 ): AuthContextValue => {
   if (prev.session && !session) {
-    Promise.resolve(onSignedOut?.()).catch(() => null);
+    Promise.resolve(onSignedOut?.()).catch((error: unknown) => {
+      log?.('warn', 'onSignedOut callback failed during sign-out transition', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
   }
   return {...prev, session};
 };
@@ -62,13 +67,17 @@ const handleAuthenticatedRejection = (
   session: Session,
   setAuth: SubscribeSupabaseAuthOptions['setAuth'],
   onSignedOut: SubscribeSupabaseAuthOptions['onSignedOut'],
+  log?: AuthLog,
 ): void => {
   if (!isAuthSessionRejectedError(error)) {
     // Ordinary sync failure (e.g. a transient 503 during
     // TOKEN_REFRESHED): the provider still holds this valid
     // session, so preserve it and skip signed-out cleanup. The
-    // lifecycle reports the error; swallowing it here keeps it
+    // lifecycle reports the error; logging it here keeps it
     // from becoming an unhandled rejection.
+    log?.('warn', 'onAuthenticated rejected: session preserved', {
+      error: error instanceof Error ? error.message : String(error),
+    });
     return;
   }
   // The lifecycle rejected this session's token and its
@@ -80,13 +89,13 @@ const handleAuthenticatedRejection = (
     if (prev.session?.access_token !== session.access_token) {
       return prev;
     }
-    return applyAuthSessionChange(prev, null, onSignedOut);
+    return applyAuthSessionChange(prev, null, onSignedOut, log);
   });
 };
 
 const invokeOnAuthenticated = (
   session: Session,
-  {setAuth, onAuthenticated, onSignedOut}: SubscribeSupabaseAuthOptions,
+  {setAuth, onAuthenticated, onSignedOut, log}: SubscribeSupabaseAuthOptions,
 ): void => {
   // Invoke the callback inside a try/catch and hand any synchronous
   // throw to the same recovery path as a rejected promise: evaluating
@@ -105,7 +114,7 @@ const invokeOnAuthenticated = (
     );
   }
   Promise.resolve(authenticated).catch((error: unknown) => {
-    handleAuthenticatedRejection(error, session, setAuth, onSignedOut);
+    handleAuthenticatedRejection(error, session, setAuth, onSignedOut, log);
   });
 };
 
@@ -113,8 +122,8 @@ const handleAuthStateChange = (
   session: Session | null,
   options: SubscribeSupabaseAuthOptions,
 ): void => {
-  const {setAuth, onSignedOut} = options;
-  setAuth(prev => applyAuthSessionChange(prev, session, onSignedOut));
+  const {setAuth, onSignedOut, log} = options;
+  setAuth(prev => applyAuthSessionChange(prev, session, onSignedOut, log));
   if (session) {
     invokeOnAuthenticated(session, options);
   }
@@ -124,7 +133,11 @@ export const subscribeSupabaseAuth = (
   options: SubscribeSupabaseAuthOptions,
 ) => {
   const {supabase} = options;
-  restoreSession(options).catch(() => null);
+  restoreSession(options).catch((error: unknown) => {
+    options.log('warn', 'session restore failed', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  });
 
   const {data: listener} = supabase.auth.onAuthStateChange(
     (_event, session) => {
