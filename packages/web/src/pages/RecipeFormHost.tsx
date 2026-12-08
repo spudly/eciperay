@@ -39,12 +39,7 @@ import type {
 } from '@eciperay/types';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
-import {
-  eciperayTheme,
-  RecipeFormPage,
-  tokens,
-  type RecipeFormPageField,
-} from '@spudly/ui';
+import {RecipeFormPage, type RecipeFormPageField} from '@spudly/ui';
 import {
   DndContext,
   KeyboardSensor,
@@ -233,10 +228,10 @@ export const RecipeFormHost = ({
     return [createEmptyInstructionRow(1)];
   });
   const [tagIds, setTagIds] = useState<string[]>(initial.tagIds);
-  // Tips (#635 tranche 2): the DS form page has no tips slot, so —
-  // like the ingredient-links section below — the repeatable tips
-  // editor is host-rendered and the list rides buildInput's normal
-  // save path. Array order is display order.
+  // Tips (#635 tranche 2): the repeatable tips editor renders through
+  // the DS form page's `tips` data prop (#1056, adopted in #814); the
+  // list rides buildInput's normal save path. Array order is display
+  // order.
   const [tips, setTips] = useState<string[]>(initial.tips ?? []);
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
   // Crop step (#406): a picked file becomes the pending selection first.
@@ -259,21 +254,12 @@ export const RecipeFormHost = ({
   const [cropRect, setCropRect] = useState<CropRect | null>(null);
   const [cropBusy, setCropBusy] = useState(false);
   const [cropError, setCropError] = useState<string | null>(null);
-  const [previewError, setPreviewError] = useState<string | null>(null);
   const browseInputRef = useRef<HTMLInputElement>(null);
   const captureInputRef = useRef<HTMLInputElement>(null);
-  const cropBoxRef = useRef<HTMLDivElement>(null);
-  const cropImageRef = useRef<HTMLImageElement>(null);
   // The pending preview's object URL, owned outside React state so its
   // create/revoke never runs inside a state updater (Strict Mode
   // invokes updaters twice, which would leak one URL per selection).
   const pendingPreviewUrlRef = useRef<string | null>(null);
-  const dragStateRef = useRef<{
-    mode: 'move' | 'resize';
-    startX: number;
-    startY: number;
-    startRect: CropRect;
-  } | null>(null);
   // A form-wide paste hands its file to the pending flow for staging
   // (staging clears it once the file is actually staged).
   const [stagedPasteFile, setStagedPasteFile] = useState<File | null>(null);
@@ -348,7 +334,6 @@ export const RecipeFormHost = ({
     setCropRect(null);
     setCropError(null);
     setCropBusy(false);
-    setPreviewError(null);
   };
 
   /** Stage a file as the pending selection; false when refused. */
@@ -370,7 +355,6 @@ export const RecipeFormHost = ({
     setCropRect(null);
     setCropError(null);
     setCropOpen(false);
-    setPreviewError(null);
     return true;
   };
 
@@ -436,38 +420,49 @@ export const RecipeFormHost = ({
     }
   };
 
-  const handlePendingImageLoad = (
-    e: React.SyntheticEvent<HTMLImageElement>,
-  ) => {
-    setPreviewError(null);
-    const {naturalWidth, naturalHeight} = e.currentTarget;
-    if (naturalWidth > 0 && naturalHeight > 0) {
-      setNaturalSize({width: naturalWidth, height: naturalHeight});
-      setCropRect(previous =>
-        previous
-          ? clampCropRect(previous, naturalWidth, naturalHeight)
-          : defaultCropRect(naturalWidth, naturalHeight),
-      );
-    }
-  };
-
-  // A selected image that cannot decode never fires load, which would
-  // otherwise leave Crop disabled with no explanation.
-  const handlePendingPreviewError = () => {
-    setPreviewError(
-      i18n._({
-        id: 'recipeForm.previewLoadError',
-        message:
-          'That image could not be loaded — discard it and choose a different image.',
-      }),
-    );
-  };
-
+  // The DS pending-image / crop views render the preview image
+  // themselves (DS #1056), so no load event crosses back to the host:
+  // the host decodes the pending selection itself to learn its natural
+  // dimensions — the web equivalent of the app picker's asset
+  // dimensions — because crop rectangles are in the real image's
+  // pixel space. A selection that cannot decode is cleared and the
+  // failure surfaces as the image section's error, so Crop is never
+  // silently unavailable with no explanation.
   useEffect(() => {
-    if (cropOpen) {
-      cropBoxRef.current?.focus();
+    if (!pendingPreviewUrl) {
+      return;
     }
-  }, [cropOpen]);
+    const probe = new Image();
+    probe.onload = () => {
+      const {naturalWidth, naturalHeight} = probe;
+      if (naturalWidth > 0 && naturalHeight > 0) {
+        setNaturalSize({width: naturalWidth, height: naturalHeight});
+        setCropRect(previous =>
+          previous
+            ? clampCropRect(previous, naturalWidth, naturalHeight)
+            : defaultCropRect(naturalWidth, naturalHeight),
+        );
+      }
+    };
+    probe.onerror = () => {
+      clearPendingSelection();
+      setImageError(
+        i18n._({
+          id: 'recipeForm.previewLoadError',
+          message:
+            'That image could not be loaded — discard it and choose a different image.',
+        }),
+      );
+    };
+    probe.src = pendingPreviewUrl;
+    return () => {
+      probe.onload = null;
+      probe.onerror = null;
+    };
+    // clearPendingSelection is rebuilt per render; the pending
+    // selection's URL is the real decode trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pending-image decode
+  }, [pendingPreviewUrl]);
 
   // Revoke the pending preview URL if the host unmounts mid-selection.
   useEffect(
@@ -480,86 +475,23 @@ export const RecipeFormHost = ({
     [],
   );
 
-  const cropBoxPercent = {
-    left: `${(effectiveCropRect.x / effectiveNaturalSize.width) * 100}%`,
-    top: `${(effectiveCropRect.y / effectiveNaturalSize.height) * 100}%`,
-    width: `${(effectiveCropRect.width / effectiveNaturalSize.width) * 100}%`,
-    height: `${(effectiveCropRect.height / effectiveNaturalSize.height) * 100}%`,
-  };
-
-  const handleCropPointerDown =
-    (mode: 'move' | 'resize') => (e: React.PointerEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      (e.target as HTMLElement).setPointerCapture(e.pointerId);
-      dragStateRef.current = {
-        mode,
-        startX: e.clientX,
-        startY: e.clientY,
-        startRect: effectiveCropRect,
-      };
-    };
-
-  const handleCropPointerMove = (e: React.PointerEvent) => {
-    const drag = dragStateRef.current;
-    const displayed = cropImageRef.current;
-    if (!drag || !displayed || displayed.clientWidth === 0) {
-      return;
-    }
-    const scaleX = effectiveNaturalSize.width / displayed.clientWidth;
-    const scaleY = effectiveNaturalSize.height / displayed.clientHeight;
-    const deltaX = (e.clientX - drag.startX) * scaleX;
-    const deltaY = (e.clientY - drag.startY) * scaleY;
+  // The DS crop view's move / resize buttons report semantic steps;
+  // the step size (a fraction of the image) is the host's, following
+  // the app host's nudge contract (5% of the image dimension).
+  const nudgeCrop = (deltaX: number, deltaY: number, resize = false) => {
     setCropRect(
-      drag.mode === 'move'
-        ? moveCropRect(
-            drag.startRect,
-            deltaX,
-            deltaY,
-            effectiveNaturalSize.width,
-            effectiveNaturalSize.height,
-          )
-        : resizeCropRect(
-            drag.startRect,
-            deltaX,
-            deltaY,
-            effectiveNaturalSize.width,
-            effectiveNaturalSize.height,
-          ),
-    );
-  };
-
-  const handleCropPointerUp = () => {
-    dragStateRef.current = null;
-  };
-
-  const handleCropBoxKeyDown = (e: React.KeyboardEvent) => {
-    const stepX = Math.max(1, Math.round(effectiveNaturalSize.width * 0.02));
-    const stepY = Math.max(1, Math.round(effectiveNaturalSize.height * 0.02));
-    const deltaByKey: Record<string, {x: number; y: number}> = {
-      ArrowLeft: {x: -stepX, y: 0},
-      ArrowRight: {x: stepX, y: 0},
-      ArrowUp: {x: 0, y: -stepY},
-      ArrowDown: {x: 0, y: stepY},
-    };
-    const delta = deltaByKey[e.key];
-    if (!delta) {
-      return;
-    }
-    e.preventDefault();
-    setCropRect(
-      e.shiftKey
+      resize
         ? resizeCropRect(
             effectiveCropRect,
-            delta.x,
-            delta.y,
+            deltaX,
+            deltaY,
             effectiveNaturalSize.width,
             effectiveNaturalSize.height,
           )
         : moveCropRect(
             effectiveCropRect,
-            delta.x,
-            delta.y,
+            deltaX,
+            deltaY,
             effectiveNaturalSize.width,
             effectiveNaturalSize.height,
           ),
@@ -785,20 +717,6 @@ export const RecipeFormHost = ({
     setTips(prev => prev.map((tip, i) => (i === index ? value : tip)));
   };
 
-  const moveTip = (index: number, direction: -1 | 1) => {
-    setTips(prev => {
-      const target = index + direction;
-      /* c8 ignore next 3 -- the move buttons are disabled at the list bounds, so an out-of-range target cannot be requested */
-      if (target < 0 || target >= prev.length) {
-        return prev;
-      }
-      const next = [...prev];
-      const [moved] = next.splice(index, 1);
-      next.splice(target, 0, moved as string);
-      return next;
-    });
-  };
-
   const toggleInstructionIngredient = (
     instructionKey: string,
     ingredientId: string,
@@ -891,6 +809,28 @@ export const RecipeFormHost = ({
   const handleFormDragEnd = (event: DragEndEvent) => {
     if (instructions.some(row => row.key === event.active.id)) {
       handleKeyedDragEnd(event, instructions, setInstructions);
+      return;
+    }
+    // Tip rows carry positional keys (tip-<index>): a drag end that
+    // addresses two tip rows reorders the host's string list by those
+    // positions (the DS tips editor reorders by drag only, #1056).
+    const tipIndexOf = (id: string | number): number => {
+      const match = /^tip-(\d+)$/.exec(String(id));
+      return match ? Number(match[1]) : -1;
+    };
+    const from = tipIndexOf(event.active.id);
+    const to = event.over ? tipIndexOf(event.over.id) : -1;
+    if (from !== -1 && to !== -1 && from !== to) {
+      setTips(prev => {
+        const next = [...prev];
+        const [moved] = next.splice(from, 1);
+        /* c8 ignore next 3 -- the drag ids address live tip rows, so the splice always yields the moved tip */
+        if (moved === undefined) {
+          return prev;
+        }
+        next.splice(to, 0, moved);
+        return next;
+      });
     }
   };
 
@@ -1093,11 +1033,12 @@ export const RecipeFormHost = ({
       ? withImageCacheKey(imageUrl, imageCacheKey)
       : imageUrl);
 
-  // Ingredient linking (#643 tranche 2c): the DS form page has no
-  // slot for per-step linking, so — like the image picker flow — the
-  // linking section and its walk-through dialog are host-rendered.
-  // The walk-through is hidden while content is locked (the form
-  // submits the initial instructions untouched in that mode).
+  // Ingredient linking (#643 tranche 2c): the linking section and its
+  // walk-through render through the DS form page's `ingredientLinks` /
+  // `ingredientLinking` data props (#1056, adopted in #814); the host
+  // keeps the link data and the walk state. The section and the
+  // walk-through are hidden while content is locked (the form submits
+  // the initial instructions untouched in that mode).
   const namedIngredients = ingredients.filter(
     ingredient => ingredient.name.trim().length > 0,
   );
@@ -1122,24 +1063,6 @@ export const RecipeFormHost = ({
       )
       .filter((name): name is string => Boolean(name?.trim()));
 
-  const dialogButtonStyle = {
-    borderRadius: 8,
-    border: 'none',
-    backgroundColor: eciperayTheme.semantic.primary,
-    padding: '8px 16px',
-    fontSize: tokens.typography.fontSize.sm,
-    fontFamily: tokens.typography.fontFamily.sans,
-    fontWeight: tokens.typography.fontWeight.medium,
-    color: '#ffffff',
-    cursor: 'pointer',
-  } as const;
-  const dialogSecondaryButtonStyle = {
-    ...dialogButtonStyle,
-    border: `1px solid ${tokens.colors.gray.gray4}`,
-    backgroundColor: '#ffffff',
-    color: tokens.colors.gray.gray8,
-  } as const;
-
   return (
     <div
       onPaste={handleFormPaste}
@@ -1147,354 +1070,17 @@ export const RecipeFormHost = ({
         e.preventDefault();
       }}
       onDrop={handleFormDrop}
-      // The design-system shell pages place this host as a flex child of
-      // their ScreenContainer column, and RecipeFormPage's scroll region
-      // is flex:1 — the wrapper must pass the column's height through
-      // (flex column, grow, shrinkable), or the region collapses to zero
-      // height on web and the form's controls become unreachable.
-      style={{display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0}}
     >
-      {contentLocked ? null : (
-        <section
-          aria-label={i18n._({
-            id: 'recipeForm.ingredientLinksLabel',
-            message: 'Ingredient links',
-          })}
-          style={{
-            border: `1px solid ${tokens.colors.gray.gray4}`,
-            borderRadius: 8,
-            padding: tokens.spacing[3],
-            marginBottom: tokens.spacing[3],
-          }}
-        >
-          <h2
-            style={{
-              margin: 0,
-              fontSize: tokens.typography.fontSize.md,
-              fontWeight: tokens.typography.fontWeight.semibold,
-              color: tokens.colors.gray.gray10,
-            }}
-          >
-            {i18n._({
-              id: 'recipeForm.ingredientLinksHeading',
-              message: 'Ingredient links',
-            })}
-          </h2>
-          <p
-            style={{
-              margin: 0,
-              marginTop: tokens.spacing[1],
-              fontSize: tokens.typography.fontSize.sm,
-              color: tokens.colors.gray.gray8,
-            }}
-          >
-            {i18n._({
-              id: 'recipeForm.ingredientLinksIntro',
-              message:
-                'Link each step to the ingredients it uses so cook mode can show only what a step needs.',
-            })}
-          </p>
-          {instructions.length > 0 && namedIngredients.length > 0 ? (
-            <ul
-              style={{
-                margin: 0,
-                marginTop: tokens.spacing[2],
-                paddingLeft: tokens.spacing[4],
-                fontSize: tokens.typography.fontSize.sm,
-                color: tokens.colors.gray.gray8,
-              }}
-            >
-              {instructions.map((instruction, index) => {
-                const names = linkedIngredientNames(instruction);
-                return (
-                  <li key={instruction.key}>
-                    {i18n._({
-                      id: 'recipeForm.stepLinkSummary',
-                      message: 'Step {step}: {names}',
-                      values: {
-                        step: index + 1,
-                        names:
-                          names.length > 0
-                            ? names.join(', ')
-                            : i18n._({
-                                id: 'recipeForm.stepLinkNone',
-                                message: 'no ingredients linked',
-                              }),
-                      },
-                    })}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p
-              style={{
-                margin: 0,
-                marginTop: tokens.spacing[2],
-                fontSize: tokens.typography.fontSize.sm,
-                color: tokens.colors.gray.gray8,
-              }}
-            >
-              {i18n._({
-                id: 'recipeForm.ingredientLinksEmpty',
-                message:
-                  'Add ingredient names and steps first, then link them here.',
-              })}
-            </p>
-          )}
-          {unreferencedIngredients.length > 0 ? (
-            <p
-              role="alert"
-              style={{
-                margin: 0,
-                marginTop: tokens.spacing[2],
-                fontSize: tokens.typography.fontSize.sm,
-                color: tokens.colors.danger.danger7,
-              }}
-            >
-              {i18n._({
-                id: 'recipeForm.unreferencedIngredientsWarning',
-                message:
-                  'Not linked to any step: {names}. Link them so cook mode does not miss them.',
-                values: {
-                  names: unreferencedIngredients
-                    .map(ingredient => ingredient.name.trim())
-                    .join(', '),
-                },
-              })}
-            </p>
-          ) : null}
-          {aiLinkError ? (
-            <p
-              role="alert"
-              style={{
-                margin: 0,
-                marginTop: tokens.spacing[2],
-                fontSize: tokens.typography.fontSize.sm,
-                color: tokens.colors.danger.danger7,
-              }}
-            >
-              {aiLinkError}
-            </p>
-          ) : null}
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: tokens.spacing[3],
-              marginTop: tokens.spacing[3],
-            }}
-          >
-            <button
-              type="button"
-              style={dialogSecondaryButtonStyle}
-              disabled={
-                namedIngredients.length === 0 || instructions.length === 0
-              }
-              onClick={() => {
-                setLinkingStepIndex(0);
-              }}
-            >
-              {i18n._({
-                id: 'recipeForm.linkIngredients',
-                message: 'Link ingredients',
-              })}
-            </button>
-            {recipeId ? (
-              <button
-                type="button"
-                style={{
-                  ...dialogSecondaryButtonStyle,
-                  cursor: aiLinking ? 'not-allowed' : 'pointer',
-                  opacity: aiLinking ? 0.5 : 1,
-                }}
-                disabled={aiLinking}
-                onClick={() => {
-                  void handleAiLinkIngredients();
-                }}
-              >
-                {aiLinking
-                  ? i18n._({
-                      id: 'recipeForm.suggestingLinks',
-                      message: 'Suggesting links…',
-                    })
-                  : i18n._({
-                      id: 'recipeForm.suggestLinksWithAi',
-                      message: 'Suggest links',
-                    })}
-              </button>
-            ) : null}
-          </div>
-        </section>
-      )}
-      {contentLocked ? null : (
-        <section
-          aria-label={i18n._({
-            id: 'recipeForm.tipsLabel',
-            message: 'Tips',
-          })}
-          style={{
-            border: `1px solid ${tokens.colors.gray.gray4}`,
-            borderRadius: 8,
-            padding: tokens.spacing[3],
-            marginBottom: tokens.spacing[3],
-          }}
-        >
-          <h2
-            style={{
-              margin: 0,
-              fontSize: tokens.typography.fontSize.md,
-              fontWeight: tokens.typography.fontWeight.semibold,
-              color: tokens.colors.gray.gray10,
-            }}
-          >
-            {i18n._({
-              id: 'recipeForm.tipsHeading',
-              message: 'Tips',
-            })}
-          </h2>
-          <p
-            style={{
-              margin: 0,
-              marginTop: tokens.spacing[1],
-              fontSize: tokens.typography.fontSize.sm,
-              color: tokens.colors.gray.gray8,
-            }}
-          >
-            {i18n._({
-              id: 'recipeForm.tipsIntro',
-              message:
-                'Short tips shown at the bottom of the recipe, in the order listed. Up to 10 tips, 280 characters each.',
-            })}
-          </p>
-          {tips.length === 0 ? (
-            <p
-              style={{
-                margin: 0,
-                marginTop: tokens.spacing[2],
-                fontSize: tokens.typography.fontSize.sm,
-                color: tokens.colors.gray.gray8,
-              }}
-            >
-              {i18n._({
-                id: 'recipeForm.tipsEmpty',
-                message: 'No tips yet.',
-              })}
-            </p>
-          ) : (
-            <ul
-              style={{
-                listStyle: 'none',
-                margin: 0,
-                marginTop: tokens.spacing[2],
-                padding: 0,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: tokens.spacing[2],
-              }}
-            >
-              {tips.map((tip, index) => (
-                <li
-                  key={index}
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    gap: tokens.spacing[2],
-                    alignItems: 'center',
-                  }}
-                >
-                  <input
-                    type="text"
-                    aria-label={i18n._({
-                      id: 'recipeForm.tipFieldLabel',
-                      message: 'Tip {position}',
-                      values: {position: index + 1},
-                    })}
-                    value={tip}
-                    maxLength={280}
-                    onChange={e => {
-                      updateTip(index, e.target.value);
-                    }}
-                    style={{
-                      flex: '1 1 240px',
-                      border: `1px solid ${tokens.colors.gray.gray4}`,
-                      borderRadius: 8,
-                      padding: '8px 12px',
-                      fontSize: tokens.typography.fontSize.sm,
-                      fontFamily: tokens.typography.fontFamily.sans,
-                    }}
-                  />
-                  <button
-                    type="button"
-                    style={dialogSecondaryButtonStyle}
-                    disabled={index === 0}
-                    onClick={() => {
-                      moveTip(index, -1);
-                    }}
-                  >
-                    {i18n._({
-                      id: 'recipeForm.moveTipUp',
-                      message: 'Move tip {position} up',
-                      values: {position: index + 1},
-                    })}
-                  </button>
-                  <button
-                    type="button"
-                    style={dialogSecondaryButtonStyle}
-                    disabled={index === tips.length - 1}
-                    onClick={() => {
-                      moveTip(index, 1);
-                    }}
-                  >
-                    {i18n._({
-                      id: 'recipeForm.moveTipDown',
-                      message: 'Move tip {position} down',
-                      values: {position: index + 1},
-                    })}
-                  </button>
-                  <button
-                    type="button"
-                    style={dialogSecondaryButtonStyle}
-                    onClick={() => {
-                      setTips(prev =>
-                        prev.filter((_, i) => i !== index),
-                      );
-                    }}
-                  >
-                    {i18n._({
-                      id: 'recipeForm.removeTip',
-                      message: 'Remove tip {position}',
-                      values: {position: index + 1},
-                    })}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div style={{marginTop: tokens.spacing[3]}}>
-            <button
-              type="button"
-              style={dialogSecondaryButtonStyle}
-              disabled={tips.length >= 10}
-              onClick={() => {
-                setTips(prev => [...prev, '']);
-              }}
-            >
-              {i18n._({
-                id: 'recipeForm.addTip',
-                message: 'Add tip',
-              })}
-            </button>
-          </div>
-        </section>
-      )}
       <DndContext
         sensors={dragSensors}
         collisionDetection={closestCenter}
         onDragEnd={handleFormDragEnd}
       >
         <SortableContext
-          items={instructions.map(row => row.key)}
+          items={[
+            ...instructions.map(row => row.key),
+            ...tips.map((_, index) => `tip-${index}`),
+          ]}
           strategy={verticalListSortingStrategy}
         >
           <RecipeFormPage
@@ -1697,6 +1283,170 @@ export const RecipeFormHost = ({
                 />
               ),
             }}
+            tips={{
+              // The host's tip rows are plain strings; the DS editor
+              // keys rows, so the row key is positional (tip-<index>)
+              // and the intents fold back onto that index.
+              rows: tips.map((tip, index) => ({
+                key: `tip-${index}`,
+                text: tip,
+              })),
+              onTextChange: (rowKey, value) => {
+                updateTip(Number(rowKey.slice('tip-'.length)), value);
+              },
+              onRemove: rowKey => {
+                const index = Number(rowKey.slice('tip-'.length));
+                setTips(prev => prev.filter((_, i) => i !== index));
+              },
+              // The host caps the list at 10 tips (#635): at the cap
+              // the add action is not offered (the DS editor has no
+              // disabled add state).
+              ...(tips.length >= 10
+                ? {}
+                : {
+                    onAdd: () => {
+                      setTips(prev => [...prev, '']);
+                    },
+                  }),
+              renderDragHandle: (row, index, grip) => (
+                <SortableDragHandle
+                  rowKey={row.key}
+                  grip={grip}
+                  label={i18n._({
+                    id: 'recipeForm.reorderTip',
+                    message: 'Reorder tip {position}',
+                    values: {position: index + 1},
+                  })}
+                />
+              ),
+            }}
+            pendingImage={
+              pendingFile && pendingPreviewUrl && !cropOpen
+                ? {
+                    imageUri: pendingPreviewUrl,
+                    onUse: acceptPendingImage,
+                    // Crop is offered only once the pending selection
+                    // has decoded (see the decode effect above), so
+                    // crop rectangles are always in real pixels.
+                    ...(naturalSize ? {onCrop: openCrop} : {}),
+                    onDiscard: clearPendingSelection,
+                  }
+                : null
+            }
+            imageCrop={
+              cropOpen && pendingFile && pendingPreviewUrl
+                ? {
+                    imageUri: pendingPreviewUrl,
+                    imageWidth: effectiveNaturalSize.width,
+                    imageHeight: effectiveNaturalSize.height,
+                    cropRect: effectiveCropRect,
+                    error: cropError,
+                    isBusy: cropBusy,
+                    onNudge: direction => {
+                      const stepX = Math.round(
+                        effectiveNaturalSize.width * 0.05,
+                      );
+                      const stepY = Math.round(
+                        effectiveNaturalSize.height * 0.05,
+                      );
+                      if (direction === 'left') {
+                        nudgeCrop(-stepX, 0);
+                      } else if (direction === 'right') {
+                        nudgeCrop(stepX, 0);
+                      } else if (direction === 'up') {
+                        nudgeCrop(0, -stepY);
+                      } else {
+                        nudgeCrop(0, stepY);
+                      }
+                    },
+                    onGrow: () => {
+                      nudgeCrop(
+                        Math.round(effectiveNaturalSize.width * 0.05),
+                        Math.round(effectiveNaturalSize.height * 0.05),
+                        true,
+                      );
+                    },
+                    onShrink: () => {
+                      nudgeCrop(
+                        -Math.round(effectiveNaturalSize.width * 0.05),
+                        -Math.round(effectiveNaturalSize.height * 0.05),
+                        true,
+                      );
+                    },
+                    onApply: () => {
+                      void applyCrop();
+                    },
+                    onCancel: cancelCrop,
+                  }
+                : null
+            }
+            ingredientLinks={
+              contentLocked
+                ? null
+                : {
+                    steps: instructions.map(instruction => ({
+                      key: instruction.key,
+                      linkedIngredientNames:
+                        linkedIngredientNames(instruction),
+                    })),
+                    unreferencedIngredientNames:
+                      unreferencedIngredients.map(ingredient =>
+                        ingredient.name.trim(),
+                      ),
+                    error: aiLinkError,
+                    canLink:
+                      namedIngredients.length > 0 &&
+                      instructions.length > 0,
+                    onLinkIngredients: () => {
+                      setLinkingStepIndex(0);
+                    },
+                    isSuggestingLinks: aiLinking,
+                    // The AI suggestion only exists for a saved recipe.
+                    ...(recipeId
+                      ? {
+                          onSuggestLinks: () => {
+                            void handleAiLinkIngredients();
+                          },
+                        }
+                      : {}),
+                  }
+            }
+            ingredientLinking={
+              linkingInstruction && linkingStepIndex !== null
+                ? {
+                    stepIndex: linkingStepIndex,
+                    stepCount: instructions.length,
+                    stepBody: linkingInstruction.body,
+                    ingredients: namedIngredients.map(ingredient => {
+                      const ingredientId = formIngredientLinkId(ingredient);
+                      return {
+                        id: ingredientId,
+                        name: ingredient.name.trim(),
+                        checked: (
+                          /* c8 ignore start -- form rows always carry an ingredientReferences array from the row constructors */
+                          linkingInstruction.ingredientReferences ?? []
+                          /* c8 ignore stop */
+                        ).includes(ingredientId),
+                      };
+                    }),
+                    onToggleIngredient: ingredientId => {
+                      toggleInstructionIngredient(
+                        linkingInstruction.key,
+                        ingredientId,
+                      );
+                    },
+                    onPreviousStep: () => {
+                      setLinkingStepIndex(linkingStepIndex - 1);
+                    },
+                    onNextStep: () => {
+                      setLinkingStepIndex(linkingStepIndex + 1);
+                    },
+                    onDone: () => {
+                      setLinkingStepIndex(null);
+                    },
+                  }
+                : null
+            }
             submitLabel={submitLabel}
             isSubmitting={loading}
             submitError={error}
@@ -1707,13 +1457,16 @@ export const RecipeFormHost = ({
         </SortableContext>
       </DndContext>
       {/* The DS image view's pick / take-photo intents land here: the
-          hidden file inputs the #124 contract leaves with the host. */}
+          file inputs the #124 contract leaves with the host, hidden
+          via the `hidden` attribute (the UA stylesheet's display:
+          none) — the no-inline-style pattern for host file inputs
+          (#815). */}
       <input
         ref={browseInputRef}
         id="recipe-image-upload"
         type="file"
         accept="image/jpeg,image/png,image/gif,image/webp"
-        style={{display: 'none'}}
+        hidden
         disabled={imageBusy}
         onChange={e => {
           acceptImage(e.target.files?.[0] ?? null);
@@ -1726,460 +1479,13 @@ export const RecipeFormHost = ({
         type="file"
         accept="image/jpeg,image/png,image/gif,image/webp"
         capture="environment"
-        style={{display: 'none'}}
+        hidden
         disabled={imageBusy}
         onChange={e => {
           acceptImage(e.target.files?.[0] ?? null);
           e.target.value = '';
         }}
       />
-      {pendingFile && pendingPreviewUrl && !cropOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={i18n._({
-            id: 'recipeForm.selectedImageLabel',
-            message: 'Selected recipe image',
-          })}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 50,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: 'rgb(0 0 0 / 0.6)',
-            padding: tokens.spacing[4],
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: '#ffffff',
-              borderRadius: 8,
-              padding: tokens.spacing[4],
-              maxWidth: 560,
-              width: '100%',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-            }}
-          >
-            <img
-              src={pendingPreviewUrl}
-              alt={i18n._({
-                id: 'recipeForm.recipePreviewAlt',
-                message: 'Recipe preview',
-              })}
-              onLoad={handlePendingImageLoad}
-              onError={handlePendingPreviewError}
-              style={{
-                display: 'block',
-                marginLeft: 'auto',
-                marginRight: 'auto',
-                objectFit: 'contain',
-                width: '100%',
-                maxHeight: 256,
-              }}
-            />
-            {previewError ? (
-              <p
-                role="alert"
-                style={{
-                  margin: 0,
-                  marginTop: tokens.spacing[2],
-                  fontSize: tokens.typography.fontSize.sm,
-                  color: tokens.colors.danger.danger7,
-                }}
-              >
-                {previewError}
-              </p>
-            ) : null}
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: tokens.spacing[3],
-                marginTop: tokens.spacing[4],
-              }}
-            >
-              <button
-                type="button"
-                style={dialogButtonStyle}
-                onClick={acceptPendingImage}
-              >
-                {i18n._({id: 'recipeForm.useImage', message: 'Use image'})}
-              </button>
-              {/* Disabled until the preview loads: crop rectangles are
-                  in the real image's pixel space, so a rect computed
-                  from the fallback dimensions before load would crop
-                  the wrong region. */}
-              <button
-                type="button"
-                style={{
-                  ...dialogSecondaryButtonStyle,
-                  cursor: !naturalSize ? 'not-allowed' : 'pointer',
-                  opacity: !naturalSize ? 0.5 : 1,
-                }}
-                disabled={!naturalSize}
-                onClick={openCrop}
-              >
-                {i18n._({id: 'recipeForm.cropImage', message: 'Crop image'})}
-              </button>
-              <button
-                type="button"
-                style={{
-                  ...dialogButtonStyle,
-                  backgroundColor: tokens.colors.gray.gray2,
-                  color: tokens.colors.gray.gray8,
-                }}
-                onClick={clearPendingSelection}
-              >
-                {i18n._({
-                  id: 'recipeForm.discardSelectedImage',
-                  message: 'Discard selected image',
-                })}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-      {cropOpen && pendingFile && pendingPreviewUrl ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={i18n._({
-            id: 'recipeForm.cropDialogLabel',
-            message: 'Crop recipe image',
-          })}
-          onKeyDown={e => {
-            if (e.key === 'Escape' && !cropBusy) {
-              cancelCrop();
-            }
-          }}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 50,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: 'rgb(0 0 0 / 0.6)',
-            padding: tokens.spacing[4],
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: '#ffffff',
-              borderRadius: 8,
-              padding: tokens.spacing[4],
-              maxWidth: 560,
-              width: '100%',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-            }}
-          >
-            <p
-              style={{
-                margin: 0,
-                marginBottom: tokens.spacing[3],
-                fontSize: tokens.typography.fontSize.sm,
-                fontWeight: tokens.typography.fontWeight.medium,
-                color: tokens.colors.gray.gray8,
-              }}
-            >
-              {i18n._({
-                id: 'recipeForm.cropInstructions',
-                message:
-                  'Crop image — drag the box to move it, drag its corner to resize, or focus it and use the arrow keys (Shift + arrow keys resizes).',
-              })}
-            </p>
-            <div
-              style={{
-                position: 'relative',
-                width: '100%',
-                maxWidth: 480,
-                marginLeft: 'auto',
-                marginRight: 'auto',
-              }}
-            >
-              <img
-                ref={cropImageRef}
-                src={pendingPreviewUrl}
-                alt={i18n._({
-                  id: 'recipeForm.imageToCropAlt',
-                  message: 'Image to crop',
-                })}
-                onLoad={handlePendingImageLoad}
-                style={{display: 'block', width: '100%'}}
-              />
-              <div
-                ref={cropBoxRef}
-                role="group"
-                tabIndex={0}
-                aria-label={i18n._({
-                  id: 'recipeForm.cropAreaLabel',
-                  message:
-                    'Crop area. Arrow keys move the crop area; Shift plus arrow keys resize it.',
-                })}
-                onPointerDown={handleCropPointerDown('move')}
-                onPointerMove={handleCropPointerMove}
-                onPointerUp={handleCropPointerUp}
-                onKeyDown={handleCropBoxKeyDown}
-                style={{
-                  position: 'absolute',
-                  ...cropBoxPercent,
-                  border: `2px solid ${eciperayTheme.semantic.primary}`,
-                  backgroundColor: 'rgb(194 65 12 / 0.15)',
-                  cursor: 'move',
-                  touchAction: 'none',
-                  boxSizing: 'border-box',
-                }}
-              >
-                <div
-                  aria-hidden="true"
-                  onPointerDown={handleCropPointerDown('resize')}
-                  onPointerMove={handleCropPointerMove}
-                  onPointerUp={handleCropPointerUp}
-                  style={{
-                    position: 'absolute',
-                    right: -8,
-                    bottom: -8,
-                    width: 16,
-                    height: 16,
-                    borderRadius: 4,
-                    backgroundColor: eciperayTheme.semantic.primary,
-                    cursor: 'nwse-resize',
-                    touchAction: 'none',
-                  }}
-                />
-              </div>
-            </div>
-            {cropError ? (
-              <p
-                role="alert"
-                style={{
-                  margin: 0,
-                  marginTop: tokens.spacing[2],
-                  fontSize: tokens.typography.fontSize.sm,
-                  color: tokens.colors.danger.danger7,
-                }}
-              >
-                {cropError}
-              </p>
-            ) : null}
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: tokens.spacing[3],
-                marginTop: tokens.spacing[4],
-              }}
-            >
-              <button
-                type="button"
-                style={{
-                  ...dialogButtonStyle,
-                  cursor: cropBusy ? 'not-allowed' : 'pointer',
-                  opacity: cropBusy ? 0.5 : 1,
-                }}
-                disabled={cropBusy}
-                onClick={() => {
-                  void applyCrop();
-                }}
-              >
-                {cropBusy
-                  ? i18n._({id: 'recipeForm.cropping', message: 'Cropping…'})
-                  : i18n._({id: 'recipeForm.applyCrop', message: 'Apply crop'})}
-              </button>
-              <button
-                type="button"
-                style={{
-                  ...dialogSecondaryButtonStyle,
-                  cursor: cropBusy ? 'not-allowed' : 'pointer',
-                  opacity: cropBusy ? 0.5 : 1,
-                }}
-                disabled={cropBusy}
-                onClick={cancelCrop}
-              >
-                {i18n._({id: 'recipeForm.cancelCrop', message: 'Cancel crop'})}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-      {linkingInstruction && linkingStepIndex !== null ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={i18n._({
-            id: 'recipeForm.linkStepDialogLabel',
-            message: 'Link ingredients for step {step}',
-            values: {step: linkingStepIndex + 1},
-          })}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 50,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: 'rgb(0 0 0 / 0.6)',
-            padding: tokens.spacing[4],
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: '#ffffff',
-              borderRadius: 8,
-              padding: tokens.spacing[4],
-              maxWidth: 560,
-              width: '100%',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-            }}
-          >
-            <h2
-              style={{
-                margin: 0,
-                fontSize: tokens.typography.fontSize.md,
-                fontWeight: tokens.typography.fontWeight.semibold,
-                color: tokens.colors.gray.gray10,
-              }}
-            >
-              {i18n._({
-                id: 'recipeForm.linkStepHeading',
-                message: 'Step {step} of {total}',
-                values: {
-                  step: linkingStepIndex + 1,
-                  total: instructions.length,
-                },
-              })}
-            </h2>
-            <p
-              style={{
-                margin: 0,
-                marginTop: tokens.spacing[2],
-                fontSize: tokens.typography.fontSize.sm,
-                color: tokens.colors.gray.gray8,
-              }}
-            >
-              {linkingInstruction.body.trim() ||
-                i18n._({
-                  id: 'recipeForm.linkStepNoText',
-                  message: '(This step has no text yet)',
-                })}
-            </p>
-            <p
-              style={{
-                margin: 0,
-                marginTop: tokens.spacing[3],
-                fontSize: tokens.typography.fontSize.sm,
-                fontWeight: tokens.typography.fontWeight.medium,
-                color: tokens.colors.gray.gray8,
-              }}
-            >
-              {i18n._({
-                id: 'recipeForm.linkStepPrompt',
-                message: 'Check the ingredients this step uses:',
-              })}
-            </p>
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: tokens.spacing[2],
-                marginTop: tokens.spacing[2],
-              }}
-            >
-              {namedIngredients.map(ingredient => {
-                const ingredientId = formIngredientLinkId(ingredient);
-                const checked = (
-                  /* c8 ignore start -- form rows always carry an ingredientReferences array from the row constructors */
-                  linkingInstruction.ingredientReferences ?? []
-                  /* c8 ignore stop */
-                ).includes(ingredientId);
-                return (
-                  <label
-                    key={ingredient.key}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: tokens.spacing[2],
-                      fontSize: tokens.typography.fontSize.sm,
-                      color: tokens.colors.gray.gray10,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => {
-                        toggleInstructionIngredient(
-                          linkingInstruction.key,
-                          ingredientId,
-                        );
-                      }}
-                    />
-                    {ingredient.name.trim()}
-                  </label>
-                );
-              })}
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: tokens.spacing[3],
-                marginTop: tokens.spacing[4],
-              }}
-            >
-              <button
-                type="button"
-                style={{
-                  ...dialogSecondaryButtonStyle,
-                  cursor: linkingStepIndex === 0 ? 'not-allowed' : 'pointer',
-                  opacity: linkingStepIndex === 0 ? 0.5 : 1,
-                }}
-                disabled={linkingStepIndex === 0}
-                onClick={() => {
-                  setLinkingStepIndex(linkingStepIndex - 1);
-                }}
-              >
-                {i18n._({
-                  id: 'recipeForm.linkPreviousStep',
-                  message: 'Previous step',
-                })}
-              </button>
-              {linkingStepIndex < instructions.length - 1 ? (
-                <button
-                  type="button"
-                  style={dialogButtonStyle}
-                  onClick={() => {
-                    setLinkingStepIndex(linkingStepIndex + 1);
-                  }}
-                >
-                  {i18n._({
-                    id: 'recipeForm.linkNextStep',
-                    message: 'Next step',
-                  })}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                style={
-                  linkingStepIndex < instructions.length - 1
-                    ? dialogSecondaryButtonStyle
-                    : dialogButtonStyle
-                }
-                onClick={() => {
-                  setLinkingStepIndex(null);
-                }}
-              >
-                {i18n._({id: 'recipeForm.linkDone', message: 'Done'})}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 };

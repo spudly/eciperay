@@ -394,13 +394,6 @@ export default [
   // scoped to exactly its follow-on's files; remove a file from its
   // block as the follow-on fixes it, and remove the block when its
   // follow-on closes.
-  {
-    // #814 — web RecipeFormHost's inline dialog/layout styles
-    // (margin keys throughout its style objects).
-    files: ['packages/web/src/pages/RecipeFormHost.tsx'],
-    rules: {'no-margin-spacing/no-margin-spacing': 'off'},
-  },
-
 
   // ─── 10c. no-page-styling burn-down overrides (#803 follow-ons) ──────────
   // The rule lands green without a blanket disable list: the files
@@ -412,11 +405,6 @@ export default [
   {
     // #813 — app RecipeForm's Tamagui composition and inline styles.
     files: ['packages/app/src/hosts/recipe/RecipeForm.tsx'],
-    rules: {'no-page-styling/no-page-styling': 'off'},
-  },
-  {
-    // #814 — web RecipeFormHost's inline dialog/layout styles.
-    files: ['packages/web/src/pages/RecipeFormHost.tsx'],
     rules: {'no-page-styling/no-page-styling': 'off'},
   },
   {
