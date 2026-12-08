@@ -15,6 +15,7 @@ const storedRecipe = {
   servings: 1,
   prepTimeMin: null,
   cookTimeMin: null,
+  totalTimeMin: null,
   imageUrl: null,
   sourceUrl: null,
   ingredients: [

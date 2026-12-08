@@ -20,6 +20,7 @@ const storedRecipe = {
   servings: 1,
   prepTimeMin: 10,
   cookTimeMin: 30,
+  totalTimeMin: null,
   imageUrl: 'https://example.com/taffy.jpg',
   sourceUrl: 'https://example.com/source',
   ingredients: [
@@ -27,6 +28,7 @@ const storedRecipe = {
       id: 'ing-1',
       recipeVersionId: 'version-1',
       sortOrder: 0,
+      kind: 'ingredient' as const,
       name: 'sugar',
       quantity: 2,
       unit: 'cups',
@@ -37,6 +39,7 @@ const storedRecipe = {
       id: 'ing-2',
       recipeVersionId: 'version-1',
       sortOrder: 1,
+      kind: 'ingredient' as const,
       name: 'corn syrup',
       quantity: 1,
       unit: 'cup',
@@ -109,6 +112,7 @@ describe('buildRecipeUpdatePayload', () => {
     assert.deepEqual(payload['ingredients'], [
       {
         sortOrder: 0,
+        kind: 'ingredient',
         name: 'sugar',
         quantity: 2,
         unit: 'cups',
@@ -117,6 +121,7 @@ describe('buildRecipeUpdatePayload', () => {
       },
       {
         sortOrder: 1,
+        kind: 'ingredient',
         name: 'corn syrup',
         quantity: 1,
         unit: 'cup',
@@ -341,6 +346,7 @@ describe('client.updateRecipe', () => {
       servings: 2,
       prepTimeMin: 5,
       cookTimeMin: 15,
+      totalTimeMin: null,
       imageUrl: null,
       sourceUrl: null,
       ingredients: [
@@ -348,6 +354,7 @@ describe('client.updateRecipe', () => {
           id: 'ing-9',
           recipeVersionId: 'version-2',
           sortOrder: 0,
+          kind: 'ingredient' as const,
           name: 'sugar',
           quantity: 1,
           unit: 'cup',
@@ -1137,5 +1144,86 @@ describe('client meal plan writes', () => {
       /exactly once/,
     );
     assert.equal(putBodies(calls).length, 0);
+  });
+});
+
+describe('kind/title round-trip (#896)', () => {
+  test('stored heading rows and step titles survive a version edit payload', () => {
+    const sectioned = {
+      ...storedRecipe,
+      ingredients: [
+        {
+          id: 'ing-h',
+          recipeVersionId: 'version-1',
+          sortOrder: 0,
+          kind: 'heading' as const,
+          name: 'For the sauce',
+          quantity: null,
+          unit: null,
+          notes: null,
+          isOptional: false,
+        },
+        ...storedRecipe.ingredients.map((ingredient, index) => ({
+          ...ingredient,
+          sortOrder: index + 1,
+        })),
+      ],
+      instructions: [
+        {
+          id: 'step-h',
+          recipeVersionId: 'version-1',
+          stepNumber: 1,
+          kind: 'heading' as const,
+          title: null,
+          body: 'Make the sauce',
+          estimatedDurationMin: null,
+          ingredientReferences: [],
+        },
+        {
+          id: 'step-1',
+          recipeVersionId: 'version-1',
+          stepNumber: 2,
+          kind: 'step' as const,
+          title: 'Boil',
+          body: 'Boil to 260F',
+          estimatedDurationMin: 15,
+          ingredientReferences: [],
+        },
+      ],
+    };
+    const payload = buildRecipeUpdatePayload(sectioned, {servings: 8});
+    assert.deepEqual(payload['ingredients'], [
+      {
+        sortOrder: 0,
+        kind: 'heading',
+        name: 'For the sauce',
+        quantity: null,
+        unit: null,
+        notes: null,
+        isOptional: false,
+      },
+      {
+        sortOrder: 1,
+        kind: 'ingredient',
+        name: 'sugar',
+        quantity: 2,
+        unit: 'cups',
+        notes: null,
+        isOptional: false,
+      },
+      {
+        sortOrder: 2,
+        kind: 'ingredient',
+        name: 'corn syrup',
+        quantity: 1,
+        unit: 'cup',
+        notes: 'light',
+        isOptional: false,
+      },
+    ]);
+    assert.deepEqual(payload['instructions'], [
+      {stepNumber: 1, kind: 'heading', title: null, body: 'Make the sauce'},
+      {stepNumber: 2, kind: 'step', title: 'Boil', body: 'Boil to 260F'},
+    ]);
   });
 });

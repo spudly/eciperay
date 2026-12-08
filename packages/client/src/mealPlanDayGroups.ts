@@ -65,9 +65,9 @@ const MAX_FILLED_RANGE_DAYS = 31;
  *   groups: hosts then render the flat entry list, so such a plan still renders
  *   — never an error, never an empty page.
  */
-export const groupMealPlanEntriesByDay = (
+const seedEntriesByDay = (
   plan: MealPlanDetail,
-): MealPlanDayGroup[] => {
+): Map<string, MealPlanEntry[]> => {
   const byDay = new Map<string, MealPlanEntry[]>();
   const push = (day: string, entry: MealPlanEntry) => {
     const list = byDay.get(day);
@@ -85,6 +85,13 @@ export const groupMealPlanEntriesByDay = (
       push(day, entry);
     }
   }
+  return byDay;
+};
+
+const fillDeclaredRange = (
+  byDay: Map<string, MealPlanEntry[]>,
+  plan: MealPlanDetail,
+): void => {
   // Fill the declared range BEFORE the empty check: an empty plan
   // (the details-only create flow, #646 tranche 1) has no entries to
   // seed groups from, but its days must still render — they carry
@@ -100,6 +107,13 @@ export const groupMealPlanEntriesByDay = (
       }
     }
   }
+};
+
+export const groupMealPlanEntriesByDay = (
+  plan: MealPlanDetail,
+): MealPlanDayGroup[] => {
+  const byDay = seedEntriesByDay(plan);
+  fillDeclaredRange(byDay, plan);
   if (byDay.size === 0) {
     return [];
   }

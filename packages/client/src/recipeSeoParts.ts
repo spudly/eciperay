@@ -48,8 +48,11 @@ export const recipeCategoryLabel = (
 export const formatTotalTimeLabel = (
   prepTimeMin?: number | null,
   cookTimeMin?: number | null,
+  totalTimeMin?: number | null,
 ): string | undefined => {
-  const total = (prepTimeMin ?? 0) + (cookTimeMin ?? 0);
+  // A stored total (#899) is authoritative — it may be the only time a
+  // source provided; otherwise fall back to summing prep + cook.
+  const total = totalTimeMin ?? (prepTimeMin ?? 0) + (cookTimeMin ?? 0);
   if (total <= 0) {
     return undefined;
   }
@@ -59,6 +62,21 @@ export const formatTotalTimeLabel = (
   const hours = Math.floor(total / 60);
   const minutes = total % 60;
   return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
+};
+
+const remainingKeywords = (
+  tagNames: string[],
+  used: ReadonlySet<string>,
+): string[] => {
+  const keywords: string[] = [];
+  for (const name of tagNames) {
+    const key = name.toLowerCase();
+    if (used.has(key) || keywords.some(k => k.toLowerCase() === key)) {
+      continue;
+    }
+    keywords.push(name);
+  }
+  return keywords;
 };
 
 export const applyCategoryCuisineKeywords = (
@@ -82,14 +100,7 @@ export const applyCategoryCuisineKeywords = (
     used.add(cuisine.toLowerCase());
   }
   // Google: keywords must not duplicate category/cuisine values.
-  const keywords: string[] = [];
-  for (const name of tagNames) {
-    const key = name.toLowerCase();
-    if (used.has(key) || keywords.some(k => k.toLowerCase() === key)) {
-      continue;
-    }
-    keywords.push(name);
-  }
+  const keywords = remainingKeywords(tagNames, used);
   if (keywords.length > 0) {
     jsonLd['keywords'] = keywords.join(', ');
   }

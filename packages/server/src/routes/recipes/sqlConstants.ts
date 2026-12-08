@@ -22,7 +22,7 @@ export const buildListRecipesSql = (
   select r.id, r.visibility, r.slug, r.content_revision,
          r.cloned_from_recipe_id, r.star_rating, r.active_version_id,
          rv.id as version_id, rv.version_number, rv.title, rv.description,
-         rv.servings, rv.prep_time_min, rv.cook_time_min, rv.image_url,
+         rv.servings, rv.yield_text, rv.prep_time_min, rv.cook_time_min, rv.total_time_min, rv.image_url,
          rv.source_url, rv.created_via, rv.created_at, rv.updated_at,
          ${listNutritionAndRatingSelect},
          coalesce(
@@ -52,7 +52,7 @@ export const buildListSharedWithMeSql = (
   select r.id, r.visibility, r.slug, r.content_revision,
          r.cloned_from_recipe_id, r.star_rating, r.active_version_id,
          rv.id as version_id, rv.version_number, rv.title, rv.description,
-         rv.servings, rv.prep_time_min, rv.cook_time_min, rv.image_url,
+         rv.servings, rv.yield_text, rv.prep_time_min, rv.cook_time_min, rv.total_time_min, rv.image_url,
          rv.source_url, rv.created_via, rv.created_at, rv.updated_at,
          case when g.recipe_id is not null then 'individual' else 'family' end as shared_via,
          coalesce(g.granted_at, fg.created_at) as shared_granted_at,
@@ -91,10 +91,15 @@ export const buildListPublicRecipesSql = (
   sortDir: RecipeListSortDir,
   searchSql = '',
   relevanceScore = '(0)',
+  // Per-user hard-hide exclusion (#794 tranche 1): when the caller resolved
+  // an authenticated viewer, it passes the bind index holding that viewer's
+  // user id and the viewer's recipe_disinterest set is excluded. Anonymous
+  // callers pass nothing, so their SQL is byte-identical to before.
+  hideExclusionUserParam?: number,
 ) => `
   select r.id, r.slug, r.visibility,
-         rv.title, rv.description, rv.servings, rv.prep_time_min,
-         rv.cook_time_min, rv.image_url, rv.updated_at,
+         rv.title, rv.description, rv.servings, rv.yield_text, rv.prep_time_min,
+         rv.cook_time_min, rv.total_time_min, rv.image_url, rv.updated_at,
          case when u.show_author_on_public_recipes
            then u.display_name else null end as author_display_name,
          ${listNutritionAndRatingSelect},
@@ -111,7 +116,15 @@ export const buildListPublicRecipesSql = (
   left join tags t on t.id = rt.tag_id
   where r.visibility = 'public'
     ${ingredientFilterSql(3)}
-    ${nutritionFilterSql(4)}${searchSql}
+    ${nutritionFilterSql(4)}${searchSql}${
+      hideExclusionUserParam === undefined
+        ? ''
+        : `
+    and not exists (
+      select 1 from recipe_disinterest rd
+      where rd.recipe_id = r.id and rd.user_id = $${hideExclusionUserParam}
+    )`
+    }
   group by r.id, rv.id, u.display_name, u.show_author_on_public_recipes
   order by ${orderBySql(sort, sortDir, {relevanceScore})}
   limit $1 offset $2
@@ -128,10 +141,10 @@ export const LIST_PUBLIC_RECIPES_SITEMAP_SQL = `
 export const GET_RECIPE_DETAIL_SQL = `
   select r.id, r.user_id, r.visibility, r.slug, r.share_token_hash,
          r.content_revision, r.cloned_from_recipe_id,
-         r.provenance_source, r.provenance_detail,
+         r.provenance_source, r.provenance_detail, r.provenance_author,
          r.star_rating, r.active_version_id,
          rv.id as version_id, rv.version_number, rv.title, rv.description,
-         rv.servings, rv.prep_time_min, rv.cook_time_min, rv.image_url,
+         rv.servings, rv.yield_text, rv.prep_time_min, rv.cook_time_min, rv.total_time_min, rv.image_url,
          rv.source_url, coalesce(rv.tips, '[]'::jsonb) as tips,
          rv.created_via, rv.created_at, rv.updated_at,
          ${nutritionSelectSql},
@@ -139,7 +152,7 @@ export const GET_RECIPE_DETAIL_SQL = `
       select json_agg(
         jsonb_build_object(
           'id', i.id, 'recipeVersionId', i.recipe_version_id,
-          'sortOrder', i.sort_order, 'name', i.name,
+          'sortOrder', i.sort_order, 'kind', i.kind, 'name', i.name,
           'quantity', i.quantity, 'unit', i.unit, 'notes', i.notes,
           'isOptional', i.is_optional
         ) order by i.sort_order
@@ -151,7 +164,7 @@ export const GET_RECIPE_DETAIL_SQL = `
       select json_agg(
         jsonb_build_object(
           'id', ins.id, 'recipeVersionId', ins.recipe_version_id,
-          'stepNumber', ins.step_number, 'body', ins.body,
+          'stepNumber', ins.step_number, 'kind', ins.kind, 'title', ins.title, 'body', ins.body,
           'estimatedDurationMin', ins.estimated_duration_min,
           'ingredientReferences', ins.ingredient_references
         ) order by ins.step_number
@@ -173,10 +186,10 @@ export const GET_RECIPE_DETAIL_SQL = `
 export const GET_PUBLIC_RECIPE_DETAIL_SQL = `
   select r.id, r.user_id, r.visibility, r.slug, r.share_token_hash,
          r.content_revision, r.cloned_from_recipe_id,
-         r.provenance_source, r.provenance_detail,
+         r.provenance_source, r.provenance_detail, r.provenance_author,
          r.star_rating, r.active_version_id,
          rv.id as version_id, rv.version_number, rv.title, rv.description,
-         rv.servings, rv.prep_time_min, rv.cook_time_min, rv.image_url,
+         rv.servings, rv.yield_text, rv.prep_time_min, rv.cook_time_min, rv.total_time_min, rv.image_url,
          rv.source_url, coalesce(rv.tips, '[]'::jsonb) as tips,
          rv.created_via, rv.created_at, rv.updated_at,
          case when u.show_author_on_public_recipes
@@ -186,7 +199,7 @@ export const GET_PUBLIC_RECIPE_DETAIL_SQL = `
       select json_agg(
         jsonb_build_object(
           'id', i.id, 'recipeVersionId', i.recipe_version_id,
-          'sortOrder', i.sort_order, 'name', i.name,
+          'sortOrder', i.sort_order, 'kind', i.kind, 'name', i.name,
           'quantity', i.quantity, 'unit', i.unit, 'notes', i.notes,
           'isOptional', i.is_optional
         ) order by i.sort_order
@@ -198,7 +211,7 @@ export const GET_PUBLIC_RECIPE_DETAIL_SQL = `
       select json_agg(
         jsonb_build_object(
           'id', ins.id, 'recipeVersionId', ins.recipe_version_id,
-          'stepNumber', ins.step_number, 'body', ins.body,
+          'stepNumber', ins.step_number, 'kind', ins.kind, 'title', ins.title, 'body', ins.body,
           'estimatedDurationMin', ins.estimated_duration_min,
           'ingredientReferences', ins.ingredient_references
         ) order by ins.step_number

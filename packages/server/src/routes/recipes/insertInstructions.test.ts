@@ -1,4 +1,4 @@
-import {insertInstructions} from './queries.js';
+import {insertIngredients, insertInstructions} from './queries.js';
 import {cloneVersionChildren} from './versionQueries.js';
 
 type RecordedCall = {sql: string; params: unknown[]};
@@ -42,6 +42,8 @@ describe('insertInstructions ingredient references (#643)', () => {
     expect(insert?.params).toEqual([
       'version-1',
       1,
+      'step',
+      null,
       'Mix the flour and sugar.',
       '["ing-1","ing-2"]',
     ]);
@@ -55,7 +57,7 @@ describe('insertInstructions ingredient references (#643)', () => {
       queryFn,
     );
     const insert = calls.find(c => c.sql.startsWith('insert into instructions'));
-    expect(insert?.params[3]).toBe('[]');
+    expect(insert?.params[5]).toBe('[]');
   });
 
   test('rejects a reference to an ingredient outside the version, naming the dangling ID and inserting nothing', async () => {
@@ -113,6 +115,8 @@ describe('insertInstructions with a bare-array query function (#738)', () => {
     expect(insert?.params).toEqual([
       'version-1',
       1,
+      'step',
+      null,
       'Mix the flour and sugar.',
       '["ing-1","ing-2"]',
     ]);
@@ -200,5 +204,116 @@ describe('cloneVersionChildren ingredient references (#643, #737)', () => {
     await cloneVersionChildren('source-1', 'target-1', queryFn);
     const tagInsert = calls.find(c => c.sql.startsWith('insert into recipe_tags'));
     expect(tagInsert?.params).toEqual(['source-1', 'target-1']);
+  });
+});
+
+describe('insertInstructions heading rows and step titles (#896)', () => {
+  test('persists a heading row with a null title and no references, and trims a step title', async () => {
+    const {calls, queryFn} = makeQueryFn(['ing-1']);
+    await insertInstructions(
+      'version-1',
+      [
+        {stepNumber: 1, kind: 'heading', body: 'Make the dough'},
+        {
+          stepNumber: 2,
+          kind: 'step',
+          title: '  Mix  ',
+          body: 'Mix the flour.',
+          ingredientReferences: ['ing-1'],
+        },
+      ],
+      queryFn,
+    );
+    const inserts = calls.filter(c =>
+      c.sql.startsWith('insert into instructions'),
+    );
+    expect(inserts[0]?.params).toEqual([
+      'version-1',
+      1,
+      'heading',
+      null,
+      'Make the dough',
+      '[]',
+    ]);
+    expect(inserts[1]?.params).toEqual([
+      'version-1',
+      2,
+      'step',
+      'Mix',
+      'Mix the flour.',
+      '["ing-1"]',
+    ]);
+  });
+
+  test('an empty step title normalizes to null', async () => {
+    const {calls, queryFn} = makeQueryFn([]);
+    await insertInstructions(
+      'version-1',
+      [{stepNumber: 1, title: '   ', body: 'Preheat the oven.'}],
+      queryFn,
+    );
+    const insert = calls.find(c => c.sql.startsWith('insert into instructions'));
+    expect(insert?.params[3]).toBeNull();
+  });
+
+  test('rejects a heading row with empty text and inserts nothing', async () => {
+    const {calls, queryFn} = makeQueryFn([]);
+    await expect(
+      insertInstructions(
+        'version-1',
+        [{stepNumber: 1, kind: 'heading', body: '   '}],
+        queryFn,
+      ),
+    ).rejects.toThrow('instruction heading rows must have non-empty body text');
+    expect(
+      calls.some(c => c.sql.startsWith('insert into instructions')),
+    ).toBe(false);
+  });
+});
+
+describe('insertIngredients heading rows (#896)', () => {
+  test('persists the heading kind with the heading text in name', async () => {
+    const {calls, queryFn} = makeQueryFn([]);
+    await insertIngredients(
+      'version-1',
+      [
+        {
+          sortOrder: 0,
+          kind: 'heading',
+          name: 'For the dressing',
+          quantity: null,
+          unit: null,
+          notes: null,
+          isOptional: false,
+        },
+      ],
+      queryFn,
+    );
+    const insert = calls.find(c => c.sql.startsWith('insert into ingredients'));
+    expect(insert?.sql).toContain('kind');
+    expect(insert?.params).toContain('heading');
+    expect(insert?.params).toContain('For the dressing');
+  });
+
+  test('rejects an ingredient heading row with empty text', async () => {
+    const {queryFn} = makeQueryFn([]);
+    await expect(
+      (async () =>
+        insertIngredients(
+          'version-1',
+          [
+            {
+              sortOrder: 0,
+              kind: 'heading',
+              name: '  ',
+              quantity: null,
+              unit: null,
+              notes: null,
+              isOptional: false,
+            },
+          ],
+          queryFn,
+        ))(),
+    ).rejects.toThrow('ingredient heading rows must have non-empty name text');
   });
 });

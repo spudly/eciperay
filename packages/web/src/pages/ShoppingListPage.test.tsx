@@ -1,7 +1,7 @@
 import {queryKeys, shoppingListCheckedStorageKey} from '@eciperay/client';
 import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import {http, HttpResponse} from 'msw';
-import {Route, Routes} from 'react-router-dom';
+import {Route, Routes, useNavigate} from 'react-router-dom';
 import {vi} from 'vitest';
 
 import {PLAN_ID} from '../test/fixtures/meal.js';
@@ -23,6 +23,22 @@ const renderPage = (queryClient?: ReturnType<typeof makeQueryClient>) =>
       ...(queryClient ? {queryClient} : {}),
     },
   );
+
+const OTHER_PLAN_ID = '00000000-0000-4000-8000-000000000099';
+
+const GoToOtherPlan = () => {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        void navigate(`/meal-plans/${OTHER_PLAN_ID}/shopping-list`);
+      }}
+    >
+      Other plan
+    </button>
+  );
+};
 
 // The web test setup's mocked Supabase session is user-1 (see test/setup.ts).
 const STORAGE_KEY = shoppingListCheckedStorageKey('user-1', PLAN_ID);
@@ -116,6 +132,22 @@ describe('ShoppingListPage', () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBe(
       JSON.stringify(['flour', 'newer']),
     );
+  });
+
+  test('tolerates the list query being removed from the cache while mounted', async () => {
+    // Cache eviction under a mounted page must not crash it or prune
+    // anything: the page keeps its last list and stored checks survive.
+    const queryClient = makeQueryClient();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(['flour']));
+    await renderPage(queryClient);
+    expect(await screen.findByText('Flour')).toBeInTheDocument();
+    await act(async () => {
+      queryClient.removeQueries({
+        queryKey: queryKeys.mealPlanShoppingList(PLAN_ID),
+      });
+      await Promise.resolve();
+    });
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(JSON.stringify(['flour']));
   });
 
   test('a toggle does not prune checks stored by another tab', async () => {
@@ -226,6 +258,43 @@ describe('ShoppingListPage', () => {
     } finally {
       setItem.mockRestore();
     }
+  });
+
+  test('rebases the pruning baseline when the plan changes under the mounted page', async () => {
+    // Navigating between plans reuses the mounted page component with a
+    // new route param: the outer component must rebase its captured
+    // dataUpdateCount baseline onto the new plan, and the new plan's
+    // list must load and prune against that fresh baseline.
+    const otherStorageKey = shoppingListCheckedStorageKey(
+      'user-1',
+      OTHER_PLAN_ID,
+    );
+    localStorage.setItem(otherStorageKey, JSON.stringify(['flour', 'gone']));
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId/shopping-list"
+          element={
+            <>
+              <ShoppingListPage />
+              <GoToOtherPlan />
+            </>
+          }
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}/shopping-list`},
+    );
+    expect(await screen.findByText('Flour')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', {name: 'Other plan'}));
+    const checkbox = await screen.findByRole('checkbox', {name: /Flour/});
+    await waitFor(() => {
+      expect(checkbox).toHaveAttribute('aria-checked', 'true');
+    });
+    await waitFor(() => {
+      expect(localStorage.getItem(otherStorageKey)).toBe(
+        JSON.stringify(['flour']),
+      );
+    });
   });
 
   test('restores stored checks and prunes lines no longer on the list', async () => {

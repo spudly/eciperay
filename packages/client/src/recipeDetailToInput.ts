@@ -7,7 +7,7 @@ const mapIngredients = (
 ): RecipeFormInitial['ingredients'] =>
   [...ingredients]
     .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map(({id, sortOrder, name, quantity, unit, notes, isOptional}) => ({
+    .map(({id, sortOrder, kind, name, quantity, unit, notes, isOptional}) => ({
       key: id,
       // The persisted ID rides along (#643): instruction
       // ingredientReferences point at these IDs, and the server
@@ -15,6 +15,7 @@ const mapIngredients = (
       // references never dangle.
       id,
       sortOrder,
+      kind,
       name,
       quantity,
       unit,
@@ -27,9 +28,11 @@ const mapInstructions = (
 ): RecipeFormInitial['instructions'] =>
   [...instructions]
     .sort((a, b) => a.stepNumber - b.stepNumber)
-    .map(({id, stepNumber, body, ingredientReferences}) => ({
+    .map(({id, stepNumber, kind, title, body, ingredientReferences}) => ({
       key: id,
       stepNumber,
+      kind,
+      title,
       body,
       // Stored ingredient links (#643) enter the form so the editor
       // can show and correct them; dropping them here would erase
@@ -44,6 +47,7 @@ const mapContentToFormInitial = (detail: {
   servings: number;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
+  totalTimeMin: number | null;
   imageUrl: string | null;
   sourceUrl: string | null;
   tips?: string[];
@@ -56,6 +60,7 @@ const mapContentToFormInitial = (detail: {
   servings: detail.servings,
   prepTimeMin: detail.prepTimeMin,
   cookTimeMin: detail.cookTimeMin,
+  totalTimeMin: detail.totalTimeMin,
   imageUrl: detail.imageUrl,
   sourceUrl: detail.sourceUrl,
   tips: [...(detail.tips ?? [])],

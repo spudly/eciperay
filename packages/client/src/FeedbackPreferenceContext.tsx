@@ -26,8 +26,11 @@ export const FeedbackPreferenceContextProvider = ({
   enabled,
   setEnabled,
 }: {
+  /** Content that can consume the feedback preference via context. */
   children: ReactNode;
+  /** Whether the feedback shortcut preference is currently enabled. */
   enabled: boolean;
+  /** Updates the feedback shortcut preference. */
   setEnabled: (enabled: boolean) => void;
 }) => {
   const value = useMemo(() => ({enabled, setEnabled}), [enabled, setEnabled]);
@@ -61,8 +64,11 @@ export const FeedbackPreferenceProvider = ({
   storage,
   initialEnabled,
 }: {
+  /** Content that can consume the feedback preference via context. */
   children: ReactNode;
+  /** Storage used to persist the preference; when omitted, localStorage is used where available. */
   storage?: FeedbackShortcutStorage;
+  /** Initial enabled state; when provided, the stored value is not read. */
   initialEnabled?: boolean;
 }) => {
   const effectiveStorage = storage ?? localStorageFallback;

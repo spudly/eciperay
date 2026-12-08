@@ -1,4 +1,5 @@
 import {queryKeys} from '@eciperay/client';
+import type {AdminDataQualityImageBackfillResult} from '@eciperay/types';
 import {
   AdminDataQualityPage as AdminDataQualityPageView,
   type AdminDataQualityProvenance,
@@ -6,6 +7,7 @@ import {
   type AdminDataQualityWarning,
 } from '@spudly/ui';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useState} from 'react';
 
 import {eciperay} from '../lib/api.js';
 
@@ -18,6 +20,17 @@ import {buildAdminNav} from './adminNav.js';
  * `editorHref` deep link into the version editor for that recipe —
  * the DS page renders the warning as plain text without one, so the
  * host always supplies it.
+ *
+ * Backfill all (#903): the DS page carries the per-entry Generate
+ * image action; the host adds the queue-wide action above it. The
+ * server processes the no-image queue sequentially and reports a
+ * per-recipe outcome, and the host renders those outcomes as a
+ * list — attached recipes leave the queue on the refetch, failed
+ * ones stay queued and their outcome stays visible here. A failed
+ * per-entry generation surfaces through the DS page's own error
+ * alert: the server answers non-2xx for every non-attached outcome
+ * (#903), so the host's boolean failure contract fires instead of
+ * the failure reading as success.
  */
 export const AdminDataQualityPage = () => {
   const queryClient = useQueryClient();
@@ -57,6 +70,23 @@ export const AdminDataQualityPage = () => {
     onSuccess: invalidateQueue,
   });
 
+  const [backfillResults, setBackfillResults] = useState<
+    AdminDataQualityImageBackfillResult[] | null
+  >(null);
+  const [backfillFailed, setBackfillFailed] = useState(false);
+  const backfillAllMutation = useMutation({
+    mutationFn: () => eciperay.admin.generateAllImages(),
+    onSuccess: results => {
+      setBackfillResults(results.results);
+      setBackfillFailed(false);
+      invalidateQueue();
+    },
+    onError: () => {
+      setBackfillResults(null);
+      setBackfillFailed(true);
+    },
+  });
+
   // The DS page's failure contract (#374 pattern): a handler that
   // resolves `false` or rejects renders the page's own error alert,
   // so each action drives its mutation with mutateAsync and reports
@@ -87,8 +117,52 @@ export const AdminDataQualityPage = () => {
     ),
   }));
 
+  const noImageCount = (data?.items ?? []).filter(item =>
+    item.issues.includes('no-image'),
+  ).length;
+
   return (
-    <AdminDataQualityPageView
+    <>
+      {(noImageCount > 0 || backfillResults !== null || backfillFailed) && (
+        <section aria-label="Backfill missing images">
+          <h2>Missing images</h2>
+          <p>
+            {noImageCount === 1
+              ? '1 recipe in the queue has no image.'
+              : `${noImageCount} recipes in the queue have no image.`}
+          </p>
+          <button
+            type="button"
+            disabled={backfillAllMutation.isPending || noImageCount === 0}
+            onClick={() => {
+              backfillAllMutation.mutate();
+            }}
+          >
+            {backfillAllMutation.isPending
+              ? 'Backfilling images…'
+              : 'Backfill all missing images'}
+          </button>
+          {backfillFailed && (
+            <p role="alert">
+              Backfill all failed. No results were reported; the queue is
+              unchanged.
+            </p>
+          )}
+          {backfillResults && (
+            <ul aria-label="Backfill results">
+              {backfillResults.map(result => (
+                <li key={result.recipeId}>
+                  {result.title}:{' '}
+                  {result.outcome === 'attached'
+                    ? 'image generated'
+                    : `not generated (${result.outcome}) — still in the queue`}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      <AdminDataQualityPageView
       adminNav={buildAdminNav('data-quality')}
       rows={rows}
       loading={isLoading}
@@ -109,6 +183,7 @@ export const AdminDataQualityPage = () => {
       onMakePublic={recipeId =>
         runAction(() => makePublicMutation.mutateAsync(recipeId))
       }
-    />
+      />
+    </>
   );
 };

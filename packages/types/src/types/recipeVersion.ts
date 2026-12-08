@@ -34,8 +34,10 @@ export type RecipeVersionSummary = {
 export type RecipeVersionDetail = RecipeVersionSummary & {
   description: string | null;
   servings: number;
+  yieldText?: string | null;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
+  totalTimeMin: number | null;
   imageUrl: string | null;
   sourceUrl: string | null;
   /** Authored cooking tips (#635), in display order; empty when none. */
@@ -50,8 +52,10 @@ export type RecipeVersionInput = {
   title: string;
   description?: string | null;
   servings: number;
+  yieldText?: string | null;
   prepTimeMin?: number | null;
   cookTimeMin?: number | null;
+  totalTimeMin?: number | null;
   imageUrl?: string | null;
   sourceUrl?: string | null;
   /** Authored cooking tips (#635), in display order; omit to leave unchanged on edit endpoints that preserve omitted fields. */

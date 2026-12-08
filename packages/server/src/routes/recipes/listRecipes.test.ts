@@ -139,6 +139,7 @@ describe('GET /recipes', () => {
       title: 'Test Recipe',
       imageUrl: null,
       cookTimeMin: 30,
+      totalTimeMin: null,
     });
     expect(mockQuery).toHaveBeenCalledWith(expect.any(String), [
       'user-uuid-1',

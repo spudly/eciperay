@@ -8,6 +8,7 @@ const baseImport: RecipeImport = {
   servings: 4,
   prepTimeMin: 10,
   cookTimeMin: 20,
+  totalTimeMin: 30,
   sourceUrl: null,
   ingredients: [
     {
@@ -23,6 +24,16 @@ const baseImport: RecipeImport = {
 };
 
 describe('recipeImportToInput', () => {
+  test('carries the preserved yield text onto the input (#897)', () => {
+    const input = recipeImportToInput({
+      ...baseImport,
+      servings: 24,
+      yieldText: '24 cookies',
+    });
+    expect(input.servings).toBe(24);
+    expect(input.yieldText).toBe('24 cookies');
+  });
+
   test('sorts ingredients by sortOrder before renumbering', () => {
     const input = recipeImportToInput({
       ...baseImport,
@@ -84,6 +95,7 @@ describe('recipeImportToInput', () => {
     });
     expect(input.tagIds).toEqual([]);
     expect(input.sourceUrl).toBe('https://example.com/soup');
+    expect(input.totalTimeMin).toBe(30);
     expect(input.ingredients[0]?.sortOrder).toBe(0);
     expect(input.instructions[0]?.stepNumber).toBe(1);
   });

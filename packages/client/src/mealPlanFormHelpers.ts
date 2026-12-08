@@ -28,6 +28,33 @@ export type MealPlanFormDraft = {
   dayByKey: Record<string, string>;
 };
 
+type MealPlanFormDraftMaps = {
+  keys: string[];
+  quantities: Record<string, number>;
+  servings: Record<string, number>;
+  servingsToEat: Record<string, number>;
+  days: Record<string, string>;
+};
+
+const recordDraftEntry = (
+  maps: MealPlanFormDraftMaps,
+  entry: MealPlanDetail['entries'][number],
+): void => {
+  if (entry.type === 'meal') {
+    const key = mealPlanEntryKey('meal', entry.mealId);
+    maps.keys.push(key);
+    maps.quantities[key] = entry.quantity;
+    maps.days[key] = entry.day ?? '';
+  } else {
+    const key = mealPlanEntryKey('recipe', entry.recipeId);
+    maps.keys.push(key);
+    maps.quantities[key] = entry.quantity;
+    maps.servings[entry.recipeId] = entry.servingsToCook;
+    maps.servingsToEat[entry.recipeId] = entry.servingsToEat;
+    maps.days[key] = entry.day ?? '';
+  }
+};
+
 export const mealPlanFormDraftFromDetail = (
   plan: MealPlanDetail,
 ): MealPlanFormDraft => {
@@ -36,20 +63,9 @@ export const mealPlanFormDraftFromDetail = (
   const servings: Record<string, number> = {};
   const servingsToEat: Record<string, number> = {};
   const days: Record<string, string> = {};
+  const maps = {keys, quantities, servings, servingsToEat, days};
   for (const entry of plan.entries) {
-    if (entry.type === 'meal') {
-      const key = mealPlanEntryKey('meal', entry.mealId);
-      keys.push(key);
-      quantities[key] = entry.quantity;
-      days[key] = entry.day ?? '';
-    } else {
-      const key = mealPlanEntryKey('recipe', entry.recipeId);
-      keys.push(key);
-      quantities[key] = entry.quantity;
-      servings[entry.recipeId] = entry.servingsToCook;
-      servingsToEat[entry.recipeId] = entry.servingsToEat;
-      days[key] = entry.day ?? '';
-    }
+    recordDraftEntry(maps, entry);
   }
   return {
     title: plan.title,

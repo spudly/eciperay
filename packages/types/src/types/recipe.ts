@@ -33,6 +33,12 @@ export type RecipeProvenance = {
   /** Source URL for import_url, cookbook identification for
    * import_cookbook_photo, free text for other; null otherwise. */
   detail: string | null;
+  /**
+   * The source author's name as captured at import (#900): the
+   * schema.org `author` name on a URL import. Absent/null when the
+   * source named no author or the provenance was recorded another way.
+   */
+  author?: string | null;
 };
 
 export type RecipeListSort =
@@ -56,8 +62,11 @@ export type Recipe = {
   title: string;
   description: string | null;
   servings: number;
+  /** The yield as stated at the source (e.g. "24 cookies"), preserved alongside the numeric servings count; absent/null when no yield text was stated. */
+  yieldText?: string | null;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
+  totalTimeMin: number | null;
   imageUrl: string | null;
   sourceUrl: string | null;
   createdVia: VersionCreatedVia;
@@ -87,8 +96,10 @@ export type RecipeInput = {
   title: string;
   description?: string | null;
   servings: number;
+  yieldText?: string | null;
   prepTimeMin?: number | null;
   cookTimeMin?: number | null;
+  totalTimeMin?: number | null;
   imageUrl?: string | null;
   sourceUrl?: string | null;
   /**
@@ -117,8 +128,10 @@ export type RecipeMetadataInput = {
   title: string;
   description?: string | null;
   servings: number;
+  yieldText?: string | null;
   prepTimeMin?: number | null;
   cookTimeMin?: number | null;
+  totalTimeMin?: number | null;
   imageUrl?: string | null;
   sourceUrl?: string | null;
   tagIds: string[];
@@ -133,8 +146,10 @@ export type RecipeUpdatePatch = {
   title?: string;
   description?: string | null;
   servings?: number;
+  yieldText?: string | null;
   prepTimeMin?: number | null;
   cookTimeMin?: number | null;
+  totalTimeMin?: number | null;
   sourceUrl?: string | null;
   /** Version tips (#635); providing the list replaces the stored one. */
   tips?: string[];
@@ -202,8 +217,10 @@ export type PublicRecipeDiscoveryItem = {
   title: string;
   description: string | null;
   servings: number;
+  yieldText?: string | null;
   prepTimeMin: number | null;
   cookTimeMin: number | null;
+  totalTimeMin: number | null;
   imageUrl: string | null;
   visibility: 'public';
   authorDisplayName: string | null;

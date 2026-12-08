@@ -46,6 +46,44 @@ describe('parseSchemaOrg', () => {
     expect(recipeImportToInput(result).imageUrl).toBeNull();
   });
 
+  test('captures the schema.org author name (#900)', () => {
+    const withAuthor = (author: unknown) =>
+      parseSchemaOrg(
+        load(
+          makeHtml(
+            JSON.stringify({
+              '@type': 'Recipe',
+              'name': 'Pasta',
+              author,
+              'recipeYield': '4',
+              'recipeIngredient': ['200g pasta'],
+              'recipeInstructions': [{text: 'Boil water'}],
+            }),
+          ),
+        ),
+      );
+    // Person object
+    expect(
+      withAuthor({'@type': 'Person', 'name': 'Julia'})?.sourceAuthor,
+    ).toBe('Julia');
+    // Organization object
+    expect(
+      withAuthor({'@type': 'Organization', 'name': 'Test Kitchen'})
+        ?.sourceAuthor,
+    ).toBe('Test Kitchen');
+    // Array of authors: the first usable name wins
+    expect(
+      withAuthor([{'@type': 'Person'}, {'name': '  Julia  Alba '}])
+        ?.sourceAuthor,
+    ).toBe('Julia Alba');
+    // Plain string
+    expect(withAuthor('Julia')?.sourceAuthor).toBe('Julia');
+    // No author stated
+    expect(withAuthor(undefined)?.sourceAuthor).toBeNull();
+    expect(withAuthor({'@type': 'Person'})?.sourceAuthor).toBeNull();
+    expect(withAuthor('   ')?.sourceAuthor).toBeNull();
+  });
+
   test('returns null when no JSON-LD script tags are present', () => {
     const $ = load('<html><head></head></html>');
     expect(parseSchemaOrg($)).toBeNull();
@@ -85,6 +123,28 @@ describe('parseSchemaOrg', () => {
     const $ = load(html);
     const result = parseSchemaOrg($);
     expect(result?.prepTimeMin).toBe(30);
+  });
+
+  test('stores totalTime from a totalTime-only source (#899)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'One Pot Dinner',
+        'recipeYield': '4',
+        'totalTime': 'PT1H15M',
+        'recipeIngredient': ['200g pasta'],
+        'recipeInstructions': [{text: 'Cook everything'}],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.prepTimeMin).toBeNull();
+    expect(result?.cookTimeMin).toBeNull();
+    expect(result?.totalTimeMin).toBe(75);
+    // The stored total survives conversion to the saved recipe input.
+    if (!result) {
+      throw new Error('expected a parse result');
+    }
+    expect(recipeImportToInput(result).totalTimeMin).toBe(75);
   });
 
   test('parses cookTime with hours and minutes', () => {
@@ -180,6 +240,83 @@ describe('parseSchemaOrg', () => {
     expect(result?.description).toBe('A wonderful pasta dish');
   });
 
+  test.each([
+    ['24 cookies', 24, '24 cookies'],
+    ['1 loaf', 1, '1 loaf'],
+    ['6-8 servings', 6, '6-8 servings'],
+    ['6 to 8 servings', 6, '6 to 8 servings'],
+    ['Makes 12 muffins', 12, 'Makes 12 muffins'],
+    ['Serves 8', 8, 'Serves 8'],
+    ['Yield: 2 dozen cookies', 2, 'Yield: 2 dozen cookies'],
+  ])(
+    'extracts the count and preserves the text for recipeYield %j (#897)',
+    (recipeYield, servings, yieldText) => {
+      const html = makeHtml(
+        JSON.stringify({
+          '@type': 'Recipe',
+          'name': 'Yield Test',
+          recipeYield,
+          'recipeIngredient': [],
+          'recipeInstructions': [],
+        }),
+      );
+      const result = parseSchemaOrg(load(html));
+      expect(result?.servings).toBe(servings);
+      expect(result?.yieldText).toBe(yieldText);
+    },
+  );
+
+  test('uses a numeric recipeYield with no yield text (#897)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Numeric Yield',
+        'recipeYield': 8,
+        'recipeIngredient': [],
+        'recipeInstructions': [],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.servings).toBe(8);
+    expect(result?.yieldText).toBeNull();
+  });
+
+  test('uses the first entry of an array recipeYield (#897)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Array Yield',
+        'recipeYield': ['24 cookies', '24'],
+        'recipeIngredient': [],
+        'recipeInstructions': [],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.servings).toBe(24);
+    expect(result?.yieldText).toBe('24 cookies');
+  });
+
+  test('keeps yieldText null for a bare numeric string yield (#897)', () => {
+    const result = parseSchemaOrg(load(makeHtml(RECIPE_JSON)));
+    expect(result?.servings).toBe(4);
+    expect(result?.yieldText).toBeNull();
+  });
+
+  test('preserves a yield text with no number while servings fall back (#897)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Dozen',
+        'recipeYield': 'a dozen',
+        'recipeIngredient': [],
+        'recipeInstructions': [],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.servings).toBe(4);
+    expect(result?.yieldText).toBe('a dozen');
+  });
+
   test('falls back to 4 servings when recipeYield is not a number', () => {
     const html = makeHtml(
       JSON.stringify({
@@ -193,6 +330,7 @@ describe('parseSchemaOrg', () => {
     const $ = load(html);
     const result = parseSchemaOrg($);
     expect(result?.servings).toBe(4);
+    expect(result?.yieldText).toBe('a dozen');
   });
 
   test('defaults to empty arrays when ingredients and instructions are missing', () => {
@@ -221,6 +359,7 @@ describe('parseSchemaOrg', () => {
     const $ = load(html);
     const result = parseSchemaOrg($);
     expect(result?.servings).toBe(4);
+    expect(result?.yieldText).toBeNull();
   });
 
   test('returns null when script element has empty content', () => {
@@ -230,7 +369,7 @@ describe('parseSchemaOrg', () => {
     expect(parseSchemaOrg($)).toBeNull();
   });
 
-  test('handles instruction object with no text field (uses empty string fallback)', () => {
+  test('drops instruction objects with no text instead of saving an empty step', () => {
     const html = makeHtml(
       JSON.stringify({
         '@type': 'Recipe',
@@ -242,7 +381,151 @@ describe('parseSchemaOrg', () => {
     );
     const $ = load(html);
     const result = parseSchemaOrg($);
-    expect(result?.instructions[0]?.body).toBe('');
+    expect(result?.instructions).toHaveLength(0);
+  });
+
+  test('preserves HowToSection instructions (NYT Cooking shape) as heading rows (#896)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Roast Chicken and Peach Salad With Feta',
+        'recipeYield': '4',
+        'recipeIngredient': ['1 whole chicken'],
+        'recipeInstructions': [
+          {
+            '@type': 'HowToSection',
+            'name': 'Make the chicken',
+            'itemListElement': [
+              {'@type': 'HowToStep', 'text': 'Heat the oven to 425 degrees.'},
+              {'@type': 'HowToStep', 'text': 'Roast until golden.'},
+            ],
+          },
+          {
+            '@type': 'HowToSection',
+            'name': 'Make the salad',
+            'itemListElement': [
+              {'@type': 'HowToStep', 'text': 'Toss the peaches with the greens.'},
+            ],
+          },
+        ],
+      }),
+    );
+    const $ = load(html);
+    const result = parseSchemaOrg($);
+    expect(result?.instructions).toEqual([
+      {stepNumber: 1, kind: 'heading', body: 'Make the chicken'},
+      {stepNumber: 2, body: 'Heat the oven to 425 degrees.'},
+      {stepNumber: 3, body: 'Roast until golden.'},
+      {stepNumber: 4, kind: 'heading', body: 'Make the salad'},
+      {stepNumber: 5, body: 'Toss the peaches with the greens.'},
+    ]);
+  });
+
+  test('keeps a named step name as its title when text is also present (#896)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Named Steps',
+        'recipeYield': '4',
+        'recipeIngredient': [],
+        'recipeInstructions': [
+          {
+            '@type': 'HowToStep',
+            'name': 'Brown the meat',
+            'text': 'Sear the beef on all sides.',
+          },
+          {'@type': 'HowToStep', 'name': 'Name only step'},
+          {'@type': 'HowToStep', 'text': 'Plain step.'},
+        ],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.instructions).toEqual([
+      {stepNumber: 1, title: 'Brown the meat', body: 'Sear the beef on all sides.'},
+      // Name-only keeps the #882 fallback: body = name, no title.
+      {stepNumber: 2, body: 'Name only step'},
+      {stepNumber: 3, body: 'Plain step.'},
+    ]);
+  });
+
+  test('flattens unnamed sections and emits nested sections as sibling headings (#896)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Nested',
+        'recipeYield': '4',
+        'recipeIngredient': [],
+        'recipeInstructions': [
+          {
+            '@type': 'HowToSection',
+            'itemListElement': [{'@type': 'HowToStep', 'text': 'Unnamed step.'}],
+          },
+          {
+            '@type': 'HowToSection',
+            'name': 'Outer',
+            'itemListElement': [
+              {'@type': 'HowToStep', 'text': 'Outer step.'},
+              {
+                '@type': 'HowToSection',
+                'name': 'Inner',
+                'itemListElement': [
+                  {'@type': 'HowToStep', 'text': 'Inner step.'},
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.instructions).toEqual([
+      {stepNumber: 1, body: 'Unnamed step.'},
+      {stepNumber: 2, kind: 'heading', body: 'Outer'},
+      {stepNumber: 3, body: 'Outer step.'},
+      {stepNumber: 4, kind: 'heading', body: 'Inner'},
+      {stepNumber: 5, body: 'Inner step.'},
+    ]);
+  });
+
+  test('round-trips the JSON-LD shape buildRecipeJsonLd emits for sectioned recipes (#896)', () => {
+    // This is the exact shape the client's buildRecipeJsonLd produces
+    // for a sectioned recipe (see recipeSeo.test.ts): bare steps before
+    // the first heading, HowToSections after it, step names as `name`,
+    // positions counting step rows only. Parsing it must reproduce the
+    // same heading/title/order structure.
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Sectioned',
+        'recipeYield': '4',
+        'recipeIngredient': ['2 Tomatoes'],
+        'recipeInstructions': [
+          {
+            '@type': 'HowToStep',
+            'text': 'Chop the onions.',
+            'position': 1,
+            'name': 'Prep',
+          },
+          {
+            '@type': 'HowToSection',
+            'name': 'Make the sauce',
+            'itemListElement': [
+              {
+                '@type': 'HowToStep',
+                'text': 'Simmer for 20 minutes.',
+                'position': 2,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.instructions).toEqual([
+      {stepNumber: 1, title: 'Prep', body: 'Chop the onions.'},
+      {stepNumber: 2, kind: 'heading', body: 'Make the sauce'},
+      {stepNumber: 3, body: 'Simmer for 20 minutes.'},
+    ]);
   });
 
   test('splits amount and unit out of JSON-LD ingredient strings', () => {
@@ -606,6 +889,183 @@ describe('parseSchemaOrg with WP Recipe Maker markup', () => {
     const result = parseSchemaOrg($);
     expect(result?.ingredients[1]?.quantity).toBeNull();
     expect(result?.ingredients[1]?.notes).toBe('a few');
+  });
+
+  test('emits heading rows for WPRM ingredient groups in DOM order (#896)', () => {
+    const grouped = WPRM_HTML.replace(
+      '<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1-2</span>',
+      '<li class="wprm-recipe-ingredient-group"><h4 class="wprm-recipe-ingredient-group-name">For the dressing</h4></li>\n<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1-2</span>',
+    ).replace(
+      '<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1/2</span>',
+      '<li class="wprm-recipe-ingredient-group"><h4 class="wprm-recipe-ingredient-group-name">To finish</h4></li>\n<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1/2</span>',
+    );
+    const result = parseSchemaOrg(load(grouped));
+    // Card matching still passes: the count check counts ingredient
+    // rows only, so the two group headings do not disturb it.
+    expect(
+      result?.ingredients.map(ingredient => [
+        ingredient.kind ?? 'ingredient',
+        ingredient.name,
+      ]),
+    ).toEqual([
+      ['ingredient', 'avocado'],
+      ['ingredient', 'lemon juice, fresh'],
+      ['ingredient', 'dill'],
+      ['ingredient', 'Hey Old Sport Overachiever to taste'],
+      ['heading', 'For the dressing'],
+      ['ingredient', 'honey'],
+      ['heading', 'To finish'],
+      ['ingredient', 'red onion'],
+    ]);
+    const heading = result?.ingredients[4];
+    expect(heading).toMatchObject({
+      kind: 'heading',
+      quantity: null,
+      unit: null,
+      notes: null,
+      isOptional: false,
+    });
+    // sortOrder stays positional across heading rows.
+    expect(result?.ingredients.map(i => i.sortOrder)).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7,
+    ]);
+  });
+
+  test('emits heading rows for WPRM instruction groups (#896)', () => {
+    const html = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Grouped Steps","recipeYield":"4",
+"recipeIngredient":["1 cup flour"],
+"recipeInstructions":[{"text":"JSON-LD fallback step"}]}
+</script></head><body>
+<div class="wprm-recipe-container">
+<ul class="wprm-recipe-ingredients">
+<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-unit">cup</span> <span class="wprm-recipe-ingredient-name">flour</span></li>
+</ul>
+<ul class="wprm-recipe-instructions">
+<li class="wprm-recipe-instruction-group"><h4 class="wprm-recipe-instruction-group-name">Make the dough</h4></li>
+<li class="wprm-recipe-instruction"><span class="wprm-recipe-instruction-text">Mix the flour and water.</span></li>
+<li class="wprm-recipe-instruction-group"><h4 class="wprm-recipe-instruction-group-name">Bake</h4></li>
+<li class="wprm-recipe-instruction"><span class="wprm-recipe-instruction-text">Bake for 30 minutes.</span></li>
+</ul>
+</div>
+</body></html>`;
+    const result = parseSchemaOrg(load(html));
+    expect(result?.instructions).toEqual([
+      {stepNumber: 1, kind: 'heading', body: 'Make the dough'},
+      {stepNumber: 2, body: 'Mix the flour and water.'},
+      {stepNumber: 3, kind: 'heading', body: 'Bake'},
+      {stepNumber: 4, body: 'Bake for 30 minutes.'},
+    ]);
+  });
+
+  test('carries category and cuisine strings as source tag names (#898)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Pasta',
+        'recipeCategory': 'Dinner',
+        'recipeCuisine': 'Italian',
+        'recipeIngredient': ['200g pasta'],
+        'recipeInstructions': [{text: 'Boil water'}],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.sourceTagNames).toEqual(['Dinner', 'Italian']);
+  });
+
+  test('contributes every element of an array cuisine (#898)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Fusion bowl',
+        'recipeCuisine': ['Japanese', 'Peruvian'],
+        'recipeIngredient': ['rice'],
+        'recipeInstructions': [{text: 'Mix'}],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.sourceTagNames).toEqual(['Japanese', 'Peruvian']);
+  });
+
+  test('splits a keywords string on commas and takes a keywords array as-is (#898)', () => {
+    const fromString = parseSchemaOrg(
+      load(
+        makeHtml(
+          JSON.stringify({
+            '@type': 'Recipe',
+            'name': 'Pasta',
+            'keywords': 'weeknight, easy , pasta night',
+            'recipeIngredient': ['200g pasta'],
+            'recipeInstructions': [{text: 'Boil water'}],
+          }),
+        ),
+      ),
+    );
+    expect(fromString?.sourceTagNames).toEqual([
+      'weeknight',
+      'easy',
+      'pasta night',
+    ]);
+    const fromArray = parseSchemaOrg(
+      load(
+        makeHtml(
+          JSON.stringify({
+            '@type': 'Recipe',
+            'name': 'Pasta',
+            'keywords': ['weeknight, easy', 'pasta night'],
+            'recipeIngredient': ['200g pasta'],
+            'recipeInstructions': [{text: 'Boil water'}],
+          }),
+        ),
+      ),
+    );
+    expect(fromArray?.sourceTagNames).toEqual([
+      'weeknight, easy',
+      'pasta night',
+    ]);
+  });
+
+  test('dedupes source tag names case-insensitively and drops empties (#898)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Pasta',
+        'recipeCategory': 'Dinner',
+        'recipeCuisine': 'dinner',
+        'keywords': ' , DINNER, Quick, ',
+        'recipeIngredient': ['200g pasta'],
+        'recipeInstructions': [{text: 'Boil water'}],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.sourceTagNames).toEqual(['Dinner', 'Quick']);
+  });
+
+  test('caps source tag names at 10 with category and cuisine surviving (#898)', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Pasta',
+        'recipeCategory': 'Dinner',
+        'recipeCuisine': 'Italian',
+        'keywords': Array.from({length: 15}, (_, i) => `keyword-${i + 1}`),
+        'recipeIngredient': ['200g pasta'],
+        'recipeInstructions': [{text: 'Boil water'}],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result?.sourceTagNames).toHaveLength(10);
+    expect(result?.sourceTagNames?.slice(0, 2)).toEqual([
+      'Dinner',
+      'Italian',
+    ]);
+  });
+
+  test('yields empty source tag names when the source declares none (#898)', () => {
+    const $ = load(makeHtml(RECIPE_JSON));
+    const result = parseSchemaOrg($);
+    expect(result?.sourceTagNames).toEqual([]);
   });
 
   test('falls back to the JSON-LD strings when a WPRM item has no name', () => {

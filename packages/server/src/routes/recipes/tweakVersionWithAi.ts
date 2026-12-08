@@ -51,6 +51,7 @@ const TWEAK_SYSTEM = `You are a culinary assistant. Given a recipe with cook log
   "servings": number,
   "prepTimeMin": number | null,
   "cookTimeMin": number | null,
+  "totalTimeMin": number | null,
   "ingredients": [{"sortOrder": number, "name": string, "quantity": number|null, "unit": string|null, "notes": string|null, "isOptional": false}],
   "instructions": [{"stepNumber": number, "body": string}]
 }
@@ -100,6 +101,7 @@ const recipeInputFromTweak = async (
     recipe: {
       ...parsed,
       description,
+      totalTimeMin: parsed.totalTimeMin ?? null,
       sourceUrl: context.recipe.sourceUrl ?? null,
     },
     userId: context.userId,

@@ -34,6 +34,7 @@ const REWORD_SYSTEM = `You are a culinary editor. Rewrite the given recipe's des
   "servings": number,
   "prepTimeMin": number | null,
   "cookTimeMin": number | null,
+  "totalTimeMin": number | null,
   "ingredients": [{"sortOrder": number, "name": string, "quantity": number|null, "unit": string|null, "notes": string|null, "isOptional": false}],
   "instructions": [{"stepNumber": number, "body": string}]
 }
@@ -124,7 +125,11 @@ export const adminRewordRecipe = async (
     }
     const parsed = parseAiJson(RecipeImportSchema, content.text);
     const prepared = await prepareImportedRecipeInput({
-      recipe: {...parsed, sourceUrl: detail.sourceUrl ?? null},
+      recipe: {
+        ...parsed,
+        totalTimeMin: parsed.totalTimeMin ?? null,
+        sourceUrl: detail.sourceUrl ?? null,
+      },
       userId: ownerId,
       queryFn,
       options: {sourceUrl: detail.sourceUrl ?? undefined},

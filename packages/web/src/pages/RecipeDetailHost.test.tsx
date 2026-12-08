@@ -1058,6 +1058,8 @@ describe('RecipeDetailHost (#798 tranche A)', () => {
             id: 'ins-3',
             recipeVersionId: 'version-uuid-1',
             stepNumber: 3,
+            kind: 'step',
+            title: null,
             body: 'Add the garlic and stir',
             estimatedDurationMin: null,
             ingredientReferences: [],

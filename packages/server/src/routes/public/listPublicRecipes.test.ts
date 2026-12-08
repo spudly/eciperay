@@ -12,6 +12,7 @@ import {
   relevanceScoreSql,
 } from '../recipes/listFilterParams.js';
 import {buildListPublicRecipesSql} from '../recipes/sqlConstants.js';
+import {nockSupabaseGetUser} from '../../test/mockNockSupabase.js';
 import {lazyTestApp} from '../../test/lazyTestApp.js';
 import {responseBody} from '../../test/responseBody.js';
 
@@ -69,8 +70,10 @@ describe('GET /public/recipes', () => {
       title: 'Public Pasta',
       description: 'A shared recipe',
       servings: 4,
+      yieldText: null,
       prepTimeMin: 10,
       cookTimeMin: 20,
+      totalTimeMin: null,
       imageUrl: 'https://cdn.example/pasta.jpg',
       visibility: 'public',
       authorDisplayName: 'Chef Alex',
@@ -138,6 +141,36 @@ describe('GET /public/recipes', () => {
         relevance.sql,
       ),
       [...baseBinds, ...compiled.values, ...relevance.values],
+    );
+  });
+
+  test('authenticated requests exclude the viewer hard-hidden recipes (#794)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery.mockResolvedValue(makeQueryResult([]));
+
+    const res = await request(getApp())
+      .get('/api/public/recipes')
+      .set('Authorization', 'Bearer test-token');
+
+    expect(res.status).toBe(200);
+    // The hide exclusion binds the viewer id after the filter binds
+    // (limit, offset, 7 filter binds → $10) and the SQL names
+    // recipe_disinterest; anonymous requests above keep the unextended
+    // SQL and binds exactly.
+    const expectedSql = buildListPublicRecipesSql('newest', 'desc', '', '(0)', 10);
+    expect(expectedSql).toContain('recipe_disinterest');
+    expect(expectedSql).toContain('rd.user_id = $10');
+    expect(mockQuery).toHaveBeenCalledWith(expectedSql, [
+      DEFAULT_RECIPE_LIST_LIMIT,
+      0,
+      ...emptyFilterBinds,
+      'user-uuid-1',
+    ]);
+  });
+
+  test('anonymous SQL carries no hide exclusion (#794)', () => {
+    expect(buildListPublicRecipesSql('newest', 'desc')).not.toContain(
+      'recipe_disinterest',
     );
   });
 

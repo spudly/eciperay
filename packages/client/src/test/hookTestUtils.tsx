@@ -17,14 +17,14 @@ import {
  * signed out when null), a no-op analytics provider, an en-US Lingui
  * provider (message defaults render), and a non-retrying QueryClient.
  */
-export const makeHookWrapper = (userId: string | null = 'user-uuid-1') => {
+const makeFakeSupabase = (userId: string | null) => {
   const session = userId
     ? {
         access_token: 'test-token',
         user: {id: userId, email: 'test@example.com'},
       }
     : null;
-  const supabase = {
+  return {
     auth: {
       getSession: () => Promise.resolve({data: {session}}),
       onAuthStateChange: () => ({
@@ -38,6 +38,10 @@ export const makeHookWrapper = (userId: string | null = 'user-uuid-1') => {
       }),
     },
   } as unknown as SupabaseClient;
+};
+
+export const makeHookWrapper = (userId: string | null = 'user-uuid-1') => {
+  const supabase = makeFakeSupabase(userId);
   const i18n = setupI18n({locale: 'en-US', messages: {'en-US': {}}});
   const analytics = createAnalytics(createNoopAnalyticsAdapter(), 'web');
   const queryClient = new QueryClient({

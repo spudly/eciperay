@@ -888,6 +888,7 @@ describe('RecipeDetailView remaining arms (#787 tranche C residuals)', () => {
     const {findByText, queryByText} = await renderView({
       prepTimeMin: null,
       cookTimeMin: null,
+      totalTimeMin: null,
     });
     expect(await findByText('Test Recipe')).toBeTruthy();
     expect(queryByText(/min •/)).toBeNull();
@@ -909,6 +910,8 @@ describe('RecipeDetailView remaining arms (#787 tranche C residuals)', () => {
           id: 'ins-1',
           recipeVersionId: VERSION_ID,
           stepNumber: 1,
+          kind: 'step',
+          title: null,
           body: 'Mix dry ingredients',
           estimatedDurationMin: null,
           ingredientReferences: ['i-1'],
@@ -917,6 +920,8 @@ describe('RecipeDetailView remaining arms (#787 tranche C residuals)', () => {
           id: 'ins-2',
           recipeVersionId: VERSION_ID,
           stepNumber: 2,
+          kind: 'step',
+          title: null,
           body: 'Bake at 350°F',
           estimatedDurationMin: null,
           ingredientReferences: [],
@@ -939,6 +944,8 @@ describe('RecipeDetailView remaining arms (#787 tranche C residuals)', () => {
           id: 'ins-1',
           recipeVersionId: VERSION_ID,
           stepNumber: 1,
+          kind: 'step',
+          title: null,
           body: 'Mix dry ingredients',
           estimatedDurationMin: null,
           ingredientReferences: ['i-1', 'i-2'],
@@ -947,6 +954,8 @@ describe('RecipeDetailView remaining arms (#787 tranche C residuals)', () => {
           id: 'ins-2',
           recipeVersionId: VERSION_ID,
           stepNumber: 2,
+          kind: 'step',
+          title: null,
           body: 'Fold in the vanilla extract.',
           estimatedDurationMin: null,
           ingredientReferences: [],

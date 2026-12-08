@@ -565,6 +565,8 @@ const ingredientInputs = (
 ): IngredientInput[] =>
   ingredients.map((ingredient, index) => ({
     sortOrder: ingredient.sortOrder ?? index,
+    // #896: heading rows round-trip through version edits untouched.
+    ...(ingredient.kind !== undefined ? {kind: ingredient.kind} : {}),
     name: ingredient.name as string,
     quantity: ingredient.quantity ?? null,
     unit: ingredient.unit ?? null,
@@ -579,6 +581,9 @@ const instructionInputs = (
 ): InstructionInput[] =>
   instructions.map((instruction, index) => ({
     stepNumber: instruction.stepNumber ?? index + 1,
+    // #896: heading rows and step names round-trip through version edits.
+    ...(instruction.kind !== undefined ? {kind: instruction.kind} : {}),
+    ...(instruction.title !== undefined ? {title: instruction.title} : {}),
     body: instruction.body as string,
   }));
 

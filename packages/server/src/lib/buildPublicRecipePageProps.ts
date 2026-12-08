@@ -41,7 +41,7 @@ export const buildPublicRecipePageProps = (
       // The hydrated DS14 page renders no status badge; this prop goes
       // away when the SSR public page migrates in #649.
       status: '',
-      servingsLabel: String(recipe.servings),
+      servingsLabel: recipe.yieldText ?? String(recipe.servings),
       ...(recipe.prepTimeMin ? {prepTimeLabel: `${recipe.prepTimeMin}m`} : {}),
       ...(recipe.cookTimeMin ? {cookTimeLabel: `${recipe.cookTimeMin}m`} : {}),
       tags: recipe.tags.map(tag => ({

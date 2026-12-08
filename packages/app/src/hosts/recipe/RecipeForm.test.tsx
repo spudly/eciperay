@@ -358,6 +358,7 @@ describe('RecipeForm', () => {
             id: 'i-salt',
             recipeVersionId: 'version-uuid-1',
             sortOrder: 0,
+            kind: 'ingredient',
             name: 'Salt',
             quantity: null,
             unit: null,
@@ -413,11 +414,28 @@ describe('RecipeForm', () => {
         instructions: ['Mix dry ingredients', 'Bake at 350°F'],
         prepTimeMin: 15,
         cookTimeMin: 30,
+        totalTimeMin: 45,
       });
     });
     expect(
       await findByDisplayValue('A fresh AI-written description.'),
     ).toBeTruthy();
+  });
+
+  test('generates a description with a null total time when the recipe has none (#899)', async () => {
+    const {getByLabelText} = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail({totalTimeMin: null}))}
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(getByLabelText('Generate description'));
+    await waitFor(() => {
+      expect(mockGenerateDescription).toHaveBeenCalledWith(
+        expect.objectContaining({totalTimeMin: null}),
+      );
+    });
   });
 
   test('generates an image and uploads it when editing', async () => {
@@ -804,6 +822,7 @@ describe('RecipeForm', () => {
       servings: 4,
       prepTimeMin: 10,
       cookTimeMin: 20,
+      totalTimeMin: null,
       sourceUrl: 'https://example.com/source',
       imageUrl: 'https://example.com/parent.jpg',
       tags: [
@@ -823,6 +842,7 @@ describe('RecipeForm', () => {
       servings: 6,
       prepTimeMin: 5,
       cookTimeMin: 25,
+      totalTimeMin: null,
       sourceUrl: 'https://other.com',
       imageUrl: 'https://example.com/changed.jpg',
       tagIds: ['tag-2'],
@@ -878,6 +898,7 @@ describe('RecipeForm', () => {
           id: 'i-1',
           recipeVersionId: 'v-1',
           sortOrder: 0,
+          kind: 'ingredient',
           name: 'Flour',
           quantity: 1,
           unit: 'cup',
@@ -888,6 +909,7 @@ describe('RecipeForm', () => {
           id: 'i-2',
           recipeVersionId: 'v-1',
           sortOrder: 1,
+          kind: 'ingredient',
           name: 'Sugar',
           quantity: 2,
           unit: 'tbsp',
@@ -898,6 +920,7 @@ describe('RecipeForm', () => {
           id: 'i-3',
           recipeVersionId: 'v-1',
           sortOrder: 2,
+          kind: 'ingredient',
           name: 'Salt',
           quantity: null,
           unit: null,
@@ -910,6 +933,8 @@ describe('RecipeForm', () => {
           id: 's-1',
           recipeVersionId: 'v-1',
           stepNumber: 1,
+          kind: 'step',
+          title: null,
           body: 'Mix',
           estimatedDurationMin: null,
           ingredientReferences: [],
@@ -918,6 +943,8 @@ describe('RecipeForm', () => {
           id: 's-2',
           recipeVersionId: 'v-1',
           stepNumber: 2,
+          kind: 'step',
+          title: null,
           body: 'Bake',
           estimatedDurationMin: null,
           ingredientReferences: [],
@@ -985,6 +1012,7 @@ describe('RecipeForm', () => {
       description: null,
       prepTimeMin: null,
       cookTimeMin: null,
+      totalTimeMin: null,
       imageUrl: 'https://example.com/parent.jpg',
       sourceUrl: 'https://example.com/source',
     });
@@ -997,6 +1025,7 @@ describe('RecipeForm', () => {
           servings: 8,
           prepTimeMin: 15,
           cookTimeMin: 30,
+          totalTimeMin: null,
           imageUrl: 'https://example.com/changed.jpg',
           sourceUrl: 'https://example.com/changed',
         }}
@@ -1023,12 +1052,14 @@ describe('RecipeForm', () => {
     const parentVersion = makeRecipeVersionDetail({
       prepTimeMin: 10,
       cookTimeMin: null,
+      totalTimeMin: null,
     });
     const {getByText, getByLabelText} = await renderForm(
       <RecipeForm
         initial={{
           ...recipeVersionDetailToInput(parentVersion),
           cookTimeMin: 30,
+          totalTimeMin: null,
         }}
         parentVersion={parentVersion}
         submitLabel="Save"
@@ -1728,6 +1759,8 @@ describe('RecipeForm (#787 tranche B)', () => {
           id: 'ins-1',
           recipeVersionId: 'version-uuid-1',
           stepNumber: 1,
+          kind: 'step',
+          title: null,
           body: 'Mix dry ingredients',
           estimatedDurationMin: null,
           ingredientReferences: ['i-1', 'ghost-id'],
@@ -1736,6 +1769,8 @@ describe('RecipeForm (#787 tranche B)', () => {
           id: 'ins-2',
           recipeVersionId: 'version-uuid-1',
           stepNumber: 2,
+          kind: 'step',
+          title: null,
           body: 'Bake at 350°F',
           estimatedDurationMin: null,
           ingredientReferences: [],

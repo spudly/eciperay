@@ -25,8 +25,8 @@
  *   unless "breast" also appears).
  */
 
-export type MatchableIngredient = { id: string; name: string };
-export type MatchableInstruction = { id: string; body: string };
+export type MatchableIngredient = {id: string; name: string; kind?: string};
+export type MatchableInstruction = {id: string; body: string; kind?: string};
 
 export type InstructionIngredientMatches = {
   /** instructionId → matched ingredient IDs, in ingredient-list order. */
@@ -121,9 +121,17 @@ function ingredientNameTokens(name: string): string[] {
 }
 
 export function matchInstructionIngredients(
-  ingredients: MatchableIngredient[],
-  instructions: MatchableInstruction[],
+  allIngredients: MatchableIngredient[],
+  allInstructions: MatchableInstruction[],
 ): InstructionIngredientMatches {
+  // Heading rows (#896) are section/group markers: they are never
+  // matched, never proposed as links, and never reported unreferenced.
+  const ingredients = allIngredients.filter(
+    ingredient => ingredient.kind !== 'heading',
+  );
+  const instructions = allInstructions.filter(
+    instruction => instruction.kind !== 'heading',
+  );
   const prepared = ingredients.map((ingredient) => ({
     id: ingredient.id,
     tokenForms: ingredientNameTokens(ingredient.name).map(tokenForms),

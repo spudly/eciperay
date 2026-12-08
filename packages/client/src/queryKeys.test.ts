@@ -84,6 +84,30 @@ describe('queryKeys', () => {
 });
 
 describe('queryKeys user-scoped keys (#779 coverage)', () => {
+  test('discovery keys key on the user id (#794 tranche 1)', () => {
+    expect(queryKeys.discoveryFeed('user-1')).toEqual([
+      'discoveryFeed',
+      'user-1',
+    ]);
+    expect(queryKeys.savedRecipes('user-1')).toEqual([
+      'savedRecipes',
+      'user-1',
+    ]);
+    expect(queryKeys.hiddenRecipes('user-1')).toEqual([
+      'hiddenRecipes',
+      'user-1',
+    ]);
+    expect(queryKeys.discoveryFeed('user-2')).not.toEqual(
+      queryKeys.discoveryFeed('user-1'),
+    );
+    expect(queryKeys.savedRecipes('user-2')).not.toEqual(
+      queryKeys.savedRecipes('user-1'),
+    );
+    expect(queryKeys.hiddenRecipes('user-2')).not.toEqual(
+      queryKeys.hiddenRecipes('user-1'),
+    );
+  });
+
   test('showLess, currentUser, and familySharing key on the user id', () => {
     expect(queryKeys.showLess('user-1')).toEqual(['showLess', 'user-1']);
     expect(queryKeys.currentUser('user-1')).toEqual(['currentUser', 'user-1']);

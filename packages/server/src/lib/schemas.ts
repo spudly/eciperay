@@ -11,6 +11,8 @@ const IngredientInputSchema = z.object({
   // keeps instruction ingredientReferences pointing at live rows.
   id: z.string().min(1).optional(),
   sortOrder: z.number().int().nonnegative(),
+  // #896: group heading rows carry their text in name and null the rest.
+  kind: z.enum(['ingredient', 'heading']).optional(),
   name: z.string().min(1),
   quantity: z.number().nullable(),
   unit: z.string().nullable(),
@@ -20,6 +22,10 @@ const IngredientInputSchema = z.object({
 
 const InstructionInputSchema = z.object({
   stepNumber: z.number().int().positive(),
+  // #896: section heading rows carry their text in body; a step's name
+  // (HowToStep.name) rides in title. Both optional for older hosts.
+  kind: z.enum(['step', 'heading']).optional(),
+  title: z.string().nullable().optional(),
   body: z.string().min(1),
   // #643: IDs of this version's ingredients the step uses; validated
   // against the version's ingredients again on write.
@@ -41,9 +47,12 @@ export const RecipeImportSchema = z.object({
   title: z.string().min(1),
   description: z.string().nullable(),
   servings: z.number().int().positive(),
+  yieldText: z.string().nullable().optional(),
   prepTimeMin: z.number().int().nonnegative().nullable(),
   cookTimeMin: z.number().int().nonnegative().nullable(),
+  totalTimeMin: z.number().int().nonnegative().nullable(),
   sourceUrl: z.url().nullish(),
+  sourceTagNames: z.array(z.string()).optional(),
   ingredients: z.array(IngredientInputSchema),
   instructions: z.array(InstructionInputSchema),
 });
@@ -88,8 +97,10 @@ export const RecipeInputSchema = z.object({
   title: z.string().min(1),
   description: z.string().nullish(),
   servings: z.number().int().positive(),
+  yieldText: z.string().nullish(),
   prepTimeMin: z.number().int().nonnegative().nullish(),
   cookTimeMin: z.number().int().nonnegative().nullish(),
+  totalTimeMin: z.number().int().nonnegative().nullish(),
   imageUrl: z.url().nullish(),
   sourceUrl: z.url().nullish(),
   provenance: RecipeProvenanceSchema.optional(),
@@ -107,8 +118,10 @@ export const RecipeMetadataInputSchema = z.object({
   title: z.string().min(1),
   description: z.string().nullish(),
   servings: z.number().int().positive(),
+  yieldText: z.string().nullish(),
   prepTimeMin: z.number().int().nonnegative().nullish(),
   cookTimeMin: z.number().int().nonnegative().nullish(),
+  totalTimeMin: z.number().int().nonnegative().nullish(),
   imageUrl: z.url().nullish(),
   sourceUrl: z.url().nullish(),
   tagIds: z.array(z.uuid()),
@@ -124,8 +137,10 @@ export const RecipeVersionInputSchema = z.object({
   title: z.string().min(1),
   description: z.string().nullish(),
   servings: z.number().int().positive(),
+  yieldText: z.string().nullish(),
   prepTimeMin: z.number().int().nonnegative().nullish(),
   cookTimeMin: z.number().int().nonnegative().nullish(),
+  totalTimeMin: z.number().int().nonnegative().nullish(),
   imageUrl: z.url().nullish(),
   sourceUrl: z.url().nullish(),
   tips: RecipeTipsSchema.optional(),
@@ -229,8 +244,10 @@ const RecipeExportRecordSchema = z.object({
   title: z.string().min(1),
   description: z.string().nullable(),
   servings: z.number().int().positive(),
+  yieldText: z.string().nullish(),
   prepTimeMin: z.number().int().nonnegative().nullable(),
   cookTimeMin: z.number().int().nonnegative().nullable(),
+  totalTimeMin: z.number().int().nonnegative().nullish(),
   starRating: StarRating.nullable(),
   sourceUrl: z.url().nullable(),
   tips: RecipeTipsSchema.optional(),
@@ -281,6 +298,7 @@ export const GenerateRecipeDescriptionSchema = z.object({
   instructions: z.array(z.string()).default([]),
   prepTimeMin: z.number().int().nonnegative().nullish(),
   cookTimeMin: z.number().int().nonnegative().nullish(),
+  totalTimeMin: z.number().int().nonnegative().nullish(),
 });
 
 // ─── AI response shapes ────────────────────────────────────────────────────────

@@ -5,6 +5,7 @@ import type {
 } from '@eciperay/types';
 
 import {formatScaledIngredientLine} from './recipeScaling.js';
+import {buildSchemaInstructions} from './recipeSchemaInstructions.js';
 import {
   applyCategoryCuisineKeywords,
   applyCommunityRating,
@@ -60,9 +61,16 @@ const applyRecipeTimingFields = (
   if (cookTime) {
     jsonLd['cookTime'] = cookTime;
   }
-  // totalTime is only honest when both parts are known. A known
-  // zero-minute part still counts: decide from the nullable source
-  // values, not from the formatted (positive-only) durations.
+  // A stored total (#899) is emitted as-is: it may be the only time
+  // the source provided.
+  const storedTotal = formatSchemaDuration(recipe.totalTimeMin ?? null);
+  if (storedTotal) {
+    jsonLd['totalTime'] = storedTotal;
+    return;
+  }
+  // Otherwise totalTime is only honest when both parts are known. A
+  // known zero-minute part still counts: decide from the nullable
+  // source values, not from the formatted (positive-only) durations.
   if (recipe.prepTimeMin !== null && recipe.cookTimeMin !== null) {
     const totalTime = formatSchemaDuration(
       recipe.prepTimeMin + recipe.cookTimeMin,
@@ -88,6 +96,20 @@ const applyAuthorField = (
   }
 };
 
+const applyImageAndDateFields = (
+  jsonLd: Record<string, unknown>,
+  recipe: PublicRecipeDetail,
+): void => {
+  // The recipe model carries exactly one image URL; emit what exists
+  // and never fabricate aspect-ratio crops that were never generated.
+  if (recipe.imageUrl) {
+    jsonLd['image'] = recipe.imageUrl;
+  }
+  if (recipe.createdAt) {
+    jsonLd['datePublished'] = recipe.createdAt;
+  }
+};
+
 /** Preset course tags (002_seed_preset_tags.sql) shown as tag pills. */
 
 export const buildRecipeJsonLd = (
@@ -101,25 +123,17 @@ export const buildRecipeJsonLd = (
     'name': recipe.title,
     'description': buildRecipeDescription(recipe),
     'url': canonicalUrl,
-    'recipeYield': `${recipe.servings} servings`,
-    'recipeIngredient': recipe.ingredients.map(formatIngredientForSchema),
-    'recipeInstructions': recipe.instructions.map(step => ({
-      '@type': 'HowToStep',
-      'text': step.body,
-      'position': step.stepNumber,
-    })),
+    'recipeYield': recipe.yieldText ?? `${recipe.servings} servings`,
+    // Heading rows are omitted from recipeIngredient — schema.org
+    // defines no ingredient grouping, and emitting heading text as an
+    // ingredient string would corrupt other parsers.
+    'recipeIngredient': recipe.ingredients
+      .filter(ingredient => ingredient.kind !== 'heading')
+      .map(formatIngredientForSchema),
+    'recipeInstructions': buildSchemaInstructions(recipe.instructions),
   };
 
-  // The recipe model carries exactly one image URL; emit what exists
-  // and never fabricate aspect-ratio crops that were never generated.
-  if (recipe.imageUrl) {
-    jsonLd['image'] = recipe.imageUrl;
-  }
-
-  if (recipe.createdAt) {
-    jsonLd['datePublished'] = recipe.createdAt;
-  }
-
+  applyImageAndDateFields(jsonLd, recipe);
   applyRecipeTimingFields(jsonLd, recipe);
   applyAuthorField(jsonLd, recipe);
   applyCategoryCuisineKeywords(jsonLd, recipe);

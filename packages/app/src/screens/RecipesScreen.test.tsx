@@ -125,14 +125,92 @@ describe('RecipesScreen', () => {
     const {findByLabelText, queryByPlaceholderText} =
       await renderWithProviders(<RecipesScreen />);
     // The screen still renders its recipes, but the single-search
-    // adoption removed the page's search field: native has no shell
-    // header search, so the screen's search state (still passed to
-    // its view as the search/onSearchChange pair) has no field
-    // driving it.
+    // adoption removed the page's search field: on native the
+    // search field lives in the stack header (#888 — see the
+    // header-wiring test below), not in the page, so no in-page
+    // field renders here (this render passes no navigation).
     expect(await findByLabelText('Pasta')).toBeTruthy();
     expect(queryByPlaceholderText('Search recipes…')).toBeNull();
     expect(mockListViewProps?.search).toBe('');
     expect(typeof mockListViewProps?.onSearchChange).toBe('function');
+  });
+
+  test('wires the header search toggle into the stack header (#888)', async () => {
+    // The native header search: the screen sets its stack header
+    // options with the collapsed toggle in the right slot; expanding
+    // it swaps the title slot to the header search field driven by the
+    // same search state the list view receives.
+    const setOptions = jest.fn();
+    const navigation = {
+      setOptions,
+    } as unknown as Parameters<typeof RecipesScreen>[0]['navigation'];
+    await renderWithProviders(<RecipesScreen navigation={navigation} />);
+
+    expect(setOptions).toHaveBeenCalled();
+    const collapsedOptions =
+      setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
+    expect(collapsedOptions.headerTitle).toBeUndefined();
+    expect(typeof collapsedOptions.headerRight).toBe('function');
+
+    const {getByText} = await renderWithProviders(
+      collapsedOptions.headerRight({}),
+    );
+    fireEvent.press(getByText('Search'));
+
+    await waitFor(() => {
+      const expandedOptions =
+        setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
+      expect(typeof expandedOptions.headerTitle).toBe('function');
+    });
+  });
+
+  test('invokes the header search expand and collapse callbacks (#888)', async () => {
+    // Coverage for the expand/collapse useCallback bodies in the
+    // screen: invoke the toggle's onExpand and the field's
+    // onCollapse props directly (the elements the header options
+    // return carry them) and assert the header options the screen
+    // pushes through setOptions switch in each direction.
+    const setOptions = jest.fn();
+    const navigation = {
+      setOptions,
+    } as unknown as Parameters<typeof RecipesScreen>[0]['navigation'];
+    await renderWithProviders(<RecipesScreen navigation={navigation} />);
+
+    expect(setOptions).toHaveBeenCalled();
+    const collapsedOptions =
+      setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
+    expect(collapsedOptions.headerTitle).toBeUndefined();
+    const toggleElement = collapsedOptions.headerRight({}) as React.ReactElement<{
+      onExpand: () => void;
+    }>;
+    expect(typeof toggleElement.props.onExpand).toBe('function');
+
+    await act(async () => {
+      toggleElement.props.onExpand();
+    });
+    await waitFor(() => {
+      const expandedOptions =
+        setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
+      expect(typeof expandedOptions.headerTitle).toBe('function');
+      expect(expandedOptions.headerRight).toBeUndefined();
+    });
+
+    const expandedOptions =
+      setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
+    const fieldElement = expandedOptions.headerTitle({}) as React.ReactElement<{
+      onCollapse: () => void;
+    }>;
+    expect(typeof fieldElement.props.onCollapse).toBe('function');
+
+    await act(async () => {
+      fieldElement.props.onCollapse();
+    });
+    await waitFor(() => {
+      const recollapsedOptions =
+        setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
+      expect(recollapsedOptions.headerTitle).toBeUndefined();
+      expect(typeof recollapsedOptions.headerRight).toBe('function');
+    });
   });
 
   test('shows recipe thumbnail when imageUrl is present', async () => {
@@ -159,7 +237,7 @@ describe('RecipesScreen', () => {
 
   test('shows recipes without cook time', async () => {
     mockList.mockResolvedValue([
-      makeRecipeDetail({title: 'Salad', cookTimeMin: null}),
+      makeRecipeDetail({title: 'Salad', cookTimeMin: null, totalTimeMin: null}),
     ]);
     const {findByLabelText, queryByLabelText} = await renderWithProviders(
       <RecipesScreen />,
@@ -381,7 +459,7 @@ describe('RecipesScreen', () => {
         search: 'Nonexistent Recipe',
         limit: RECIPE_LIST_PAGE_SIZE,
         offset: 0,
-        sort: 'newest',
+        sort: 'relevance',
         sortDir: 'desc',
       });
     });

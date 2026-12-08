@@ -19,6 +19,7 @@ describe('recipeSeo', () => {
       servings: 4,
       prepTimeMin: 10,
       cookTimeMin: 25,
+      totalTimeMin: null,
       imageUrl: 'https://cdn.example/pasta.jpg',
       visibility: 'public',
     });
@@ -49,6 +50,14 @@ describe('recipeSeo', () => {
     expect(formatSchemaDuration(90)).toBe('PT1H30M');
   });
 
+  test('emits the stated yield text as recipeYield (#897)', () => {
+    const jsonLd = buildRecipeJsonLd(
+      {...recipe, yieldText: '24 cookies'},
+      'https://www.eciperay.com/recipe/r1/pasta',
+    );
+    expect(jsonLd['recipeYield']).toBe('24 cookies');
+  });
+
   test('builds recipe JSON-LD without ratings', () => {
     const jsonLd = buildRecipeJsonLd(
       recipe,
@@ -67,6 +76,93 @@ describe('recipeSeo', () => {
     expect(jsonLd['recipeIngredient']).toEqual(['2 cups Flour']);
     expect(jsonLd['recipeInstructions']).toEqual([
       {'@type': 'HowToStep', 'text': 'Mix dry ingredients', 'position': 1},
+    ]);
+  });
+
+  test('regroups heading rows into HowToSections with continuous step positions (#896)', () => {
+    const sectioned: PublicRecipeDetail = {
+      ...recipe,
+      ingredients: [
+        {
+          id: 'i-h',
+          recipeVersionId: recipe.versionId,
+          sortOrder: 0,
+          kind: 'heading',
+          name: 'For the sauce',
+          quantity: null,
+          unit: null,
+          notes: null,
+          isOptional: false,
+        },
+        {
+          id: 'i-1',
+          recipeVersionId: recipe.versionId,
+          sortOrder: 1,
+          kind: 'ingredient',
+          name: 'Tomatoes',
+          quantity: 2,
+          unit: null,
+          notes: null,
+          isOptional: false,
+        },
+      ],
+      instructions: [
+        {
+          id: 's-1',
+          recipeVersionId: recipe.versionId,
+          stepNumber: 1,
+          kind: 'step',
+          title: 'Prep',
+          body: 'Chop the onions.',
+          estimatedDurationMin: null,
+          ingredientReferences: [],
+        },
+        {
+          id: 's-2',
+          recipeVersionId: recipe.versionId,
+          stepNumber: 2,
+          kind: 'heading',
+          title: null,
+          body: 'Make the sauce',
+          estimatedDurationMin: null,
+          ingredientReferences: [],
+        },
+        {
+          id: 's-3',
+          recipeVersionId: recipe.versionId,
+          stepNumber: 3,
+          kind: 'step',
+          title: null,
+          body: 'Simmer for 20 minutes.',
+          estimatedDurationMin: null,
+          ingredientReferences: [],
+        },
+      ],
+    };
+    const jsonLd = buildRecipeJsonLd(
+      sectioned,
+      'https://www.eciperay.com/recipe/r1/pasta',
+    );
+    // Ingredient headings are omitted from recipeIngredient.
+    expect(jsonLd['recipeIngredient']).toEqual(['2 Tomatoes']);
+    expect(jsonLd['recipeInstructions']).toEqual([
+      {
+        '@type': 'HowToStep',
+        'text': 'Chop the onions.',
+        'position': 1,
+        'name': 'Prep',
+      },
+      {
+        '@type': 'HowToSection',
+        'name': 'Make the sauce',
+        'itemListElement': [
+          {
+            '@type': 'HowToStep',
+            'text': 'Simmer for 20 minutes.',
+            'position': 2,
+          },
+        ],
+      },
     ]);
   });
 
@@ -129,6 +225,14 @@ describe('recipeSeo', () => {
       'https://www.eciperay.com/recipe/r1/pasta',
     );
     expect(bothZero['totalTime']).toBeUndefined();
+  });
+
+  test('emits a stored totalTime when prep and cook are unknown (#899)', () => {
+    const jsonLd = buildRecipeJsonLd(
+      {...recipe, prepTimeMin: null, cookTimeMin: null, totalTimeMin: 75},
+      'https://www.eciperay.com/recipe/r1/pasta',
+    );
+    expect(jsonLd['totalTime']).toBe('PT1H15M');
   });
 
   test('omits totalTime when either prep or cook time is unknown', () => {
@@ -363,6 +467,7 @@ describe('recipeSeo', () => {
           servings: 4,
           prepTimeMin: null,
           cookTimeMin: null,
+          totalTimeMin: null,
           imageUrl: null,
           visibility: 'public',
           authorDisplayName: 'Chef Alex',
@@ -384,6 +489,7 @@ describe('recipeSeo', () => {
           servings: 2,
           prepTimeMin: null,
           cookTimeMin: null,
+          totalTimeMin: null,
           imageUrl: null,
           visibility: 'public',
           authorDisplayName: null,

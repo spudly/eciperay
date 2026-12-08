@@ -7,6 +7,8 @@ import {
   formatRecipeListSubtitle,
   formatSatietyLabel,
   formatServingsLabel,
+  formatServingsOverviewLabel,
+  formatYieldLabel,
   getDisplayRating,
 } from './recipeListDisplay.js';
 
@@ -135,13 +137,51 @@ describe('recipeListDisplay', () => {
     ).toEqual(['400 cal', '20g protein', '40g carbs', '35g net carbs', '10g fat']);
   });
 
+  test('shows the stated yield instead of a servings label (#897)', () => {
+    expect(formatYieldLabel({servings: 24, yieldText: '24 cookies'})).toBe(
+      '24 cookies',
+    );
+    expect(formatYieldLabel({servings: 24, yieldText: null})).toBe(
+      '24 servings',
+    );
+    expect(formatYieldLabel({servings: 1})).toBe('1 serving');
+    expect(
+      formatRecipeListSubtitle({
+        servings: 24,
+        yieldText: '24 cookies',
+        cookTimeMin: null,
+        totalTimeMin: null,
+        starRating: null,
+        communityRating: null,
+        satietyScore: null,
+        nutritionStatus: null,
+        calories: null,
+        proteinG: null,
+        carbsG: null,
+        fatG: null,
+        fiberG: null,
+      }),
+    ).toContain('24 cookies ·');
+    expect(
+      formatServingsOverviewLabel(
+        {servings: 24, yieldText: '24 cookies'},
+        24,
+      ),
+    ).toBe('24 cookies');
+    expect(
+      formatServingsOverviewLabel({servings: 24, yieldText: '24 cookies'}, 48),
+    ).toBe('48');
+  });
+
   test('pluralizes servings and formats the card subtitle (#278)', () => {
     expect(formatServingsLabel(1)).toBe('1 serving');
     expect(formatServingsLabel(2)).toBe('2 servings');
     expect(
       formatRecipeListSubtitle({
         servings: 1,
+        yieldText: null,
         cookTimeMin: null,
+        totalTimeMin: null,
         starRating: null,
         communityRating: null,
         satietyScore: null,
@@ -155,7 +195,9 @@ describe('recipeListDisplay', () => {
     expect(
       formatRecipeListSubtitle({
         servings: 6,
+        yieldText: null,
         cookTimeMin: 40,
+        totalTimeMin: null,
         starRating: null,
         communityRating: null,
         satietyScore: 60,
@@ -169,7 +211,9 @@ describe('recipeListDisplay', () => {
     expect(
       formatRecipeListSubtitle({
         servings: 6,
+        yieldText: null,
         cookTimeMin: 40,
+        totalTimeMin: null,
         starRating: null,
         communityRating: null,
         satietyScore: 60,
@@ -180,5 +224,24 @@ describe('recipeListDisplay', () => {
         fatG: 10,
       }),
     ).toContain('400 cal · 20g protein · 40g carbs · 10g fat · Satiety 60');
+  });
+
+  test('shows the stored total time when cook time is absent (#899)', () => {
+    expect(
+      formatRecipeListSubtitle({
+        servings: 4,
+        cookTimeMin: null,
+        totalTimeMin: 75,
+        starRating: null,
+        communityRating: null,
+        satietyScore: null,
+        nutritionStatus: null,
+        calories: null,
+        proteinG: null,
+        carbsG: null,
+        fatG: null,
+        fiberG: null,
+      }),
+    ).toContain('4 servings · 75 min ·');
   });
 });

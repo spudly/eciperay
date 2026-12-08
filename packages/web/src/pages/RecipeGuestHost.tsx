@@ -1,6 +1,7 @@
 /* eslint-disable max-lines -- guest recipe host: every section's queries, mutations, and view-model mapping */
 import {
   formatScaledIngredientLine,
+  formatServingsOverviewLabel,
   isActiveScaleMultiplier,
   queryKeys,
   RECIPE_SCALE_MULTIPLIERS,
@@ -53,6 +54,7 @@ export type GuestRecipe = Pick<
   | 'servings'
   | 'prepTimeMin'
   | 'cookTimeMin'
+  | 'totalTimeMin'
   | 'imageUrl'
   | 'tags'
   | 'provenance'
@@ -200,7 +202,7 @@ export const RecipeGuestHost = ({
         // non-imported recipes render no attribution line. This is
         // the public surface the #609 plan requires attribution on.
         attribution: recipeAttribution(recipe.provenance),
-        servingsLabel: String(currentServings),
+        servingsLabel: formatServingsOverviewLabel(recipe, currentServings),
         ...(recipe.prepTimeMin ? {prepTimeLabel: `${recipe.prepTimeMin}m`} : {}),
         ...(recipe.cookTimeMin ? {cookTimeLabel: `${recipe.cookTimeMin}m`} : {}),
         // Tips (#635 final tranche): @spudly/ui 15's guest overview

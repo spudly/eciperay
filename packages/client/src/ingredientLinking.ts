@@ -143,6 +143,7 @@ export const unreferencedFormIngredients = (
   );
   return ingredients.filter(
     ingredient =>
+      ingredient.kind !== 'heading' &&
       ingredient.name.trim().length > 0 &&
       !referenced.has(formIngredientLinkId(ingredient)),
   );

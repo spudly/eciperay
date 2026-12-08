@@ -11,6 +11,10 @@ import type {
 
 import {query as defaultQuery} from '../../db/query.js';
 import {
+  mapRowToPublicRecipeDiscoveryItem,
+  type PublicRecipeDiscoveryRow,
+} from '../../lib/mapRowToRecipeDetail.js';
+import {
   communityRatingSelectSql,
   nutritionSelectSql,
 } from '../recipes/listFilterParams.js';
@@ -32,19 +36,57 @@ const UNSAVE_RECIPE_SQL = `
   where user_id = $1 and recipe_id = $2
 `;
 
-const LIST_SAVED_RECIPES_SQL = `
-  select sr.user_id, sr.recipe_id, sr.created_at, rv.title
+/**
+ * Saved recipes with full card data (#794 tranche 1): every column
+ * mapRowToPublicRecipeDiscoveryItem needs, so the browse can render a saved
+ * recipe as a card without a second fetch. Visibility guard: a saved recipe
+ * surfaces only while it is public, owned by the saver, or shared with the
+ * saver (a per-recipe grant, or a family grant from its owner) — if its
+ * author makes it private and unshares it, it drops out of the list.
+ */
+export const LIST_SAVED_RECIPES_SQL = `
+  select sr.user_id, sr.recipe_id, sr.created_at,
+         r.id, r.slug, r.visibility,
+         rv.title, rv.description, rv.servings, rv.yield_text,
+         rv.prep_time_min, rv.cook_time_min, rv.image_url, rv.updated_at,
+         case when u.show_author_on_public_recipes
+           then u.display_name else null end as author_display_name,
+         ${nutritionSelectSql},
+         ${communityRatingSelectSql},
+         coalesce(
+           json_agg(
+             json_build_object('id', t.id, 'name', t.name, 'color', t.color)
+           ) filter (where t.id is not null),
+           '[]'
+         ) as tags
   from saved_recipes sr
   join recipes r on r.id = sr.recipe_id
   join recipe_versions rv on rv.id = r.active_version_id
+  join users u on u.id = r.user_id
+  left join recipe_tags rt on rt.recipe_version_id = rv.id
+  left join tags t on t.id = rt.tag_id
   where sr.user_id = $1
+    and (
+      r.visibility = 'public'
+      or r.user_id = $1
+      or exists (
+        select 1 from recipe_share_grants rsg
+        where rsg.recipe_id = r.id and rsg.user_id = $1
+      )
+      or exists (
+        select 1 from family_share_grants fg
+        where fg.owner_user_id = r.user_id and fg.recipient_user_id = $1
+      )
+    )
+  group by sr.user_id, sr.recipe_id, sr.created_at, r.id, rv.id,
+           u.display_name, u.show_author_on_public_recipes
   order by sr.created_at desc
   limit $2 offset $3
 `;
 
 type SavedRow = {user_id: string; recipe_id: string; created_at: string};
 
-type SavedItemRow = SavedRow & {title: string};
+type SavedItemRow = SavedRow & PublicRecipeDiscoveryRow;
 
 export const saveRecipe = async (
   userId: string,
@@ -77,12 +119,17 @@ export const listSavedRecipes = async (
   queryFn: QueryFn,
 ): Promise<SavedRecipeItem[]> => {
   const result = await queryFn(LIST_SAVED_RECIPES_SQL, [userId, limit, offset]);
-  return (result.rows as SavedItemRow[]).map(row => ({
-    userId: row.user_id,
-    recipeId: row.recipe_id,
-    createdAt: row.created_at,
-    title: row.title,
-  }));
+  return (result.rows as SavedItemRow[]).map(row => {
+    const {id: _cardId, visibility: _cardVisibility, ...card} =
+      mapRowToPublicRecipeDiscoveryItem(row);
+    return {
+      userId: row.user_id,
+      recipeId: row.recipe_id,
+      createdAt: row.created_at,
+      visibility: row.visibility,
+      ...card,
+    };
+  });
 };
 
 // ─── Hard hide (recipe_disinterest) ──────────────────────────────────────────
@@ -391,9 +438,8 @@ export const recordInterestSignal = async (
  *
  * Hard rules, applied before ranking:
  *
- * - Only public recipes, never the requester's own, never 'idea' status (private
- *   recipes reach other users only via family sharing, #617 — they never enter
- *   discovery).
+ * - Only public recipes, never the requester's own (private recipes reach
+ *   other users only via family sharing, #617 — they never enter discovery).
  * - Recipes in the requester's recipe_disinterest set are EXCLUDED entirely (hard
  *   hide wins over every signal).
  * - The requester's own quick-disinterest signals do NOT exclude a recipe; they
@@ -418,7 +464,7 @@ export const recordInterestSignal = async (
 export const DISCOVERY_FEED_SQL = `
   select r.id, r.slug, r.visibility,
          rv.title, rv.description, rv.servings, rv.prep_time_min,
-         rv.cook_time_min, rv.image_url, rv.updated_at,
+         rv.cook_time_min, rv.total_time_min, rv.image_url, rv.updated_at,
          case when u.show_author_on_public_recipes
            then u.display_name else null end as author_display_name,
          ${nutritionSelectSql},
@@ -507,7 +553,6 @@ export const DISCOVERY_FEED_SQL = `
   left join recipe_tags rt on rt.recipe_version_id = rv.id
   left join tags t on t.id = rt.tag_id
   where r.visibility = 'public'
-    and r.status <> 'idea'
     and r.user_id <> $1
     and not exists (
       select 1 from recipe_disinterest rd

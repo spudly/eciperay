@@ -43,6 +43,9 @@ export const queryKeys = {
   cookLogs: (recipeId: string, versionId: string) =>
     ['cookLogs', recipeId, versionId] as const,
   showLess: (userId: string) => ['showLess', userId] as const,
+  discoveryFeed: (userId: string) => ['discoveryFeed', userId] as const,
+  savedRecipes: (userId: string) => ['savedRecipes', userId] as const,
+  hiddenRecipes: (userId: string) => ['hiddenRecipes', userId] as const,
   nutrition: (id: string) => ['nutrition', id] as const,
   tags: () => ['tags'] as const,
   adminDataQuality: () => ['adminDataQuality'] as const,
@@ -55,6 +58,15 @@ export const queryKeys = {
     ] as const,
   sharedWithMe: (filters: RecipeListFilters = {}) =>
     ['sharedWithMe', normalizeFilters(filters)] as const,
+  // #885: this key is viewer-independent BY DESIGN, unlike
+  // publicRecipe. Both comment list routes — the requireAuth list and
+  // the optionalAuth public list — build the payload from the comment
+  // rows and the recipe's content revision only
+  // (mapRowToRecipeComment takes no viewer), so the payload is
+  // identical for every viewer; the viewer-relative fields
+  // (canEdit / canDelete) are derived client-side from the session in
+  // useRecipeCommentsProps at render time, never cached. A response
+  // cached for one viewer is therefore correct for any other.
   recipeComments: (recipeId: string, shareToken?: string) =>
     ['recipeComments', recipeId, {shareToken: shareToken ?? ''}] as const,
   publicRecipeDiscovery: (

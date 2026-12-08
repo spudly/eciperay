@@ -32,6 +32,7 @@ describe('versionQueries tips (#635)', () => {
     servings: 4,
     prepTimeMin: null,
     cookTimeMin: null,
+    totalTimeMin: null,
     imageUrl: null,
     sourceUrl: null,
     createdVia: 'manual' as const,
@@ -48,7 +49,7 @@ describe('versionQueries tips (#635)', () => {
     if (!params) {
       throw new Error('expected query params');
     }
-    expect(params[9]).toBe('["Chill the dough","Rest 10 min"]');
+    expect(params[10]).toBe('["Chill the dough","Rest 10 min"]');
   });
 
   test('insertVersion defaults to an empty list when tips are absent', async () => {
@@ -59,7 +60,7 @@ describe('versionQueries tips (#635)', () => {
     if (!params) {
       throw new Error('expected query params');
     }
-    expect(params[9]).toBe('[]');
+    expect(params[10]).toBe('[]');
   });
 
   test('buildVersionOptions carries input tips through', () => {
@@ -84,7 +85,7 @@ describe('versionQueries tips (#635)', () => {
     if (!params) {
       throw new Error('expected query params');
     }
-    expect(params[8]).toBe('["New tip"]');
+    expect(params[9]).toBe('["New tip"]');
   });
 
   test('updateVersion clears tips when an empty list is provided', async () => {
@@ -95,7 +96,7 @@ describe('versionQueries tips (#635)', () => {
     if (!params) {
       throw new Error('expected query params');
     }
-    expect(params[8]).toBe('[]');
+    expect(params[9]).toBe('[]');
   });
 
   test('updateVersion preserves stored tips when the list is omitted', async () => {
@@ -106,6 +107,67 @@ describe('versionQueries tips (#635)', () => {
     if (!params) {
       throw new Error('expected query params');
     }
-    expect(params[8]).toBeNull();
+    expect(params[9]).toBeNull();
+  });
+});
+
+describe('versionQueries yield text (#897)', () => {
+  const baseOptions = {
+    recipeId: 'recipe-uuid-1',
+    versionNumber: 1,
+    title: 'Cookies',
+    description: null,
+    servings: 24,
+    prepTimeMin: null,
+    cookTimeMin: null,
+    imageUrl: null,
+    sourceUrl: null,
+    createdVia: 'manual' as const,
+  };
+
+  test('insertVersion stores the yield text as the last param', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(makeQueryResult([{id: 'version-uuid-1'}]));
+    await insertVersion(
+      {...baseOptions, yieldText: '24 cookies'},
+      mockQuery,
+    );
+    const params = mockQuery.mock.calls[0]?.[1];
+    if (!params) {
+      throw new Error('expected query params');
+    }
+    expect(params[14]).toBe('24 cookies');
+  });
+
+  test('insertVersion defaults the yield text to null when absent', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(makeQueryResult([{id: 'version-uuid-1'}]));
+    await insertVersion(baseOptions, mockQuery);
+    const params = mockQuery.mock.calls[0]?.[1];
+    if (!params) {
+      throw new Error('expected query params');
+    }
+    expect(params[14]).toBeNull();
+  });
+
+  test('buildVersionOptions carries input yield text through', () => {
+    const options = buildVersionOptions({
+      input: makeRecipeInput({yieldText: '1 loaf'}),
+      recipeId: 'recipe-uuid-1',
+      versionNumber: 2,
+      createdVia: 'manual',
+    });
+    expect(options.yieldText).toBe('1 loaf');
+  });
+
+  test('updateVersion passes null when yield text is omitted so the stored value is preserved', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(makeQueryResult([{id: 'version-uuid-1'}]));
+    await updateVersion('version-uuid-1', baseOptions, mockQuery);
+    const params = mockQuery.mock.calls[0]?.[1];
+    if (!params) {
+      throw new Error('expected query params');
+    }
+    expect(params[10]).toBeNull();
   });
 });

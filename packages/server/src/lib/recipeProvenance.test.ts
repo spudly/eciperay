@@ -58,13 +58,13 @@ describe('resolveExplicitProvenance (#609 tranche 3)', () => {
         {source: 'original', detail: null},
         {sourceUrl: null},
       ),
-    ).toEqual({source: 'original', detail: null});
+    ).toEqual({source: 'original', detail: null, author: null});
     expect(
       resolveExplicitProvenance(
         {source: 'import_url', detail: null},
         {sourceUrl: null},
       ),
-    ).toEqual({source: 'import_url', detail: null});
+    ).toEqual({source: 'import_url', detail: null, author: null});
   });
 
   test('a URL import detail falls back to the recipe sourceUrl', () => {
@@ -73,7 +73,11 @@ describe('resolveExplicitProvenance (#609 tranche 3)', () => {
         {source: 'import_url', detail: null},
         {sourceUrl: 'https://example.com/recipe'},
       ),
-    ).toEqual({source: 'import_url', detail: 'https://example.com/recipe'});
+    ).toEqual({
+      source: 'import_url',
+      detail: 'https://example.com/recipe',
+      author: null,
+    });
   });
 
   test('a supplied website detail must be a valid http(s) URL', () => {
@@ -97,13 +101,36 @@ describe('resolveExplicitProvenance (#609 tranche 3)', () => {
         {source: 'import_cookbook_photo', detail: '  Joy of Cooking  '},
         {sourceUrl: null},
       ),
-    ).toEqual({source: 'import_cookbook_photo', detail: 'Joy of Cooking'});
+    ).toEqual({
+      source: 'import_cookbook_photo',
+      detail: 'Joy of Cooking',
+      author: null,
+    });
     expect(
       resolveExplicitProvenance(
         {source: 'other', detail: '   '},
         {sourceUrl: null},
       ),
-    ).toEqual({source: 'other', detail: null});
+    ).toEqual({source: 'other', detail: null, author: null});
+  });
+
+  test('a supplied source author is trimmed; a blank one becomes null', () => {
+    expect(
+      resolveExplicitProvenance(
+        {source: 'import_url', detail: null, author: '  Julia Child  '},
+        {sourceUrl: 'https://example.com/recipe'},
+      ),
+    ).toEqual({
+      source: 'import_url',
+      detail: 'https://example.com/recipe',
+      author: 'Julia Child',
+    });
+    expect(
+      resolveExplicitProvenance(
+        {source: 'original', detail: null, author: '   '},
+        {sourceUrl: null},
+      ),
+    ).toEqual({source: 'original', detail: null, author: null});
   });
 
   test('other sources carry no detail, mirroring the derived path', () => {
@@ -112,7 +139,7 @@ describe('resolveExplicitProvenance (#609 tranche 3)', () => {
         {source: 'ai_generated', detail: 'ignored'},
         {sourceUrl: null},
       ),
-    ).toEqual({source: 'ai_generated', detail: null});
+    ).toEqual({source: 'ai_generated', detail: null, author: null});
   });
 });
 
