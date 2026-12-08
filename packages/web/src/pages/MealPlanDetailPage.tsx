@@ -23,6 +23,7 @@ import {
   MealPlanDetailPage as MealPlanDetailPageView,
   type MealPlanDetailPageEntry,
   type MealPlanDetailPageNutritionGoals,
+  type MealPlanDetailPagePicker,
 } from '@spudly/ui';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
@@ -47,8 +48,6 @@ import {
   MealPlanDragHandle,
   MealPlanEntryDropTarget,
 } from '../components/MealPlanDrag.js';
-import {MealPlanEntryPicker} from '../components/MealPlanEntryPicker.js';
-import {MealPlanMovePicker} from '../components/MealPlanMovePicker.js';
 import {RouteErrorView} from '../components/RouteErrorView.js';
 import {eciperay} from '../lib/api.js';
 import {
@@ -122,6 +121,134 @@ const goalValueLabel = (
  * hint card. `goalsSectionVisibility` (DS #78) passes "shown" for exactly that
  * case and "auto" otherwise.
  */
+/**
+ * The entry picker's DS view-model (#811 — DS #1062): the page
+ * renders its internal picker panel from this; the host keeps
+ * the picker state and search, and composes every label the old
+ * host panel rendered (title per request kind, the search
+ * field's placeholder / accessible name, the kind prefix on each
+ * option row, and the searching / empty guidance copy). Option
+ * ids are the host option's `kind:id` pair — the panel reports
+ * the whole DS option back, and the host maps it to its own
+ * picker option for `selectPickerOption`.
+ */
+const entryPickerFor = (
+  inlineEditing: MealPlanInlineEditing,
+): MealPlanDetailPagePicker | null => {
+  const {picker} = inlineEditing;
+  if (!picker) {
+    return null;
+  }
+  const isMeal = picker.kind === 'meal';
+  return {
+    title:
+      picker.kind === 'meal'
+        ? `Add a meal to ${picker.day}`
+        : picker.kind === 'recipe'
+          ? `Add a recipe to ${picker.day}`
+          : `Add a recipe to ${picker.mealTitle}`,
+    options: inlineEditing.pickerOptions.map(option => ({
+      id: `${option.kind}:${option.id}`,
+      label: option.title,
+      prefix: option.kind === 'meal' ? 'Meal · ' : 'Recipe · ',
+      accessibilityLabel: `Add ${option.title}`,
+    })),
+    onSelect: option => {
+      const hostOption = inlineEditing.pickerOptions.find(
+        candidate => `${candidate.kind}:${candidate.id}` === option.id,
+      );
+      if (hostOption) {
+        inlineEditing.selectPickerOption(hostOption);
+      }
+    },
+    onClose: inlineEditing.closePicker,
+    closeAccessibilityLabel: 'Cancel adding',
+    ...(inlineEditing.isSearching || inlineEditing.pickerOptions.length > 0
+      ? {}
+      : {
+          emptyMessage: inlineEditing.searchText.trim()
+            ? 'No matches found.'
+            : isMeal
+              ? 'Type to search your meals.'
+              : 'Type to search recipes.',
+        }),
+    searchText: inlineEditing.searchText,
+    onSearchChange: inlineEditing.setSearchText,
+    searchPlaceholder: isMeal ? 'Search meals…' : 'Search recipes…',
+    searchAccessibilityLabel: isMeal
+      ? 'Search meals to add'
+      : 'Search recipes to add',
+    isSearching: inlineEditing.isSearching,
+  };
+};
+
+/**
+ * The move picker's DS view-model (#811 — DS #1062): the page
+ * renders its internal picker panel from this; the two-step
+ * flow's selected entry is host state (held by
+ * MealPlanDetailContent, passed through planDetailViewProps).
+ * Step one lists the plan's entries; selecting one lists the
+ * plan's days, with the entry's current day disabled and
+ * marked; selecting a day performs the move through the hook
+ * and clears the selection.
+ */
+const movePickerFor = (
+  inlineEditing: MealPlanInlineEditing,
+  movePickerState: {
+    selectedKey: string | null;
+    setSelectedKey: (key: string | null) => void;
+  },
+): MealPlanDetailPagePicker | null => {
+  if (!inlineEditing.isMovePickerOpen) {
+    return null;
+  }
+  const selected = inlineEditing.moveEntries.find(
+    entry => entry.clientKey === movePickerState.selectedKey,
+  );
+  const onClose = () => {
+    movePickerState.setSelectedKey(null);
+    inlineEditing.closeMovePicker();
+  };
+  if (selected) {
+    return {
+      title: `Move “${selected.title}” to…`,
+      options: inlineEditing.moveDays.map(day => ({
+        id: day,
+        label: day,
+        ...(day === selected.day ? {suffix: ' (current day)'} : {}),
+        disabled: day === selected.day,
+        accessibilityLabel: `Move ${selected.title} to ${day}`,
+      })),
+      onSelect: option => {
+        movePickerState.setSelectedKey(null);
+        inlineEditing.moveEntryToDay(selected.clientKey, option.id);
+      },
+      onClose,
+      closeAccessibilityLabel: 'Cancel moving',
+      ...(inlineEditing.moveDays.length === 0
+        ? {emptyMessage: 'No other days in this plan.'}
+        : {}),
+    };
+  }
+  return {
+    title: 'Move to day…',
+    options: inlineEditing.moveEntries.map(entry => ({
+      id: entry.clientKey,
+      label: entry.title,
+      ...(entry.day ? {detail: ` · ${entry.day}`} : {}),
+      accessibilityLabel: `Move ${entry.title} to another day`,
+    })),
+    onSelect: option => {
+      movePickerState.setSelectedKey(option.id);
+    },
+    onClose,
+    closeAccessibilityLabel: 'Cancel moving',
+    ...(inlineEditing.moveEntries.length === 0
+      ? {emptyMessage: 'No entries to move.'}
+      : {}),
+  };
+};
+
 const planDetailViewProps = (
   i18n: I18n,
   plan: MealPlanDetail,
@@ -132,6 +259,10 @@ const planDetailViewProps = (
     onMonthChange: (direction: 'previous' | 'next') => void;
   },
   dragState?: {activeId: string | null; overId: string | null},
+  movePickerState?: {
+    selectedKey: string | null;
+    setSelectedKey: (key: string | null) => void;
+  },
 ) => {
   const nutritionLabel = formatSimpleNutrition(plan.nutrition) ?? undefined;
 
@@ -363,6 +494,22 @@ const planDetailViewProps = (
             : null,
           onUndo: inlineEditing.undoLastEdit,
           onDismiss: inlineEditing.dismissUndo,
+          // Entry / move pickers (#811 — DS #1062): the page
+          // renders its internal picker panels and the
+          // "Move to day…" trigger from these view-models;
+          // the host keeps the picker state and callbacks only.
+          // The only caller always passes movePickerState with
+          // inlineEditing (the c8-ignored alternate below).
+          entryPicker: entryPickerFor(inlineEditing),
+          /* c8 ignore next -- movePickerState is always supplied alongside inlineEditing by MealPlanDetailContent */
+          movePicker: movePickerState ? movePickerFor(inlineEditing, movePickerState) : null,
+          moveTrigger: {
+            onPress: () => {
+              movePickerState?.setSelectedKey(null);
+              inlineEditing.openMovePicker();
+            },
+            accessibilityLabel: 'Move an entry to another day',
+          },
           // Drag-and-drop (#646, tranche 4 — DS #965 render
           // props): the DS drag activator wired to the host's
           // dnd-kit bindings, and the day/entry wrappers
@@ -499,6 +646,12 @@ const MealPlanDetailContent = ({
   // DS drop-target outline/highlight through planDetailViewProps;
   // drag-end resolves through the inline-editing hook into the
   // shared client drag core.
+  // Move picker (#811 — DS #1062): the two-step flow's selected
+  // entry is host state here; planDetailViewProps composes the
+  // DS movePicker view-model from it.
+  const [movePickerSelectedKey, setMovePickerSelectedKey] = useState<
+    string | null
+  >(null);
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
   const [overDragId, setOverDragId] = useState<string | null>(null);
   const dragSensors = useSensors(
@@ -548,38 +701,23 @@ const MealPlanDetailContent = ({
         onDragCancel={handleDragCancel}
       >
         <MealPlanDetailPageView
-          {...planDetailViewProps(i18n, plan, planId, inlineEditing, monthNav, {
-            activeId: activeDragId,
-            overId: overDragId,
-          })}
+          {...planDetailViewProps(
+            i18n,
+            plan,
+            planId,
+            inlineEditing,
+            monthNav,
+            {
+              activeId: activeDragId,
+              overId: overDragId,
+            },
+            {
+              selectedKey: movePickerSelectedKey,
+              setSelectedKey: setMovePickerSelectedKey,
+            },
+          )}
         />
       </DndContext>
-      <button
-        type="button"
-        onClick={inlineEditing.openMovePicker}
-        aria-label="Move an entry to another day"
-      >
-        Move to day…
-      </button>
-      {inlineEditing.isMovePickerOpen ? (
-        <MealPlanMovePicker
-          entries={inlineEditing.moveEntries}
-          days={inlineEditing.moveDays}
-          onMove={inlineEditing.moveEntryToDay}
-          onClose={inlineEditing.closeMovePicker}
-        />
-      ) : null}
-      {inlineEditing.picker ? (
-        <MealPlanEntryPicker
-          request={inlineEditing.picker}
-          searchText={inlineEditing.searchText}
-          onSearchTextChange={inlineEditing.setSearchText}
-          isSearching={inlineEditing.isSearching}
-          options={inlineEditing.pickerOptions}
-          onSelect={inlineEditing.selectPickerOption}
-          onClose={inlineEditing.closePicker}
-        />
-      ) : null}
     </>
   );
 };

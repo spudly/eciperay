@@ -572,6 +572,127 @@ describe('MealPlanDetailView', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  test('renders the entry picker through the DS page and routes its callbacks (#811)', async () => {
+    const selectPickerOption = jest.fn();
+    const setSearchText = jest.fn();
+    const closePicker = jest.fn();
+    const inlineEditing = {
+      editingError: null,
+      focusedDayId: null,
+      handlers: {
+        onAddMealToDay: jest.fn(),
+        onAddRecipeToDay: jest.fn(),
+        onAddRecipeToMeal: jest.fn(),
+        onDeleteEntry: jest.fn(),
+        onEntryQuantityChange: jest.fn(),
+        onEntryServingsChange: jest.fn(),
+        onDeleteMember: jest.fn(),
+        onMemberServingsChange: jest.fn(),
+        onFocusedDayChange: jest.fn(),
+      },
+      pendingUndo: null,
+      undoLastEdit: jest.fn(),
+      dismissUndo: jest.fn(),
+      mealDetailsByMealId: new Map(),
+      picker: {kind: 'meal', day: '2026-10-19'},
+      searchText: '',
+      setSearchText,
+      isSearching: false,
+      pickerOptions: [{kind: 'meal', id: 'meal-1', title: 'Sunday Dinner'}],
+      selectPickerOption,
+      closePicker,
+      isMovePickerOpen: false,
+      moveEntries: [],
+      moveDays: [],
+      moveEntryToDay: jest.fn(),
+      openMovePicker: jest.fn(),
+      closeMovePicker: jest.fn(),
+    } as unknown as MealPlanInlineEditing;
+    const {findByLabelText, findByText} = await renderWithProviders(
+      <MealPlanDetailView
+        plan={makePlan()}
+        inlineEditing={inlineEditing}
+        {...handlers()}
+      />,
+    );
+    expect(await findByText('Add a meal to 2026-10-19')).toBeTruthy();
+    expect(await findByText('Meal · Sunday Dinner')).toBeTruthy();
+    fireEvent.press(await findByLabelText('Add Sunday Dinner'));
+    expect(selectPickerOption).toHaveBeenCalledWith({
+      kind: 'meal',
+      id: 'meal-1',
+      title: 'Sunday Dinner',
+    });
+    fireEvent.press(await findByLabelText('Cancel adding'));
+    expect(closePicker).toHaveBeenCalledTimes(1);
+  });
+
+  test('renders the two-step move picker through the DS page (#811)', async () => {
+    const moveEntryToDay = jest.fn();
+    const openMovePicker = jest.fn();
+    const inlineEditing = {
+      editingError: null,
+      focusedDayId: null,
+      handlers: {
+        onAddMealToDay: jest.fn(),
+        onAddRecipeToDay: jest.fn(),
+        onAddRecipeToMeal: jest.fn(),
+        onDeleteEntry: jest.fn(),
+        onEntryQuantityChange: jest.fn(),
+        onEntryServingsChange: jest.fn(),
+        onDeleteMember: jest.fn(),
+        onMemberServingsChange: jest.fn(),
+        onFocusedDayChange: jest.fn(),
+      },
+      pendingUndo: null,
+      undoLastEdit: jest.fn(),
+      dismissUndo: jest.fn(),
+      mealDetailsByMealId: new Map(),
+      picker: null,
+      searchText: '',
+      setSearchText: jest.fn(),
+      isSearching: false,
+      pickerOptions: [],
+      selectPickerOption: jest.fn(),
+      closePicker: jest.fn(),
+      isMovePickerOpen: true,
+      moveEntries: [
+        {
+          clientKey: 'meal:meal-1@2026-10-19',
+          title: 'Sunday Dinner',
+          day: '2026-10-19',
+        },
+      ],
+      moveDays: ['2026-10-19', '2026-10-20'],
+      moveEntryToDay,
+      openMovePicker,
+      closeMovePicker: jest.fn(),
+    } as unknown as MealPlanInlineEditing;
+    const {findAllByText, findByLabelText, findByText} =
+      await renderWithProviders(
+        <MealPlanDetailView
+          plan={makePlan()}
+          inlineEditing={inlineEditing}
+          {...handlers()}
+        />,
+      );
+    // The DS move trigger and the open panel's title both read
+    // "Move to day…".
+    expect((await findAllByText('Move to day…')).length).toBeGreaterThan(0);
+    fireEvent.press(
+      await findByLabelText('Move Sunday Dinner to another day'),
+    );
+    expect(await findByText('Move “Sunday Dinner” to…')).toBeTruthy();
+    expect(await findByText('2026-10-19 (current day)')).toBeTruthy();
+    fireEvent.press(
+      await findByLabelText('Move Sunday Dinner to 2026-10-20'),
+    );
+    expect(moveEntryToDay).toHaveBeenCalledWith(
+      'meal:meal-1@2026-10-19',
+      '2026-10-20',
+    );
+  });
+
   test('routes the Shopping list and Edit actions', async () => {
     const props = handlers();
     const {findByText} = await renderWithProviders(
