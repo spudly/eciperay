@@ -1,7 +1,11 @@
 import {useEffect, useState, type ReactNode} from 'react';
 import {queryKeys, recipeSearchHelp, useAuth} from '@eciperay/client';
-import {AppShellPage, type AppShellPageNavItem} from '@spudly/ui';
-import {useQuery} from '@tanstack/react-query';
+import {
+  AppShellPage,
+  type AppShellPageContextualHeader,
+  type AppShellPageNavItem,
+} from '@spudly/ui';
+import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {
   Outlet,
   useLocation,
@@ -10,6 +14,7 @@ import {
 } from 'react-router-dom';
 
 import {eciperay} from '../lib/api.js';
+import {shareRecipe} from '../lib/shareRecipe.js';
 import {sharedFooter} from '../pages/legal/legalDocumentData.js';
 
 import {AuthenticatedPageHead} from './AuthenticatedPageHead.js';
@@ -32,7 +37,9 @@ import {useShellBannerProps} from './useShellBannerProps.js';
 // DS #879): AppShellPage renders ConsentBannerView /
 // InstallBannerView itself from the consentBanner / installBanner
 // data props, and the host supplies only the state behind them
-// (useShellBannerProps) — no local banner UI remains.
+// (useShellBannerProps) — no local banner UI remains. On the
+// recipe detail routes it likewise supplies the slim contextual
+// bar as data (#818, DS #974/#1069; see recipeDetailRouteFor).
 const navItems: AppShellPageNavItem[] = [
   {id: 'home', label: 'Home', href: '/', kind: 'home'},
   {id: 'recipes', label: 'Recipes', href: '/recipes', kind: 'recipes'},
@@ -67,6 +74,54 @@ const activeItemIdFor = (pathname: string): string | null => {
 // The nav a signed-out viewer gets: the public destinations only
 // (Home lands on the marketing page, Recipes is the public browse).
 const publicNavItemIds: ReadonlySet<string> = new Set(['home', 'recipes']);
+
+// The recipe detail routes (#818): the app routes
+// `/recipes/:recipeId[/:slug]` and the public permalink
+// `/recipe/:id/:slug`. On these routes the shell supplies the DS
+// slim contextual bar as data (DS #974) alongside its standard
+// header data — which header actually renders is the DS's
+// viewport decision (DS #1069: slim on native and mobile web,
+// the standard header on desktop web), never host viewport code.
+// The detail route's action subroutes (edit, cook, tweak-ai,
+// versions) are NOT detail routes: they keep the full header.
+const recipeDetailReservedSegments: ReadonlySet<string> = new Set([
+  'edit',
+  'cook',
+  'tweak-ai',
+]);
+
+export type RecipeDetailRoute = {recipeId: string; slug?: string};
+
+export const recipeDetailRouteFor = (
+  pathname: string,
+): RecipeDetailRoute | null => {
+  const segments = pathname.split('/').filter(Boolean);
+  if (segments[0] === 'recipes') {
+    if (segments.length === 2 && segments[1]) {
+      return {recipeId: segments[1]};
+    }
+    if (
+      segments.length === 3 &&
+      segments[1] &&
+      segments[2] &&
+      !recipeDetailReservedSegments.has(segments[2])
+    ) {
+      return {recipeId: segments[1], slug: segments[2]};
+    }
+    return null;
+  }
+  if (segments[0] === 'recipe' && segments.length === 3 && segments[1]) {
+    return {recipeId: segments[1], slug: segments[2]};
+  }
+  return null;
+};
+
+// The slim bar's favorite button stays hidden until saved recipes
+// ship (#818, Stephen 2026-12-05): the favorite state and toggle
+// wiring below are fully plumbed through the contextual header,
+// and #881 enables the button by flipping this gate when the
+// saved-recipes work in #794 lands.
+const recipeDetailFavoriteEnabled: boolean = false;
 
 type AppShellProps = {children?: ReactNode};
 
@@ -108,6 +163,101 @@ export const AppShell = ({children}: AppShellProps) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const queryParam = searchParams.get('q') ?? '';
+
+  // Recipe detail slim bar (#818): on a detail route the shell
+  // supplies the contextual header below; every other route passes
+  // none and renders exactly as before.
+  const detailRoute = recipeDetailRouteFor(pathname);
+  const incomingShareToken = searchParams.get('t') ?? undefined;
+  const queryClient = useQueryClient();
+  // Favorite plumbing (#818; button hidden until #881): the viewer's
+  // saved list decides the favorite state for this recipe, and the
+  // toggle saves/unsaves through the discovery API (#794), keeping
+  // the saved-recipes cache the browse reads in step. Signed-out
+  // viewers have no saves, so the query stays off for them.
+  const {data: savedRecipes} = useQuery({
+    queryKey: queryKeys.savedRecipes(session?.user?.id ?? 'anonymous'),
+    queryFn: () => eciperay.discovery.listSaved(),
+    enabled: isSignedIn && detailRoute !== null,
+  });
+  const isFavorite =
+    detailRoute !== null &&
+    (savedRecipes?.some(item => item.recipeId === detailRoute.recipeId) ??
+      false);
+  const toggleFavoriteMutation = useMutation({
+    mutationFn: async () => {
+      if (!detailRoute) {
+        return;
+      }
+      if (isFavorite) {
+        await eciperay.discovery.unsave(detailRoute.recipeId);
+      } else {
+        await eciperay.discovery.save(detailRoute.recipeId);
+      }
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.savedRecipes(session?.user?.id ?? 'anonymous'),
+      });
+    },
+  });
+  // The slim bar's share (the #818 wiring of the detail hosts'
+  // shareRecipe flow, #534): an Eciperay link, never recipe text.
+  // Public recipes need no token; for a signed-in viewer of a
+  // non-public recipe the server mints the share token on first
+  // use; a signed-out viewer can only be viewing a public recipe
+  // (or one their incoming share token already admits), so the
+  // incoming token rides along. The bar has no feedback surface —
+  // the owner host's in-page share keeps its action message — so
+  // a failed or dismissed share simply ends here.
+  const handleDetailShare = async () => {
+    if (!detailRoute) {
+      return;
+    }
+    try {
+      const recipe = isSignedIn
+        ? await eciperay.recipes.get(detailRoute.recipeId)
+        : (
+            await eciperay.recipes.getPublic(detailRoute.recipeId, {
+              slug: detailRoute.slug,
+              shareToken: incomingShareToken,
+            })
+          ).recipe;
+      const shareToken =
+        recipe.visibility === 'public' || !isSignedIn
+          ? incomingShareToken
+          : (await eciperay.recipes.getShareLink(recipe.id)).shareToken;
+      await shareRecipe(recipe, shareToken ? {shareToken} : {});
+    } catch {
+      // Best-effort by design (see above): a dismissed share sheet
+      // (AbortError) or a failed fetch leaves the page untouched.
+    }
+  };
+  const contextualHeader: AppShellPageContextualHeader | undefined =
+    detailRoute
+      ? {
+          title: 'Recipe',
+          back: {href: '/recipes'},
+          share: {
+            onPress: () => {
+              void handleDetailShare();
+            },
+          },
+          // Wired but not shown (#818; #881 flips the gate above):
+          // the favorite member only crosses when enabled, so the
+          // DS renders no favorite button today.
+          ...(recipeDetailFavoriteEnabled
+            ? {
+                favorite: {
+                  isFavorite,
+                  onPress: () => {
+                    toggleFavoriteMutation.mutate();
+                  },
+                },
+              }
+            : {}),
+        }
+      : undefined;
   const [term, setTerm] = useState(queryParam);
   // Header search (#409, carried through the DS search slot #542):
   // the field reflects the Recipes browse's `q` param, and
@@ -125,6 +275,7 @@ export const AppShell = ({children}: AppShellProps) => {
       {isSignedIn ? <AuthenticatedPageHead /> : null}
       <AppShellPage
         brand={{label: 'Eciperay', href: '/', mark: 'eciperay'}}
+        contextualHeader={contextualHeader}
         navItems={visibleNavItems}
         // A failed /auth/me is not a non-admin verdict (#650 review):
         // the failure surfaces as a DS-rendered header action (data +

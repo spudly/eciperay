@@ -17,7 +17,7 @@ import {feedbackShortcutStorage} from '../lib/feedbackShortcutStorage.js';
 import {server} from '../test/msw/server.js';
 import {renderWithProviders} from '../test/testUtils.js';
 
-import {AppShell} from './AppShell.js';
+import {AppShell, recipeDetailRouteFor} from './AppShell.js';
 
 const submitUserFeedback = vi.fn();
 
@@ -228,6 +228,93 @@ describe('AppShell', () => {
       {route: '/recipes?q=pasta'},
     );
     expect(screen.getByPlaceholderText('Search recipes…')).toHaveValue('pasta');
+  });
+});
+
+describe('recipeDetailRouteFor (#818)', () => {
+  test('matches both detail route families', () => {
+    expect(recipeDetailRouteFor('/recipes/recipe-1')).toEqual({
+      recipeId: 'recipe-1',
+    });
+    expect(recipeDetailRouteFor('/recipes/recipe-1/test-recipe')).toEqual({
+      recipeId: 'recipe-1',
+      slug: 'test-recipe',
+    });
+    expect(recipeDetailRouteFor('/recipe/recipe-1/test-recipe')).toEqual({
+      recipeId: 'recipe-1',
+      slug: 'test-recipe',
+    });
+  });
+
+  test('rejects action subroutes and non-detail routes', () => {
+    expect(recipeDetailRouteFor('/recipes/recipe-1/edit')).toBeNull();
+    expect(recipeDetailRouteFor('/recipes/recipe-1/cook')).toBeNull();
+    expect(recipeDetailRouteFor('/recipes/recipe-1/tweak-ai')).toBeNull();
+    expect(
+      recipeDetailRouteFor('/recipes/recipe-1/versions/v1/edit'),
+    ).toBeNull();
+    expect(recipeDetailRouteFor('/recipes')).toBeNull();
+    expect(recipeDetailRouteFor('/meals')).toBeNull();
+    expect(recipeDetailRouteFor('/')).toBeNull();
+  });
+});
+
+describe('AppShell recipe detail slim bar (#818)', () => {
+  test('supplies the contextual header on a detail route; the DS keeps the standard header at desktop width (#1069)', async () => {
+    await renderWithProviders(
+      <Routes>
+        <Route
+          element={<AppShell />}
+          path="/recipes/:recipeId/:slug"
+        >
+          <Route
+            index
+            element={<div>Page Content</div>}
+          />
+        </Route>
+      </Routes>,
+      {route: '/recipes/recipe-1/test-recipe'},
+    );
+    expect(screen.getByText('Page Content')).toBeInTheDocument();
+    // The host supplies the contextual header unconditionally and
+    // the DS decides by viewport (#1069): unmeasured/desktop web
+    // renders the standard header (brand + nav), not the slim bar —
+    // and the favorite button is not shown yet (#881).
+    const brandLinks = screen.getAllByRole('link', {name: 'Eciperay'});
+    expect(brandLinks.length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('link', {name: 'Recipes'})).toHaveAttribute(
+      'href',
+      '/recipes',
+    );
+    expect(
+      screen.queryByRole('button', {name: 'Add to favorites'}),
+    ).not.toBeInTheDocument();
+  });
+
+  test('supplies the contextual header on the public permalink route for a signed-out viewer', async () => {
+    await renderWithProviders(
+      <Routes>
+        <Route path="/recipe/:id/:slug">
+          <Route
+            index
+            element={
+              <AppShell>
+                <div>Page Content</div>
+              </AppShell>
+            }
+          />
+        </Route>
+      </Routes>,
+      {route: '/recipe/recipe-1/test-recipe', withAuth: false},
+    );
+    expect(screen.getByText('Page Content')).toBeInTheDocument();
+    expect(screen.getByRole('link', {name: 'Recipes'})).toHaveAttribute(
+      'href',
+      '/recipes',
+    );
+    expect(
+      screen.queryByRole('button', {name: 'Add to favorites'}),
+    ).not.toBeInTheDocument();
   });
 });
 
