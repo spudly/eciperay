@@ -4,12 +4,7 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {MealPlanDetailPage} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
 
-import {Pressable} from 'react-native';
-import {Text} from 'tamagui';
-
 import {MealPlanDetailView} from '../hosts/meals/MealPlanDetailView';
-import {MealPlanEntryPicker} from '../hosts/meals/MealPlanEntryPicker';
-import {MealPlanMovePicker} from '../hosts/meals/MealPlanMovePicker';
 import {useMealPlanInlineEditing} from '../hosts/meals/useMealPlanInlineEditing';
 import {eciperay} from '../lib/api';
 import {
@@ -46,9 +41,8 @@ export const MealPlanDetailScreen = ({route}: Props) => {
 
 /**
  * The loaded plan's content: the detail view wired for inline
- * editing (#646, tranche 1) plus the entry picker panel when an
- * Add intent is open. Split from the screen so the editing hook
- * only runs with a loaded plan.
+ * editing (#646, tranche 1). Split from the screen so the editing
+ * hook only runs with a loaded plan.
  */
 const MealPlanDetailContent = ({
   plan,
@@ -58,46 +52,21 @@ const MealPlanDetailContent = ({
   planId: string;
 }) => {
   const inlineEditing = useMealPlanInlineEditing(plan);
+  // The entry / move picker panels and the "Move to day…" trigger
+  // render inside the DS page from the view's picker view-models
+  // (#811 — DS #1062); the screen no longer composes them itself.
   return (
-    <>
-      <MealPlanDetailView
-        plan={plan}
-        editHref={mealPlanEditHref(planId)}
-        shoppingListHref={shoppingListHref(planId)}
-        goalsHref={profileHref}
-        entryHref={(kind, targetId, title) =>
-          kind === 'meal'
-            ? mealHref(targetId)
-            : recipeHref({id: targetId, title})
-        }
-        inlineEditing={inlineEditing}
-      />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Move an entry to another day"
-        onPress={inlineEditing.openMovePicker}
-      >
-        <Text>Move to day…</Text>
-      </Pressable>
-      {inlineEditing.isMovePickerOpen ? (
-        <MealPlanMovePicker
-          entries={inlineEditing.moveEntries}
-          days={inlineEditing.moveDays}
-          onMove={inlineEditing.moveEntryToDay}
-          onClose={inlineEditing.closeMovePicker}
-        />
-      ) : null}
-      {inlineEditing.picker ? (
-        <MealPlanEntryPicker
-          request={inlineEditing.picker}
-          searchText={inlineEditing.searchText}
-          onSearchTextChange={inlineEditing.setSearchText}
-          isSearching={inlineEditing.isSearching}
-          options={inlineEditing.pickerOptions}
-          onSelect={inlineEditing.selectPickerOption}
-          onClose={inlineEditing.closePicker}
-        />
-      ) : null}
-    </>
+    <MealPlanDetailView
+      plan={plan}
+      editHref={mealPlanEditHref(planId)}
+      shoppingListHref={shoppingListHref(planId)}
+      goalsHref={profileHref}
+      entryHref={(kind, targetId, title) =>
+        kind === 'meal'
+          ? mealHref(targetId)
+          : recipeHref({id: targetId, title})
+      }
+      inlineEditing={inlineEditing}
+    />
   );
 };

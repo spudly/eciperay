@@ -5,7 +5,12 @@ import {http, HttpResponse} from 'msw';
 import {Route, Routes} from 'react-router-dom';
 import {vi} from 'vitest';
 
-import {makeMealPlanDetail, MEAL_ID, PLAN_ID} from '../test/fixtures/meal.js';
+import {
+  makeMealPlanDetail,
+  makeMealSummary,
+  MEAL_ID,
+  PLAN_ID,
+} from '../test/fixtures/meal.js';
 import {server} from '../test/msw/server.js';
 import {makeQueryClient, renderWithProviders} from '../test/testUtils.js';
 
@@ -866,6 +871,93 @@ describe('MealPlanDetailPage', () => {
     });
   });
 
+  test('shows the no-entries message in the move picker for a plan with no entries', async () => {
+    // The step-one move picker's empty arm (#811): with no
+    // entries to move, movePickerFor supplies the
+    // "No entries to move." empty message.
+    server.use(
+      http.get(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
+        HttpResponse.json(makeMealPlanDetail()),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('This week')).toBeInTheDocument();
+    });
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Move an entry to another day'}),
+    );
+    await waitFor(() => {
+      expect(screen.getByText('No entries to move.')).toBeInTheDocument();
+    });
+  });
+
+  test('shows the no-other-days message for a selected entry in an undated plan', async () => {
+    // The move picker's remaining arms (#811): an undated plan
+    // (no startsOn, entries with no day) groups into no days, so
+    // its move entries carry no day detail in step one, and once
+    // an entry is selected step two has no days to offer and
+    // supplies the "No other days in this plan." empty message.
+    server.use(
+      http.get(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
+        HttpResponse.json(
+          makeMealPlanDetail({
+            startsOn: null,
+            endsOn: null,
+            entries: [
+              {
+                type: 'meal',
+                id: 'entry-meal',
+                mealId: MEAL_ID,
+                sortOrder: 0,
+                quantity: 1,
+                day: null,
+                title: 'Sunday Dinner',
+                memberCount: 2,
+                recipeCount: 1,
+                nutrition: null,
+              },
+            ],
+          }),
+        ),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('This week')).toBeInTheDocument();
+    });
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Move an entry to another day'}),
+    );
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Move Sunday Dinner to another day',
+      }),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByText('No other days in this plan.'),
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByText('Move “Sunday Dinner” to…')).toBeInTheDocument();
+  });
+
   test('shows the undo snackbar after a move and restores on Undo (#777)', async () => {
     server.use(
       http.put(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
@@ -956,6 +1048,154 @@ describe('MealPlanDetailPage', () => {
       ).not.toBeInTheDocument();
     });
   });
+
+  test('adds a meal through the entry picker when an option is selected', async () => {
+    // The entry picker's option rows come from entryPickerFor's
+    // mapping over the hook's pickerOptions (#811): with no meals
+    // returned the map never runs, so this test returns two meals,
+    // rendering the "Meal · " prefix arm, and selects the second
+    // one — the host-option lookup must walk past the first
+    // candidate (predicate false) to the matching one (true)
+    // before selectPickerOption performs the add and closes.
+    const MEAL2_ID = '00000000-0000-4000-8000-000000000011';
+    server.use(
+      http.get('http://localhost:8080/api/meals', () =>
+        HttpResponse.json([
+          makeMealSummary(),
+          makeMealSummary({id: MEAL2_ID, title: 'Second Dinner'}),
+        ]),
+      ),
+      http.put(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
+        HttpResponse.json(makeMealPlanDetail()),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('This week')).toBeInTheDocument();
+    });
+    const viewDayButtons = screen.getAllByRole('button', {
+      name: 'View Thursday on its own',
+    });
+    await userEvent.click(viewDayButtons[0]!);
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Add meal to Thursday'}),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', {name: 'Add Second Dinner'}),
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByText('Meal · Second Dinner')).toBeInTheDocument();
+    // Options are present, so the picker carries no empty message.
+    expect(screen.queryByText('Type to search your meals.')).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Add Second Dinner'}),
+    );
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', {name: 'Cancel adding'}),
+      ).not.toBeInTheDocument();
+    });
+  }, 30000);
+
+  test('adds a recipe through the entry picker when a searched option is selected', async () => {
+    // The recipe arm of entryPickerFor (#811): opening the picker
+    // for a day composes the "Add a recipe to <day>" title, and a
+    // search hit renders the "Recipe · " prefix arm; selecting the
+    // hit performs the add through selectPickerOption and closes.
+    server.use(
+      http.put(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
+        HttpResponse.json(makeMealPlanDetail()),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('This week')).toBeInTheDocument();
+    });
+    const viewDayButtons = screen.getAllByRole('button', {
+      name: 'View Thursday on its own',
+    });
+    await userEvent.click(viewDayButtons[0]!);
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Add recipe to Thursday'}),
+    );
+    await waitFor(() => {
+      expect(screen.getByText(/Add a recipe to/)).toBeInTheDocument();
+    });
+    await userEvent.type(
+      screen.getByPlaceholderText('Search recipes…'),
+      'Test',
+    );
+    await waitFor(
+      () => {
+        expect(
+          screen.getByRole('button', {name: 'Add Test Recipe'}),
+        ).toBeInTheDocument();
+      },
+      {timeout: 3000},
+    );
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Add Test Recipe'}),
+    );
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', {name: 'Cancel adding'}),
+      ).not.toBeInTheDocument();
+    });
+  }, 30000);
+
+  test('shows "No matches found." in the entry picker for a search with no options', async () => {
+    // The empty-message arm of entryPickerFor (#811): not
+    // searching, no options, and a non-empty search text reads
+    // "No matches found." instead of the type-to-search guidance.
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('This week')).toBeInTheDocument();
+    });
+    const viewDayButtons = screen.getAllByRole('button', {
+      name: 'View Thursday on its own',
+    });
+    await userEvent.click(viewDayButtons[0]!);
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Add meal to Thursday'}),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByText('Type to search your meals.'),
+      ).toBeInTheDocument();
+    });
+    await userEvent.type(
+      screen.getByPlaceholderText('Search meals…'),
+      'zzz',
+    );
+    await waitFor(() => {
+      expect(screen.getByText('No matches found.')).toBeInTheDocument();
+    });
+  }, 30000);
 
   test('routes drag lifecycle events through the page handlers', async () => {
     await renderWithProviders(
