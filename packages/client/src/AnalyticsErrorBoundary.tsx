@@ -37,10 +37,9 @@ class AnalyticsErrorBoundary extends React.Component<
   }
 }
 
-export const AnalyticsErrorBoundaryProvider = ({
-  children,
-  fallback,
-}: AnalyticsErrorBoundaryProps) => {
+export const AnalyticsErrorBoundaryProvider: React.FC<
+  AnalyticsErrorBoundaryProps
+> = ({children, fallback}) => {
   const analytics = useAnalytics();
 
   return (

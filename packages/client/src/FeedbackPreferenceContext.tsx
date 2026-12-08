@@ -4,6 +4,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  type FC,
   type ReactNode,
 } from 'react';
 
@@ -21,18 +22,18 @@ type FeedbackPreferenceContextValue = {
 const FeedbackPreferenceContext =
   createContext<FeedbackPreferenceContextValue | null>(null);
 
-export const FeedbackPreferenceContextProvider = ({
-  children,
-  enabled,
-  setEnabled,
-}: {
+type FeedbackPreferenceContextProviderProps = {
   /** Content that can consume the feedback preference via context. */
   children: ReactNode;
   /** Whether the feedback shortcut preference is currently enabled. */
   enabled: boolean;
   /** Updates the feedback shortcut preference. */
   setEnabled: (enabled: boolean) => void;
-}) => {
+};
+
+export const FeedbackPreferenceContextProvider: FC<
+  FeedbackPreferenceContextProviderProps
+> = ({children, enabled, setEnabled}) => {
   const value = useMemo(() => ({enabled, setEnabled}), [enabled, setEnabled]);
 
   return (
@@ -59,18 +60,18 @@ const localStorageFallback: FeedbackShortcutStorage | undefined =
         },
       };
 
-export const FeedbackPreferenceProvider = ({
-  children,
-  storage,
-  initialEnabled,
-}: {
+type FeedbackPreferenceProviderProps = {
   /** Content that can consume the feedback preference via context. */
   children: ReactNode;
   /** Storage used to persist the preference; when omitted, localStorage is used where available. */
   storage?: FeedbackShortcutStorage;
   /** Initial enabled state; when provided, the stored value is not read. */
   initialEnabled?: boolean;
-}) => {
+};
+
+export const FeedbackPreferenceProvider: FC<
+  FeedbackPreferenceProviderProps
+> = ({children, storage, initialEnabled}) => {
   const effectiveStorage = storage ?? localStorageFallback;
   const [enabled, setEnabledState] = useState(initialEnabled ?? false);
 

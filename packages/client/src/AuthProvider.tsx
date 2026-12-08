@@ -75,12 +75,12 @@ const useSupabaseAuth = (
   return auth;
 };
 
-export const AuthProvider = ({
+export const AuthProvider: React.FC<AuthProviderProps> = ({
   supabase,
   children,
   onAuthenticated,
   onSignedOut,
-}: AuthProviderProps) => {
+}) => {
   const auth = useSupabaseAuth(supabase, onAuthenticated, onSignedOut);
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
 };
