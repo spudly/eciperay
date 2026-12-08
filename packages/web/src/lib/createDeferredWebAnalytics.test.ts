@@ -73,6 +73,8 @@ describe('createDeferredWebAnalytics', () => {
     posthogOptOutCapturing.mockClear();
     posthogStopSessionRecording.mockClear();
     posthogStartSessionRecording.mockClear();
+    posthogLoggerInfo.mockClear();
+    posthogLoggerWarn.mockClear();
   });
 
   test('defers PostHog init until enabled', () => {
@@ -103,6 +105,33 @@ describe('createDeferredWebAnalytics', () => {
     expect(posthogInit).toHaveBeenCalled();
     enablePostHog();
     expect(posthogInit).toHaveBeenCalledTimes(1);
+  });
+
+  test('replays log lines buffered before enable and emits the pipeline-ready line (#944)', () => {
+    const {analytics: deferred, enablePostHog} = createDeferredWebAnalytics(
+      'phc_test',
+      'https://us.i.posthog.com',
+    );
+    // Startup diagnostics fire before consent enables PostHog; the
+    // noop adapter used to drop them silently (#944).
+    deferred.log('warn', 'auth.session_restore_failed', {
+      failure: 'returned_error',
+    });
+    expect(posthogLoggerWarn).not.toHaveBeenCalled();
+
+    enablePostHog();
+    expect(posthogLoggerWarn).toHaveBeenCalledWith(
+      'auth.session_restore_failed',
+      {failure: 'returned_error'},
+    );
+    // One client-originated line per enable proves the Logs pipeline.
+    expect(posthogLoggerInfo).toHaveBeenCalledWith(
+      'client.posthog_logs_ready',
+      {platform: 'web'},
+    );
+
+    deferred.log('warn', 'after');
+    expect(posthogLoggerWarn).toHaveBeenCalledWith('after', undefined);
   });
 
   test('uses the default PostHog host when deferred analytics enables', () => {

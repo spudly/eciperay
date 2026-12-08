@@ -33,7 +33,8 @@ export const createDeferredWebAnalytics = (
     };
   }
 
-  const {adapter, setAdapter} = createSwitchableAnalyticsAdapter();
+  const {adapter, setAdapter, activateAdapter} =
+    createSwitchableAnalyticsAdapter();
   let enabled = false;
   let disabledOnce = false;
   const enablePostHog = () => {
@@ -41,7 +42,21 @@ export const createDeferredWebAnalytics = (
       return;
     }
     enabled = true;
-    setAdapter(createPostHogAdapter(apiKey, apiHost || DEFAULT_POSTHOG_HOST));
+    const postHogAdapter = createPostHogAdapter(
+      apiKey,
+      apiHost || DEFAULT_POSTHOG_HOST,
+    );
+    // Activation replays any log lines buffered before PostHog was
+    // enabled (#944 — startup diagnostics such as the auth
+    // session-restore failure line fire before consent enables the SDK
+    // and were silently dropped by the noop adapter).
+    activateAdapter(postHogAdapter);
+    // One client-originated log line per enable, so the Logs pipeline
+    // is continuously verifiable: if this line stops arriving in
+    // PostHog Logs, client logging is broken again (#944).
+    postHogAdapter.log?.('info', 'client.posthog_logs_ready', {
+      platform: 'web',
+    });
     if (disabledOnce) {
       // A previous disable stopped session recording; init + opt-in alone
       // do not reliably resume it, so restart it explicitly.
