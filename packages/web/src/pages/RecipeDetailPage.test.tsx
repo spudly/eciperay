@@ -548,6 +548,48 @@ describe('RecipeDetailPage', () => {
       screen.queryByRole('button', {name: 'Delete'}),
     ).not.toBeInTheDocument();
   });
+
+  test('renders the owner form when the auth uid differs from the app user id (#877)', async () => {
+    // Production's two id spaces: the test session's user id is the
+    // Supabase auth uid ('user-1' in setup.ts), while the recipe's
+    // userId is the app `users.id`. /auth/me is the bridge — it
+    // returns the app id — so overriding it (and the recipe's owner)
+    // to a distinct app id reproduces the production shape: session
+    // id ≠ recipe.userId, yet the viewer IS the owner and must get
+    // the owner form. (Before the fix the page compared recipe.userId
+    // to the session id directly and served this viewer the guest
+    // form.)
+    server.use(
+      http.get('http://localhost:8080/api/auth/me', () =>
+        HttpResponse.json({
+          id: 'app-user-1',
+          supabaseUid: 'user-1',
+          email: 'test@example.com',
+          displayName: 'Test User',
+          isAdmin: true,
+          createdAt: '2024-01-01T00:00:00.000Z',
+        }),
+      ),
+      http.get('http://localhost:8080/api/recipes/:id', ({params}) =>
+        HttpResponse.json({
+          ...makeRecipeDetail({
+            id: params['id'] as string,
+            userId: 'app-user-1',
+          }),
+          communityRating: null,
+          viewerRating: null,
+          viewerRatingIsStale: false,
+        }),
+      ),
+    );
+    await renderDetailAt('/recipes/recipe-uuid-1/test-recipe');
+    expect(
+      await screen.findByRole('link', {name: 'Edit'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {name: 'Delete'}),
+    ).toBeInTheDocument();
+  });
 });
 
 // The sign-up stub echoes its search string so the clone test can

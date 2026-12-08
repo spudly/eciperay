@@ -48,6 +48,7 @@ const mockListComments = eciperay.recipes.listComments as jest.Mock;
 const mockDeleteRating = eciperay.recipes.deleteRating as jest.Mock;
 // The api mock's recipes surface predates getShareLink; attach the mock
 // here (test-file only) so the share-press token flow can be driven.
+const mockMe = eciperay.auth.me as jest.Mock;
 const mockGetShareLink = jest.fn();
 (
   eciperay.recipes as unknown as Record<string, jest.Mock>
@@ -828,6 +829,36 @@ describe('RecipeDetailView', () => {
     expect(await findByText('Log a cook')).toBeTruthy();
     expect(queryByText('How did it go?')).toBeNull();
     expect(mockCreateCookLog).not.toHaveBeenCalled();
+  });
+
+  test('shows owner warnings when the auth uid differs from the app user id (#877)', async () => {
+    // Production's two id spaces: the session's user id is the
+    // Supabase auth uid, the recipe's userId is the app `users.id`,
+    // and /auth/me returns the app id. Ownership must be decided
+    // against the /auth/me id — with the ids differing, the owner
+    // still sees the owner-only recipe warnings. (Before the fix the
+    // view compared recipe.userId to the session id and the warnings
+    // never rendered for a real owner.)
+    mockUseAuth.mockReturnValue({
+      session: {user: {id: 'auth-uid-9', email: 'test@example.com'}},
+    });
+    mockMe.mockResolvedValue({
+      id: 'user-uuid-1',
+      supabaseUid: 'auth-uid-9',
+      email: 'test@example.com',
+      displayName: 'Test User',
+      isAdmin: false,
+      createdAt: '2024-01-01T00:00:00.000Z',
+    });
+    const base = makeRecipeDetail();
+    const {findByText} = await renderView({
+      // No step references Flour: the unmentioned-ingredient
+      // warning fires for the owner.
+      instructions: [
+        {...base.instructions[0]!, ingredientReferences: []},
+      ],
+    });
+    expect(await findByText('Recipe warnings')).toBeTruthy();
   });
 });
 

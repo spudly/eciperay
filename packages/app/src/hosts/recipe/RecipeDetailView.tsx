@@ -137,6 +137,16 @@ export const RecipeDetailView = ({
   const {i18n} = useLingui();
   const queryClient = useQueryClient();
   const {session} = useAuth();
+  // The app user id from /auth/me: a recipe's `userId` is a
+  // `users.id`, not the session's Supabase auth uid (#877), so
+  // ownership comparisons use this id. The tab navigator already
+  // runs this query under the same key, so this usually reads a
+  // warm cache.
+  const {data: currentUser} = useQuery({
+    queryKey: queryKeys.currentUser(session?.user?.id ?? 'anonymous'),
+    queryFn: () => eciperay.auth.me(),
+    enabled: Boolean(session),
+  });
 
   // Transient action feedback ("Version activated", "Sharing settings
   // updated"), held by the old OverviewTab and passed to its panels; the
@@ -446,7 +456,7 @@ export const RecipeDetailView = ({
   // Recipe warnings (#643 warnings tranche): owners see warnings
   // about a recipe whenever they view it; non-owners never see them.
   const isOwner =
-    session?.user.id !== undefined && session.user.id === recipe.userId;
+    currentUser?.id !== undefined && currentUser.id === recipe.userId;
   const recipeWarnings = isOwner ? computeRecipeWarnings(displayRecipe) : [];
   const recipeWarningLines = recipeWarnings.map(warning =>
     warning.kind === 'unmentioned-ingredient'
