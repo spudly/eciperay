@@ -94,6 +94,10 @@ const wireApi = (calls: RecordedCall[]) => {
         makeMealDetail({id: 'meal-created-1', title: body.title}),
       );
     }),
+    http.delete(`${API}/api/meals/:id`, ({params}) => {
+      calls.push({method: 'DELETE meal', url: String(params['id']), body: null});
+      return new HttpResponse(null, {status: 204});
+    }),
     http.put(`${API}/api/meal-plans/:id`, async ({params, request}) => {
       const body = await request.json();
       calls.push({method: 'PUT plan', url: String(params['id']), body});
@@ -1212,6 +1216,219 @@ describe('useMealPlanInlineEditing', () => {
       });
       expect(clearTimeoutSpy).toHaveBeenCalledWith(firstTimer);
       expect(hook().pendingUndo?.message).toBe('Moved \u201cSunday Dinner\u201d');
+    } finally {
+      setTimeoutSpy.mockRestore();
+      clearTimeoutSpy.mockRestore();
+    }
+  });
+
+  test('undo (#931): a recipe-entry-to-meal drag offers an undo that restores the plan entry and the meal', async () => {
+    const calls: RecordedCall[] = [];
+    wireApi(calls);
+    const {hook} = await renderHook(
+      planWithEntries([mealEntry(), recipeEntry()]),
+    );
+    await act(async () => {
+      hook().handleDragEnd(
+        `entry:recipe:recipe-uuid-2@${DAY1}`,
+        `meal:meal:${MEAL_ID}@${DAY1}`,
+      );
+    });
+    await waitFor(() => {
+      expect(hook().pendingUndo?.message).toBe('Moved “Side Salad”');
+    });
+    expect(hook().pendingUndo?.entries.map(entry => entry.id)).toEqual([
+      'entry-meal-1',
+      'entry-recipe-1',
+    ]);
+    calls.length = 0;
+    await act(async () => {
+      hook().undoLastEdit();
+    });
+    await waitFor(() => {
+      expect(calls.map(c => c.method)).toEqual(['PUT plan', 'PUT meal']);
+    });
+    const planPut = calls[0]!.body as {entries: unknown[]};
+    expect(planPut.entries).toHaveLength(2);
+    const mealPut = calls[1]!.body as {recipes: {recipeId: string}[]};
+    // The pre-drag meal held only recipe-uuid-1.
+    expect(mealPut.recipes.map(r => r.recipeId)).toEqual(['recipe-uuid-1']);
+    await waitFor(() => {
+      expect(hook().pendingUndo).toBeNull();
+    });
+  });
+
+  test('undo (#931): a member-move drag offers an undo that moves the member back without a plan PUT', async () => {
+    const calls: RecordedCall[] = [];
+    wireApi(calls);
+    const {hook} = await renderHook(
+      planWithEntries([
+        mealEntry(),
+        mealEntry({id: 'entry-meal-2', mealId: MEAL2_ID, day: DAY2}),
+      ]),
+    );
+    await act(async () => {
+      hook().handleDragEnd(
+        `member:meal:${MEAL_ID}@${DAY1}:recipe-uuid-1`,
+        `meal:meal:${MEAL2_ID}@${DAY2}`,
+      );
+    });
+    await waitFor(() => {
+      expect(hook().pendingUndo?.message).toBe('Moved “Test Recipe”');
+    });
+    calls.length = 0;
+    await act(async () => {
+      hook().undoLastEdit();
+    });
+    await waitFor(() => {
+      expect(calls.filter(c => c.method === 'PUT meal')).toHaveLength(2);
+    });
+    expect(calls.filter(c => c.method === 'PUT plan')).toHaveLength(0);
+    const [sourcePut, targetPut] = calls.filter(c => c.method === 'PUT meal');
+    // Restore order is source first (the member is transiently
+    // in both meals, never in neither).
+    expect(sourcePut!.url).toBe(MEAL_ID);
+    expect(
+      (sourcePut!.body as {recipes: {recipeId: string}[]}).recipes.map(
+        r => r.recipeId,
+      ),
+    ).toEqual(['recipe-uuid-1']);
+    expect(targetPut!.url).toBe(MEAL2_ID);
+    expect((targetPut!.body as {recipes: unknown[]}).recipes).toEqual([]);
+    await waitFor(() => {
+      expect(hook().pendingUndo).toBeNull();
+    });
+  });
+
+  test('undo (#931): a member-to-day drag offers an undo that restores the plan and source meal and deletes the created meal', async () => {
+    const calls: RecordedCall[] = [];
+    wireApi(calls);
+    const {hook} = await renderHook(planWithEntries([mealEntry()]));
+    await act(async () => {
+      hook().handleDragEnd(
+        `member:meal:${MEAL_ID}@${DAY1}:recipe-uuid-1`,
+        'day:2026-01-03',
+      );
+    });
+    await waitFor(() => {
+      expect(hook().pendingUndo?.message).toBe('Moved “Test Recipe”');
+    });
+    expect(hook().pendingUndo?.createdMealId).toBe('meal-created-1');
+    calls.length = 0;
+    await act(async () => {
+      hook().undoLastEdit();
+    });
+    await waitFor(() => {
+      expect(calls.map(c => c.method)).toEqual([
+        'PUT plan',
+        'PUT meal',
+        'DELETE meal',
+      ]);
+    });
+    const planPut = calls[0]!.body as {entries: unknown[]};
+    expect(planPut.entries).toHaveLength(1);
+    const sourcePut = calls[1]!.body as {recipes: {recipeId: string}[]};
+    expect(sourcePut.recipes.map(r => r.recipeId)).toEqual(['recipe-uuid-1']);
+    expect(calls[2]!.url).toBe('meal-created-1');
+    await waitFor(() => {
+      expect(hook().pendingUndo).toBeNull();
+    });
+  });
+
+  test('undo (#931): a 409 on the drag-undo restore refetches the plan and the meal and retries both', async () => {
+    const calls: RecordedCall[] = [];
+    wireApi(calls);
+    let planPuts = 0;
+    let mealPuts = 0;
+    server.use(
+      http.put(`${API}/api/meal-plans/:id`, async ({request}) => {
+        planPuts += 1;
+        const body = await request.json();
+        calls.push({method: 'PUT plan', url: '', body});
+        if (planPuts === 2) {
+          return HttpResponse.json({error: 'Conflict'}, {status: 409});
+        }
+        return HttpResponse.json(makeMealPlanDetail());
+      }),
+      http.get(`${API}/api/meal-plans/:id`, () =>
+        HttpResponse.json(planWithEntries([mealEntry(), recipeEntry()])),
+      ),
+      http.put(`${API}/api/meals/:id`, async ({params, request}) => {
+        mealPuts += 1;
+        const body = await request.json();
+        calls.push({method: 'PUT meal', url: String(params['id']), body});
+        if (mealPuts === 2) {
+          return HttpResponse.json({error: 'Conflict'}, {status: 409});
+        }
+        return HttpResponse.json(makeMealDetail({id: String(params['id'])}));
+      }),
+    );
+    const {hook} = await renderHook(
+      planWithEntries([mealEntry(), recipeEntry()]),
+    );
+    await act(async () => {
+      hook().handleDragEnd(
+        `entry:recipe:recipe-uuid-2@${DAY1}`,
+        `meal:meal:${MEAL_ID}@${DAY1}`,
+      );
+    });
+    await waitFor(() => {
+      expect(hook().pendingUndo?.message).toBe('Moved “Side Salad”');
+    });
+    await act(async () => {
+      hook().undoLastEdit();
+    });
+    await waitFor(() => {
+      expect(planPuts).toBe(3);
+      expect(mealPuts).toBe(3);
+    });
+    await waitFor(() => {
+      expect(hook().pendingUndo).toBeNull();
+    });
+    expect(hook().editingError).toBeNull();
+  });
+
+  test('undo (#931 + #930): a repeated identical drag replaces the undo and restarts the auto-dismiss timer', async () => {
+    const calls: RecordedCall[] = [];
+    wireApi(calls);
+    const {hook} = await renderHook(
+      planWithEntries([mealEntry(), recipeEntry()]),
+    );
+    const setTimeoutSpy = vi.spyOn(global, 'setTimeout');
+    const clearTimeoutSpy = vi.spyOn(global, 'clearTimeout');
+    try {
+      const autoDismissTimers = () =>
+        setTimeoutSpy.mock.calls
+          .map((call, index) => ({
+            delay: call[1],
+            result: setTimeoutSpy.mock.results[index]?.value as unknown,
+          }))
+          .filter(({delay}) => delay === 8000);
+      await act(async () => {
+        hook().handleDragEnd(
+          `entry:recipe:recipe-uuid-2@${DAY1}`,
+          `meal:meal:${MEAL_ID}@${DAY1}`,
+        );
+      });
+      await waitFor(() => {
+        expect(hook().pendingUndo?.message).toBe('Moved “Side Salad”');
+      });
+      expect(autoDismissTimers()).toHaveLength(1);
+      const firstTimer = autoDismissTimers()[0]!.result;
+      // The same drag again (the hook's plan prop is unchanged
+      // in this harness): the replacement drag undo's message is
+      // identical, so a message-keyed effect would not re-run.
+      await act(async () => {
+        hook().handleDragEnd(
+          `entry:recipe:recipe-uuid-2@${DAY1}`,
+          `meal:meal:${MEAL_ID}@${DAY1}`,
+        );
+      });
+      await waitFor(() => {
+        expect(autoDismissTimers()).toHaveLength(2);
+      });
+      expect(clearTimeoutSpy).toHaveBeenCalledWith(firstTimer);
+      expect(hook().pendingUndo?.message).toBe('Moved “Side Salad”');
     } finally {
       setTimeoutSpy.mockRestore();
       clearTimeoutSpy.mockRestore();

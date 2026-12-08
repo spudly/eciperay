@@ -440,6 +440,10 @@ export {
   type MealPlanDragOutcome,
 } from './mealPlanDragOutcome.js';
 export {
+  captureMealPlanDragUndo,
+  saveMealPlanDragUndo,
+} from './mealPlanDragUndo.js';
+export {
   captureMealPlanUndo,
   saveMealPlanUndo,
   type MealPlanUndo,

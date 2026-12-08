@@ -1,4 +1,5 @@
 import type {
+  MealDetail,
   MealPlanDetail,
   MealPlanEntry,
   MealPlanInput,
@@ -21,19 +22,39 @@ import {buildMealPlanInputFromDetail} from './mealPlanInput.js';
  * snackbar, and Undo restores the snapshot through the same
  * whole-plan PUT every other plan edit uses.
  *
- * Only plan-shaped edits are undoable this way. Meal-content
- * drag outcomes (a recipe entry joining a meal, a member moving
- * between meals) write through the meals API as well as the
- * plan, so restoring plan entries alone would not undo them —
- * they capture no undo. Any other successful plan edit clears a
- * pending undo instead of letting it go stale: restoring an old
- * snapshot would silently revert that edit too.
+ * Plan-shaped edits are undoable with the entry snapshot
+ * alone. Meal-content drag outcomes (#931) write through the
+ * meals API as well as the plan, so their undo additionally
+ * carries the pre-drag snapshot of every meal they touch (and,
+ * for the wrap-to-day outcome, the id of the meal the drag
+ * created, which undo deletes) — restoring the plan entries
+ * plus those meal snapshots undoes the whole drag. Any other
+ * successful plan edit clears a pending undo instead of letting
+ * it go stale: restoring an old snapshot would silently revert
+ * that edit too.
  */
 export type MealPlanUndo = {
   /** The plan's entries exactly as they were before the edit. */
   entries: MealPlanEntry[];
   /** The snackbar line naming what the edit did. */
   message: string;
+  /**
+   * Pre-drag snapshots of the meals a meal-content drag wrote
+   * (#931), in restore order. Absent for plan-only undos.
+   */
+  meals?: MealDetail[];
+  /**
+   * The meal a wrap-to-day drag created (#931): undo deletes
+   * it after the plan and source-meal snapshots are restored.
+   */
+  createdMealId?: string;
+  /**
+   * Whether undo restores the plan entries. A member move
+   * between meals changes no plan entry, so its undo skips the
+   * whole-plan PUT (false); every other undo restores them
+   * (true, the default when absent).
+   */
+  restorePlanEntries?: boolean;
 };
 
 /**
