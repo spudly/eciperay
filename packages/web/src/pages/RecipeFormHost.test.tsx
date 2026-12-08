@@ -273,9 +273,10 @@ describe('RecipeFormHost (#798 tranche A)', () => {
         await screen.findByRole('button', {name: 'Use image'}),
       ).toBeInTheDocument();
       // The submit guard fires while the staged image is undecided.
-      await userEvent.click(
-        screen.getByRole('button', {name: 'Save Recipe'}),
-      );
+      // The DS pending-image view is a modal dialog (#1056), so the
+      // save button behind it is unreachable by pointer — fireEvent
+      // dispatches the click anyway to exercise the host's guard.
+      fireEvent.click(screen.getByRole('button', {name: 'Save Recipe'}));
       expect(
         await screen.findByText(
           'Use, crop, or discard the selected image before saving.',
@@ -497,6 +498,13 @@ describe('RecipeFormHost (#798 tranche A)', () => {
   });
 
   describe('crop dialog', () => {
+    // stubDecodedImage's vi.stubGlobal must not leak into later
+    // tests in this file: a leaked failing decoder would clear
+    // every pending selection those tests stage.
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
     // The DS pending / crop views render the preview image themselves
     // (#1056, adopted in #814), so the host learns the pending image's
     // natural size by decoding it with a programmatic Image; stub that

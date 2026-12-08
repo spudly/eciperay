@@ -259,7 +259,7 @@ describe('EditVersionPage', () => {
     expect(submittedBody?.title).toBe('Parent title');
   });
 
-  test('edits, reorders, removes and saves version tips (#635)', async () => {
+  test('edits, removes and saves version tips (#635)', async () => {
     let submittedBody: {tips?: string[]} | undefined;
     server.use(
       http.get(
@@ -290,10 +290,11 @@ describe('EditVersionPage', () => {
       expect(screen.getByLabelText('Tip 1')).toHaveValue('First tip');
       expect(screen.getByLabelText('Tip 2')).toHaveValue('Second tip');
     });
-    await userEvent.click(
-      screen.getByRole('button', {name: 'Move tip 2 up'}),
-    );
-    expect(screen.getByLabelText('Tip 1')).toHaveValue('Second tip');
+    // Reorder is drag-only in the DS tips editor (#1056): there are
+    // no move buttons, only a drag handle per tip.
+    expect(
+      screen.getByRole('button', {name: 'Reorder tip 2'}),
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', {name: 'Add tip'}));
     await userEvent.type(screen.getByLabelText('Tip 3'), 'Third tip');
     await userEvent.click(
@@ -303,6 +304,6 @@ describe('EditVersionPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Saved')).toBeInTheDocument();
     });
-    expect(submittedBody?.tips).toEqual(['First tip', 'Third tip']);
+    expect(submittedBody?.tips).toEqual(['Second tip', 'Third tip']);
   });
 });

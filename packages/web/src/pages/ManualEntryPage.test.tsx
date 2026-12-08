@@ -194,7 +194,10 @@ describe('ManualEntryPage', () => {
     // The image is pending (no "Use image" click): saving must be
     // guarded so the selection is not silently dropped (#406).
     expect(screen.getByRole('button', {name: 'Use image'})).toBeInTheDocument();
-    await userEvent.click(screen.getByText('Create Recipe'));
+    // The DS pending-image view is a modal dialog (#1056), so the
+    // submit button behind it is unreachable by pointer — fireEvent
+    // dispatches the click anyway to exercise the host's guard.
+    fireEvent.click(screen.getByText('Create Recipe'));
     await waitFor(() => {
       expect(
         screen.getByText(
@@ -226,10 +229,15 @@ describe('ManualEntryPage', () => {
     );
     // The image is pending (no "Use image" click): saving must be
     // guarded, and the guard's message resolves through the catalog.
+    // The pending dialog's own labels come from the DS voice object
+    // (#1056), not the Lingui catalog, so they carry no "~" suffix.
     expect(
-      screen.getByRole('button', {name: 'Use image~'}),
+      screen.getByRole('button', {name: 'Use image'}),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByText('Create Recipe~'));
+    // The modal pending dialog makes the submit button unreachable
+    // by pointer — fireEvent dispatches the click anyway to
+    // exercise the host's guard.
+    fireEvent.click(screen.getByText('Create Recipe~'));
     await waitFor(() => {
       expect(
         screen.getByText(
