@@ -577,6 +577,103 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       expect(vi.mocked(onSubmit).mock.calls[0]![1]).toBe(cropped);
     });
 
+    test('moves the crop area left, up, and down and shrinks it', async () => {
+      const cropped = pngFile('cropped.png');
+      cropImageFileMock.mockResolvedValue(cropped);
+      const {container, onSubmit} = await renderForm();
+      await openCrop(container);
+      // Move right and down first so the left / up moves have
+      // somewhere to go (the rect is clamped to the image bounds).
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Move crop area right'}),
+      );
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Move crop area down'}),
+      );
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Move crop area left'}),
+      );
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Move crop area up'}),
+      );
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Shrink crop area'}),
+      );
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Apply crop'}),
+      );
+      await waitFor(() => {
+        expect(cropImageFileMock).toHaveBeenCalledTimes(1);
+      });
+      const rect = cropImageFileMock.mock.calls[0]![1];
+      // The shrink step made the rect smaller than the decoded
+      // image (2000 x 1000) in both dimensions.
+      expect(rect.width).toBeLessThan(2000);
+      expect(rect.height).toBeLessThan(1000);
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Save Recipe'}),
+      );
+      await waitFor(() => {
+        expect(onSubmit).toHaveBeenCalledTimes(1);
+      });
+      expect(vi.mocked(onSubmit).mock.calls[0]![1]).toBe(cropped);
+    });
+
+    test('offers no crop for a selection that decodes with a zero dimension', async () => {
+      const {container} = await renderForm();
+      stubDecodedImage(2000, 0);
+      pickImage(container, pngFile());
+      // The selection stays pending (it is not cleared like an
+      // undecodable one), but with no real height there is no
+      // natural size, so Crop is never offered.
+      expect(
+        await screen.findByRole('button', {name: 'Use image'}),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', {name: 'Crop image'}),
+      ).not.toBeInTheDocument();
+    });
+
+    test('clamps the existing crop rect when the decode reports again', async () => {
+      // A decoder that reports its load twice: the second report
+      // lands after the first already set a crop rect, so the host
+      // clamps that rect into the image bounds instead of minting
+      // a default one.
+      class DoubleReportImage {
+        naturalWidth = 2000;
+        naturalHeight = 1000;
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        set src(_value: string) {
+          queueMicrotask(() => {
+            this.onload?.();
+            this.onload?.();
+          });
+        }
+      }
+      vi.stubGlobal('Image', DoubleReportImage);
+      const cropped = pngFile('cropped.png');
+      cropImageFileMock.mockResolvedValue(cropped);
+      const {container, onSubmit} = await renderForm();
+      pickImage(container, pngFile());
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Crop image'}),
+      );
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Apply crop'}),
+      );
+      await waitFor(() => {
+        expect(cropImageFileMock).toHaveBeenCalledTimes(1);
+      });
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Save Recipe'}),
+      );
+      await waitFor(() => {
+        expect(onSubmit).toHaveBeenCalledTimes(1);
+      });
+      expect(vi.mocked(onSubmit).mock.calls[0]![1]).toBe(cropped);
+    });
+
     test('cancels the crop, passing the original file through', async () => {
       const {container, onSubmit} = await renderForm();
       const file = pngFile();
@@ -818,6 +915,19 @@ describe('RecipeFormHost (#798 tranche A)', () => {
         'Tip one!',
         'Tip three',
       ]);
+    });
+
+    test('offers no add action at the 10-tip cap', async () => {
+      const tenTips = recipeVersionDetailToInput(
+        makeRecipeVersionDetail({
+          tips: Array.from({length: 10}, (_, i) => `Tip ${i + 1}`),
+        }),
+      );
+      await renderForm({initial: tenTips});
+      expect(screen.getByLabelText('Tip 10')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', {name: 'Add tip'}),
+      ).not.toBeInTheDocument();
     });
 
     test('renders a drag handle per tip (reorder is drag-only in the DS editor, #1056)', async () => {
