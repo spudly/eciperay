@@ -15,10 +15,10 @@ type AnalyticsProviderProps = {
   children: React.ReactNode;
 };
 
-export const AnalyticsProvider = ({
+export const AnalyticsProvider: React.FC<AnalyticsProviderProps> = ({
   analytics,
   children,
-}: AnalyticsProviderProps) => (
+}) => (
   <AnalyticsContext.Provider value={analytics}>
     {children}
   </AnalyticsContext.Provider>

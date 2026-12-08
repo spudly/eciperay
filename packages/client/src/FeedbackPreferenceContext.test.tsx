@@ -1,4 +1,5 @@
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import type {FC} from 'react';
 
 import {
   FeedbackPreferenceProvider,
@@ -9,7 +10,9 @@ import {FEEDBACK_SHORTCUT_STORAGE_KEY} from './feedbackPreference.js';
 const ENABLE_LABEL = 'Enable';
 const DISABLE_LABEL = 'Disable';
 
-const Probe = () => {
+type ProbeProps = Record<string, never>;
+
+const Probe: FC<ProbeProps> = () => {
   const {enabled, setEnabled} = useFeedbackShortcutEnabled();
   return (
     <>
