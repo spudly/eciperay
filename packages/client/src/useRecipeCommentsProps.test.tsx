@@ -145,7 +145,7 @@ describe('useRecipeCommentsProps', () => {
     recipes.listComments.mockImplementation(
       () =>
         new Promise(() => {
-          void 0;
+          // Never resolves: the test keeps the comments load in flight.
         }),
     );
     const {wrapper} = makeHookWrapper('user-uuid-1');

@@ -61,7 +61,7 @@ const useCreateTokenMutation = (
       setters.setCreatedSecret(data.token);
       setters.setTokenName('');
       setters.setError(null);
-      void invalidateTokens(queryClient);
+      invalidateTokens(queryClient).catch(() => null);
     },
     onError: mutationError => {
       setters.setError(errorMessage(mutationError));
@@ -77,7 +77,7 @@ const useRevokeTokenMutation = (
     mutationFn: (id: string) => client.account.revokePersonalAccessToken(id),
     onSuccess: () => {
       setters.setError(null);
-      void invalidateTokens(queryClient);
+      invalidateTokens(queryClient).catch(() => null);
     },
     onError: mutationError => {
       setters.setError(errorMessage(mutationError));

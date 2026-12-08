@@ -80,11 +80,13 @@ export const FeedbackPreferenceProvider: FC<
       return;
     }
     let cancelled = false;
-    void readFeedbackShortcutEnabled(effectiveStorage).then(value => {
-      if (!cancelled) {
-        setEnabledState(value);
-      }
-    });
+    readFeedbackShortcutEnabled(effectiveStorage)
+      .then(value => {
+        if (!cancelled) {
+          setEnabledState(value);
+        }
+      })
+      .catch(() => null);
     return () => {
       cancelled = true;
     };
@@ -92,7 +94,9 @@ export const FeedbackPreferenceProvider: FC<
 
   const setEnabled = (nextEnabled: boolean) => {
     if (effectiveStorage) {
-      void writeFeedbackShortcutEnabled(effectiveStorage, nextEnabled);
+      writeFeedbackShortcutEnabled(effectiveStorage, nextEnabled).catch(
+        () => null,
+      );
     }
     setEnabledState(nextEnabled);
   };

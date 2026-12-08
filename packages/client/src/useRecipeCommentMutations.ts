@@ -111,7 +111,9 @@ export const useRecipeCommentMutations = (
   const helpers: CommentMutationHelpers = {
     showCommentError: createShowCommentError(args),
     invalidateComments: () => {
-      void queryClient.invalidateQueries({queryKey: args.commentsQueryKey});
+      queryClient
+        .invalidateQueries({queryKey: args.commentsQueryKey})
+        .catch(() => null);
     },
   };
   const createMutation = useCreateCommentMutation(args, helpers);

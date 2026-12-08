@@ -169,7 +169,7 @@ describe('useAccessTokensProps', () => {
     account.revokePersonalAccessToken.mockImplementation(
       () =>
         new Promise(() => {
-          void 0;
+          // Never resolves: the test keeps the revoke call in flight.
         }),
     );
     const {wrapper} = makeHookWrapper();

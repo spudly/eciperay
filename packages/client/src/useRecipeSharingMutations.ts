@@ -63,7 +63,7 @@ const useSharingMutation = (
       }
       args.setPendingVisibility(null);
       args.setPublishingConsent(false);
-      void helpers.invalidate();
+      helpers.invalidate().catch(() => null);
       args.onActionMessage(
         args.i18n._({
           id: 'recipeSharing.settingsUpdated',
@@ -103,7 +103,7 @@ const useRotateShareTokenMutation = (
       if (result.shareToken) {
         args.setShareToken(result.shareToken);
       }
-      void helpers.invalidate();
+      helpers.invalidate().catch(() => null);
       args.onActionMessage(
         args.i18n._({
           id: 'recipeSharing.linkRotated',

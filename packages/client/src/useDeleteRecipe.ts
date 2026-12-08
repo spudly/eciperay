@@ -52,9 +52,9 @@ const buildDeleteRecipeMutationOptions = (args: DeleteRecipeMutationArgs) => {
     onSuccess: () => {
       analytics.track('recipe_deleted', {recipe_id: recipeId});
       if (options.invalidateLists !== false) {
-        void queryClient.invalidateQueries({
-          queryKey: queryKeys.recipeLists(),
-        });
+        queryClient
+          .invalidateQueries({queryKey: queryKeys.recipeLists()})
+          .catch(() => null);
       }
       options.onDeleted();
     },

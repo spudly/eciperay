@@ -52,7 +52,7 @@ const applyAuthSessionChange = (
   onSignedOut?: () => Promise<void> | void,
 ): AuthContextValue => {
   if (prev.session && !session) {
-    void onSignedOut?.();
+    Promise.resolve(onSignedOut?.()).catch(() => null);
   }
   return {...prev, session};
 };
@@ -104,7 +104,7 @@ const invokeOnAuthenticated = (
           }),
     );
   }
-  void Promise.resolve(authenticated).catch((error: unknown) => {
+  Promise.resolve(authenticated).catch((error: unknown) => {
     handleAuthenticatedRejection(error, session, setAuth, onSignedOut);
   });
 };
@@ -124,7 +124,7 @@ export const subscribeSupabaseAuth = (
   options: SubscribeSupabaseAuthOptions,
 ) => {
   const {supabase} = options;
-  void restoreSession(options);
+  restoreSession(options).catch(() => null);
 
   const {data: listener} = supabase.auth.onAuthStateChange(
     (_event, session) => {

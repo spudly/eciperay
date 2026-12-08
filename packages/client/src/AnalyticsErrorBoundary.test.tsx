@@ -13,7 +13,7 @@ const Broken = () => {
 
 const silenceConsoleError = () =>
   jest.spyOn(console, 'error').mockImplementation(() => {
-    void 0;
+    // Swallow React's render-error output for this test.
   });
 
 describe('AnalyticsErrorBoundaryProvider', () => {

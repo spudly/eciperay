@@ -37,7 +37,7 @@ export type AnalyticsAdapter = {
 };
 
 const noopAnalyticsAction = () => {
-  void 0;
+  // Intentionally inert: the noop adapter discards every event.
 };
 
 export const createNoopAnalyticsAdapter = (): AnalyticsAdapter => ({

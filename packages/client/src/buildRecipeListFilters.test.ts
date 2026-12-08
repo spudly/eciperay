@@ -1,41 +1,29 @@
 import {buildRecipeListFilters} from './buildRecipeListFilters.js';
 import type {FilterFieldState} from './useFilterFieldState.js';
 
+const inertSetter = () => {
+  // Inert default; tests override the setters they exercise.
+};
+
 const fields = (
   overrides: Partial<FilterFieldState> = {},
 ): FilterFieldState => ({
   search: '',
-  setSearch: () => {
-    void 0;
-  },
+  setSearch: inertSetter,
   ingredient: '',
-  setIngredient: () => {
-    void 0;
-  },
+  setIngredient: inertSetter,
   minCalories: '',
-  setMinCalories: () => {
-    void 0;
-  },
+  setMinCalories: inertSetter,
   maxCalories: '',
-  setMaxCalories: () => {
-    void 0;
-  },
+  setMaxCalories: inertSetter,
   minSatiety: '',
-  setMinSatiety: () => {
-    void 0;
-  },
+  setMinSatiety: inertSetter,
   maxSatiety: '',
-  setMaxSatiety: () => {
-    void 0;
-  },
+  setMaxSatiety: inertSetter,
   sort: 'newest',
-  setSort: () => {
-    void 0;
-  },
+  setSort: inertSetter,
   sortDir: 'desc',
-  setSortDir: () => {
-    void 0;
-  },
+  setSortDir: inertSetter,
   ...overrides,
 });
 
