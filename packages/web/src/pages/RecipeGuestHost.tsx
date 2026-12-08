@@ -10,6 +10,7 @@ import {
   resizedImageUrl,
   servingsForMultiplier,
   sortIngredientsByInstructionUse,
+  toRecipeDetailPageCommentsProps,
   useAuth,
   useRecipeCommentsProps,
   type RecipeScaleMultiplier,
@@ -118,13 +119,18 @@ export const RecipeGuestHost = ({
   // useRecipeCommentsProps; on the public route it runs in its
   // public-list mode, on the app route in its authenticated mode.
   // No ownerUserId either way: delete eligibility stays author-only,
-  // as the retired public page behaved.
-  const commentsProps = useRecipeCommentsProps(eciperay, {
-    recipeId: id,
-    shareToken,
-    publicList,
-    surfaceMutationErrors: true,
-  });
+  // as the retired public page behaved. The props pass through the
+  // page stripper (#869, DS #1067): the guest page's comments
+  // contract carries no composer — there is no standalone comment
+  // form — and its section renders only when comments exist.
+  const commentsProps = toRecipeDetailPageCommentsProps(
+    useRecipeCommentsProps(eciperay, {
+      recipeId: id,
+      shareToken,
+      publicList,
+      surfaceMutationErrors: true,
+    }),
+  );
 
   // @spudly/ui 16.2.0 removed the guest CTA card and its clone /
   // sign-up / get-the-app intents altogether (DS #974), so this host

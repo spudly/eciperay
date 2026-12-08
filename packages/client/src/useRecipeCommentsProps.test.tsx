@@ -3,6 +3,7 @@ import {act, renderHook, waitFor} from '@testing-library/react';
 import {STALE_COMMENT_HINT} from './recipeEngagement.js';
 import type {EciperayClient} from './createEciperayClient.js';
 import {makeHookWrapper} from './test/hookTestUtils.js';
+import {toRecipeDetailPageCommentsProps} from './recipeCommentsPropsBuilders.js';
 import {useRecipeCommentsProps} from './useRecipeCommentsProps.js';
 
 const sampleComment = {
@@ -315,5 +316,32 @@ describe('useRecipeCommentsProps', () => {
     });
     expect(result.current.editingCommentId).toBeNull();
     expect(result.current.editDraft).toBe('');
+  });
+
+  test('the page stripper drops the composer members (#869)', async () => {
+    const {client} = makeClient();
+    const {wrapper} = makeHookWrapper('user-uuid-1');
+    const {result} = renderHook(
+      () => useRecipeCommentsProps(client, {recipeId: 'recipe-uuid-1'}),
+      {wrapper},
+    );
+    await waitFor(() => {
+      expect(result.current.comments).toHaveLength(1);
+    });
+    // The hook's own props carry the composer for its other
+    // consumers; the detail page's contract (#869, DS #1067) omits
+    // it — no standalone comment form — plus the empty message.
+    expect(result.current.onPost).toBeDefined();
+    const pageProps = toRecipeDetailPageCommentsProps(result.current);
+    expect(pageProps.comments).toHaveLength(1);
+    expect(pageProps.onStartEdit).toBeDefined();
+    expect(pageProps).not.toHaveProperty('draft');
+    expect(pageProps).not.toHaveProperty('onDraftChange');
+    expect(pageProps).not.toHaveProperty('onPost');
+    expect(pageProps).not.toHaveProperty('isPostPending');
+    expect(pageProps).not.toHaveProperty('composerLabel');
+    expect(pageProps).not.toHaveProperty('composerPlaceholder');
+    expect(pageProps).not.toHaveProperty('postLabel');
+    expect(pageProps).not.toHaveProperty('emptyMessage');
   });
 });

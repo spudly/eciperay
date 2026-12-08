@@ -18,6 +18,7 @@ import {
   recipeCategoryLabel,
   servingsForMultiplier,
   sortIngredientsByInstructionUse,
+  toRecipeDetailPageCommentsProps,
   truncateChangeSummary,
   useAuth,
   useRecipeCommentsProps,
@@ -180,10 +181,18 @@ export const RecipeDetailView = ({
       }),
     },
   );
-  const commentsProps = useRecipeCommentsProps(eciperay, {
-    recipeId: recipe.id,
-    ownerUserId: recipe.userId,
-  });
+  // Comments (#869, DS #1067): stripped to the page's comments
+  // contract — no composer members, so no standalone comment form;
+  // writing a comment happens in the log-a-cook flow below, where
+  // the form's rating and comment (its notes field) submit together
+  // as one cook log. The page renders the section only when the
+  // recipe already has comments.
+  const commentsProps = toRecipeDetailPageCommentsProps(
+    useRecipeCommentsProps(eciperay, {
+      recipeId: recipe.id,
+      ownerUserId: recipe.userId,
+    }),
+  );
 
   // Lifecycle mutations (the old OverviewActions): version restore
   // (#936) and tweak-manually version creation. A restore failure

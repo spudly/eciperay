@@ -241,6 +241,7 @@ export type {
   RecipeSharingOption,
   RecipeSharingViewProps,
 } from './ui/recipeDetailViewComponents.js';
+export {toRecipeDetailPageCommentsProps} from './recipeCommentsPropsBuilders.js';
 export {parseRecipeListFilterValues} from './useFilterFieldState.js';
 export type {RecipeListFilterValues} from './useFilterFieldState.js';
 export {demoRecipeListFilters} from './demoRecipeListFilters.js';
