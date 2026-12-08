@@ -1,22 +1,16 @@
 import {useEffect, useState} from 'react';
 
 /**
- * Auto-generated recipe images (#879): when a recipe is saved without an
- * image, the server schedules image generation fire-and-forget after the
- * save response returns (#870), so the detail view the user lands on was
- * fetched before the image existed. The detail hosts use this module to
- * show the design system's pending-image skeleton and to poll the detail
- * query until the image arrives or the generation window expires.
- *
- * The expected image size is a HOST concern (Stephen, 2026-12-05): it
- * follows the generation request the server makes — currently 1536x1024
- * (see generateRecipeImageWithOpenAi's EXPECTED_IMAGE_WIDTH/HEIGHT,
- * which validates the model's output against the same numbers). The
- * width/height below are the client hosts' one source of truth for that
- * size: the aspect ratio passed to RecipeDetailPage is derived from
- * them, never restated, and the design system holds no constant of its
- * own (DS #1068). If the generation size changes, change it here and in
- * the server's generation request together.
+ * Auto-generated recipe images (#879): generation is scheduled
+ * fire-and-forget after a save returns (#870), so the detail view was
+ * fetched before the image existed. The detail hosts use this module
+ * for the pending-image skeleton and for polling until the image
+ * arrives or the generation window expires. The expected size is a
+ * HOST concern (Stephen, 2026-12-05): it follows the server's
+ * generation request (1536x1024; see generateRecipeImageWithOpenAi) —
+ * the width/height below are the client hosts' one source of truth
+ * for it, the aspect ratio passed to RecipeDetailPage is derived
+ * from them, and the design system holds no constant (DS #1068).
  */
 export const GENERATED_RECIPE_IMAGE_WIDTH = 1536;
 export const GENERATED_RECIPE_IMAGE_HEIGHT = 1024;
@@ -26,7 +20,7 @@ export const GENERATED_RECIPE_IMAGE_ASPECT_RATIO =
   GENERATED_RECIPE_IMAGE_WIDTH / GENERATED_RECIPE_IMAGE_HEIGHT;
 
 /** How often a pending detail view re-checks the recipe for its image. */
-export const RECIPE_IMAGE_POLL_INTERVAL_MS = 5_000;
+export const RECIPE_IMAGE_POLL_INTERVAL_MS = 5000;
 
 /**
  * The generation window: auto-generation is scheduled at save time and
@@ -116,11 +110,14 @@ export const useRecipeImagePending = (
   recipe: RecipeImagePollCandidate | null | undefined,
 ): boolean => {
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const deadline = recipe ? recipeImageGenerationDeadline(recipe) : null;
   const pending = isRecipeImagePending(recipe, nowMs);
+  // A pending recipe always has a deadline (pending requires a
+  // parseable save timestamp); a non-pending one needs no timer.
+  const deadline =
+    pending && recipe ? recipeImageGenerationDeadline(recipe) : null;
 
   useEffect(() => {
-    if (!pending || deadline === null) {
+    if (deadline === null) {
       return;
     }
     const timer = setTimeout(() => {
@@ -129,7 +126,7 @@ export const useRecipeImagePending = (
     return () => {
       clearTimeout(timer);
     };
-  }, [pending, deadline]);
+  }, [deadline]);
 
   return pending;
 };
