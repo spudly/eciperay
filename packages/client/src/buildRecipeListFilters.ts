@@ -23,7 +23,15 @@ export const buildRecipeListFilters = (
     maxCalories: parseOptionalNumberInput(fields.maxCalories),
     minSatiety: parseOptionalNumberInput(fields.minSatiety),
     maxSatiety: parseOptionalNumberInput(fields.maxSatiety),
-    sort: fields.sort,
+    // Relevance while searching (#921): the server defaults to relevance
+    // only when the request carries no explicit sort (#612), but the list
+    // surfaces always send the filter state's sort — whose default is
+    // 'newest' — so searches were ordered by recency and fuzzy near-miss
+    // floods buried the exact match. While a search is present, the
+    // untouched default sort means relevance; any sort the user actually
+    // picked still wins.
+    sort:
+      deferredSearch && fields.sort === 'newest' ? 'relevance' : fields.sort,
     sortDir: fields.sortDir,
   };
   if (deferredSearch) {
