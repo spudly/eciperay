@@ -30,7 +30,7 @@ import {Pressable, Text, TextInput} from 'react-native';
  * #611 syntax-help trigger, the expand/collapse animation — is
  * owned by design-system #1066; until the DS ships that surface
  * as a root export, this host composes the behavior from React
- * Native primitives (the MealPlanEntryPicker host pattern) with
+ * Native primitives (the former meal-plan entry picker host pattern) with
  * no local styling. When #1066 lands, this host swaps its
  * primitives for the DS surface with no wiring change.
  *

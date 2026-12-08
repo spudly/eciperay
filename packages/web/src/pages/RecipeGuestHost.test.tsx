@@ -28,6 +28,7 @@ const LocationProbe = () => {
 
 type GuestOverrides = {
   recipe?: Partial<GuestRecipe>;
+  isImagePending?: boolean;
   communityRating?: RecipeCommunityRating | null;
   viewerRating?: RecipeStarRating | null;
   viewerRatingIsStale?: boolean;
@@ -46,6 +47,7 @@ const renderGuest = async (
           element={
             <RecipeGuestHost
               recipe={recipe}
+              isImagePending={overrides.isImagePending}
               communityRating={overrides.communityRating}
               viewerRating={overrides.viewerRating}
               viewerRatingIsStale={overrides.viewerRatingIsStale}
@@ -69,6 +71,19 @@ const renderGuest = async (
 };
 
 describe('RecipeGuestHost (#798 tranche A)', () => {
+  test('renders the overview with the image pending (#879)', async () => {
+    // The pending flag crosses to the DS page's overview (its
+    // skeleton hero); the rest of the overview renders as usual.
+    const {recipe, container} = await renderGuest({
+      recipe: {imageUrl: null},
+      isImagePending: true,
+    });
+    await waitFor(() => {
+      expect(container.textContent).toContain(recipe.title);
+    });
+  });
+
+
   test('renders the ratings as a hero overlay display with no star input', async () => {
     await renderGuest(
       {

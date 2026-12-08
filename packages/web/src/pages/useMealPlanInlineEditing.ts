@@ -41,8 +41,9 @@ import {eciperay as api} from '../lib/api.js';
  *
  * The picker state lives here too: an Add intent records what
  * is being picked (a meal for a day, a recipe for a day, or a
- * recipe for a meal) and the screen renders MealPlanEntryPicker
- * for it; picking an option performs the add and closes it.
+ * recipe for a meal) and the host passes it to the DS page as
+ * its entryPicker view-model (#811 — DS #1062); picking an
+ * option performs the add and closes it.
  */
 
 export type MealPlanPickerRequest =

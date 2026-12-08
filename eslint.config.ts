@@ -345,14 +345,9 @@ export default [
   // from its block as the follow-on fixes it, and remove the block
   // when its follow-on closes.
   {
-    // #811 — meal-plan picker panels (Tamagui YStack panels in the
-    // app and web hosts).
-    files: [
-      'packages/app/src/hosts/meals/MealPlanEntryPicker.tsx',
-      'packages/app/src/hosts/meals/MealPlanMovePicker.tsx',
-      'packages/web/src/components/MealPlanEntryPicker.tsx',
-      'packages/web/src/components/MealPlanMovePicker.tsx',
-    ],
+    // #813 — app RecipeForm's Tamagui composition (XStack/YStack
+    // throughout the form).
+    files: ['packages/app/src/hosts/recipe/RecipeForm.tsx'],
     rules: {'no-direct-stacks/no-direct-stacks': 'off'},
   },
 
@@ -400,17 +395,6 @@ export default [
   // block as the follow-on fixes it, and remove the block when its
   // follow-on closes.
   {
-    // #811 — meal-plan picker panels (one margin prop each in the
-    // app and web hosts).
-    files: [
-      'packages/app/src/hosts/meals/MealPlanEntryPicker.tsx',
-      'packages/app/src/hosts/meals/MealPlanMovePicker.tsx',
-      'packages/web/src/components/MealPlanEntryPicker.tsx',
-      'packages/web/src/components/MealPlanMovePicker.tsx',
-    ],
-    rules: {'no-margin-spacing/no-margin-spacing': 'off'},
-  },
-  {
     // #814 — web RecipeFormHost's inline dialog/layout styles
     // (margin keys throughout its style objects).
     files: ['packages/web/src/pages/RecipeFormHost.tsx'],
@@ -426,15 +410,8 @@ export default [
   // from its block as the follow-on fixes it, and remove the block
   // when its follow-on closes.
   {
-    // #811 — meal-plan picker panels (Tamagui YStack/Text panels in
-    // the app and web hosts, plus the move-picker trigger label).
-    files: [
-      'packages/app/src/hosts/meals/MealPlanEntryPicker.tsx',
-      'packages/app/src/hosts/meals/MealPlanMovePicker.tsx',
-      'packages/app/src/screens/MealPlanDetailScreen.tsx',
-      'packages/web/src/components/MealPlanEntryPicker.tsx',
-      'packages/web/src/components/MealPlanMovePicker.tsx',
-    ],
+    // #813 — app RecipeForm's Tamagui composition and inline styles.
+    files: ['packages/app/src/hosts/recipe/RecipeForm.tsx'],
     rules: {'no-page-styling/no-page-styling': 'off'},
   },
   {

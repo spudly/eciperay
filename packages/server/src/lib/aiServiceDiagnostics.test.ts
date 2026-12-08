@@ -13,7 +13,7 @@ describe('serializeErrorForLog', () => {
     expect(serializeErrorForLog(error)).toEqual({
       errorType: 'Anthropic.APIError',
       status: 429,
-      message: '429 Rate limited',
+      message: '429 Rate limited (request_id: req_123)',
       requestId: 'req_123',
     });
   });

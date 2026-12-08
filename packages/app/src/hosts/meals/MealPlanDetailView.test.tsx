@@ -557,6 +557,19 @@ describe('MealPlanDetailView', () => {
       undoLastEdit: onUndo,
       dismissUndo: onDismiss,
       mealDetailsByMealId: new Map(),
+      picker: null,
+      searchText: '',
+      setSearchText: jest.fn(),
+      isSearching: false,
+      pickerOptions: [],
+      selectPickerOption: jest.fn(),
+      closePicker: jest.fn(),
+      isMovePickerOpen: false,
+      moveEntries: [],
+      moveDays: [],
+      moveEntryToDay: jest.fn(),
+      openMovePicker: jest.fn(),
+      closeMovePicker: jest.fn(),
     } as unknown as MealPlanInlineEditing;
     const {findByLabelText, findByText} = await renderWithProviders(
       <MealPlanDetailView
@@ -570,6 +583,139 @@ describe('MealPlanDetailView', () => {
     expect(onUndo).toHaveBeenCalledTimes(1);
     fireEvent.press(await findByLabelText('Dismiss the undo message'));
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  test('renders the entry picker through the DS page and routes its callbacks (#811)', async () => {
+    const selectPickerOption = jest.fn();
+    const setSearchText = jest.fn();
+    const closePicker = jest.fn();
+    const inlineEditing = {
+      editingError: null,
+      focusedDayId: null,
+      handlers: {
+        onAddMealToDay: jest.fn(),
+        onAddRecipeToDay: jest.fn(),
+        onAddRecipeToMeal: jest.fn(),
+        onDeleteEntry: jest.fn(),
+        onEntryQuantityChange: jest.fn(),
+        onEntryServingsChange: jest.fn(),
+        onDeleteMember: jest.fn(),
+        onMemberServingsChange: jest.fn(),
+        onFocusedDayChange: jest.fn(),
+      },
+      pendingUndo: null,
+      undoLastEdit: jest.fn(),
+      dismissUndo: jest.fn(),
+      mealDetailsByMealId: new Map(),
+      picker: {kind: 'meal', day: '2026-10-19'},
+      searchText: '',
+      setSearchText,
+      isSearching: false,
+      pickerOptions: [{kind: 'meal', id: 'meal-1', title: 'Sunday Dinner'}],
+      selectPickerOption,
+      closePicker,
+      isMovePickerOpen: false,
+      moveEntries: [],
+      moveDays: [],
+      moveEntryToDay: jest.fn(),
+      openMovePicker: jest.fn(),
+      closeMovePicker: jest.fn(),
+    } as unknown as MealPlanInlineEditing;
+    const {findByLabelText, findByText} = await renderWithProviders(
+      <MealPlanDetailView
+        plan={makePlan()}
+        inlineEditing={inlineEditing}
+        {...handlers()}
+      />,
+    );
+    expect(await findByText('Add a meal to 2026-10-19')).toBeTruthy();
+    expect(await findByText('Meal · Sunday Dinner')).toBeTruthy();
+    fireEvent.press(await findByLabelText('Add Sunday Dinner'));
+    expect(selectPickerOption).toHaveBeenCalledWith({
+      kind: 'meal',
+      id: 'meal-1',
+      title: 'Sunday Dinner',
+    });
+    fireEvent.press(await findByLabelText('Cancel adding'));
+    expect(closePicker).toHaveBeenCalledTimes(1);
+  });
+
+  test('renders the two-step move picker through the DS page (#811)', async () => {
+    const moveEntryToDay = jest.fn();
+    const openMovePicker = jest.fn();
+    const closeMovePicker = jest.fn();
+    const inlineEditing = {
+      editingError: null,
+      focusedDayId: null,
+      handlers: {
+        onAddMealToDay: jest.fn(),
+        onAddRecipeToDay: jest.fn(),
+        onAddRecipeToMeal: jest.fn(),
+        onDeleteEntry: jest.fn(),
+        onEntryQuantityChange: jest.fn(),
+        onEntryServingsChange: jest.fn(),
+        onDeleteMember: jest.fn(),
+        onMemberServingsChange: jest.fn(),
+        onFocusedDayChange: jest.fn(),
+      },
+      pendingUndo: null,
+      undoLastEdit: jest.fn(),
+      dismissUndo: jest.fn(),
+      mealDetailsByMealId: new Map(),
+      picker: null,
+      searchText: '',
+      setSearchText: jest.fn(),
+      isSearching: false,
+      pickerOptions: [],
+      selectPickerOption: jest.fn(),
+      closePicker: jest.fn(),
+      isMovePickerOpen: true,
+      moveEntries: [
+        {
+          clientKey: 'meal:meal-1@2026-10-19',
+          title: 'Sunday Dinner',
+          day: '2026-10-19',
+        },
+      ],
+      moveDays: ['2026-10-19', '2026-10-20'],
+      moveEntryToDay,
+      openMovePicker,
+      closeMovePicker,
+    } as unknown as MealPlanInlineEditing;
+    const {findAllByText, findByLabelText, findByText} =
+      await renderWithProviders(
+        <MealPlanDetailView
+          plan={makePlan()}
+          inlineEditing={inlineEditing}
+          {...handlers()}
+        />,
+      );
+    // The DS move trigger and the open panel's title both read
+    // "Move to day…".
+    expect((await findAllByText('Move to day…')).length).toBeGreaterThan(0);
+    // Step one's close control routes through the hook's close handler.
+    fireEvent.press(await findByLabelText('Cancel moving'));
+    expect(closeMovePicker).toHaveBeenCalledTimes(1);
+    fireEvent.press(
+      await findByLabelText('Move Sunday Dinner to another day'),
+    );
+    expect(await findByText('Move “Sunday Dinner” to…')).toBeTruthy();
+    expect(await findByText('2026-10-19 (current day)')).toBeTruthy();
+    // Step two's close control also routes through the hook's close
+    // handler, and clearing the selection returns the picker to step one.
+    fireEvent.press(await findByLabelText('Cancel moving'));
+    expect(closeMovePicker).toHaveBeenCalledTimes(2);
+    fireEvent.press(
+      await findByLabelText('Move Sunday Dinner to another day'),
+    );
+    expect(await findByText('Move “Sunday Dinner” to…')).toBeTruthy();
+    fireEvent.press(
+      await findByLabelText('Move Sunday Dinner to 2026-10-20'),
+    );
+    expect(moveEntryToDay).toHaveBeenCalledWith(
+      'meal:meal-1@2026-10-19',
+      '2026-10-20',
+    );
   });
 
   test('routes the Shopping list and Edit actions', async () => {
@@ -638,5 +784,271 @@ describe('MealPlanDetailView remaining arms (#787 tranche C)', () => {
     );
     expect(await findByText('120 / at least 110 · On track')).toBeTruthy();
     expect(queryByText(/Calories \(/)).toBeNull();
+  });
+});
+
+describe('MealPlanDetailView picker branch coverage (#811)', () => {
+  const makeInlineEditing = (
+    overrides: Record<string, unknown> = {},
+  ): MealPlanInlineEditing =>
+    ({
+      editingError: null,
+      focusedDayId: null,
+      handlers: {
+        onAddMealToDay: jest.fn(),
+        onAddRecipeToDay: jest.fn(),
+        onAddRecipeToMeal: jest.fn(),
+        onDeleteEntry: jest.fn(),
+        onEntryQuantityChange: jest.fn(),
+        onEntryServingsChange: jest.fn(),
+        onDeleteMember: jest.fn(),
+        onMemberServingsChange: jest.fn(),
+        onFocusedDayChange: jest.fn(),
+      },
+      pendingUndo: null,
+      undoLastEdit: jest.fn(),
+      dismissUndo: jest.fn(),
+      mealDetailsByMealId: new Map(),
+      picker: null,
+      searchText: '',
+      setSearchText: jest.fn(),
+      isSearching: false,
+      pickerOptions: [],
+      selectPickerOption: jest.fn(),
+      closePicker: jest.fn(),
+      isMovePickerOpen: false,
+      moveEntries: [],
+      moveDays: [],
+      moveEntryToDay: jest.fn(),
+      openMovePicker: jest.fn(),
+      closeMovePicker: jest.fn(),
+      ...overrides,
+    }) as unknown as MealPlanInlineEditing;
+
+  test('renders a recipe picker for a day, with recipe option rows and search wiring', async () => {
+    const selectPickerOption = jest.fn();
+    const setSearchText = jest.fn();
+    const inlineEditing = makeInlineEditing({
+      picker: {kind: 'recipe', day: '2026-10-19'},
+      setSearchText,
+      selectPickerOption,
+      pickerOptions: [{kind: 'recipe', id: 'recipe-9', title: 'Pesto Pasta'}],
+    });
+    const {findByLabelText, findByPlaceholderText, findByText} =
+      await renderWithProviders(
+        <MealPlanDetailView
+          plan={makePlan()}
+          inlineEditing={inlineEditing}
+          {...handlers()}
+        />,
+      );
+    // Title arm: picker.kind === 'recipe' names the day.
+    expect(await findByText('Add a recipe to 2026-10-19')).toBeTruthy();
+    // Option prefix arm: a recipe option carries the "Recipe · " prefix.
+    expect(await findByText('Recipe · Pesto Pasta')).toBeTruthy();
+    // Search arms: a non-meal picker uses the recipe placeholder /
+    // accessible name, and typing routes through setSearchText.
+    const searchField = await findByPlaceholderText('Search recipes…');
+    expect(searchField).toBeTruthy();
+    expect(await findByLabelText('Search recipes to add')).toBeTruthy();
+    fireEvent.changeText(searchField, 'pesto');
+    expect(setSearchText).toHaveBeenCalledWith('pesto');
+    fireEvent.press(await findByLabelText('Add Pesto Pasta'));
+    expect(selectPickerOption).toHaveBeenCalledWith({
+      kind: 'recipe',
+      id: 'recipe-9',
+      title: 'Pesto Pasta',
+    });
+  });
+
+  test('renders a recipe-to-meal picker titled with the meal title', async () => {
+    const inlineEditing = makeInlineEditing({
+      picker: {
+        kind: 'recipeToMeal',
+        mealId: 'meal-1',
+        mealTitle: 'Sunday Dinner',
+      },
+      pickerOptions: [{kind: 'recipe', id: 'recipe-9', title: 'Pesto Pasta'}],
+    });
+    const {findByText} = await renderWithProviders(
+      <MealPlanDetailView
+        plan={makePlan()}
+        inlineEditing={inlineEditing}
+        {...handlers()}
+      />,
+    );
+    // Title arm: neither 'meal' nor 'recipe' — the mealTitle fallback.
+    expect(await findByText('Add a recipe to Sunday Dinner')).toBeTruthy();
+    expect(await findByText('Recipe · Pesto Pasta')).toBeTruthy();
+  });
+
+  test('ignores a picker selection whose host option is no longer in the options', async () => {
+    const selectPickerOption = jest.fn();
+    const pickerOptions = [
+      {kind: 'meal' as const, id: 'meal-1', title: 'Sunday Dinner'},
+    ];
+    const inlineEditing = makeInlineEditing({
+      picker: {kind: 'meal', day: '2026-10-19'},
+      pickerOptions,
+      selectPickerOption,
+    });
+    const {findByLabelText} = await renderWithProviders(
+      <MealPlanDetailView
+        plan={makePlan()}
+        inlineEditing={inlineEditing}
+        {...handlers()}
+      />,
+    );
+    const row = await findByLabelText('Add Sunday Dinner');
+    // The options changed after the panel rendered (e.g. a search
+    // refresh landed first): the reported option id no longer maps
+    // back to a host option, so onSelect's not-found arm drops it.
+    pickerOptions.length = 0;
+    fireEvent.press(row);
+    expect(selectPickerOption).not.toHaveBeenCalled();
+  });
+
+  test('shows the meal empty message for an empty meal picker with no search text', async () => {
+    const inlineEditing = makeInlineEditing({
+      picker: {kind: 'meal', day: '2026-10-19'},
+      pickerOptions: [],
+      searchText: '',
+    });
+    const {findByPlaceholderText, findByText} = await renderWithProviders(
+      <MealPlanDetailView
+        plan={makePlan()}
+        inlineEditing={inlineEditing}
+        {...handlers()}
+      />,
+    );
+    // Empty-message arm: not searching, no options, empty search,
+    // meal kind.
+    expect(await findByText('Type to search your meals.')).toBeTruthy();
+    expect(await findByPlaceholderText('Search meals…')).toBeTruthy();
+  });
+
+  test('shows the recipe empty message for an empty recipe picker with no search text', async () => {
+    const inlineEditing = makeInlineEditing({
+      picker: {kind: 'recipe', day: '2026-10-19'},
+      pickerOptions: [],
+      searchText: '',
+    });
+    const {findByText} = await renderWithProviders(
+      <MealPlanDetailView
+        plan={makePlan()}
+        inlineEditing={inlineEditing}
+        {...handlers()}
+      />,
+    );
+    // Empty-message arm: not searching, no options, empty search,
+    // non-meal kind.
+    expect(await findByText('Type to search recipes.')).toBeTruthy();
+  });
+
+  test('shows "No matches found." for an empty picker with search text', async () => {
+    const inlineEditing = makeInlineEditing({
+      picker: {kind: 'recipe', day: '2026-10-19'},
+      pickerOptions: [],
+      searchText: 'zzz',
+    });
+    const {findByText} = await renderWithProviders(
+      <MealPlanDetailView
+        plan={makePlan()}
+        inlineEditing={inlineEditing}
+        {...handlers()}
+      />,
+    );
+    // Empty-message arm: a non-empty search text wins over the
+    // type-to-search guidance.
+    expect(await findByText('No matches found.')).toBeTruthy();
+  });
+
+  test('sets no empty message while a picker search is in flight', async () => {
+    const inlineEditing = makeInlineEditing({
+      picker: {kind: 'meal', day: '2026-10-19'},
+      pickerOptions: [],
+      searchText: 'sun',
+      isSearching: true,
+    });
+    const {findByText, queryByText} = await renderWithProviders(
+      <MealPlanDetailView
+        plan={makePlan()}
+        inlineEditing={inlineEditing}
+        {...handlers()}
+      />,
+    );
+    // isSearching arm: the spread contributes no emptyMessage, and
+    // the panel shows its searching label instead.
+    expect(await findByText('Searching…')).toBeTruthy();
+    expect(queryByText('No matches found.')).toBeNull();
+    expect(queryByText('Type to search your meals.')).toBeNull();
+  });
+
+  test('shows the move picker empty message when there are no entries to move', async () => {
+    const inlineEditing = makeInlineEditing({
+      isMovePickerOpen: true,
+      moveEntries: [],
+      moveDays: ['2026-10-19'],
+    });
+    const {findByText} = await renderWithProviders(
+      <MealPlanDetailView
+        plan={makePlan()}
+        inlineEditing={inlineEditing}
+        {...handlers()}
+      />,
+    );
+    // moveEntries.length === 0 arm of the step-one move picker.
+    expect(await findByText('No entries to move.')).toBeTruthy();
+  });
+
+  test('renders a move-picker entry without a day detail when the entry has no day', async () => {
+    const inlineEditing = makeInlineEditing({
+      isMovePickerOpen: true,
+      moveEntries: [
+        {clientKey: 'recipe:recipe-1', title: 'Test Recipe', day: null},
+      ],
+      moveDays: ['2026-10-19'],
+    });
+    const {findByLabelText, findByText, queryByText} =
+      await renderWithProviders(
+        <MealPlanDetailView
+          plan={makePlan()}
+          inlineEditing={inlineEditing}
+          {...handlers()}
+        />,
+      );
+    // entry.day absent arm: the row carries no " · <day>" detail.
+    expect(
+      await findByLabelText('Move Test Recipe to another day'),
+    ).toBeTruthy();
+    expect(await findByText('Test Recipe')).toBeTruthy();
+    expect(queryByText(/Test Recipe ·/)).toBeNull();
+  });
+
+  test('shows the no-other-days message when a selected move entry has no days to move to', async () => {
+    const inlineEditing = makeInlineEditing({
+      isMovePickerOpen: true,
+      moveEntries: [
+        {
+          clientKey: 'meal:meal-1@2026-10-19',
+          title: 'Sunday Dinner',
+          day: '2026-10-19',
+        },
+      ],
+      moveDays: [],
+    });
+    const {findByLabelText, findByText} = await renderWithProviders(
+      <MealPlanDetailView
+        plan={makePlan()}
+        inlineEditing={inlineEditing}
+        {...handlers()}
+      />,
+    );
+    fireEvent.press(
+      await findByLabelText('Move Sunday Dinner to another day'),
+    );
+    expect(await findByText('Move “Sunday Dinner” to…')).toBeTruthy();
+    // moveDays.length === 0 arm of the step-two move picker.
+    expect(await findByText('No other days in this plan.')).toBeTruthy();
   });
 });

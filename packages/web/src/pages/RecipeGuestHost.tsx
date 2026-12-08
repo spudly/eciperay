@@ -2,6 +2,7 @@
 import {
   formatScaledIngredientLine,
   formatServingsOverviewLabel,
+  GENERATED_RECIPE_IMAGE_ASPECT_RATIO,
   isActiveScaleMultiplier,
   queryKeys,
   RECIPE_SCALE_MULTIPLIERS,
@@ -65,6 +66,9 @@ export type GuestRecipe = Pick<
 
 type RecipeGuestHostProps = {
   recipe: GuestRecipe;
+  /** #879: the auto-generated image may still be in flight — the page
+   * renders its skeleton hero at the generated image's aspect ratio. */
+  isImagePending?: boolean;
   communityRating?: RecipeCommunityRating | null;
   viewerRating?: RecipeStarRating | null;
   viewerRatingIsStale?: boolean;
@@ -100,6 +104,7 @@ const deriveScaleValue = (
 
 export const RecipeGuestHost = ({
   recipe,
+  isImagePending = false,
   communityRating,
   viewerRating,
   shareToken,
@@ -192,6 +197,10 @@ export const RecipeGuestHost = ({
       viewer={session ? 'signedIn' : 'signedOut'}
       overview={{
         imageUrl: resizedImageUrl(recipe.imageUrl, 1200),
+        // #879: pending skeleton at the host's generation aspect
+        // ratio, mirroring the owner host (see RecipeDetailHost).
+        isImagePending,
+        imageAspectRatio: GENERATED_RECIPE_IMAGE_ASPECT_RATIO,
         title: recipe.title,
         description: recipe.description,
         // Attribution (#609): @spudly/ui 15.1's guest overview carries
