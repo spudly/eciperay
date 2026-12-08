@@ -1,5 +1,4 @@
 import {useLingui} from '@lingui/react';
-import {SwipeShellView} from '@spudly/ui';
 import {Pressable, Text, TextInput} from 'react-native';
 
 /**
@@ -17,10 +16,11 @@ import {Pressable, Text, TextInput} from 'react-native';
  *   auto-focused, controlled by the screen's existing search
  *   state, so typing filters the list live through the same
  *   queries the web header search drives — no new search backend.
- *   The DS SwipeShellView is the flex-fill frame the title slot
- *   needs (the #982 pattern: the fill is DS-owned instead of a
- *   host View with an inline flex style, which the repo's
- *   no-page-styling rule bans in app source).
+ *   The field renders directly in the title slot: @spudly/ui 17
+ *   removed the SwipeShellView root export (DS #1046), and the
+ *   navigation header's own title container already provides the
+ *   flex-fill frame the slot needs, so no host wrapper remains
+ *   (v17 adoption for #891, the CookingModeParts precedent).
  *
  * Why no DS Button / SearchField: @spudly/ui's package root is
  * pages-only (#298) and exports neither — both are internal DS
@@ -83,25 +83,23 @@ export const RecipesHeaderSearchField = ({
 }: RecipesHeaderSearchFieldProps) => {
   const {i18n} = useLingui();
   return (
-    <SwipeShellView>
-      <TextInput
-        autoFocus
-        value={search}
-        onChangeText={onSearchChange}
-        placeholder={i18n._({
-          id: 'recipes.searchPlaceholder',
-          message: 'Search recipes…',
-        })}
-        accessibilityLabel={i18n._({
-          id: 'recipes.searchLabel',
-          message: 'Search recipes',
-        })}
-        onBlur={() => {
-          if (search.trim() === '') {
-            onCollapse();
-          }
-        }}
-      />
-    </SwipeShellView>
+    <TextInput
+      autoFocus
+      value={search}
+      onChangeText={onSearchChange}
+      placeholder={i18n._({
+        id: 'recipes.searchPlaceholder',
+        message: 'Search recipes…',
+      })}
+      accessibilityLabel={i18n._({
+        id: 'recipes.searchLabel',
+        message: 'Search recipes',
+      })}
+      onBlur={() => {
+        if (search.trim() === '') {
+          onCollapse();
+        }
+      }}
+    />
   );
 };
