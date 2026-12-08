@@ -643,6 +643,7 @@ describe('MealPlanDetailView', () => {
   test('renders the two-step move picker through the DS page (#811)', async () => {
     const moveEntryToDay = jest.fn();
     const openMovePicker = jest.fn();
+    const closeMovePicker = jest.fn();
     const inlineEditing = {
       editingError: null,
       focusedDayId: null,
@@ -679,7 +680,7 @@ describe('MealPlanDetailView', () => {
       moveDays: ['2026-10-19', '2026-10-20'],
       moveEntryToDay,
       openMovePicker,
-      closeMovePicker: jest.fn(),
+      closeMovePicker,
     } as unknown as MealPlanInlineEditing;
     const {findAllByText, findByLabelText, findByText} =
       await renderWithProviders(
@@ -692,11 +693,22 @@ describe('MealPlanDetailView', () => {
     // The DS move trigger and the open panel's title both read
     // "Move to day…".
     expect((await findAllByText('Move to day…')).length).toBeGreaterThan(0);
+    // Step one's close control routes through the hook's close handler.
+    fireEvent.press(await findByLabelText('Cancel moving'));
+    expect(closeMovePicker).toHaveBeenCalledTimes(1);
     fireEvent.press(
       await findByLabelText('Move Sunday Dinner to another day'),
     );
     expect(await findByText('Move “Sunday Dinner” to…')).toBeTruthy();
     expect(await findByText('2026-10-19 (current day)')).toBeTruthy();
+    // Step two's close control also routes through the hook's close
+    // handler, and clearing the selection returns the picker to step one.
+    fireEvent.press(await findByLabelText('Cancel moving'));
+    expect(closeMovePicker).toHaveBeenCalledTimes(2);
+    fireEvent.press(
+      await findByLabelText('Move Sunday Dinner to another day'),
+    );
+    expect(await findByText('Move “Sunday Dinner” to…')).toBeTruthy();
     fireEvent.press(
       await findByLabelText('Move Sunday Dinner to 2026-10-20'),
     );
