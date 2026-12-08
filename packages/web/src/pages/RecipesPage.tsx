@@ -75,6 +75,15 @@ const formatDiscoveryAuthorName = (
   return trimmed ? trimmed : null;
 };
 
+// Feed items carry their author's user id (#794 tranche 2, for the
+// Follow/Unfollow card action); public-search items do not. The
+// discovery rows are typed as the public item, so the id is read
+// structurally — a string authorId when the row carries one, else null.
+const discoveryAuthorId = (recipe: PublicRecipeDiscoveryItem): string | null =>
+  'authorId' in recipe && typeof recipe.authorId === 'string'
+    ? recipe.authorId
+    : null;
+
 // One discovery-section row, composed exactly as the signed-out
 // Discover host composes its rows (author byline, when there is one,
 // plus the discovery meta line; the DS page only renders the string).
@@ -434,17 +443,27 @@ const SignedInRecipesPage = () => {
       values.minSatiety.trim() ||
       values.maxSatiety.trim(),
   );
-  const discoveryQuery = useInfiniteQuery(
-    discoverySearchActive
-      ? publicRecipeDiscoveryInfiniteQueryOptions(
-          params => eciperay.recipes.listPublic(params),
-          filters,
-        )
-      : discoveryFeedInfiniteQueryOptions(
-          params => eciperay.discovery.feed(params),
-          userId,
-        ),
-  );
+  // The two discovery sources are separate infinite queries (only
+  // one enabled at a time): a single useInfiniteQuery call over the
+  // conditional options does not typecheck, because the two sources
+  // carry different item and query-key types.
+  const publicDiscoveryQuery = useInfiniteQuery({
+    ...publicRecipeDiscoveryInfiniteQueryOptions(
+      params => eciperay.recipes.listPublic(params),
+      filters,
+    ),
+    enabled: discoverySearchActive,
+  });
+  const feedDiscoveryQuery = useInfiniteQuery({
+    ...discoveryFeedInfiniteQueryOptions(
+      params => eciperay.discovery.feed(params),
+      userId,
+    ),
+    enabled: !discoverySearchActive,
+  });
+  const discoveryQuery = discoverySearchActive
+    ? publicDiscoveryQuery
+    : feedDiscoveryQuery;
 
   const ownRecipes = ownQuery.data?.pages.flat() ?? [];
   const sharedRecipes = sharedQuery.data?.pages.flat() ?? [];
@@ -671,8 +690,7 @@ const SignedInRecipesPage = () => {
             // other three.
             actionsFor({
               id: recipe.id,
-              authorId:
-                'authorId' in recipe ? (recipe.authorId ?? null) : null,
+              authorId: discoveryAuthorId(recipe),
             }),
           ),
         )}

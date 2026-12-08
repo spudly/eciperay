@@ -1,38 +1,131 @@
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 
 import type {EciperayClient} from './createEciperayClient.js';
+import {
+  buildDiscoveryCardActions,
+  createActionHandlers,
+  type DiscoveryActionItem,
+  type DiscoveryCardActionData,
+  type DiscoveryCardActionLabels,
+  type DiscoveryCardMutations,
+  type DiscoveryMutation,
+} from './discoveryCardActionBuilders.js';
 import {queryKeys} from './queryKeys.js';
 
-/**
- * One discovery-card menu action as plain data (#794 tranche 2): the
- * shape the design system's DiscoveryCard action slot consumes
- * (`{id, label, onSelect}` — labels and behavior are the host's, per
- * the DS extraction rule). Declared structurally here so the client
- * package never imports the DS.
- */
-export type DiscoveryCardActionData = {
-  id: string;
-  label: string;
-  onSelect: () => void;
+export type {
+  DiscoveryActionItem,
+  DiscoveryCardActionData,
+  DiscoveryCardActionLabels,
+} from './discoveryCardActionBuilders.js';
+
+const useInvalidateDiscovery = (userId: string) => {
+  const queryClient = useQueryClient();
+  return () => {
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.discoveryFeed(userId),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.savedRecipes(userId),
+    });
+    void queryClient.invalidateQueries({queryKey: ['publicRecipeDiscovery']});
+  };
 };
 
-/** The host-localized labels for the four card actions. */
-export type DiscoveryCardActionLabels = {
-  save: string;
-  unsave: string;
-  notInterested: string;
-  showLess: string;
-  follow: string;
-  unfollow: string;
+const useDiscoveryMutation = (
+  mutationFn: (id: string) => Promise<unknown>,
+  onSuccess: () => void,
+): DiscoveryMutation => useMutation({mutationFn, onSuccess});
+
+type MutationHelpers = {
+  inv: () => void;
+  withExtra: (queryKey: readonly unknown[]) => () => void;
 };
 
-/** The card-shaped minimum the actions are built for: the public
- * discovery item's id, plus the author's user id when the surface
- * carries one (the ranked feed does; the public search does not, so
- * search-mode cards simply get no Follow action). */
-export type DiscoveryActionItem = {
-  id: string;
-  authorId?: string | null;
+const useSaveHideMutations = (
+  client: EciperayClient,
+  userId: string,
+  helpers: MutationHelpers,
+) => {
+  const saveMutation = useDiscoveryMutation(
+    id => client.discovery.save(id),
+    helpers.inv,
+  );
+  const unsaveMutation = useDiscoveryMutation(
+    id => client.discovery.unsave(id),
+    helpers.inv,
+  );
+  const hideMutation = useDiscoveryMutation(
+    id => client.discovery.hide(id),
+    helpers.withExtra(queryKeys.hiddenRecipes(userId)),
+  );
+  const showLessMutation = useDiscoveryMutation(
+    id => client.discovery.showLess(id),
+    helpers.withExtra(queryKeys.showLess(userId)),
+  );
+  return {saveMutation, unsaveMutation, hideMutation, showLessMutation};
+};
+
+const useFollowMutations = (
+  client: EciperayClient,
+  userId: string,
+  helpers: MutationHelpers,
+) => {
+  const followMutation = useDiscoveryMutation(
+    id => client.discovery.follow(id),
+    helpers.withExtra(queryKeys.following(userId)),
+  );
+  const unfollowMutation = useDiscoveryMutation(
+    id => client.discovery.unfollow(id),
+    helpers.withExtra(queryKeys.following(userId)),
+  );
+  return {followMutation, unfollowMutation};
+};
+
+const useDiscoveryCardMutations = (
+  client: EciperayClient,
+  userId: string,
+): DiscoveryCardMutations => {
+  const inv = useInvalidateDiscovery(userId);
+  const queryClient = useQueryClient();
+  const withExtra =
+    (queryKey: readonly unknown[]) =>
+    () => {
+      inv();
+      void queryClient.invalidateQueries({queryKey});
+    };
+  const helpers: MutationHelpers = {inv, withExtra};
+  const saveHide = useSaveHideMutations(client, userId, helpers);
+  const follow = useFollowMutations(client, userId, helpers);
+  return {...saveHide, ...follow};
+};
+
+type DiscoveryLists = {
+  savedRecipes: Awaited<ReturnType<EciperayClient['discovery']['listSaved']>>;
+  savedRecipeIds: Set<string>;
+  followingIds: Set<string>;
+};
+
+const useDiscoveryLists = (
+  client: EciperayClient,
+  userId: string,
+  enabled: boolean,
+): DiscoveryLists => {
+  const savedQuery = useQuery({
+    queryKey: queryKeys.savedRecipes(userId),
+    queryFn: () => client.discovery.listSaved({limit: 100}),
+    enabled,
+  });
+  const followingQuery = useQuery({
+    queryKey: queryKeys.following(userId),
+    queryFn: () => client.discovery.listFollowing(),
+    enabled,
+  });
+  const savedRecipes = savedQuery.data ?? [];
+  const savedRecipeIds = new Set(savedRecipes.map(saved => saved.recipeId));
+  const followingIds = new Set(
+    (followingQuery.data ?? []).map(follow => follow.followeeId),
+  );
+  return {savedRecipes, savedRecipeIds, followingIds};
 };
 
 /**
@@ -52,138 +145,37 @@ export type DiscoveryActionItem = {
  *
  * Signed-out viewers never reach this hook — the hosts render the
  * public browse with no actions at all (guests must register/login
- * for favorites/follows/etc, per Stephen's decision).
+ * for favorites/follows/etc, per Stephen's decision). A host that
+ * renders for both states passes `enabled: false` while signed out,
+ * which keeps the saved/following queries from firing at all.
  */
 export const useDiscoveryCardActions = ({
   client,
   userId,
   labels,
+  enabled = true,
 }: {
   client: EciperayClient;
   userId: string;
   labels: DiscoveryCardActionLabels;
+  enabled?: boolean;
 }) => {
-  const queryClient = useQueryClient();
-
-  const savedQuery = useQuery({
-    queryKey: queryKeys.savedRecipes(userId),
-    queryFn: () => client.discovery.listSaved({limit: 100}),
-  });
-  const followingQuery = useQuery({
-    queryKey: queryKeys.following(userId),
-    queryFn: () => client.discovery.listFollowing(),
-  });
-
-  const savedRecipes = savedQuery.data ?? [];
-  const savedRecipeIds = new Set(savedRecipes.map(saved => saved.recipeId));
-  const followingIds = new Set(
-    (followingQuery.data ?? []).map(follow => follow.followeeId),
-  );
-
-  const invalidateDiscovery = () => {
-    void queryClient.invalidateQueries({
-      queryKey: queryKeys.discoveryFeed(userId),
+  const mutations = useDiscoveryCardMutations(client, userId);
+  const handlers = createActionHandlers(mutations);
+  const lists = useDiscoveryLists(client, userId, enabled);
+  const actionsFor = (item: DiscoveryActionItem): DiscoveryCardActionData[] =>
+    buildDiscoveryCardActions({
+      item,
+      labels,
+      userId,
+      savedRecipeIds: lists.savedRecipeIds,
+      followingIds: lists.followingIds,
+      handlers,
     });
-    void queryClient.invalidateQueries({
-      queryKey: queryKeys.savedRecipes(userId),
-    });
-    void queryClient.invalidateQueries({queryKey: ['publicRecipeDiscovery']});
+  return {
+    savedRecipes: lists.savedRecipes,
+    savedRecipeIds: lists.savedRecipeIds,
+    followingIds: lists.followingIds,
+    actionsFor,
   };
-
-  const saveMutation = useMutation({
-    mutationFn: (recipeId: string) => client.discovery.save(recipeId),
-    onSuccess: invalidateDiscovery,
-  });
-  const unsaveMutation = useMutation({
-    mutationFn: (recipeId: string) => client.discovery.unsave(recipeId),
-    onSuccess: invalidateDiscovery,
-  });
-  const hideMutation = useMutation({
-    mutationFn: (recipeId: string) => client.discovery.hide(recipeId),
-    onSuccess: () => {
-      invalidateDiscovery();
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.hiddenRecipes(userId),
-      });
-    },
-  });
-  const showLessMutation = useMutation({
-    mutationFn: (recipeId: string) => client.discovery.showLess(recipeId),
-    onSuccess: () => {
-      invalidateDiscovery();
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.showLess(userId),
-      });
-    },
-  });
-  const followMutation = useMutation({
-    mutationFn: (followeeId: string) => client.discovery.follow(followeeId),
-    onSuccess: () => {
-      invalidateDiscovery();
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.following(userId),
-      });
-    },
-  });
-  const unfollowMutation = useMutation({
-    mutationFn: (followeeId: string) => client.discovery.unfollow(followeeId),
-    onSuccess: () => {
-      invalidateDiscovery();
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.following(userId),
-      });
-    },
-  });
-
-  const actionsFor = (item: DiscoveryActionItem): DiscoveryCardActionData[] => {
-    const isSaved = savedRecipeIds.has(item.id);
-    const actions: DiscoveryCardActionData[] = [
-      {
-        id: 'save',
-        label: isSaved ? labels.unsave : labels.save,
-        onSelect: () => {
-          if (isSaved) {
-            unsaveMutation.mutate(item.id);
-          } else {
-            saveMutation.mutate(item.id);
-          }
-        },
-      },
-      {
-        id: 'not-interested',
-        label: labels.notInterested,
-        onSelect: () => {
-          hideMutation.mutate(item.id);
-        },
-      },
-      {
-        id: 'show-less',
-        label: labels.showLess,
-        onSelect: () => {
-          showLessMutation.mutate(item.id);
-        },
-      },
-    ];
-    // Follow needs a followee id and never targets the viewer
-    // themselves (the feed excludes own recipes, but a searched card
-    // could be the viewer's own public recipe).
-    if (item.authorId && item.authorId !== userId) {
-      const authorId = item.authorId;
-      const isFollowing = followingIds.has(authorId);
-      actions.push({
-        id: 'follow',
-        label: isFollowing ? labels.unfollow : labels.follow,
-        onSelect: () => {
-          if (isFollowing) {
-            unfollowMutation.mutate(authorId);
-          } else {
-            followMutation.mutate(authorId);
-          }
-        },
-      });
-    }
-    return actions;
-  };
-
-  return {savedRecipes, savedRecipeIds, followingIds, actionsFor};
 };

@@ -1560,7 +1560,9 @@ describe('RecipesPage discovery actions + saved merge (#794 tranche 2)', () => {
     );
     await renderWithProviders(<RecipesPage />);
     await waitFor(() => {
-      expect(screen.getByText('Shared Pasta')).toBeInTheDocument();
+      // The signed-in page renders the title more than once (the
+      // pattern the other signed-in tests in this file follow).
+      expect(screen.getAllByText('Shared Pasta').length).toBeGreaterThan(0);
     });
     // The DS card renders an overflow-menu trigger named for the card.
     await userEvent.click(

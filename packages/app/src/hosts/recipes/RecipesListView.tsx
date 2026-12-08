@@ -156,6 +156,15 @@ const formatDiscoveryAuthorName = (
   return trimmed ? trimmed : null;
 };
 
+// Feed items carry their author's user id (#794 tranche 2, for the
+// Follow/Unfollow card action); public-search items do not. The
+// discovery rows are typed as the public item, so the id is read
+// structurally — a string authorId when the row carries one, else null.
+const discoveryAuthorId = (recipe: PublicRecipeDiscoveryItem): string | null =>
+  'authorId' in recipe && typeof recipe.authorId === 'string'
+    ? recipe.authorId
+    : null;
+
 // One discovery-section row, composed exactly as the web host composes
 // its rows (author byline, when there is one, plus the discovery meta
 // line; the DS page only renders the string). The destination is the
@@ -378,8 +387,7 @@ export const RecipesListView = ({
           // the Follow/Unfollow action.
           discoveryActionsFor?.({
             id: recipe.id,
-            authorId:
-              'authorId' in recipe ? (recipe.authorId ?? null) : null,
+            authorId: discoveryAuthorId(recipe),
           }),
         ),
       )}

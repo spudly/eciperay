@@ -34,11 +34,11 @@ const makeHarness = () => {
       },
     ]),
     save: jest.fn().mockResolvedValue({}),
-    unsave: jest.fn().mockResolvedValue(undefined),
+    unsave: jest.fn().mockResolvedValue(null),
     hide: jest.fn().mockResolvedValue({}),
     showLess: jest.fn().mockResolvedValue({}),
     follow: jest.fn().mockResolvedValue({}),
-    unfollow: jest.fn().mockResolvedValue(undefined),
+    unfollow: jest.fn().mockResolvedValue(null),
   };
   const client = {discovery} as unknown as EciperayClient;
   const {wrapper, queryClient} = makeHookWrapper();

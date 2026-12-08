@@ -65,6 +65,7 @@ export const RecipesScreen = ({navigation}: Props) => {
   const {savedRecipes, actionsFor} = useDiscoveryCardActions({
     client: eciperay,
     userId,
+    enabled: session !== null,
     labels: {
       save: i18n._({id: 'discover.actionSave', message: 'Save'}),
       unsave: i18n._({id: 'discover.actionUnsave', message: 'Unsave'}),
@@ -150,17 +151,32 @@ export const RecipesScreen = ({navigation}: Props) => {
       filters.minSatiety != null ||
       filters.maxSatiety != null,
   );
-  const discoveryQuery = useInfiniteQuery(
-    discoverySearchActive
-      ? publicRecipeDiscoveryInfiniteQueryOptions(
-          params => eciperay.recipes.listPublic(params),
-          filters,
-        )
-      : discoveryFeedInfiniteQueryOptions(
-          params => eciperay.discovery.feed(params),
-          userId,
-        ),
-  );
+  // The ranked feed is an authenticated endpoint: a viewer with no
+  // session (the signed-out composition — in the app this screen is
+  // auth-gated, so that is the test/demo composition) keeps the
+  // public catalog, as do search/filter queries.
+  const useRankedFeed = session !== null && !discoverySearchActive;
+  // The two discovery sources are separate infinite queries (only
+  // one enabled at a time): a single useInfiniteQuery call over the
+  // conditional options does not typecheck, because the two sources
+  // carry different item and query-key types.
+  const publicDiscoveryQuery = useInfiniteQuery({
+    ...publicRecipeDiscoveryInfiniteQueryOptions(
+      params => eciperay.recipes.listPublic(params),
+      filters,
+    ),
+    enabled: !useRankedFeed,
+  });
+  const feedDiscoveryQuery = useInfiniteQuery({
+    ...discoveryFeedInfiniteQueryOptions(
+      params => eciperay.discovery.feed(params),
+      userId,
+    ),
+    enabled: useRankedFeed,
+  });
+  const discoveryQuery = useRankedFeed
+    ? feedDiscoveryQuery
+    : publicDiscoveryQuery;
 
   const recipes = ownQuery.data?.pages.flat() ?? [];
   const sharedRecipes = sharedQuery.data?.pages.flat() ?? [];
