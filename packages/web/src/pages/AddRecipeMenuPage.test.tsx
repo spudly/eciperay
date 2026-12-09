@@ -11,8 +11,9 @@ import {AddRecipeMenuPage} from './AddRecipeMenuPage.js';
 // as a link carrying its href. On web the link's accessible name is
 // derived from the anchor's content (title + description, no comma
 // separator) — the comma-joined "title, description" label is the
-// DS OptionCard's native LinkOverlay form, asserted by the app
-// package's copy of this test.
+// DS OptionCard's native LinkOverlay form. This is the page's only
+// host test (one host copy per migrated page); native's AddScreen
+// test covers the native form.
 describe('AddRecipeMenuPage', () => {
   test('renders its title from the voice object', async () => {
     await renderWithProviders(<AddRecipeMenuPage options={[]} />);
