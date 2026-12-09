@@ -2,34 +2,28 @@ import {useAuth} from '@eciperay/client';
 
 import {AppShell} from '../components/AppShell.js';
 
-import {HomePage} from './HomePage.js';
-import {MarketingLandingPage} from './MarketingLandingPage.js';
+import {UnifiedLandingPage} from './UnifiedLandingPage.js';
 
+// The `/` entry (#832): ONE unified landing page for both auth
+// states — this entry picks only the variant; the guest lead
+// (hero + sign-in CTA) and the personalized signed-in lead
+// (today's meal plan + recent recipes) are the two leads of the
+// DS UnifiedLandingPage, over the shared public recipe rail and
+// feature showcases. Both variants render inside the one
+// AppShell (#620), whose DS AppShellPage chrome supplies the
+// header, the shared BigFooter, and the banners.
 export const HomeEntry = () => {
   const {session, isLoading} = useAuth();
 
-  // #667: while auth resolves, render nothing — neither landing variant
-  // can be chosen until the session settles, and there is no DS page
-  // here to carry a `loading` prop; the retired spinner gate is gone.
+  // #667: while auth resolves, render nothing — neither landing
+  // variant can be chosen until the session settles.
   if (isLoading) {
     return null;
   }
 
-  if (session) {
-    return (
-      <AppShell>
-        <HomePage />
-      </AppShell>
-    );
-  }
-
-  // Signed-out visitors get the marketing landing inside the one
-  // AppShell too (#620): the DS AppShellPage chrome (brand mark,
-  // public nav, Sign in action, shared footer) replaces the retired
-  // host PublicHeader — there is no host-owned header component.
   return (
     <AppShell>
-      <MarketingLandingPage />
+      <UnifiedLandingPage variant={session ? 'signed-in' : 'guest'} />
     </AppShell>
   );
 };

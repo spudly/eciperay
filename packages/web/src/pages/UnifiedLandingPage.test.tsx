@@ -1,0 +1,157 @@
+import {LANDING_HERO_TITLE, recordRecipeView} from '@eciperay/client';
+import {screen, waitFor} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {http, HttpResponse} from 'msw';
+
+import {recipeViewHistoryStorage} from '../lib/recipeViewHistoryStorage.js';
+import {makeCookLog} from '../test/fixtures/recipe.js';
+import {server} from '../test/msw/server.js';
+import {renderWithProviders} from '../test/testUtils.js';
+
+import {UnifiedLandingPage} from './UnifiedLandingPage.js';
+
+const API = 'http://localhost:8080';
+
+describe('UnifiedLandingPage', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  test('guest variant: hero + sign-in CTAs, public rail, and the five showcases', async () => {
+    await renderWithProviders(<UnifiedLandingPage variant="guest" />, {
+      withAuth: false,
+    });
+    expect(screen.getByText(LANDING_HERO_TITLE)).toBeInTheDocument();
+    expect(screen.getByRole('link', {name: 'Sign in'})).toHaveAttribute(
+      'href',
+      '/login',
+    );
+    expect(screen.getByRole('link', {name: 'Sign up free'})).toHaveAttribute(
+      'href',
+      '/signup',
+    );
+    // The shared public rail (MSW serves "Shared Pasta").
+    expect(await screen.findByText('Shared Pasta')).toBeInTheDocument();
+    expect(screen.getByText('From the community')).toBeInTheDocument();
+    // The five showcases, in array order (#832; cook mode carries
+    // the #964 meal timeline as its headline).
+    for (const title of [
+      'Tweak',
+      'Import from anywhere',
+      'Meal planning',
+      'Every dish, done at the same time',
+      'Connect your assistant',
+    ]) {
+      expect(screen.getByText(title)).toBeInTheDocument();
+    }
+    expect(
+      screen.getByText(/single timeline/, {exact: false}),
+    ).toBeInTheDocument();
+  });
+
+  test('signed-in variant: personalized lead over the same shared sections', async () => {
+    await renderWithProviders(<UnifiedLandingPage variant="signed-in" />, {
+      withAuth: false,
+    });
+    expect(screen.getByText('Welcome to Eciperay')).toBeInTheDocument();
+    expect(screen.getByText('Recently viewed')).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'Nothing here yet — recipes you peek at will line up here for next time.',
+      ),
+    ).toBeInTheDocument();
+    // No plan covers today in the default MSW world: no meal-plan lead.
+    expect(screen.queryByText("Today's meal plan")).toBeNull();
+    // Shared sections still render for signed-in users.
+    expect(await screen.findByText('Shared Pasta')).toBeInTheDocument();
+    expect(screen.getByText('Every dish, done at the same time')).toBeInTheDocument();
+    // The guest hero does not render in this variant.
+    expect(screen.queryByText(LANDING_HERO_TITLE)).toBeNull();
+  });
+
+  test("signed-in variant: today's meal plan leads when a plan covers today", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const plan = {
+      id: 'plan-1',
+      userId: 'user-uuid-1',
+      title: 'Weeknight plan',
+      notes: null,
+      startsOn: null,
+      endsOn: null,
+      entryCount: 1,
+      nutrition: null,
+      goalProgress: null,
+      createdAt: '2024-01-01T00:00:00.000Z',
+      updatedAt: '2024-01-02T00:00:00.000Z',
+    };
+    server.use(
+      http.get(`${API}/api/meal-plans`, () => HttpResponse.json([plan])),
+      http.get(`${API}/api/meal-plans/:id`, () =>
+        HttpResponse.json({
+          ...plan,
+          entries: [
+            {
+              type: 'recipe',
+              id: 'entry-1',
+              recipeId: 'recipe-uuid-1',
+              sortOrder: 0,
+              quantity: 1,
+              day: today,
+              servingsToCook: 4,
+              servingsToEat: 4,
+              title: 'Planned Pasta',
+              imageUrl: null,
+              recipeServings: 4,
+              accessLost: false,
+              nutrition: null,
+              satietyScore: null,
+              nutritionStatus: null,
+              calories: null,
+              proteinG: null,
+              carbsG: null,
+              fatG: null,
+            },
+          ],
+        }),
+      ),
+    );
+    await renderWithProviders(<UnifiedLandingPage variant="signed-in" />, {
+      withAuth: false,
+    });
+    expect(await screen.findByText("Today's meal plan")).toBeInTheDocument();
+    expect(await screen.findByText('Weeknight plan')).toBeInTheDocument();
+    const entryLink = await screen.findByRole('link', {name: /Planned Pasta/});
+    expect(entryLink).toHaveAttribute('href', '/recipes/recipe-uuid-1/planned-pasta');
+  });
+
+  test('signed-in variant: logs a cook from a recent recipe row', async () => {
+    let submittedBody: unknown;
+    server.use(
+      http.post(
+        `${API}/api/recipes/:id/versions/:versionId/cooks`,
+        async ({request}) => {
+          submittedBody = await request.json();
+          return HttpResponse.json(makeCookLog(), {status: 201});
+        },
+      ),
+    );
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-uuid-1');
+    await renderWithProviders(<UnifiedLandingPage variant="signed-in" />, {
+      withAuth: false,
+    });
+    await screen.findByText('Test Recipe');
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Log a cook of Test Recipe'}),
+    );
+    expect(await screen.findByText('How did it go?')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('radio', {name: 'Rate 4 out of 5 stars'}),
+    );
+    await userEvent.click(screen.getByText('Save'));
+    await waitFor(() => {
+      expect(submittedBody).toEqual(
+        expect.objectContaining({authorStarRating: 4}),
+      );
+    });
+  });
+});
