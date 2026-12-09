@@ -170,6 +170,61 @@ describe('FeedbackPreferenceContext', () => {
     });
   });
 
+  test.each([
+    ['an Error', new Error('read failed')],
+    ['a non-Error', 'read exploded'],
+  ])(
+    'logs a storage read failure (%s) and stays at the default',
+    async (_label, failure) => {
+      const storage = {
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the case value is deliberately an Error or a non-Error to pin both logger branches
+        getItem: () => Promise.reject(failure),
+        setItem: () => Promise.resolve(),
+        removeItem: () => Promise.resolve(),
+      };
+      render(
+        <FeedbackPreferenceProvider storage={storage}>
+          <Probe />
+        </FeedbackPreferenceProvider>,
+      );
+      await waitFor(() => {
+        expect(screen.getByText('off')).toBeTruthy();
+      });
+      // Let the rejected read settle through the logging catch.
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(screen.getByText('off')).toBeTruthy();
+    },
+  );
+
+  test.each([
+    ['an Error', new Error('write failed')],
+    ['a non-Error', 'write exploded'],
+  ])(
+    'logs a storage write failure (%s) and still updates in memory',
+    async (_label, failure) => {
+      const storage = {
+        getItem: () => Promise.resolve(null),
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the case value is deliberately an Error or a non-Error to pin both logger branches
+        setItem: () => Promise.reject(failure),
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the case value is deliberately an Error or a non-Error to pin both logger branches
+        removeItem: () => Promise.reject(failure),
+      };
+      render(
+        <FeedbackPreferenceProvider storage={storage}>
+          <Probe />
+        </FeedbackPreferenceProvider>,
+      );
+      await waitFor(() => {
+        expect(screen.getByText('off')).toBeTruthy();
+      });
+      fireEvent.click(screen.getByRole('button', {name: 'Enable'}));
+      expect(screen.getByText('on')).toBeTruthy();
+      await Promise.resolve();
+      await Promise.resolve();
+    },
+  );
+
   test('throws when used outside the provider', () => {
     expect(() => render(<Probe />)).toThrow(
       'useFeedbackShortcutEnabled must be used within FeedbackPreferenceProvider',

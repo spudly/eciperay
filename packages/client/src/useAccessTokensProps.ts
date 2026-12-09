@@ -10,6 +10,10 @@ import {apiTokensPowerNotice} from './billingCopy.js';
 import type {EciperayClient} from './createEciperayClient.js';
 import {errorMessage} from './errorMessage.js';
 import {queryKeys} from './queryKeys.js';
+import {
+  useAnalyticsLogger,
+  type AnalyticsLogger,
+} from './useAnalyticsLogger.js';
 
 // DS 14: ProfilePage renders the AccessTokensPanel itself from the
 // `accessTokens` data prop (#511), so this hook is the section's host
@@ -53,6 +57,7 @@ const useCreateTokenMutation = (
   client: EciperayClient,
   queryClient: QueryClient,
   setters: TokenMutationSetters,
+  logger: AnalyticsLogger,
 ) =>
   useMutation({
     mutationFn: (name: string) =>
@@ -61,7 +66,11 @@ const useCreateTokenMutation = (
       setters.setCreatedSecret(data.token);
       setters.setTokenName('');
       setters.setError(null);
-      void invalidateTokens(queryClient);
+      invalidateTokens(queryClient).catch((error: unknown) => {
+        logger.warn('failed to refresh access tokens after a token change', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
     },
     onError: mutationError => {
       setters.setError(errorMessage(mutationError));
@@ -72,30 +81,54 @@ const useRevokeTokenMutation = (
   client: EciperayClient,
   queryClient: QueryClient,
   setters: TokenMutationSetters,
+  logger: AnalyticsLogger,
 ) =>
   useMutation({
     mutationFn: (id: string) => client.account.revokePersonalAccessToken(id),
     onSuccess: () => {
       setters.setError(null);
-      void invalidateTokens(queryClient);
+      invalidateTokens(queryClient).catch((error: unknown) => {
+        logger.warn('failed to refresh access tokens after a token change', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
     },
     onError: mutationError => {
       setters.setError(errorMessage(mutationError));
     },
   });
 
+const useTokenMutations = (
+  client: EciperayClient,
+  setters: TokenMutationSetters,
+) => {
+  const queryClient = useQueryClient();
+  const logger = useAnalyticsLogger();
+  const createMutation = useCreateTokenMutation(
+    client,
+    queryClient,
+    setters,
+    logger,
+  );
+  const revokeMutation = useRevokeTokenMutation(
+    client,
+    queryClient,
+    setters,
+    logger,
+  );
+  return {createMutation, revokeMutation};
+};
+
 export const useAccessTokensProps = (client: EciperayClient) => {
   const {i18n} = useLingui();
   const {session} = useAuth();
-  const queryClient = useQueryClient();
   const [tokenName, setTokenName] = useState('');
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const tokensQuery = useTokensQuery(client);
   const setters = {setCreatedSecret, setTokenName, setError};
   const planNotice = usePlanNotice(client, session?.user.id ?? 'anonymous');
-  const createMutation = useCreateTokenMutation(client, queryClient, setters);
-  const revokeMutation = useRevokeTokenMutation(client, queryClient, setters);
+  const {createMutation, revokeMutation} = useTokenMutations(client, setters);
   return buildAccessTokensProps({
     i18n,
     tokensQuery,

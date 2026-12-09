@@ -1,7 +1,7 @@
 import type {RecipeListFilterControls} from './ui/recipeListFilterControls.js';
 
 const noop = () => {
-  void 0;
+  // Intentionally inert: demo and test controls never change state.
 };
 
 /** No-op filter controls for component demos and tests. */

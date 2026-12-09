@@ -42,22 +42,29 @@ type DeleteRecipeMutationArgs = {
   analytics: ReturnType<typeof useAnalytics>;
 };
 
+const createDeleteOnSuccess = (args: DeleteRecipeMutationArgs) => () => {
+  const {recipeId, options, queryClient, analytics} = args;
+  analytics.track('recipe_deleted', {recipe_id: recipeId});
+  if (options.invalidateLists !== false) {
+    queryClient
+      .invalidateQueries({queryKey: queryKeys.recipeLists()})
+      .catch((error: unknown) => {
+        analytics.log('warn', 'failed to refresh recipe lists after delete', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
+  }
+  options.onDeleted();
+};
+
 const buildDeleteRecipeMutationOptions = (args: DeleteRecipeMutationArgs) => {
-  const {client, recipeId, options, queryClient, analytics} = args;
+  const {client, recipeId, options} = args;
   return {
     mutationFn: async () => {
       await client.recipes.delete(recipeId);
       await options.removeFromHistory?.();
     },
-    onSuccess: () => {
-      analytics.track('recipe_deleted', {recipe_id: recipeId});
-      if (options.invalidateLists !== false) {
-        void queryClient.invalidateQueries({
-          queryKey: queryKeys.recipeLists(),
-        });
-      }
-      options.onDeleted();
-    },
+    onSuccess: createDeleteOnSuccess(args),
     ...(options.onError
       ? {
           onError: (error: unknown) => {

@@ -6,6 +6,7 @@ import {
   homeRecentlyViewedRecipesQueryOptions,
   invalidateRecipeQueries,
   queryKeys,
+  useAnalyticsLogger,
 } from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import type {BottomTabScreenProps} from '@react-navigation/bottom-tabs';
@@ -58,10 +59,17 @@ export const HomeScreen = (_props: Props) => {
     }, [queryClient]),
   );
 
+  const analyticsLogger = useAnalyticsLogger();
+  const logHistoryPruneFailure = (error: unknown) => {
+    analyticsLogger.warn('failed to prune a missing recipe from view history', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  };
   const {data: recipes = [], isLoading} = useQuery(
     homeRecentlyViewedRecipesQueryOptions(
       id => eciperay.recipes.get(id),
       recipeViewHistoryStorage,
+      logHistoryPruneFailure,
     ),
   );
 

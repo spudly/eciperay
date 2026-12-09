@@ -80,7 +80,7 @@ describe('createAnalytics', () => {
     );
     expect(() => {
       analytics.onFeatureFlags(() => {
-        void 0;
+        // Inert listener: only that registration does not throw matters.
       });
       analytics.reloadFeatureFlags();
     }).not.toThrow();

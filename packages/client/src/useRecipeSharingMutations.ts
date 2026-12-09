@@ -5,6 +5,7 @@ import type {Dispatch, SetStateAction} from 'react';
 
 import type {EciperayClient} from './createEciperayClient.js';
 import {invalidateRecipeQueries} from './invalidateRecipeQueries.js';
+import {useAnalyticsLogger} from './useAnalyticsLogger.js';
 import type {RecipeSharingPlatform} from './useRecipeSharingProps.js';
 
 type UseRecipeSharingMutationsArgs = {
@@ -22,6 +23,7 @@ type UseRecipeSharingMutationsArgs = {
 type RecipeSharingMutationHelpers = {
   tryAgain: () => string;
   invalidate: () => Promise<unknown>;
+  logInvalidateFailure: (error: unknown) => void;
 };
 
 const createSharingMutationErrorHandler =
@@ -63,7 +65,7 @@ const useSharingMutation = (
       }
       args.setPendingVisibility(null);
       args.setPublishingConsent(false);
-      void helpers.invalidate();
+      helpers.invalidate().catch(helpers.logInvalidateFailure);
       args.onActionMessage(
         args.i18n._({
           id: 'recipeSharing.settingsUpdated',
@@ -103,7 +105,7 @@ const useRotateShareTokenMutation = (
       if (result.shareToken) {
         args.setShareToken(result.shareToken);
       }
-      void helpers.invalidate();
+      helpers.invalidate().catch(helpers.logInvalidateFailure);
       args.onActionMessage(
         args.i18n._({
           id: 'recipeSharing.linkRotated',
@@ -120,6 +122,7 @@ export const useRecipeSharingMutations = (
   args: UseRecipeSharingMutationsArgs,
 ) => {
   const queryClient = useQueryClient();
+  const logger = useAnalyticsLogger();
   const helpers: RecipeSharingMutationHelpers = {
     tryAgain: () =>
       args.i18n._({
@@ -132,6 +135,11 @@ export const useRecipeSharingMutations = (
         args.recipe.id,
         args.recipe.versionId,
       ),
+    logInvalidateFailure: (error: unknown) => {
+      logger.warn('failed to refresh sharing state after a sharing change', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    },
   };
   const sharingMutation = useSharingMutation(args, helpers);
   const rotateMutation = useRotateShareTokenMutation(args, helpers);

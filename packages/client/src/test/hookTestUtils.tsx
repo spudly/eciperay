@@ -31,7 +31,7 @@ const makeFakeSupabase = (userId: string | null) => {
         data: {
           subscription: {
             unsubscribe: () => {
-              void 0;
+              // Inert: the fake subscription has nothing to tear down.
             },
           },
         },

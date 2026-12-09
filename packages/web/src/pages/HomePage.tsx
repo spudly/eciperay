@@ -7,6 +7,7 @@ import {
   homeRecentlyViewedRecipesQueryOptions,
   invalidateRecipeQueries,
   resizedImageUrl,
+  useAnalyticsLogger,
 } from '@eciperay/client';
 import type {CookLogInput, RecipeDetail} from '@eciperay/types';
 import {useLingui} from '@lingui/react';
@@ -46,10 +47,17 @@ const formatHomeRecipeSubtitle = (recipe: RecipeDetail) =>
 // shared `@eciperay/client` homeCopy constants.
 export const HomePage = () => {
   const {i18n} = useLingui();
+  const analyticsLogger = useAnalyticsLogger();
+  const logHistoryPruneFailure = (error: unknown) => {
+    analyticsLogger.warn('failed to prune a missing recipe from view history', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  };
   const {data: recipes = [], isLoading} = useQuery(
     homeRecentlyViewedRecipesQueryOptions(
       id => eciperay.recipes.get(id),
       recipeViewHistoryStorage,
+      logHistoryPruneFailure,
     ),
   );
 

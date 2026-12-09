@@ -31,6 +31,40 @@ describe('useDeleteRecipe', () => {
     expect(removeFromHistory).toHaveBeenCalled();
   });
 
+  test.each([
+    ['an Error', new Error('refresh failed')],
+    ['a non-Error', 'refresh exploded'],
+  ])(
+    'logs a recipe-list refresh failure (%s) and still reports deletion',
+    async (_label, failure) => {
+      const deleteFn = jest.fn(() => Promise.resolve());
+      const client = {
+        recipes: {delete: deleteFn},
+      } as unknown as EciperayClient;
+      const onDeleted = jest.fn();
+      const {wrapper, queryClient} = makeHookWrapper();
+      jest
+        .spyOn(queryClient, 'invalidateQueries')
+        .mockRejectedValue(failure);
+      const {result} = renderHook(
+        () => useDeleteRecipe(client, 'recipe-uuid-1', {onDeleted}),
+        {wrapper},
+      );
+      act(() => {
+        result.current.deleteRecipe();
+      });
+      await waitFor(() => {
+        expect(onDeleted).toHaveBeenCalled();
+      });
+      // Let the rejected invalidation settle through the logging catch.
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(onDeleted).toHaveBeenCalledTimes(1);
+    },
+  );
+
   test('surfaces errors through onError and skips onDeleted', async () => {
     const failure = new Error('delete failed');
     const client = {

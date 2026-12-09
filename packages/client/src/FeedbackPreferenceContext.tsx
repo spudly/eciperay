@@ -13,6 +13,7 @@ import {
   writeFeedbackShortcutEnabled,
   type FeedbackShortcutStorage,
 } from './feedbackPreference.js';
+import {useAnalyticsLogger} from './useAnalyticsLogger.js';
 
 type FeedbackPreferenceContextValue = {
   enabled: boolean;
@@ -72,6 +73,7 @@ type FeedbackPreferenceProviderProps = {
 export const FeedbackPreferenceProvider: FC<
   FeedbackPreferenceProviderProps
 > = ({children, storage, initialEnabled}) => {
+  const logger = useAnalyticsLogger();
   const effectiveStorage = storage ?? localStorageFallback;
   const [enabled, setEnabledState] = useState(initialEnabled ?? false);
 
@@ -80,19 +82,31 @@ export const FeedbackPreferenceProvider: FC<
       return;
     }
     let cancelled = false;
-    void readFeedbackShortcutEnabled(effectiveStorage).then(value => {
-      if (!cancelled) {
-        setEnabledState(value);
-      }
-    });
+    readFeedbackShortcutEnabled(effectiveStorage)
+      .then(value => {
+        if (!cancelled) {
+          setEnabledState(value);
+        }
+      })
+      .catch((error: unknown) => {
+        logger.warn('failed to read the feedback shortcut preference', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
     return () => {
       cancelled = true;
     };
-  }, [initialEnabled, effectiveStorage]);
+  }, [initialEnabled, effectiveStorage, logger]);
 
   const setEnabled = (nextEnabled: boolean) => {
     if (effectiveStorage) {
-      void writeFeedbackShortcutEnabled(effectiveStorage, nextEnabled);
+      writeFeedbackShortcutEnabled(effectiveStorage, nextEnabled).catch(
+        (error: unknown) => {
+          logger.warn('failed to persist the feedback shortcut preference', {
+            error: error instanceof Error ? error.message : String(error),
+          });
+        },
+      );
     }
     setEnabledState(nextEnabled);
   };
