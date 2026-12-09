@@ -1,9 +1,12 @@
+import {buildPublicPageHead} from '@eciperay/client/pageHead';
 import type {Request, Response} from 'express';
 
 import {query as defaultQuery} from '../../db/query.js';
 import {lookupAuthUserFromCookie} from '../../lib/getAuthUser.js';
 import {loadRecipesPageData} from '../../lib/loadRecipesPageData.js';
 import type {renderRecipesStreamDeterministic} from '../../lib/renderRecipes.js';
+import {getWebAppBaseUrl} from '../../lib/seoUrls.js';
+import {applyPageHeadToTemplate} from '../../lib/ssrHead.js';
 import {
   loadSsrDocumentTemplate,
   type SsrDocumentTemplateLoader,
@@ -68,6 +71,17 @@ export const serveRecipesPage = async (
     res.set('Cache-Control', 'public, max-age=60');
   }
 
-  await streamSsrDocument(res, template, options => render(data, options));
+  // #961: substitute the /recipes page's shared #414 head config
+  // (buildStaticPageHead via buildPublicPageHead) into the template
+  // head before streaming, so the Discover title/description are in
+  // the initial HTML instead of only after hydration.
+  const head = buildPublicPageHead(getWebAppBaseUrl(), '/recipes');
+  const headTemplate = head
+    ? applyPageHeadToTemplate(template, head)
+    : template;
+
+  await streamSsrDocument(res, headTemplate, options =>
+    render(data, options),
+  );
   return true;
 };
