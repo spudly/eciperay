@@ -76,7 +76,7 @@ const routeQueries = (
     versionEmpty?: boolean;
   } = {},
 ) => {
-  mockQuery.mockImplementation(((text: string) => {
+  mockQuery.mockImplementation(((text: string, params?: unknown[]) => {
     if (text.includes('is_admin')) {
       return Promise.resolve(makeQueryResult([{is_admin: isAdmin}]));
     }
@@ -105,6 +105,17 @@ const routeQueries = (
       );
     }
     if (text.includes('share_token_hash')) {
+      // Batched detail load (#957): params[0] is the requested id
+      // list, and getDataQuality keys rows by their id — return one
+      // row per requested id with that id, not the fixture default.
+      if (Array.isArray(params?.[0])) {
+        const requested = params[0] as string[];
+        return Promise.resolve(
+          detailRow && !opts.detailMissing
+            ? makeQueryResult(requested.map(id => ({...detailRow, id})))
+            : makeQueryResult([]),
+        );
+      }
       return Promise.resolve(
         detailRow && !opts.detailMissing
           ? makeQueryResult([detailRow])

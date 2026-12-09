@@ -183,6 +183,21 @@ export const GET_RECIPE_DETAIL_SQL = `
   group by r.id, rv.id
 `;
 
+/**
+ * Batched variant of GET_RECIPE_DETAIL_SQL (#957): the identical
+ * projection and grouping, with the single-recipe owner-scoped
+ * predicate replaced by an any-id predicate, so a caller spanning
+ * many owners (the admin data-quality queue) loads every candidate's
+ * detail in ONE query instead of one query per recipe. Derived by
+ * replacement so the projection can never drift from the single-row
+ * query; if the source predicate ever changes shape, the replacement
+ * stops matching and the #957 tests fail on the missing `any($1)`.
+ */
+export const GET_RECIPE_DETAILS_BATCH_SQL = GET_RECIPE_DETAIL_SQL.replace(
+  'where r.id = $1 and r.user_id = $2',
+  'where r.id = any($1)',
+);
+
 export const GET_PUBLIC_RECIPE_DETAIL_SQL = `
   select r.id, r.user_id, r.visibility, r.slug, r.share_token_hash,
          r.content_revision, r.cloned_from_recipe_id,
