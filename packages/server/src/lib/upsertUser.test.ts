@@ -18,6 +18,12 @@ const makePoolerExhaustionError = () =>
     {code: 'EMAXCONNSESSION'},
   );
 
+// pg-pool raises this (with no error code) when acquiring a connection
+// exceeds connectionTimeoutMillis — the local-pool phase of the same
+// pooler saturation (issue #982).
+const makeConnectionTimeoutError = () =>
+  new Error('Connection terminated due to connection timeout');
+
 describe('upsertUserRecord', () => {
   test('inserts user with supabase uid as primary key', async () => {
     const mockQuery = createMockQuery();
@@ -148,6 +154,51 @@ describe('upsertUserRecord', () => {
       expect.stringContaining('where supabase_uid = $1'),
       ['user-uuid-1'],
     );
+  });
+
+  test('returns the existing row when the upsert hits a pg-pool connection timeout and the user already exists', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockRejectedValueOnce(makeConnectionTimeoutError())
+      .mockResolvedValue(makeQueryResult([makeUser()]));
+
+    const result = await upsertUserRecord(
+      {
+        supabaseUid: 'user-uuid-1',
+        email: 'test@example.com',
+        displayName: 'Test User',
+      },
+      mockQuery,
+    );
+
+    expect(result.rows).toEqual([makeUser()]);
+    expect(mockQuery).toHaveBeenCalledTimes(2);
+    expect(mockQuery).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining('where supabase_uid = $1'),
+      ['user-uuid-1'],
+    );
+    expect(mockQuery.mock.calls[1]?.[0]).not.toContain('insert into users');
+  });
+
+  test('rethrows the original timeout error when the upsert hits a pg-pool connection timeout and no user row exists', async () => {
+    const mockQuery = createMockQuery();
+    const timeoutError = makeConnectionTimeoutError();
+    mockQuery
+      .mockRejectedValueOnce(timeoutError)
+      .mockResolvedValue(makeQueryResult([]));
+
+    await expect(
+      upsertUserRecord(
+        {
+          supabaseUid: 'user-uuid-1',
+          email: 'test@example.com',
+          displayName: 'Test User',
+        },
+        mockQuery,
+      ),
+    ).rejects.toBe(timeoutError);
+    expect(mockQuery).toHaveBeenCalledTimes(2);
   });
 
   test('rethrows non-object errors without a fallback lookup', async () => {
