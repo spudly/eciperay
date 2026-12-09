@@ -1,0 +1,7 @@
+---
+"@eciperay/client": patch
+"@eciperay/app": patch
+"@eciperay/web": patch
+---
+
+Recipe sections reach the screens (#896 tranche 3, the final tranche): the hosts now wire the heading-row model (tranche 1) through the DS section surfaces (spudly/design-system#1081, shipped in @spudly/ui v17). Recipe detail (app, web owner, and web guest hosts) maps instructions and ingredients through the new shared client mappers `toRecipeDetailInstructions` / `toRecipeDetailIngredients` — heading rows cross with their kind and text so the detail page groups steps under section headings with continuous numbering, renders step titles, and shows ingredient group headings unscaled and unmarkable. Cook mode: `buildCookingModeSteps` passes heading rows through as section markers (never a stoppable step, no panel), carries step titles, keeps heading ingredients out of per-step panels, and lands the mise en place gathering on the first step row; both cook-mode hosts bound navigation by step-row count. The recipe form (app and web hosts) renders heading rows in both lists, wires the DS add-heading intents and the step-title field, and keeps headings out of the ingredient-linking surfaces (linkable sets, per-step summaries, and the walk-through all see step/ingredient rows only); the form's first-use auto-sort now keeps canonical order when a heading row pins its group, mirroring the persisted-recipe sort. Flat recipes render exactly as before.

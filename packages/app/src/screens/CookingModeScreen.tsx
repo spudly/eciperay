@@ -79,6 +79,9 @@ export const CookingModeScreen = ({route, navigation}: CookingProps) => {
   const steps = [...(displayRecipe?.instructions ?? [])].sort(
     (a, b) => a.stepNumber - b.stepNumber,
   );
+  // Heading rows (#896) are never a stoppable step: the DS page's
+  // stepIndex counts step rows only, so the host's bounds do too.
+  const stepCount = steps.filter(step => step.kind !== 'heading').length;
   const servings = resolveRecipeServings(
     servingsOverride,
     displayRecipe?.servings ?? 1,
@@ -97,7 +100,7 @@ export const CookingModeScreen = ({route, navigation}: CookingProps) => {
   });
 
   const goNext = () => {
-    setStep(s => Math.min(s + 1, steps.length - 1));
+    setStep(s => Math.min(s + 1, stepCount - 1));
   };
   const goPrev = () => {
     setStep(s => Math.max(s - 1, 0));

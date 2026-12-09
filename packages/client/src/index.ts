@@ -42,6 +42,12 @@ export {
   recipeVersionDetailToInput,
 } from './recipeDetailToInput.js';
 export {
+  toRecipeDetailIngredients,
+  toRecipeDetailInstructions,
+  type RecipeDetailIngredientViewModel,
+  type RecipeDetailInstructionViewModel,
+} from './recipeDetailViewModels.js';
+export {
   applyIngredientLinkProposal,
   formIngredientLinkId,
   ingredientRowIdForKey,

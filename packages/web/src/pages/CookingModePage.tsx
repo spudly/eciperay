@@ -69,6 +69,9 @@ export const CookingModePage = () => {
   const steps = [...(displayRecipe?.instructions ?? [])].sort(
     (a, b) => a.stepNumber - b.stepNumber,
   );
+  // Heading rows (#896) are never a stoppable step: the DS page's
+  // stepIndex counts step rows only, so the host's bounds do too.
+  const stepCount = steps.filter(step => step.kind !== 'heading').length;
   const servings = resolveRecipeServings(
     searchParams.get('servings'),
     displayRecipe?.servings ?? 1,
@@ -92,7 +95,7 @@ export const CookingModePage = () => {
         return;
       }
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-        setStep(s => Math.max(0, Math.min(s + 1, steps.length - 1)));
+        setStep(s => Math.max(0, Math.min(s + 1, stepCount - 1)));
       }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         setStep(s => Math.max(s - 1, 0));
@@ -105,7 +108,7 @@ export const CookingModePage = () => {
     return () => {
       window.removeEventListener('keydown', handleKey);
     };
-  }, [steps.length, showCookLogForm]);
+  }, [stepCount, showCookLogForm]);
 
   // Hold the whole cooking view — including the Done path and the cook
   // log form — on the DS page's loading skeleton (#667) until the recipe
@@ -131,7 +134,7 @@ export const CookingModePage = () => {
         }}
         /* c8 ignore next 3 -- same loading-skeleton case as onDone above */
         onNext={() => {
-          setStep(s => Math.max(0, Math.min(s + 1, steps.length - 1)));
+          setStep(s => Math.max(0, Math.min(s + 1, stepCount - 1)));
         }}
       />
     );
@@ -218,7 +221,7 @@ export const CookingModePage = () => {
         setStep(s => Math.max(s - 1, 0));
       }}
       onNext={() => {
-        setStep(s => Math.max(0, Math.min(s + 1, steps.length - 1)));
+        setStep(s => Math.max(0, Math.min(s + 1, stepCount - 1)));
       }}
     />
   );

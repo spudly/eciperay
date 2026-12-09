@@ -44,3 +44,33 @@ export const createEmptyInstructionRow = (
   body: '',
   ingredientReferences: [],
 });
+
+/**
+ * A new ingredient group heading row (#896): its text rides in
+ * `name`, with quantity/unit/notes nulled, exactly like a stored
+ * heading row. No link ID is stamped — headings are never linkable.
+ */
+export const createEmptyHeadingIngredientRow = (
+  sortOrder: number,
+): FormIngredient => ({
+  key: createFormRowKey(),
+  sortOrder,
+  kind: 'heading',
+  name: '',
+  quantity: null,
+  unit: null,
+  notes: null,
+  isOptional: false,
+});
+
+/** A new instruction section heading row (#896): text in `body`. */
+export const createEmptyHeadingInstructionRow = (
+  stepNumber: number,
+): FormInstructionRow => ({
+  key: createFormRowKey(),
+  stepNumber,
+  kind: 'heading',
+  title: null,
+  body: '',
+  ingredientReferences: [],
+});

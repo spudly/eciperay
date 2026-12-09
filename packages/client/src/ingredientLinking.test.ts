@@ -206,4 +206,22 @@ describe('sortFormIngredientsByInstructionUse', () => {
       ]),
     ).toBe(ingredients);
   });
+
+  test('keeps canonical order when a heading row pins its group (#896)', () => {
+    const grouped: FormIngredientRow[] = [
+      ingredient({key: 'k-flour', id: 'i-flour', name: 'Flour', sortOrder: 0}),
+      ingredient({
+        key: 'k-heading',
+        name: 'For the sauce',
+        sortOrder: 1,
+        kind: 'heading',
+      }),
+      ingredient({key: 'k-salt', id: 'i-salt', name: 'Salt', sortOrder: 2}),
+    ];
+    const rows = sortFormIngredientsByInstructionUse(grouped, [
+      instruction({key: 's-1', ingredientReferences: ['i-salt']}),
+      instruction({key: 's-2', ingredientReferences: ['i-flour']}),
+    ]);
+    expect(rows).toBe(grouped);
+  });
 });

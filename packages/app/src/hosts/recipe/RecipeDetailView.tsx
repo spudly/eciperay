@@ -4,7 +4,6 @@ import {
   canEditDraftVersion,
   computeRecipeWarnings,
   formatTotalTimeLabel,
-  formatScaledIngredientLine,
   formatServingsOverviewLabel,
   GENERATED_RECIPE_IMAGE_ASPECT_RATIO,
   invalidateRecipeQueries,
@@ -17,7 +16,8 @@ import {
   recipeAttribution,
   recipeCategoryLabel,
   servingsForMultiplier,
-  sortIngredientsByInstructionUse,
+  toRecipeDetailIngredients,
+  toRecipeDetailInstructions,
   toRecipeDetailPageCommentsProps,
   truncateChangeSummary,
   useAuth,
@@ -713,13 +713,14 @@ export const RecipeDetailView = ({
         setScaleSelection({baseServings, servings: nextServings, value});
         onServingsChange(nextServings);
       },
-      ingredients: sortIngredientsByInstructionUse(displayRecipe.ingredients, displayRecipe.instructions).map(
-        ingredient => ({
-          id: ingredient.id,
-          label: formatScaledIngredientLine(ingredient, scaleFactor),
-          isOptional: ingredient.isOptional,
-          isMissing: missingIds.has(ingredient.id),
-        }),
+      // Section/group headings ride through the shared mapper
+      // (#896 tranche 3): heading rows cross with their kind and
+      // their text as the label, never scaled or markable.
+      ingredients: toRecipeDetailIngredients(
+        displayRecipe.ingredients,
+        displayRecipe.instructions,
+        scaleFactor,
+        missingIds,
       ),
       onIngredientPress: toggleMissing,
       loadingSubstitutions: isLoadingSubstitutions,
@@ -729,11 +730,10 @@ export const RecipeDetailView = ({
       })),
     }}
     instructions={{
-      instructions: displayRecipe.instructions.map(instruction => ({
-        id: instruction.id,
-        stepNumber: instruction.stepNumber,
-        body: instruction.body,
-      })),
+      // Heading rows and step titles ride through the shared mapper
+      // (#896 tranche 3) so the DS page can group steps under their
+      // section headings with continuous numbering.
+      instructions: toRecipeDetailInstructions(displayRecipe.instructions),
     }}
     history={{
       loading: isLoadingCookLogs,

@@ -251,6 +251,73 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       expect(input.instructions).toHaveLength(2);
     });
 
+    test('renders section/group headings and step titles, and adds heading rows (#896)', async () => {
+      const base = makeRecipeDetail();
+      const {onSubmit} = await renderForm({
+        initial: recipeDetailToInput({
+          ...base,
+          ingredients: [
+            {
+              id: 'i-h',
+              recipeVersionId: base.versionId,
+              sortOrder: 0,
+              kind: 'heading',
+              name: 'Dry goods',
+              quantity: null,
+              unit: null,
+              notes: null,
+              isOptional: false,
+            },
+            ...base.ingredients.map((ingredient, index) => ({
+              ...ingredient,
+              sortOrder: index + 1,
+            })),
+          ],
+          instructions: [
+            {
+              id: 'ins-h',
+              recipeVersionId: base.versionId,
+              stepNumber: 1,
+              kind: 'heading',
+              title: null,
+              body: 'For the crust',
+              estimatedDurationMin: null,
+              ingredientReferences: [],
+            },
+            {...base.instructions[0]!, stepNumber: 2, title: 'Make the dough'},
+            {...base.instructions[1]!, stepNumber: 3},
+          ],
+        }),
+      });
+      expect(screen.getByDisplayValue('For the crust')).toBeInTheDocument();
+      expect(screen.getByDisplayValue('Dry goods')).toBeInTheDocument();
+      const titleField = screen.getByDisplayValue('Make the dough');
+      await userEvent.clear(titleField);
+      await userEvent.type(titleField, 'Make the dough well');
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Add ingredient heading'}),
+      );
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Add instruction heading'}),
+      );
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Save Recipe'}),
+      );
+      await waitFor(() => {
+        expect(onSubmit).toHaveBeenCalledTimes(1);
+      });
+      const input = vi.mocked(onSubmit).mock.calls[0]![0];
+      expect(
+        input.instructions.filter(row => row.kind === 'heading'),
+      ).toHaveLength(2);
+      expect(
+        input.instructions.find(row => row.title === 'Make the dough well'),
+      ).toBeTruthy();
+      expect(
+        input.ingredients.filter(row => row.kind === 'heading'),
+      ).toHaveLength(2);
+    });
+
     test('toggles tag selection', async () => {
       const {onSubmit} = await renderForm();
       await userEvent.click(screen.getByRole('button', {name: 'Dinner'}));

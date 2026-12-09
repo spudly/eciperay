@@ -76,6 +76,13 @@ export const sortFormIngredientsByInstructionUse = (
   ingredients: FormIngredientRow[],
   instructions: FormInstructionRow[],
 ): FormIngredientRow[] => {
+  // Grouped lists (#896): heading rows pin their groups in place, so
+  // a use-order sort would tear groups apart — the canonical order
+  // IS the grouped order and wins whenever any heading row is
+  // present (mirrors sortIngredientsByInstructionUse).
+  if (ingredients.some(ingredient => ingredient.kind === 'heading')) {
+    return ingredients;
+  }
   const firstUseStep = new Map<string, number>();
   for (const [stepIndex, instruction] of instructions.entries()) {
     for (const id of instruction.ingredientReferences ?? []) {
