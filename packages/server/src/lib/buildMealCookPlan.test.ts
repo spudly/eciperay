@@ -296,18 +296,25 @@ describe('buildMealCookPlan', () => {
         ]));
       }
       if (sql.includes('from recipes r')) {
-        const recipeId = params?.[0] as string;
-        return Promise.resolve(makeQueryResult([
-          recipeId === recipeB
-            ? {
-                ...accessibleRecipeRow,
-                id: recipeB,
-                version_id: versionB,
-                title: 'Second Soup',
-                step_timing_status: 'failed',
-              }
-            : accessibleRecipeRow,
-        ]));
+        // Handles both the single-recipe lookup (params[0] is an id)
+        // and loadMealDetail's batched lookup (#958: params[0] is the
+        // array of member recipe ids).
+        const requested = Array.isArray(params?.[0])
+          ? (params[0] as string[])
+          : [params?.[0] as string];
+        return Promise.resolve(makeQueryResult(
+          requested.map(recipeId =>
+            recipeId === recipeB
+              ? {
+                  ...accessibleRecipeRow,
+                  id: recipeB,
+                  version_id: versionB,
+                  title: 'Second Soup',
+                  step_timing_status: 'failed',
+                }
+              : accessibleRecipeRow,
+          ),
+        ));
       }
       if (sql.includes('share_grants')) {
         return Promise.resolve(emptyShareGrant);
@@ -386,19 +393,29 @@ describe('buildMealCookPlan', () => {
         ]));
       }
       if (sql.includes('from recipes r')) {
-        const recipeId = params?.[0] as string;
-        const loads = (recipeBLoads.get(recipeId) ?? 0) + 1;
-        recipeBLoads.set(recipeId, loads);
-        if (recipeId === recipeB && loads > 1) {
-          return Promise.resolve(makeQueryResult([
-            {...accessibleRecipeRow, id: recipeB, step_timing_status: 'failed'},
-          ]));
-        }
-        return Promise.resolve(makeQueryResult([
-          recipeId === recipeB
-            ? {...accessibleRecipeRow, id: recipeB}
-            : accessibleRecipeRow,
-        ]));
+        // Handles both the single-recipe lookup (params[0] is an id)
+        // and loadMealDetail's batched lookup (#958: params[0] is the
+        // array of member recipe ids — that query counts as a load of
+        // each requested recipe).
+        const requested = Array.isArray(params?.[0])
+          ? (params[0] as string[])
+          : [params?.[0] as string];
+        return Promise.resolve(makeQueryResult(
+          requested.map(recipeId => {
+            const loads = (recipeBLoads.get(recipeId) ?? 0) + 1;
+            recipeBLoads.set(recipeId, loads);
+            if (recipeId === recipeB && loads > 1) {
+              return {
+                ...accessibleRecipeRow,
+                id: recipeB,
+                step_timing_status: 'failed',
+              };
+            }
+            return recipeId === recipeB
+              ? {...accessibleRecipeRow, id: recipeB}
+              : accessibleRecipeRow;
+          }),
+        ));
       }
       if (sql.includes('share_grants')) {
         return Promise.resolve(emptyShareGrant);
