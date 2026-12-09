@@ -406,6 +406,32 @@ jobs:
       - name: Check lockfile workspace versions
         run: npm run check:lockfile-versions
 
+  # Issue #965: the admin page shipped Lingui ids that were never
+  # extracted into a catalog, so production logged "Uncompiled message
+  # detected" on every admin load and nothing in CI noticed. This job
+  # checks the invariant that failed: every explicit Lingui id in
+  # web/app/client source must exist in a catalog that package loads.
+  # (A literal extract-and-diff gate is not sound yet: host extraction
+  # marks the whole shared core catalog obsolete, because its ids are
+  # defined in @eciperay/client source the hosts' extraction includes
+  # deliberately do not cover.)
+  i18n-catalogs:
+    name: i18n catalogs
+    needs: install
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+
+      - name: Check Lingui catalog coverage
+        run: npm run check:i18n-catalogs
+
   # Always-reporting gate for branch protection. The per-package test
   # matrix is discovered dynamically, so legs for unaffected packages
   # never report on narrow PRs — and a required check that never
@@ -429,6 +455,7 @@ jobs:
       - test-server
       - test-server-coverage
       - lockfile-versions
+      - i18n-catalogs
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
