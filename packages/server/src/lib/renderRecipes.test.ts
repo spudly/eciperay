@@ -52,6 +52,8 @@ const signedInData = (): RecipesPageData => ({
       }),
     ],
     isAdmin: false,
+    displayName: 'Test User',
+    email: 'test@example.com',
   },
 });
 

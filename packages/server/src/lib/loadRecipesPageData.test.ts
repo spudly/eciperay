@@ -66,6 +66,10 @@ describe('loadRecipesPageData', () => {
     const data = await loadRecipesPageData(mockQuery, authUser);
 
     expect(data.signedIn?.isAdmin).toBe(true);
+    // No display_name/email on the upsert row: the avatar name
+    // sources (#941) fall back to null and the auth email.
+    expect(data.signedIn?.displayName).toBeNull();
+    expect(data.signedIn?.email).toBe('cook@example.com');
     expect(data.signedIn?.own.map(item => item.title)).toEqual(['My Dish']);
     expect(data.signedIn?.shared.map(item => item.title)).toEqual([
       'Shared Dish',
@@ -83,6 +87,35 @@ describe('loadRecipesPageData', () => {
       ([, values]) => Array.isArray(values) && values[0] === 'local-user-1',
     );
     expect(ownCall).toBeDefined();
+  });
+
+  test('signed-in: display name and email come from the user record (#941)', async () => {
+    mockQuery.mockImplementation(((sql: string) => {
+      if (sql.includes('insert into users')) {
+        return Promise.resolve(
+          makeQueryResult([
+            {
+              id: 'local-user-1',
+              is_admin: false,
+              display_name: 'Stephen Sorensen',
+              email: 'stephen@example.com',
+            },
+          ]),
+        );
+      }
+      if (sql.includes('shared_via')) {
+        return Promise.resolve(makeQueryResult([sharedRow]));
+      }
+      if (sql.includes('author_display_name')) {
+        return Promise.resolve(makeQueryResult([publicRow]));
+      }
+      return Promise.resolve(makeQueryResult([ownRow]));
+    }) as typeof mockQuery);
+
+    const data = await loadRecipesPageData(mockQuery, authUser);
+
+    expect(data.signedIn?.displayName).toBe('Stephen Sorensen');
+    expect(data.signedIn?.email).toBe('stephen@example.com');
   });
 
   test('signed-in non-admin: isAdmin is false', async () => {

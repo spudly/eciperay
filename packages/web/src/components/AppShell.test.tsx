@@ -94,6 +94,12 @@ describe('AppShell', () => {
       'href',
       '/admin',
     );
+    // The profile avatar renders the user's initials from /auth/me
+    // (#941): "Test User" → "TU", never the label-derived "PR". The
+    // profile link's accessible name stays 'Profile' (asserted
+    // above); the Avatar's own name is the user's name.
+    expect(await screen.findByText('TU')).toBeInTheDocument();
+    expect(screen.queryByText('PR')).not.toBeInTheDocument();
     // Shared-with-me has no nav item of its own: it lives on the
     // unified Recipes browse (#409).
     expect(screen.queryByText('Shared with me')).not.toBeInTheDocument();
@@ -154,6 +160,38 @@ describe('AppShell', () => {
       'href',
       '/admin',
     );
+  });
+
+  test('profile avatar falls back to email-derived initials when no display name is set (#941)', async () => {
+    const API = 'http://localhost:8080';
+    server.use(
+      http.get(`${API}/api/auth/me`, () =>
+        HttpResponse.json({
+          id: 'user-1',
+          supabaseUid: 'user-1',
+          email: 'stephen.sorensen@example.com',
+          displayName: null,
+          isAdmin: false,
+          createdAt: '2024-01-01T00:00:00.000Z',
+        }),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          element={<AppShell />}
+          path="/"
+        >
+          <Route
+            index
+            element={<div>Page Content</div>}
+          />
+        </Route>
+      </Routes>,
+    );
+    // stephen.sorensen@… → "Stephen Sorensen" → "SS", not "PR".
+    expect(await screen.findByText('SS')).toBeInTheDocument();
+    expect(screen.queryByText('PR')).not.toBeInTheDocument();
   });
 
   test('applies the authenticated page head: site title and noindex (#414)', async () => {

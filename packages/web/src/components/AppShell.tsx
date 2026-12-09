@@ -1,5 +1,10 @@
 import {useEffect, useState, type ReactNode} from 'react';
-import {queryKeys, recipeSearchHelp, useAuth} from '@eciperay/client';
+import {
+  profileAvatarName,
+  queryKeys,
+  recipeSearchHelp,
+  useAuth,
+} from '@eciperay/client';
 import {
   AppShellPage,
   type AppShellPageContextualHeader,
@@ -152,11 +157,21 @@ export const AppShell = ({children}: AppShellProps) => {
     // /auth/me query for them (#622 shell unification).
     enabled: isSignedIn,
   });
-  const visibleNavItems = !isSignedIn
-    ? navItems.filter(item => publicNavItemIds.has(item.id))
-    : me?.isAdmin
-      ? navItems
-      : navItems.filter(item => item.id !== 'admin');
+  // The profile item's avatar (#941): the DS Avatar derives its
+  // initials from the item's avatarName, falling back to the label
+  // "Profile" ("PR") when the host supplies none — so pass the
+  // signed-in user's own name from /auth/me (display name, else a
+  // name derived from their email; see profileAvatarName).
+  const avatarName = profileAvatarName(me);
+  const visibleNavItems = (
+    !isSignedIn
+      ? navItems.filter(item => publicNavItemIds.has(item.id))
+      : me?.isAdmin
+        ? navItems
+        : navItems.filter(item => item.id !== 'admin')
+  ).map(item =>
+    item.id === 'profile' && avatarName ? {...item, avatarName} : item,
+  );
   const {consentBanner, installBanner} = useShellBannerProps();
   const feedbackBubble = useFeedbackBubbleProps();
   const {pathname} = useLocation();

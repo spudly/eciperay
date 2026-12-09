@@ -56,6 +56,8 @@ module.exports = {
       '<rootDir>/../client/src/recipeListDisplay.ts',
     '^@eciperay/client/resizedImageUrl$':
       '<rootDir>/../client/src/resizedImageUrl.ts',
+    '^@eciperay/client/profileAvatarName$':
+      '<rootDir>/../client/src/profileAvatarName.ts',
   },
   transform: {
     '^.+\\.[tj]s$': [
