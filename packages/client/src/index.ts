@@ -628,6 +628,17 @@ export {
   LANDING_SIGNUP_CTA,
 } from './landingCopy.js';
 export {
+  UNIFIED_LANDING_FEATURES,
+  UNIFIED_LANDING_FEATURES_TITLE,
+  UNIFIED_LANDING_RAIL_EMPTY_MESSAGE,
+  UNIFIED_LANDING_RAIL_TITLE,
+  UNIFIED_LANDING_SIGN_IN_CTA,
+  UNIFIED_LANDING_TODAYS_MEAL_PLAN_TITLE,
+  type UnifiedLandingFeature,
+  type UnifiedLandingFeatureComparison,
+  type UnifiedLandingFeatureExample,
+} from './unifiedLandingCopy.js';
+export {
   HOME_RECENT_RECIPE_COUNT,
   HOME_RECIPE_RAIL_COUNT,
   SAVE_RECIPE_COPY_LABEL,
