@@ -1,19 +1,9 @@
-// Jest transformer for Lingui .po catalogs (#588).
-//
-// At runtime the catalogs are compiled on the fly by the app's Metro
-// transformer (metroTransformer.cjs), but Jest transforms modules with babel-jest,
-// which cannot load a .po import — and Jest requires a synchronous
-// `process` export here, so the async @lingui/cli catalog API cannot be
-// used. This transformer therefore compiles synchronously with the same
-// pieces the CLI compile path uses: @lingui/format-po to parse the .po
-// file and @lingui/cli's createCompiledCatalog to compile the messages,
-// so tests run against the real catalog content — no stubbed or copied
-// strings. Key set and fallback behaviour mirror the CLI's
-// getTranslations: the catalog is built from the union of the source,
-// fallback, and target locales' active keys (a key missing from the
-// target .po still ships, resolved through the fallback chain), and each
-// key resolves as target translation, fallback translation, source
-// translation, the message's default text, then the id itself.
+// Jest transformer for Lingui .po catalogs (#588): Jest needs a
+// synchronous `process` export and babel-jest cannot load .po imports,
+// so this compiles synchronously with @lingui/format-po plus
+// @lingui/cli's createCompiledCatalog (the CLI compile path's pieces).
+// Keys are the union of source/fallback/target active keys; each key
+// resolves as target, fallback, source, default text, then the id.
 const fs = require('node:fs');
 const path = require('node:path');
 

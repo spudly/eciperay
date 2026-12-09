@@ -118,15 +118,11 @@ export const buildRecipeCommentsProps = (
 });
 
 /**
- * The page-shaped comments props for RecipeDetailPage (#869, DS
- * #1067): strips the composer members (and the empty message) from
- * the hook's full view-model. The design-system page spreads its
- * `comments` prop straight into RecipeCommentsView, which renders
- * its composer whenever `onPost` is present — passing the hook's
- * props through untouched would keep the standalone comment form
- * alive on the detail page. The hook keeps owning the composer
- * state and mutations for its other consumers; the detail hosts
- * pass the section through this stripper.
+ * Page-shaped comments props for RecipeDetailPage (#869, DS #1067):
+ * strips composer members (and the empty message) from the hook's
+ * view-model, since the DS page renders its composer whenever `onPost`
+ * is present. The hook keeps composer state/mutations for other
+ * consumers; detail hosts pass the section through this stripper.
  */
 export const toRecipeDetailPageCommentsProps = (
   props: RecipeCommentsViewProps,

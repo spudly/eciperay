@@ -1,37 +1,10 @@
 /**
- * The shared slug / canonical-URL helper for app recipe URLs (#419).
- *
- * The canonical app URL for a recipe is `/recipes/:id/:slug`. The ID is the
- * only lookup key; the slug is a canonical decoration derived from the recipe's
- * current title. One helper builds every app-internal recipe link (lists, meal
- * plans, search, share flows, native deep links) and decides the canonical
- * redirect on the detail page, so the forms can never drift.
- *
- * Slug source, in order:
- *
- * 1. The recipe record's stored `slug`, verbatim — the server owns it and it may
- *    carry a de-duplicated suffix the client must not strip or re-derive (see
- *    the stored-slug test in recipeVisibility.test).
- * 2. `slugifyRecipeTitle(title)` when only a title is known (meal and meal-plan
- *    members carry a title but no slug). If that title's slug differs from the
- *    stored slug, the detail page's canonicalization replaces it with the
- *    stored form on load.
- * 3. No slug at all when neither is known (a create/clone result carries only
- *    IDs): the bare `/recipes/:id` path, which the detail page canonicalizes to
- *    the slugged form once the recipe resolves.
- *
- * Reserved segments: the detail route shares its final segment with the action
- * subroutes (`/recipes/:id/cook`, `/recipes/:id/edit`,
- * `/recipes/:id/tweak-ai`), and static segments outrank the `:slug` segment in
- * both the web router and the native linking config — so a recipe whose slug is
- * exactly one of those words (a recipe titled "Cook") would open the action
- * screen instead of its detail page. `recipeSlugFor` therefore disambiguates a
- * reserved slug by appending `-recipe` (`cook` → `cook-recipe`): the canonical
- * detail path stays a single slug segment, the detail page's canonical check
- * compares against this same helper (so the disambiguated form is accepted in
- * place, with no redirect loop), and the action routes keep their exact paths.
- * The public `/recipe/:id/:slug` URL is unaffected — it has no action siblings
- * and keeps the stored slug verbatim.
+ * Shared slug/canonical-URL helper for app recipe URLs (#419). The
+ * canonical URL is `/recipes/:id/:slug`; the ID is the only lookup key.
+ * Slug source: stored `slug` verbatim, else `slugifyRecipeTitle(title)`,
+ * else no slug (bare `/recipes/:id`). A slug equal to a reserved action
+ * segment (cook/edit/tweak-ai) gets `-recipe` appended so it cannot open
+ * the action screen; the public `/recipe/:id/:slug` URL is unaffected.
  */
 
 /**

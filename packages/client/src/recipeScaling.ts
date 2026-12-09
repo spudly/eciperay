@@ -55,18 +55,12 @@ export const sortIngredientsByOrder = <T extends {sortOrder: number}>(
 ): T[] => [...ingredients].sort((a, b) => a.sortOrder - b.sortOrder);
 
 /**
- * Auto-sort by first use in the instructions (#643 amendment tranche,
- * Stephen's 2026-11-21 plan of record): ingredients are ordered by the
- * step that references them (ties within a step keep the canonical
- * `sortOrder`, which is also the order references are stored in), so
- * the list reads in the order the cook actually reaches for things. Ingredients no step
- * references keep their relative `sortOrder` position after every
- * referenced ingredient — the same unreferenced-after-referenced
- * placement the cook-mode mise en place semantics use. A recipe with
- * no stored links at all therefore keeps its plain `sortOrder` list
- * exactly as before. This is presentation / order-of-record only: the
- * flat list itself stays canonical for scaling, shopping, and
- * nutrition, which keep consuming it unsorted-by-use.
+ * Auto-sort by first use in the instructions (#643 amendment): order by
+ * the referencing step (ties keep canonical `sortOrder`), so the list
+ * reads in cooking order. Unreferenced ingredients keep relative
+ * `sortOrder` after referenced ones; no links at all keeps plain
+ * `sortOrder`. Presentation only: the flat list stays canonical for
+ * scaling, shopping, and nutrition.
  */
 const buildFirstUseStepMap = (
   ingredients: readonly {id: string}[],

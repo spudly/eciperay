@@ -1,16 +1,11 @@
 import type {FormIngredientRow, FormInstructionRow} from './recipeFormRows.js';
 
 /**
- * Editor ingredient → instruction linking (#643 tranche 2c).
- *
- * Stored links live on each instruction as `ingredientReferences`:
- * ordered IDs of the ingredients that step uses. In the form, an
- * ingredient's link ID is its persisted `id` when it has one; a row
- * created in the editor is stamped with its row key as its `id`
- * (see ingredientRowIdForKey — the key is a UUID minted by
- * createFormRowKey in real runtimes), so references resolve to the
- * rows inserted in the same save transaction (the server validates
- * exactly that).
+ * Editor ingredient/instruction linking (#643 tranche 2c). Stored links
+ * live on each instruction as `ingredientReferences` (ordered ingredient
+ * IDs that step uses). In the form, a link ID is the persisted `id`, or
+ * for a new row its row key stamped as `id` (see ingredientRowIdForKey),
+ * so references resolve to rows inserted in the same save transaction.
  */
 export const formIngredientLinkId = (
   ingredient: Pick<FormIngredientRow, 'id' | 'key'>,
@@ -62,15 +57,11 @@ export const toggleIngredientReference = (
 };
 
 /**
- * The form's ingredient rows in auto-sort order (#643 amendment
- * tranche): the order of first use across the instruction rows (in
- * their current step order; ties within a step keep list order), with
- * unreferenced rows keeping their relative position after every
- * referenced row — mirroring sortIngredientsByInstructionUse for
- * persisted recipes. The edit form displays rows in this order and
- * saves them in this order (sortOrder is re-stamped from the array
- * position on save), which is what replaces drag-and-drop reordering
- * of the ingredient list.
+ * The form's ingredient rows in auto-sort order (#643 amendment): order
+ * of first use across instruction rows (ties keep list order), with
+ * unreferenced rows after referenced ones, mirroring
+ * sortIngredientsByInstructionUse. The form displays and saves rows in
+ * this order (sortOrder re-stamped on save), replacing drag-and-drop.
  */
 const firstUseStepMap = (
   instructions: FormInstructionRow[],

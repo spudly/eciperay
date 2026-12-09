@@ -13,25 +13,12 @@ import {
 import {buildMealPlanInputFromDetail} from './mealPlanInput.js';
 
 /**
- * Single-step undo for meal plan drag/delete (#777, tranche 1):
- * the Google Calendar post-drag pattern. When a plan edit that
- * is hard to reverse by hand — a drag (which the client core
- * resolves to a `moveEntry` edit) or a delete — is about to be
- * saved, the host captures the plan's pre-mutation entry set
- * here; after the save lands it offers that snapshot in a
- * snackbar, and Undo restores the snapshot through the same
- * whole-plan PUT every other plan edit uses.
- *
- * Plan-shaped edits are undoable with the entry snapshot
- * alone. Meal-content drag outcomes (#931) write through the
- * meals API as well as the plan, so their undo additionally
- * carries the pre-drag snapshot of every meal they touch (and,
- * for the wrap-to-day outcome, the id of the meal the drag
- * created, which undo deletes) — restoring the plan entries
- * plus those meal snapshots undoes the whole drag. Any other
- * successful plan edit clears a pending undo instead of letting
- * it go stale: restoring an old snapshot would silently revert
- * that edit too.
+ * Single-step undo for meal plan drag/delete (#777 tranche 1): the
+ * Google Calendar post-drag pattern. Before saving a hard-to-reverse
+ * edit, the host captures the pre-mutation entry set; Undo restores it
+ * via the same whole-plan PUT. Meal-content outcomes (#931) also carry
+ * pre-drag meal snapshots (and any created meal's id, which undo
+ * deletes). Any other successful plan edit clears a pending undo.
  */
 export type MealPlanUndo = {
   /** The plan's entries exactly as they were before the edit. */

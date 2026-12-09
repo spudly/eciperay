@@ -1,19 +1,10 @@
-// Metro transformer for the app: compiles Lingui .po catalogs on the
-// fly (#588) and delegates everything else to the React Native babel
-// transformer.
-//
-// This composition lives in the package instead of using
-// @lingui/metro-transformer because that package is hoisted to the
-// monorepo root, so its internal require of the upstream babel
-// transformer resolves to the root's older React Native toolchain
-// (metro-babel-transformer 0.85.3 / hermes-parser 0.33.3) instead of
-// this app's React Native 0.88 copies. The older toolchain cannot parse
-// Flow syntax in react-native 0.88's own sources (e.g. `readonly` class
-// properties in Libraries/vendor/emitter/EventEmitter.js), which broke
-// the Android release bundle. Requiring the upstream transformer from
-// this file resolves the app's own copy, and the .po compilation below
-// mirrors @lingui/metro-transformer's, using the same @lingui/cli
-// catalog API. The Jest equivalent is jestPoTransformer.cjs.
+// Metro transformer: compiles Lingui .po catalogs on the fly (#588)
+// and delegates the rest to the React Native babel transformer. It
+// lives here, not in @lingui/metro-transformer, because that package
+// resolves the root's older RN toolchain, which cannot parse Flow in
+// react-native 0.88 sources and broke the Android bundle. Requiring
+// the upstream transformer here resolves the app's own copy; the .po
+// code mirrors @lingui/metro-transformer's. Jest: jestPoTransformer.cjs.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');

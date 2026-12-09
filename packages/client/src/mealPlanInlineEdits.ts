@@ -9,20 +9,12 @@ import {isConflictError} from './mealEditInputs.js';
 import {buildMealPlanInputFromDetail} from './mealPlanInput.js';
 
 /**
- * Inline meal plan editing (#646, tranche 1): the pure core of
- * the view-page editor. The DS MealPlanDetailPage reports
- * intents (add/delete/servings); the hosts turn each intent
- * into one of the edits below, apply it to the in-memory
- * MealPlanDetail, rebuild the whole-plan input, and PUT it —
- * the API is whole-plan only, so every plan edit reduces to
- * this rebuild (array order = plan order, `day` per entry).
- *
- * Client-side entry keys: server entry ids are NOT preserved
- * across a save (saveMealPlan deletes and re-inserts all
- * entries), so hosts must key selection/drag state on
- * `meal:<mealId>` / `recipe:<recipeId>` plus the entry's day —
- * never on the server entry id. `mealPlanEntryClientKey` is
- * that key.
+ * Inline meal plan editing (#646 tranche 1): pure core of the view-page
+ * editor. DS intents (add/delete/servings) become edits applied to the
+ * in-memory MealPlanDetail, rebuilt as a whole-plan input and PUT (the
+ * API is whole-plan only). Server entry ids are not preserved across a
+ * save, so hosts key state on `meal:<id>` / `recipe:<id>` plus day via
+ * `mealPlanEntryClientKey`, never on the server entry id.
  */
 
 export const mealPlanEntryClientKey = (entry: MealPlanEntry): string => {
@@ -55,17 +47,11 @@ export type MealPlanEntryEdit =
     };
 
 /**
- * Apply a `moveEntry` edit (#646, tranche 4): remove the keyed
- * entry, retarget its day, and re-insert it — before/after the
- * target entry when one is named, otherwise after the last
- * entry already on the target day (or at the very end when the
- * day has none). Array order IS plan order (the whole-plan PUT
- * re-inserts in input order), and grouping preserves array
- * order within a day, so this one splice is both the cross-day
- * move and the within-day reorder. An unknown key (or a target
- * key that vanished) degrades to the day append rather than
- * losing the entry — the 409 rebase replays this edit onto a
- * refetched plan whose keys may have shifted.
+ * Apply a `moveEntry` edit (#646 tranche 4): remove the keyed entry,
+ * retarget its day, and re-insert before/after a named target or after
+ * the last entry on the target day. Array order is plan order, so this
+ * splice is both cross-day move and within-day reorder. An unknown key
+ * degrades to the day append rather than losing the entry (409 rebase).
  */
 const applyMoveEntryEdit = (
   entries: MealPlanEntry[],

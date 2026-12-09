@@ -130,15 +130,12 @@ export type MealTimelineStep = {
   startOffsetMin: number;
   endOffsetMin: number;
   /**
-   * This step's scaled-ingredients panel (#963), composed server-side
-   * exactly as recipe cook mode computes it (#643): the step's linked
-   * ingredients, scaled to the servings the meal cooks this member
-   * recipe at. The field's presence mirrors the recipe contract —
-   * absent when the member recipe has no ingredient links at all,
-   * an explicit null when the recipe is linked but this step uses no
-   * ingredients, and a panel otherwise (the first step of a linked
-   * recipe also gathers its unreferenced ingredients under the
-   * mise en place heading).
+   * This step's scaled-ingredients panel (#963), composed server-side as
+   * cook mode computes it (#643): linked ingredients scaled to this
+   * member's servings. Absent when the recipe has no ingredient links,
+   * explicit null when linked but this step uses none, and a panel
+   * otherwise (the first step also gathers unreferenced ingredients
+   * under the mise en place heading).
    */
   ingredients?: MealTimelineStepIngredients | null;
 };

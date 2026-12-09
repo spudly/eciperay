@@ -81,15 +81,11 @@ export type RecipeCommentsViewProps = {
 };
 
 /**
- * The comments view-model as RecipeDetailPage consumes it (#869, DS
- * #1067): the page's contract omits the composer members — there is
- * no standalone comment form on the recipe detail page; writing a
- * comment happens inside the host's log-a-cook flow, where rating and
- * comment submit together. It also omits `emptyMessage`: the page
- * renders the comments section only when the recipe already has
- * comments, so an empty state never shows. Editing and deleting an
- * existing comment stay. Mirrors @spudly/ui's
- * RecipeDetailPageComments.
+ * Comments view-model as RecipeDetailPage consumes it (#869, DS #1067):
+ * omits composer members (comment writing happens in the log-a-cook
+ * flow) and `emptyMessage` (the page renders the section only when
+ * comments exist). Editing/deleting an existing comment stay. Mirrors
+ * @spudly/ui's RecipeDetailPageComments.
  */
 export type RecipeDetailPageCommentsProps = Omit<
   RecipeCommentsViewProps,

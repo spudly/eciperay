@@ -49,21 +49,12 @@ const addDays = (day: string, count: number): string =>
 const MAX_FILLED_RANGE_DAYS = 31;
 
 /**
- * Group a plan's entries by day for the week view.
- *
- * - An entry with an explicit `day` groups under that day.
- * - An entry without one falls back to plan order from `startsOn`: it joins the
- *   plan's first day (dated entries on `startsOn` keep their relative order
- *   around it). The fallback deliberately does NOT invent a meals-per-day split
- *   — plans carry 1–3+ entries a day, so distributing undated entries across
- *   days would fabricate data (the rejected Option B of #539).
- * - When the plan declares a `startsOn`–`endsOn` range of at most
- *   MAX_FILLED_RANGE_DAYS, every day of the range gets a group (empty days
- *   included, so a week renders as a full calendar); dated entries outside the
- *   range still get their own groups.
- * - A plan with no day anchor at all (no entry days and no `startsOn`) returns no
- *   groups: hosts then render the flat entry list, so such a plan still renders
- *   — never an error, never an empty page.
+ * Group a plan's entries by day for the week view. Explicit `day` groups
+ * under that day; no day falls back to the plan's first day from
+ * `startsOn` (no invented meals-per-day split, #539). A declared range
+ * of at most MAX_FILLED_RANGE_DAYS gets a group per day (empty included);
+ * dated entries outside it get their own groups. No day anchor at all:
+ * no groups, so hosts render the flat entry list.
  */
 const seedEntriesByDay = (
   plan: MealPlanDetail,

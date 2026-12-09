@@ -25,25 +25,13 @@ export type UseRecipeCommentsPropsOptions = {
 };
 
 /**
- * The recipe comments section's host logic, shared by both hosts since
- * #676 (B7 T1, eciperay#552; #438 Part 3 in the app): the section's
- * query, compose/edit draft state, and three mutations live here, and
- * the section crosses into RecipeDetailPage as its `comments` data
- * prop (RecipeCommentsView's view-model). The typed client is passed
- * in by the host. Since B7 T7 (eciperay#557, @spudly/ui 10.0.0) the
- * public recipe page uses this hook too, with `publicList` set: its
- * list query goes through the public comments endpoint carrying the
- * page's share token, and no ownerUserId is passed, so delete
- * eligibility stays author-only there, exactly as the retired composed
- * RecipeCommentsSection behaved on that page.
- *
- * Every mapping is the one the composed sections rendered: the author
- * fallback, the stale hint, the edit/delete eligibility (author, or
- * the recipe owner for delete), and the composer offered only to
- * signed-in viewers. One presentation delta rides with the view: while
- * an error is showing, the view renders its alert in place of the
- * comment list (the composed section rendered the message above the
- * list).
+ * Recipe comments host logic, shared by both hosts since #676: query,
+ * draft state, and mutations live here; the section crosses into
+ * RecipeDetailPage as its `comments` prop. The public recipe page uses
+ * it too with `publicList` (public endpoint + share token, no
+ * ownerUserId, so delete stays author-only). Mappings preserve the old
+ * sections: author fallback, stale hint, edit/delete eligibility, and
+ * composer only for signed-in viewers; errors render in place of the list.
  */
 
 const useCommentDraftState = () => {

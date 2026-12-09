@@ -129,25 +129,12 @@ const useDiscoveryLists = (
 };
 
 /**
- * Discovery card actions (#794 tranche 2, Stephen's decisions
- * 2026-12-07): Save/Unsave, Not interested (hard hide), Show less
- * like this, and Follow/Unfollow as the fourth action — wired once
- * here so the web and native hosts pass identical actions into their
- * `toDiscoveryItem` mappings.
- *
- * State comes from the viewer's own saved list and following list
- * (the tranche-1 client calls): the Save label is state-aware
- * (Save ↔ Unsave), and Follow flips the same way. Every mutation
- * invalidates the feed + saved queries (plus the hidden / show-less /
- * following keys its own action touches), so the card, the merged
- * Saved badge in the own list, and the Profile lists all refresh
- * from the server's truth.
- *
- * Signed-out viewers never reach this hook — the hosts render the
- * public browse with no actions at all (guests must register/login
- * for favorites/follows/etc, per Stephen's decision). A host that
- * renders for both states passes `enabled: false` while signed out,
- * which keeps the saved/following queries from firing at all.
+ * Discovery card actions (#794 tranche 2): Save/Unsave, Not interested,
+ * Show less like this, and Follow/Unfollow, wired once so hosts pass
+ * identical actions. Labels are state-aware from the viewer's saved and
+ * following lists; every mutation invalidates the feed/saved queries
+ * (plus its own hidden/show-less/following keys). Signed-out viewers
+ * never reach this hook; a dual-state host passes `enabled: false`.
  */
 export const useDiscoveryCardActions = ({
   client,

@@ -151,21 +151,12 @@ const clearStoredSession = async (
 };
 
 /**
- * Builds the persisted-session clear both hosts inject into the lifecycle.
- * When `ownStorageKeys` are given (web, derived from the configured
- * Supabase URL via {@link supabaseAuthStorageKeys}), the clear is scoped to
- * exactly those keys; without them it falls back to scanning storage for
- * the Supabase auth-token pattern (the app, whose storage is private to
- * the app).
- *
- * The clear is identity-aware: it removes the persisted session ONLY if it
- * still belongs to the rejected session. A concurrent sign-in or refresh
- * can persist a replacement session while the recovery sign-out is
- * pending; deleting the shared storage keys then would destroy that newer
- * session for the next reload even though AuthProvider preserves it in
- * memory. The identity is confirmed immediately before removal — storage
- * offers no compare-and-swap, so a value that changed since the identity
- * read is the last observable chance to spare a replacement session.
+ * Builds the persisted-session clear both hosts inject. With
+ * `ownStorageKeys` (web) the clear is scoped to those keys; without them
+ * it scans for the Supabase auth-token pattern (app). It is
+ * identity-aware: it removes the session only if it still belongs to
+ * the rejected session, sparing a replacement persisted concurrently.
+ * Identity is confirmed immediately before removal (no compare-and-swap).
  */
 export const createClearStoredSession = (
   storage: AuthSessionStorage,

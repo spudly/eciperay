@@ -10,33 +10,13 @@ import {
 } from './mealPlanInlineEdits.js';
 
 /**
- * Meal plan drag-and-drop core (#646, tranche 4).
- *
- * Boundary (Stephen, 2026-11-09): the design system owns NO
- * drag dependency — DS rows expose drag handles / data props
- * and hosts own the drag mechanics (web: @dnd-kit, as in
- * RecipeFormHost; native: react-native-draggable-flatlist).
- * The DS `MealPlanDetailPage` already carries the day
- * droppable-slot STATE props (`isDropTarget` / `isDropActive`
- * on each day, DS #941/#954), but it exposes no drag-handle or
- * droppable render prop for entries, members, or day columns,
- * so a host cannot yet bind a drag activator or a droppable
- * node to the rows the page renders. That surface is filed as
- * design-system #965; when it ships, the host wiring is a thin
- * translation of drag events into the pure functions below —
- * everything drag-shaped that does NOT need a DS node lives
- * here, in the shared client, so web and native share it:
- *
- * - Drag/drop id encoding: entries drag by CLIENT key (server
- *   entry ids churn on every whole-plan save — see
- *   mealPlanInlineEdits), days drop by their `YYYY-MM-DD` id.
- * - Drop resolution: a resolved drop target becomes ONE
- *   `moveEntry` plan edit, saved through the tranche-1
- *   whole-plan PUT + 409-rebase protocol (`saveMealPlanEdit`).
- * - Member moves between meals and the drop-on-a-day wrap are
- *   meal-content operations (the meals API), built here as
- *   whole-object inputs for the tranche-1 `saveMealEdit`
- *   protocol; the host orchestrates the writes.
+ * Meal plan drag-and-drop core (#646 tranche 4). The DS owns no drag
+ * dependency: rows expose handles/data props, hosts own mechanics, and
+ * the DS page lacks drag-handle/droppable render props (filed as
+ * design-system #965). Everything not needing a DS node lives here:
+ * drag/drop id encoding (entries by client key, days by `YYYY-MM-DD`),
+ * drop resolution to one `moveEntry` edit via the whole-plan PUT +
+ * 409-rebase protocol, and member moves as whole-object meal inputs.
  */
 
 /** A resolved drop target for a dragged plan entry. */
@@ -83,21 +63,11 @@ export const parseMealPlanDropId = (id: string): MealPlanDropTarget | null => {
 };
 
 /**
- * Resolve a plan entry's drop to the single plan edit that
- * performs it, or null when the drop changes nothing:
- *
- * - On a day: the entry moves to that day, appended after the
- *   day's current entries (a reorder within the same day via a
- *   day drop is a no-op when the entry is already last there —
- *   the edit still re-appends it, which is that same order).
- * - On another entry: the dragged entry moves to that entry's
- *   day, inserted immediately before it (hosts wanting
- *   after-placement build the `moveEntry` edit directly).
- * - On a meal entry: null. Joining a meal is a meal-content
- *   operation (meals API), not a plan edit — the host routes it
- *   through the member builders below plus a plan delete of
- *   the dragged recipe entry.
- * - On itself, or an unknown active key: null.
+ * Resolve a drop to the single plan edit performing it, or null when it
+ * changes nothing. On a day: move there, appended after that day's
+ * entries. On another entry: move to that entry's day, inserted before
+ * it. On a meal entry: null (joining a meal is a meals-API operation).
+ * On itself or an unknown key: null.
  */
 export const mealPlanEntryEditForDrop = (
   entries: MealPlanEntry[],
@@ -166,16 +136,11 @@ export const mealPlanEntryEditForDragIds = (
 };
 
 /**
- * Move one recipe member from one meal to another (#646,
- * tranche 4: recipes drag between meals): the two whole-object
- * meal inputs for the meals-API PUTs — the source without the
- * member, the target with it appended at the member's existing
- * servings. Null when the recipe is not a member of the source
- * or is already a member of the target (adding is a no-op
- * there, per `buildMealInputWithAddedRecipe`). The host saves
- * both through `saveMealEdit`'s 409 protocol; the meals are
- * SHARED objects, so the move applies everywhere they are used
- * (the tranche-1 shared-meal rule).
+ * Move one recipe member between meals (#646 tranche 4): the two
+ * whole-object meal inputs (source without the member, target with it
+ * appended at existing servings), or null when not a source member or
+ * already a target member. Host saves both via `saveMealEdit`'s 409
+ * protocol; meals are SHARED, so the move applies everywhere.
  */
 export const buildMealInputsForMemberMove = (
   source: MealDetail,
@@ -203,15 +168,10 @@ export const buildMealInputsForMemberMove = (
 export {buildWrappedMealInput, type MealPlanWrappedMember} from './mealPlanWrap.js';
 
 /**
- * The drag id for one meal member (a recipe inside a meal
- * entry): the source entry's client key plus the recipe id,
- * behind a `member:` prefix. Members are addressed by recipe id
- * because that is how the meals API addresses them
- * (`buildMealInputsForMemberMove`); the source entry key rides
- * along so a drop can find both meals from the drag ids alone.
- * The recipe id is the segment after the LAST colon — entry
- * client keys contain their own colons (`meal:<id>@<day>`), and
- * recipe ids never do.
+ * Drag id for one meal member: source entry's client key plus recipe id,
+ * behind a `member:` prefix. Members are addressed by recipe id (as the
+ * meals API addresses them); the recipe id is the segment after the LAST
+ * colon, since entry client keys contain their own colons.
  */
 export const mealPlanMemberDragId = (
   sourceEntryClientKey: string,

@@ -107,17 +107,12 @@ describe('metroResolveRequest zod resolution', () => {
 });
 
 describe('metroResolveRequest platform variants for explicit .js imports', () => {
-  // @spudly/ui's compiled SelectField imports "./nativePicker.js"; the
-  // native half of that split is emitted as nativePicker.native.js and
-  // re-exports the picker through its bare specifier, whose entry
-  // carries the RN codegen registration. An explicit ".js" request
-  // bypasses Metro's platform-extension selection, so without the
-  // resolver's variant pass the bundle loads the plain module and its
-  // compiled picker entry, and Android bundling fails with "Could not
-  // find component config for native component" (#851).
-  // @spudly/ui is installed per-package (the monorepo root carries
-  // no copy since the @spudly/ui 17 install layout, #891), so the
-  // origin module is the app-local copy Metro actually bundles.
+  // @spudly/ui's SelectField imports "./nativePicker.js"; its native
+  // half (nativePicker.native.js) re-exports via the bare specifier
+  // carrying RN codegen registration. An explicit ".js" request bypasses
+  // Metro's platform selection, so without the resolver's variant pass
+  // Android fails with "Could not find component config" (#851).
+  // @spudly/ui is per-package (#891), so use the app-local copy.
   const selectFieldPath = path.join(
     appRoot,
     'node_modules/@spudly/ui/dist/widgets/form/SelectField.js',
