@@ -25,7 +25,9 @@ export const createRecipeViaUi = async (
 ): Promise<CreatedRecipe> => {
   await page.goto('/add/manual');
 
-  await page.getByLabel('Title').fill(title);
+  // Exact: step rows carry their own "Step N title" fields (#896),
+  // which a partial 'Title' match would also resolve to.
+  await page.getByLabel('Title', {exact: true}).fill(title);
   await page.getByLabel('Servings').fill('4');
 
   // One ingredient: 400 g of a distinctively named test ingredient.

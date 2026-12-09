@@ -156,6 +156,31 @@ const referencedIngredientIds = (
     steps.flatMap(step => step.ingredientReferences.filter(id => byId.has(id))),
   );
 
+/** The DS step shape for one heading row: a section marker, never a step. */
+const headingRowStep = (step: CookingModeInstruction): CookingModeStep => ({
+  stepNumber: step.stepNumber,
+  body: step.body,
+  kind: 'heading',
+});
+
+const assembleSteps = (
+  steps: CookingModeInstruction[],
+  context: StepPanelContext,
+): CookingModeStep[] => {
+  // Heading rows pass through untouched (no panel, never a step);
+  // the mise en place gathering lands on the first STEP row, which
+  // is not necessarily the first row when a section heading leads.
+  let firstStepSeen = false;
+  return steps.map(step => {
+    if (step.kind === 'heading') {
+      return headingRowStep(step);
+    }
+    const isFirstStep = !firstStepSeen;
+    firstStepSeen = true;
+    return buildCookingModeStep(step, isFirstStep, context);
+  });
+};
+
 export const buildCookingModeSteps = (
   instructions: CookingModeInstruction[],
   ingredients: Ingredient[],
@@ -177,30 +202,16 @@ export const buildCookingModeSteps = (
   // rows still ride through so the page can banner their section.
   if (referencedIds.size === 0) {
     return steps.map(step =>
-      step.kind === 'heading'
-        ? {stepNumber: step.stepNumber, body: step.body, kind: 'heading'}
-        : stepShape(step),
+      step.kind === 'heading' ? headingRowStep(step) : stepShape(step),
     );
   }
   const unreferenced = orderedIngredients.filter(
     ingredient => !referencedIds.has(ingredient.id),
   );
-  const context: StepPanelContext = {
+  return assembleSteps(steps, {
     orderedIngredients,
     unreferenced,
     scaleFactor,
     headings,
-  };
-  // Heading rows pass through untouched (no panel, never a step);
-  // the mise en place gathering lands on the first STEP row, which
-  // is not necessarily the first row when a section heading leads.
-  let firstStepSeen = false;
-  return steps.map(step => {
-    if (step.kind === 'heading') {
-      return {stepNumber: step.stepNumber, body: step.body, kind: 'heading'};
-    }
-    const isFirstStep = !firstStepSeen;
-    firstStepSeen = true;
-    return buildCookingModeStep(step, isFirstStep, context);
   });
 };

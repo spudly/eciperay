@@ -106,7 +106,7 @@ test.describe('live imports', () => {
     // same one recipes.spec.ts proves) so everything the suite leaves
     // behind — even briefly — follows the prefix hygiene rule.
     await page.goto(`/recipes/${createdId}/edit`);
-    await page.getByLabel('Title').fill(title);
+    await page.getByLabel('Title', {exact: true}).fill(title);
     await page.getByRole('button', {name: 'Save Changes'}).click();
     await expect(page.getByRole('heading', {name: title})).toBeVisible({
       timeout: 15_000,

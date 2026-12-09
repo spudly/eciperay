@@ -72,6 +72,20 @@ export const toggleIngredientReference = (
  * position on save), which is what replaces drag-and-drop reordering
  * of the ingredient list.
  */
+const firstUseStepMap = (
+  instructions: FormInstructionRow[],
+): Map<string, number> => {
+  const firstUseStep = new Map<string, number>();
+  for (const [stepIndex, instruction] of instructions.entries()) {
+    for (const id of instruction.ingredientReferences ?? []) {
+      if (!firstUseStep.has(id)) {
+        firstUseStep.set(id, stepIndex);
+      }
+    }
+  }
+  return firstUseStep;
+};
+
 export const sortFormIngredientsByInstructionUse = (
   ingredients: FormIngredientRow[],
   instructions: FormInstructionRow[],
@@ -83,14 +97,7 @@ export const sortFormIngredientsByInstructionUse = (
   if (ingredients.some(ingredient => ingredient.kind === 'heading')) {
     return ingredients;
   }
-  const firstUseStep = new Map<string, number>();
-  for (const [stepIndex, instruction] of instructions.entries()) {
-    for (const id of instruction.ingredientReferences ?? []) {
-      if (!firstUseStep.has(id)) {
-        firstUseStep.set(id, stepIndex);
-      }
-    }
-  }
+  const firstUseStep = firstUseStepMap(instructions);
   if (firstUseStep.size === 0) {
     return ingredients;
   }
