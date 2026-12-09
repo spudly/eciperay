@@ -1,14 +1,12 @@
 import {
   AiSessionPage as AiSessionPageView,
   type AiSessionPageConfig,
-  type AiSessionPageMessage,
   type AiSessionPageProps,
   type AiSessionPageSession,
 } from '@spudly/ui';
 
 export type {
   AiSessionPageConfig,
-  AiSessionPageMessage,
   AiSessionPageProps,
   AiSessionPageSession,
 };
