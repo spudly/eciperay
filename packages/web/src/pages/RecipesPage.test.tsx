@@ -1445,6 +1445,72 @@ describe('RecipesPage', () => {
     resetWindowScroll();
   });
 
+  // Web masonry discovery (#794 tranche 4): the DS page will lay
+  // the discovery section out through MasonryGrid
+  // (spudly/design-system#1148), which distributes the items it is
+  // given round-robin — so the ranked order the host hands over IS
+  // the reading order across each masonry row, and a load-more page
+  // must append after the previous page, never re-sort or
+  // interleave. That ordering is the host's half of the masonry
+  // contract, and it is pinned here: two feed pages render as one
+  // continuous ranked sequence of permalinks.
+  test('discovery items reach the page in ranked order, with load-more pages appended in order (#794 tranche 4)', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/discovery/feed', ({request}) => {
+        const offset = Number(
+          new URL(request.url).searchParams.get('offset') ?? 0,
+        );
+        const count = offset === 0 ? 20 : 3;
+        return HttpResponse.json(
+          Array.from({length: count}, (_, index) => {
+            const n = offset + index;
+            return {
+              authorId: 'chef-alex-user-id',
+              discoveryScore: 100 - n,
+              fromFollowee: false,
+              savedByFollowee: false,
+              id: `discm-${n}`,
+              slug: `discm-${n}`,
+              title: `DiscM ${n}`,
+              description: 'A public recipe',
+              servings: 4,
+              prepTimeMin: 10,
+              cookTimeMin: 25,
+              totalTimeMin: null,
+              imageUrl: null,
+              visibility: 'public',
+              authorDisplayName: 'Chef Alex',
+              updatedAt: '2024-01-01T00:00:00.000Z',
+              tags: [],
+              communityRating: null,
+              satietyScore: null,
+              nutritionStatus: null,
+              calories: null,
+              proteinG: null,
+              carbsG: null,
+              fatG: null,
+            };
+          }),
+        );
+      }),
+    );
+    const {container} = await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('DiscM 0')).toBeInTheDocument();
+    });
+    await scrollWindowToEnd();
+    await waitFor(() => {
+      expect(screen.getByText('DiscM 22')).toBeInTheDocument();
+    });
+    const hrefs = [
+      ...container.querySelectorAll('a[href^="/recipe/discm-"]'),
+    ].map(anchor => anchor.getAttribute('href'));
+    expect(hrefs).toEqual(
+      Array.from({length: 23}, (_, n) => `/recipe/discm-${n}/discm-${n}`),
+    );
+    resetWindowScroll();
+  });
+
   test('shows the discovery error when the ranked feed fails its first load', async () => {
     server.use(
       http.get('http://localhost:8080/api/discovery/feed', () =>

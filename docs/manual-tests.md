@@ -937,6 +937,18 @@ account (viewer); one QA recipe.
    only search surface); scrolling to the end loads more of each section
    independently, and a discovery first-page failure shows the discovery error
    without hiding your recipes.
+9. **Web masonry discovery (#794 tranche 4).** On web (desktop-width browser),
+   signed in, open `/recipes` and scroll to the Discover section. **Expected:**
+   the discovery recipes render as a masonry grid (staggered columns of
+   DiscoveryCards, column count adapting to the window width — narrow the
+   window and the grid re-flows to fewer columns), in the ranked feed's order
+   reading across each row; scrolling to the end loads the next feed page into
+   the grid in order, and a card's actions menu (Save, Not interested, Show
+   less like this, Follow author) works from inside the grid. Sign out and
+   open `/recipes` again. **Expected:** the public catalog renders in the same
+   masonry grid (guests get the same layout; only the card actions require
+   sign-in). In the app, the Recipes tab's Discover section still renders as
+   the list — masonry is web-only.
 
 **Run when:** `packages/app/src/screens/{SharedWithMe,Recipes,Home}Screen.tsx`,
 `packages/app/src/hosts/{recipes,recipe/RecipeVisibilityControls}*`,
