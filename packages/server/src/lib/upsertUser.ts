@@ -36,14 +36,19 @@ const SELECT_USER_BY_SUPABASE_UID_SQL = `
   where supabase_uid = $1
 `;
 
-// When the Supabase session-mode pooler is exhausted it rejects the
-// upsert with EMAXCONNSESSION (issue #736). That rejection says nothing
-// about whether the user exists: for a returning user the row is already
-// there and requireAuth only needs it resolved, not rewritten, so a
-// single lightweight select can serve the request. A genuine first
-// login has no row — the select comes back empty and the original
-// pooler error must propagate rather than silently skipping creation.
-const isPoolerExhaustionError = (error: unknown): boolean => {
+// When the Supabase session-mode pooler is saturated, the upsert fails
+// in one of two phases. The pooler itself rejects with EMAXCONNSESSION
+// (issue #736); before that, the local pg pool gives up waiting for a
+// connection and pg-pool raises "Connection terminated due to
+// connection timeout" with no error code (issue #982 — same saturation,
+// earlier phase, observed ~35 minutes before the EMAXCONNSESSION burst
+// on 2026-12-08). Neither failure says anything about whether the user
+// exists: for a returning user the row is already there and requireAuth
+// only needs it resolved, not rewritten, so a single lightweight select
+// can serve the request. A genuine first login has no row — the select
+// comes back empty and the original error must propagate rather than
+// silently skipping creation.
+const isPoolSaturationError = (error: unknown): boolean => {
   if (!error || typeof error !== 'object') {
     return false;
   }
@@ -51,7 +56,10 @@ const isPoolerExhaustionError = (error: unknown): boolean => {
   return (
     pgError.code === 'EMAXCONNSESSION' ||
     (typeof pgError.message === 'string' &&
-      pgError.message.includes('EMAXCONNSESSION'))
+      (pgError.message.includes('EMAXCONNSESSION') ||
+        pgError.message.includes(
+          'Connection terminated due to connection timeout',
+        )))
   );
 };
 
@@ -62,7 +70,7 @@ export const upsertUserRecord = async (
   try {
     return await queryFn(UPSERT_USER_SQL, [supabaseUid, email, displayName]);
   } catch (error) {
-    if (isPoolerExhaustionError(error)) {
+    if (isPoolSaturationError(error)) {
       const existing = await queryFn(SELECT_USER_BY_SUPABASE_UID_SQL, [
         supabaseUid,
       ]);
