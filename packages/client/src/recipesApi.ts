@@ -47,6 +47,12 @@ const createRecipeReadApi = (client: ApiClient) => ({
       : client.fetch<RecipeDetail[]>(buildListUrl(params)),
   listSharedWithMe: (params?: RecipeListParams) =>
     client.fetch<RecipeDetail[]>(buildSharedWithMeUrl(params)),
+  // Distinct ingredient names across the viewer's own + shared +
+  // saved recipes (#794 tranche 3): the By-ingredient browse mode's
+  // picker data source. Selecting a name applies the existing
+  // `ingredient` list filter.
+  listIngredientNames: () =>
+    client.fetch<string[]>('/recipes/ingredient-names'),
   listAll: () => fetchAllRecipePages(client),
   get: (id: string, opts?: {shareToken?: string}) =>
     client.fetch<RecipeDetail & RecipeRatingSummary>(

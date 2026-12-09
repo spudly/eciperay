@@ -46,7 +46,13 @@ export type RecipeListSort =
   | 'rating'
   | 'satiety'
   | 'calories'
-  | 'relevance';
+  | 'relevance'
+  /**
+   * Alphabetical by recipe title (#794 tranche 3): the A–Z browse
+   * mode's real server sort, so grouping by first letter works over
+   * the full library instead of one client-fetched page.
+   */
+  | 'title';
 export type RecipeListSortDir = 'asc' | 'desc';
 
 export type Recipe = {

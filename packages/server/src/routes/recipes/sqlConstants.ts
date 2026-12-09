@@ -130,6 +130,43 @@ export const buildListPublicRecipesSql = (
   limit $1 offset $2
 `;
 
+/**
+ * Distinct ingredient names for the By-ingredient browse picker
+ * (#794 tranche 3): every ingredient name on the active version of a
+ * recipe in the requester's own library — recipes they own, recipes
+ * shared with them (per-recipe or family grant), and recipes they
+ * saved. A saved recipe contributes only while it stays visible to
+ * the saver under the tranche-1 saved-list guard (public, owned, or
+ * shared); heading rows and blank names are not ingredients.
+ */
+export const LIST_INGREDIENT_NAMES_SQL = `
+  select distinct i.name
+  from ingredients i
+  join recipe_versions rv on rv.id = i.recipe_version_id
+  join recipes r on r.active_version_id = rv.id
+  where coalesce(i.kind, 'ingredient') = 'ingredient'
+    and btrim(i.name) <> ''
+    and (
+      r.user_id = $1
+      or exists (
+        select 1 from recipe_share_grants g
+        where g.recipe_id = r.id and g.user_id = $1
+      )
+      or exists (
+        select 1 from family_share_grants fg
+        where fg.owner_user_id = r.user_id and fg.recipient_user_id = $1
+      )
+      or (
+        r.visibility = 'public'
+        and exists (
+          select 1 from saved_recipes sr
+          where sr.recipe_id = r.id and sr.user_id = $1
+        )
+      )
+    )
+  order by lower(i.name) asc
+`;
+
 export const LIST_PUBLIC_RECIPES_SITEMAP_SQL = `
   select r.id, r.slug, rv.updated_at
   from recipes r

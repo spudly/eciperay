@@ -17,6 +17,7 @@ const SORT_VALUES = [
   'satiety',
   'calories',
   'relevance',
+  'title',
 ] as const satisfies readonly RecipeListSort[];
 
 export type RecipeListFilterParams = {
@@ -214,6 +215,12 @@ export const orderBySql = (
     }
     case 'calories': {
       return `rv.calories ${dir} ${nulls}, rv.updated_at desc, rv.id desc`;
+    }
+    case 'title': {
+      // A–Z browse (#794 tranche 3): case-insensitive title order so
+      // the client's first-letter grouping sees the whole library in
+      // alphabetical order across pages; rv.id breaks title ties.
+      return `lower(rv.title) ${dir}, rv.id ${dir}`;
     }
     default: {
       return options?.fallback ?? `rv.updated_at ${dir}, rv.id ${dir}`;

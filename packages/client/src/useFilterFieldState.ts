@@ -24,6 +24,9 @@ const SORT_VALUES: ReadonlySet<RecipeListSort> = new Set([
   'rating',
   'satiety',
   'calories',
+  // The A–Z browse mode's sort (#794 tranche 3): persisted filter
+  // state carrying it must survive the location-state round trip.
+  'title',
 ]);
 
 const SORT_DIR_VALUES: ReadonlySet<RecipeListSortDir> = new Set(['asc', 'desc']);
