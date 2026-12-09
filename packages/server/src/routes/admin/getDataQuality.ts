@@ -21,6 +21,9 @@ type CandidateRow = {
   has_provenance?: boolean;
   has_ingredients?: boolean;
   has_instructions?: boolean;
+  // #969: the owner's internal/test flag, so the queue never offers
+  // make-public for a flagged owner's recipes.
+  owner_is_internal_test?: boolean;
 };
 
 /**
@@ -33,6 +36,7 @@ type CandidateRow = {
  */
 const LIST_CANDIDATES_SQL = `
   select r.id as recipe_id, r.user_id as owner_id, u.email as owner_email,
+         u.is_internal_test as owner_is_internal_test,
          (rv.image_url is not null and rv.image_url <> '') as has_image,
          (r.provenance_source is not null and r.provenance_source <> '') as has_provenance,
          exists (
@@ -119,6 +123,7 @@ export const getDataQuality = async (
     const item = toDataQualityItem(detail, {
       ownerId: candidate.owner_id,
       ownerEmail: candidate.owner_email,
+      ownerIsInternalTest: candidate.owner_is_internal_test === true,
     });
     if (item) {
       items.push(item);

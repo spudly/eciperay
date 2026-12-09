@@ -74,6 +74,7 @@ const routeQueries = (
     detailMissing?: boolean;
     quotaAllowed?: boolean;
     versionEmpty?: boolean;
+    ownerIsInternalTest?: boolean;
   } = {},
 ) => {
   mockQuery.mockImplementation(((text: string, params?: unknown[]) => {
@@ -88,6 +89,7 @@ const routeQueries = (
                 owner_id: OWNER_ID,
                 owner_email: 'owner@example.com',
                 owner_supabase_uid: 'supabase-owner-1',
+                owner_is_internal_test: opts.ownerIsInternalTest === true,
               },
             ])
           : makeQueryResult([]),
@@ -571,6 +573,22 @@ describe('POST /admin/data-quality/:recipeId/make-public', () => {
       .set('Authorization', AUTH);
     expect(res.status).toBe(200);
     expect(responseBody(res).outcome).toBe('already-public');
+    expect(findCall("set visibility = 'public'")).toBeUndefined();
+  });
+
+  test('refuses to publish a flagged internal/test owner recipe (#969)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    const row: DetailRow = {
+      ...makeRecipeDetailRow(),
+      provenance_source: 'unknown',
+      provenance_detail: null,
+    };
+    routeQueries(row, true, {ownerIsInternalTest: true});
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/make-public`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(403);
+    expect(responseBody(res).error).toMatch(/internal test account/i);
     expect(findCall("set visibility = 'public'")).toBeUndefined();
   });
 

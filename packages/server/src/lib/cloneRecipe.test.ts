@@ -124,6 +124,47 @@ describe('cloneRecipe helpers', () => {
     expect(insertParams[10]).toBe('[]');
   });
 
+  // #969: a clone is a new recipe owned by the cloner — the cloned
+  // lineage insert hardcodes visibility 'private', so even a flagged
+  // internal/test account cloning a public shared recipe can never
+  // land the clone in a published state.
+  test('inserts the cloned lineage as private (#969)', async () => {
+    const source = makeRecipeDetailRow({
+      visibility: 'public',
+      user_id: 'owner-uuid',
+      tags: [],
+    });
+    let lineageSql = '';
+    mockQuery.mockImplementation(((sql: string) => {
+      if (sql === GET_PUBLIC_RECIPE_DETAIL_SQL) {
+        return Promise.resolve(makeQueryResult([source]));
+      }
+      if (sql.includes('insert into recipes')) {
+        lineageSql = sql;
+        return Promise.resolve(makeQueryResult([{id: 'cloned-recipe-id'}]));
+      }
+      if (sql.includes('insert into recipe_versions')) {
+        return Promise.resolve(makeQueryResult([{id: 'version-id'}]));
+      }
+      if (sql === GET_RECIPE_DETAIL_SQL) {
+        return Promise.resolve(
+          makeQueryResult([makeRecipeDetailRow({tags: []})]),
+        );
+      }
+      return Promise.resolve(makeQueryResult([]));
+    }) as typeof mockQuery);
+
+    await cloneRecipeForUser(
+      'recipe-uuid-1',
+      'user-uuid-1',
+      undefined,
+      mockQuery,
+    );
+
+    expect(lineageSql).toContain("'private'");
+    expect(lineageSql).toContain("'shared_clone'");
+  });
+
   test('passes tips through recipeDetailToCloneInput (#635)', () => {
     const input = recipeDetailToCloneInput(makeRecipeDetail(), [], ['Tip A']);
     expect(input.tips).toEqual(['Tip A']);

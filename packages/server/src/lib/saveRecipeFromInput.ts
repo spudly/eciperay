@@ -75,9 +75,24 @@ const replaceVersionChildren = async (
   await linkTags(versionId, input.tagIds, queryFn);
 };
 
+// #969: the visibility write enforces the internal/test-account guard
+// in SQL — when the recipe's owner ($6) is flagged
+// users.is_internal_test, the stored visibility is forced to 'private'
+// no matter what visibility the create path resolved (public-by-default
+// provenance default or an explicit caller override). Doing it in this
+// statement covers every creation path that funnels through
+// createLineageWithVersion: manual create, URL/text/image/bulk import,
+// AI create sessions, and the MCP create_recipe tool (which posts to
+// the same server endpoint).
 const SET_PROVENANCE_SQL = `
   update recipes
-  set provenance_source = $2, provenance_detail = $3, provenance_author = $4, visibility = $5
+  set provenance_source = $2, provenance_detail = $3, provenance_author = $4,
+      visibility = case
+        when exists (
+          select 1 from users where id = $6 and is_internal_test
+        ) then 'private'
+        else $5
+      end
   where id = $1
 `;
 
@@ -129,6 +144,7 @@ const createLineageWithVersion = async (opts: {
     provenance.detail,
     authorName,
     visibility,
+    userId,
   ]);
   await setActiveVersion(recipeId, versionId, queryFn);
   await insertIngredients(versionId, input.ingredients, queryFn);

@@ -33,8 +33,21 @@ describe('GET /auth/me', () => {
       email: 'test@example.com',
       displayName: 'Test User',
       isAdmin: true,
+      isInternalTest: false,
       createdAt: '2024-01-01T00:00:00.000Z',
     });
+  });
+
+  test('returns isInternalTest for a flagged internal/test account (#969)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery.mockResolvedValue(
+      makeQueryResult([{...ME_ROW, is_internal_test: true}]),
+    );
+    const res = await request(getApp())
+      .get('/api/auth/me')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(200);
+    expect(responseBody(res).isInternalTest).toBe(true);
   });
 
   test('serializes a Date created_at to ISO', async () => {

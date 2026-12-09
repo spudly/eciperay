@@ -183,6 +183,41 @@ describe('saveRecipeFromInput', () => {
     ).rejects.toThrow('Failed to create recipe version');
   });
 
+  // #969: the create path's provenance/visibility write carries the
+  // internal/test guard in SQL — a flagged owner (users.is_internal_test)
+  // is forced to 'private' by the CASE, whatever visibility was resolved
+  // (here the public-by-default for an original recipe), and the owner
+  // id rides along as the guard's parameter. This one write covers
+  // manual create, every import path, and MCP create_recipe.
+  test('guards the create visibility write with the owner internal/test flag (#969)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-1'}]))
+      .mockResolvedValue(makeQueryResult([makeRecipeDetailRow()]));
+    await saveRecipeFromInput(
+      {
+        userId: 'user-uuid-1',
+        input: makeRecipeInput({visibility: 'public'}),
+      },
+      mockQuery,
+    );
+    const provenanceCall = mockQuery.mock.calls.find(([sql]) =>
+      (sql as string).includes('set provenance_source'),
+    );
+    expect(provenanceCall).toBeDefined();
+    expect(provenanceCall?.[0]).toContain('is_internal_test');
+    expect(provenanceCall?.[0]).toContain("'private'");
+    expect(provenanceCall?.[1]).toEqual([
+      'recipe-uuid-1',
+      expect.anything(),
+      null,
+      null,
+      'public',
+      'user-uuid-1',
+    ]);
+  });
+
   test('throws RecipeNotFoundError when version update omits recipeId', async () => {
     const mockQuery = createMockQuery();
     mockQuery.mockResolvedValueOnce({

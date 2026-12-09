@@ -133,6 +133,8 @@ describe('POST /recipes/import/url', () => {
       'https://recipe.example.com/authored',
       'Julia',
       'public',
+      // Owner id: the #969 internal/test guard parameter.
+      'user-uuid-1',
     ]);
   });
 
