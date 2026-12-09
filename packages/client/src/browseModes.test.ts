@@ -49,6 +49,19 @@ describe('groupRecipesByTag (#794 tranche 3)', () => {
     expect(sections.map(s => s.title)).toEqual(['X']);
   });
 
+  test('recipes with missing or null tags are untagged', () => {
+    const sections = groupRecipesByTag(
+      [{title: 'No tags field'}, {title: 'Null tags', tags: null}],
+      'Untagged',
+    );
+    expect(sections).toHaveLength(1);
+    expect(sections[0]?.title).toBe('Untagged');
+    expect(sections[0]?.items.map(r => r.title)).toEqual([
+      'No tags field',
+      'Null tags',
+    ]);
+  });
+
   test('duplicate and blank tag names collapse', () => {
     const sections = groupRecipesByTag(
       [recipe('A', ['Dinner', ' Dinner ', ''])],
@@ -80,6 +93,16 @@ describe('groupRecipesByFirstLetter (#794 tranche 3)', () => {
       recipe('Apple pie'),
     ]);
     expect(sections.map(s => s.title)).toEqual(['A', '#']);
+  });
+
+  test('identical titles keep their relative order in one section', () => {
+    const sections = groupRecipesByFirstLetter([
+      recipe('Soup'),
+      recipe('Soup'),
+      recipe('Salad'),
+    ]);
+    expect(sections.map(s => s.title)).toEqual(['S']);
+    expect(sections[0]?.items).toHaveLength(3);
   });
 
   test('does not mutate the input order', () => {
