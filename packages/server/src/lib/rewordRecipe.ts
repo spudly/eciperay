@@ -12,7 +12,7 @@ type AnthropicClient = typeof defaultAnthropic;
  * ingredients (names, quantities, units, notes) and step
  * order/actions/temperatures/durations are preserved exactly.
  */
-export const REWORD_SYSTEM = `You are a culinary editor. Rewrite the given recipe's description and instruction text in entirely fresh wording — the goal is that no sentence of the original prose survives — while preserving the dish exactly: same title, servings, times, ingredients (names, quantities, units, notes) and the same cooking steps in the same order with the same actions, temperatures, and durations. Produce a complete recipe as JSON only (no markdown):
+const REWORD_SYSTEM = `You are a culinary editor. Rewrite the given recipe's description and instruction text in entirely fresh wording — the goal is that no sentence of the original prose survives — while preserving the dish exactly: same title, servings, times, ingredients (names, quantities, units, notes) and the same cooking steps in the same order with the same actions, temperatures, and durations. Produce a complete recipe as JSON only (no markdown):
 {
   "title": string,
   "description": string | null,
@@ -25,7 +25,7 @@ export const REWORD_SYSTEM = `You are a culinary editor. Rewrite the given recip
 }
 Number ingredients with sortOrder starting at 0 and steps starting at 1.`;
 
-export const REWORD_INSTRUCTION =
+const REWORD_INSTRUCTION =
   'Reword this recipe\'s description and instructions in your own words to avoid reproducing the source text (copyright avoidance, #831). Keep every ingredient, quantity, and cooking action identical in substance.';
 
 /**

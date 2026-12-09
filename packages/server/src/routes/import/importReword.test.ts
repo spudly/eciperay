@@ -90,6 +90,7 @@ describe('import-time rewording (#970)', () => {
         .set('Authorization', 'Bearer valid-token')
         .send({url: 'https://recipe.example.com/'});
       expect(res.status).toBe(201);
+      expect(responseBody(res).title).toBe('Pasta');
       // Reworded instructions are what gets saved; the verbatim
       // source step never reaches a DB call.
       expect(dbCallsJson()).toContain('Bring salted water to a rolling boil');
