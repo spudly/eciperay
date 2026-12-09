@@ -4,10 +4,22 @@ describe('profileAvatarName', () => {
   test('uses the display name when one is set, trimmed', () => {
     expect(
       profileAvatarName({
+        displayName: '  Stephen  ',
+        email: 'stephen@example.com',
+      }),
+    ).toBe('Stephen');
+  });
+
+  test('reduces a multi-word display name to its initials (PR #946 review)', () => {
+    expect(
+      profileAvatarName({
         displayName: '  Stephen Sorensen  ',
         email: 'stephen@example.com',
       }),
-    ).toBe('Stephen Sorensen');
+    ).toBe('SS');
+    expect(profileAvatarName({displayName: 'Jane Mary Doe Smith'})).toBe(
+      'JMD',
+    );
   });
 
   test('derives a name from a dotted email local part when no display name is set', () => {
@@ -16,10 +28,10 @@ describe('profileAvatarName', () => {
         displayName: null,
         email: 'stephen.sorensen@example.com',
       }),
-    ).toBe('Stephen Sorensen');
+    ).toBe('SS');
     expect(
       profileAvatarName({displayName: '   ', email: 'jane_doe-x@example.com'}),
-    ).toBe('Jane Doe X');
+    ).toBe('JDX');
   });
 
   test('derives a single-word name from a plain email local part', () => {
@@ -29,7 +41,7 @@ describe('profileAvatarName', () => {
 
   test('ignores empty words from leading or repeated separators', () => {
     expect(profileAvatarName({email: '.stephen..sorensen.@example.com'})).toBe(
-      'Stephen Sorensen',
+      'SS',
     );
   });
 

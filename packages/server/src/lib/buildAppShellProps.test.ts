@@ -38,7 +38,7 @@ describe('buildAppShellProps', () => {
     expect(props.actions).toBeUndefined();
   });
 
-  test('signed-in: profile item carries the display name as avatarName (#941)', () => {
+  test('signed-in: profile item carries the display-name initials as avatarName (#941)', () => {
     const props = buildAppShellProps(
       {
         signedIn: true,
@@ -50,7 +50,7 @@ describe('buildAppShellProps', () => {
     );
 
     expect(props.navItems.find(item => item.id === 'profile')).toEqual(
-      expect.objectContaining({avatarName: 'Stephen Sorensen'}),
+      expect.objectContaining({avatarName: 'SS'}),
     );
   });
 
@@ -66,7 +66,7 @@ describe('buildAppShellProps', () => {
     );
 
     expect(props.navItems.find(item => item.id === 'profile')).toEqual(
-      expect.objectContaining({avatarName: 'Stephen Sorensen'}),
+      expect.objectContaining({avatarName: 'SS'}),
     );
   });
 
