@@ -25,6 +25,61 @@ describe('resolveMealCookTimingStatus', () => {
   });
 });
 
+type CookPlanFixture = {
+  servingsToCook?: number;
+  instructions: {
+    id: string;
+    step_number: number;
+    body: string;
+    estimated_duration_min: number | null;
+    ingredient_references: string[];
+  }[];
+  ingredients: {
+    id: string;
+    name: string;
+    quantity: number | null;
+    unit: string | null;
+    sort_order: number;
+    kind: string;
+  }[];
+};
+
+const cookPlanQuery = ({servingsToCook, instructions, ingredients}: CookPlanFixture) => {
+  const mockQuery = createMockQuery();
+  mockQuery.mockImplementation(((sql: string) => {
+    if (sql.includes('from meals') && sql.includes('where id =')) {
+      return Promise.resolve(makeQueryResult([mealRow]));
+    }
+    if (sql.includes('from meal_recipes')) {
+      return Promise.resolve(makeQueryResult([
+        {
+          ...mealRecipeRow,
+          ...(servingsToCook === undefined
+            ? {}
+            : {servings: servingsToCook, servings_to_eat: servingsToCook}),
+        },
+      ]));
+    }
+    if (sql.includes('from meal_ingredients')) {
+      return Promise.resolve(makeQueryResult([]));
+    }
+    if (sql.includes('from recipes r')) {
+      return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
+    }
+    if (sql.includes('share_grants')) {
+      return Promise.resolve(emptyShareGrant);
+    }
+    if (sql.includes('from instructions')) {
+      return Promise.resolve(makeQueryResult(instructions));
+    }
+    if (sql.includes('from ingredients')) {
+      return Promise.resolve(makeQueryResult(ingredients));
+    }
+    return Promise.resolve(makeQueryResult([]));
+  }) as typeof mockQuery);
+  return mockQuery;
+};
+
 describe('buildMealCookPlan', () => {
   test('returns 404 when meal is missing', async () => {
     const mockQuery = createMockQuery();
@@ -72,6 +127,109 @@ describe('buildMealCookPlan', () => {
     expect(result.plan.steps).toHaveLength(1);
     expect(result.plan.steps[0]?.recipeId).toBe(RECIPE_ID);
     expect(result.plan.timingStatus).toBe('ready');
+  });
+
+  test('composes scaled per-step ingredient panels at the member servings-to-cook (#963)', async () => {
+    // Member cooks 8 servings of a 4-serving recipe: every panel line
+    // scales ×2. Sugar is linked to no step, so it gathers on the first
+    // step under the mise en place heading (the #643 recipe-mode rule).
+    // Sugar's scaled line goes through the shared scaler's unit
+    // conversion (scaleQuantity: 1 cup ×2 = 2 cups = 1 pint), exactly
+    // as recipe cook mode renders the same ingredient at this scale.
+    const mockQuery = cookPlanQuery({
+      servingsToCook: 8,
+      instructions: [
+        {
+          id: 'instr-1',
+          step_number: 1,
+          body: 'Mix dry ingredients',
+          estimated_duration_min: 10,
+          ingredient_references: ['ing-flour'],
+        },
+        {
+          id: 'instr-2',
+          step_number: 2,
+          body: 'Season',
+          estimated_duration_min: 5,
+          ingredient_references: ['ing-salt'],
+        },
+      ],
+      ingredients: [
+        {id: 'ing-flour', name: 'Flour', quantity: 2, unit: 'cups', sort_order: 0, kind: 'ingredient'},
+        {id: 'ing-salt', name: 'Salt', quantity: null, unit: null, sort_order: 1, kind: 'ingredient'},
+        {id: 'ing-sugar', name: 'Sugar', quantity: 1, unit: 'cup', sort_order: 2, kind: 'ingredient'},
+      ],
+    });
+
+    const result = await buildMealCookPlan(MEAL_ID, USER_ID, mockQuery);
+    if ('error' in result) {
+      throw new Error(result.error);
+    }
+    expect(result.plan.steps[0]?.ingredients).toEqual({
+      heading: 'Mise en place',
+      lines: ['4 cups Flour', '1 pint Sugar'],
+    });
+    expect(result.plan.steps[1]?.ingredients).toEqual({
+      heading: 'For this step',
+      lines: ['Salt'],
+    });
+  });
+
+  test('gives a linked step that uses no ingredients an explicit null panel (#963)', async () => {
+    const mockQuery = cookPlanQuery({
+      instructions: [
+        {
+          id: 'instr-1',
+          step_number: 1,
+          body: 'Mix dry ingredients',
+          estimated_duration_min: 10,
+          ingredient_references: ['ing-flour'],
+        },
+        {
+          id: 'instr-2',
+          step_number: 2,
+          body: 'Preheat the oven',
+          estimated_duration_min: 5,
+          ingredient_references: [],
+        },
+      ],
+      ingredients: [
+        {id: 'ing-flour', name: 'Flour', quantity: 2, unit: 'cups', sort_order: 0, kind: 'ingredient'},
+      ],
+    });
+
+    const result = await buildMealCookPlan(MEAL_ID, USER_ID, mockQuery);
+    if ('error' in result) {
+      throw new Error(result.error);
+    }
+    expect(result.plan.steps[0]?.ingredients).toEqual({
+      heading: 'For this step',
+      lines: ['2 cups Flour'],
+    });
+    expect(result.plan.steps[1]).toHaveProperty('ingredients', null);
+  });
+
+  test('leaves steps panel-less when the recipe has no ingredient links at all (#963)', async () => {
+    const mockQuery = cookPlanQuery({
+      instructions: [
+        {
+          id: 'instr-1',
+          step_number: 1,
+          body: 'Mix dry ingredients',
+          estimated_duration_min: 10,
+          ingredient_references: [],
+        },
+      ],
+      ingredients: [
+        {id: 'ing-flour', name: 'Flour', quantity: 2, unit: 'cups', sort_order: 0, kind: 'ingredient'},
+      ],
+    });
+
+    const result = await buildMealCookPlan(MEAL_ID, USER_ID, mockQuery);
+    if ('error' in result) {
+      throw new Error(result.error);
+    }
+    expect(result.plan.steps[0]).not.toHaveProperty('ingredients');
   });
 
   test('defaults missing instruction durations to five minutes', async () => {

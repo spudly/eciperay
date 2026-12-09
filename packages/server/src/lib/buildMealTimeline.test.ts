@@ -29,6 +29,44 @@ describe('buildMealTimeline', () => {
     expect(bStep?.startOffsetMin).toBe(0);
   });
 
+  test('carries step ingredient panels through unchanged (#963)', () => {
+    const panel = {heading: 'For this step', lines: ['2 cups Flour']};
+    const {steps} = buildMealTimeline([
+      {
+        recipeId: 'a',
+        recipeTitle: 'A',
+        recipeSortOrder: 0,
+        instructionId: 'a1',
+        stepNumber: 1,
+        body: 'A1',
+        durationMin: 10,
+        ingredients: panel,
+      },
+      {
+        recipeId: 'a',
+        recipeTitle: 'A',
+        recipeSortOrder: 0,
+        instructionId: 'a2',
+        stepNumber: 2,
+        body: 'A2',
+        durationMin: 5,
+        ingredients: null,
+      },
+      {
+        recipeId: 'a',
+        recipeTitle: 'A',
+        recipeSortOrder: 0,
+        instructionId: 'a3',
+        stepNumber: 3,
+        body: 'A3',
+        durationMin: 5,
+      },
+    ]);
+    expect(steps.find(step => step.instructionId === 'a1')?.ingredients).toEqual(panel);
+    expect(steps.find(step => step.instructionId === 'a2')).toHaveProperty('ingredients', null);
+    expect(steps.find(step => step.instructionId === 'a3')).not.toHaveProperty('ingredients');
+  });
+
   test('sorts same-offset steps by recipe order then step number', () => {
     const {steps} = buildMealTimeline([
       {

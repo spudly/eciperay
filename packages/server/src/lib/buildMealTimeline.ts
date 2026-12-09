@@ -1,4 +1,7 @@
-import type {MealTimelineStep} from '@eciperay/types';
+import type {
+  MealTimelineStep,
+  MealTimelineStepIngredients,
+} from '@eciperay/types';
 
 export type TimelineInstructionInput = {
   recipeId: string;
@@ -8,6 +11,12 @@ export type TimelineInstructionInput = {
   stepNumber: number;
   body: string;
   durationMin: number;
+  /**
+   * The step's scaled-ingredients panel (#963), composed by the cook
+   * plan builder: carried through to the timeline step unchanged —
+   * absent stays absent, an explicit null stays null.
+   */
+  ingredients?: MealTimelineStepIngredients | null;
 };
 
 export const buildMealTimeline = (
@@ -50,6 +59,9 @@ export const buildMealTimeline = (
         durationMin: step.durationMin,
         startOffsetMin,
         endOffsetMin,
+        ...(step.ingredients !== undefined
+          ? {ingredients: step.ingredients}
+          : {}),
       });
       cursor = endOffsetMin;
     }
