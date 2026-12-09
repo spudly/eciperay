@@ -24,6 +24,7 @@ const config: KnipConfig = {
         'src/i18n/polyfills.ts',
         // Host React Native Storybook (#991): its own entry chain,
         // reached via index.storybook.js, not via App.tsx.
+        'index.storybook.js',
         'Storybook.tsx',
       ],
       project: [
