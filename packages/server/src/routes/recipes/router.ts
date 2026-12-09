@@ -27,6 +27,7 @@ import {getRecipe} from './getRecipe.js';
 import {getRecipeShareLink} from './getRecipeShareLink.js';
 import {getVersion} from './getVersion.js';
 import {listRecipeCommentsRoute} from './listRecipeComments.js';
+import {listIngredientNames} from './listIngredientNames.js';
 import {listRecipes} from './listRecipes.js';
 import {listSharedWithMe} from './listSharedWithMe.js';
 import {listVersions} from './listVersions.js';
@@ -58,6 +59,10 @@ export const createRecipesRouter = (queryFn: QueryFn) => {
   router.get('/', requireAuth, (req, res) => listRecipes(a(req), res, queryFn));
   router.get('/shared-with-me', requireAuth, (req, res) =>
     listSharedWithMe(a(req), res, queryFn),
+  );
+  // Registered before '/:id' so the literal segment wins (#794 tranche 3).
+  router.get('/ingredient-names', requireAuth, (req, res) =>
+    listIngredientNames(a(req), res, queryFn),
   );
   router.post('/export', requireAuth, (req, res) =>
     exportRecipes(a(req), res, queryFn),

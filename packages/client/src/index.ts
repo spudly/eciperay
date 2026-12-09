@@ -533,6 +533,14 @@ export {
 export {invalidateRecipeQueries} from './invalidateRecipeQueries.js';
 export {createRecipesApi} from './recipesApi.js';
 export {
+  groupRecipesByFirstLetter,
+  groupRecipesByTag,
+  parseRecipeBrowseMode,
+  RECIPE_BROWSE_MODES,
+  type RecipeBrowseMode,
+  type RecipeBrowseSection,
+} from './browseModes.js';
+export {
   createImportApi,
   DUPLICATE_RECIPE_ERROR_CODE,
   isDuplicateRecipeError,
@@ -619,6 +627,17 @@ export {
   LANDING_MOBILE_APP_CTA,
   LANDING_SIGNUP_CTA,
 } from './landingCopy.js';
+export {
+  UNIFIED_LANDING_FEATURES,
+  UNIFIED_LANDING_FEATURES_TITLE,
+  UNIFIED_LANDING_RAIL_EMPTY_MESSAGE,
+  UNIFIED_LANDING_RAIL_TITLE,
+  UNIFIED_LANDING_SIGN_IN_CTA,
+  UNIFIED_LANDING_TODAYS_MEAL_PLAN_TITLE,
+  type UnifiedLandingFeature,
+  type UnifiedLandingFeatureComparison,
+  type UnifiedLandingFeatureExample,
+} from './unifiedLandingCopy.js';
 export {
   HOME_RECENT_RECIPE_COUNT,
   HOME_RECIPE_RAIL_COUNT,

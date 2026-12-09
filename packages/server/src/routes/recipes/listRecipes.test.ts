@@ -66,6 +66,12 @@ describe('parseListParams', () => {
     );
   });
 
+  test('parses the title sort for the A–Z browse mode (#794 tranche 3)', () => {
+    expect(
+      parseListParams({query: {sort: 'title', sortDir: 'asc'}}),
+    ).toMatchObject({sort: 'title', sortDir: 'asc'});
+  });
+
   test('parses nutrition and sort filters', () => {
     expect(
       parseListParams({
@@ -174,6 +180,18 @@ describe('GET /recipes', () => {
     const sql = mockQuery.mock.calls.at(-1)?.[0];
     expect(sql).toContain('similarity(rv.title, $12::text)');
     expect(sql).toContain('desc, rv.updated_at desc, rv.id desc');
+  });
+
+  test('sort=title orders by case-insensitive title (#794 tranche 3)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery.mockResolvedValue(makeQueryResult([]));
+    const res = await request(getApp())
+      .get('/api/recipes')
+      .query({sort: 'title', sortDir: 'asc'})
+      .set('Authorization', 'Bearer valid-token');
+    expect(res.status).toBe(200);
+    const sql = mockQuery.mock.calls.at(-1)?.[0];
+    expect(sql).toContain('order by lower(rv.title) asc, rv.id asc');
   });
 
   test('a typo search compiles to the similarity condition (#612)', async () => {

@@ -116,6 +116,65 @@ describe('GET /recipe/:id/:slug (SSR)', () => {
     expect(res.text).toContain('Test Recipe');
   });
 
+  test('serves the recipe head config and Recipe JSON-LD in the initial head (#961)', async () => {
+    mockPublicRecipeQueries(
+      makeRecipeDetailRow({
+        id: '11111111-1111-4111-8111-111111111111',
+        visibility: 'public',
+        slug: 'pasta',
+        user_id: 'owner-uuid',
+        image_url: 'https://cdn.example/pasta.jpg',
+      }),
+    );
+
+    const res = await request(buildApp()).get(
+      '/recipe/11111111-1111-4111-8111-111111111111/pasta',
+    );
+
+    expect(res.status).toBe(200);
+    const head = res.text.slice(0, res.text.indexOf('</head>'));
+    expect(head).toContain('<title>Test Recipe | Eciperay</title>');
+    expect(head).not.toContain('<title>Eciperay</title>');
+    expect(head).toContain(
+      '<meta name="description" content="A test recipe" />',
+    );
+    expect(head).toContain(
+      '<meta property="og:title" content="Test Recipe | Eciperay" />',
+    );
+    expect(head).toContain(
+      '<meta property="og:description" content="A test recipe" />',
+    );
+    expect(head).toContain(
+      '<meta property="og:image" content="https://cdn.example/pasta.jpg" />',
+    );
+    expect(head).toContain('<meta property="og:type" content="article" />');
+    expect(head).toContain(
+      '<meta name="twitter:card" content="summary_large_image" />',
+    );
+    expect(head).toContain(
+      '<link rel="canonical" href="https://www.eciperay.com/recipe/11111111-1111-4111-8111-111111111111/pasta" />',
+    );
+    expect(head).toContain('<script type="application/ld+json">');
+    expect(head).toContain('"@type":"Recipe"');
+    expect(head).toContain('"name":"Test Recipe"');
+  });
+
+  test('omits og:image from the head when the recipe has no image (#961)', async () => {
+    mockPublicRecipeQueries();
+
+    const res = await request(buildApp()).get(
+      '/recipe/11111111-1111-4111-8111-111111111111/pasta',
+    );
+
+    expect(res.status).toBe(200);
+    const head = res.text.slice(0, res.text.indexOf('</head>'));
+    expect(head).toContain('<title>Test Recipe | Eciperay</title>');
+    expect(head).not.toContain('og:image');
+    expect(head).toContain(
+      '<meta name="twitter:card" content="summary" />',
+    );
+  });
+
   test('streams SSR HTML when the slug is omitted (slug is optional)', async () => {
     mockPublicRecipeQueries();
 

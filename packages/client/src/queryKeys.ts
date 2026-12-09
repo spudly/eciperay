@@ -47,6 +47,7 @@ export const queryKeys = {
   savedRecipes: (userId: string) => ['savedRecipes', userId] as const,
   hiddenRecipes: (userId: string) => ['hiddenRecipes', userId] as const,
   following: (userId: string) => ['following', userId] as const,
+  ingredientNames: (userId: string) => ['ingredientNames', userId] as const,
   nutrition: (id: string) => ['nutrition', id] as const,
   tags: () => ['tags'] as const,
   adminDataQuality: () => ['adminDataQuality'] as const,

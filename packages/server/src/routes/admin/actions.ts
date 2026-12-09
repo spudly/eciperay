@@ -14,6 +14,7 @@ import {
   resolveExplicitProvenance,
 } from '../../lib/recipeProvenance.js';
 import {RecipeProvenancePatchSchema, validate} from '../../lib/schemas.js';
+import {INTERNAL_TEST_VISIBILITY_ERROR} from '../../lib/internalTestAccount.js';
 
 import {isNeverLinked, loadAdminRecipeContext} from './shared.js';
 
@@ -217,6 +218,14 @@ export const adminMakePublic = async (
   const context = await loadAdminRecipeContext(recipeId, queryFn);
   if (!context) {
     res.status(404).json({error: 'Recipe not found'});
+    return;
+  }
+  // #969: an internal/test account's recipes must never be public —
+  // the admin make-public action refuses for flagged owners even
+  // though the caller's admin authority bypasses the owner's own
+  // sharing gates.
+  if (context.ownerIsInternalTest) {
+    res.status(403).json({error: INTERNAL_TEST_VISIBILITY_ERROR});
     return;
   }
   if (context.detail.visibility === 'public') {

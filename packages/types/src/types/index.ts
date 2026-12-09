@@ -88,6 +88,7 @@ export type {
   MealRecipeInput,
   MealRecipeMember,
   MealTimelineStep,
+  MealTimelineStepIngredients,
 } from './meal.js';
 export type {
   MealPlan,

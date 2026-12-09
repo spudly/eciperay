@@ -112,6 +112,16 @@ describe('queryKeys user-scoped keys (#779 coverage)', () => {
     );
   });
 
+  test('ingredientNames keys on the user id (#794 tranche 3)', () => {
+    expect(queryKeys.ingredientNames('user-1')).toEqual([
+      'ingredientNames',
+      'user-1',
+    ]);
+    expect(queryKeys.ingredientNames('user-2')).not.toEqual(
+      queryKeys.ingredientNames('user-1'),
+    );
+  });
+
   test('showLess, currentUser, and familySharing key on the user id', () => {
     expect(queryKeys.showLess('user-1')).toEqual(['showLess', 'user-1']);
     expect(queryKeys.currentUser('user-1')).toEqual(['currentUser', 'user-1']);

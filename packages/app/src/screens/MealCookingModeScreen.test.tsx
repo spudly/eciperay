@@ -80,6 +80,52 @@ describe('MealCookingModeScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('MealDetail', {mealId});
   });
 
+  test('passes each step’s ingredients panel through to the page (#963)', async () => {
+    mockCookPlan.mockResolvedValue({
+      mealId,
+      totalDurationMin: 10,
+      timingStatus: 'ready',
+      steps: [
+        {
+          recipeId: 'recipe-1',
+          recipeTitle: 'Test Recipe',
+          instructionId: 'instr-1',
+          stepNumber: 1,
+          body: 'Mix dry ingredients',
+          durationMin: 10,
+          startOffsetMin: 0,
+          endOffsetMin: 10,
+          ingredients: {
+            heading: 'For this step',
+            lines: ['2 cups Flour'],
+          },
+        },
+        {
+          recipeId: 'recipe-1',
+          recipeTitle: 'Test Recipe',
+          instructionId: 'instr-2',
+          stepNumber: 2,
+          body: 'Bake',
+          durationMin: 5,
+          startOffsetMin: 10,
+          endOffsetMin: 15,
+          ingredients: null,
+        },
+      ],
+    });
+    const {findByText, queryByText} = await renderWithProviders(
+      <MealCookingModeScreen {...stackProps} />,
+    );
+    expect(await findByText('Mix dry ingredients')).toBeTruthy();
+    expect(await findByText('For this step')).toBeTruthy();
+    expect(await findByText('2 cups Flour')).toBeTruthy();
+    await fireEvent.press(await findByText('Next →'));
+    expect(await findByText('Bake')).toBeTruthy();
+    // The second step's panel is an explicit null: no panel renders.
+    expect(queryByText('For this step')).toBeNull();
+    expect(queryByText('2 cups Flour')).toBeNull();
+  });
+
   test('shows the error state when the cook plan fails to load', async () => {
     mockCookPlan.mockRejectedValue(
       new Error('Unable to build cook plan for this meal'),

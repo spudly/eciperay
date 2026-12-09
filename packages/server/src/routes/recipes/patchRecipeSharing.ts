@@ -4,6 +4,10 @@ import type {RecipeVisibility} from '@eciperay/types';
 import {query as defaultQuery} from '../../db/query.js';
 import type {EntitledRequest} from '../../middleware/loadEntitlement.js';
 import {getParam} from '../../lib/getParam.js';
+import {
+  INTERNAL_TEST_VISIBILITY_ERROR,
+  isInternalTestOwner,
+} from '../../lib/internalTestAccount.js';
 import {mapRowToRecipeDetail} from '../../lib/mapRowToRecipeDetail.js';
 import {planRequiredBody} from '../../lib/plans.js';
 import {RecipeSharingPatchSchema, validate} from '../../lib/schemas.js';
@@ -64,6 +68,15 @@ export const patchRecipeSharing = async (
   const row = sharing.rows[0];
   if (!row) {
     res.status(404).json({error: 'Recipe not found'});
+    return;
+  }
+
+  // #969: an internal/test account's recipes must never be published —
+  // refuse any move away from private outright (this endpoint is also
+  // the MCP update_recipe visibility path). Going (or staying) private
+  // remains allowed exactly as for any owner.
+  if (isInternalTestOwner(row) && nextVisibility !== 'private') {
+    res.status(403).json({error: INTERNAL_TEST_VISIBILITY_ERROR});
     return;
   }
 

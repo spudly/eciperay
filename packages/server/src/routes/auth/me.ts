@@ -6,7 +6,7 @@ import type {AuthedRequest} from '../../middleware/requireAuth.js';
 
 type QueryFn = typeof defaultQuery;
 
-const ME_SQL = `select id, supabase_uid, email, display_name, is_admin, created_at from users where id = $1`;
+const ME_SQL = `select id, supabase_uid, email, display_name, is_admin, is_internal_test, created_at from users where id = $1`;
 
 type MeRow = {
   id: string;
@@ -14,6 +14,7 @@ type MeRow = {
   email: string;
   display_name: string | null;
   is_admin: boolean;
+  is_internal_test: boolean;
   created_at: string | Date;
 };
 
@@ -39,6 +40,7 @@ export const getMe = async (
     email: row.email,
     displayName: row.display_name,
     isAdmin: row.is_admin,
+    isInternalTest: row.is_internal_test === true,
     createdAt:
       row.created_at instanceof Date
         ? row.created_at.toISOString()

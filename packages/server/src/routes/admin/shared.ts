@@ -29,11 +29,15 @@ export type AdminRecipeContext = {
   ownerId: string;
   ownerEmail: string;
   ownerSupabaseUid: string;
+  // #969: the owner's internal/test flag — admin actions that would
+  // publish the recipe (make-public) must refuse for flagged owners.
+  ownerIsInternalTest: boolean;
 };
 
 const OWNER_SQL = `
   select r.user_id as owner_id, u.email as owner_email,
-         u.supabase_uid as owner_supabase_uid
+         u.supabase_uid as owner_supabase_uid,
+         u.is_internal_test as owner_is_internal_test
   from recipes r
   join users u on u.id = r.user_id
   where r.id = $1
@@ -47,6 +51,7 @@ export const loadAdminRecipeContext = async (
     owner_id: string;
     owner_email: string;
     owner_supabase_uid: string;
+    owner_is_internal_test?: boolean | null;
   }>(OWNER_SQL, [recipeId]);
   const owner = ownerResult.rows[0];
   if (!owner) {
@@ -69,6 +74,7 @@ export const loadAdminRecipeContext = async (
     ownerId,
     ownerEmail: owner.owner_email,
     ownerSupabaseUid: owner.owner_supabase_uid,
+    ownerIsInternalTest: owner.owner_is_internal_test === true,
   };
 };
 
@@ -86,7 +92,7 @@ export const isNeverLinked = (detail: RecipeDetail): boolean =>
  */
 export const toDataQualityItem = (
   detail: RecipeDetail,
-  owner: {ownerId: string; ownerEmail: string},
+  owner: {ownerId: string; ownerEmail: string; ownerIsInternalTest?: boolean},
 ): AdminDataQualityItem | null => {
   const warnings = computeRecipeWarnings(detail) as AdminDataQualityWarning[];
   const issues: AdminDataQualityItem['issues'] = [];
@@ -135,6 +141,12 @@ export const toDataQualityItem = (
     // (an explicit `unknown` provenance satisfies it, since the
     // record is then non-null).
     canReword: detail.visibility === 'private' && !alreadyReworded,
-    canMakePublic: detail.visibility !== 'public' && !!detail.provenance,
+    // #969: a flagged (internal/test) owner's recipe can never be made
+    // public, so the action is not offered for their recipes at all —
+    // and adminMakePublic refuses it server-side regardless.
+    canMakePublic:
+      detail.visibility !== 'public' &&
+      !!detail.provenance &&
+      owner.ownerIsInternalTest !== true,
   };
 };

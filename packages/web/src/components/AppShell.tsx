@@ -121,13 +121,6 @@ export const recipeDetailRouteFor = (
   return null;
 };
 
-// The slim bar's favorite button stays hidden until saved recipes
-// ship (#818, Stephen 2026-12-05): the favorite state and toggle
-// wiring below are fully plumbed through the contextual header,
-// and #881 enables the button by flipping this gate when the
-// saved-recipes work in #794 lands.
-const recipeDetailFavoriteEnabled: boolean = false;
-
 type AppShellProps = {children?: ReactNode};
 
 // As the authenticated layout route the shell renders the router
@@ -185,11 +178,13 @@ export const AppShell = ({children}: AppShellProps) => {
   const detailRoute = recipeDetailRouteFor(pathname);
   const incomingShareToken = searchParams.get('t') ?? undefined;
   const queryClient = useQueryClient();
-  // Favorite plumbing (#818; button hidden until #881): the viewer's
-  // saved list decides the favorite state for this recipe, and the
-  // toggle saves/unsaves through the discovery API (#794), keeping
-  // the saved-recipes cache the browse reads in step. Signed-out
-  // viewers have no saves, so the query stays off for them.
+  // Favorite plumbing (#818, enabled by #881 now that the #794 save
+  // model has landed): the viewer's saved list decides the favorite
+  // state for this recipe, and the toggle saves/unsaves through the
+  // discovery API, keeping the saved-recipes cache the browse reads
+  // in step. Signed-out viewers have no saves, so the query stays
+  // off for them — their favorite press goes to sign-in instead
+  // (#881: guests must sign in to use favorites).
   const {data: savedRecipes} = useQuery({
     queryKey: queryKeys.savedRecipes(session?.user?.id ?? 'anonymous'),
     queryFn: () => eciperay.discovery.listSaved(),
@@ -258,19 +253,16 @@ export const AppShell = ({children}: AppShellProps) => {
               void handleDetailShare();
             },
           },
-          // Wired but not shown (#818; #881 flips the gate above):
-          // the favorite member only crosses when enabled, so the
-          // DS renders no favorite button today.
-          ...(recipeDetailFavoriteEnabled
-            ? {
-                favorite: {
-                  isFavorite,
-                  onPress: () => {
-                    toggleFavoriteMutation.mutate();
-                  },
-                },
+          favorite: {
+            isFavorite,
+            onPress: () => {
+              if (!isSignedIn) {
+                navigate('/login');
+                return;
               }
-            : {}),
+              toggleFavoriteMutation.mutate();
+            },
+          },
         }
       : undefined;
   const [term, setTerm] = useState(queryParam);
