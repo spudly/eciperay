@@ -44,7 +44,7 @@ const SELECT_USER_BY_SUPABASE_UID_SQL = `
 // earlier phase, observed ~35 minutes before the EMAXCONNSESSION burst
 // on 2026-12-08). Neither failure says anything about whether the user
 // exists: for a returning user the row is already there and requireAuth
-// only needs it resolved, not rewritten, so a single lightweight select
+// only needs it resolved, not rewritten, so a lightweight select
 // can serve the request. A genuine first login has no row — the select
 // comes back empty and the original error must propagate rather than
 // silently skipping creation.
@@ -63,6 +63,51 @@ const isPoolSaturationError = (error: unknown): boolean => {
   );
 };
 
+// The fallback select below goes through the SAME saturated pool as
+// the upsert it rescues (issue #736 recurrence, 2026-12-08): a single
+// unguarded select therefore throws the very saturation error it was
+// meant to absorb — uncaught, out of the catch block — and the request
+// fails exactly as if no fallback existed. Saturation during a burst
+// is transient (slots free as in-flight requests finish), so retry the
+// lightweight select a bounded number of times with brief backoff
+// before giving up. If every attempt is saturated, the ORIGINAL upsert
+// error propagates (preserving the first-login semantics below); a
+// non-saturation error from the select is a real failure and
+// propagates immediately, unretried.
+const FALLBACK_SELECT_RETRY_DELAYS_MS = [100, 300, 900] as const;
+
+const wait = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+const selectExistingUserWithRetry = async (
+  queryFn: QueryFn,
+  supabaseUid: string,
+  originalError: unknown,
+) => {
+  for (
+    let attempt = 0;
+    attempt <= FALLBACK_SELECT_RETRY_DELAYS_MS.length;
+    attempt += 1
+  ) {
+    try {
+      return await queryFn(SELECT_USER_BY_SUPABASE_UID_SQL, [supabaseUid]);
+    } catch (selectError) {
+      if (!isPoolSaturationError(selectError)) {
+        throw selectError;
+      }
+      const delayMs = FALLBACK_SELECT_RETRY_DELAYS_MS[attempt];
+      if (delayMs === undefined) {
+        throw originalError;
+      }
+      await wait(delayMs);
+    }
+  }
+  // Unreachable: the loop either returns a result or throws.
+  throw originalError;
+};
+
 export const upsertUserRecord = async (
   {supabaseUid, email, displayName}: UpsertUserOptions,
   queryFn: QueryFn = defaultQuery,
@@ -71,9 +116,11 @@ export const upsertUserRecord = async (
     return await queryFn(UPSERT_USER_SQL, [supabaseUid, email, displayName]);
   } catch (error) {
     if (isPoolSaturationError(error)) {
-      const existing = await queryFn(SELECT_USER_BY_SUPABASE_UID_SQL, [
+      const existing = await selectExistingUserWithRetry(
+        queryFn,
         supabaseUid,
-      ]);
+        error,
+      );
       if (existing.rows.length > 0) {
         return existing;
       }
