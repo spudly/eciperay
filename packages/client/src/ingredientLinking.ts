@@ -72,10 +72,9 @@ export const toggleIngredientReference = (
  * position on save), which is what replaces drag-and-drop reordering
  * of the ingredient list.
  */
-export const sortFormIngredientsByInstructionUse = (
-  ingredients: FormIngredientRow[],
+const firstUseStepMap = (
   instructions: FormInstructionRow[],
-): FormIngredientRow[] => {
+): Map<string, number> => {
   const firstUseStep = new Map<string, number>();
   for (const [stepIndex, instruction] of instructions.entries()) {
     for (const id of instruction.ingredientReferences ?? []) {
@@ -84,6 +83,21 @@ export const sortFormIngredientsByInstructionUse = (
       }
     }
   }
+  return firstUseStep;
+};
+
+export const sortFormIngredientsByInstructionUse = (
+  ingredients: FormIngredientRow[],
+  instructions: FormInstructionRow[],
+): FormIngredientRow[] => {
+  // Grouped lists (#896): heading rows pin their groups in place, so
+  // a use-order sort would tear groups apart — the canonical order
+  // IS the grouped order and wins whenever any heading row is
+  // present (mirrors sortIngredientsByInstructionUse).
+  if (ingredients.some(ingredient => ingredient.kind === 'heading')) {
+    return ingredients;
+  }
+  const firstUseStep = firstUseStepMap(instructions);
   if (firstUseStep.size === 0) {
     return ingredients;
   }

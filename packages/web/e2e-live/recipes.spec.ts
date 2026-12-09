@@ -54,7 +54,7 @@ test.describe('live recipes', () => {
     const renamed = `${created.title} Edited`;
 
     await page.goto(`/recipes/${created.id}/edit`);
-    await page.getByLabel('Title').fill(renamed);
+    await page.getByLabel('Title', {exact: true}).fill(renamed);
     // EditRecipePage's submit label.
     await page.getByRole('button', {name: 'Save Changes'}).click();
 

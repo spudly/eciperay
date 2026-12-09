@@ -75,6 +75,39 @@ describe('CookingModeScreen', () => {
     expect(await findByText('Bake at 350°F')).toBeTruthy();
   });
 
+  test('banners the section heading on its steps and never stops on the heading (#896)', async () => {
+    const base = makeRecipeDetail();
+    mockGet.mockResolvedValue({
+      ...base,
+      instructions: [
+        {
+          id: 'ins-h',
+          recipeVersionId: VERSION_ID,
+          stepNumber: 1,
+          kind: 'heading',
+          title: null,
+          body: 'For the crust',
+          estimatedDurationMin: null,
+          ingredientReferences: [],
+        },
+        {...base.instructions[0]!, stepNumber: 2},
+        {...base.instructions[1]!, stepNumber: 3},
+      ],
+    });
+    const {findByText} = await renderWithProviders(
+      <CookingModeScreen {...stackProps} />,
+    );
+    // The first stop is the first step, bannered with its section.
+    expect(await findByText('Mix dry ingredients')).toBeTruthy();
+    expect(await findByText('For the crust')).toBeTruthy();
+    await fireEvent.press(await findByText('Next →'));
+    expect(await findByText('Bake at 350°F')).toBeTruthy();
+    expect(await findByText('For the crust')).toBeTruthy();
+    // Two step rows only: Next at the last step stays put.
+    await fireEvent.press(await findByText('Next →'));
+    expect(await findByText('Bake at 350°F')).toBeTruthy();
+  });
+
   test('goes to previous step', async () => {
     const {findByText} = await renderWithProviders(
       <CookingModeScreen {...stackProps} />,

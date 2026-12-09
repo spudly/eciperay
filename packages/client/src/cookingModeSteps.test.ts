@@ -36,10 +36,15 @@ const oil = ingredient({
 
 const instruction = (
   overrides: Partial<Instruction>,
-): Pick<Instruction, 'stepNumber' | 'body' | 'ingredientReferences'> => ({
+): Pick<
+  Instruction,
+  'stepNumber' | 'body' | 'ingredientReferences' | 'kind' | 'title'
+> => ({
   stepNumber: 1,
   body: 'Step body',
   ingredientReferences: [],
+  kind: 'step',
+  title: null,
   ...overrides,
 });
 
@@ -209,5 +214,65 @@ describe('buildCookingModeSteps', () => {
     // keeps the page-level fallback.
     expect(steps[0]).not.toHaveProperty('ingredients');
     expect(steps[1]).not.toHaveProperty('ingredients');
+  });
+
+  test('passes heading rows and step titles through in an unlinked recipe (#896)', () => {
+    const steps = buildCookingModeSteps(
+      [
+        instruction({stepNumber: 1, body: 'For the crust', kind: 'heading'}),
+        instruction({
+          stepNumber: 2,
+          body: 'Mix the dough',
+          title: 'Make the dough',
+        }),
+        instruction({stepNumber: 3, body: 'Roll it out'}),
+      ],
+      [flour, salt],
+      1,
+      headings,
+    );
+    expect(steps).toEqual([
+      {stepNumber: 1, body: 'For the crust', kind: 'heading'},
+      {stepNumber: 2, body: 'Mix the dough', title: 'Make the dough'},
+      {stepNumber: 3, body: 'Roll it out'},
+    ]);
+  });
+
+  test('heading rows carry no panel and the mise en place gathering lands on the first step row (#896)', () => {
+    const sauceHeading = ingredient({
+      id: 'i-0',
+      sortOrder: 0,
+      kind: 'heading',
+      name: 'For the sauce',
+      quantity: null,
+      unit: null,
+    });
+    const steps = buildCookingModeSteps(
+      [
+        instruction({stepNumber: 1, body: 'For the sauce', kind: 'heading'}),
+        instruction({
+          stepNumber: 2,
+          body: 'Simmer',
+          ingredientReferences: ['i-1'],
+        }),
+        instruction({stepNumber: 3, body: 'Serve'}),
+      ],
+      [sauceHeading, flour, salt],
+      1,
+      headings,
+    );
+    // The heading row is a banner marker only: no panel of its own.
+    expect(steps[0]).toEqual({
+      stepNumber: 1,
+      body: 'For the sauce',
+      kind: 'heading',
+    });
+    // The first STEP row gathers the unreferenced salt (the heading
+    // ingredient row never appears as a panel line).
+    expect(steps[1]?.ingredients).toEqual({
+      heading: 'Mise en place',
+      lines: ['2 cups Flour', 'Salt'],
+    });
+    expect(steps[2]?.ingredients).toBeNull();
   });
 });

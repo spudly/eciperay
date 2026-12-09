@@ -69,6 +69,8 @@ import {
 import {supabase} from '../../lib/supabase';
 
 import {
+  createEmptyHeadingIngredientRow,
+  createEmptyHeadingInstructionRow,
   createEmptyIngredientRow,
   createEmptyInstructionRow,
 } from '../../components/recipe/emptyFormRows';
@@ -735,6 +737,12 @@ export const RecipeForm = ({
     );
   };
 
+  const updateInstructionTitle = (index: number, title: string) => {
+    setInstructions(prev =>
+      prev.map((ins, i) => (i === index ? {...ins, title} : ins)),
+    );
+  };
+
   const updateTip = (index: number, value: string) => {
     setTips(prev => prev.map((tip, i) => (i === index ? value : tip)));
   };
@@ -766,11 +774,15 @@ export const RecipeForm = ({
     if (!recipeId) {
       return;
     }
+    // Heading rows (#896) are never linkable: a group heading is not
+    // an ingredient and a section heading is not a step.
     const linkableIngredients = ingredients.filter(
-      ingredient => ingredient.name.trim().length > 0,
+      ingredient =>
+        ingredient.kind !== 'heading' && ingredient.name.trim().length > 0,
     );
     const linkableInstructions = instructions.filter(
-      instruction => instruction.body.trim().length > 0,
+      instruction =>
+        instruction.kind !== 'heading' && instruction.body.trim().length > 0,
     );
     if (linkableIngredients.length === 0 || linkableInstructions.length === 0) {
       setAiLinkError(
@@ -973,8 +985,14 @@ export const RecipeForm = ({
   // adopted in #813); the host keeps the link data and walk state.
   // Hidden while content is locked (the form submits the initial
   // instructions untouched in that mode).
+  // Heading rows (#896) are not ingredients and not steps: the
+  // linking surfaces below see ingredient rows and step rows only.
   const namedIngredients = ingredients.filter(
-    ingredient => ingredient.name.trim().length > 0,
+    ingredient =>
+      ingredient.kind !== 'heading' && ingredient.name.trim().length > 0,
+  );
+  const stepInstructions = instructions.filter(
+    instruction => instruction.kind !== 'heading',
   );
   const unreferencedIngredients = contentLocked
     ? []
@@ -982,7 +1000,7 @@ export const RecipeForm = ({
   const linkingInstruction =
     linkingStepIndex === null
       ? null
-      : /* istanbul ignore next -- the linking walk-through only opens for an existing step index */ (instructions[linkingStepIndex] ?? null);
+      : /* istanbul ignore next -- the linking walk-through only opens for an existing step index */ (stepInstructions[linkingStepIndex] ?? null);
   const linkedIngredientNames = (instruction: FormInstructionRow): string[] =>
     (instruction.ingredientReferences ?? [])
       .map(
@@ -1106,6 +1124,9 @@ export const RecipeForm = ({
               ingredient.quantity === null ? '' : String(ingredient.quantity),
             unit: ingredient.unit ?? '',
             name: ingredient.name,
+            // Group heading rows (#896) cross with their kind; the
+            // DS list renders them as group headers.
+            kind: ingredient.kind ?? 'ingredient',
           })),
           onFieldChange: (rowKey, field, value) => {
             const index = ingredients.findIndex(row => row.key === rowKey);
@@ -1139,6 +1160,12 @@ export const RecipeForm = ({
               createEmptyIngredientRow(prev.length),
             ]);
           },
+          onAddHeading: () => {
+            setIngredients(prev => [
+              ...prev,
+              createEmptyHeadingIngredientRow(prev.length),
+            ]);
+          },
           // DS 14 renders the list itself from this data prop (#683).
           // No renderDragHandle is passed on native: ingredient
           // drag-reordering is removed (#643 amendment) — the list
@@ -1148,12 +1175,24 @@ export const RecipeForm = ({
           rows: instructions.map(instruction => ({
             key: instruction.key,
             body: instruction.body,
+            // Section heading rows (#896) cross with their kind and
+            // step rows with their title; the DS list renders
+            // headings as section headers and titles above bodies.
+            kind: instruction.kind ?? 'step',
+            title: instruction.title ?? null,
           })),
           onBodyChange: (rowKey, value) => {
             const index = instructions.findIndex(row => row.key === rowKey);
             /* istanbul ignore else -- the DS list only edits rows it rendered, so the row always exists */
             if (index !== -1) {
               updateInstruction(index, value);
+            }
+          },
+          onTitleChange: (rowKey, value) => {
+            const index = instructions.findIndex(row => row.key === rowKey);
+            /* istanbul ignore else -- the DS list only edits rows it rendered, so the row always exists */
+            if (index !== -1) {
+              updateInstructionTitle(index, value);
             }
           },
           onRemove: rowKey => {
@@ -1163,6 +1202,12 @@ export const RecipeForm = ({
             setInstructions(prev => [
               ...prev,
               createEmptyInstructionRow(prev.length + 1),
+            ]);
+          },
+          onAddHeading: () => {
+            setInstructions(prev => [
+              ...prev,
+              createEmptyHeadingInstructionRow(prev.length + 1),
             ]);
           },
         }}
@@ -1258,7 +1303,9 @@ export const RecipeForm = ({
           contentLocked
             ? null
             : {
-                steps: instructions.map(instruction => ({
+                // One summary per STEP row (#896): heading rows are
+                // sections, not steps, and carry no links.
+                steps: stepInstructions.map(instruction => ({
                   key: instruction.key,
                   linkedIngredientNames:
                     linkedIngredientNames(instruction),
@@ -1268,7 +1315,7 @@ export const RecipeForm = ({
                 ),
                 error: aiLinkError,
                 canLink:
-                  namedIngredients.length > 0 && instructions.length > 0,
+                  namedIngredients.length > 0 && stepInstructions.length > 0,
                 onLinkIngredients: () => {
                   setLinkingStepIndex(0);
                 },
@@ -1287,7 +1334,7 @@ export const RecipeForm = ({
           linkingInstruction && linkingStepIndex !== null
             ? {
                 stepIndex: linkingStepIndex,
-                stepCount: instructions.length,
+                stepCount: stepInstructions.length,
                 stepBody: linkingInstruction.body,
                 ingredients: namedIngredients.map(ingredient => {
                   const ingredientId = formIngredientLinkId(ingredient);

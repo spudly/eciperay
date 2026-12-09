@@ -334,6 +334,76 @@ describe('RecipeForm', () => {
     expect(step.props.value).toBe('Updated step');
   });
 
+  test('renders section/group headings and step titles, and adds heading rows (#896)', async () => {
+    const onSubmit = mockOnSubmit();
+    const base = makeRecipeDetail();
+    const {getAllByText, getByDisplayValue, getByText} = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput({
+          ...base,
+          ingredients: [
+            {
+              id: 'i-h',
+              recipeVersionId: base.versionId,
+              sortOrder: 0,
+              kind: 'heading',
+              name: 'Dry goods',
+              quantity: null,
+              unit: null,
+              notes: null,
+              isOptional: false,
+            },
+            ...base.ingredients.map((ingredient, index) => ({
+              ...ingredient,
+              sortOrder: index + 1,
+            })),
+          ],
+          instructions: [
+            {
+              id: 'ins-h',
+              recipeVersionId: base.versionId,
+              stepNumber: 1,
+              kind: 'heading',
+              title: null,
+              body: 'For the crust',
+              estimatedDurationMin: null,
+              ingredientReferences: [],
+            },
+            {...base.instructions[0]!, stepNumber: 2, title: 'Make the dough'},
+            {...base.instructions[1]!, stepNumber: 3},
+          ],
+        })}
+        submitLabel="Save"
+        onSubmit={onSubmit}
+      />,
+    );
+    expect(getByDisplayValue('For the crust')).toBeTruthy();
+    expect(getByDisplayValue('Dry goods')).toBeTruthy();
+    // The step title field edits through to the submitted input.
+    const titleField = getByDisplayValue('Make the dough');
+    await fireEvent.changeText(titleField, 'Make the dough well');
+    // Both lists offer the add-heading action; the second is the
+    // instruction list's (ingredients render first).
+    const addHeadingButtons = getAllByText('+ Add heading');
+    expect(addHeadingButtons).toHaveLength(2);
+    await fireEvent.press(addHeadingButtons[0]!);
+    await fireEvent.press(getAllByText('+ Add heading')[1]!);
+    await fireEvent.press(getByText('Save'));
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalled();
+    });
+    const submitted = onSubmit.mock.calls[0]![0];
+    expect(
+      submitted.instructions.filter(row => row.kind === 'heading'),
+    ).toHaveLength(2);
+    expect(
+      submitted.instructions.find(row => row.title === 'Make the dough well'),
+    ).toBeTruthy();
+    expect(
+      submitted.ingredients.filter(row => row.kind === 'heading'),
+    ).toHaveLength(2);
+  });
+
   test('submits string quantity as a number', async () => {
     const onSubmit = mockOnSubmit();
     const {getByText, getAllByPlaceholderText} = await renderForm(

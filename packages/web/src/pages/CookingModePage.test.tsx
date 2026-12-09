@@ -160,6 +160,53 @@ describe('CookingModePage', () => {
     expect(screen.queryByText('2 cups Flour')).not.toBeInTheDocument();
   });
 
+  test('banners the section heading on its steps and never stops on the heading (#896)', async () => {
+    const base = makeRecipeDetail();
+    server.use(
+      http.get('http://localhost:8080/api/recipes/:id', () =>
+        HttpResponse.json({
+          ...base,
+          instructions: [
+            {
+              id: 'ins-h',
+              recipeVersionId: 'version-uuid-1',
+              stepNumber: 1,
+              kind: 'heading',
+              title: null,
+              body: 'For the crust',
+              estimatedDurationMin: null,
+              ingredientReferences: [],
+            },
+            {...base.instructions[0]!, stepNumber: 2},
+            {...base.instructions[1]!, stepNumber: 3},
+          ],
+          communityRating: null,
+          viewerRating: null,
+          viewerRatingIsStale: false,
+        }),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/recipes/:recipeId/cook"
+          element={<CookingModePage />}
+        />
+      </Routes>,
+      {route: '/recipes/recipe-uuid-1/cook'},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Mix dry ingredients')).toBeInTheDocument();
+    });
+    expect(screen.getByText('For the crust')).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Next →'));
+    expect(screen.getByText('Bake at 350°F')).toBeInTheDocument();
+    expect(screen.getByText('For the crust')).toBeInTheDocument();
+    // Two step rows only: keyboard Next at the last step stays put.
+    fireEvent.keyDown(window, {key: 'ArrowRight'});
+    expect(screen.getByText('Bake at 350°F')).toBeInTheDocument();
+  });
+
   test('gathers unreferenced ingredients under Mise en place on the first step (#643)', async () => {
     server.use(
       http.get('http://localhost:8080/api/recipes/:id', () =>

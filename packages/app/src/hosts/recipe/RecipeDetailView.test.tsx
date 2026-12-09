@@ -554,6 +554,51 @@ describe('RecipeDetailView', () => {
     expect(await findByText('Bake at 350°F')).toBeTruthy();
   });
 
+  test('renders section headings, step titles, and ingredient group headings (#896)', async () => {
+    const base = makeRecipeDetail();
+    const {findByText} = await renderView({
+        ingredients: [
+          {
+            id: 'i-h',
+            recipeVersionId: VERSION_ID,
+            sortOrder: 0,
+            kind: 'heading',
+            name: 'Dry goods',
+            quantity: null,
+            unit: null,
+            notes: null,
+            isOptional: false,
+          },
+          ...base.ingredients.map((ingredient, index) => ({
+            ...ingredient,
+            sortOrder: index + 1,
+          })),
+        ],
+        instructions: [
+          {
+            id: 'ins-h',
+            recipeVersionId: VERSION_ID,
+            stepNumber: 1,
+            kind: 'heading',
+            title: null,
+            body: 'For the crust',
+            estimatedDurationMin: null,
+            ingredientReferences: [],
+          },
+          {
+            ...base.instructions[0]!,
+            stepNumber: 2,
+            title: 'Make the dough',
+          },
+          {...base.instructions[1]!, stepNumber: 3},
+        ],
+    });
+    expect(await findByText('For the crust')).toBeTruthy();
+    expect(await findByText('Make the dough')).toBeTruthy();
+    expect(await findByText('Dry goods')).toBeTruthy();
+    expect(await findByText('Mix dry ingredients')).toBeTruthy();
+  });
+
   test('swaps the cook-log form for the button and saves through it', async () => {
     mockListCookLogs.mockResolvedValue([makeCookLog()]);
     const {recipe, findByText, queryByText} = await renderView();
