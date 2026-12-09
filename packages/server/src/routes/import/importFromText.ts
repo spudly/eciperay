@@ -22,6 +22,11 @@ import {
   validate,
 } from '../../lib/schemas.js';
 import {findDuplicateRecipe} from '../../lib/findDuplicateRecipe.js';
+import {
+  IMPORT_REWORD_CHANGE_SUMMARY,
+  IMPORT_REWORD_FAILED_CHANGE_SUMMARY,
+  tryRewordImportedRecipe,
+} from '../../lib/rewordRecipe.js';
 import {resolveImportedImageUrl} from '../../lib/uploadRecipeImageServer.js';
 import {
   StageTimeoutError,
@@ -130,6 +135,10 @@ export const importFromText = async (
     }
     throw error;
   }
+  // #970: reword at import time, before anything is saved. On
+  // failure the import still completes, but private and flagged for
+  // the Data Quality queue — never public with verbatim source text.
+  const rewordAttempt = await tryRewordImportedRecipe(parsed);
   let droppedSourceTagNames: string[] = [];
   try {
     let input: Awaited<ReturnType<typeof prepareImportedRecipeInput>>;
@@ -140,7 +149,7 @@ export const importFromText = async (
       input = await withTimeoutSignal(
         signal =>
           prepareImportedRecipeInput({
-            recipe: parsed,
+            recipe: rewordAttempt.recipe,
             userId: req.userId,
             queryFn,
             signal,
@@ -167,6 +176,9 @@ export const importFromText = async (
         return;
       }
       throw error;
+    }
+    if (!rewordAttempt.reworded) {
+      input = {...input, visibility: 'private'};
     }
     // Duplicate warning (#296): warn before a second copy is created;
     // the client resubmits with allowDuplicate to import anyway. The AI
@@ -213,7 +225,17 @@ export const importFromText = async (
     // otherwise answer 504 — a later retry is still protected by the
     // pre-save duplicate guard above.
     const savePromise = saveNewRecipeFromInput(
-      {userId: req.userId, supabaseUid: req.supabaseUid, input, createdVia: 'import_text'},
+      {
+        userId: req.userId,
+        supabaseUid: req.supabaseUid,
+        input,
+        createdVia: 'import_text',
+        // #970: reword outcome recorded on the first version; a
+        // failed reword's summary flags it for the Data Quality queue.
+        versionChangeSummary: rewordAttempt.reworded
+          ? IMPORT_REWORD_CHANGE_SUMMARY
+          : IMPORT_REWORD_FAILED_CHANGE_SUMMARY,
+      },
       queryFn,
     );
     let saved: Awaited<typeof savePromise>;

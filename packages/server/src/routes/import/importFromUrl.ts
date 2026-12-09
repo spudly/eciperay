@@ -1,3 +1,4 @@
+import type {RecipeImport} from '@eciperay/types';
 import type {Response} from 'express';
 import {load} from 'cheerio';
 
@@ -24,6 +25,11 @@ import {saveNewRecipeFromInput} from '../../lib/saveRecipeFromInput.js';
 import {ImportUrlSchema, validate} from '../../lib/schemas.js';
 import {AiResponseParseError} from '../../lib/validate.js';
 import {findDuplicateRecipe} from '../../lib/findDuplicateRecipe.js';
+import {
+  IMPORT_REWORD_CHANGE_SUMMARY,
+  IMPORT_REWORD_FAILED_CHANGE_SUMMARY,
+  tryRewordImportedRecipe,
+} from '../../lib/rewordRecipe.js';
 import {logger} from '../../lib/logger.js';
 import {recordHandledFailure} from '../../lib/handledFailures.js';
 import {serverLog} from '../../lib/posthogLogs.js';
@@ -456,8 +462,15 @@ export const importFromUrl = async (
       queryFn,
       async q => {
         let droppedSourceTagNames: string[] = [];
-        const input = await prepareImportedRecipeInput({
-          recipe: parsed,
+        // #970: reword at import time, before anything is saved. On
+        // failure the import still completes, but private and flagged
+        // for the Data Quality queue (see the save below) — never
+        // public with verbatim source text.
+        const rewordAttempt = await tryRewordImportedRecipe(
+          parsed as RecipeImport,
+        );
+        const preparedInput = await prepareImportedRecipeInput({
+          recipe: rewordAttempt.recipe,
           userId: req.userId,
           queryFn: q,
           options: {sourceUrl: url},
@@ -472,6 +485,9 @@ export const importFromUrl = async (
           // and the auto-image flow supplies one later.
           cleanDescription: true,
         });
+        const input = rewordAttempt.reworded
+          ? preparedInput
+          : {...preparedInput, visibility: 'private' as const};
         // An import whose steps all came back empty used to save
         // silently (#871); count it as a handled failure so the
         // data-quality signal exists even though the recipe itself saves.
@@ -516,6 +532,12 @@ export const importFromUrl = async (
             // #900: the schema.org author the parser captured rides
             // into the recipe's provenance record at save.
             provenanceAuthor: parsed.sourceAuthor ?? null,
+            // #970: the reword outcome is recorded on the first
+            // version; a failed reword lands private (input above)
+            // and this summary flags it for the Data Quality queue.
+            versionChangeSummary: rewordAttempt.reworded
+              ? IMPORT_REWORD_CHANGE_SUMMARY
+              : IMPORT_REWORD_FAILED_CHANGE_SUMMARY,
           },
           q,
         );

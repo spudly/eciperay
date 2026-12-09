@@ -206,7 +206,19 @@ export const AdminDataQualityPage = () => {
     visibility: item.visibility,
     imageUrl: item.imageUrl,
     provenance: item.provenance,
-    issues: item.issues,
+    // The published @spudly/ui (17.0.0) does not carry the
+    // 'needs-reword' issue kind yet — design-system #1131 adds it to
+    // AdminDataQualityIssueKind but no release containing it has
+    // shipped, and the DS page has no label or section for the kind.
+    // The kind the server queue adds for a failed import-time reword
+    // (#970) is therefore filtered at this host boundary: the row
+    // still renders under its other issues and the DS reword action
+    // (offered on private rows) still covers it. Remove this filter
+    // once the published @spudly/ui carries 'needs-reword'.
+    issues: item.issues.filter(
+      (kind): kind is AdminDataQualityRow['issues'][number] =>
+        kind !== 'needs-reword',
+    ),
     warnings: item.warnings.map(
       (warning): AdminDataQualityWarning => ({
         ...warning,

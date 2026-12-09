@@ -8,12 +8,14 @@ import {
   quotaExhaustedBody,
   refundAiCall,
 } from '../../lib/aiMetering.js';
-import {anthropic, SONNET} from '../../lib/anthropic.js';
 import {getParam} from '../../lib/getParam.js';
 import {resolveEntitlement} from '../../lib/plans.js';
 import {prepareImportedRecipeInput} from '../../lib/prepareImportedRecipeInput.js';
 import {RecipeImportError} from '../../lib/recipeImportToInput.js';
-import {RecipeImportSchema, parseAiJson} from '../../lib/schemas.js';
+import {
+  ADMIN_REWORD_CHANGE_SUMMARY,
+  rewordRecipeContent,
+} from '../../lib/rewordRecipe.js';
 import type {AuthedRequest} from '../../middleware/requireAuth.js';
 import {insertIngredients, insertInstructions, linkTags} from '../recipes/queries.js';
 import {
@@ -26,22 +28,6 @@ import {
 import {loadAdminRecipeContext} from './shared.js';
 
 type QueryFn = typeof defaultQuery;
-
-const REWORD_SYSTEM = `You are a culinary editor. Rewrite the given recipe's description and instruction text in entirely fresh wording — the goal is that no sentence of the original prose survives — while preserving the dish exactly: same title, servings, times, ingredients (names, quantities, units, notes) and the same cooking steps in the same order with the same actions, temperatures, and durations. Produce a complete recipe as JSON only (no markdown):
-{
-  "title": string,
-  "description": string | null,
-  "servings": number,
-  "prepTimeMin": number | null,
-  "cookTimeMin": number | null,
-  "totalTimeMin": number | null,
-  "ingredients": [{"sortOrder": number, "name": string, "quantity": number|null, "unit": string|null, "notes": string|null, "isOptional": false}],
-  "instructions": [{"stepNumber": number, "body": string}]
-}
-Number ingredients with sortOrder starting at 0 and steps starting at 1.`;
-
-const REWORD_INSTRUCTION =
-  'Reword this recipe\'s description and instructions in your own words to avoid reproducing the source text (copyright avoidance, #831). Keep every ingredient, quantity, and cooking action identical in substance.';
 
 /**
  * POST /admin/data-quality/:recipeId/reword (#831): AI-reword the
@@ -91,39 +77,16 @@ export const adminRewordRecipe = async (
 
   let input;
   try {
-    const response = await anthropic.messages.create({
-      model: SONNET,
-      max_tokens: 4096,
-      system: REWORD_SYSTEM,
-      messages: [
-        {
-          role: 'user',
-          content: `Recipe:\n${JSON.stringify({
-            title: detail.title,
-            description: detail.description,
-            servings: detail.servings,
-            prepTimeMin: detail.prepTimeMin,
-            cookTimeMin: detail.cookTimeMin,
-            ingredients: detail.ingredients.map(ingredient => ({
-              name: ingredient.name,
-              quantity: ingredient.quantity ?? null,
-              unit: ingredient.unit ?? null,
-              notes: ingredient.notes ?? null,
-            })),
-            instructions: detail.instructions.map(instruction => ({
-              stepNumber: instruction.stepNumber,
-              body: instruction.body,
-            })),
-          })}\n\nRequest: ${REWORD_INSTRUCTION}`,
-        },
-      ],
+    const parsed = await rewordRecipeContent({
+      title: detail.title,
+      description: detail.description,
+      servings: detail.servings,
+      prepTimeMin: detail.prepTimeMin,
+      cookTimeMin: detail.cookTimeMin,
+      totalTimeMin: detail.totalTimeMin,
+      ingredients: detail.ingredients,
+      instructions: detail.instructions,
     });
-    const content = response.content[0];
-    /* c8 ignore next 3 -- Claude returns non-text blocks only on API errors */
-    if (content?.type !== 'text') {
-      throw new Error('Unexpected Claude response');
-    }
-    const parsed = parseAiJson(RecipeImportSchema, content.text);
     const prepared = await prepareImportedRecipeInput({
       recipe: {
         ...parsed,
@@ -150,7 +113,7 @@ export const adminRewordRecipe = async (
     throw error;
   }
 
-  const changeSummary = 'AI reword (admin data quality, #831)';
+  const changeSummary = ADMIN_REWORD_CHANGE_SUMMARY;
   const newVersionId = await runTransactional(queryFn, async q => {
     const versionNumber = await getNextVersionNumber(recipeId, q);
     const version = await insertVersion(

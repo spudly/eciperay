@@ -3,6 +3,7 @@ import type {Response} from 'express';
 
 import {query as defaultQuery} from '../../db/query.js';
 import {mapRowToRecipeDetail} from '../../lib/mapRowToRecipeDetail.js';
+import {IMPORT_REWORD_FAILED_CHANGE_SUMMARY} from '../../lib/rewordRecipe.js';
 import {GET_RECIPE_DETAILS_BATCH_SQL} from '../recipes/queries.js';
 
 import {toDataQualityItem} from './shared.js';
@@ -21,6 +22,10 @@ type CandidateRow = {
   has_provenance?: boolean;
   has_ingredients?: boolean;
   has_instructions?: boolean;
+  // Active version's change summary (#970): a failed import-time
+  // reword flags the recipe for the queue, so such a candidate is
+  // never provably clean.
+  version_change_summary?: string | null;
   // #969: the owner's internal/test flag, so the queue never offers
   // make-public for a flagged owner's recipes.
   owner_is_internal_test?: boolean;
@@ -44,7 +49,8 @@ const LIST_CANDIDATES_SQL = `
          ) as has_ingredients,
          exists (
            select 1 from instructions ins where ins.recipe_version_id = rv.id
-         ) as has_instructions
+         ) as has_instructions,
+         rv.change_summary as version_change_summary
   from recipes r
   join users u on u.id = r.user_id
   join recipe_versions rv on rv.id = r.active_version_id
@@ -68,7 +74,8 @@ const isProvablyClean = (candidate: CandidateRow): boolean =>
   candidate.has_image === true &&
   candidate.has_provenance === true &&
   candidate.has_ingredients === false &&
-  candidate.has_instructions === false;
+  candidate.has_instructions === false &&
+  candidate.version_change_summary !== IMPORT_REWORD_FAILED_CHANGE_SUMMARY;
 
 /**
  * GET /admin/data-quality (#831, batched in #957): the backfill queue

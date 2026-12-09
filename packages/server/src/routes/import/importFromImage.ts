@@ -20,6 +20,11 @@ import {
   validate,
 } from '../../lib/schemas.js';
 import {AiResponseParseError} from '../../lib/validate.js';
+import {
+  IMPORT_REWORD_CHANGE_SUMMARY,
+  IMPORT_REWORD_FAILED_CHANGE_SUMMARY,
+  tryRewordImportedRecipe,
+} from '../../lib/rewordRecipe.js';
 
 import {respondIfDuplicateImport} from './respondIfDuplicateImport.js';
 
@@ -117,12 +122,16 @@ export const importFromImage = async (
   }
   try {
     let droppedSourceTagNames: string[] = [];
-    const input = await prepareImportedRecipeInput({
-      recipe: {
-        ...parsed,
-        totalTimeMin: parsed.totalTimeMin ?? null,
-        sourceUrl: parsed.sourceUrl ?? null,
-      },
+    // #970: reword at import time, before anything is saved. On
+    // failure the import still completes, but private and flagged
+    // for the Data Quality queue — never public with verbatim text.
+    const rewordAttempt = await tryRewordImportedRecipe({
+      ...parsed,
+      totalTimeMin: parsed.totalTimeMin ?? null,
+      sourceUrl: parsed.sourceUrl ?? null,
+    });
+    const preparedInput = await prepareImportedRecipeInput({
+      recipe: rewordAttempt.recipe,
       userId: req.userId,
       queryFn,
       onDroppedSourceTagNames: names => {
@@ -133,6 +142,9 @@ export const importFromImage = async (
       // dropped, never saved verbatim.
       cleanDescription: true,
     });
+    const input = rewordAttempt.reworded
+      ? preparedInput
+      : {...preparedInput, visibility: 'private' as const};
     // Duplicate warning (#296), same as the text import path: the
     // successful parse stays charged (no refund on the duplicate path),
     // so repeated duplicate imports cannot bypass the AI quota.
@@ -147,7 +159,17 @@ export const importFromImage = async (
       return;
     }
     const {recipeId, versionId, recipe} = await saveNewRecipeFromInput(
-      {userId: req.userId, supabaseUid: req.supabaseUid, input, createdVia: 'import_image'},
+      {
+        userId: req.userId,
+        supabaseUid: req.supabaseUid,
+        input,
+        createdVia: 'import_image',
+        // #970: reword outcome recorded on the first version; a
+        // failed reword's summary flags it for the Data Quality queue.
+        versionChangeSummary: rewordAttempt.reworded
+          ? IMPORT_REWORD_CHANGE_SUMMARY
+          : IMPORT_REWORD_FAILED_CHANGE_SUMMARY,
+      },
       queryFn,
     );
     logDroppedSourceTagNames(recipeId, droppedSourceTagNames);
