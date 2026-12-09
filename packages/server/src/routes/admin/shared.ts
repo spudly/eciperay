@@ -7,6 +7,11 @@ import {computeRecipeWarnings} from '@eciperay/client/recipeWarnings';
 
 import {query as defaultQuery} from '../../db/query.js';
 import {mapRowToRecipeDetail} from '../../lib/mapRowToRecipeDetail.js';
+import {
+  ADMIN_REWORD_CHANGE_SUMMARY,
+  IMPORT_REWORD_CHANGE_SUMMARY,
+  IMPORT_REWORD_FAILED_CHANGE_SUMMARY,
+} from '../../lib/rewordRecipe.js';
 import {GET_RECIPE_DETAIL_SQL} from '../recipes/queries.js';
 
 type QueryFn = typeof defaultQuery;
@@ -85,6 +90,20 @@ export const toDataQualityItem = (
 ): AdminDataQualityItem | null => {
   const warnings = computeRecipeWarnings(detail) as AdminDataQualityWarning[];
   const issues: AdminDataQualityItem['issues'] = [];
+  // #970: an import whose reword step failed lands private with the
+  // failure recorded as its first version's change summary — that
+  // record flags it for this queue until a reword succeeds (the admin
+  // reword action's own change summary then replaces it). A recipe
+  // already reworded (at import, or by the admin action) is not
+  // offered a redundant reword.
+  const changeSummary = detail.activeVersionChangeSummary ?? null;
+  const needsReword = changeSummary === IMPORT_REWORD_FAILED_CHANGE_SUMMARY;
+  const alreadyReworded =
+    changeSummary === IMPORT_REWORD_CHANGE_SUMMARY ||
+    changeSummary === ADMIN_REWORD_CHANGE_SUMMARY;
+  if (needsReword) {
+    issues.push('needs-reword');
+  }
   if (!detail.imageUrl) {
     issues.push('no-image');
   }
@@ -115,7 +134,7 @@ export const toDataQualityItem = (
     // private recipes only; make-public requires provenance first
     // (an explicit `unknown` provenance satisfies it, since the
     // record is then non-null).
-    canReword: detail.visibility === 'private',
+    canReword: detail.visibility === 'private' && !alreadyReworded,
     canMakePublic: detail.visibility !== 'public' && !!detail.provenance,
   };
 };

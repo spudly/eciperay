@@ -53,6 +53,8 @@ type SaveRecipeFromInputOptions = {
   provenanceDetail?: string | null;
   /** Source author name the creation path captured (e.g. the schema.org `author` on a URL import, #900); stored on the provenance record. */
   provenanceAuthor?: string | null;
+  /** Change summary recorded on the first version (e.g. the import-time reword result, #970 — the same representation the admin reword action records on its new version). */
+  versionChangeSummary?: string | null;
 };
 
 export class RecipeNotFoundError extends Error {
@@ -88,8 +90,9 @@ const createLineageWithVersion = async (opts: {
   queryFn: QueryFn;
   provenanceDetail?: string | null;
   provenanceAuthor?: string | null;
+  versionChangeSummary?: string | null;
 }): Promise<CreateRecipeResult> => {
-  const {input, userId, createdVia, queryFn, provenanceDetail, provenanceAuthor} = opts;
+  const {input, userId, createdVia, queryFn, provenanceDetail, provenanceAuthor, versionChangeSummary} = opts;
   // #609: every new recipe records its provenance at creation (derived
   // from the creation path; validated per type) and takes the
   // public-by-default visibility for that provenance. A caller-declared
@@ -111,7 +114,13 @@ const createLineageWithVersion = async (opts: {
     throw new Error('Failed to create recipe lineage');
   }
   const version = await insertVersion(
-    buildVersionOptions({input, recipeId, versionNumber: 1, createdVia}),
+    buildVersionOptions({
+      input,
+      recipeId,
+      versionNumber: 1,
+      createdVia,
+      extras: {changeSummary: versionChangeSummary ?? null},
+    }),
     queryFn,
   );
   const versionId = version.rows[0]?.id;
@@ -190,6 +199,7 @@ const saveRecipe = async (
     queryFn,
     provenanceDetail: opts.provenanceDetail,
     provenanceAuthor: opts.provenanceAuthor,
+    versionChangeSummary: opts.versionChangeSummary,
   });
 };
 
@@ -226,6 +236,7 @@ export const saveNewRecipeFromInput = async (
       queryFn: q,
       provenanceDetail: opts.provenanceDetail,
       provenanceAuthor: opts.provenanceAuthor,
+      versionChangeSummary: opts.versionChangeSummary,
     }),
   );
   scheduleNutritionRefresh(ids.versionId, queryFn);

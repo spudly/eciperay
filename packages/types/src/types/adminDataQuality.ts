@@ -13,6 +13,7 @@ export type AdminDataQualityIssueKind =
   | 'no-image'
   | 'no-provenance'
   | 'never-linked'
+  | 'needs-reword'
   | 'unmentioned-ingredient'
   | 'missing-ingredient'
   | 'collective-mention';

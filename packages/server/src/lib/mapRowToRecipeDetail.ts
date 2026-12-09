@@ -49,6 +49,8 @@ type RecipeDetailRow = {
   source_url: string | null;
   /** Active version's tips (#635); mapped onto RecipeDetail for display (tranche 2) and read by clone/export. */
   tips?: string[] | null;
+  /** Active version's change summary (#970 reword state); absent on rows from queries that do not select it. */
+  change_summary?: string | null;
   created_via: VersionCreatedVia;
   created_at: string;
   updated_at: string;
@@ -239,6 +241,9 @@ export const mapRowToRecipeDetail = (row: RecipeDetailRow): RecipeDetail => ({
   nutrition: mapNutritionInfoFromDetailRow(row),
   communityRating: mapCommunityRatingFromRow(row),
   tips: row.tips ?? [],
+  ...(row.change_summary !== undefined
+    ? {activeVersionChangeSummary: row.change_summary}
+    : {}),
   ingredients: row.ingredients,
   instructions: row.instructions,
   tags: row.tags,

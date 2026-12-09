@@ -90,6 +90,15 @@ export type RecipeDetail = Recipe & {
    * select the version's tips — detail responses always carry it.
    */
   tips?: string[];
+  /**
+   * The active version's change summary, when the detail query
+   * selected it. This is the recorded reword state (#970): the admin
+   * reword action and import-time rewording both record their result
+   * as a version change summary, and the Data Quality queue reads it
+   * to decide whether a recipe still needs a (manual) reword. Absent
+   * on surfaces that do not select the column.
+   */
+  activeVersionChangeSummary?: string | null;
 };
 
 export type RecipeInput = {

@@ -118,6 +118,21 @@ describe('POST /recipes/import/url', () => {
 </script></head></html>`;
     nockSupabaseGetUser('user-uuid-1');
     nock('https://recipe.example.com').get('/authored').reply(200, htmlWithAuthor);
+    // #970: the import-time reword succeeds, so public-by-default applies.
+    nockAnthropicMessage(
+      JSON.stringify({
+        title: 'Pasta',
+        description: null,
+        servings: 4,
+        prepTimeMin: null,
+        cookTimeMin: null,
+        totalTimeMin: null,
+        ingredients: [
+          {sortOrder: 0, name: 'pasta', quantity: 200, unit: 'g', notes: null, isOptional: false},
+        ],
+        instructions: [{stepNumber: 1, body: 'Bring a pot of water to the boil'}],
+      }),
+    );
     mockSaveFlow();
     const res = await request(getApp())
       .post('/api/recipes/import/url')
@@ -149,8 +164,24 @@ describe('POST /recipes/import/url', () => {
 </script></head></html>`;
     nockSupabaseGetUser('user-uuid-1');
     nock('https://recipe.example.com').get('/prose').reply(200, htmlWithProse);
-    // The one AI call on this path is the description rewrite pass
-    // (tag options are empty in the save flow, so no tag call follows).
+    // #970: the import-time reword runs first (its own description is
+    // then cleaned by the #609 description rewrite pass, the second
+    // AI call; tag options are empty in the save flow, so no tag
+    // call follows).
+    nockAnthropicMessage(
+      JSON.stringify({
+        title: 'Pasta',
+        description: 'A weeknight pasta in tomato sauce.',
+        servings: 4,
+        prepTimeMin: null,
+        cookTimeMin: null,
+        totalTimeMin: null,
+        ingredients: [
+          {sortOrder: 0, name: 'pasta', quantity: 200, unit: 'g', notes: null, isOptional: false},
+        ],
+        instructions: [{stepNumber: 1, body: 'Bring a pot of water to the boil'}],
+      }),
+    );
     nockAnthropicMessage(REWRITTEN);
     mockSaveFlow();
     const res = await request(getApp())
