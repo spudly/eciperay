@@ -16,6 +16,7 @@ import type {
 
 import type {ApiClient} from './createApiClient.js';
 import {fetchAllRecipePages} from './fetchAllRecipePages.js';
+import {createIngredientNamesApi} from './ingredientNamesApi.js';
 import {
   buildListUrl,
   buildPublicRecipesUrl,
@@ -31,14 +32,14 @@ export type {
 
 type PublicRecipeRequest = {slug?: string; shareToken?: string};
 
+const shareTokenQuery = (shareToken?: string): string =>
+  shareToken ? `?t=${encodeURIComponent(shareToken)}` : '';
+
 const buildPublicRecipePath = (
   id: string,
   {slug, shareToken}: PublicRecipeRequest = {},
-): string => {
-  const slugSegment = slug ? `/${encodeURIComponent(slug)}` : '';
-  const query = shareToken ? `?t=${encodeURIComponent(shareToken)}` : '';
-  return `/public/recipes/${id}${slugSegment}${query}`;
-};
+): string =>
+  `/public/recipes/${id}${slug ? `/${encodeURIComponent(slug)}` : ''}${shareTokenQuery(shareToken)}`;
 
 const createRecipeReadApi = (client: ApiClient) => ({
   list: (params?: RecipeListParams, signal?: AbortSignal) =>
@@ -47,18 +48,10 @@ const createRecipeReadApi = (client: ApiClient) => ({
       : client.fetch<RecipeDetail[]>(buildListUrl(params)),
   listSharedWithMe: (params?: RecipeListParams) =>
     client.fetch<RecipeDetail[]>(buildSharedWithMeUrl(params)),
-  // Distinct ingredient names across the viewer's own + shared +
-  // saved recipes (#794 tranche 3): the By-ingredient browse mode's
-  // picker data source. Selecting a name applies the existing
-  // `ingredient` list filter.
-  listIngredientNames: () =>
-    client.fetch<string[]>('/recipes/ingredient-names'),
   listAll: () => fetchAllRecipePages(client),
   get: (id: string, opts?: {shareToken?: string}) =>
     client.fetch<RecipeDetail & RecipeRatingSummary>(
-      opts?.shareToken
-        ? `/recipes/${id}?t=${encodeURIComponent(opts.shareToken)}`
-        : `/recipes/${id}`,
+      `/recipes/${id}${shareTokenQuery(opts?.shareToken)}`,
     ),
   getPublic: (id: string, opts?: PublicRecipeRequest) =>
     client.fetch<PublicRecipeResponse>(buildPublicRecipePath(id, opts)),
@@ -147,18 +140,15 @@ const createRecipeCommentApi = (client: ApiClient) => ({
     client.fetch<undefined>(`/recipes/${id}/comments/${commentId}`, {
       method: 'DELETE',
     }),
-  listPublicComments: (id: string, opts?: {shareToken?: string}) => {
-    const query = opts?.shareToken
-      ? `?t=${encodeURIComponent(opts.shareToken)}`
-      : '';
-    return client.fetch<RecipeComment[]>(
-      `/public/recipes/${id}/comments${query}`,
-    );
-  },
+  listPublicComments: (id: string, opts?: {shareToken?: string}) =>
+    client.fetch<RecipeComment[]>(
+      `/public/recipes/${id}/comments${shareTokenQuery(opts?.shareToken)}`,
+    ),
 });
 
 export const createRecipesApi = (client: ApiClient) => ({
   ...createRecipeReadApi(client),
+  ...createIngredientNamesApi(client),
   ...createRecipeWriteApi(client),
   ...createRecipeManageApi(client),
   ...createRecipeRatingApi(client),

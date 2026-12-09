@@ -102,7 +102,8 @@ describe('parseRecipeBrowseMode (#794 tranche 3)', () => {
   });
 
   test('rejects anything else', () => {
-    expect(parseRecipeBrowseMode(undefined)).toBeUndefined();
+    const noCarrier: unknown = undefined;
+    expect(parseRecipeBrowseMode(noCarrier)).toBeUndefined();
     expect(parseRecipeBrowseMode(null)).toBeUndefined();
     expect(parseRecipeBrowseMode('a-z')).toBeUndefined();
     expect(parseRecipeBrowseMode({})).toBeUndefined();
