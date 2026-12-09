@@ -1,4 +1,5 @@
 import type {
+  MealDetail,
   MealPlanDetail,
   MealPlanEntry,
   MealPlanNutrition,
@@ -12,15 +13,15 @@ import {
   planDayCount,
 } from './aggregateRecipePortionsNutrition.js';
 import {comparePlanToGoals} from './comparePlanToGoals.js';
-import {loadMealDetail} from './loadMealDetail.js';
 import {
-  loadAccessibleRecipe,
-  loadRecipeRowIgnoringAccess,
-  type AccessibleRecipeRow,
-} from './mealRecipeAccess.js';
+  buildMealDetail,
+  loadBatchedRecipeAccess,
+  type MealIngredientRow,
+  type MealRecipeRow,
+  type MealRow,
+} from './loadMealDetail.js';
+import type {AccessibleRecipeRow} from './mealRecipeAccess.js';
 import {fetchNutritionGoals} from './nutritionGoalsQueries.js';
-import {canReadRecipe, toRecipeAccessRecord} from './recipeAccess.js';
-import {userHasShareAccess} from './shareGrant.js';
 
 type QueryFn = typeof defaultQuery;
 
@@ -36,6 +37,46 @@ const ENTRIES_SQL = `
   where meal_plan_id = $1
   order by sort_order asc, id asc
 `;
+
+// Batched meal loading for meal entries (#958): the same any($1)
+// queries loadMealDetail's list path uses, so a plan's meal entries cost
+// a constant number of queries instead of one loadMealDetail per entry.
+const MEALS_ANY_SQL = `
+  select id, user_id, title, notes, created_at, updated_at
+  from meals
+  where id = any($1) and user_id = $2
+`;
+
+const MEAL_RECIPES_ANY_SQL = `
+  select meal_id, recipe_id, sort_order, servings, servings_to_eat
+  from meal_recipes
+  where meal_id = any($1)
+  order by meal_id asc, sort_order asc, recipe_id asc
+`;
+
+const MEAL_INGREDIENTS_ANY_SQL = `
+  select meal_id, name, quantity, unit, servings, servings_to_eat, sort_order,
+         calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg,
+         prepared_weight_g, satiety_score, nutrition_status
+  from meal_ingredients
+  where meal_id = any($1)
+  order by meal_id asc, sort_order asc, name asc
+`;
+
+const groupByMealId = <T extends {meal_id: string}>(
+  rows: T[],
+): Map<string, T[]> => {
+  const grouped = new Map<string, T[]>();
+  for (const row of rows) {
+    const rowsForMeal = grouped.get(row.meal_id);
+    if (rowsForMeal) {
+      rowsForMeal.push(row);
+    } else {
+      grouped.set(row.meal_id, [row]);
+    }
+  }
+  return grouped;
+};
 
 type PlanRow = {
   id: string;
@@ -132,12 +173,71 @@ export const loadMealPlanDetail = async (
 
   const entriesResult = await queryFn(ENTRIES_SQL, [planId]);
   const entryRows = entriesResult.rows as EntryRow[];
+
+  // Batched loading (#958, the #644 pattern): every entry's meal and
+  // recipe data loads in a constant number of any($1) queries — meals,
+  // meal members, meal ingredients, recipes, share access — grouped in
+  // memory, instead of the old serial per-entry chain (loadMealDetail
+  // per meal entry; loadAccessibleRecipe + loadRecipeRowIgnoringAccess +
+  // userHasShareAccess per recipe entry). Meal details are assembled
+  // with loadMealDetail's own buildMealDetail, so meal entries carry
+  // exactly the title/counts/nutrition the detail loader produces.
+  const mealIds = [
+    ...new Set(entryRows.flatMap(row => (row.meal_id ? [row.meal_id] : []))),
+  ];
+  const mealRowsById = new Map<string, MealRow>();
+  const memberRowsByMeal = new Map<string, MealRecipeRow[]>();
+  const ingredientRowsByMeal = new Map<string, MealIngredientRow[]>();
+  if (mealIds.length > 0) {
+    const mealsResult = await queryFn(MEALS_ANY_SQL, [mealIds, userId]);
+    for (const row of mealsResult.rows as MealRow[]) {
+      mealRowsById.set(row.id, row);
+    }
+    const membersResult = await queryFn(MEAL_RECIPES_ANY_SQL, [mealIds]);
+    for (const [mealId, rows] of groupByMealId(
+      membersResult.rows as MealRecipeRow[],
+    )) {
+      memberRowsByMeal.set(mealId, rows);
+    }
+    const ingredientsResult = await queryFn(MEAL_INGREDIENTS_ANY_SQL, [
+      mealIds,
+    ]);
+    for (const [mealId, rows] of groupByMealId(
+      ingredientsResult.rows as MealIngredientRow[],
+    )) {
+      ingredientRowsByMeal.set(mealId, rows);
+    }
+  }
+
+  const recipeIds = [
+    ...new Set([
+      ...entryRows.flatMap(row => (row.recipe_id ? [row.recipe_id] : [])),
+      ...[...memberRowsByMeal.values()].flatMap(rows =>
+        rows.map(row => row.recipe_id),
+      ),
+    ]),
+  ];
+  const access = await loadBatchedRecipeAccess(recipeIds, userId, queryFn);
+
+  const mealDetailsById = new Map<string, MealDetail>();
+  for (const [mealId, mealRow] of mealRowsById) {
+    mealDetailsById.set(
+      mealId,
+      buildMealDetail(
+        mealRow,
+        memberRowsByMeal.get(mealId) ?? [],
+        ingredientRowsByMeal.get(mealId) ?? [],
+        access,
+      ),
+    );
+  }
+
   const entries: MealPlanEntry[] = [];
   const planNutritionInputs: Parameters<typeof aggregatePlanNutrition>[0] = [];
 
   for (const row of entryRows) {
     if (row.meal_id) {
-      const meal = await loadMealDetail(row.meal_id, userId, queryFn);
+      const meal = mealDetailsById.get(row.meal_id);
       if (!meal) {
         continue;
       }
@@ -167,22 +267,11 @@ export const loadMealPlanDetail = async (
       continue;
     }
 
-    const accessible = await loadAccessibleRecipe(
-      row.recipe_id,
-      userId,
-      queryFn,
-    );
-    const raw =
-      accessible ?? (await loadRecipeRowIgnoringAccess(row.recipe_id, queryFn));
-    const hasShareGrant = await userHasShareAccess(
-      row.recipe_id,
-      userId,
-      queryFn,
-    );
-    const accessLost =
-      !accessible ||
-      !raw ||
-      !canReadRecipe(toRecipeAccessRecord(raw), {userId, hasShareGrant});
+    const raw = access.recipesById.get(row.recipe_id) ?? null;
+    // Same access decision the old serial chain made: the recipe is
+    // access-lost when it is missing or canReadRecipe rejects it given
+    // the user's share access.
+    const accessLost = raw ? !access.canRead(raw) : true;
     const servingsToCook = row.servings ?? raw?.servings ?? 1;
     // Parse the numeric eat column back to a number (#541: pg returns
     // numeric as a string); a stored 0 is a real value (eats none) and
@@ -193,7 +282,7 @@ export const loadMealPlanDetail = async (
         : Number(row.servings_to_eat);
     // Plan nutrition is what the owner eats (#363): scale the entry's
     // nutrition by servings-to-eat. (Meal entries need no split here:
-    // a meal's own eaten nutrition already comes from loadMealDetail.)
+    // a meal's own eaten nutrition already comes from buildMealDetail.)
     const nutrition = raw
       ? recipeEntryNutrition(raw, servingsToEat, accessLost)
       : null;

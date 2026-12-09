@@ -189,17 +189,148 @@ describe('loadMealDetail', () => {
 describe('listMealsForUser', () => {
   test('returns meal summaries', async () => {
     const mockQuery = createMockQuery();
-    mockQuery
-      .mockResolvedValueOnce(makeQueryResult([{id: MEAL_ID}]))
-      .mockResolvedValueOnce(makeQueryResult([mealRow]))
-      .mockResolvedValueOnce(makeQueryResult([mealRecipeRow]))
-      .mockResolvedValueOnce(makeQueryResult([]))
-      .mockResolvedValueOnce(makeQueryResult([accessibleRecipeRow]))
-      .mockResolvedValueOnce(emptyShareGrant);
+    mockQuery.mockImplementation(((sql: string) => {
+      if (sql.includes('from meal_recipes')) {
+        return Promise.resolve(makeQueryResult([mealRecipeRow]));
+      }
+      if (sql.includes('from meal_ingredients')) {
+        return Promise.resolve(makeQueryResult([]));
+      }
+      if (sql.includes('from meals')) {
+        return Promise.resolve(makeQueryResult([mealRow]));
+      }
+      if (sql.includes('from recipes r')) {
+        return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
+      }
+      if (sql.includes('share_grants')) {
+        return Promise.resolve(emptyShareGrant);
+      }
+      return Promise.resolve(makeQueryResult([]));
+    }) as typeof mockQuery);
 
     const meals = await listMealsForUser(USER_ID, mockQuery);
     expect(meals).toHaveLength(1);
     expect(meals[0]?.title).toBe('Sunday Dinner');
+    expect(meals[0]).not.toHaveProperty('members');
+    expect(meals[0]).not.toHaveProperty('ingredients');
+  });
+
+  test('runs a constant number of queries regardless of meal and member count (#958)', async () => {
+    // Regression for the serial N+1: the old implementation called
+    // loadMealDetail once per meal, and each of those loaded its member
+    // recipes one at a time. The list path must issue the same small
+    // set of batched queries for 1 meal as for many.
+    const buildMock = (mealIds: string[]) => {
+      const mockQuery = createMockQuery();
+      mockQuery.mockImplementation(((sql: string, params?: unknown[]) => {
+        if (sql.includes('from meal_recipes')) {
+          const requested = (params?.[0] as string[] | undefined) ?? [];
+          return Promise.resolve(
+            makeQueryResult(
+              requested.flatMap(mealId => [
+                {...mealRecipeRow, meal_id: mealId},
+                {...mealRecipeRow, meal_id: mealId, sort_order: 1},
+              ]),
+            ),
+          );
+        }
+        if (sql.includes('from meal_ingredients')) {
+          const requested = (params?.[0] as string[] | undefined) ?? [];
+          return Promise.resolve(
+            makeQueryResult(
+              requested.map(mealId => ({...mealIngredientRow, meal_id: mealId})),
+            ),
+          );
+        }
+        if (sql.includes('from meals')) {
+          return Promise.resolve(
+            makeQueryResult(mealIds.map(id => ({...mealRow, id}))),
+          );
+        }
+        if (sql.includes('from recipes r')) {
+          return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
+        }
+        if (sql.includes('share_grants')) {
+          return Promise.resolve(emptyShareGrant);
+        }
+        return Promise.resolve(makeQueryResult([]));
+      }) as typeof mockQuery);
+      return mockQuery;
+    };
+
+    const oneMealMock = buildMock([MEAL_ID]);
+    const oneMeal = await listMealsForUser(USER_ID, oneMealMock);
+    const manyIds = ['meal-1', 'meal-2', 'meal-3', 'meal-4', 'meal-5'];
+    const manyMealsMock = buildMock(manyIds);
+    const manyMeals = await listMealsForUser(USER_ID, manyMealsMock);
+
+    expect(manyMeals).toHaveLength(manyIds.length);
+    // Same query count for 5 meals x 2 members as for 1 meal x 2 members.
+    expect(manyMealsMock.mock.calls.length).toBe(oneMealMock.mock.calls.length);
+    expect(manyMealsMock.mock.calls.length).toBeLessThanOrEqual(5);
+    // No per-meal detail query and no per-member recipe lookup ever
+    // appear on the list path.
+    for (const mock of [oneMealMock, manyMealsMock]) {
+      for (const [sql] of mock.mock.calls) {
+        expect(sql).not.toMatch(/from meals\s+where id =/);
+        expect(sql).not.toMatch(/from recipes r[\s\S]*where r\.id = \$1\s*$/);
+      }
+    }
+    // Summaries stay identical in shape and content at both scales:
+    // 2 members of a 100 cal/serving recipe eaten at 4 servings (800)
+    // plus the direct ingredient's 400 = 1200.
+    expect(oneMeal[0]?.memberCount).toBe(3);
+    expect(manyMeals[0]?.memberCount).toBe(3);
+    expect(manyMeals[0]?.nutrition?.calories).toBe(1200);
+    expect(manyMeals[0]?.nutrition).toEqual(oneMeal[0]?.nutrition);
+  });
+
+  test('loadMealDetail runs a constant number of queries regardless of member count (#958)', async () => {
+    const buildMock = (memberCount: number) => {
+      const mockQuery = createMockQuery();
+      mockQuery.mockImplementation(((sql: string) => {
+        if (sql.includes('from meal_recipes')) {
+          return Promise.resolve(
+            makeQueryResult(
+              Array.from({length: memberCount}, (_, i) => ({
+                ...mealRecipeRow,
+                sort_order: i,
+              })),
+            ),
+          );
+        }
+        if (sql.includes('from meal_ingredients')) {
+          return Promise.resolve(makeQueryResult([]));
+        }
+        if (sql.includes('from meals')) {
+          return Promise.resolve(makeQueryResult([mealRow]));
+        }
+        if (sql.includes('from recipes r')) {
+          return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
+        }
+        if (sql.includes('share_grants')) {
+          return Promise.resolve(emptyShareGrant);
+        }
+        return Promise.resolve(makeQueryResult([]));
+      }) as typeof mockQuery);
+      return mockQuery;
+    };
+
+    const oneMemberMock = buildMock(1);
+    const oneMember = await loadMealDetail(MEAL_ID, USER_ID, oneMemberMock);
+    const manyMembersMock = buildMock(6);
+    const manyMembers = await loadMealDetail(
+      MEAL_ID,
+      USER_ID,
+      manyMembersMock,
+    );
+
+    expect(oneMember?.members).toHaveLength(1);
+    expect(manyMembers?.members).toHaveLength(6);
+    expect(manyMembersMock.mock.calls.length).toBe(
+      oneMemberMock.mock.calls.length,
+    );
+    expect(manyMembersMock.mock.calls.length).toBeLessThanOrEqual(5);
   });
 });
 
