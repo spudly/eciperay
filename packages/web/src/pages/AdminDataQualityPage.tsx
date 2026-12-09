@@ -75,6 +75,7 @@ export const AdminDataQualityPage = () => {
     queryClient.setQueryData<AdminDataQualityResponse>(
       queryKeys.adminDataQuality(),
       current => {
+        /* c8 ignore next 3 -- a row action fires only on a row the queue query rendered, so the cache entry always exists when a patch runs */
         if (!current) {
           return current;
         }
