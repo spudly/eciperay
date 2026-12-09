@@ -1,5 +1,9 @@
 import {queryKeys} from '@eciperay/client';
-import type {AdminDataQualityImageBackfillResult} from '@eciperay/types';
+import type {
+  AdminDataQualityImageBackfillResult,
+  AdminDataQualityItem,
+  AdminDataQualityResponse,
+} from '@eciperay/types';
 import {
   AdminDataQualityPage as AdminDataQualityPageView,
   type AdminDataQualityProvenance,
@@ -31,6 +35,22 @@ import {buildAdminNav} from './adminNav.js';
  * alert: the server answers non-2xx for every non-attached outcome
  * (#903), so the host's boolean failure contract fires instead of
  * the failure reading as success.
+ *
+ * Queue patching (#960): a per-row action used to invalidate the
+ * whole queue — a refetch of the slowest endpoint in the app —
+ * even though each action's effect on its row is known. The
+ * per-row mutations now patch the cached queue in place with
+ * `setQueryData` on success only (a failed mutation patches
+ * nothing; the row keeps its data and warnings exactly as they
+ * were). Each patch applies only the effect its result proves:
+ * warnings are never recomputed host-side (the shared warnings
+ * engine needs the full recipe detail, which the queue item does
+ * not carry), so a patch touches warnings only where the action
+ * itself settles them — none of the five actions does. When a
+ * patch empties a row's `issues` list, the row leaves the cached
+ * queue: it no longer matches the page's reason to exist. The
+ * bulk backfill keeps its single invalidate — it is a queue-wide
+ * action, not the per-click path.
  */
 export const AdminDataQualityPage = () => {
   const queryClient = useQueryClient();
@@ -43,13 +63,58 @@ export const AdminDataQualityPage = () => {
   const invalidateQueue = () =>
     queryClient.invalidateQueries({queryKey: queryKeys.adminDataQuality()});
 
+  /**
+   * Patch one cached queue row in place (#960): apply the known
+   * effect of a successful per-row action, and drop the row when
+   * its issues list becomes empty. No refetch follows.
+   */
+  const patchQueueItem = (
+    recipeId: string,
+    patch: (item: AdminDataQualityItem) => AdminDataQualityItem,
+  ) => {
+    queryClient.setQueryData<AdminDataQualityResponse>(
+      queryKeys.adminDataQuality(),
+      current => {
+        if (!current) {
+          return current;
+        }
+        return {
+          ...current,
+          items: current.items
+            .map(item => (item.recipeId === recipeId ? patch(item) : item))
+            .filter(item => item.issues.length > 0),
+        };
+      },
+    );
+  };
+
+  const withoutIssue = (
+    item: AdminDataQualityItem,
+    issue: AdminDataQualityItem['issues'][number],
+  ): AdminDataQualityItem => ({
+    ...item,
+    issues: item.issues.filter(kind => kind !== issue),
+  });
+
   const generateImageMutation = useMutation({
     mutationFn: (recipeId: string) => eciperay.admin.generateImage(recipeId),
-    onSuccess: invalidateQueue,
+    // Success means an image is attached (the server answers
+    // non-2xx for every other outcome, #903). The result carries
+    // no image URL, so the cached `imageUrl` is left as it is;
+    // only the settled `no-image` issue is removed.
+    onSuccess: (_result, recipeId) => {
+      patchQueueItem(recipeId, item => withoutIssue(item, 'no-image'));
+    },
   });
   const runLinkingMutation = useMutation({
     mutationFn: (recipeId: string) => eciperay.admin.runLinking(recipeId),
-    onSuccess: invalidateQueue,
+    // A successful linking pass (or the already-linked skip)
+    // settles `never-linked`. What the new links do to the row's
+    // editorial warnings cannot be derived from the result, so
+    // the warnings are left untouched rather than recomputed.
+    onSuccess: (_result, recipeId) => {
+      patchQueueItem(recipeId, item => withoutIssue(item, 'never-linked'));
+    },
   });
   const setProvenanceMutation = useMutation({
     mutationFn: ({
@@ -59,15 +124,47 @@ export const AdminDataQualityPage = () => {
       recipeId: string;
       provenance: AdminDataQualityProvenance;
     }) => eciperay.admin.setProvenance(recipeId, provenance),
-    onSuccess: invalidateQueue,
+    onSuccess: (_result, {recipeId, provenance}) => {
+      patchQueueItem(recipeId, item => {
+        const patched = withoutIssue(
+          {...item, provenance},
+          'no-provenance',
+        );
+        return {
+          ...patched,
+          // Make-public requires provenance (#831): a set record
+          // satisfies it on any non-public recipe.
+          canMakePublic: patched.visibility !== 'public',
+        };
+      });
+    },
   });
   const rewordMutation = useMutation({
     mutationFn: (recipeId: string) => eciperay.admin.reword(recipeId),
-    onSuccess: invalidateQueue,
+    // Reword lands as a NEW version and the result names it: the
+    // row's version (and with it the warnings' editor deep links)
+    // moves to the reworded version. Whether the new wording
+    // clears any warning is unknowable from the result, so the
+    // issues and warnings stay exactly as they were.
+    onSuccess: (result, recipeId) => {
+      const {versionId} = result;
+      if (versionId) {
+        patchQueueItem(recipeId, item => ({...item, versionId}));
+      }
+    },
   });
   const makePublicMutation = useMutation({
     mutationFn: (recipeId: string) => eciperay.admin.makePublic(recipeId),
-    onSuccess: invalidateQueue,
+    onSuccess: (_result, recipeId) => {
+      patchQueueItem(recipeId, item => ({
+        ...item,
+        visibility: 'public',
+        // Reword is private-only and make-public is spent once the
+        // recipe is public (#831).
+        canReword: false,
+        canMakePublic: false,
+      }));
+    },
   });
 
   const [backfillResults, setBackfillResults] = useState<
