@@ -257,7 +257,7 @@ export const UnifiedLandingPage = ({variant}: UnifiedLandingPageProps) => {
           slug: recipe.slug,
           title: recipe.title,
           imageUrl: resizedImageUrl(recipe.imageUrl, 600),
-          communityRating: recipe.communityRating,
+          communityRating: recipe.communityRating?.average ?? null,
           authorDisplayName: recipe.authorDisplayName,
           href: `/recipe/${recipe.id}/${recipe.slug}`,
         }))}
