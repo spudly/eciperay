@@ -148,6 +148,57 @@ describe('PATCH /recipes/:id/sharing', () => {
     ).toBe(true);
   });
 
+  // #969: an internal/test account's recipe can never be published —
+  // the sharing endpoint refuses public and unlisted outright for a
+  // flagged owner, while private stays available. This endpoint is
+  // also the MCP update_recipe visibility path.
+  test.each(['public', 'unlisted'] as const)(
+    '403s a flagged internal/test owner publishing to %s (#969)',
+    async visibility => {
+      nockSupabaseGetUser('user-uuid-1');
+      mockBillingPlan(mockQuery, 'plus');
+      mockQuery.mockResolvedValue(
+        makeQueryResult([{...sharingRow, owner_is_internal_test: true}]),
+      );
+
+      const res = await request(getApp())
+        .patch('/api/recipes/recipe-uuid-1/sharing')
+        .set('Authorization', 'Bearer <redacted>')
+        .send({visibility, publishingConsent: true});
+
+      expect(res.status).toBe(403);
+      expect(responseBody(res).error).toMatch(/internal test account/i);
+      const sqls = mockQuery.mock.calls.map(call => call[0] as string);
+      expect(
+        sqls.some(sql => sql.includes('set visibility =')),
+      ).toBe(false);
+    },
+  );
+
+  test('allows a flagged internal/test owner to stay private (#969)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockBillingPlan(mockQuery, 'plus');
+    mockQuery
+      .mockResolvedValueOnce(
+        makeQueryResult([{...sharingRow, owner_is_internal_test: true}]),
+      )
+      .mockResolvedValueOnce({
+        ...makeQueryResult([{id: 'recipe-uuid-1'}]),
+        rowCount: 1,
+      })
+      .mockResolvedValue(
+        makeQueryResult([makeRecipeDetailRow({visibility: 'private'})]),
+      );
+
+    const res = await request(getApp())
+      .patch('/api/recipes/recipe-uuid-1/sharing')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({visibility: 'private'});
+
+    expect(res.status).toBe(200);
+    expect(responseBody(res).visibility).toBe('private');
+  });
+
   test('returns 404 when recipe is not found', async () => {
     nockSupabaseGetUser('user-uuid-1');
     mockBillingPlan(mockQuery, 'plus');

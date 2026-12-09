@@ -109,6 +109,8 @@ describe('POST /recipes', () => {
       // No source author declared (#900).
       null,
       'public',
+      // Owner id: the #969 internal/test guard parameter.
+      'user-uuid-1',
     ]);
   });
 
@@ -138,6 +140,8 @@ describe('POST /recipes', () => {
       // No source author declared (#900).
       null,
       'private',
+      // Owner id: the #969 internal/test guard parameter.
+      'user-uuid-1',
     ]);
   });
 

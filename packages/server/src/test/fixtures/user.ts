@@ -6,6 +6,7 @@ export const makeUser = (overrides: Partial<User> = {}): User => ({
   email: 'test@example.com',
   displayName: 'Test User',
   isAdmin: false,
+  isInternalTest: false,
   createdAt: '2024-01-01T00:00:00.000Z',
   ...overrides,
 });

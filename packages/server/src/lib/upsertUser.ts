@@ -14,7 +14,7 @@ const UPSERT_USER_SQL = `
   on conflict (supabase_uid)
   do update set email        = excluded.email,
                 display_name = coalesce(excluded.display_name, users.display_name)
-  returning id, supabase_uid, email, display_name, is_admin, created_at
+  returning id, supabase_uid, email, display_name, is_admin, is_internal_test, created_at
 `;
 
 // The insert sets both `id` and `supabase_uid` from the same value, but
@@ -31,7 +31,7 @@ const isUsersPkeyViolation = (error: unknown): boolean => {
 };
 
 const SELECT_USER_BY_SUPABASE_UID_SQL = `
-  select id, supabase_uid, email, display_name, is_admin, created_at
+  select id, supabase_uid, email, display_name, is_admin, is_internal_test, created_at
   from users
   where supabase_uid = $1
 `;

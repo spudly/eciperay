@@ -174,7 +174,9 @@ export const incrementContentRevision = (recipeId: string, queryFn: QueryFn) =>
   );
 
 const GET_RECIPE_SHARING_SQL = `
-  select id, user_id, visibility, share_token_hash
+  select id, user_id, visibility, share_token_hash,
+    (select u.is_internal_test from users u where u.id = recipes.user_id)
+      as owner_is_internal_test
   from recipes
   where id = $1 and user_id = $2
 `;
@@ -184,6 +186,10 @@ export type RecipeSharingRow = {
   user_id: string;
   visibility: string;
   share_token_hash: string | null;
+  // #969: the owner's internal/test flag, loaded with the sharing row
+  // so the sharing endpoint can refuse to publish a flagged owner's
+  // recipe without an extra round trip.
+  owner_is_internal_test?: boolean | null;
 };
 
 export const getRecipeSharingRow = (
