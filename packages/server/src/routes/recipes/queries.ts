@@ -4,6 +4,7 @@ import {query as defaultQuery} from '../../db/query.js';
 
 export {
   GET_RECIPE_DETAIL_SQL,
+  GET_RECIPE_DETAILS_BATCH_SQL,
   GET_VERSION_DETAIL_SQL,
   LIST_VERSIONS_SQL,
 } from './sqlConstants.js';

@@ -3,44 +3,113 @@ import type {Response} from 'express';
 
 import {query as defaultQuery} from '../../db/query.js';
 import {mapRowToRecipeDetail} from '../../lib/mapRowToRecipeDetail.js';
-import {GET_RECIPE_DETAIL_SQL} from '../recipes/queries.js';
+import {GET_RECIPE_DETAILS_BATCH_SQL} from '../recipes/queries.js';
 
 import {toDataQualityItem} from './shared.js';
 
 type QueryFn = typeof defaultQuery;
 
+type CandidateRow = {
+  recipe_id: string;
+  owner_id: string;
+  owner_email: string;
+  // Cheap column-level / existence flags computed in SQL (#957). They
+  // are optional in the type because older test doubles may not
+  // supply them; a missing flag never proves a recipe clean, so such
+  // candidates always take the batched detail path below.
+  has_image?: boolean;
+  has_provenance?: boolean;
+  has_ingredients?: boolean;
+  has_instructions?: boolean;
+};
+
+/**
+ * Candidate list with the cheap issue signals pushed into SQL (#957):
+ * `no-image` and `no-provenance` are column-level checks on the
+ * recipe / its active version, and whether the active version has any
+ * ingredients or instructions at all is an existence check. Together
+ * they identify the one case that provably cannot appear in the
+ * queue (see `isProvablyClean`).
+ */
 const LIST_CANDIDATES_SQL = `
-  select r.id as recipe_id, r.user_id as owner_id, u.email as owner_email
+  select r.id as recipe_id, r.user_id as owner_id, u.email as owner_email,
+         (rv.image_url is not null and rv.image_url <> '') as has_image,
+         (r.provenance_source is not null and r.provenance_source <> '') as has_provenance,
+         exists (
+           select 1 from ingredients i where i.recipe_version_id = rv.id
+         ) as has_ingredients,
+         exists (
+           select 1 from instructions ins where ins.recipe_version_id = rv.id
+         ) as has_instructions
   from recipes r
   join users u on u.id = r.user_id
+  join recipe_versions rv on rv.id = r.active_version_id
   order by r.updated_at desc
 `;
 
 /**
- * GET /admin/data-quality (#831): the backfill queue across ALL
- * users' recipes. Candidate rows are loaded with the same detail
- * query the owner routes use (parameterized by each recipe's owner),
- * warnings are computed with the SHARED client warnings module
- * (`@eciperay/client/recipeWarnings` — the same rules the web/app
- * detail views use, so the queue can never drift from what owners
- * see), and only recipes with at least one issue are returned.
+ * A candidate is provably clean — it cannot produce any queue item —
+ * only when ALL of these hold: it has an image and a provenance
+ * record (so neither column-level issue applies), and its active
+ * version has no ingredients and no instructions. With no
+ * instructions, none of the shared `recipeWarnings` rules can fire
+ * (they all read ingredient/instruction data) and `never-linked`
+ * cannot apply (it requires at least one ingredient); with no
+ * ingredients there is likewise nothing to warn about. Any other
+ * candidate might carry a warning that only the shared warnings
+ * module can compute from the full detail, so it must be loaded —
+ * in one batched query, never per recipe.
+ */
+const isProvablyClean = (candidate: CandidateRow): boolean =>
+  candidate.has_image === true &&
+  candidate.has_provenance === true &&
+  candidate.has_ingredients === false &&
+  candidate.has_instructions === false;
+
+/**
+ * GET /admin/data-quality (#831, batched in #957): the backfill queue
+ * across ALL users' recipes.
+ *
+ * This used to await the full recipe-detail query once per recipe,
+ * serially, so the page's load time grew linearly with the total
+ * recipe count. Following the #644 `listMealPlansForUser` batching
+ * pattern, the endpoint now issues a CONSTANT number of queries
+ * regardless of recipe count: one candidate query (with the cheap
+ * flags above pushed into SQL) plus at most one batched detail query
+ * (`id = any($1)` variant of the detail projection) for every
+ * candidate that is not provably clean. Detail rows are grouped in
+ * memory by recipe id and projected in candidate order, warnings are
+ * still computed with the SHARED warnings module
+ * (`@eciperay/client/recipeWarnings`, via `toDataQualityItem` — the
+ * same rules the web/app detail views use), and only recipes with at
+ * least one issue are returned, so the queue is identical in content
+ * and order to the old per-recipe path.
  */
 export const getDataQuality = async (
   res: Response,
   queryFn: QueryFn,
 ) => {
-  const candidates = await queryFn<{
-    recipe_id: string;
-    owner_id: string;
-    owner_email: string;
-  }>(LIST_CANDIDATES_SQL);
-  const items: AdminDataQualityItem[] = [];
-  for (const candidate of candidates.rows) {
-    const detailResult = await queryFn(GET_RECIPE_DETAIL_SQL, [
-      candidate.recipe_id,
-      candidate.owner_id,
+  const candidates = await queryFn<CandidateRow>(LIST_CANDIDATES_SQL);
+  const candidatesToLoad = candidates.rows.filter(
+    candidate => !isProvablyClean(candidate),
+  );
+
+  const detailRowsByRecipeId = new Map<string, unknown>();
+  if (candidatesToLoad.length > 0) {
+    const detailResult = await queryFn(GET_RECIPE_DETAILS_BATCH_SQL, [
+      candidatesToLoad.map(candidate => candidate.recipe_id),
     ]);
-    const row = detailResult.rows[0];
+    for (const row of detailResult.rows) {
+      const detailRow = row as {id?: string};
+      if (detailRow.id) {
+        detailRowsByRecipeId.set(detailRow.id, row);
+      }
+    }
+  }
+
+  const items: AdminDataQualityItem[] = [];
+  for (const candidate of candidatesToLoad) {
+    const row = detailRowsByRecipeId.get(candidate.recipe_id);
     if (!row) {
       continue;
     }
