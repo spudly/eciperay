@@ -25,7 +25,6 @@ const config: KnipConfig = {
         // Host React Native Storybook (#991): its own entry chain,
         // reached via index.storybook.js, not via App.tsx.
         'Storybook.tsx',
-        '.rnstorybook/main.ts',
       ],
       project: [
         'src/**/*.ts',
