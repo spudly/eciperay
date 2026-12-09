@@ -44,7 +44,6 @@ const authenticatedAppRoutes = [
   {path: '/meals/new', element: <MealEditPage />},
   {path: '/meals/:mealId', element: <MealDetailPage />},
   {path: '/meals/:mealId/edit', element: <MealEditPage />},
-  {path: '/meals/:mealId/cook', element: <MealCookingModePage />},
   {
     path: '/meal-plans',
     element: (
@@ -84,7 +83,6 @@ const authenticatedAppRoutes = [
     element: <EditVersionPage />,
   },
   {path: '/recipes/:recipeId/tweak-ai', element: <TweakAiPage />},
-  {path: '/recipes/:recipeId/cook', element: <CookingModePage />},
   {path: '/add', element: <AddPage />},
   {path: '/add/manual', element: <ManualEntryPage />},
   {path: '/add/url', element: <ImportUrlPage />},
@@ -93,6 +91,16 @@ const authenticatedAppRoutes = [
   {path: '/add/ai', element: <GenerateAiPage />},
   {path: '/import/review/:recipeId', element: <ImportReviewPage />},
   {path: '/profile', element: <ProfilePage />},
+];
+
+// Cook mode takes over the full screen (#950): both cook routes sit
+// under AuthGuard but OUTSIDE the AppShell branch, so they render
+// directly under RootLayout with no app-shell header/nav/footer and
+// can fill the viewport. Their in-page Done / cook-log / back
+// navigation is self-contained and does not depend on the shell.
+const cookRoutes = [
+  {path: '/recipes/:recipeId/cook', element: <CookingModePage />},
+  {path: '/meals/:mealId/cook', element: <MealCookingModePage />},
 ];
 
 // The admin section is admin-only (#621, #842): the landing page,
@@ -137,6 +145,7 @@ export const router = createBrowserRouter([
             element: <AppShell />,
             children: [...authenticatedAppRoutes, ...adminRoutes],
           },
+          ...cookRoutes,
         ],
       },
     ],
