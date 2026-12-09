@@ -1,4 +1,5 @@
 import {useLingui} from '@lingui/react';
+import {useRef, useState} from 'react';
 import {Pressable, Text, TextInput} from 'react-native';
 
 /**
@@ -39,7 +40,27 @@ import {Pressable, Text, TextInput} from 'react-native';
  * present the field stays expanded, so the active filter is never
  * hidden from the user; clearing the term and moving focus away
  * collapses it.
+ *
+ * The blur must be a GENUINE one (#949): on Android, expanding the
+ * field swaps the native-stack header's title slot, and the header
+ * remount makes the auto-focused field report a blur in the same
+ * beat as the expansion — before focus ever landed, or immediately
+ * after it did. Collapsing on that blur made tapping "Search"
+ * flash the field open and instantly shut it again, so search
+ * never opened. A blur only collapses the field when the field
+ * has actually held focus AND the blur arrives after the
+ * expansion grace window below; the expansion's own blur fails
+ * one or both checks and is ignored, while a user who focused the
+ * field and later moves focus away with an empty term still
+ * collapses it on the next blur.
  */
+
+/**
+ * How long after the field mounts a blur is treated as part of the
+ * expansion itself (the native header's remount/autoFocus churn,
+ * #949) rather than the user genuinely moving focus away.
+ */
+const EXPANSION_BLUR_GRACE_MS = 1000;
 
 type RecipesHeaderSearchToggleProps = {
   /** Expand the header search field. */
@@ -82,11 +103,19 @@ export const RecipesHeaderSearchField = ({
   onCollapse,
 }: RecipesHeaderSearchFieldProps) => {
   const {i18n} = useLingui();
+  // #949: whether this field instance has ever genuinely held
+  // focus, and when it mounted (the expansion moment). Both guard
+  // the blur-collapse below against the expansion's own blur.
+  const hasFocusedRef = useRef(false);
+  const [mountedAt] = useState(() => Date.now());
   return (
     <TextInput
       autoFocus
       value={search}
       onChangeText={onSearchChange}
+      onFocus={() => {
+        hasFocusedRef.current = true;
+      }}
       placeholder={i18n._({
         id: 'recipes.searchPlaceholder',
         message: 'Search recipes…',
@@ -96,9 +125,20 @@ export const RecipesHeaderSearchField = ({
         message: 'Search recipes',
       })}
       onBlur={() => {
-        if (search.trim() === '') {
-          onCollapse();
+        if (search.trim() !== '') {
+          return;
         }
+        // #949: ignore the expansion's own blur — one that arrives
+        // before focus ever landed, or within the grace window of
+        // the field mounting (the native header remount churn).
+        // Only a genuine move of focus away collapses the field.
+        if (!hasFocusedRef.current) {
+          return;
+        }
+        if (Date.now() - mountedAt < EXPANSION_BLUR_GRACE_MS) {
+          return;
+        }
+        onCollapse();
       }}
     />
   );

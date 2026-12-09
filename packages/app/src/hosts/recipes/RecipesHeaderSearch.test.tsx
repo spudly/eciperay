@@ -39,27 +39,87 @@ describe('RecipesHeaderSearchField', () => {
     expect(onSearchChange).toHaveBeenCalledWith('pasta sauce');
   });
 
-  it('collapses on blur only when the term is empty (the #1066 blur rule)', async () => {
-    const onCollapse = jest.fn();
-    const empty = await renderWithProviders(
-      <RecipesHeaderSearchField
-        search=""
-        onSearchChange={jest.fn()}
-        onCollapse={onCollapse}
-      />,
-    );
-    fireEvent(empty.getByPlaceholderText('Search recipes…'), 'blur');
-    expect(onCollapse).toHaveBeenCalledTimes(1);
+  it('collapses on a genuine blur only when the term is empty (the #1066 blur rule)', async () => {
+    // A genuine blur: the field held focus, and the blur arrives
+    // after the #949 expansion grace window (mocked clock below).
+    let now = 0;
+    const dateNowSpy = jest
+      .spyOn(Date, 'now')
+      .mockImplementation(() => now);
+    try {
+      const onCollapse = jest.fn();
+      const empty = await renderWithProviders(
+        <RecipesHeaderSearchField
+          search=""
+          onSearchChange={jest.fn()}
+          onCollapse={onCollapse}
+        />,
+      );
+      const emptyField = empty.getByPlaceholderText('Search recipes…');
+      fireEvent(emptyField, 'focus');
+      now = 60_000;
+      fireEvent(emptyField, 'blur');
+      expect(onCollapse).toHaveBeenCalledTimes(1);
 
-    onCollapse.mockClear();
-    const filled = await renderWithProviders(
-      <RecipesHeaderSearchField
-        search="pasta"
-        onSearchChange={jest.fn()}
-        onCollapse={onCollapse}
-      />,
-    );
-    fireEvent(filled.getByPlaceholderText('Search recipes…'), 'blur');
-    expect(onCollapse).not.toHaveBeenCalled();
+      onCollapse.mockClear();
+      now = 0;
+      const filled = await renderWithProviders(
+        <RecipesHeaderSearchField
+          search="pasta"
+          onSearchChange={jest.fn()}
+          onCollapse={onCollapse}
+        />,
+      );
+      const filledField = filled.getByPlaceholderText('Search recipes…');
+      fireEvent(filledField, 'focus');
+      now = 60_000;
+      fireEvent(filledField, 'blur');
+      expect(onCollapse).not.toHaveBeenCalled();
+    } finally {
+      dateNowSpy.mockRestore();
+    }
+  });
+
+  it('does not collapse on the blur that follows expansion itself (#949 regression)', async () => {
+    let now = 0;
+    const dateNowSpy = jest
+      .spyOn(Date, 'now')
+      .mockImplementation(() => now);
+    try {
+      const onCollapse = jest.fn();
+
+      // Case 1: the native header's remount reports a blur before
+      // focus ever landed on the freshly mounted field.
+      const neverFocused = await renderWithProviders(
+        <RecipesHeaderSearchField
+          search=""
+          onSearchChange={jest.fn()}
+          onCollapse={onCollapse}
+        />,
+      );
+      fireEvent(
+        neverFocused.getByPlaceholderText('Search recipes…'),
+        'blur',
+      );
+      expect(onCollapse).not.toHaveBeenCalled();
+
+      // Case 2: autoFocus lands, then the header remount churn
+      // blurs the field in the same beat as the expansion.
+      now = 0;
+      const churned = await renderWithProviders(
+        <RecipesHeaderSearchField
+          search=""
+          onSearchChange={jest.fn()}
+          onCollapse={onCollapse}
+        />,
+      );
+      const churnedField = churned.getByPlaceholderText('Search recipes…');
+      fireEvent(churnedField, 'focus');
+      now = 10;
+      fireEvent(churnedField, 'blur');
+      expect(onCollapse).not.toHaveBeenCalled();
+    } finally {
+      dateNowSpy.mockRestore();
+    }
   });
 });
