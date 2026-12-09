@@ -123,6 +123,11 @@ export const buildPublicPageHead = (
   return page ? buildStaticPageHead(baseUrl, page) : undefined;
 };
 
+// Re-exported here so the SSR layer can pull every head builder it
+// needs (the recipe head config and its JSON-LD) through the one
+// @eciperay/client/pageHead subpath the server already consumes (#961).
+export {buildRecipeJsonLd} from './recipeJsonLd.js';
+
 export const buildPublicRecipeHead = (
   recipe: PublicRecipeDetail,
   canonicalUrl: string,

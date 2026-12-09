@@ -1,3 +1,7 @@
+import {
+  buildPublicRecipeHead,
+  buildRecipeJsonLd,
+} from '@eciperay/client/pageHead';
 import type {Request, Response} from 'express';
 
 import {query as defaultQuery} from '../../db/query.js';
@@ -5,6 +9,11 @@ import {getParam} from '../../lib/getParam.js';
 import {getShareTokenFromQuery} from '../../lib/getShareTokenFromQuery.js';
 import {loadPublicRecipe} from '../../lib/loadPublicRecipe.js';
 import type {renderPublicRecipeStreamDeterministic} from '../../lib/renderPublicRecipe.js';
+import {
+  buildPublicRecipeCanonicalUrl,
+  getWebAppBaseUrl,
+} from '../../lib/seoUrls.js';
+import {applyPageHeadToTemplate} from '../../lib/ssrHead.js';
 import {
   loadSsrDocumentTemplate,
   type SsrDocumentTemplateLoader,
@@ -76,7 +85,25 @@ export const servePublicRecipePage = async (
   res.status(200).type('text/html');
   res.set('Cache-Control', 'public, max-age=60');
 
-  await streamSsrDocument(res, template, options =>
+  // #961: substitute this recipe's shared #414 head config (plus its
+  // Recipe JSON-LD) into the template head before streaming, so the
+  // initial HTML carries the recipe title/meta/canonical — the same
+  // values RecipePageHead applies client-side after hydration.
+  const canonicalUrl = buildPublicRecipeCanonicalUrl(getWebAppBaseUrl(), {
+    id: result.body.recipe.id,
+    slug: result.body.canonicalSlug,
+  });
+  const headTemplate = applyPageHeadToTemplate(
+    template,
+    buildPublicRecipeHead(result.body.recipe, canonicalUrl),
+    buildRecipeJsonLd(
+      result.body.recipe,
+      canonicalUrl,
+      result.body.communityRating,
+    ),
+  );
+
+  await streamSsrDocument(res, headTemplate, options =>
     render(result.body, options),
   );
   return true;

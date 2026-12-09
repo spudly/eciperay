@@ -127,6 +127,26 @@ describe('GET /recipes (SSR, #622, #793)', () => {
     expect(res.text).toContain('</html>');
   });
 
+  test('serves the Discover head config in the initial head (#961)', async () => {
+    mockPublicRecipesQueries();
+
+    const res = await request(buildApp()).get('/recipes');
+
+    expect(res.status).toBe(200);
+    const head = res.text.slice(0, res.text.indexOf('</head>'));
+    expect(head).toContain('<title>Discover recipes | Eciperay</title>');
+    expect(head).not.toContain('<title>Eciperay</title>');
+    expect(head).toContain(
+      '<meta name="description" content="Browse public recipes shared by the Eciperay community and find your next meal." />',
+    );
+    expect(head).toContain(
+      '<meta property="og:title" content="Discover recipes | Eciperay" />',
+    );
+    expect(head).toContain(
+      '<link rel="canonical" href="https://www.eciperay.com/recipes" />',
+    );
+  });
+
   test('renders an empty feed as the page empty state, not an error', async () => {
     mockQuery.mockResolvedValue(makeQueryResult([]));
 
