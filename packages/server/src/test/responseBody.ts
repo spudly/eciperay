@@ -62,6 +62,7 @@ export type ResponseBody = {
   imageUrl: ResponseBody | null;
   ingredient: ResponseBody;
   isAdmin: ResponseBody;
+  isInternalTest: ResponseBody;
   issues: ResponseBody;
   items: ResponseBody;
   links: ResponseBody;

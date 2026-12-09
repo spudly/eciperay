@@ -211,8 +211,8 @@ describe('saveRecipeFromInput', () => {
     expect(provenanceCall?.[1]).toEqual([
       'recipe-uuid-1',
       expect.anything(),
-      expect.anything(),
-      expect.anything(),
+      null,
+      null,
       'public',
       'user-uuid-1',
     ]);
