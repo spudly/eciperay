@@ -133,6 +133,9 @@ describe('buildMealCookPlan', () => {
     // Member cooks 8 servings of a 4-serving recipe: every panel line
     // scales ×2. Sugar is linked to no step, so it gathers on the first
     // step under the mise en place heading (the #643 recipe-mode rule).
+    // Sugar's scaled line goes through the shared scaler's unit
+    // conversion (scaleQuantity: 1 cup ×2 = 2 cups = 1 pint), exactly
+    // as recipe cook mode renders the same ingredient at this scale.
     const mockQuery = cookPlanQuery({
       servingsToCook: 8,
       instructions: [
@@ -164,7 +167,7 @@ describe('buildMealCookPlan', () => {
     }
     expect(result.plan.steps[0]?.ingredients).toEqual({
       heading: 'Mise en place',
-      lines: ['4 cups Flour', '2 cups Sugar'],
+      lines: ['4 cups Flour', '1 pint Sugar'],
     });
     expect(result.plan.steps[1]?.ingredients).toEqual({
       heading: 'For this step',

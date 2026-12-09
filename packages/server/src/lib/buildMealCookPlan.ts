@@ -113,7 +113,7 @@ const panelFor = (
  * - Heading ingredient rows never appear in a panel, and references
  *   naming no ingredient of the version are ignored.
  */
-export const buildMealStepIngredients = (
+const buildMealStepIngredients = (
   instructions: Pick<InstructionRow, 'id' | 'ingredient_references'>[],
   ingredientRows: IngredientRow[],
   scaleFactor: number,
