@@ -1,22 +1,23 @@
 import {
   AdminDataQualityPage as AdminDataQualityPageView,
-  type AdminDataQualityIssueKind,
-  type AdminDataQualityOperationResult,
   type AdminDataQualityPageProps,
-  type AdminDataQualityPendingOperation,
   type AdminDataQualityProvenance,
-  type AdminDataQualityProvenanceSource,
   type AdminDataQualityRow,
   type AdminDataQualityWarning,
 } from '@spudly/ui';
 
+// Only the types a host module actually consumes are re-exported
+// here (AdminDataQualityHost and the story fixtures); the rest of
+// the DS page's types stay importable from @spudly/ui directly.
+// The published @spudly/ui (17.0.0) exports no
+// AdminDataQualityPendingOperation type and its page props carry
+// no initialPendingOperation / initialToastOperation seeding
+// props (those exist only on design-system `main`, for the
+// unreleased per-row busy/toast work) — this host copy targets
+// the published surface, so neither is referenced here.
 export type {
-  AdminDataQualityIssueKind,
-  AdminDataQualityOperationResult,
   AdminDataQualityPageProps,
-  AdminDataQualityPendingOperation,
   AdminDataQualityProvenance,
-  AdminDataQualityProvenanceSource,
   AdminDataQualityRow,
   AdminDataQualityWarning,
 };
@@ -40,7 +41,8 @@ export type {
  * this host copy delegates to the DS-exported
  * AdminDataQualityPage view, passing the host-composed rows,
  * admin nav, footer, and the five action callbacks straight
- * through, and re-exports its types. Behavior is exactly the
+ * through, and re-exports the types host modules consume.
+ * Behavior is exactly the
  * DS page's. The full inlined copy can replace this delegation
  * unchanged once the DS exports the widgets from the package
  * root and this host bumps @spudly/ui.

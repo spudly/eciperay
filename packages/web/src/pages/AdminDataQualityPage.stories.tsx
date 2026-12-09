@@ -15,7 +15,11 @@ import {
  * copied from spudly/design-system `main`
  * (src/pages/eciperay/AdminDataQualityPage.stories.tsx) beside
  * the host page copy; they run in this host's web Storybook
- * (#991).
+ * (#991). The DS `InFlight` and `Succeeded` stories are NOT
+ * copied: they seed the page through `initialPendingOperation`
+ * / `initialToastOperation` props that the published @spudly/ui
+ * (17.0.0) AdminDataQualityPageProps does not carry yet — they
+ * return when a DS release ships those props.
  */
 const meta: Meta<typeof AdminDataQualityPage> = {
   title: 'Pages/AdminDataQualityPage',
@@ -112,32 +116,6 @@ export const FailingActions: Story = {
       rows={adminDataQualityRowsFixture}
       initialFailedOperation="generateImage"
       {...failingHandlers}
-    />
-  ),
-};
-
-/** A generate-image operation in flight on the first row: its button is disabled and shows a spinner in its icon slot. */
-export const InFlight: Story = {
-  render: () => (
-    <AdminDataQualityPage
-      footer={eciperayFooterFixture}
-      adminNav={adminDataQualityNavFixture}
-      rows={adminDataQualityRowsFixture}
-      initialPendingOperation={{recipeId: 'recipe-1', operation: 'generateImage'}}
-      {...noopHandlers}
-    />
-  ),
-};
-
-/** A completed operation: the in-page toast naming it renders from the first frame. */
-export const Succeeded: Story = {
-  render: () => (
-    <AdminDataQualityPage
-      footer={eciperayFooterFixture}
-      adminNav={adminDataQualityNavFixture}
-      rows={adminDataQualityRowsFixture}
-      initialToastOperation="generateImage"
-      {...noopHandlers}
     />
   ),
 };
