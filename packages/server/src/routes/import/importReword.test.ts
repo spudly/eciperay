@@ -95,13 +95,16 @@ describe('import-time rewording (#970)', () => {
       // source step never reaches a DB call.
       expect(dbCallsJson()).toContain('Bring salted water to a rolling boil');
       expect(dbCallsJson()).not.toContain('Boil water');
-      // Provenance unchanged, public-by-default (#609) applies.
+      // Provenance unchanged, public-by-default (#609) applies. The
+      // trailing param is the owner id (#969): the provenance update's
+      // $6 forces internal/test-owned recipes private in SQL.
       expect(provenanceParams()).toEqual([
         'recipe-uuid-1',
         'import_url',
         'https://recipe.example.com/',
         null,
         'public',
+        'user-uuid-1',
       ]);
       expect(versionInsertParams()?.[12]).toBe(IMPORT_REWORD_CHANGE_SUMMARY);
     });

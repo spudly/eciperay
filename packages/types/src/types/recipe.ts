@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- core recipe model: list, detail, input, and public shapes share one module */
 import type {Ingredient, IngredientInput} from './ingredient.js';
 import type {Instruction, InstructionInput} from './instruction.js';
 import type {NutritionInfo, RecipeNutritionSummary} from './nutrition.js';
@@ -97,12 +98,10 @@ export type RecipeDetail = Recipe & {
    */
   tips?: string[];
   /**
-   * The active version's change summary, when the detail query
-   * selected it. This is the recorded reword state (#970): the admin
-   * reword action and import-time rewording both record their result
-   * as a version change summary, and the Data Quality queue reads it
-   * to decide whether a recipe still needs a (manual) reword. Absent
-   * on surfaces that do not select the column.
+   * The active version's change summary, when the detail query selected
+   * it: the recorded reword state (#970) the Data Quality queue reads to
+   * decide whether a recipe still needs a (manual) reword. Absent on
+   * surfaces that do not select the column.
    */
   activeVersionChangeSummary?: string | null;
 };
