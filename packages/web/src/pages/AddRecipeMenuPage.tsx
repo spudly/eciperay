@@ -1,55 +1,38 @@
 import {
-  BigFooterShell,
-  OptionCard,
-  ScreenContainer,
-  Text,
-  useVoice,
-  type BigFooterData,
+  AddRecipeMenuPage as AddRecipeMenuPageView,
+  type AddRecipeMenuPageOption,
+  type AddRecipeMenuPageProps,
 } from '@spudly/ui';
+
+export type {AddRecipeMenuPageOption, AddRecipeMenuPageProps};
 
 /**
  * AddRecipeMenuPage (#992, DS #1137 migration): the add-recipe menu,
- * copied from spudly/design-system `main`
- * (src/pages/eciperay/AddRecipeMenuPage.tsx) — copy-then-fix, behavior
- * preserved. The options are app data (labels, descriptions, and
- * destinations are the app's route table), so they cross as
- * view-models; each option navigates, so its destination crosses as
- * an href (#248's navigation rule) and the option card renders as a
- * link. The page renders no layout primitives and sets no styling
- * props: the title takes Text's `title` variant (xl bold, level-1
- * heading semantics), the options render through OptionCard's href
- * form, and the section rhythm is ScreenContainer's own.
+ * hosted locally so AddPage renders this host module instead of
+ * importing the page from @spudly/ui directly.
+ *
+ * Fix round (CI on 99e30842): the first host copy inlined the DS
+ * page's source and imported its widgets — BigFooterShell,
+ * OptionCard, ScreenContainer, and Text — from '@spudly/ui'. Those
+ * widgets are NOT package exports: @spudly/ui (17.0.0, and DS
+ * `main` alike) exports pages only from its root; the widgets live
+ * at internal DS paths (src/widgets/content/BigFooter.tsx,
+ * src/widgets/content/OptionCard.tsx,
+ * src/widgets/layout/ScreenContainer.tsx, src/widgets/data/Text.tsx)
+ * and only the DS page itself may compose them. Typecheck failed
+ * with TS2305 on all four names, and the page tests failed with
+ * them.
+ *
+ * So this host page follows the repo's established host pattern for
+ * every other DS page (TagsPage, ConsentPreferencesPage, …): it
+ * delegates to the DS-exported AddRecipeMenuPage view, passing the
+ * host-composed options and footer straight through. Behavior is
+ * exactly the DS page's — the title renders from the voice object
+ * and each option renders as a link carrying its href (#248). The
+ * full inlined copy can replace this delegation unchanged once the
+ * DS exports the widgets from the package root and this host bumps
+ * @spudly/ui.
  */
-
-export type AddRecipeMenuPageOption = {
-  label: string;
-  description: string;
-  /** The option's destination, composed by the host from its
-   * route table (#248). */
-  href: string;
-};
-
-export type AddRecipeMenuPageProps = {
-  /** The page footer data (#410): one footer object supplied by the host; see BigFooter. */
-  footer?: BigFooterData;
-  options: AddRecipeMenuPageOption[];
-};
-
-export function AddRecipeMenuPage({options, footer}: AddRecipeMenuPageProps) {
-  const voice = useVoice();
-  return (
-    <BigFooterShell footer={footer}>
-      <ScreenContainer variant="padded">
-        <Text variant="title">{voice.addRecipeMenuPage.title}</Text>
-        {options.map(option => (
-          <OptionCard
-            key={option.href}
-            title={option.label}
-            description={option.description}
-            href={option.href}
-          />
-        ))}
-      </ScreenContainer>
-    </BigFooterShell>
-  );
+export function AddRecipeMenuPage(props: AddRecipeMenuPageProps) {
+  return <AddRecipeMenuPageView {...props} />;
 }
