@@ -7,7 +7,7 @@ describe('profileAvatarName', () => {
         displayName: '  Stephen  ',
         email: 'stephen@example.com',
       }),
-    ).toBe('Stephen');
+    ).toBe('S');
   });
 
   test('reduces a multi-word display name to its initials (PR #946 review)', () => {
@@ -34,9 +34,9 @@ describe('profileAvatarName', () => {
     ).toBe('JDX');
   });
 
-  test('derives a single-word name from a plain email local part', () => {
-    expect(profileAvatarName({email: 'cook@example.com'})).toBe('Cook');
-    expect(profileAvatarName({email: 'cook'})).toBe('Cook');
+  test('derives a single initial from a plain email local part', () => {
+    expect(profileAvatarName({email: 'cook@example.com'})).toBe('C');
+    expect(profileAvatarName({email: 'cook'})).toBe('C');
   });
 
   test('ignores empty words from leading or repeated separators', () => {
