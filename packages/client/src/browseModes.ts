@@ -73,7 +73,7 @@ export const groupRecipesByFirstLetter = <T extends TitledRecipe>(
   for (const recipe of sorted) {
     const key = firstLetterKey(recipe.title);
     const last = sections.at(-1);
-    if (last && last.title === key) {
+    if (last?.title === key) {
       last.items.push(recipe);
     } else {
       sections.push({title: key, items: [recipe]});
