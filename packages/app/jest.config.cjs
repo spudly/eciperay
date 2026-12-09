@@ -32,6 +32,8 @@ module.exports = {
     '!src/navigation/getComponentShowcaseScreen.ts', // dev-only dynamic require
     '!src/screens/ComponentShowcaseScreen.tsx', // dev-only showcase entry
     '!src/components/**', // mirrored components; covered by screen/view tests and co-located demos
+    '!src/**/*.stories.tsx', // Storybook stories (#991); rendered by Storybook/Chromatic, not Jest
+    '!src/stories/**', // seed stories for the host RN Storybook (#991)
     '!src/__tests__/testUtils.tsx', // shared render/query helpers; not app code
     '!src/i18n/locales/**', // generated Lingui catalogs (#465)
     '!src/i18n/polyfills.ts', // side-effect-only Intl polyfill imports (#465)
