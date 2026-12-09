@@ -26,7 +26,9 @@ const allowedSources = (sql: string): string[] => {
   if (!match?.[1]) {
     throw new Error('no provenance_source check found');
   }
-  return [...match[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+  return [...match[1].matchAll(/'([^']+)'/g)].flatMap(m =>
+    m[1] ? [m[1]] : [],
+  );
 };
 
 describe('migration 038: recipe provenance unknown source (#983)', () => {
