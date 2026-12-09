@@ -335,12 +335,6 @@ msgid "privacyPolicy.choicesCameraLabel"
 msgstr "Camera and photos:~"
 
 #. js-lingui-explicit-id
-#: src/pages/RecipeDetailHost.tsx:917
-#: src/pages/RecipeDetailHost.tsx:961
-msgid "recipeDetail.cancelLabel"
-msgstr "Cancel~"
-
-#. js-lingui-explicit-id
 #: src/components/profile/subscriptionData.ts:57
 msgid "profile.statusCancelled"
 msgstr "Cancelled~"
@@ -1203,3 +1197,38 @@ msgstr "Your choices~"
 #: src/pages/legal/termsOfServiceContent.ts:95
 msgid "termsOfService.contentTitle"
 msgstr "Your content~"
+
+#. js-lingui-explicit-id
+#: src/pages/AdminPage.tsx:14
+msgid "admin.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/AdminPage.tsx:27
+msgid "admin.dataQualityLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/AdminPage.tsx:20
+msgid "admin.tagsDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeFormHost.tsx:1390
+msgid "recipeForm.reorderTip"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx:675
+msgid "recipes.savedBadge"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/AdminPage.tsx:18
+msgid "admin.tagsLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/AdminPage.tsx:29
+msgid "admin.dataQualityDescription"
+msgstr ""

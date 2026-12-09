@@ -818,3 +818,39 @@ msgstr "Restoring…~"
 #: src/hosts/recipe/RecipeDetailView.tsx
 msgid "recipeDetail.versionRestored"
 msgstr "Version restored~"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx:414
+msgid "discover.actionFollow"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx:406
+msgid "discover.actionNotInterested"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx:404
+msgid "discover.actionSave"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx:410
+msgid "discover.actionShowLess"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx:415
+msgid "discover.actionUnfollow"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx:405
+msgid "discover.actionUnsave"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeDetailHost.tsx:917
+#: src/pages/RecipeDetailHost.tsx:961
+msgid "recipeDetail.cancelLabel"
+msgstr "Cancel~"
