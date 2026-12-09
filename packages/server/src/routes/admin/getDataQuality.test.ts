@@ -34,8 +34,12 @@ const candidate = (overrides: Partial<Candidate> = {}): Candidate => ({
   ...overrides,
 });
 
+type DataQualityBody = {
+  items: {recipeId: string; ownerEmail: string; issues: string[]}[];
+};
+
 const makeRes = () => {
-  const json = jest.fn();
+  const json = jest.fn<(body: DataQualityBody) => void>();
   return {res: {json} as unknown as Response, json};
 };
 
