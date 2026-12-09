@@ -201,6 +201,96 @@ describe('upsertUserRecord', () => {
     expect(mockQuery).toHaveBeenCalledTimes(2);
   });
 
+  test('retries the fallback lookup when it hits pooler exhaustion itself and returns the existing row once a slot frees', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockRejectedValueOnce(makePoolerExhaustionError())
+      .mockRejectedValueOnce(makePoolerExhaustionError())
+      .mockRejectedValueOnce(makeConnectionTimeoutError())
+      .mockResolvedValue(makeQueryResult([makeUser()]));
+
+    const result = await upsertUserRecord(
+      {
+        supabaseUid: 'user-uuid-1',
+        email: 'test@example.com',
+        displayName: 'Test User',
+      },
+      mockQuery,
+    );
+
+    expect(result.rows).toEqual([makeUser()]);
+    expect(mockQuery).toHaveBeenCalledTimes(4);
+    for (const call of mockQuery.mock.calls.slice(1)) {
+      expect(call[0]).toContain('where supabase_uid = $1');
+      expect(call[0]).not.toContain('insert into users');
+      expect(call[1]).toEqual(['user-uuid-1']);
+    }
+  });
+
+  test('rethrows the original pooler error when every fallback lookup attempt hits pooler exhaustion', async () => {
+    const mockQuery = createMockQuery();
+    const poolerError = makePoolerExhaustionError();
+    mockQuery
+      .mockRejectedValueOnce(poolerError)
+      .mockRejectedValue(makePoolerExhaustionError());
+
+    await expect(
+      upsertUserRecord(
+        {
+          supabaseUid: 'user-uuid-1',
+          email: 'test@example.com',
+          displayName: 'Test User',
+        },
+        mockQuery,
+      ),
+    ).rejects.toBe(poolerError);
+    // 1 upsert + 1 initial fallback select + 3 bounded retries.
+    expect(mockQuery).toHaveBeenCalledTimes(5);
+  });
+
+  test('rethrows the original pooler error when a retried fallback lookup finds no user row', async () => {
+    const mockQuery = createMockQuery();
+    const poolerError = makePoolerExhaustionError();
+    mockQuery
+      .mockRejectedValueOnce(poolerError)
+      .mockRejectedValueOnce(makePoolerExhaustionError())
+      .mockResolvedValue(makeQueryResult([]));
+
+    await expect(
+      upsertUserRecord(
+        {
+          supabaseUid: 'user-uuid-1',
+          email: 'test@example.com',
+          displayName: 'Test User',
+        },
+        mockQuery,
+      ),
+    ).rejects.toBe(poolerError);
+    expect(mockQuery).toHaveBeenCalledTimes(3);
+  });
+
+  test('propagates a non-saturation fallback lookup error immediately without retrying', async () => {
+    const mockQuery = createMockQuery();
+    const selectFailure = Object.assign(new Error('relation missing'), {
+      code: '42P01',
+    });
+    mockQuery
+      .mockRejectedValueOnce(makePoolerExhaustionError())
+      .mockRejectedValue(selectFailure);
+
+    await expect(
+      upsertUserRecord(
+        {
+          supabaseUid: 'user-uuid-1',
+          email: 'test@example.com',
+          displayName: 'Test User',
+        },
+        mockQuery,
+      ),
+    ).rejects.toBe(selectFailure);
+    expect(mockQuery).toHaveBeenCalledTimes(2);
+  });
+
   test('rethrows non-object errors without a fallback lookup', async () => {
     const mockQuery = createMockQuery();
     mockQuery.mockRejectedValue('pooler string failure');
