@@ -1,3 +1,10 @@
+// NOTE: every fireEvent in this file is awaited. RNTL v14's
+// fireEvent is async (it dispatches inside React's async act());
+// leaving a focus/blur fireEvent un-awaited leaves its act scope
+// pending and jams the shared act queue, so every later render()
+// in the file commits an empty tree and queries find nothing
+// (the #949 regression test failed exactly that way when it ran
+// after the genuine-blur test).
 import {fireEvent} from '@testing-library/react-native';
 import React from 'react';
 
@@ -15,7 +22,7 @@ describe('RecipesHeaderSearchToggle', () => {
       <RecipesHeaderSearchToggle onExpand={onExpand} />,
     );
 
-    fireEvent.press(getByText('Search'));
+    await fireEvent.press(getByText('Search'));
 
     expect(onExpand).toHaveBeenCalledTimes(1);
   });
@@ -35,7 +42,7 @@ describe('RecipesHeaderSearchField', () => {
     const field = getByPlaceholderText('Search recipes…');
     expect(field.props.value).toBe('pasta');
 
-    fireEvent.changeText(field, 'pasta sauce');
+    await fireEvent.changeText(field, 'pasta sauce');
     expect(onSearchChange).toHaveBeenCalledWith('pasta sauce');
   });
 
@@ -56,9 +63,9 @@ describe('RecipesHeaderSearchField', () => {
         />,
       );
       const emptyField = empty.getByPlaceholderText('Search recipes…');
-      fireEvent(emptyField, 'focus');
+      await fireEvent(emptyField, 'focus');
       now = 60_000;
-      fireEvent(emptyField, 'blur');
+      await fireEvent(emptyField, 'blur');
       expect(onCollapse).toHaveBeenCalledTimes(1);
 
       onCollapse.mockClear();
@@ -71,9 +78,9 @@ describe('RecipesHeaderSearchField', () => {
         />,
       );
       const filledField = filled.getByPlaceholderText('Search recipes…');
-      fireEvent(filledField, 'focus');
+      await fireEvent(filledField, 'focus');
       now = 60_000;
-      fireEvent(filledField, 'blur');
+      await fireEvent(filledField, 'blur');
       expect(onCollapse).not.toHaveBeenCalled();
     } finally {
       dateNowSpy.mockRestore();
@@ -97,7 +104,7 @@ describe('RecipesHeaderSearchField', () => {
           onCollapse={onCollapse}
         />,
       );
-      fireEvent(
+      await fireEvent(
         neverFocused.getByPlaceholderText('Search recipes…'),
         'blur',
       );
@@ -114,9 +121,9 @@ describe('RecipesHeaderSearchField', () => {
         />,
       );
       const churnedField = churned.getByPlaceholderText('Search recipes…');
-      fireEvent(churnedField, 'focus');
+      await fireEvent(churnedField, 'focus');
       now = 10;
-      fireEvent(churnedField, 'blur');
+      await fireEvent(churnedField, 'blur');
       expect(onCollapse).not.toHaveBeenCalled();
     } finally {
       dateNowSpy.mockRestore();
