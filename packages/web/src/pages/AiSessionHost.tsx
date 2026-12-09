@@ -7,7 +7,7 @@ import {useMutation} from '@tanstack/react-query';
 import {useEffect, useRef, useState} from 'react';
 import type {TweakAiMessage, TweakAiPhase} from '@eciperay/types';
 
-import {AiSessionPage} from '@spudly/ui';
+import {AiSessionPage} from './AiSessionPage.js';
 
 export type AiSessionState = {
   id: string;
