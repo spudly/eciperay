@@ -21,15 +21,13 @@ export type {
 const useInvalidateDiscovery = (userId: string) => {
   const queryClient = useQueryClient();
   return () => {
-    queryClient
-      .invalidateQueries({queryKey: queryKeys.discoveryFeed(userId)})
-      .catch(() => undefined);
-    queryClient
-      .invalidateQueries({queryKey: queryKeys.savedRecipes(userId)})
-      .catch(() => undefined);
-    queryClient
-      .invalidateQueries({queryKey: ['publicRecipeDiscovery']})
-      .catch(() => undefined);
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.discoveryFeed(userId),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.savedRecipes(userId),
+    });
+    void queryClient.invalidateQueries({queryKey: ['publicRecipeDiscovery']});
   };
 };
 
@@ -93,7 +91,7 @@ const useDiscoveryCardMutations = (
     (queryKey: readonly unknown[]) =>
     () => {
       inv();
-      queryClient.invalidateQueries({queryKey}).catch(() => undefined);
+      void queryClient.invalidateQueries({queryKey});
     };
   const helpers: MutationHelpers = {inv, withExtra};
   const saveHide = useSaveHideMutations(client, userId, helpers);
