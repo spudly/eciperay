@@ -119,6 +119,7 @@ describe('GET /recipe/:id/:slug (SSR)', () => {
   test('serves the recipe head config and Recipe JSON-LD in the initial head (#961)', async () => {
     mockPublicRecipeQueries(
       makeRecipeDetailRow({
+        id: '11111111-1111-4111-8111-111111111111',
         visibility: 'public',
         slug: 'pasta',
         user_id: 'owner-uuid',
