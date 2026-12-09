@@ -73,6 +73,64 @@ describe('MealCookingModePage', () => {
     expect(mockNavigate).toHaveBeenCalledWith(`/meals/${MEAL_ID}`);
   });
 
+  test('passes each step’s ingredients panel through to the page (#963)', async () => {
+    server.use(
+      http.get(`http://localhost:8080/api/meals/${MEAL_ID}/cook-plan`, () =>
+        HttpResponse.json({
+          mealId: MEAL_ID,
+          totalDurationMin: 15,
+          timingStatus: 'ready',
+          steps: [
+            {
+              recipeId: 'recipe-uuid-1',
+              recipeTitle: 'Test Recipe',
+              instructionId: 'instr-1',
+              stepNumber: 1,
+              body: 'Mix dry ingredients',
+              durationMin: 10,
+              startOffsetMin: 0,
+              endOffsetMin: 10,
+              ingredients: {
+                heading: 'For this step',
+                lines: ['2 cups Flour'],
+              },
+            },
+            {
+              recipeId: 'recipe-uuid-1',
+              recipeTitle: 'Test Recipe',
+              instructionId: 'instr-2',
+              stepNumber: 2,
+              body: 'Bake',
+              durationMin: 5,
+              startOffsetMin: 10,
+              endOffsetMin: 15,
+              ingredients: null,
+            },
+          ],
+        }),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meals/:mealId/cook"
+          element={<MealCookingModePage />}
+        />
+      </Routes>,
+      {route: `/meals/${MEAL_ID}/cook`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Mix dry ingredients')).toBeInTheDocument();
+    });
+    expect(screen.getByText('For this step')).toBeInTheDocument();
+    expect(screen.getByText('2 cups Flour')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Next →'));
+    expect(await screen.findByText('Bake')).toBeInTheDocument();
+    // The second step's panel is an explicit null: no panel renders.
+    expect(screen.queryByText('For this step')).not.toBeInTheDocument();
+    expect(screen.queryByText('2 cups Flour')).not.toBeInTheDocument();
+  });
+
   test('shows the error state when the cook plan fails to load', async () => {
     server.use(
       http.get(`http://localhost:8080/api/meals/${MEAL_ID}/cook-plan`, () =>
