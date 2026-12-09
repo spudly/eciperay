@@ -34,18 +34,29 @@ jest.unstable_mockModule('./posthogLogs.js', () => ({
 }));
 
 const {
+  authHeaderShape,
   extractBearerToken,
   extractSessionTokenFromCookieHeader,
   getAuthUserFromRequest,
+  hasSessionCookie,
   lookupAuthUserFromCookie,
   lookupAuthUserFromRequest,
 } = await import('./getAuthUser.js');
 
 const user = {id: 'user-1', email: 'test@example.com'} as unknown as User;
 
-const makeReq = (headers: Record<string, string>): Request => {
+const makeReq = (
+  headers: Record<string, string>,
+  extra: {method?: string; url?: string} = {},
+): Request => {
   const req = new IncomingMessage(new Socket());
   req.headers = headers;
+  if (extra.method) {
+    req.method = extra.method;
+  }
+  if (extra.url) {
+    req.url = extra.url;
+  }
   return req as unknown as Request;
 };
 
@@ -60,6 +71,57 @@ describe('extractBearerToken', () => {
   test('returns null when the authorization header is missing', () => {
     const req = makeReq({});
     expect(extractBearerToken(req)).toBeNull();
+  });
+});
+
+describe('authHeaderShape (#951)', () => {
+  test('classifies a missing authorization header as absent', () => {
+    expect(authHeaderShape(makeReq({}))).toBe('absent');
+    expect(authHeaderShape(makeReq({authorization: ''}))).toBe('absent');
+  });
+
+  test('classifies a non-Bearer scheme as non_bearer', () => {
+    expect(authHeaderShape(makeReq({authorization: 'Basic dXNlcjpwYXNz'}))).toBe(
+      'non_bearer',
+    );
+    expect(authHeaderShape(makeReq({authorization: 'Token abc123'}))).toBe(
+      'non_bearer',
+    );
+  });
+
+  test('classifies a Bearer scheme with no token as bearer_empty', () => {
+    expect(authHeaderShape(makeReq({authorization: 'Bearer'}))).toBe(
+      'bearer_empty',
+    );
+    expect(authHeaderShape(makeReq({authorization: 'Bearer '}))).toBe(
+      'bearer_empty',
+    );
+  });
+
+  test('classifies a Bearer scheme with a token as bearer_present', () => {
+    expect(authHeaderShape(makeReq({authorization: 'Bearer abc123'}))).toBe(
+      'bearer_present',
+    );
+  });
+});
+
+describe('hasSessionCookie (#951)', () => {
+  test('is true when an sb-*-auth-token cookie name is present', () => {
+    const req = makeReq({
+      cookie: 'theme=dark; sb-testproject-auth-token=secret-value',
+    });
+    expect(hasSessionCookie(req)).toBe(true);
+  });
+
+  test('is false without a cookie header or without a session cookie', () => {
+    expect(hasSessionCookie(makeReq({}))).toBe(false);
+    expect(hasSessionCookie(makeReq({cookie: 'theme=dark'}))).toBe(false);
+    // The -user companion cookie is not the session cookie.
+    expect(
+      hasSessionCookie(
+        makeReq({cookie: 'sb-testproject-auth-token-user=secret-value'}),
+      ),
+    ).toBe(false);
   });
 });
 
@@ -218,7 +280,81 @@ describe('lookupAuthUserFromRequest', () => {
     expect(mockServerLog).toHaveBeenCalledWith('warn', 'Auth session rejected', {
       lookup_outcome: 'invalid',
       rejection_reason: 'missing_token',
+      auth_header_shape: 'absent',
+      session_cookie_present: false,
     });
+  });
+
+  test('logs privacy-safe request context on a missing token (#951)', async () => {
+    mockServerLog.mockClear();
+    const longUserAgent = `TestAgent/${'x'.repeat(300)}`;
+    const req = makeReq(
+      {
+        authorization: 'Basic dXNlcjpwYXNz',
+        'user-agent': longUserAgent,
+        origin: 'https://www.eciperay.com',
+        cookie:
+          'theme=dark; sb-testproject-auth-token=cookie-secret-value',
+      },
+      {method: 'GET', url: '/api/recipes?share=query-secret'},
+    );
+    await expect(lookupAuthUserFromRequest(req)).resolves.toEqual({
+      status: 'invalid',
+    });
+    expect(mockGetUser).not.toHaveBeenCalled();
+    expect(mockServerLog).toHaveBeenCalledWith('warn', 'Auth session rejected', {
+      lookup_outcome: 'invalid',
+      rejection_reason: 'missing_token',
+      route: '/api/recipes',
+      method: 'GET',
+      user_agent: longUserAgent.slice(0, 200),
+      origin: 'https://www.eciperay.com',
+      auth_header_shape: 'non_bearer',
+      session_cookie_present: true,
+    });
+    // Privacy: no logged attribute may contain a credential or query value.
+    const logged = JSON.stringify(mockServerLog.mock.calls);
+    expect(logged).not.toContain('dXNlcjpwYXNz');
+    expect(logged).not.toContain('cookie-secret-value');
+    expect(logged).not.toContain('query-secret');
+  });
+
+  test('logs bearer_empty shape for a Bearer header with no token (#951)', async () => {
+    mockServerLog.mockClear();
+    const req = makeReq({authorization: 'Bearer'});
+    await expect(lookupAuthUserFromRequest(req)).resolves.toEqual({
+      status: 'invalid',
+    });
+    expect(mockServerLog).toHaveBeenCalledWith(
+      'warn',
+      'Auth session rejected',
+      expect.objectContaining({
+        rejection_reason: 'missing_token',
+        auth_header_shape: 'bearer_empty',
+        session_cookie_present: false,
+      }) as Record<string, unknown>,
+    );
+  });
+
+  test('missing-token log for a cookie lookup names cookie presence without its value (#951)', async () => {
+    mockServerLog.mockClear();
+    const req = makeReq({
+      cookie: 'sb-testproject-auth-token=malformed-cookie-secret',
+    });
+    await expect(lookupAuthUserFromCookie(req)).resolves.toEqual({
+      status: 'invalid',
+    });
+    expect(mockServerLog).toHaveBeenCalledWith(
+      'warn',
+      'Auth session rejected',
+      expect.objectContaining({
+        rejection_reason: 'missing_token',
+        session_cookie_present: true,
+      }) as Record<string, unknown>,
+    );
+    expect(JSON.stringify(mockServerLog.mock.calls)).not.toContain(
+      'malformed-cookie-secret',
+    );
   });
 
   test('logs an unavailable lookup distinctly from a rejection (#805)', async () => {

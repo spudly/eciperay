@@ -14,6 +14,96 @@ export const extractBearerToken = (req: Request): string | null => {
 };
 
 /**
+ * The session cookie the web client dual-writes alongside its
+ * localStorage session (#793, packages/web authSessionCookieStorage):
+ * the cookie's name is the Supabase storage key itself,
+ * `sb-<project-ref>-auth-token` (never the `-user` companion), and its
+ * value is the stored session JSON, percent-encoded by the writer.
+ */
+const AUTH_SESSION_COOKIE_KEY = /^sb-.+-auth-token$/;
+
+/**
+ * How the Authorization header was shaped, for telemetry (#951):
+ * `extractBearerToken` collapses every unusable header into null, so
+ * this classification is what tells an absent header (anonymous traffic,
+ * health checks, crawlers) from a malformed one (a client that failed
+ * to attach its bearer token). Classification only — the header VALUE
+ * is never logged.
+ */
+export type AuthHeaderShape =
+  | 'absent'
+  | 'non_bearer'
+  | 'bearer_empty'
+  | 'bearer_present';
+
+export const authHeaderShape = (req: Request): AuthHeaderShape => {
+  const header = req.headers.authorization;
+  if (!header) {
+    return 'absent';
+  }
+  const [scheme, token] = header.split(' ');
+  if (scheme !== 'Bearer') {
+    return 'non_bearer';
+  }
+  return token ? 'bearer_present' : 'bearer_empty';
+};
+
+/**
+ * Whether the Cookie header carries a session cookie (#951): only the
+ * cookie NAME is matched against the session-cookie pattern — the value
+ * is never read here and never logged.
+ */
+export const hasSessionCookie = (req: Request): boolean => {
+  const cookieHeader = req.headers.cookie;
+  if (!cookieHeader) {
+    return false;
+  }
+  for (const part of cookieHeader.split(';')) {
+    const eq = part.indexOf('=');
+    const name = (eq === -1 ? part : part.slice(0, eq)).trim();
+    if (AUTH_SESSION_COOKIE_KEY.test(name)) {
+      return true;
+    }
+  }
+  return false;
+};
+
+const USER_AGENT_MAX_LENGTH = 200;
+
+/**
+ * Privacy-safe request context for the missing-token telemetry (#951):
+ * route template (or the query-stripped path when no route matched yet),
+ * method, truncated user-agent, origin, header shape, and session-cookie
+ * presence. Metadata and booleans ONLY — never a token, a cookie value,
+ * or a query string (which can carry shared-link secrets).
+ */
+const missingTokenRequestAttributes = (
+  req: Request | undefined,
+): Record<string, string | boolean> => {
+  if (!req) {
+    return {};
+  }
+  const rawRoutePath: unknown = (req.route as {path?: unknown} | undefined)
+    ?.path;
+  const routePath = typeof rawRoutePath === 'string' ? rawRoutePath : undefined;
+  const route = routePath
+    ? `${req.baseUrl ?? ''}${routePath}`
+    : (req.originalUrl ?? req.url ?? '').split('?')[0];
+  const userAgent = req.headers['user-agent'];
+  const origin = req.headers.origin;
+  return {
+    ...(route ? {route} : {}),
+    ...(req.method ? {method: req.method} : {}),
+    ...(userAgent
+      ? {user_agent: userAgent.slice(0, USER_AGENT_MAX_LENGTH)}
+      : {}),
+    ...(origin ? {origin} : {}),
+    auth_header_shape: authHeaderShape(req),
+    session_cookie_present: hasSessionCookie(req),
+  };
+};
+
+/**
  * The three ways a bearer-token lookup can end. `invalid` means the credential
  * itself was rejected (or is absent) — callers answer 401. `unavailable` means
  * the lookup failed transiently (Supabase auth outage, network failure, 5xx):
@@ -83,11 +173,13 @@ const supabaseErrorAttributes = (
 
 const lookupAuthUserFromToken = async (
   token: string | null,
+  req?: Request,
 ): Promise<AuthUserLookup> => {
   if (!token) {
     serverLog('warn', 'Auth session rejected', {
       lookup_outcome: 'invalid',
       rejection_reason: 'missing_token',
+      ...missingTokenRequestAttributes(req),
     });
     recordHandledFailure('auth_session', 'missing_token');
     return {status: 'invalid'};
@@ -151,7 +243,8 @@ const lookupAuthUserFromToken = async (
 
 export const lookupAuthUserFromRequest = async (
   req: Request,
-): Promise<AuthUserLookup> => lookupAuthUserFromToken(extractBearerToken(req));
+): Promise<AuthUserLookup> =>
+  lookupAuthUserFromToken(extractBearerToken(req), req);
 
 export const getAuthUserFromRequest = async (
   req: Request,
@@ -159,15 +252,6 @@ export const getAuthUserFromRequest = async (
   const lookup = await lookupAuthUserFromRequest(req);
   return lookup.status === 'authenticated' ? lookup.user : null;
 };
-
-/**
- * The session cookie the web client dual-writes alongside its
- * localStorage session (#793, packages/web authSessionCookieStorage):
- * the cookie's name is the Supabase storage key itself,
- * `sb-<project-ref>-auth-token` (never the `-user` companion), and its
- * value is the stored session JSON, percent-encoded by the writer.
- */
-const AUTH_SESSION_COOKIE_KEY = /^sb-.+-auth-token$/;
 
 export const extractSessionTokenFromCookieHeader = (
   cookieHeader: string | undefined,
@@ -223,4 +307,5 @@ export const lookupAuthUserFromCookie = async (
 ): Promise<AuthUserLookup> =>
   lookupAuthUserFromToken(
     extractSessionTokenFromCookieHeader(req.headers.cookie),
+    req,
   );
