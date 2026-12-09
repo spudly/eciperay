@@ -27,6 +27,10 @@ describe('EditRecipePage', () => {
     mockUploadRecipeImage.mockReset();
     mockUploadRecipeImage.mockResolvedValue('https://cdn.example/recipe.png');
   });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
   test('loads and saves recipe', async () => {
     // The save response carries a slug that differs from the loaded
     // recipe's slug ('test-recipe'): navigation must use the returned
@@ -98,17 +102,31 @@ describe('EditRecipePage', () => {
     await waitFor(() => {
       expect(screen.getByDisplayValue('Test Recipe')).toBeInTheDocument();
     });
-    // Select an image and open the crop dialog for it.
+    // Select an image and open the crop dialog for it. The DS
+    // pending view renders the preview itself (#1056), so the host
+    // learns the image's natural size by decoding it with a
+    // programmatic Image — stub that decoder with a fixed size;
+    // Crop is offered only once the selection has decoded.
+    class StubImage {
+      naturalWidth = 1200;
+      naturalHeight = 900;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(_value: string) {
+        queueMicrotask(() => {
+          this.onload?.();
+        });
+      }
+    }
+    vi.stubGlobal('Image', StubImage);
     const file = new File(['pixels'], 'recipe.png', {type: 'image/png'});
     await userEvent.upload(
       document.querySelector('#recipe-image-upload') as HTMLElement,
       file,
     );
-    const preview = screen.getByAltText('Recipe preview');
-    Object.defineProperty(preview, 'naturalWidth', {value: 1200});
-    Object.defineProperty(preview, 'naturalHeight', {value: 900});
-    fireEvent.load(preview);
-    await userEvent.click(screen.getByRole('button', {name: 'Crop image'}));
+    await userEvent.click(
+      await screen.findByRole('button', {name: 'Crop image'}),
+    );
     expect(
       screen.getByRole('dialog', {name: 'Crop recipe image'}),
     ).toBeInTheDocument();

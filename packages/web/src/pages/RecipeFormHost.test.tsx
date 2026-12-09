@@ -273,9 +273,10 @@ describe('RecipeFormHost (#798 tranche A)', () => {
         await screen.findByRole('button', {name: 'Use image'}),
       ).toBeInTheDocument();
       // The submit guard fires while the staged image is undecided.
-      await userEvent.click(
-        screen.getByRole('button', {name: 'Save Recipe'}),
-      );
+      // The DS pending-image view is a modal dialog (#1056), so the
+      // save button behind it is unreachable by pointer — fireEvent
+      // dispatches the click anyway to exercise the host's guard.
+      fireEvent.click(screen.getByRole('button', {name: 'Save Recipe'}));
       expect(
         await screen.findByText(
           'Use, crop, or discard the selected image before saving.',
@@ -497,42 +498,75 @@ describe('RecipeFormHost (#798 tranche A)', () => {
   });
 
   describe('crop dialog', () => {
+    // stubDecodedImage's vi.stubGlobal must not leak into later
+    // tests in this file: a leaked failing decoder would clear
+    // every pending selection those tests stage.
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    // The DS pending / crop views render the preview image themselves
+    // (#1056, adopted in #814), so the host learns the pending image's
+    // natural size by decoding it with a programmatic Image; stub that
+    // decoder with a fixed natural size (or a decode failure).
+    const stubDecodedImage = (
+      naturalWidth: number,
+      naturalHeight: number,
+      fails = false,
+    ) => {
+      class StubImage {
+        naturalWidth = naturalWidth;
+        naturalHeight = naturalHeight;
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        set src(_value: string) {
+          queueMicrotask(() => {
+            if (fails) {
+              this.onerror?.();
+            } else {
+              this.onload?.();
+            }
+          });
+        }
+      }
+      vi.stubGlobal('Image', StubImage);
+    };
+
     const openCrop = async (container: HTMLElement) => {
+      stubDecodedImage(2000, 1000);
       pickImage(container, pngFile());
-      const preview = await screen.findByAltText('Recipe preview');
-      Object.defineProperty(preview, 'naturalWidth', {value: 2000});
-      Object.defineProperty(preview, 'naturalHeight', {value: 1000});
-      fireEvent.load(preview);
+      // Crop is offered only once the selection has decoded.
       await userEvent.click(
         await screen.findByRole('button', {name: 'Crop image'}),
       );
-      const box = await screen.findByRole('group', {name: /^Crop area/});
-      // The crop dialog's own image load clamps the rect that
-      // opening the dialog already seeded.
-      const cropImg = screen.getByAltText('Image to crop');
-      Object.defineProperty(cropImg, 'naturalWidth', {value: 2000});
-      Object.defineProperty(cropImg, 'naturalHeight', {value: 1000});
-      fireEvent.load(cropImg);
-      return box;
+      expect(
+        await screen.findByRole('button', {name: 'Apply crop'}),
+      ).toBeInTheDocument();
     };
 
-    test('crops with keyboard adjustments and applies the cropped file', async () => {
+    test('crops with the move / grow buttons and applies the cropped file', async () => {
       const cropped = pngFile('cropped.png');
       cropImageFileMock.mockResolvedValue(cropped);
       const {container, onSubmit} = await renderForm();
-      const box = await openCrop(container);
-      box.focus();
-      await userEvent.keyboard('{ArrowRight}');
-      await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
-      await userEvent.keyboard('x');
+      await openCrop(container);
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Move crop area right'}),
+      );
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Grow crop area'}),
+      );
       await userEvent.click(
         screen.getByRole('button', {name: 'Apply crop'}),
       );
       await waitFor(() => {
         expect(cropImageFileMock).toHaveBeenCalledTimes(1);
       });
+      // The nudge moved the rect 5% of the image width right and the
+      // grow step enlarged it from its default size.
+      const rect = cropImageFileMock.mock.calls[0]![1];
+      expect(rect.x).toBeGreaterThan(0);
       expect(
-        screen.queryByRole('group', {name: /^Crop area/}),
+        screen.queryByRole('button', {name: 'Apply crop'}),
       ).not.toBeInTheDocument();
       await userEvent.click(
         screen.getByRole('button', {name: 'Save Recipe'}),
@@ -543,20 +577,116 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       expect(vi.mocked(onSubmit).mock.calls[0]![1]).toBe(cropped);
     });
 
-    test('cancels the crop with Escape, passing the original through', async () => {
+    test('moves the crop area left, up, and down and shrinks it', async () => {
+      const cropped = pngFile('cropped.png');
+      cropImageFileMock.mockResolvedValue(cropped);
       const {container, onSubmit} = await renderForm();
-      const file = pngFile();
-      pickImage(container, file);
-      const preview = await screen.findByAltText('Recipe preview');
-      Object.defineProperty(preview, 'naturalWidth', {value: 2000});
-      Object.defineProperty(preview, 'naturalHeight', {value: 1000});
-      fireEvent.load(preview);
+      await openCrop(container);
+      // Move right and down first so the left / up moves have
+      // somewhere to go (the rect is clamped to the image bounds).
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Move crop area right'}),
+      );
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Move crop area down'}),
+      );
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Move crop area left'}),
+      );
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Move crop area up'}),
+      );
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Shrink crop area'}),
+      );
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Apply crop'}),
+      );
+      await waitFor(() => {
+        expect(cropImageFileMock).toHaveBeenCalledTimes(1);
+      });
+      const rect = cropImageFileMock.mock.calls[0]![1];
+      // The shrink step made the rect smaller than the decoded
+      // image (2000 x 1000) in both dimensions.
+      expect(rect.width).toBeLessThan(2000);
+      expect(rect.height).toBeLessThan(1000);
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Save Recipe'}),
+      );
+      await waitFor(() => {
+        expect(onSubmit).toHaveBeenCalledTimes(1);
+      });
+      expect(vi.mocked(onSubmit).mock.calls[0]![1]).toBe(cropped);
+    });
+
+    test('offers no crop for a selection that decodes with a zero dimension', async () => {
+      const {container} = await renderForm();
+      stubDecodedImage(2000, 0);
+      pickImage(container, pngFile());
+      // The selection stays pending (it is not cleared like an
+      // undecodable one), but with no real height there is no
+      // natural size, so Crop is never offered.
+      expect(
+        await screen.findByRole('button', {name: 'Use image'}),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', {name: 'Crop image'}),
+      ).not.toBeInTheDocument();
+    });
+
+    test('clamps the existing crop rect when the decode reports again', async () => {
+      // A decoder that reports its load twice: the second report
+      // lands after the first already set a crop rect, so the host
+      // clamps that rect into the image bounds instead of minting
+      // a default one.
+      class DoubleReportImage {
+        naturalWidth = 2000;
+        naturalHeight = 1000;
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        set src(_value: string) {
+          queueMicrotask(() => {
+            this.onload?.();
+            this.onload?.();
+          });
+        }
+      }
+      vi.stubGlobal('Image', DoubleReportImage);
+      const cropped = pngFile('cropped.png');
+      cropImageFileMock.mockResolvedValue(cropped);
+      const {container, onSubmit} = await renderForm();
+      pickImage(container, pngFile());
       await userEvent.click(
         await screen.findByRole('button', {name: 'Crop image'}),
       );
-      await userEvent.keyboard('{Escape}');
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Apply crop'}),
+      );
+      await waitFor(() => {
+        expect(cropImageFileMock).toHaveBeenCalledTimes(1);
+      });
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Save Recipe'}),
+      );
+      await waitFor(() => {
+        expect(onSubmit).toHaveBeenCalledTimes(1);
+      });
+      expect(vi.mocked(onSubmit).mock.calls[0]![1]).toBe(cropped);
+    });
+
+    test('cancels the crop, passing the original file through', async () => {
+      const {container, onSubmit} = await renderForm();
+      const file = pngFile();
+      stubDecodedImage(2000, 1000);
+      pickImage(container, file);
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Crop image'}),
+      );
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Cancel crop'}),
+      );
       expect(
-        screen.queryByRole('group', {name: /^Crop area/}),
+        screen.queryByRole('button', {name: 'Apply crop'}),
       ).not.toBeInTheDocument();
       expect(cropImageFileMock).not.toHaveBeenCalled();
       await userEvent.click(
@@ -566,56 +696,6 @@ describe('RecipeFormHost (#798 tranche A)', () => {
         expect(onSubmit).toHaveBeenCalledTimes(1);
       });
       expect(vi.mocked(onSubmit).mock.calls[0]![1]).toBe(file);
-    });
-
-    test('drags the crop box with the pointer', async () => {
-      // jsdom has no pointer capture; the host calls it unguarded.
-      Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', {
-        configurable: true,
-        value: () => {},
-      });
-      const {container} = await renderForm();
-      const box = await openCrop(container);
-      const leftBefore = (box as HTMLElement).style.left;
-      const img = screen.getByAltText('Image to crop');
-      Object.defineProperty(img, 'clientWidth', {value: 500});
-      Object.defineProperty(img, 'clientHeight', {value: 250});
-      // A move with no drag in progress is ignored.
-      fireEvent.pointerMove(box, {clientX: 30, clientY: 30});
-      expect((box as HTMLElement).style.left).toBe(leftBefore);
-      const pointer = userEvent.setup();
-      await pointer.pointer({
-        keys: '[MouseLeft>]',
-        target: box,
-        coords: {clientX: 10, clientY: 10},
-      });
-      await pointer.pointer({
-        target: box,
-        coords: {clientX: 60, clientY: 35},
-      });
-      await pointer.pointer({keys: '[/MouseLeft]', target: box});
-      await waitFor(() => {
-        expect((box as HTMLElement).style.left).not.toBe(leftBefore);
-      });
-      // Dragging the corner handle resizes instead of moving.
-      const widthBefore = (box as HTMLElement).style.width;
-      const corner = box.querySelector('[aria-hidden="true"]');
-      if (!corner) {
-        throw new Error('crop corner handle missing');
-      }
-      await pointer.pointer({
-        keys: '[MouseLeft>]',
-        target: corner,
-        coords: {clientX: 100, clientY: 100},
-      });
-      await pointer.pointer({
-        target: corner,
-        coords: {clientX: 130, clientY: 115},
-      });
-      await pointer.pointer({keys: '[/MouseLeft]', target: corner});
-      await waitFor(() => {
-        expect((box as HTMLElement).style.width).not.toBe(widthBefore);
-      });
     });
 
     test('shows the crop error when cropping fails', async () => {
@@ -640,19 +720,17 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       ).toBeInTheDocument();
     });
 
-    test('keeps crop unavailable when the preview has no natural size', async () => {
+    test('clears an undecodable selection and explains via the image error', async () => {
       const {container} = await renderForm();
+      stubDecodedImage(0, 0, true);
       pickImage(container, pngFile());
-      const preview = await screen.findByAltText('Recipe preview');
-      Object.defineProperty(preview, 'naturalWidth', {value: 0});
-      Object.defineProperty(preview, 'naturalHeight', {value: 0});
-      fireEvent.load(preview);
-      fireEvent.error(preview);
-      const cropButton = screen.getByRole('button', {name: 'Crop image'});
-      expect(cropButton).toHaveProperty('disabled', true);
-      fireEvent.click(cropButton);
       expect(
-        screen.queryByRole('group', {name: /^Crop area/}),
+        await screen.findByText(
+          'That image could not be loaded — discard it and choose a different image.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', {name: 'Use image'}),
       ).not.toBeInTheDocument();
     });
   });
@@ -819,16 +897,13 @@ describe('RecipeFormHost (#798 tranche A)', () => {
         makeRecipeVersionDetail({tips: ['Tip one', 'Tip two']}),
       );
 
-    test('edits, adds, moves, and removes tips', async () => {
+    test('edits, adds, and removes tips', async () => {
       const {onSubmit} = await renderForm({initial: tipsInitial()});
       await userEvent.type(screen.getByLabelText('Tip 1'), '!');
-      await userEvent.click(
-        screen.getByRole('button', {name: 'Move tip 2 up'}),
-      );
       await userEvent.click(screen.getByRole('button', {name: 'Add tip'}));
       await userEvent.type(screen.getByLabelText('Tip 3'), 'Tip three');
       await userEvent.click(
-        screen.getByRole('button', {name: 'Remove tip 1'}),
+        screen.getByRole('button', {name: 'Remove tip 2'}),
       );
       await userEvent.click(
         screen.getByRole('button', {name: 'Save Recipe'}),
@@ -842,21 +917,27 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       ]);
     });
 
-    test('moves a tip down', async () => {
-      const {onSubmit} = await renderForm({initial: tipsInitial()});
-      await userEvent.click(
-        screen.getByRole('button', {name: 'Move tip 1 down'}),
+    test('offers no add action at the 10-tip cap', async () => {
+      const tenTips = recipeVersionDetailToInput(
+        makeRecipeVersionDetail({
+          tips: Array.from({length: 10}, (_, i) => `Tip ${i + 1}`),
+        }),
       );
-      await userEvent.click(
-        screen.getByRole('button', {name: 'Save Recipe'}),
-      );
-      await waitFor(() => {
-        expect(onSubmit).toHaveBeenCalledTimes(1);
-      });
-      expect(vi.mocked(onSubmit).mock.calls[0]![0].tips).toEqual([
-        'Tip two',
-        'Tip one',
-      ]);
+      await renderForm({initial: tenTips});
+      expect(screen.getByLabelText('Tip 10')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', {name: 'Add tip'}),
+      ).not.toBeInTheDocument();
+    });
+
+    test('renders a drag handle per tip (reorder is drag-only in the DS editor, #1056)', async () => {
+      await renderForm({initial: tipsInitial()});
+      expect(
+        screen.getByRole('button', {name: 'Reorder tip 1'}),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', {name: 'Reorder tip 2'}),
+      ).toBeInTheDocument();
     });
   });
 
@@ -913,7 +994,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       ).toBeInTheDocument();
     });
 
-    test('shows the empty state when there is nothing to link', async () => {
+    test('disables linking when there is nothing to link', async () => {
       const base = recipeDetailToInput(makeRecipeDetail());
       const initial: RecipeFormInitial = {
         ...base,
@@ -922,12 +1003,7 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       };
       await renderForm({initial});
       expect(
-        await screen.findByText(
-          'Add ingredient names and steps first, then link them here.',
-        ),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole('button', {name: 'Link ingredients'}),
+        await screen.findByRole('button', {name: 'Link ingredients'}),
       ).toHaveProperty('disabled', true);
     });
 
