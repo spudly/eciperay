@@ -5,7 +5,7 @@ import {http, HttpResponse} from 'msw';
 import {vi} from 'vitest';
 
 import {recipeViewHistoryStorage} from '../lib/recipeViewHistoryStorage.js';
-import {makeCookLog} from '../test/fixtures/recipe.js';
+import {makeCookLog, makeRecipeDetail} from '../test/fixtures/recipe.js';
 import {server} from '../test/msw/server.js';
 import {makeQueryClient, renderWithProviders} from '../test/testUtils.js';
 
@@ -264,6 +264,183 @@ describe('UnifiedLandingPage', () => {
     await waitFor(() => {
       expect(screen.queryByText('How did it go?')).not.toBeInTheDocument();
     });
+  });
+
+  test("signed-in variant: today's meal plan renders a meal entry with its recipe-count subtitle and meal link", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const plan = {
+      id: 'plan-1',
+      userId: 'user-uuid-1',
+      title: 'Weeknight plan',
+      notes: null,
+      startsOn: null,
+      endsOn: null,
+      entryCount: 1,
+      nutrition: null,
+      goalProgress: null,
+      createdAt: '2024-01-01T00:00:00.000Z',
+      updatedAt: '2024-01-02T00:00:00.000Z',
+    };
+    server.use(
+      http.get(`${API}/api/meal-plans`, () => HttpResponse.json([plan])),
+      http.get(`${API}/api/meal-plans/:id`, () =>
+        HttpResponse.json({
+          ...plan,
+          entries: [
+            {
+              type: 'meal',
+              id: 'entry-meal-1',
+              mealId: 'meal-1',
+              sortOrder: 0,
+              quantity: 1,
+              day: today,
+              title: 'Family Dinner',
+              memberCount: 4,
+              recipeCount: 3,
+              nutrition: null,
+            },
+          ],
+        }),
+      ),
+    );
+    await renderWithProviders(<UnifiedLandingPage variant="signed-in" />, {
+      withAuth: false,
+    });
+    expect(await screen.findByText("Today's meal plan")).toBeInTheDocument();
+    expect(await screen.findByText('3 recipes')).toBeInTheDocument();
+    const entryLinks = await screen.findAllByRole('link', {
+      name: /Family Dinner/,
+    });
+    expect(entryLinks.length).toBeGreaterThan(0);
+    for (const entryLink of entryLinks) {
+      expect(entryLink).toHaveAttribute('href', '/meals/meal-1');
+    }
+  });
+
+  test('signed-in variant: recent subtitle falls back to total time when cook time is null', async () => {
+    server.use(
+      http.get(`${API}/api/recipes/:id`, ({params}) =>
+        HttpResponse.json(
+          makeRecipeDetail({
+            id: String(params['id']),
+            cookTimeMin: null,
+            totalTimeMin: 45,
+          }),
+        ),
+      ),
+    );
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-uuid-1');
+    await renderWithProviders(<UnifiedLandingPage variant="signed-in" />, {
+      withAuth: false,
+    });
+    expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+    expect(
+      await screen.findByText('4 servings · 45 min · Satiety —'),
+    ).toBeInTheDocument();
+  });
+
+  test('signed-in variant: recent subtitle omits the time segment when both times are null', async () => {
+    server.use(
+      http.get(`${API}/api/recipes/:id`, ({params}) =>
+        HttpResponse.json(
+          makeRecipeDetail({
+            id: String(params['id']),
+            cookTimeMin: null,
+            totalTimeMin: null,
+          }),
+        ),
+      ),
+    );
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-uuid-1');
+    await renderWithProviders(<UnifiedLandingPage variant="signed-in" />, {
+      withAuth: false,
+    });
+    expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+    expect(
+      await screen.findByText('4 servings · Satiety —'),
+    ).toBeInTheDocument();
+  });
+
+  test('signed-in variant: logs a prune warning stringified when the storage failure is not an Error', async () => {
+    server.use(
+      http.get(`${API}/api/recipes/:id`, () =>
+        HttpResponse.json({error: 'Recipe not found'}, {status: 404}),
+      ),
+    );
+    await recordRecipeView(recipeViewHistoryStorage, 'missing-recipe');
+    const setItemSpy = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- exercises the host's String(error) fallback for non-Error failures
+        throw 'storage unavailable';
+      });
+    try {
+      await renderWithProviders(<UnifiedLandingPage variant="signed-in" />, {
+        withAuth: false,
+      });
+      await waitFor(() => {
+        expect(mockLogger.warn).toHaveBeenCalledWith(
+          'failed to prune a missing recipe from view history',
+          {error: 'storage unavailable'},
+        );
+      });
+    } finally {
+      setItemSpy.mockRestore();
+    }
+  });
+
+  test('signed-in variant: a save completing after its form was replaced does not close the replacement form', async () => {
+    let resolveCreate!: (response: Response) => void;
+    server.use(
+      http.get(`${API}/api/recipes/:id`, ({params}) =>
+        HttpResponse.json(
+          params['id'] === 'recipe-uuid-2'
+            ? makeRecipeDetail({id: 'recipe-uuid-2', title: 'Second Recipe'})
+            : makeRecipeDetail(),
+        ),
+      ),
+      http.post(
+        `${API}/api/recipes/:id/versions/:versionId/cooks`,
+        () =>
+          new Promise<Response>(resolve => {
+            resolveCreate = resolve;
+          }),
+      ),
+    );
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-uuid-1');
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-uuid-2');
+    await renderWithProviders(<UnifiedLandingPage variant="signed-in" />, {
+      withAuth: false,
+    });
+    await screen.findByText('Test Recipe');
+    await screen.findByText('Second Recipe');
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Log a cook of Test Recipe'}),
+    );
+    expect(await screen.findByText('How did it go?')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('radio', {name: 'Rate 4 out of 5 stars'}),
+    );
+    await userEvent.click(screen.getByText('Save'));
+    // Replace the open form with the second recipe's form while the
+    // first save is still in flight: the first save's session token
+    // is now stale, so its completion must not close this form.
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Log a cook of Second Recipe'}),
+    );
+    expect(await screen.findByText('How did it go?')).toBeInTheDocument();
+    await act(async () => {
+      resolveCreate(HttpResponse.json(makeCookLog(), {status: 201}));
+      await new Promise(resolve => {
+        setTimeout(resolve, 50);
+      });
+    });
+    // Give the stale save's onSuccess (invalidation + session check)
+    // a chance to run, then assert the replacement form survived it.
+    await waitFor(() => {
+      expect(screen.getByText('How did it go?')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Second Recipe')).toBeInTheDocument();
   });
 
   test('signed-in variant: Skip does not dismiss the cook log form while its save is pending', async () => {
