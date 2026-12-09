@@ -2,11 +2,11 @@ import {
   readAnalyticsConsent,
   useFeedbackShortcutEnabled,
 } from '@eciperay/client';
-import type {AppShellPageFeedbackBubble} from '@spudly/ui';
 import {createElement, useState} from 'react';
 import {useLocation} from 'react-router-dom';
 
 import {POSTHOG_KEY} from '../lib/env.js';
+import type {AppShellPageFeedbackBubble} from '../pages/AppShellPage.js';
 
 import {FeedbackForm} from './FeedbackForm.js';
 
