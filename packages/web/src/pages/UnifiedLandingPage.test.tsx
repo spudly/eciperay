@@ -1,20 +1,38 @@
 import {LANDING_HERO_TITLE, recordRecipeView} from '@eciperay/client';
-import {screen, waitFor} from '@testing-library/react';
+import {act, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {http, HttpResponse} from 'msw';
+import {vi} from 'vitest';
 
 import {recipeViewHistoryStorage} from '../lib/recipeViewHistoryStorage.js';
 import {makeCookLog} from '../test/fixtures/recipe.js';
 import {server} from '../test/msw/server.js';
-import {renderWithProviders} from '../test/testUtils.js';
+import {makeQueryClient, renderWithProviders} from '../test/testUtils.js';
 
 import {UnifiedLandingPage} from './UnifiedLandingPage.js';
+
+const mockLogger = {
+  trace: vi.fn(),
+  debug: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+};
+
+vi.mock('@eciperay/client', async importOriginal => {
+  const actual = await importOriginal<typeof import('@eciperay/client')>();
+  return {
+    ...actual,
+    useAnalyticsLogger: () => mockLogger,
+  };
+});
 
 const API = 'http://localhost:8080';
 
 describe('UnifiedLandingPage', () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.clearAllMocks();
   });
 
   test('guest variant: hero + sign-in CTAs, public rail, and the five showcases', async () => {
@@ -164,6 +182,120 @@ describe('UnifiedLandingPage', () => {
       expect(submittedBody).toEqual(
         expect.objectContaining({authorStarRating: 4}),
       );
+    });
+  });
+
+  test('signed-in variant: logs a warning when pruning a missing recipe from view history fails', async () => {
+    server.use(
+      http.get(`${API}/api/recipes/:id`, () =>
+        HttpResponse.json({error: 'Recipe not found'}, {status: 404}),
+      ),
+    );
+    await recordRecipeView(recipeViewHistoryStorage, 'missing-recipe');
+    const setItemSpy = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('storage unavailable');
+      });
+    try {
+      await renderWithProviders(<UnifiedLandingPage variant="signed-in" />, {
+        withAuth: false,
+      });
+      expect(
+        await screen.findByText(
+          'Nothing here yet — recipes you peek at will line up here for next time.',
+        ),
+      ).toBeInTheDocument();
+      await waitFor(() => {
+        expect(mockLogger.warn).toHaveBeenCalledWith(
+          'failed to prune a missing recipe from view history',
+          {error: 'storage unavailable'},
+        );
+      });
+    } finally {
+      setItemSpy.mockRestore();
+    }
+  });
+
+  test('signed-in variant: closes the cook log form when its recipe leaves the recent list', async () => {
+    const queryClient = makeQueryClient();
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-uuid-1');
+    await renderWithProviders(<UnifiedLandingPage variant="signed-in" />, {
+      withAuth: false,
+      queryClient,
+    });
+    await screen.findByText('Test Recipe');
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Log a cook of Test Recipe'}),
+    );
+    expect(await screen.findByText('How did it go?')).toBeInTheDocument();
+    // The recipe disappears from the recent list on refetch (its
+    // fetch now 404s, so it is pruned): the open form's recipe is
+    // gone and the host resets the open cook-log state.
+    server.use(
+      http.get(`${API}/api/recipes/:id`, () =>
+        HttpResponse.json({error: 'Recipe not found'}, {status: 404}),
+      ),
+    );
+    await act(async () => {
+      await queryClient.invalidateQueries();
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('How did it go?')).not.toBeInTheDocument();
+    });
+    expect(
+      await screen.findByText(
+        'Nothing here yet — recipes you peek at will line up here for next time.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  test('signed-in variant: dismisses the cook log form via Skip', async () => {
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-uuid-1');
+    await renderWithProviders(<UnifiedLandingPage variant="signed-in" />, {
+      withAuth: false,
+    });
+    await screen.findByText('Test Recipe');
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Log a cook of Test Recipe'}),
+    );
+    expect(await screen.findByText('How did it go?')).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Skip'));
+    await waitFor(() => {
+      expect(screen.queryByText('How did it go?')).not.toBeInTheDocument();
+    });
+  });
+
+  test('signed-in variant: Skip does not dismiss the cook log form while its save is pending', async () => {
+    let resolveCreate!: (response: Response) => void;
+    server.use(
+      http.post(
+        `${API}/api/recipes/:id/versions/:versionId/cooks`,
+        () =>
+          new Promise<Response>(resolve => {
+            resolveCreate = resolve;
+          }),
+      ),
+    );
+    await recordRecipeView(recipeViewHistoryStorage, 'recipe-uuid-1');
+    await renderWithProviders(<UnifiedLandingPage variant="signed-in" />, {
+      withAuth: false,
+    });
+    await screen.findByText('Test Recipe');
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Log a cook of Test Recipe'}),
+    );
+    expect(await screen.findByText('How did it go?')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('radio', {name: 'Rate 4 out of 5 stars'}),
+    );
+    await userEvent.click(screen.getByText('Save'));
+    // The save is in flight: Skip is guarded and the form stays.
+    await userEvent.click(screen.getByText('Skip'));
+    expect(screen.getByText('How did it go?')).toBeInTheDocument();
+    resolveCreate(HttpResponse.json(makeCookLog(), {status: 201}));
+    await waitFor(() => {
+      expect(screen.queryByText('How did it go?')).not.toBeInTheDocument();
     });
   });
 });
