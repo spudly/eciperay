@@ -19,8 +19,22 @@ const config: KnipConfig = {
       ignore: ['src/test/**'],
     },
     'packages/app': {
-      entry: ['App.tsx', 'src/i18n/polyfills.ts'],
-      project: ['src/**/*.ts', 'src/**/*.tsx', '*.tsx', '*.js'],
+      entry: [
+        'App.tsx',
+        'src/i18n/polyfills.ts',
+        // Host React Native Storybook (#991): its own entry chain,
+        // reached via index.storybook.js, not via App.tsx.
+        'Storybook.tsx',
+        '.rnstorybook/main.ts',
+      ],
+      project: [
+        'src/**/*.ts',
+        'src/**/*.tsx',
+        '*.tsx',
+        '*.js',
+        '.rnstorybook/**/*.ts',
+        '.rnstorybook/**/*.tsx',
+      ],
       ignoreDependencies: [
         '@babel/preset-env', // peer dep of @react-native/babel-preset (resolved at build time)
         '@babel/runtime', // peer dep of react-native (implicit runtime helper)

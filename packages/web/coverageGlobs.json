@@ -1,8 +1,7 @@
 {
-  "include": [
-    "src/**/*.{ts,tsx}"
-  ],
+  "include": ["src/**/*.{ts,tsx}"],
   "exclude": [
+    "src/**/*.stories.tsx",
     "src/main.tsx",
     "src/lib/env.ts",
     "src/vite-env.d.ts",

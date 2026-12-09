@@ -27,6 +27,10 @@ packages/theme/logos/generated/
 packages/web/src/i18n/locales/*/messages.ts
 packages/app/src/i18n/locales/*/messages.ts
 
+# Storybook build output (#991) — the Chromatic RN publish step also
+# drops its prebuilt artifact in packages/app/storybook-static
+storybook-static
+
 # cache
 .turbo
 .eslintcache
