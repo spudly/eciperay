@@ -533,6 +533,14 @@ export {
 export {invalidateRecipeQueries} from './invalidateRecipeQueries.js';
 export {createRecipesApi} from './recipesApi.js';
 export {
+  groupRecipesByFirstLetter,
+  groupRecipesByTag,
+  parseRecipeBrowseMode,
+  RECIPE_BROWSE_MODES,
+  type RecipeBrowseMode,
+  type RecipeBrowseSection,
+} from './browseModes.js';
+export {
   createImportApi,
   DUPLICATE_RECIPE_ERROR_CODE,
   isDuplicateRecipeError,
