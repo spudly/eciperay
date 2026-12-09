@@ -1,62 +1,32 @@
-import type {PublicRecipeDiscoveryItem, RecipeDetail} from '@eciperay/types';
+import type {RecipeDetail} from '@eciperay/types';
 
-import {assignDefined} from './assignDefined.js';
 import {queryKeys} from './queryKeys.js';
+import {
+  getRecipeListNextPageParam,
+  toListParams,
+} from './recipeListParams.js';
 import type {RecipeListFilters, RecipeListParams} from './recipesListUrl.js';
 
 export type {RecipeListFilters} from './recipesListUrl.js';
 
-export const RECIPE_LIST_PAGE_SIZE = 20;
+export {
+  getRecipeListNextPageParam,
+  RECIPE_LIST_PAGE_SIZE,
+} from './recipeListParams.js';
+export {
+  discoveryFeedInfiniteQueryOptions,
+  publicRecipeDiscoveryInfiniteQueryOptions,
+} from './discoveryListQuery.js';
 
 type ListRecipesFn = (
   params?: RecipeListParams,
   signal?: AbortSignal,
 ) => Promise<RecipeDetail[]>;
-type ListPublicRecipesFn = (
-  params?: RecipeListParams,
-) => Promise<PublicRecipeDiscoveryItem[]>;
-
-export const getRecipeListNextPageParam = <T>(
-  lastPage: T[],
-  allPages: T[][],
-): number | undefined => {
-  if (lastPage.length < RECIPE_LIST_PAGE_SIZE) {
-    return undefined;
-  }
-  return allPages.flat().length;
-};
 
 export {
   homeRecipeRailQueryOptions,
   homeRecentlyViewedRecipesQueryOptions,
 } from './homeRecipeQueries.js';
-
-const toListParams = (
-  filters: RecipeListFilters,
-  pageParam: number,
-): RecipeListParams => {
-  const params: RecipeListParams = {
-    limit: RECIPE_LIST_PAGE_SIZE,
-    offset: pageParam,
-  };
-  assignDefined(params, {
-    minCalories: filters.minCalories,
-    maxCalories: filters.maxCalories,
-    minProteinG: filters.minProteinG,
-    maxProteinG: filters.maxProteinG,
-    minSatiety: filters.minSatiety,
-    maxSatiety: filters.maxSatiety,
-    sort: filters.sort,
-    sortDir: filters.sortDir,
-  });
-  if (filters.search) {
-    params.search = filters.search;
-  }
-  if (filters.ingredient) {
-    params.ingredient = filters.ingredient;
-  }
-  return params;
-};
 
 export const recipeListInfiniteQueryOptions = (
   list: ListRecipesFn,
@@ -180,16 +150,4 @@ export const sharedWithMeInfiniteQueryOptions = (
   getNextPageParam: getRecipeListNextPageParam,
 });
 
-export const publicRecipeDiscoveryInfiniteQueryOptions = (
-  listPublic: ListPublicRecipesFn,
-  filters: RecipeListFilters = {},
-) => ({
-  queryKey: queryKeys.publicRecipeDiscovery(filters),
-  queryFn: ({pageParam}: {pageParam: number}) =>
-    listPublic({
-      ...toListParams(filters, pageParam),
-      sort: filters.sort ?? 'newest',
-    }),
-  initialPageParam: 0,
-  getNextPageParam: getRecipeListNextPageParam,
-});
+

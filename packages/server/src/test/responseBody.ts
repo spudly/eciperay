@@ -31,6 +31,7 @@ export type ResponseBody = {
   toString: () => string;
   aiLimit: ResponseBody;
   authorDisplayName: ResponseBody;
+  authorId: ResponseBody;
   authorStarRating: ResponseBody;
   calories: ResponseBody;
   caloriesMax: ResponseBody;

@@ -75,6 +75,22 @@ describe('msw handlers', () => {
     expect(unpaged[0]?.title).toBe('Shared Pasta');
   });
 
+  test('covers discovery feed endpoint paging', async () => {
+    const paged = await eciperay.discovery.feed({limit: 1, offset: 0});
+    expect(paged).toHaveLength(1);
+    expect(paged[0]?.title).toBe('Shared Pasta');
+    expect(paged[0]?.id).toBe('public-recipe-1');
+
+    const beyond = await eciperay.discovery.feed({limit: 10, offset: 1});
+    expect(beyond).toEqual([]);
+
+    const response = await fetch('http://localhost:8080/api/discovery/feed');
+    expect(response.ok).toBe(true);
+    const unpaged = (await response.json()) as {title: string}[];
+    expect(unpaged).toHaveLength(1);
+    expect(unpaged[0]?.title).toBe('Shared Pasta');
+  });
+
   test('covers recipe clone endpoint', async () => {
     const cloned = await eciperay.recipes.clone('recipe-uuid-1');
     expect(cloned.id).toBe('cloned-recipe-id');

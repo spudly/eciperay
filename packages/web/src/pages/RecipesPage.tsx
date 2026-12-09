@@ -11,18 +11,22 @@ import {
   invalidateRecipeQueries,
   parseRecipeListFilterValues,
   useDebouncedValue,
+  discoveryFeedInfiniteQueryOptions,
   publicRecipeDiscoveryInfiniteQueryOptions,
   recipeListInfiniteQueryOptions,
   resizedImageUrl,
   sharedWithMeInfiniteQueryOptions,
   useAuth,
+  useDiscoveryCardActions,
   useRecipeListFilters,
+  type DiscoveryCardActionData,
   type RecipeListFilterValues,
 } from '@eciperay/client';
 import type {
   CookLogInput,
   PublicRecipeDiscoveryItem,
   RecipeDetail,
+  SavedRecipeItem,
 } from '@eciperay/types';
 import {useLingui} from '@lingui/react';
 import {
@@ -71,12 +75,22 @@ const formatDiscoveryAuthorName = (
   return trimmed ? trimmed : null;
 };
 
+// Feed items carry their author's user id (#794 tranche 2, for the
+// Follow/Unfollow card action); public-search items do not. The
+// discovery rows are typed as the public item, so the id is read
+// structurally — a string authorId when the row carries one, else null.
+const discoveryAuthorId = (recipe: PublicRecipeDiscoveryItem): string | null =>
+  'authorId' in recipe && typeof recipe.authorId === 'string'
+    ? recipe.authorId
+    : null;
+
 // One discovery-section row, composed exactly as the signed-out
 // Discover host composes its rows (author byline, when there is one,
 // plus the discovery meta line; the DS page only renders the string).
 const toDiscoveryItem = (
   recipe: PublicRecipeDiscoveryItem,
   authorByline: (authorName: string) => string,
+  actions?: DiscoveryCardActionData[],
 ): RecipesPageDiscoveryItem => {
   const authorName = formatDiscoveryAuthorName(recipe.authorDisplayName);
   return {
@@ -85,6 +99,31 @@ const toDiscoveryItem = (
     subtitle: `${authorName ? authorByline(authorName) : ''}${formatDiscoveryListMeta(recipe)}`,
     imageUrl: resizedImageUrl(recipe.imageUrl, 400),
     href: `/recipe/${recipe.id}/${recipe.slug}`,
+    ...(actions && actions.length > 0 ? {actions} : {}),
+  };
+};
+
+// One saved recipe merged into the own list (#794 tranche 2,
+// Stephen's decision 4b): saved recipes are "my stuff" (#409) but are
+// not the viewer's own work, so the row carries the caller-supplied
+// "Saved" badge instead of living in a distinct Saved section, and it
+// gets no log-cook control (cook logs are owner-only, like shared
+// rows). Its destination is the recipe's public permalink, as for
+// shared rows.
+const toSavedItem = (
+  saved: SavedRecipeItem,
+  authorByline: (authorName: string) => string,
+  savedBadgeLabel: string,
+): RecipesPageItem => {
+  const authorName = formatDiscoveryAuthorName(saved.authorDisplayName);
+  return {
+    id: saved.recipeId,
+    href: `/recipe/${saved.recipeId}/${saved.slug}`,
+    title: saved.title,
+    subtitle: `${authorName ? authorByline(authorName) : ''}${formatDiscoveryListMeta(saved)}`,
+    imageUrl: resizedImageUrl(saved.imageUrl, 400),
+    badgeLabel: savedBadgeLabel,
+    canLogCook: false,
   };
 };
 
@@ -109,10 +148,11 @@ const toDiscoveryItem = (
  * `ownLoadMoreErrorMessage` / `onOwnLoadMoreRetry`, which the page renders as
  * the own section's error row.
  *
- * Pagination: the page's end-reached signal (`onLoadMore`) is the discovery
- * section's continuation in the page's contract, and the own section paginates
- * separately on the host's own queries — so the host's handler continues every
- * query that has a next page, each gated on its own fetch state. A failed next
+ * Pagination: the page's end-reached signal fans out to two continuations
+ * (design-system#559): `onLoadMore` is the discovery section's continuation
+ * and `onOwnLoadMore` is the own section's, each gated on its own section's
+ * state — so each host handler continues only its own section's queries,
+ * each gated on its own fetch state. A failed next
  * page latches that query's isFetchNextPageError, automatic loading for it
  * stops instead of cycling retries (the shared pagination pattern re-fires
  * onLoadMore when a fetch completes having added no rows, design-system#285,
@@ -350,6 +390,35 @@ const SignedInRecipesPage = () => {
     };
   }, [writeFilterState]);
 
+  const {session} = useAuth();
+  const userId = session?.user.id ?? 'anonymous';
+
+  // Discovery card actions + the viewer's saved list (#794 tranche 2):
+  // the shared hook owns the saved/following state and the four
+  // actions (Save/Unsave, Not interested, Show less like this,
+  // Follow/Unfollow) both hosts pass into their discovery items.
+  const {savedRecipes, actionsFor} = useDiscoveryCardActions({
+    client: eciperay,
+    userId,
+    labels: {
+      save: i18n._({id: 'discover.actionSave', message: 'Save'}),
+      unsave: i18n._({id: 'discover.actionUnsave', message: 'Unsave'}),
+      notInterested: i18n._({
+        id: 'discover.actionNotInterested',
+        message: 'Not interested',
+      }),
+      showLess: i18n._({
+        id: 'discover.actionShowLess',
+        message: 'Show less like this',
+      }),
+      follow: i18n._({id: 'discover.actionFollow', message: 'Follow author'}),
+      unfollow: i18n._({
+        id: 'discover.actionUnfollow',
+        message: 'Unfollow author',
+      }),
+    },
+  });
+
   const ownQuery = useInfiniteQuery(
     recipeListInfiniteQueryOptions(
       params => eciperay.recipes.list(params),
@@ -362,12 +431,40 @@ const SignedInRecipesPage = () => {
       filters,
     ),
   );
-  const discoveryQuery = useInfiniteQuery(
-    publicRecipeDiscoveryInfiniteQueryOptions(
+  // Signed-in discovery (#794 tranche 2): with no search/filter
+  // active, the discovery section runs on the authenticated ranked
+  // feed (personalized: hides excluded, follows/saves ranked); with a
+  // search or filter active it keeps the #611/#612 public search
+  // (which itself excludes the viewer's hides since tranche 1).
+  const discoverySearchActive = Boolean(
+    values.search.trim() ||
+      values.ingredient.trim() ||
+      values.minCalories.trim() ||
+      values.maxCalories.trim() ||
+      values.minSatiety.trim() ||
+      values.maxSatiety.trim(),
+  );
+  // The two discovery sources are separate infinite queries (only
+  // one enabled at a time): a single useInfiniteQuery call over the
+  // conditional options does not typecheck, because the two sources
+  // carry different item and query-key types.
+  const publicDiscoveryQuery = useInfiniteQuery({
+    ...publicRecipeDiscoveryInfiniteQueryOptions(
       params => eciperay.recipes.listPublic(params),
       filters,
     ),
-  );
+    enabled: discoverySearchActive,
+  });
+  const feedDiscoveryQuery = useInfiniteQuery({
+    ...discoveryFeedInfiniteQueryOptions(
+      params => eciperay.discovery.feed(params),
+      userId,
+    ),
+    enabled: !discoverySearchActive,
+  });
+  const discoveryQuery = discoverySearchActive
+    ? publicDiscoveryQuery
+    : feedDiscoveryQuery;
 
   const ownRecipes = ownQuery.data?.pages.flat() ?? [];
   const sharedRecipes = sharedQuery.data?.pages.flat() ?? [];
@@ -412,7 +509,29 @@ const SignedInRecipesPage = () => {
     }
   }, [ownQuery, sharedQuery]);
 
+  // The continuations are SPLIT by section (design-system#559):
+  // the DS page runs two independent pagination instances — the
+  // discovery instance drives `onLoadMore`, gated on the discovery
+  // section's own state, and the own instance drives
+  // `onOwnLoadMore`, gated on the own section's state only. Wiring
+  // every query through `onLoadMore` alone leaves the own section's
+  // pagination hostage to the discovery instance's gate: a
+  // discovery first-page error (since #794 tranche 2, a ranked-feed
+  // failure) silences the discovery instance, and with no
+  // `onOwnLoadMore` wired the own instance has no continuation at
+  // all — own/shared next pages never load and the own load-more
+  // error never latches (the tranche-2 e2e regression).
   const handleLoadMore = useCallback(() => {
+    if (
+      discoveryQuery.hasNextPage &&
+      !discoveryQuery.isFetchingNextPage &&
+      !discoveryQuery.isFetchNextPageError
+    ) {
+      void discoveryQuery.fetchNextPage();
+    }
+  }, [discoveryQuery]);
+
+  const handleOwnLoadMore = useCallback(() => {
     if (
       ownQuery.hasNextPage &&
       !ownQuery.isFetchingNextPage &&
@@ -427,14 +546,7 @@ const SignedInRecipesPage = () => {
     ) {
       void sharedQuery.fetchNextPage();
     }
-    if (
-      discoveryQuery.hasNextPage &&
-      !discoveryQuery.isFetchingNextPage &&
-      !discoveryQuery.isFetchNextPageError
-    ) {
-      void discoveryQuery.fetchNextPage();
-    }
-  }, [ownQuery, sharedQuery, discoveryQuery]);
+  }, [ownQuery, sharedQuery]);
 
   // The cook-log form's open state: DS 14's RecipesPage renders ONE
   // expanded form from the `cookLogForm` data prop (#687), so a single
@@ -536,12 +648,40 @@ const SignedInRecipesPage = () => {
     badgeLabel: recipe.sharedVia === 'family' ? 'Family' : 'Shared',
   }));
 
+  // Saved recipes merged into the own list with the "Saved" badge
+  // (#794 tranche 2, Stephen's decision 4b — NOT a distinct section):
+  // appended after own + shared, skipping any recipe already present
+  // in either (a saved own/shared recipe renders once, in its primary
+  // form). Under an active search/filter the personal area is the
+  // filtered own/shared lists, so unfiltered saved rows stay out
+  // until the search clears.
+  const ownAndSharedIds = new Set([
+    ...ownRecipes.map(recipe => recipe.id),
+    ...sharedRecipes.map(recipe => recipe.id),
+  ]);
+  const savedItems: RecipesPageItem[] = discoverySearchActive
+    ? []
+    : savedRecipes
+        .filter(saved => !ownAndSharedIds.has(saved.recipeId))
+        .map(saved =>
+          toSavedItem(
+            saved,
+            authorName =>
+              i18n._({
+                id: 'recipes.authorByline',
+                message: 'By {authorName} · ',
+                values: {authorName},
+              }),
+            i18n._({id: 'recipes.savedBadge', message: 'Saved'}),
+          ),
+        );
+
   return (
     <>
       <RecipesPageView
         title="Recipes"
         ownTitle={i18n._({id: 'recipes.ownTitle', message: 'Your recipes'})}
-        ownRecipes={[...ownItems, ...sharedItems]}
+        ownRecipes={[...ownItems, ...sharedItems, ...savedItems]}
         loadingOwn={ownQuery.isLoading || sharedQuery.isLoading}
         ownErrorMessage={ownErrorMessage}
         isFetchingNextOwnPage={
@@ -551,11 +691,22 @@ const SignedInRecipesPage = () => {
         onOwnLoadMoreRetry={handleOwnLoadMoreRetry}
         discoveryTitle="Discover"
         discoveryRecipes={discoveryRecipes.map(recipe =>
-          toDiscoveryItem(recipe, authorName =>
-            i18n._({
-              id: 'recipes.authorByline',
-              message: 'By {authorName} · ',
-              values: {authorName},
+          toDiscoveryItem(
+            recipe,
+            authorName =>
+              i18n._({
+                id: 'recipes.authorByline',
+                message: 'By {authorName} · ',
+                values: {authorName},
+              }),
+            // Signed-in discovery items carry the four card actions
+            // (#794 tranche 2); feed items also carry their author's
+            // id, which is what enables the Follow/Unfollow action —
+            // public-search items have no author id and get the
+            // other three.
+            actionsFor({
+              id: recipe.id,
+              authorId: discoveryAuthorId(recipe),
             }),
           ),
         )}
@@ -629,6 +780,7 @@ const SignedInRecipesPage = () => {
             : null
         }
         onLoadMore={handleLoadMore}
+        onOwnLoadMore={handleOwnLoadMore}
         search={controls.search}
         onSearchChange={controls.onSearchChange}
       />

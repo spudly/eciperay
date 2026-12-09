@@ -3,6 +3,7 @@ import type {RecipeDetail} from '@eciperay/types';
 import {makeRecipeDetail} from './test/fixtures/recipe.js';
 import {HOME_RECIPE_RAIL_COUNT} from './homeCopy.js';
 import {
+  discoveryFeedInfiniteQueryOptions,
   getRecipeListNextPageParam,
   homeRecipeRailQueryOptions,
   homeRecentlyViewedRecipesQueryOptions,
@@ -368,6 +369,17 @@ describe('recipeListQuery', () => {
       sort: 'rating',
       limit: RECIPE_LIST_PAGE_SIZE,
       offset: 20,
+    });
+  });
+
+  test('builds discovery feed infinite query options with offset paging (#794 tranche 2)', async () => {
+    const feed = jest.fn().mockResolvedValue([{id: 'feed-1'}]);
+    const options = discoveryFeedInfiniteQueryOptions(feed, 'user-1');
+    expect(options.queryKey).toEqual(['discoveryFeed', 'user-1']);
+    await options.queryFn({pageParam: 40});
+    expect(feed).toHaveBeenCalledWith({
+      limit: RECIPE_LIST_PAGE_SIZE,
+      offset: 40,
     });
   });
 

@@ -202,9 +202,9 @@ describe('RecipesPage', () => {
     });
   });
 
-  test('discovery section shows the empty-feed title when the public feed is empty and no search was entered (#616)', async () => {
+  test('discovery section shows the empty-feed title when the ranked feed is empty and no search was entered (#616, #794 tranche 2)', async () => {
     server.use(
-      http.get('http://localhost:8080/api/public/recipes', () =>
+      http.get('http://localhost:8080/api/discovery/feed', () =>
         HttpResponse.json([]),
       ),
     );
@@ -633,7 +633,7 @@ describe('RecipesPage', () => {
 
   test('omits the byline on discovery rows whose author has no display name (#498)', async () => {
     server.use(
-      http.get('http://localhost:8080/api/public/recipes', () =>
+      http.get('http://localhost:8080/api/discovery/feed', () =>
         HttpResponse.json([
           {
             id: 'public-recipe-1',
@@ -647,6 +647,10 @@ describe('RecipesPage', () => {
             imageUrl: null,
             visibility: 'public',
             authorDisplayName: null,
+            authorId: 'chef-alex-user-id',
+            discoveryScore: 3,
+            fromFollowee: false,
+            savedByFollowee: false,
             updatedAt: '2024-01-01T00:00:00.000Z',
             tags: [],
             communityRating: null,
@@ -1340,10 +1344,14 @@ describe('RecipesPage', () => {
         sharedCalls += 1;
         return HttpResponse.json(makeOwnPage('Solo Shared', 1));
       }),
-      http.get('http://localhost:8080/api/public/recipes', () => {
+      http.get('http://localhost:8080/api/discovery/feed', () => {
         discoveryCalls += 1;
         return HttpResponse.json([
           {
+            authorId: 'chef-alex-user-id',
+            discoveryScore: 3,
+            fromFollowee: false,
+            savedByFollowee: false,
             id: 'disc-solo',
             slug: 'disc-solo',
             title: 'Disc Solo',
@@ -1385,7 +1393,7 @@ describe('RecipesPage', () => {
   test('a failed discovery next page keeps its rows and shows no first-load error', async () => {
     let discoveryCalls = 0;
     server.use(
-      http.get('http://localhost:8080/api/public/recipes', ({request}) => {
+      http.get('http://localhost:8080/api/discovery/feed', ({request}) => {
         const offset = Number(
           new URL(request.url).searchParams.get('offset') ?? 0,
         );
@@ -1437,9 +1445,9 @@ describe('RecipesPage', () => {
     resetWindowScroll();
   });
 
-  test('shows the discovery error when the public feed fails its first load', async () => {
+  test('shows the discovery error when the ranked feed fails its first load', async () => {
     server.use(
-      http.get('http://localhost:8080/api/public/recipes', () =>
+      http.get('http://localhost:8080/api/discovery/feed', () =>
         HttpResponse.json({error: 'boom'}, {status: 500}),
       ),
     );
@@ -1451,6 +1459,98 @@ describe('RecipesPage', () => {
         ),
       ).toBeInTheDocument();
     });
+  });
+
+  test('own pagination continues while the ranked feed is in its first-page error state', async () => {
+    // Regression (design-system#559 wiring, the #794 tranche-2 e2e
+    // failure): the DS page's discovery pagination instance is
+    // gated off while the discovery error shows, so own pagination
+    // can only fire through the own instance's `onOwnLoadMore`
+    // continuation. With every query wired through the discovery
+    // continuation alone, this scroll fetched nothing at all.
+    server.use(
+      http.get('http://localhost:8080/api/discovery/feed', () =>
+        HttpResponse.json({error: 'boom'}, {status: 500}),
+      ),
+      http.get('http://localhost:8080/api/recipes', ({request}) => {
+        const offset = Number(
+          new URL(request.url).searchParams.get('offset') ?? 0,
+        );
+        return HttpResponse.json(
+          offset === 0
+            ? makeOwnPage('Own', 20)
+            : makeOwnPage('Own', 21).slice(20),
+        );
+      }),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Own 0')).toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          "We couldn't load public recipes. Check your connection and try again.",
+        ),
+      ).toBeInTheDocument();
+    });
+    await scrollWindowToEnd();
+    await waitFor(() => {
+      expect(screen.getByText('Own 20')).toBeInTheDocument();
+    });
+    resetWindowScroll();
+  });
+
+  test('a failed own next page latches its error row and retries manually while the ranked feed is in its error state', async () => {
+    // The failed-next-page half of the same regression (the e2e
+    // manual-retry case): the own next page is never even requested
+    // when the discovery gate silences the only continuation, so
+    // the load-more error never latches and no retry is offered.
+    let failNextPage = true;
+    let ownNextCalls = 0;
+    server.use(
+      http.get('http://localhost:8080/api/discovery/feed', () =>
+        HttpResponse.json({error: 'boom'}, {status: 500}),
+      ),
+      http.get('http://localhost:8080/api/recipes', ({request}) => {
+        const offset = Number(
+          new URL(request.url).searchParams.get('offset') ?? 0,
+        );
+        if (offset === 0) {
+          return HttpResponse.json(makeOwnPage('Own', 20));
+        }
+        ownNextCalls += 1;
+        if (failNextPage) {
+          return HttpResponse.json({error: 'boom'}, {status: 500});
+        }
+        return HttpResponse.json(makeOwnPage('Own', 21).slice(20));
+      }),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Own 0')).toBeInTheDocument();
+    });
+    await scrollWindowToEnd();
+    await waitFor(() => {
+      expect(
+        screen.getByText("Couldn't load more recipes."),
+      ).toBeInTheDocument();
+    });
+    const attemptsWhenErrorSurfaced = ownNextCalls;
+    expect(attemptsWhenErrorSurfaced).toBeGreaterThanOrEqual(1);
+    // No further automatic attempts happen while the error stands.
+    await scrollWindowToEnd();
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 300));
+    });
+    expect(ownNextCalls).toBe(attemptsWhenErrorSurfaced);
+    // The manual retry loads the page once the endpoint recovers.
+    failNextPage = false;
+    fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
+    await waitFor(() => {
+      expect(screen.getByText('Own 20')).toBeInTheDocument();
+    });
+    resetWindowScroll();
   });
 
   test('discovery section shows the search empty title when a search matches no public recipes', async () => {
@@ -1528,6 +1628,201 @@ describe('RecipesPage', () => {
     await waitFor(() => {
       expect(screen.queryByText('How did it go?')).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('RecipesPage discovery actions + saved merge (#794 tranche 2)', () => {
+  test('signed-in discovery items carry the four card actions and Save fires the save call', async () => {
+    let saveCalls = 0;
+    server.use(
+      http.put(
+        'http://localhost:8080/api/discovery/saved/:id',
+        () => {
+          saveCalls += 1;
+          return HttpResponse.json(
+            {
+              userId: 'test-user',
+              recipeId: 'public-recipe-1',
+              createdAt: '2024-01-01T00:00:00.000Z',
+            },
+            {status: 201},
+          );
+        },
+      ),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      // The signed-in page renders the title more than once (the
+      // pattern the other signed-in tests in this file follow).
+      expect(screen.getAllByText('Shared Pasta').length).toBeGreaterThan(0);
+    });
+    // The DS card renders an overflow-menu trigger named for the card.
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Actions for Shared Pasta'}),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', {name: 'Save'}),
+      ).toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole('button', {name: 'Not interested'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {name: 'Show less like this'}),
+    ).toBeInTheDocument();
+    // The feed item carries its author's id, so Follow is offered.
+    expect(
+      screen.getByRole('button', {name: 'Follow author'}),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', {name: 'Save'}));
+    await waitFor(() => {
+      expect(saveCalls).toBe(1);
+    });
+  });
+
+  test('a saved discovery item reads Unsave in its actions menu', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/discovery/saved', () =>
+        HttpResponse.json([
+          {
+            userId: 'test-user',
+            recipeId: 'public-recipe-1',
+            createdAt: '2024-01-01T00:00:00.000Z',
+            slug: 'shared-pasta',
+            title: 'Shared Pasta',
+            description: 'A public recipe',
+            servings: 4,
+            yieldText: null,
+            prepTimeMin: 10,
+            cookTimeMin: 25,
+            totalTimeMin: null,
+            imageUrl: null,
+            visibility: 'public',
+            authorDisplayName: 'Chef Alex',
+            updatedAt: '2024-01-01T00:00:00.000Z',
+            tags: [],
+            communityRating: null,
+            satietyScore: null,
+            nutritionStatus: null,
+            calories: null,
+            proteinG: null,
+            carbsG: null,
+            fatG: null,
+          },
+        ]),
+      ),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', {name: 'Actions for Shared Pasta'}),
+      ).toBeInTheDocument();
+    });
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Actions for Shared Pasta'}),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', {name: 'Unsave'}),
+      ).toBeInTheDocument();
+    });
+    expect(
+      screen.queryByRole('button', {name: 'Save'}),
+    ).not.toBeInTheDocument();
+  });
+
+  test('saved recipes merge into the own list with a Saved badge, not a section', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/discovery/saved', () =>
+        HttpResponse.json([
+          {
+            userId: 'test-user',
+            recipeId: 'saved-recipe-1',
+            createdAt: '2024-01-01T00:00:00.000Z',
+            slug: 'saved-soup',
+            title: 'Saved Soup',
+            description: 'A saved recipe',
+            servings: 2,
+            yieldText: null,
+            prepTimeMin: 5,
+            cookTimeMin: 15,
+            totalTimeMin: null,
+            imageUrl: null,
+            visibility: 'public',
+            authorDisplayName: 'Chef Alex',
+            updatedAt: '2024-01-01T00:00:00.000Z',
+            tags: [],
+            communityRating: null,
+            satietyScore: null,
+            nutritionStatus: null,
+            calories: null,
+            proteinG: null,
+            carbsG: null,
+            fatG: null,
+          },
+        ]),
+      ),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Saved Soup')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+    // Decision 4b: no distinct Saved section heading.
+    expect(screen.queryByText('Saved recipes')).not.toBeInTheDocument();
+  });
+
+  test('a saved recipe with no author display name merges in without a byline', async () => {
+    // The author byline is omitted entirely when the author has no
+    // display name (#498, mirrored in the saved-item mapping): the
+    // merged row's subtitle is the discovery meta line alone.
+    server.use(
+      http.get('http://localhost:8080/api/discovery/saved', () =>
+        HttpResponse.json([
+          {
+            userId: 'test-user',
+            recipeId: 'saved-recipe-anon',
+            createdAt: '2024-01-01T00:00:00.000Z',
+            slug: 'saved-anon-soup',
+            title: 'Saved Anon Soup',
+            description: 'A saved recipe',
+            servings: 2,
+            yieldText: null,
+            prepTimeMin: 5,
+            cookTimeMin: 15,
+            totalTimeMin: null,
+            imageUrl: null,
+            visibility: 'public',
+            authorDisplayName: null,
+            updatedAt: '2024-01-01T00:00:00.000Z',
+            tags: [],
+            communityRating: null,
+            satietyScore: null,
+            nutritionStatus: null,
+            calories: null,
+            proteinG: null,
+            carbsG: null,
+            fatG: null,
+          },
+        ]),
+      ),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Saved Anon Soup')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+    // The saved row itself carries no byline segment (the discovery
+    // row below it keeps its own "By Chef Alex" byline): neither of
+    // the row's links (image + text) names a "By …" byline.
+    const savedLinks = screen.getAllByRole('link', {
+      name: /Saved Anon Soup/,
+    });
+    expect(savedLinks.length).toBeGreaterThan(0);
+    for (const link of savedLinks) {
+      expect(link.getAttribute('aria-label')).not.toContain('By ');
+    }
   });
 });
 

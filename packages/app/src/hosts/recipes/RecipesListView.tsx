@@ -1,4 +1,6 @@
 import type {
+  DiscoveryCardActionData,
+  DiscoveryActionItem,
   RecipesListViewProps,
 } from '@eciperay/client';
 import {
@@ -20,6 +22,7 @@ import type {
   CookLogInput,
   PublicRecipeDiscoveryItem,
   RecipeDetail,
+  SavedRecipeItem,
 } from '@eciperay/types';
 import {
   RecipesPage,
@@ -76,6 +79,15 @@ type RecipesListViewOwnProps = Omit<
   /** The load-more error row's retry intent. */
   onLoadMoreRetry?: () => void;
   /**
+   * The own section's pagination continuation (design-system#559):
+   * the DS page's own pagination instance drives this callback,
+   * gated on the own section's state only — distinct from
+   * `onLoadMore`, which is the discovery section's continuation.
+   * Without it, a discovery-section error state silences the whole
+   * list's end-reached signal and own/shared next pages never load.
+   */
+  onOwnLoadMore?: () => void;
+  /**
    * The own list's first-load failure, composed by the screen (which owns the
    * infinite query): the page renders it as the own section's error state
    * (`ownErrorMessage`), distinct from the load-more failure above.
@@ -87,6 +99,24 @@ type RecipesListViewOwnProps = Omit<
    * the mapping that used to live in SharedWithMeView).
    */
   sharedRecipes?: RecipeDetail[];
+  /**
+   * The viewer's saved recipes (#794 tranche 2, Stephen's decision
+   * 4b): the view merges them into the own section after the shared
+   * rows, each carrying the "Saved" badge — there is no distinct
+   * Saved section. The screen supplies them unfiltered (it empties
+   * the list while a search/filter is active, mirroring the web
+   * host).
+   */
+  savedRecipes?: SavedRecipeItem[];
+  /**
+   * Builds the discovery card actions for one item (#794 tranche 2):
+   * the screen owns the shared discovery-actions hook and passes its
+   * builder through, so the view stays a pure mapping. Absent (the
+   * signed-out / demo compositions), discovery items get no actions.
+   */
+  discoveryActionsFor?: (
+    item: DiscoveryActionItem,
+  ) => DiscoveryCardActionData[];
   /**
    * Public discovery recipes: the view maps them into the page's discovery
    * section under the same filter state as the own section.
@@ -135,6 +165,15 @@ const formatDiscoveryAuthorName = (
   return trimmed ? trimmed : null;
 };
 
+// Feed items carry their author's user id (#794 tranche 2, for the
+// Follow/Unfollow card action); public-search items do not. The
+// discovery rows are typed as the public item, so the id is read
+// structurally — a string authorId when the row carries one, else null.
+const discoveryAuthorId = (recipe: PublicRecipeDiscoveryItem): string | null =>
+  'authorId' in recipe && typeof recipe.authorId === 'string'
+    ? recipe.authorId
+    : null;
+
 // One discovery-section row, composed exactly as the web host composes
 // its rows (author byline, when there is one, plus the discovery meta
 // line; the DS page only renders the string). The destination is the
@@ -143,6 +182,7 @@ const formatDiscoveryAuthorName = (
 const toDiscoveryItem = (
   recipe: PublicRecipeDiscoveryItem,
   authorByline: (authorName: string) => string,
+  actions?: DiscoveryCardActionData[],
 ): RecipesPageDiscoveryItem => {
   const authorName = formatDiscoveryAuthorName(recipe.authorDisplayName);
   return {
@@ -151,6 +191,7 @@ const toDiscoveryItem = (
     subtitle: `${authorName ? authorByline(authorName) : ''}${formatDiscoveryListMeta(recipe)}`,
     imageUrl: recipe.imageUrl,
     href: buildRecipePermalink(WEB_APP_BASE_URL, recipe),
+    ...(actions && actions.length > 0 ? {actions} : {}),
   };
 };
 
@@ -176,12 +217,15 @@ export const RecipesListView = ({
   isLoading,
   recipes,
   sharedRecipes = [],
+  savedRecipes = [],
+  discoveryActionsFor,
   discoveryRecipes = [],
   loadingDiscovery = false,
   discoveryErrorMessage,
   isFetchingNextOwnPage = false,
   isFetchingNextPage,
   onLoadMore,
+  onOwnLoadMore,
   search,
   onSearchChange,
   loadMoreErrorMessage,
@@ -292,17 +336,46 @@ export const RecipesListView = ({
     canLogCook: false,
   }));
 
+  // Saved recipes merged into the own section with the "Saved" badge
+  // (#794 tranche 2, Stephen's decision 4b — NOT a distinct section),
+  // mirroring the web host: after own + shared, skipping any recipe
+  // already present in either, with the public permalink destination
+  // and no log-cook control (cook logs are owner-only).
+  const ownAndSharedIds = new Set([
+    ...recipes.map(recipe => recipe.id),
+    ...sharedRecipes.map(recipe => recipe.id),
+  ]);
+  const savedItems: RecipesPageItem[] = savedRecipes
+    .filter(saved => !ownAndSharedIds.has(saved.recipeId))
+    .map(saved => {
+      const authorName = formatDiscoveryAuthorName(saved.authorDisplayName);
+      return {
+        id: saved.recipeId,
+        href: buildRecipePermalink(WEB_APP_BASE_URL, {
+          id: saved.recipeId,
+          slug: saved.slug,
+        }),
+        title: saved.title,
+        subtitle: `${authorName ? `By ${authorName} · ` : ''}${formatDiscoveryListMeta(saved)}`,
+        imageUrl: saved.imageUrl,
+        badgeLabel: 'Saved',
+        canLogCook: false,
+      };
+    });
+
   // The unified page (#412): the own section is the user's created
   // recipes followed by the recipes shared with them, and the
   // discovery section below it carries the public catalog — both
   // under the page's one search / filter state, with each section's
-  // pagination and errors carried on its own props (the host's
-  // onLoadMore stays the shared end-reached signal; the screen
-  // coordinates which queries it continues).
+  // pagination and errors carried on its own props (design-system
+  // #559: `onLoadMore` continues the discovery section and
+  // `onOwnLoadMore` continues the own section, each gated on its
+  // own section's state; the screen coordinates which queries each
+  // continuation drives).
   return (
     <RecipesPage
       ownTitle={i18n._({id: 'recipes.ownTitle', message: 'Your recipes'})}
-      ownRecipes={[...items, ...sharedItems]}
+      ownRecipes={[...items, ...sharedItems, ...savedItems]}
       loadingOwn={isLoading}
       ownErrorMessage={ownErrorMessage ?? null}
       isFetchingNextOwnPage={isFetchingNextOwnPage}
@@ -312,11 +385,21 @@ export const RecipesListView = ({
       ownLoadMoreRetryLabel="Try again"
       discoveryTitle="Discover"
       discoveryRecipes={discoveryRecipes.map(recipe =>
-        toDiscoveryItem(recipe, authorName =>
-          i18n._({
-            id: 'recipes.authorByline',
-            message: 'By {authorName} · ',
-            values: {authorName},
+        toDiscoveryItem(
+          recipe,
+          authorName =>
+            i18n._({
+              id: 'recipes.authorByline',
+              message: 'By {authorName} · ',
+              values: {authorName},
+            }),
+          // Signed-in discovery items carry the four card actions
+          // (#794 tranche 2) when the screen supplies the builder;
+          // feed items also carry their author's id, which enables
+          // the Follow/Unfollow action.
+          discoveryActionsFor?.({
+            id: recipe.id,
+            authorId: discoveryAuthorId(recipe),
           }),
         ),
       )}
@@ -344,6 +427,7 @@ export const RecipesListView = ({
           : null
       }
       onLoadMore={onLoadMore}
+      onOwnLoadMore={onOwnLoadMore}
       search={search}
       onSearchChange={onSearchChange}
     />

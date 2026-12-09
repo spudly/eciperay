@@ -1,7 +1,10 @@
 import {
+  discoveryFeedInfiniteQueryOptions,
   publicRecipeDiscoveryInfiniteQueryOptions,
   recipeListInfiniteQueryOptions,
   sharedWithMeInfiniteQueryOptions,
+  useAuth,
+  useDiscoveryCardActions,
   useRecipeListFilters,
 } from '@eciperay/client';
 import {useLingui} from '@lingui/react';
@@ -53,6 +56,34 @@ type Props = {
 export const RecipesScreen = ({navigation}: Props) => {
   const {i18n} = useLingui();
   const {filters, controls} = useRecipeListFilters();
+  const {session} = useAuth();
+  const userId = session?.user.id ?? 'anonymous';
+
+  // Discovery card actions + the viewer's saved list (#794 tranche
+  // 2): the shared client hook owns the saved/following state and
+  // the four actions both hosts pass into their discovery items.
+  const {savedRecipes, actionsFor} = useDiscoveryCardActions({
+    client: eciperay,
+    userId,
+    enabled: session !== null,
+    labels: {
+      save: i18n._({id: 'discover.actionSave', message: 'Save'}),
+      unsave: i18n._({id: 'discover.actionUnsave', message: 'Unsave'}),
+      notInterested: i18n._({
+        id: 'discover.actionNotInterested',
+        message: 'Not interested',
+      }),
+      showLess: i18n._({
+        id: 'discover.actionShowLess',
+        message: 'Show less like this',
+      }),
+      follow: i18n._({id: 'discover.actionFollow', message: 'Follow author'}),
+      unfollow: i18n._({
+        id: 'discover.actionUnfollow',
+        message: 'Unfollow author',
+      }),
+    },
+  });
   const [headerSearchExpanded, setHeaderSearchExpanded] = useState(false);
 
   const expandHeaderSearch = useCallback(() => {
@@ -107,12 +138,45 @@ export const RecipesScreen = ({navigation}: Props) => {
       filters,
     ),
   );
-  const discoveryQuery = useInfiniteQuery(
-    publicRecipeDiscoveryInfiniteQueryOptions(
+  // Signed-in discovery (#794 tranche 2, mirroring the web host):
+  // with no search/filter active, the discovery section runs on the
+  // authenticated ranked feed; with a search or filter active it
+  // keeps the #611/#612 public search (hide-excluding since
+  // tranche 1).
+  const discoverySearchActive = Boolean(
+    filters.search?.trim() ||
+      filters.ingredient?.trim() ||
+      filters.minCalories != null ||
+      filters.maxCalories != null ||
+      filters.minSatiety != null ||
+      filters.maxSatiety != null,
+  );
+  // The ranked feed is an authenticated endpoint: a viewer with no
+  // session (the signed-out composition — in the app this screen is
+  // auth-gated, so that is the test/demo composition) keeps the
+  // public catalog, as do search/filter queries.
+  const useRankedFeed = session !== null && !discoverySearchActive;
+  // The two discovery sources are separate infinite queries (only
+  // one enabled at a time): a single useInfiniteQuery call over the
+  // conditional options does not typecheck, because the two sources
+  // carry different item and query-key types.
+  const publicDiscoveryQuery = useInfiniteQuery({
+    ...publicRecipeDiscoveryInfiniteQueryOptions(
       params => eciperay.recipes.listPublic(params),
       filters,
     ),
-  );
+    enabled: !useRankedFeed,
+  });
+  const feedDiscoveryQuery = useInfiniteQuery({
+    ...discoveryFeedInfiniteQueryOptions(
+      params => eciperay.discovery.feed(params),
+      userId,
+    ),
+    enabled: useRankedFeed,
+  });
+  const discoveryQuery = useRankedFeed
+    ? feedDiscoveryQuery
+    : publicDiscoveryQuery;
 
   const recipes = ownQuery.data?.pages.flat() ?? [];
   const sharedRecipes = sharedQuery.data?.pages.flat() ?? [];
@@ -171,7 +235,29 @@ export const RecipesScreen = ({navigation}: Props) => {
   // page stops automatic loading for that query instead of cycling
   // retries, and the own section's load-more error row offers the
   // manual retry (#371, mirroring the web hosts in #319).
+  //
+  // The continuations are SPLIT by section (design-system#559): the
+  // DS page runs two independent pagination instances — the discovery
+  // instance drives `onLoadMore` and is gated on the discovery
+  // section's own state, and the own instance drives `onOwnLoadMore`
+  // and is gated on the own section's state only. Wiring every query
+  // through `onLoadMore` alone leaves the own section's pagination
+  // hostage to the discovery instance's gate: a discovery first-page
+  // error (since #794 tranche 2, a ranked-feed failure) silences the
+  // discovery instance, and with no `onOwnLoadMore` wired the own
+  // instance has no continuation at all — own/shared next pages
+  // never load and the own load-more error never latches.
   const loadMore = useCallback(() => {
+    if (
+      discoveryQuery.hasNextPage &&
+      !discoveryQuery.isFetchingNextPage &&
+      !discoveryQuery.isFetchNextPageError
+    ) {
+      void discoveryQuery.fetchNextPage();
+    }
+  }, [discoveryQuery]);
+
+  const loadMoreOwn = useCallback(() => {
     if (
       ownQuery.hasNextPage &&
       !ownQuery.isFetchingNextPage &&
@@ -186,14 +272,7 @@ export const RecipesScreen = ({navigation}: Props) => {
     ) {
       void sharedQuery.fetchNextPage();
     }
-    if (
-      discoveryQuery.hasNextPage &&
-      !discoveryQuery.isFetchingNextPage &&
-      !discoveryQuery.isFetchNextPageError
-    ) {
-      void discoveryQuery.fetchNextPage();
-    }
-  }, [ownQuery, sharedQuery, discoveryQuery]);
+  }, [ownQuery, sharedQuery]);
 
   return (
     <RecipesListView
@@ -202,6 +281,8 @@ export const RecipesScreen = ({navigation}: Props) => {
       isLoading={ownQuery.isLoading || sharedQuery.isLoading}
       recipes={recipes}
       sharedRecipes={sharedRecipes}
+      savedRecipes={discoverySearchActive ? [] : savedRecipes}
+      discoveryActionsFor={actionsFor}
       discoveryRecipes={discoveryRecipes}
       loadingDiscovery={discoveryQuery.isLoading}
       discoveryErrorMessage={
@@ -219,6 +300,7 @@ export const RecipesScreen = ({navigation}: Props) => {
       }
       isFetchingNextPage={discoveryQuery.isFetchingNextPage}
       onLoadMore={loadMore}
+      onOwnLoadMore={loadMoreOwn}
       loadMoreErrorMessage={loadMoreErrorMessage}
       onLoadMoreRetry={handleOwnLoadMoreRetry}
     />
