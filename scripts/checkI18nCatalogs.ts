@@ -118,6 +118,9 @@ export const runCheckI18nCatalogsCli = (
       core: catalogIds(fs.readFileSync(paths.core(locale), 'utf8')),
       web: catalogIds(fs.readFileSync(paths.web(locale), 'utf8')),
       app: catalogIds(fs.readFileSync(paths.app(locale), 'utf8')),
+      // Client has no catalog of its own: its ids live in the core or
+      // either host catalog (see findMissingCatalogIds).
+      client: [],
     };
     for (const miss of findMissingCatalogIds({
       referenced: {
