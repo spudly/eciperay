@@ -25,30 +25,14 @@ export type RecipeSharingPlatform = {
 };
 
 /**
- * The recipe sharing/visibility panel's host logic, shared by both
- * hosts since #676 (B7 T1, eciperay#552; #438 Part 3 in the app): the
- * pending-selection state, the publishing-consent flow, the share-token
- * state, and the two mutations live here, and the panel crosses into
- * RecipeDetailPage as its `sharing` data prop (RecipeSharingView's
- * view-model). The typed client is passed in by the host; share
- * execution stays at the host's edge (see RecipeSharingPlatform).
- *
- * The conditional composition is preserved by passing each block only
- * when the old panel rendered it: Save crosses only while a changed
- * selection is pending, the consent block only while the pending
- * transition requires consent, the share-link block only for unlisted
- * recipes, and the permalink block only for public ones. The consent
- * gate itself (Save disabled until consent is checked) is the view's
- * presentation of `consentRequired`, and the hook's own onSave
- * re-checks it. One presentation delta rides with the view: the
- * share-link block carries the view's hint line ("Anyone with this
- * link can view this recipe.") above its actions.
- *
- * With `surfaceMutationErrors` (web), a rejected sharing change drops
- * its pending selection so the controls match the server's visibility
- * again (#418) and rejected mutations surface through the action
- * message; without it (app) mutation failures stay silent, as the
- * app's panel behaved.
+ * Recipe sharing/visibility panel host logic, shared since #676:
+ * pending-selection, publishing-consent, share-token state and mutations
+ * live here; the panel crosses into RecipeDetailPage as `sharing`. Each
+ * block is passed only when the old panel rendered it (Save while a
+ * change is pending, consent while required, share-link for unlisted,
+ * permalink for public). With `surfaceMutationErrors` (web) a rejected
+ * change drops its pending selection and surfaces the error (#418);
+ * without it (app) failures stay silent.
  */
 
 const useRecipeSharingState = (recipe: RecipeDetail) => {

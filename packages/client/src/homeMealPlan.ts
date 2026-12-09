@@ -38,15 +38,11 @@ export const selectMealPlanForDay = (
 };
 
 /**
- * The personalized lead's meal-plan query for the unified landing
- * page (#832, Stephen's decision 2026-12-03: the signed-in lead is
- * personalized — recent recipes plus today's meal plan). Lists the
- * user's plans, selects the one covering `day`, loads its detail,
- * and returns the day's entries via the shared day grouping (#539
- * semantics: an entry with an explicit day belongs to that day;
- * undated entries fall back to the plan's first day). Resolves null
- * when no plan covers the day — the lead then shows its recent
- * recipes alone.
+ * The personalized lead's meal-plan query for the unified landing page
+ * (#832): lists the user's plans, selects the one covering `day`, loads
+ * its detail, and returns that day's entries via shared day grouping
+ * (#539: explicit day wins; undated entries fall back to the plan's
+ * first day). Resolves null when no plan covers the day.
  */
 export const homeTodaysMealPlanQueryOptions = (
   listMealPlans: ListMealPlansFn,

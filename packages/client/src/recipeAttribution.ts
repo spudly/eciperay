@@ -48,21 +48,12 @@ const identifiedSourceAttribution = (
 };
 
 /**
- * The recipe detail overview's attribution line (#609 attribution
- * tranche, DS #945): maps a recipe's provenance record to the
- * @spudly/ui `attribution` data prop. The DS owns the rendering (a
- * linked source name when `href` is present, plain muted text
- * otherwise); this host-side mapping owns only which provenance
- * records produce a line and what it says, per the approved #609
- * plan: attribution displays for imported recipes — the source name
- * plus a link to the original for URL imports, and the recorded
- * identification text for cookbook-photo and other identified-source
- * imports. Original, AI-generated, text/bulk (which record no
- * detail), and shared-clone recipes carry no attribution, as do
- * recipes with no provenance record (legacy rows the backfill could
- * not classify) or an import whose detail is missing/unusable —
- * every such case returns undefined and the hosts omit the prop, so
- * no attribution line renders.
+ * Recipe detail attribution line (#609, DS #945): maps provenance to the
+ * DS `attribution` prop (linked source name when `href` is present, plain
+ * text otherwise). Displays only for imported recipes: source name plus
+ * link for URL imports, recorded text for cookbook-photo/other imports.
+ * Original, AI, text/bulk, shared-clone, missing-provenance, and
+ * unusable-detail cases return undefined (no line renders).
  */
 export const recipeAttribution = (
   provenance: RecipeProvenance | null | undefined,

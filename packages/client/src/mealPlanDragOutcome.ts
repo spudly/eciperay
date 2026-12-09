@@ -9,25 +9,12 @@ import {
 import {mealPlanEntryClientKey, type MealPlanEntryEdit} from './mealPlanInlineEdits.js';
 
 /**
- * The full outcome of one drag on the meal plan view (#646,
- * tranche 4): the host's drag-end translation. Entry drags that
- * land on a day or another entry are the single plan edit
- * `mealPlanEntryEditForDragIds` already resolves; the remaining
- * shapes are meal-content operations the host orchestrates
- * through the meals API (the builders in mealPlanDrag.ts),
- * because joining a meal is not a plan edit:
- *
- * - A recipe ENTRY dropped on a meal entry joins that meal
- *   (`recipeEntryToMeal`): the host adds the recipe to the meal
- *   at the entry's servings, then deletes the plan entry.
- * - A meal MEMBER dropped on a different meal entry moves
- *   between the meals (`memberMove`); dropped on a day it wraps
- *   in a new meal on that day (`memberToDay`): the host creates
- *   the wrapped meal (`buildWrappedMealInput`), adds it to the
- *   plan on that day, then removes the member from its source
- *   meal — in that order, so the recipe is never lost.
- * - A member dropped on its own meal, a meal entry dropped on a
- *   meal entry, an unknown key, or a foreign id: null.
+ * Full outcome of one drag (#646 tranche 4): the host's drag-end
+ * translation. Drops on a day/entry are the plan edit from
+ * mealPlanDrag.ts; the rest are meals-API operations: a recipe entry on
+ * a meal entry joins it, a member on another meal moves, a member on a
+ * day wraps in a new meal on that day (create, add to plan, then remove
+ * from source, in that order). Own-meal/meal-on-meal/unknown: null.
  */
 export type MealPlanDragOutcome =
   | {kind: 'planEdit'; edit: MealPlanEntryEdit}

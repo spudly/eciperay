@@ -2,20 +2,12 @@ import type {RecipeProvenance} from '@eciperay/types';
 import type {ImportReviewProvenanceOption} from '@spudly/ui';
 
 /**
- * Import-review provenance (#609): the shared mapping between the
- * @spudly/ui ImportReviewPage's provenance type selection and the
- * stored `RecipeProvenance` record the provenance endpoint persists.
- * The DS owns the rendering (type select plus the free-text value
- * field it reveals for types that require one); this host-side
- * module owns the type list and the mapping, so the web and app
- * import-review hosts share one implementation.
- *
- * Stephen's settled #609 decisions: provenance requires a type plus
- * a validated value, and a cookbook is identified by a FREE-TEXT
- * value the user types (the cookbook's name) — no cookbook lookup.
- * The stored sources follow the server's validation in
- * lib/recipeProvenance.ts: a website value must be a valid http(s)
- * URL, cookbook/other values are trimmed free text.
+ * Import-review provenance (#609): shared mapping between the DS
+ * ImportReviewPage provenance selection and the stored
+ * `RecipeProvenance`. Provenance requires a type plus a validated value;
+ * a cookbook is free-text (its name, no lookup). Website values must be
+ * valid http(s) URLs; cookbook/other values are trimmed free text,
+ * following the server validation in lib/recipeProvenance.ts.
  */
 export const IMPORT_REVIEW_PROVENANCE_OPTIONS: ImportReviewProvenanceOption[] =
   [

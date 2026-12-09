@@ -13,47 +13,14 @@ import {
 } from './recipeWarningTokens.js';
 
 /**
- * Recipe warnings (#643 warnings tranche — Stephen's 2026-11-21
- * amendments to the #643 plan).
- *
- * Recipe owners see warnings about a recipe whenever they view it,
- * and recipe lists show a very small warning indicator on the
- * card/row. Three warning kinds:
- *
- * 1. `unmentioned-ingredient` — an ingredient on the list that no
- *    instruction references. Computed from stored data only
- *    (`computeUnreferencedIngredientWarnings` below): an ingredient
- *    whose id appears in no instruction's `ingredientReferences`.
- *    Stored links are the source of truth once linking has run
- *    (tranches 1–2: the deterministic matcher + the AI linking pass
- *    at generate/import/save populate them, and the editor's linking
- *    UI corrects them) — a text mention without a link is exactly
- *    the gap this warning prompts the owner to fix. A version with
- *    NO references at all (the legacy, never-linked library) never
- *    warns this way, matching cook mode's fallback semantics in
- *    `buildCookingModeSteps`: absent data is not a warning.
- * 2. `missing-ingredient` — an instruction mentioning an ingredient
- *    that is not on the list. Detected against a curated lexicon of
- *    common ingredient names: a lexicon term appearing in a step's
- *    text warns unless a listed ingredient covers it. This is the
- *    deterministic floor, reusing the tokenization/normalization
- *    that mirrors the server matcher's
- *    (`packages/server/src/lib/matchInstructionIngredients.ts`).
- *    Mentions the lexicon cannot see (pronoun references) are the AI
- *    linking pass's layer: it already runs at generate/import/save
- *    (tranche 2b) and persists its result as stored links, which
- *    kind 1 consumes — no new runtime AI call is made here.
- * 3. `collective-mention` — an instruction referring to ingredients
- *    collectively ("add the spices", "the cheeses", "the dry
- *    ingredients") instead of naming each one (#768; Stephen's
- *    2026-12-02 revision of that issue's plan: do not try to resolve
- *    collective mentions to ingredients — warn on them). Detected
- *    against the collective-term list in the lexicon module; one
- *    warning per term, at the first step using it. The warning is
- *    advisory, so detection is deliberately broad.
- *
- * Pure and host-shared so the web and app detail pages and lists
- * cannot drift on what counts as a warning.
+ * Recipe warnings (#643 warnings tranche). Owners see warnings on view;
+ * lists show a small indicator. Kinds: (1) `unmentioned-ingredient` -
+ * a listed ingredient no instruction references, from stored data only
+ * (a version with no references never warns); (2) `missing-ingredient` -
+ * a lexicon term in a step's text that no listed ingredient covers;
+ * (3) `collective-mention` - a collective term ("add the spices") used
+ * instead of naming ingredients (#768), one warning per term. Pure and
+ * host-shared so web and app cannot drift.
  */
 
 export type RecipeWarning =
@@ -85,15 +52,10 @@ export type UnmentionedIngredientWarning = Extract<
 >;
 
 /**
- * Warning kind (a), from stored data only (#643 warnings tranche):
- * the listed ingredients whose id appears in no instruction's
- * `ingredientReferences`.
- *
- * A version with no references at all returns no warnings — the
- * legacy fallback shared with cook mode (`buildCookingModeSteps`):
- * a never-linked version has absent data, not unmentioned
- * ingredients. References naming no ingredient of the version are
- * ignored, exactly as cook mode ignores dangling references.
+ * Warning kind (a), from stored data only (#643): listed ingredients
+ * whose id appears in no instruction's `ingredientReferences`. A version
+ * with no references returns no warnings (legacy fallback shared with
+ * cook mode); dangling references are ignored, as in cook mode.
  */
 export const computeUnreferencedIngredientWarnings = (
   recipe: WarnableRecipe,

@@ -1,16 +1,10 @@
 /**
- * The name the header profile Avatar renders for a signed-in user (#941):
- * @spudly/ui's Avatar derives its initials fallback (and accessible name)
- * from this name, so hosts pass the user's own name as the profile nav
- * item's `avatarName` — never the item's label ("Profile" → "PR").
- * Source order: the display name from /auth/me when set; otherwise the
- * email local part ("stephen.sorensen@…"). Undefined when neither source
- * yields a word (signed-out / profile not loaded, no email).
- *
- * Every source reduces the same way (Stephen's review on PR #946): the
- * first letter of each word, joined with no space, capped at three
- * characters — "Stephen Sorensen" → "SS", and a single word still goes
- * through the same process, so "Stephen" → "S".
+ * The name the header profile Avatar renders (#941): hosts pass the
+ * user's own name as `avatarName`, never the nav label ("Profile").
+ * Source: display name from /auth/me, else the email local part.
+ * Undefined when neither yields a word. Every source reduces the same
+ * way: first letter of each word, joined, capped at three characters
+ * ("Stephen Sorensen" -> "SS", "Stephen" -> "S").
  */
 // Words in the lodash `words` sense: runs of letters/digits split on
 // separators, whitespace, and case humps ("janeDoe-x" → jane/Doe/x).

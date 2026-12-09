@@ -82,19 +82,11 @@ const createShowLessApi = (client: ApiClient) => ({
 });
 
 /**
- * Discovery (#622/#623/#794): the ranked feed, saves, hard hides, follows,
- * and soft signals.
- *
- * - Save is a bookmark, not a copy; listSaved returns full card data for the
- *   recipes still visible to the saver.
- * - Hard hide ("not interested") excludes a recipe from the user's discovery
- *   surfaces until they unhide it from the Hidden recipes list.
- * - "Show less like this" is the soft counterpart: recording a source
- *   down-ranks similar recipes — it never hides the source itself; undo
- *   restores the ranking. Its list backs the Settings "Show less like this"
- *   list (next to Hidden recipes).
- * - Interest signals are soft engagement facts (dwell = interest, quick
- *   swipe-past = disinterest) that feed ranking only.
+ * Discovery (#622/#623/#794): ranked feed, saves, hard hides, follows,
+ * and soft signals. Save is a bookmark, not a copy. Hard hide excludes a
+ * recipe until unhidden. "Show less like this" down-ranks similar
+ * recipes without hiding the source; undo restores ranking. Interest
+ * signals (dwell/swipe-past) feed ranking only.
  */
 export const createDiscoveryApi = (client: ApiClient) => ({
   feed: (params?: DiscoveryPageParams) =>

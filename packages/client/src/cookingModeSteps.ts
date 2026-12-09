@@ -6,39 +6,14 @@ import {
 } from './recipeScaling.js';
 
 /**
- * Per-step ingredients for cook mode (#643 tranche 3, DS #919).
- *
- * The DS CookingModePage step contract: a step's own `ingredients` panel, when
- * the field is present, wins over the page-level panel for that step — an
- * explicit null hides the panel for that step, and a step without the field
- * falls back to the page-level panel. This builder encodes the host side of
- * that contract, shared by the web and app cooking screens:
- *
- * - A recipe with NO stored links at all (every instruction's
- *   `ingredientReferences` empty, the legacy library) returns steps WITHOUT the
- *   field, so the page-level full-list panel renders on every step exactly as
- *   before this tranche.
- * - Once a recipe has any links, every step carries the field: a step shows only
- *   its referenced ingredients (scaled, in ingredient sort order; a divided
- *   ingredient shows its full scaled line in each referencing step), and a step
- *   referencing nothing carries an explicit null (preheat, boil water — a
- *   legitimate panel-less step).
- * - A partially linked recipe's unreferenced ingredients gather in a mise en
- *   place group on the FIRST step (Stephen's 2026-11-21 decision): the first
- *   step's panel is the union of its own references and every unreferenced
- *   ingredient, headed with the mise en place heading whenever unreferenced
- *   ingredients exist.
- *
- * References naming no ingredient of the version are ignored — the server
- * rejects dangling references on write, so one can only arrive via stale data,
- * and it must not conjure a panel.
- *
- * Section headings (#896 tranche 3): heading instruction rows pass through
- * with `kind: 'heading'` and no panel — the DS page banners the current
- * section on every step of the section and never stops on a heading — and
- * step names ride through as `title`. Heading ingredient rows never appear
- * in a panel, and the mise en place gathering lands on the first step row
- * even when a heading row leads the list.
+ * Per-step ingredients for cook mode (#643 tranche 3, DS #919). A step's
+ * own `ingredients` field, when present, wins over the page-level panel; explicit
+ * null hides it, absence falls back to it. No stored links at all: steps carry
+ * no field (legacy behaviour). Once any link exists, every step carries the
+ * field (only its referenced ingredients, scaled; a step referencing nothing
+ * gets explicit null), and unreferenced ingredients gather as mise en place
+ * on the first step. Dangling references are ignored. Headings pass through
+ * as `kind: 'heading'` with no panel; step names ride as `title` (#896).
  */
 export type CookingModeStepIngredients = {heading: string; lines: string[]};
 

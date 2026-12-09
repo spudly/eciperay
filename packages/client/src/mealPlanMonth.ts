@@ -8,31 +8,14 @@ import {buildMealPlanDayTotals} from './mealPlanDayTotals.js';
 import {mealPlanDayLabel} from './mealPlanWeek.js';
 
 /**
- * Month-view model for a meal plan (DS #954, @spudly/ui 16 —
- * eciperay #646 tranche 3): the host side of the DS
- * MealPlanDetailPage `monthView` prop.
- *
- * The DS contract: the host owns the month model and ALL date
- * math — a pre-composed `label` plus ordered `weeks` of day
- * cells reusing the week view's day model (same id / label /
- * dateLabel / entries / totals shape as `buildMealPlanWeekView`,
- * built through the same day groups and the host's own entry
- * mapping, so one day model serves both views). The page renders
- * exactly the weeks supplied as a 7-column week-row grid,
- * truncates each cell's entry titles at its DS-fixed limit with
- * a "+N more" line, and routes a cell's day selection through
- * `onFocusedDayChange` into the day view. Month navigation is
- * host-owned too: the page only reports "previous" / "next"
- * through `onMonthChange`; the host shifts its displayed month
- * (see `shiftMealPlanMonth`) and rebuilds this model.
- *
- * Weeks are Sunday-first, matching the week builder's weekday
- * labels. The grid covers the whole displayed month: the first
- * week pads back to its Sunday and the last week pads forward
- * to its Saturday, so a month renders 4–6 full week rows.
- * Padding days are real day cells — they carry any plan entries
- * dated on them (a plan spanning a month boundary keeps those
- * entries visible) and render empty otherwise.
+ * Month-view model for a meal plan (DS #954, #646 tranche 3): host side
+ * of the DS MealPlanDetailPage `monthView` prop. The host owns the model
+ * and all date math: a `label` plus Sunday-first `weeks` of day cells
+ * reusing the week view's day model. The page renders the weeks as a
+ * 7-column grid, truncates titles at its fixed limit, and routes day
+ * selection via `onFocusedDayChange`; month navigation is host-owned
+ * via `onMonthChange`. Weeks pad to Sunday/Saturday (4-6 rows); padding
+ * days are real cells carrying any entries dated on them.
  */
 
 /** A displayed month, identified by its year and 1-based month. */
@@ -89,17 +72,11 @@ export const mealPlanMonthLabel = (ref: MealPlanMonthRef): string =>
   `${MONTH_LABELS[ref.month - 1] ?? ''} ${ref.year}`;
 
 /**
- * The DS month view's view-model for a plan and one displayed
- * month. Returns null in exactly the cases the week builder
- * does — the plan has no day anchor, or an undated entry has no
- * `startsOn` anchor to group under — because a month grid built
- * then would hide entries; hosts omit `monthView` on null and
- * the DS page falls back to its week grid / flat entry list.
- *
- * Every grouped day of the plan stays reachable: day cells are
- * looked up from the plan's day groups by date, so entries dated
- * inside the displayed month (or on its padding days) render in
- * their cells, in plan order, with their per-day totals.
+ * The DS month view's view-model for a plan and displayed month. Returns
+ * null exactly when the week builder does (no day anchor, or an undated
+ * entry with no `startsOn`), since a grid then would hide entries; hosts
+ * omit `monthView` on null. Grouped days stay reachable via day-group
+ * lookup by date, in plan order, with per-day totals.
  */
 const canBuildMonthView = (
   plan: MealPlanDetail,

@@ -41,17 +41,11 @@ export const recipeListInfiniteQueryOptions = (
 
 /**
  * Page size for one form-picker search request. The picker is a search
- * autocomplete (#359, @spudly/ui 2.0.0): the host runs this server-side search
- * for the typed text and shows the matches — it no longer renders the whole
- * library, so the old single-request `limit: 100` cap (recipes beyond the first
- * 100 could never be added to a meal or meal plan) is gone by construction: any
- * recipe is reachable by searching for it, however large the library is. A
- * single page is NOT enough on its own, though: the server's search is a
- * word-by-word title match (#385) ordered newest-first, so a recipe whose title
- * is contained in more than a page of newer titles (an older "Soup" behind 20
- * newer "… Soup …" titles) would sit past the first page even when its complete
- * title is typed. The query below therefore collects EVERY matching page, so
- * every match is reachable.
+ * autocomplete (#359): the host searches server-side, so the old
+ * `limit: 100` library cap is gone. One page is not enough, though: the
+ * server's word-by-word title search (#385) is newest-first, so an older
+ * match can sit past page one. The query below collects EVERY matching
+ * page, so every match is reachable.
  */
 export const RECIPE_FORM_SEARCH_LIMIT = 20;
 

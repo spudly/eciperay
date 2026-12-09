@@ -1,28 +1,11 @@
 /**
- * Own-library browse modes (#794 tranche 3): Categories, A–Z, and By
- * ingredient, applied to the personal area of the browse (own + shared + saved
- * recipes) — discovery is never grouped. These helpers are the
- * grouping/presentation layer over the same filtered lists the search state
- * already returns (search first, then group — the #611/#612 search path is
- * untouched):
- *
- * - `categories`: group by tag. A recipe carrying several tags appears under each
- *   of its tags; a recipe with no tags lands in the caller's untagged section,
- *   last.
- * - `a-z`: group by first letter of the title. The server's
- *   `sort=title&sortDir=asc` (tranche 3) supplies the whole library in
- *   alphabetical order across pages; this helper groups whatever ordered rows
- *   the host has loaded, sorting defensively so a partially loaded list still
- *   groups correctly.
- * - `ingredient`: not a grouping — the host picks a name from
- *   `recipes.listIngredientNames` (the tranche-3 endpoint) and applies it
- *   through the existing `ingredient` list filter, so the mode needs no helper
- *   here.
- *
- * The DS RecipesPage grouped-sections + mode-switcher contract these sections
- * feed is filed as spudly/design-system#1140; until that lands, the hosts keep
- * rendering the flat own list and this module is the tested grouping layer the
- * adoption will consume.
+ * Own-library browse modes (#794 tranche 3): Categories, A-Z, and By
+ * ingredient, over the personal area only (discovery is never grouped).
+ * Grouping/presentation over the filtered search lists: `categories`
+ * groups by tag (multi-tag recipes appear under each; untagged last),
+ * `a-z` groups by title's first letter, and `ingredient` needs no helper
+ * (host applies the tranche-3 endpoint name via the `ingredient` filter).
+ * DS grouped-sections contract: spudly/design-system#1140.
  */
 export type RecipeBrowseMode = 'all' | 'categories' | 'a-z' | 'ingredient';
 

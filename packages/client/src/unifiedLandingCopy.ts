@@ -1,17 +1,10 @@
-// The unified landing page's shared copy (#832): the section titles
-// and the five feature showcases the web host passes to the design
-// system's UnifiedLandingPage as ONE `features` array, in render
-// order — Tweak, recipe import, meal planning, cook mode (the meal
-// timeline, #964), and the MCP server. Stephen approved this content
-// shape on 2026-12-03: guests and signed-in users share these
-// sections; only the lead differs by auth state.
-//
-// The copy follows the voice rule (#1000): Eciperay speaks in first
-// person and is the actor — no copy credits AI with the work, and
-// the feature is just "Tweak". Like landingCopy, these are the
-// canonical English strings; the page-lead copy that predates this
-// module (hero, signed-in title, recent recipes) still flows
-// through the hosts' Lingui catalogs.
+// The unified landing page's shared copy (#832): section titles and
+// five feature showcases passed to UnifiedLandingPage as one `features`
+// array in render order - Tweak, recipe import, meal planning, cook
+// mode (#964), and the MCP server. Guests and signed-in users share
+// these sections; only the lead differs (#832, 2026-12-03). Copy follows
+// the voice rule (#1000): first person, no crediting AI; canonical
+// English strings (lead copy still flows through Lingui catalogs).
 
 export type UnifiedLandingFeatureExample = {
   label: string;

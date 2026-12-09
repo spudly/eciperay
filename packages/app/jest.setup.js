@@ -12,18 +12,12 @@ const {
   setTestQueryScheduler,
 } = require('./src/__tests__/testUtils.tsx');
 
-// TanStack Query v5 defaults to setTimeout(fn, 0) for its notification
-// scheduler. That fires in a later event-loop tick, after RNTL's wrapAsync has
-// already restored IS_REACT_ACT_ENVIRONMENT = true, so React 19 sees the state
-// update as "outside act()" and logs a console.error warning.
-//
-// queueMicrotask fires before any timers, during the await-suspension window
-// when IS_REACT_ACT_ENVIRONMENT is still false (set by waitFor/findBy helpers).
-// React therefore sees the update as "inside act()" — no warning.
-//
-// Unlike the synchronous fn => fn() scheduler, queueMicrotask defers past
-// React's passive-effects phase, so it never triggers the re-entrant flush
-// loop that caused timeouts with React 19's act(async) on slow CI runners.
+// TanStack Query v5's setTimeout(fn, 0) scheduler fires after RNTL's
+// wrapAsync restores IS_REACT_ACT_ENVIRONMENT=true, so React 19 logs
+// an "outside act()" warning. queueMicrotask fires before timers,
+// while that flag is still false, so the update reads as inside act().
+// Unlike a synchronous scheduler, it also defers past passive effects,
+// avoiding the re-entrant flush loop that timed out on slow CI.
 const testQueryScheduler = queueMicrotask;
 
 notifyManager.setScheduler(testQueryScheduler);

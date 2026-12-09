@@ -6,17 +6,12 @@ import {
 } from './recipeScaling.js';
 
 /**
- * Recipe detail page view-models (#896 tranche 3): the mapping every
- * detail host (app, web owner, web guest) applies to cross the model's
- * instruction / ingredient rows into the DS RecipeDetailPage props.
- *
- * Heading rows ride through with their `kind`: an instruction heading
- * carries its section text in `body` (the DS renders it above the run
- * of steps it opens, with continuous step numbering that never counts
- * headings), and an ingredient heading carries its group text in
- * `name`, which becomes the row's `label` verbatim — headings are
- * never scaled, never optional, and never markable as missing. A
- * step's `title` (HowToStep.name) rides through as the step title.
+ * Recipe detail view-models (#896 tranche 3): mapping every detail host
+ * applies to cross instruction/ingredient rows into DS props. Heading
+ * rows ride through with `kind`: instruction headings carry section text
+ * in `body`, ingredient headings carry group text in `name` (the row's
+ * `label`); headings are never scaled/optional/missing. A step's `title`
+ * rides through as the step title.
  */
 export type RecipeDetailInstructionViewModel = {
   id: string;

@@ -1,16 +1,12 @@
 import {useEffect, useState} from 'react';
 
 /**
- * Auto-generated recipe images (#879): generation is scheduled
- * fire-and-forget after a save returns (#870), so the detail view was
- * fetched before the image existed. The detail hosts use this module
- * for the pending-image skeleton and for polling until the image
- * arrives or the generation window expires. The expected size is a
- * HOST concern (Stephen, 2026-12-05): it follows the server's
- * generation request (1536x1024; see generateRecipeImageWithOpenAi) —
- * the width/height below are the client hosts' one source of truth
- * for it, the aspect ratio passed to RecipeDetailPage is derived
- * from them, and the design system holds no constant (DS #1068).
+ * Auto-generated recipe images (#879): generation is fire-and-forget
+ * after save (#870), so detail hosts use this for the pending skeleton
+ * and polling until the image arrives or the window expires. Expected
+ * size is a host concern: it follows the server's generation request
+ * (1536x1024), the width/height below are the hosts' source of truth,
+ * and the DS holds no constant (DS #1068).
  */
 export const GENERATED_RECIPE_IMAGE_WIDTH = 1536;
 export const GENERATED_RECIPE_IMAGE_HEIGHT = 1024;

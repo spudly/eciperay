@@ -24,23 +24,12 @@ export const mealPlanDayLabel = (day: string): string => {
 };
 
 /**
- * The DS week view's view-model for a plan (DS #660), built from the day
- * groups: each day's heading (weekday), date line, mapped entries, and
- * pre-labelled totals rows. `mapEntry` is the host's own entry mapping (href
- * composition differs per platform), applied per entry in plan order. Returns
- * null when the plan has no day anchor — hosts then omit `weekView` and the DS
- * page renders its flat entry list.
- *
- * Week grid contract (DS #941, @spudly/ui 15 — eciperay #646 tranche 2):
- * each day carries its FULL entry list, never a host-truncated one. The DS
- * page owns the presentation switch: at or above its tablet breakpoint
- * (768) it renders the fixed 7-column no-wrap grid, truncating each column
- * at its DS-fixed entry limit with a "+N more" line; below the breakpoint
- * it switches internally to the single-day view, which renders every
- * entry. Pre-truncating here would hide entries from the day view, and
- * hosts must not reimplement the breakpoint — they only supply this data
- * (plus, when inline editing is wired, the focused-day pair, which the
- * page prefers over its internally tracked day when supplied).
+ * The DS week view's view-model for a plan (DS #660), built from day
+ * groups: weekday heading, date line, mapped entries, and totals.
+ * `mapEntry` is the host's entry mapping, applied in plan order. Returns
+ * null with no day anchor (hosts omit `weekView`). Week grid contract
+ * (DS #941): each day carries its FULL entry list; the DS page owns
+ * truncation/breakpoint switching, so hosts must not pre-truncate.
  */
 export const buildMealPlanWeekView = <TEntry>(
   plan: MealPlanDetail,

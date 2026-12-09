@@ -70,22 +70,12 @@ const attemptLocalSignOut = async (
 };
 
 /**
- * Ends the current session after its token was rejected. Local scope only: the
- * rejection proves this session's token is dead (and the server can map a
- * transient getUser failure to the same 401), so it must never revoke the
- * user's sessions on other devices.
- *
- * A failed sign-out — a returned `{error}` or a thrown exception, treated
- * identically — is NOT a completed recovery: onSignedOut() alone cannot replace
- * the SIGNED_OUT event AuthProvider never received. Recovery force-clears the
- * persisted session (identity-aware: a replacement session persisted by a
- * concurrent sign-in or refresh is left untouched, and the signed-out cleanup
- * is skipped with it), runs the signed-out cleanup, and then throws an
- * AuthSessionRejectedError so the failure is surfaced instead of resolving as
- * though the signed-out flow had been entered. The tag is the signal
- * AuthProvider uses to drop its in-memory session: it drops the session ONLY
- * for this tagged recovery failure, never for an ordinary sync failure, whose
- * session is still valid.
+ * Ends the session after its token was rejected, local scope only (never
+ * revoke other devices). A failed sign-out is NOT a completed recovery:
+ * recovery force-clears the persisted session (identity-aware, sparing a
+ * replacement session), runs signed-out cleanup, then throws an
+ * AuthSessionRejectedError. AuthProvider drops its in-memory session
+ * only for that tagged failure, never for an ordinary sync failure.
  */
 export const signOutAfterTokenRejection = async (
   bindings: AuthSessionLifecycleBindings,

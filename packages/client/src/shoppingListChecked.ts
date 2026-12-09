@@ -1,15 +1,10 @@
 /**
  * Persistence for a meal plan's shopping-list check-off state (#323).
- *
- * The shopping list itself is derived server-side from the plan's current
- * recipes (there is no stored list and no checked field on `ShoppingListLine`),
- * and the manual test for this state only requires it to survive a reload /
- * navigating away and back on the web. Following the app's established pattern
- * for this kind of per-user UI state (analyticsConsent, feedbackPreference, and
- * the AI-session restore keys in AiSessionHost), the checked line keys are kept
- * in localStorage, keyed by user and plan so one account's checks never surface
- * for another account sharing the browser, and one plan's checks never leak
- * into another plan.
+ * The list is derived server-side (no stored list or checked field), so
+ * checked line keys are kept in localStorage, keyed by user and plan -
+ * following the established per-user UI-state pattern (analyticsConsent,
+ * feedbackPreference, AI-session restore keys) - so checks survive a
+ * reload without leaking across accounts or plans.
  */
 export const shoppingListCheckedStorageKey = (
   userId: string,

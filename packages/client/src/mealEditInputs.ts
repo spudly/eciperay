@@ -9,15 +9,11 @@ export const isConflictError = (error: unknown): boolean =>
 
 
 /**
- * Meal-content edits (#646, tranche 1): recipes inside a meal
- * are edited through the meals API's whole-object PUT. These
- * builders turn a MealDetail plus one member edit into the
- * MealInput for that PUT — title/notes ride along, every other
- * member keeps its servings, and the meal's current
- * `updatedAt` becomes `expectedUpdatedAt`. Editing a member
- * edits the SHARED meal (every plan using it) — the DS page
- * labels that through the entry's shared-meal note; there is
- * deliberately no fork here (approved lean, open question 1).
+ * Meal-content edits (#646 tranche 1): recipes inside a meal are edited
+ * through the meals API's whole-object PUT. These builders turn a
+ * MealDetail plus one member edit into that PUT's MealInput (title/notes
+ * ride along, other members keep servings, `updatedAt` becomes
+ * `expectedUpdatedAt`). Editing edits the SHARED meal; no fork here.
  */
 export const buildMealInputFromDetail = (meal: MealDetail): MealInput => ({
   title: meal.title,

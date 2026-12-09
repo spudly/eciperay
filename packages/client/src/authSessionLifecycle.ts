@@ -182,15 +182,11 @@ const authenticateSession = async (
 };
 
 /**
- * The auth session lifecycle both hosts run from their AuthProvider: sync
- * the signed-in user with the API, identify them to analytics, and — when
- * the API rejects the session's token — end the session in the normal
- * signed-out flow instead of surfacing an unhandled rejection.
- *
- * One implementation lives here so a fix lands for both hosts at once; the
- * hosts inject only what is genuinely platform-specific (their Supabase
- * client, API client, analytics identity rule, and persisted-session
- * storage clear).
+ * The auth session lifecycle both hosts run from AuthProvider: sync the
+ * signed-in user with the API, identify them to analytics, and, when the
+ * API rejects the token, end the session via the normal signed-out flow.
+ * One shared implementation; hosts inject only platform-specific pieces
+ * (Supabase client, API client, analytics rule, session-storage clear).
  */
 export const createAuthSessionLifecycle = (
   bindings: AuthSessionLifecycleBindings,
