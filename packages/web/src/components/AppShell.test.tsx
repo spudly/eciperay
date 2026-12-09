@@ -317,7 +317,9 @@ describe('AppShell recipe detail slim bar (#818)', () => {
     // The host supplies the contextual header unconditionally and
     // the DS decides by viewport (#1069): unmeasured/desktop web
     // renders the standard header (brand + nav), not the slim bar —
-    // and the favorite button is not shown yet (#881).
+    // so the slim bar's favorite button (#881) is not rendered at
+    // this width either; its wiring is covered by
+    // AppShell.favorite.test.tsx, which stubs the DS page.
     const brandLinks = screen.getAllByRole('link', {name: 'Eciperay'});
     expect(brandLinks.length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('link', {name: 'Recipes'})).toHaveAttribute(
