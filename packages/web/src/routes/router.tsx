@@ -5,7 +5,7 @@ import {AppShell} from '../components/AppShell.js';
 import {AuthGuard} from '../components/AuthGuard.js';
 import {RootLayout} from '../components/RootLayout.js';
 import {AddPage} from '../pages/AddPage.js';
-import {CookingModePage} from '../pages/CookingModePage.js';
+import {CookingModeHost} from '../pages/CookingModeHost.js';
 import {EditRecipePage} from '../pages/EditRecipePage.js';
 import {EditVersionPage} from '../pages/EditVersionPage.js';
 import {TweakAiPage} from '../pages/TweakAiPage.js';
@@ -99,7 +99,7 @@ const authenticatedAppRoutes = [
 // can fill the viewport. Their in-page Done / cook-log / back
 // navigation is self-contained and does not depend on the shell.
 const cookRoutes = [
-  {path: '/recipes/:recipeId/cook', element: <CookingModePage />},
+  {path: '/recipes/:recipeId/cook', element: <CookingModeHost />},
   {path: '/meals/:mealId/cook', element: <MealCookingModePage />},
 ];
 

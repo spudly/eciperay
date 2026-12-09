@@ -6,7 +6,7 @@ import {AppShell} from '../components/AppShell.js';
 import {AuthGuard} from '../components/AuthGuard.js';
 import {RecipesRoute} from '../components/RecipesRoute.js';
 import {RootLayout} from '../components/RootLayout.js';
-import {CookingModePage} from '../pages/CookingModePage.js';
+import {CookingModeHost} from '../pages/CookingModeHost.js';
 import {EditRecipePage} from '../pages/EditRecipePage.js';
 import {MealCookingModePage} from '../pages/MealCookingModePage.js';
 import {RecipeDetailPage} from '../pages/RecipeDetailPage.js';
@@ -86,7 +86,7 @@ describe('router', () => {
   );
 
   test.each([
-    ['/recipes/recipe-1/cook', CookingModePage],
+    ['/recipes/recipe-1/cook', CookingModeHost],
     ['/recipes/recipe-1/edit', EditRecipePage],
     ['/recipes/recipe-1/tweak-ai', TweakAiPage],
   ])('the action path %s keeps its own page', (pathname, page) => {
@@ -97,7 +97,7 @@ describe('router', () => {
   // behind AuthGuard but render directly under RootLayout, outside the
   // AppShell branch, so no shell header/nav/footer wraps them.
   test.each([
-    ['/recipes/recipe-1/cook', CookingModePage],
+    ['/recipes/recipe-1/cook', CookingModeHost],
     ['/meals/meal-1/cook', MealCookingModePage],
   ])(
     'cook route %s renders outside AppShell under AuthGuard',

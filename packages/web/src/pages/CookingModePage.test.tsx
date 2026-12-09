@@ -1,376 +1,132 @@
-import {fireEvent, screen, waitFor} from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import {delay, http, HttpResponse} from 'msw';
-import {Route, Routes} from 'react-router-dom';
+import {screen} from '@testing-library/react';
 
-import {
-  makeRecipeDetail,
-  makeRecipeVersionDetail,
-} from '../test/fixtures/recipe.js';
-import {server} from '../test/msw/server.js';
 import {renderWithProviders} from '../test/testUtils.js';
 
-import {CookingModePage} from './CookingModePage.js';
+import {
+  cookingModeCookLogFormFixture,
+  cookingModeIngredientsFixture,
+  cookingModePerStepIngredientsFixture,
+  cookingModeSectionedStepsFixture,
+  cookingModeStepsFixture,
+} from './cookingModeFixtures.js';
+import {
+  CookingModePage,
+  type CookingModePageProps,
+} from './CookingModePage.js';
 
+const baseProps: CookingModePageProps = {
+  recipeTitle: 'Skillet Chicken',
+  steps: cookingModeStepsFixture,
+  stepIndex: 0,
+  onPrev: () => {},
+  onNext: () => {},
+  onDone: () => {},
+};
+
+// Dedicated tests for the migrated CookingModePage host module
+// (#997, DS #1137; per DS #1103 the page has its own test file):
+// the host module renders the DS page view with the props passed
+// straight through — the active step, the page-level ingredients
+// panel, a step's own panel winning over it, the section banner
+// on sectioned steps, and the cook-log form replacing the step
+// view. The host's data fetching and step state stay covered by
+// CookingModeHost's tests.
 describe('CookingModePage', () => {
-  test('navigates steps with buttons and keyboard', async () => {
+  test('renders the active step and the page-level ingredients panel', async () => {
     await renderWithProviders(
-      <Routes>
-        <Route
-          path="/recipes/:recipeId/cook"
-          element={<CookingModePage />}
-        />
-      </Routes>,
-      {route: '/recipes/recipe-uuid-1/cook'},
+      <CookingModePage
+        {...baseProps}
+        stepIndex={1}
+        ingredients={cookingModeIngredientsFixture}
+      />,
     );
-    await waitFor(() => {
-      expect(screen.getByText('Mix dry ingredients')).toBeInTheDocument();
-    });
-    await userEvent.click(screen.getByText('Next →'));
-    expect(screen.getByText('Bake at 350°F')).toBeInTheDocument();
-    await userEvent.click(screen.getByText('← Back'));
-    expect(screen.getByText('Mix dry ingredients')).toBeInTheDocument();
-    fireEvent.keyDown(window, {key: 'ArrowRight'});
-    expect(screen.getByText('Bake at 350°F')).toBeInTheDocument();
-    fireEvent.keyDown(window, {key: 'ArrowLeft'});
-    expect(screen.getByText('Mix dry ingredients')).toBeInTheDocument();
-    fireEvent.keyDown(window, {key: 'ArrowDown'});
-    expect(screen.getByText('Bake at 350°F')).toBeInTheDocument();
-    fireEvent.keyDown(window, {key: 'ArrowUp'});
-    fireEvent.keyDown(window, {key: 'Escape'});
-    expect(screen.getByText('How did it go?')).toBeInTheDocument();
-  });
-
-  test('renders no cooking controls or cook log form before the recipe loads', async () => {
-    server.use(
-      http.get('http://localhost:8080/api/recipes/:id', async () => {
-        await delay(500);
-        return HttpResponse.json({
-          ...makeRecipeDetail(),
-          communityRating: null,
-          viewerRating: null,
-          viewerRatingIsStale: false,
-        });
-      }),
-    );
-    await renderWithProviders(
-      <Routes>
-        <Route
-          path="/recipes/:recipeId/cook"
-          element={<CookingModePage />}
-        />
-      </Routes>,
-      {route: '/recipes/recipe-uuid-1/cook'},
-    );
-    // Regression (#247): with no ?versionId= param, versionId is empty until
-    // the recipe resolves — the Done path and the cook log form must not be
-    // reachable in that window, or a submit posts to an empty-version URL.
-    expect(screen.queryByText('Done')).not.toBeInTheDocument();
-    expect(screen.queryByText('How did it go?')).not.toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByText('Mix dry ingredients')).toBeInTheDocument();
-    });
+    expect(
+      screen.getByText(
+        'Add the chicken and cook until browned on all sides, about 8 minutes.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Ingredients · 4 servings (scaled ×2)'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('2 lb chicken thighs')).toBeInTheDocument();
     expect(screen.getByText('Done')).toBeInTheDocument();
   });
 
-  test('renders ingredients headings from the en-XA Lingui catalog (#465)', async () => {
+  test('renders the loading skeleton with no step content', async () => {
     await renderWithProviders(
-      <Routes>
-        <Route
-          path="/recipes/:recipeId/cook"
-          element={<CookingModePage />}
-        />
-      </Routes>,
-      {route: '/recipes/recipe-uuid-1/cook', locale: 'en-XA'},
+      <CookingModePage {...baseProps} steps={[]} loading />,
     );
-    await waitFor(() => {
-      expect(screen.getByText('Ingredients (4 servings)~')).toBeInTheDocument();
-    });
+    expect(
+      screen.queryByText('Heat the oil in a large skillet over medium heat.'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Done')).not.toBeInTheDocument();
   });
 
-  test('renders scaled ingredients heading from the en-XA Lingui catalog (#465)', async () => {
+  test("renders the active step's own panel instead of the page-level panel", async () => {
     await renderWithProviders(
-      <Routes>
-        <Route
-          path="/recipes/:recipeId/cook"
-          element={<CookingModePage />}
-        />
-      </Routes>,
-      {route: '/recipes/recipe-uuid-1/cook?servings=8', locale: 'en-XA'},
+      <CookingModePage
+        {...baseProps}
+        steps={cookingModePerStepIngredientsFixture}
+        stepIndex={0}
+        ingredients={cookingModeIngredientsFixture}
+      />,
     );
-    await waitFor(() => {
-      expect(
-        screen.getByText('Ingredients (scaled to 8 servings)~'),
-      ).toBeInTheDocument();
-    });
-  });
-
-  test('shows only the active step’s ingredients when steps carry references (#643)', async () => {
-    server.use(
-      http.get('http://localhost:8080/api/recipes/:id', () =>
-        HttpResponse.json({
-          ...makeRecipeDetail({
-            instructions: [
-              {
-                id: 'ins-1',
-                recipeVersionId: 'version-uuid-1',
-                stepNumber: 1,
-                kind: 'step',
-                title: null,
-                body: 'Mix dry ingredients',
-                estimatedDurationMin: null,
-                ingredientReferences: ['i-1'],
-              },
-              {
-                id: 'ins-2',
-                recipeVersionId: 'version-uuid-1',
-                stepNumber: 2,
-                kind: 'step',
-                title: null,
-                body: 'Bake at 350°F',
-                estimatedDurationMin: null,
-                ingredientReferences: ['i-2'],
-              },
-            ],
-          }),
-          communityRating: null,
-          viewerRating: null,
-          viewerRatingIsStale: false,
-        }),
-      ),
-    );
-    await renderWithProviders(
-      <Routes>
-        <Route
-          path="/recipes/:recipeId/cook"
-          element={<CookingModePage />}
-        />
-      </Routes>,
-      {route: '/recipes/recipe-uuid-1/cook'},
-    );
-    await waitFor(() => {
-      expect(screen.getByText('Mix dry ingredients')).toBeInTheDocument();
-    });
-    expect(screen.getByText('For this step')).toBeInTheDocument();
-    expect(screen.getByText('2 cups Flour')).toBeInTheDocument();
-    expect(screen.queryByText('Salt')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByText('Next →'));
-    expect(screen.getByText('Bake at 350°F')).toBeInTheDocument();
-    expect(screen.getByText('Salt')).toBeInTheDocument();
-    expect(screen.queryByText('2 cups Flour')).not.toBeInTheDocument();
-  });
-
-  test('banners the section heading on its steps and never stops on the heading (#896)', async () => {
-    const base = makeRecipeDetail();
-    server.use(
-      http.get('http://localhost:8080/api/recipes/:id', () =>
-        HttpResponse.json({
-          ...base,
-          instructions: [
-            {
-              id: 'ins-h',
-              recipeVersionId: 'version-uuid-1',
-              stepNumber: 1,
-              kind: 'heading',
-              title: null,
-              body: 'For the crust',
-              estimatedDurationMin: null,
-              ingredientReferences: [],
-            },
-            {...base.instructions[0]!, stepNumber: 2},
-            {...base.instructions[1]!, stepNumber: 3},
-          ],
-          communityRating: null,
-          viewerRating: null,
-          viewerRatingIsStale: false,
-        }),
-      ),
-    );
-    await renderWithProviders(
-      <Routes>
-        <Route
-          path="/recipes/:recipeId/cook"
-          element={<CookingModePage />}
-        />
-      </Routes>,
-      {route: '/recipes/recipe-uuid-1/cook'},
-    );
-    await waitFor(() => {
-      expect(screen.getByText('Mix dry ingredients')).toBeInTheDocument();
-    });
-    expect(screen.getByText('For the crust')).toBeInTheDocument();
-    await userEvent.click(screen.getByText('Next →'));
-    expect(screen.getByText('Bake at 350°F')).toBeInTheDocument();
-    expect(screen.getByText('For the crust')).toBeInTheDocument();
-    // Two step rows only: keyboard Next at the last step stays put.
-    fireEvent.keyDown(window, {key: 'ArrowRight'});
-    expect(screen.getByText('Bake at 350°F')).toBeInTheDocument();
-  });
-
-  test('gathers unreferenced ingredients under Mise en place on the first step (#643)', async () => {
-    server.use(
-      http.get('http://localhost:8080/api/recipes/:id', () =>
-        HttpResponse.json({
-          ...makeRecipeDetail({
-            instructions: [
-              {
-                id: 'ins-1',
-                recipeVersionId: 'version-uuid-1',
-                stepNumber: 1,
-                kind: 'step',
-                title: null,
-                body: 'Mix dry ingredients',
-                estimatedDurationMin: null,
-                ingredientReferences: ['i-1'],
-              },
-              {
-                id: 'ins-2',
-                recipeVersionId: 'version-uuid-1',
-                stepNumber: 2,
-                kind: 'step',
-                title: null,
-                body: 'Bake at 350°F',
-                estimatedDurationMin: null,
-                ingredientReferences: [],
-              },
-            ],
-          }),
-          communityRating: null,
-          viewerRating: null,
-          viewerRatingIsStale: false,
-        }),
-      ),
-    );
-    await renderWithProviders(
-      <Routes>
-        <Route
-          path="/recipes/:recipeId/cook"
-          element={<CookingModePage />}
-        />
-      </Routes>,
-      {route: '/recipes/recipe-uuid-1/cook'},
-    );
-    await waitFor(() => {
-      expect(screen.getByText('Mix dry ingredients')).toBeInTheDocument();
-    });
-    // Salt is referenced by no step: it gathers on step 1 alongside
-    // step 1's own Flour, and step 2 (no references) shows no panel.
     expect(screen.getByText('Mise en place')).toBeInTheDocument();
-    expect(screen.getByText('2 cups Flour')).toBeInTheDocument();
-    expect(screen.getByText('Salt')).toBeInTheDocument();
-    await userEvent.click(screen.getByText('Next →'));
-    expect(screen.getByText('Bake at 350°F')).toBeInTheDocument();
-    expect(screen.queryByText('Salt')).not.toBeInTheDocument();
-    expect(screen.queryByText('2 cups Flour')).not.toBeInTheDocument();
+    expect(screen.getByText('2 tbsp olive oil')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Ingredients · 4 servings (scaled ×2)'),
+    ).not.toBeInTheDocument();
   });
 
-  test('shows scaled ingredients when servings are provided', async () => {
+  test('hides the panel for a step carrying an explicit null panel', async () => {
     await renderWithProviders(
-      <Routes>
-        <Route
-          path="/recipes/:recipeId/cook"
-          element={<CookingModePage />}
-        />
-      </Routes>,
-      {route: '/recipes/recipe-uuid-1/cook?servings=8'},
+      <CookingModePage
+        {...baseProps}
+        steps={cookingModePerStepIngredientsFixture}
+        stepIndex={2}
+        ingredients={cookingModeIngredientsFixture}
+      />,
     );
-    await waitFor(() => {
-      expect(screen.getByText('4 cups Flour')).toBeInTheDocument();
-      expect(screen.getByText(/scaled to 8 servings/)).toBeInTheDocument();
-    });
+    expect(
+      screen.getByText('Stir in the sauce and simmer until thickened.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Ingredients · 4 servings (scaled ×2)'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Mise en place')).not.toBeInTheDocument();
   });
 
-  test('loads an alternate version from the query string', async () => {
-    server.use(
-      http.get(
-        'http://localhost:8080/api/recipes/:id/versions/:versionId',
-        () =>
-          HttpResponse.json(
-            makeRecipeVersionDetail({
-              id: 'version-uuid-2',
-              title: 'Alternate version',
-              instructions: [
-                {
-                  id: 'ins-alt',
-                  recipeVersionId: 'version-uuid-2',
-                  stepNumber: 1,
-                  kind: 'step',
-                  title: null,
-                  body: 'Alternate step',
-                  estimatedDurationMin: null,
-                  ingredientReferences: [],
-                },
-              ],
-            }),
-          ),
+  test('banners the section heading and step title on sectioned steps', async () => {
+    await renderWithProviders(
+      <CookingModePage
+        {...baseProps}
+        steps={cookingModeSectionedStepsFixture}
+        stepIndex={1}
+      />,
+    );
+    expect(
+      screen.getByText('Stir in the sauce and simmer until thickened.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('For the sauce')).toBeInTheDocument();
+    expect(screen.getByText('Simmer the sauce')).toBeInTheDocument();
+  });
+
+  test('renders the cook-log form in place of the step view', async () => {
+    await renderWithProviders(
+      <CookingModePage
+        {...baseProps}
+        stepIndex={1}
+        cookLogForm={{
+          ...cookingModeCookLogFormFixture,
+          title: 'How did it go?',
+        }}
+      />,
+    );
+    expect(screen.getByText('How did it go?')).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        'Add the chicken and cook until browned on all sides, about 8 minutes.',
       ),
-    );
-    await renderWithProviders(
-      <Routes>
-        <Route
-          path="/recipes/:recipeId/cook"
-          element={<CookingModePage />}
-        />
-      </Routes>,
-      {route: '/recipes/recipe-uuid-1/cook?versionId=version-uuid-2'},
-    );
-    await waitFor(() => {
-      expect(screen.getByText('Alternate step')).toBeInTheDocument();
-    });
-  });
-
-  test('done button shows cook log form', async () => {
-    await renderWithProviders(
-      <Routes>
-        <Route
-          path="/recipes/:recipeId/cook"
-          element={<CookingModePage />}
-        />
-      </Routes>,
-      {route: '/recipes/recipe-uuid-1/cook'},
-    );
-    await waitFor(() => {
-      expect(screen.getByText('Done')).toBeInTheDocument();
-    });
-    await userEvent.click(screen.getByText('Done'));
-    expect(screen.getByText('How did it go?')).toBeInTheDocument();
-    fireEvent.keyDown(window, {key: 'ArrowRight'});
-    expect(screen.getByText('How did it go?')).toBeInTheDocument();
-    await userEvent.click(screen.getByText('Skip'));
-  });
-
-  test('saves cook log and navigates back', async () => {
-    await renderWithProviders(
-      <Routes>
-        <Route
-          path="/recipes/:recipeId/cook"
-          element={<CookingModePage />}
-        />
-        <Route
-          path="/recipes/:recipeId"
-          element={<div>Recipe detail</div>}
-        />
-      </Routes>,
-      {
-        routerProps: {
-          initialEntries: [
-            '/recipes/recipe-uuid-1',
-            '/recipes/recipe-uuid-1/cook',
-          ],
-          initialIndex: 1,
-        },
-      },
-    );
-    await waitFor(() => {
-      expect(screen.getByText('Done')).toBeInTheDocument();
-    });
-    await userEvent.click(screen.getByText('Done'));
-    await userEvent.click(
-      screen.getByRole('radio', {name: 'Rate 5 out of 5 stars'}),
-    );
-    await userEvent.click(screen.getByText('Save'));
-    await waitFor(() => {
-      expect(screen.getByText('Recipe detail')).toBeInTheDocument();
-    });
+    ).not.toBeInTheDocument();
   });
 });
