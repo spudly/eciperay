@@ -1,299 +1,50 @@
-import {queryKeys} from '@eciperay/client';
-import type {
-  AdminDataQualityImageBackfillResult,
-  AdminDataQualityItem,
-  AdminDataQualityResponse,
-} from '@eciperay/types';
 import {
   AdminDataQualityPage as AdminDataQualityPageView,
+  type AdminDataQualityIssueKind,
+  type AdminDataQualityOperationResult,
+  type AdminDataQualityPageProps,
+  type AdminDataQualityPendingOperation,
   type AdminDataQualityProvenance,
+  type AdminDataQualityProvenanceSource,
   type AdminDataQualityRow,
   type AdminDataQualityWarning,
 } from '@spudly/ui';
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import {useState} from 'react';
 
-import {eciperay} from '../lib/api.js';
-
-import {buildAdminNav} from './adminNav.js';
+export type {
+  AdminDataQualityIssueKind,
+  AdminDataQualityOperationResult,
+  AdminDataQualityPageProps,
+  AdminDataQualityPendingOperation,
+  AdminDataQualityProvenance,
+  AdminDataQualityProvenanceSource,
+  AdminDataQualityRow,
+  AdminDataQualityWarning,
+};
 
 /**
- * Admin data-quality host (#842): feeds the DS page the aggregate
- * queue from `adminApi` and wires its five action callbacks to the
- * action endpoints (shipped in #835). Editorial warnings carry an
- * `editorHref` deep link into the version editor for that recipe —
- * the DS page renders the warning as plain text without one, so the
- * host always supplies it.
+ * AdminDataQualityPage (#993, DS #1137 migration): the admin
+ * data-quality queue, hosted locally so AdminDataQualityHost
+ * renders this host module instead of importing the page from
+ * @spudly/ui directly.
  *
- * Backfill all (#903): the DS page carries the per-entry Generate
- * image action; the host adds the queue-wide action above it. The
- * server processes the no-image queue sequentially and reports a
- * per-recipe outcome, and the host renders those outcomes as a
- * list — attached recipes leave the queue on the refetch, failed
- * ones stay queued and their outcome stays visible here. A failed
- * per-entry generation surfaces through the DS page's own error
- * alert: the server answers non-2xx for every non-attached outcome
- * (#903), so the host's boolean failure contract fires instead of
- * the failure reading as success.
- *
- * Queue patching (#960): a per-row action used to invalidate the
- * whole queue — a refetch of the slowest endpoint in the app —
- * even though each action's effect on its row is known. The
- * per-row mutations now patch the cached queue in place with
- * `setQueryData` on success only (a failed mutation patches
- * nothing; the row keeps its data and warnings exactly as they
- * were). Each patch applies only the effect its result proves:
- * warnings are never recomputed host-side (the shared warnings
- * engine needs the full recipe detail, which the queue item does
- * not carry), so a patch touches warnings only where the action
- * itself settles them — none of the five actions does. When a
- * patch empties a row's `issues` list, the row leaves the cached
- * queue: it no longer matches the page's reason to exist. The
- * bulk backfill keeps its single invalidate — it is a queue-wide
- * action, not the per-click path.
+ * This host page follows the repo's established pattern for DS
+ * pages whose widgets are not package exports (see
+ * AddRecipeMenuPage, #992): @spudly/ui exports pages only from
+ * its root, and the DS AdminDataQualityPage's widgets and views
+ * (BigFooterShell, AdminSectionNav, Badge, BoxSkeleton, Toast,
+ * Button, Card, Col, EmptyState, LoadingScope, Row,
+ * ScreenContainer, SelectField, Text, TextField, TextLink,
+ * Thumbnail — design-system `main`
+ * src/pages/eciperay/AdminDataQualityPage.tsx) live at internal
+ * DS paths and only the DS page itself may compose them. So
+ * this host copy delegates to the DS-exported
+ * AdminDataQualityPage view, passing the host-composed rows,
+ * admin nav, footer, and the five action callbacks straight
+ * through, and re-exports its types. Behavior is exactly the
+ * DS page's. The full inlined copy can replace this delegation
+ * unchanged once the DS exports the widgets from the package
+ * root and this host bumps @spudly/ui.
  */
-export const AdminDataQualityPage = () => {
-  const queryClient = useQueryClient();
-
-  const {data, isLoading} = useQuery({
-    queryKey: queryKeys.adminDataQuality(),
-    queryFn: () => eciperay.admin.dataQuality(),
-  });
-
-  const invalidateQueue = () =>
-    queryClient.invalidateQueries({queryKey: queryKeys.adminDataQuality()});
-
-  /**
-   * Patch one cached queue row in place (#960): apply the known
-   * effect of a successful per-row action, and drop the row when
-   * its issues list becomes empty. No refetch follows.
-   */
-  const patchQueueItem = (
-    recipeId: string,
-    patch: (item: AdminDataQualityItem) => AdminDataQualityItem,
-  ) => {
-    queryClient.setQueryData<AdminDataQualityResponse>(
-      queryKeys.adminDataQuality(),
-      current => {
-        /* c8 ignore next 3 -- a row action fires only on a row the queue query rendered, so the cache entry always exists when a patch runs */
-        if (!current) {
-          return current;
-        }
-        return {
-          ...current,
-          items: current.items
-            .map(item => (item.recipeId === recipeId ? patch(item) : item))
-            .filter(item => item.issues.length > 0),
-        };
-      },
-    );
-  };
-
-  const withoutIssue = (
-    item: AdminDataQualityItem,
-    issue: AdminDataQualityItem['issues'][number],
-  ): AdminDataQualityItem => ({
-    ...item,
-    issues: item.issues.filter(kind => kind !== issue),
-  });
-
-  const generateImageMutation = useMutation({
-    mutationFn: (recipeId: string) => eciperay.admin.generateImage(recipeId),
-    // Success means an image is attached (the server answers
-    // non-2xx for every other outcome, #903). The result carries
-    // no image URL, so the cached `imageUrl` is left as it is;
-    // only the settled `no-image` issue is removed.
-    onSuccess: (_result, recipeId) => {
-      patchQueueItem(recipeId, item => withoutIssue(item, 'no-image'));
-    },
-  });
-  const runLinkingMutation = useMutation({
-    mutationFn: (recipeId: string) => eciperay.admin.runLinking(recipeId),
-    // A successful linking pass (or the already-linked skip)
-    // settles `never-linked`. What the new links do to the row's
-    // editorial warnings cannot be derived from the result, so
-    // the warnings are left untouched rather than recomputed.
-    onSuccess: (_result, recipeId) => {
-      patchQueueItem(recipeId, item => withoutIssue(item, 'never-linked'));
-    },
-  });
-  const setProvenanceMutation = useMutation({
-    mutationFn: ({
-      recipeId,
-      provenance,
-    }: {
-      recipeId: string;
-      provenance: AdminDataQualityProvenance;
-    }) => eciperay.admin.setProvenance(recipeId, provenance),
-    onSuccess: (_result, {recipeId, provenance}) => {
-      patchQueueItem(recipeId, item => {
-        const patched = withoutIssue(
-          {...item, provenance},
-          'no-provenance',
-        );
-        return {
-          ...patched,
-          // Make-public requires provenance (#831): a set record
-          // satisfies it on any non-public recipe.
-          canMakePublic: patched.visibility !== 'public',
-        };
-      });
-    },
-  });
-  const rewordMutation = useMutation({
-    mutationFn: (recipeId: string) => eciperay.admin.reword(recipeId),
-    // Reword lands as a NEW version and the result names it: the
-    // row's version (and with it the warnings' editor deep links)
-    // moves to the reworded version. Whether the new wording
-    // clears any warning is unknowable from the result, so the
-    // issues and warnings stay exactly as they were.
-    onSuccess: (result, recipeId) => {
-      const {versionId} = result;
-      if (versionId) {
-        patchQueueItem(recipeId, item => ({...item, versionId}));
-      }
-    },
-  });
-  const makePublicMutation = useMutation({
-    mutationFn: (recipeId: string) => eciperay.admin.makePublic(recipeId),
-    onSuccess: (_result, recipeId) => {
-      patchQueueItem(recipeId, item => ({
-        ...item,
-        visibility: 'public',
-        // Reword is private-only and make-public is spent once the
-        // recipe is public (#831).
-        canReword: false,
-        canMakePublic: false,
-      }));
-    },
-  });
-
-  const [backfillResults, setBackfillResults] = useState<
-    AdminDataQualityImageBackfillResult[] | null
-  >(null);
-  const [backfillFailed, setBackfillFailed] = useState(false);
-  const backfillAllMutation = useMutation({
-    mutationFn: () => eciperay.admin.generateAllImages(),
-    onSuccess: results => {
-      setBackfillResults(results.results);
-      setBackfillFailed(false);
-      invalidateQueue();
-    },
-    onError: () => {
-      setBackfillResults(null);
-      setBackfillFailed(true);
-    },
-  });
-
-  // The DS page's failure contract (#374 pattern): a handler that
-  // resolves `false` or rejects renders the page's own error alert,
-  // so each action drives its mutation with mutateAsync and reports
-  // the outcome as a boolean.
-  const runAction = async (run: () => Promise<unknown>) => {
-    try {
-      await run();
-      return true;
-    } catch {
-      return false;
-    }
-  };
-
-  const rows: AdminDataQualityRow[] = (data?.items ?? []).map(item => ({
-    recipeId: item.recipeId,
-    versionId: item.versionId,
-    title: item.title,
-    ownerEmail: item.ownerEmail,
-    visibility: item.visibility,
-    imageUrl: item.imageUrl,
-    provenance: item.provenance,
-    // The published @spudly/ui (17.0.0) does not carry the
-    // 'needs-reword' issue kind yet — design-system #1131 adds it to
-    // AdminDataQualityIssueKind but no release containing it has
-    // shipped, and the DS page has no label or section for the kind.
-    // The kind the server queue adds for a failed import-time reword
-    // (#970) is therefore filtered at this host boundary: the row
-    // still renders under its other issues and the DS reword action
-    // (offered on private rows) still covers it. Remove this filter
-    // once the published @spudly/ui carries 'needs-reword'.
-    issues: item.issues.filter(
-      (kind): kind is AdminDataQualityRow['issues'][number] =>
-        kind !== 'needs-reword',
-    ),
-    warnings: item.warnings.map(
-      (warning): AdminDataQualityWarning => ({
-        ...warning,
-        editorHref: `/recipes/${item.recipeId}/versions/${item.versionId}/edit`,
-      }),
-    ),
-  }));
-
-  const noImageCount = (data?.items ?? []).filter(item =>
-    item.issues.includes('no-image'),
-  ).length;
-
-  return (
-    <>
-      {(noImageCount > 0 || backfillResults !== null || backfillFailed) && (
-        <section aria-label="Backfill missing images">
-          <h2>Missing images</h2>
-          <p>
-            {noImageCount === 1
-              ? '1 recipe in the queue has no image.'
-              : `${noImageCount} recipes in the queue have no image.`}
-          </p>
-          <button
-            type="button"
-            disabled={backfillAllMutation.isPending || noImageCount === 0}
-            onClick={() => {
-              backfillAllMutation.mutate();
-            }}
-          >
-            {backfillAllMutation.isPending
-              ? 'Backfilling images…'
-              : 'Backfill all missing images'}
-          </button>
-          {backfillFailed && (
-            <p role="alert">
-              Backfill all failed. No results were reported; the queue is
-              unchanged.
-            </p>
-          )}
-          {backfillResults && (
-            <ul aria-label="Backfill results">
-              {backfillResults.map(result => (
-                <li key={result.recipeId}>
-                  {result.title}:{' '}
-                  {result.outcome === 'attached'
-                    ? 'image generated'
-                    : `not generated (${result.outcome}) — still in the queue`}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-      <AdminDataQualityPageView
-      adminNav={buildAdminNav('data-quality')}
-      rows={rows}
-      loading={isLoading}
-      onGenerateImage={recipeId =>
-        runAction(() => generateImageMutation.mutateAsync(recipeId))
-      }
-      onRunLinking={recipeId =>
-        runAction(() => runLinkingMutation.mutateAsync(recipeId))
-      }
-      onSetProvenance={(recipeId, provenance) =>
-        runAction(() =>
-          setProvenanceMutation.mutateAsync({recipeId, provenance}),
-        )
-      }
-      onReword={recipeId =>
-        runAction(() => rewordMutation.mutateAsync(recipeId))
-      }
-      onMakePublic={recipeId =>
-        runAction(() => makePublicMutation.mutateAsync(recipeId))
-      }
-      />
-    </>
-  );
-};
+export function AdminDataQualityPage(props: AdminDataQualityPageProps) {
+  return <AdminDataQualityPageView {...props} />;
+}
