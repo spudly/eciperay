@@ -34,7 +34,9 @@ describe('UnifiedLandingPage', () => {
     expect(await screen.findByText('Shared Pasta')).toBeInTheDocument();
     expect(screen.getByText('From the community')).toBeInTheDocument();
     // The five showcases, in array order (#832; cook mode carries
-    // the #964 meal timeline as its headline).
+    // the #964 meal timeline as its headline). Query by heading:
+    // the MCP showcase's title also repeats as body text in its
+    // example, so a bare getByText is ambiguous for it.
     for (const title of [
       'Tweak',
       'Import from anywhere',
@@ -42,7 +44,7 @@ describe('UnifiedLandingPage', () => {
       'Every dish, done at the same time',
       'Connect your assistant',
     ]) {
-      expect(screen.getByText(title)).toBeInTheDocument();
+      expect(screen.getByRole('heading', {name: title})).toBeInTheDocument();
     }
     expect(
       screen.getByText(/single timeline/, {exact: false}),
@@ -120,8 +122,18 @@ describe('UnifiedLandingPage', () => {
     });
     expect(await screen.findByText("Today's meal plan")).toBeInTheDocument();
     expect(await screen.findByText('Weeknight plan')).toBeInTheDocument();
-    const entryLink = await screen.findByRole('link', {name: /Planned Pasta/});
-    expect(entryLink).toHaveAttribute('href', '/recipes/recipe-uuid-1/planned-pasta');
+    // The entry card renders the recipe twice as a link — image
+    // link and title link — both pointing at the recipe.
+    const entryLinks = await screen.findAllByRole('link', {
+      name: /Planned Pasta/,
+    });
+    expect(entryLinks).toHaveLength(2);
+    for (const entryLink of entryLinks) {
+      expect(entryLink).toHaveAttribute(
+        'href',
+        '/recipes/recipe-uuid-1/planned-pasta',
+      );
+    }
   });
 
   test('signed-in variant: logs a cook from a recent recipe row', async () => {
