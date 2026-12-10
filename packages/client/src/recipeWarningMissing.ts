@@ -6,7 +6,8 @@ import {
 import {
   allTokensPresent,
   formsOf,
-  singularize,
+  isPhraseSuppressed,
+  occurrenceStarts,
   tokenize,
 } from './recipeWarningTokens.js';
 
@@ -82,25 +83,6 @@ const singleTokenLexiconTokens = new Set(
     .flatMap(entry => entry.tokens),
 );
 
-const tokenMatches = (stepToken: string, termToken: string): boolean =>
-  stepToken === termToken || singularize(stepToken) === singularize(termToken);
-
-/** Start indexes where the entry's tokens occur consecutively in the step. */
-const occurrenceStarts = (stepTokens: string[], entryTokens: string[]): number[] => {
-  const starts: number[] = [];
-  for (let i = 0; i + entryTokens.length <= stepTokens.length; i++) {
-    if (
-      entryTokens.every((termToken, offset) =>
-        /* c8 ignore next -- the loop bound keeps i + offset in range; the ?? '' fallback is defensive only */
-        tokenMatches(stepTokens[i + offset] ?? '', termToken),
-      )
-    ) {
-      starts.push(i);
-    }
-  }
-  return starts;
-};
-
 const isVerbUseAt = (stepTokens: string[], start: number): boolean => {
   const next = stepTokens[start + 1];
   if (next === undefined) return false;
@@ -125,8 +107,7 @@ const isVerbUseAt = (stepTokens: string[], start: number): boolean => {
 
 /**
  * True when the entry occurs in the step and every occurrence is a
- * verb use (#1038). False when there is no consecutive occurrence —
- * the caller then keeps its bag-of-tokens behavior.
+ * verb use (#1038). False when there is no consecutive occurrence.
  */
 const allOccurrencesAreVerbUses = (
   stepTokens: string[],
@@ -137,6 +118,23 @@ const allOccurrencesAreVerbUses = (
     starts.length > 0 && starts.every(start => isVerbUseAt(stepTokens, start))
   );
 };
+
+/**
+ * Whether a step mentions a lexicon entry (#1067). Single-token terms
+ * match on presence anywhere in the step. Multi-token terms must
+ * occur as a phrase — their tokens adjacent, in order, with the
+ * existing singularization handling (`tokenMatches`) — not merely
+ * co-present in the step: "sesame dressing" plus "chili oil" in one
+ * step is not a mention of "sesame oil".
+ */
+const entryMentionedInStep = (
+  entryTokens: string[],
+  stepTokens: string[],
+  stepForms: Set<string>,
+): boolean =>
+  entryTokens.length <= 1
+    ? allTokensPresent(entryTokens, stepForms)
+    : occurrenceStarts(stepTokens, entryTokens).length > 0;
 
 type LexiconEntry = (typeof lexiconEntries)[number];
 
@@ -152,6 +150,19 @@ const collectiveFormsForStep = (stepRawTokens: Set<string>): Set<string> =>
       .flatMap(entry => [...formsOf(entry.tokens)]),
   );
 
+const buildWarning = (
+  entry: LexiconEntry,
+  stepNumber: number,
+  warnedTerms: Set<string>,
+  warnedPhraseTokens: Set<string>,
+): MissingIngredientWarning => {
+  warnedTerms.add(entry.name);
+  if (entry.tokens.length > 1) {
+    for (const token of entry.tokens) warnedPhraseTokens.add(token);
+  }
+  return {kind: 'missing-ingredient', ingredientName: entry.name, stepNumber};
+};
+
 export const collectMissingIngredientWarnings = (
   instructions: StepLike[],
   listedTokenSets: string[][],
@@ -165,18 +176,20 @@ export const collectMissingIngredientWarnings = (
     // group — kind 3 warns on it, so the same noun must not ALSO warn
     // here as missing (#768 double-warning fix).
     const collectiveForms = collectiveFormsForStep(new Set(stepTokens));
+    // Multi-token entries sort first: a token already warned as part
+    // of a phrase this step ("potato" in "sweet potato") must not
+    // warn again on its own for the same mention.
+    const warnedPhraseTokens = new Set<string>();
     for (const entry of lexiconEntries) {
       if (warnedTerms.has(entry.name)) continue;
-      if (!allTokensPresent(entry.tokens, stepForms)) continue;
+      if (!entryMentionedInStep(entry.tokens, stepTokens, stepForms)) continue;
       if (entry.tokens.every(token => collectiveForms.has(token))) continue;
       if (isVerbOnlyEntry(entry, stepTokens)) continue;
       if (lexiconTermCovered(entry.tokens, listedTokenSets)) continue;
-      warnedTerms.add(entry.name);
-      warnings.push({
-        kind: 'missing-ingredient',
-        ingredientName: entry.name,
-        stepNumber: instruction.stepNumber,
-      });
+      if (isPhraseSuppressed(entry.tokens, warnedPhraseTokens)) continue;
+      warnings.push(
+        buildWarning(entry, instruction.stepNumber, warnedTerms, warnedPhraseTokens),
+      );
     }
   }
   return warnings;

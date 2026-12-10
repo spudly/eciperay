@@ -244,6 +244,130 @@ describe('computeRecipeWarnings — missing ingredients', () => {
   });
 });
 
+describe('computeRecipeWarnings — multi-token phrase matching (#1067)', () => {
+  test('Dan Dan Edamame Salad step 2: "sesame dressing" + "chili oil" does not warn sesame oil', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Soy sauce'},
+          {id: 'i-2', name: 'Vinegar'},
+          {id: 'i-3', name: 'Tahini'},
+        ],
+        [
+          {
+            body: 'Make the sesame dressing: combine the soy sauce, Chinkiang vinegar, chili oil, ground Sichuan peppercorns, and tahini in a bowl and whisk until combined. Add water as needed to thin.',
+          },
+        ],
+      ),
+    );
+    expect(warnings).toEqual([]);
+  });
+
+  test('a genuine "sesame oil" phrase still warns when unlisted', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [{id: 'i-1', name: 'Flour'}],
+        [{body: 'Add the sesame oil and toss to coat.'}],
+      ),
+    );
+    expect(warnings).toEqual([
+      {kind: 'missing-ingredient', ingredientName: 'sesame oil', stepNumber: 1},
+    ]);
+  });
+
+  test('"olive" and "oil" co-occurring in separate phrases does not warn olive oil', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Flour'},
+          {id: 'i-2', name: 'Vegetable oil'},
+        ],
+        [
+          {
+            body: 'Scatter the olive slices over the top and drizzle with vegetable oil.',
+          },
+        ],
+      ),
+    );
+    expect(warnings).toEqual([]);
+  });
+
+  test('"chili" and "powder" co-occurring in separate phrases does not warn chili powder', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Flour'},
+          {id: 'i-2', name: 'Cocoa powder'},
+        ],
+        [{body: 'Add the chili flakes and stir in the cocoa powder.'}],
+      ),
+    );
+    expect(warnings).toEqual([]);
+  });
+
+  test('a genuine "chili powder" phrase still warns when unlisted', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [{id: 'i-1', name: 'Flour'}],
+        [{body: 'Stir in the chili powder until fragrant.'}],
+      ),
+    );
+    expect(warnings).toEqual([
+      {
+        kind: 'missing-ingredient',
+        ingredientName: 'chili powder',
+        stepNumber: 1,
+      },
+    ]);
+  });
+
+  test('multi-token phrases keep singularization handling ("sweet potatoes" matches "sweet potato")', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [{id: 'i-1', name: 'Flour'}],
+        [{body: 'Fold in the sweet potatoes.'}],
+      ),
+    );
+    expect(warnings).toEqual([
+      {
+        kind: 'missing-ingredient',
+        ingredientName: 'sweet potato',
+        stepNumber: 1,
+      },
+    ]);
+  });
+
+  test('a warned phrase suppresses its single-token ingredient in the same step ("chicken broth" does not also warn "chicken")', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [{id: 'i-1', name: 'Flour'}],
+        [{body: 'Simmer the chicken broth until hot.'}],
+      ),
+    );
+    expect(warnings).toEqual([
+      {
+        kind: 'missing-ingredient',
+        ingredientName: 'chicken broth',
+        stepNumber: 1,
+      },
+    ]);
+  });
+
+  test('a warned phrase suppresses a plural single-token ingredient in the same step ("sweet potatoes" does not also warn "potato")', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [{id: 'i-1', name: 'Flour'}],
+        [{body: 'Fold in the sweet potatoes and mash well.'}],
+      ),
+    );
+    expect(warnings).not.toContainEqual({
+      kind: 'missing-ingredient',
+      ingredientName: 'potato',
+      stepNumber: 1,
+    });
+  });
+});
+
 describe('computeRecipeWarnings — verb uses of lexicon terms (#1038)', () => {
   test('"cream together" is a verb, not a cream mention (Mom\'s Chocolate Chip Cookies repro)', () => {
     const warnings = computeRecipeWarnings(

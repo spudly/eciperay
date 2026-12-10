@@ -91,6 +91,35 @@ export const formsOf = (tokens: string[]): Set<string> => {
   return forms;
 };
 
+const tokenMatches = (stepToken: string, termToken: string): boolean =>
+  stepToken === termToken || singularize(stepToken) === singularize(termToken);
+
+/** Start indexes where the entry's tokens occur consecutively in the step. */
+export const occurrenceStarts = (
+  stepTokens: string[],
+  entryTokens: string[],
+): number[] => {
+  const starts: number[] = [];
+  for (let i = 0; i + entryTokens.length <= stepTokens.length; i++) {
+    if (
+      entryTokens.every((termToken, offset) =>
+        /* c8 ignore next -- the loop bound keeps i + offset in range; the ?? '' fallback is defensive only */
+        tokenMatches(stepTokens[i + offset] ?? '', termToken),
+      )
+    ) {
+      starts.push(i);
+    }
+  }
+  return starts;
+};
+
+/** True when a single-token term's token was already warned as part of a phrase this step. */
+export const isPhraseSuppressed = (
+  tokens: string[],
+  warnedPhraseTokens: Set<string>,
+): boolean =>
+  tokens.length === 1 && tokens.some(token => warnedPhraseTokens.has(token));
+
 export const allTokensPresent = (tokens: string[], present: Set<string>): boolean =>
   tokens.length > 0 &&
   tokens.every(token => [...tokenForms(token)].some(form => present.has(form)));
