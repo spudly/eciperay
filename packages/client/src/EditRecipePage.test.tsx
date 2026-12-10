@@ -1,4 +1,5 @@
 import {screen} from '@testing-library/react';
+import {Text} from 'tamagui';
 
 import {renderWithProviders} from './test/pageTestUtils.js';
 import {eciperayFooterFixture} from './editRecipeFixtures.js';
@@ -16,7 +17,7 @@ describe('EditRecipePage', () => {
   test('renders the heading and its children', async () => {
     await renderWithProviders(
       <EditRecipePage>
-        <p>Recipe form</p>
+        <Text>Recipe form</Text>
       </EditRecipePage>,
     );
     expect(screen.getByText('Edit Recipe')).toBeInTheDocument();
@@ -26,7 +27,7 @@ describe('EditRecipePage', () => {
   test('renders the footer when the host supplies footer data', async () => {
     await renderWithProviders(
       <EditRecipePage footer={eciperayFooterFixture}>
-        <p>Recipe form</p>
+        <Text>Recipe form</Text>
       </EditRecipePage>,
     );
     expect(screen.getByText('Edit Recipe')).toBeInTheDocument();

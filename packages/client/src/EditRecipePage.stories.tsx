@@ -1,4 +1,5 @@
 import type {Meta, StoryObj} from '@storybook/react-vite';
+import {Text} from 'tamagui';
 
 import {eciperayFooterFixture} from './editRecipeFixtures.js';
 import {EditRecipePage} from './EditRecipePage.js';
@@ -34,7 +35,7 @@ export const Default: Story = {
   render: () => (
     <>
       <EditRecipePage footer={eciperayFooterFixture}>
-        <p>Recipe form (host-composed)</p>
+        <Text>Recipe form (host-composed)</Text>
       </EditRecipePage>
     </>
   ),
