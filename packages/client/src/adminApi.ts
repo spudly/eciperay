@@ -2,6 +2,7 @@ import type {
   AdminDataQualityActionResult,
   AdminDataQualityImageBackfillResponse,
   AdminDataQualityResponse,
+  AdminUserDeleteResult,
   AdminUserRoleResult,
   AdminUsersResponse,
   RecipeProvenance,
@@ -79,6 +80,16 @@ const createAdminUsersApi = (client: ApiClient) => ({
     client.fetch<AdminUserRoleResult>(`/admin/users/${userId}/internal-test`, {
       method: 'POST',
       body: JSON.stringify({value}),
+    }),
+  deleteUser: (
+    userId: string,
+    options: {confirmRealContent?: boolean} = {},
+  ) =>
+    client.fetch<AdminUserDeleteResult>(`/admin/users/${userId}`, {
+      method: 'DELETE',
+      ...(options.confirmRealContent
+        ? {body: JSON.stringify({confirmRealContent: true})}
+        : {}),
     }),
 });
 

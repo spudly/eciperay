@@ -10,6 +10,8 @@ export type {
 } from './adminDataQuality.js';
 export type {
   AdminUser,
+  AdminUserDeleteResult,
+  AdminUserOwnedData,
   AdminUserRoleResult,
   AdminUsersResponse,
 } from './adminUsers.js';

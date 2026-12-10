@@ -68,6 +68,27 @@ describe('createAdminApi', () => {
     });
   });
 
+  test('deleteUser deletes without a body by default and with confirmRealContent when set (#1052)', async () => {
+    const {fetch, admin} = makeApi();
+    await admin.deleteUser('u1');
+    expect(fetch).toHaveBeenCalledWith('/admin/users/u1', {
+      method: 'DELETE',
+    });
+    await admin.deleteUser('u1', {});
+    expect(fetch).toHaveBeenCalledWith('/admin/users/u1', {
+      method: 'DELETE',
+    });
+    await admin.deleteUser('u1', {confirmRealContent: true});
+    expect(fetch).toHaveBeenCalledWith('/admin/users/u1', {
+      method: 'DELETE',
+      body: JSON.stringify({confirmRealContent: true}),
+    });
+    await admin.deleteUser('u1', {confirmRealContent: false});
+    expect(fetch).toHaveBeenCalledWith('/admin/users/u1', {
+      method: 'DELETE',
+    });
+  });
+
   test('setProvenance posts the provenance record', async () => {
     const {fetch, admin} = makeApi();
     await admin.setProvenance('r1', {source: 'unknown', detail: null});

@@ -1,4 +1,18 @@
+import {jest} from '@jest/globals';
 import request from 'supertest';
+
+const mockDeleteAuthUser = jest.fn<() => Promise<void>>();
+const mockServerLog = jest.fn();
+
+jest.unstable_mockModule('../../lib/deleteAuthUser.js', () => ({
+  deleteAuthUser: mockDeleteAuthUser,
+}));
+
+jest.unstable_mockModule('../../lib/posthogLogs.js', () => ({
+  serverLog: mockServerLog,
+  initPostHogLogs: jest.fn(),
+  shutdownPostHogLogs: jest.fn(),
+}));
 
 import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
@@ -15,14 +29,39 @@ const TARGET_ID = 'target-uuid-2';
 
 type FakeUser = {
   id: string;
+  supabase_uid: string;
   email: string;
   display_name: string | null;
   is_admin: boolean;
   is_internal_test: boolean;
 };
 
+type FakeInventory = {
+  recipes: number;
+  meals: number;
+  meal_plans: number;
+  share_grants_given: number;
+  share_grants_received: number;
+  family_grants_given: number;
+  family_grants_received: number;
+};
+
+const makeInventory = (
+  overrides: Partial<FakeInventory> = {},
+): FakeInventory => ({
+  recipes: 0,
+  meals: 0,
+  meal_plans: 0,
+  share_grants_given: 0,
+  share_grants_received: 0,
+  family_grants_given: 0,
+  family_grants_received: 0,
+  ...overrides,
+});
+
 const makeUser = (overrides: Partial<FakeUser> = {}): FakeUser => ({
   id: TARGET_ID,
+  supabase_uid: 'target-supabase-uid',
   email: 'target@example.com',
   display_name: 'Target User',
   is_admin: false,
@@ -44,6 +83,7 @@ const routeQueries = (opts: {
   countTotal?: number;
   countEmpty?: boolean;
   target?: FakeUser | null;
+  inventory?: FakeInventory;
 }) => {
   const calls: {text: string; params?: unknown[]}[] = [];
   const target = opts.target === undefined ? makeUser() : opts.target;
@@ -56,6 +96,19 @@ const routeQueries = (opts: {
       return Promise.resolve(
         makeQueryResult([{is_admin: opts.callerIsAdmin ?? true}]),
       );
+    }
+    if (text.includes('supabase_uid')) {
+      return Promise.resolve(
+        makeQueryResult(target ? [target] : []),
+      );
+    }
+    if (text.includes('family_share_grants')) {
+      return Promise.resolve(
+        makeQueryResult([opts.inventory ?? makeInventory()]),
+      );
+    }
+    if (text.includes('delete from users')) {
+      return Promise.resolve(makeQueryResult([]));
     }
     if (text.includes('count(*) over()')) {
       return Promise.resolve(makeQueryResult(opts.listRows ?? []));
@@ -90,6 +143,8 @@ const listCalls = (calls: {text: string; params?: unknown[]}[]) =>
   calls.filter(call => call.text.includes('count(*) over()'));
 const updateCalls = (calls: {text: string; params?: unknown[]}[]) =>
   calls.filter(call => call.text.includes('update users set'));
+const deleteCalls = (calls: {text: string; params?: unknown[]}[]) =>
+  calls.filter(call => call.text.includes('delete from users'));
 
 describe('GET /admin/users (#978)', () => {
   test('lists users with the DS page fields and the window total', async () => {
@@ -355,5 +410,184 @@ describe('POST /admin/users/:userId role toggles (#978)', () => {
       .send({value: true});
     expect(res.status).toBe(403);
     expect(updateCalls(calls)).toEqual([]);
+  });
+});
+
+describe('DELETE /admin/users/:userId (#1052)', () => {
+  beforeEach(() => {
+    mockDeleteAuthUser.mockReset();
+    mockDeleteAuthUser.mockResolvedValue();
+    mockServerLog.mockClear();
+  });
+
+  test('rejects an unauthenticated caller with 401', async () => {
+    const res = await request(getApp()).delete(
+      `/api/admin/users/${TARGET_ID}`,
+    );
+    expect(res.status).toBe(401);
+    expect(deleteCalls([])).toEqual([]);
+  });
+
+  test('rejects a non-admin caller with 403', async () => {
+    nockSupabaseGetUser(CALLER_ID);
+    const {calls} = routeQueries({callerIsAdmin: false});
+    const res = await request(getApp())
+      .delete(`/api/admin/users/${TARGET_ID}`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(403);
+    expect(deleteCalls(calls)).toEqual([]);
+  });
+
+  test('returns 404 for an unknown target user', async () => {
+    nockSupabaseGetUser(CALLER_ID);
+    const {calls} = routeQueries({target: null});
+    const res = await request(getApp())
+      .delete('/api/admin/users/no-such-user')
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(404);
+    expect(deleteCalls(calls)).toEqual([]);
+    expect(mockDeleteAuthUser).not.toHaveBeenCalled();
+  });
+
+  test('self-delete is rejected with 400 and no delete query is issued', async () => {
+    nockSupabaseGetUser(CALLER_ID);
+    const target = makeUser({id: CALLER_ID, is_admin: true});
+    const {calls} = routeQueries({target});
+    const res = await request(getApp())
+      .delete(`/api/admin/users/${CALLER_ID}`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(400);
+    expect(responseBody(res).error).toMatch(/your own account/);
+    expect(deleteCalls(calls)).toEqual([]);
+    expect(mockDeleteAuthUser).not.toHaveBeenCalled();
+  });
+
+  test('deleting another admin is rejected with 400 and no delete is issued', async () => {
+    nockSupabaseGetUser(CALLER_ID);
+    const target = makeUser({is_admin: true});
+    const {calls} = routeQueries({target});
+    const res = await request(getApp())
+      .delete(`/api/admin/users/${TARGET_ID}`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(400);
+    expect(responseBody(res).error).toMatch(/another admin/);
+    expect(deleteCalls(calls)).toEqual([]);
+    expect(mockDeleteAuthUser).not.toHaveBeenCalled();
+  });
+
+  test('a QA-flagged account with content deletes in one call', async () => {
+    nockSupabaseGetUser(CALLER_ID);
+    const target = makeUser({is_internal_test: true});
+    const inventory = makeInventory({
+      recipes: 3,
+      meals: 1,
+      share_grants_given: 2,
+      family_grants_received: 1,
+    });
+    const {calls} = routeQueries({target, inventory});
+    const res = await request(getApp())
+      .delete(`/api/admin/users/${TARGET_ID}`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(200);
+    expect(responseBody(res)).toEqual({
+      user: {
+        id: TARGET_ID,
+        email: 'target@example.com',
+        displayName: 'Target User',
+        isAdmin: false,
+        isInternalTest: true,
+      },
+      ownedData: {
+        recipes: 3,
+        meals: 1,
+        mealPlans: 0,
+        shareGrantsGiven: 2,
+        shareGrantsReceived: 0,
+        familyGrantsGiven: 0,
+        familyGrantsReceived: 1,
+      },
+      flaggedRealContent: false,
+    });
+    expect(deleteCalls(calls)).toHaveLength(1);
+    expect(mockDeleteAuthUser).toHaveBeenCalledWith('target-supabase-uid');
+    expect(mockServerLog).toHaveBeenCalledWith(
+      'info',
+      'admin user deleted',
+      expect.objectContaining({
+        actorId: CALLER_ID,
+        actorEmail: `${CALLER_ID}@test.com`,
+        targetId: TARGET_ID,
+        targetEmail: 'target@example.com',
+        targetIsAdmin: false,
+        targetIsInternalTest: true,
+        recipes: 3,
+        meals: 1,
+      }),
+    );
+  });
+
+  test('an unflagged account with content returns 409 with the inventory and deletes nothing', async () => {
+    nockSupabaseGetUser(CALLER_ID);
+    const inventory = makeInventory({recipes: 2, meal_plans: 1});
+    const {calls} = routeQueries({inventory});
+    const res = await request(getApp())
+      .delete(`/api/admin/users/${TARGET_ID}`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(409);
+    expect(responseBody(res).flaggedRealContent).toBe(true);
+    expect(responseBody(res).ownedData).toEqual({
+      recipes: 2,
+      meals: 0,
+      mealPlans: 1,
+      shareGrantsGiven: 0,
+      shareGrantsReceived: 0,
+      familyGrantsGiven: 0,
+      familyGrantsReceived: 0,
+    });
+    expect(deleteCalls(calls)).toEqual([]);
+    expect(mockDeleteAuthUser).not.toHaveBeenCalled();
+    expect(mockServerLog).toHaveBeenCalledWith(
+      'warn',
+      expect.any(String),
+      expect.objectContaining({targetId: TARGET_ID, recipes: 2}),
+    );
+  });
+
+  test('the same account deletes when confirmRealContent is true', async () => {
+    nockSupabaseGetUser(CALLER_ID);
+    const inventory = makeInventory({recipes: 2});
+    const {calls} = routeQueries({inventory});
+    const res = await request(getApp())
+      .delete(`/api/admin/users/${TARGET_ID}`)
+      .set('Authorization', AUTH)
+      .send({confirmRealContent: true});
+    expect(res.status).toBe(200);
+    expect(responseBody(res).flaggedRealContent).toBe(true);
+    expect(deleteCalls(calls)).toHaveLength(1);
+    expect(mockDeleteAuthUser).toHaveBeenCalledWith('target-supabase-uid');
+  });
+
+  test('an empty unflagged account deletes', async () => {
+    nockSupabaseGetUser(CALLER_ID);
+    const {calls} = routeQueries({});
+    const res = await request(getApp())
+      .delete(`/api/admin/users/${TARGET_ID}`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(200);
+    expect(responseBody(res).flaggedRealContent).toBe(false);
+    expect(deleteCalls(calls)).toHaveLength(1);
+    expect(mockDeleteAuthUser).toHaveBeenCalledWith('target-supabase-uid');
+  });
+
+  test('an auth-delete failure returns 502 after the row delete', async () => {
+    nockSupabaseGetUser(CALLER_ID);
+    mockDeleteAuthUser.mockRejectedValueOnce(new Error('Auth delete failed'));
+    const {calls} = routeQueries({});
+    const res = await request(getApp())
+      .delete(`/api/admin/users/${TARGET_ID}`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(502);
+    expect(responseBody(res).error).toBe('Auth delete failed');
+    expect(deleteCalls(calls)).toHaveLength(1);
   });
 });

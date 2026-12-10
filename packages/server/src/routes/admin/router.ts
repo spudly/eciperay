@@ -12,6 +12,7 @@ import {
   adminSetProvenance,
 } from './actions.js';
 import {adminGenerateAllImages} from './backfillImages.js';
+import {deleteAdminUser} from './deleteUser.js';
 import {getDataQuality} from './getDataQuality.js';
 import {getAdminUsers} from './getUsers.js';
 import {adminRewordRecipe} from './rewordRecipe.js';
@@ -45,6 +46,12 @@ export const createAdminRouter = (queryFn: QueryFn) => {
     requireAuth,
     requireAdmin(queryFn),
     (req, res) => setUserAdminRole(a(req), res, queryFn),
+  );
+  router.delete(
+    '/users/:userId',
+    requireAuth,
+    requireAdmin(queryFn),
+    (req, res) => deleteAdminUser(a(req), res, queryFn),
   );
   router.post(
     '/users/:userId/internal-test',
