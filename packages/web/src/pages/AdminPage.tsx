@@ -31,6 +31,14 @@ export const AdminPage = () => {
           href: '/tags',
         },
         {
+          label: i18n._({id: 'admin.usersLabel', message: 'Users'}),
+          description: i18n._({
+            id: 'admin.usersDescription',
+            message: 'Grant or remove the Admin and QA roles on accounts.',
+          }),
+          href: '/admin/users',
+        },
+        {
           label: i18n._({
             id: 'admin.dataQualityLabel',
             message: 'Data Quality',
