@@ -949,6 +949,17 @@ account (viewer); one QA recipe.
    masonry grid (guests get the same layout; only the card actions require
    sign-in). In the app, the Recipes tab's Discover section still renders as
    the list — masonry is web-only.
+10. **Own-library browse modes (#794 tranche 3 host adoption).** Signed in,
+    open `/recipes` (web) or the Recipes tab (app). **Expected:** a browse-mode
+    switcher (All / Categories / A–Z / By ingredient) sits above "Your
+    recipes". Categories groups your recipes under one heading per tag
+    (a recipe with two tags appears under both; untagged recipes sit in an
+    "Untagged" section last); A–Z groups them under first-letter headings in
+    title order (scrolling loads later letters in order); By ingredient shows
+    a picker — pick an ingredient and only recipes using it remain, remove it
+    and the full list returns. The Discover section is never grouped. On web,
+    open a recipe from a grouped view and press Back: the mode and grouping
+    are restored.
 
 **Run when:** `packages/app/src/screens/{SharedWithMe,Recipes,Home}Screen.tsx`,
 `packages/app/src/hosts/{recipes,recipe/RecipeVisibilityControls}*`,

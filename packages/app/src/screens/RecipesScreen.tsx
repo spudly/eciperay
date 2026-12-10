@@ -1,16 +1,18 @@
 import {
   discoveryFeedInfiniteQueryOptions,
   publicRecipeDiscoveryInfiniteQueryOptions,
+  queryKeys,
   recipeListInfiniteQueryOptions,
   sharedWithMeInfiniteQueryOptions,
   useAuth,
   useDiscoveryCardActions,
   useRecipeListFilters,
+  type RecipeBrowseMode,
 } from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {useInfiniteQuery} from '@tanstack/react-query';
-import {useCallback, useEffect, useMemo, useState} from 'react';
+import {useInfiniteQuery, useQuery} from '@tanstack/react-query';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import {
   RecipesHeaderSearchField,
@@ -84,6 +86,84 @@ export const RecipesScreen = ({navigation}: Props) => {
       }),
     },
   });
+  // Own-library browse mode (#794 tranche 3 host adoption): the
+  // screen owns the mode state; A–Z applies the server title sort
+  // (the tranche-3 foundation) so letter groups stay correct across
+  // pages, and leaving A–Z restores the default sort when the title
+  // sort is still active. Native has no location state (#468 is a
+  // web-router pattern), so the mode is in-memory screen state.
+  const [browseMode, setBrowseMode] = useState<RecipeBrowseMode>('all');
+  const browseModeRef = useRef(browseMode);
+  const handleBrowseModeChange = useCallback(
+    (mode: RecipeBrowseMode) => {
+      const previous = browseModeRef.current;
+      browseModeRef.current = mode;
+      setBrowseMode(mode);
+      if (mode === 'a-z') {
+        controls.onSortChange('title');
+        controls.onSortDirChange('asc');
+      } else if (previous === 'a-z' && filters.sort === 'title') {
+        controls.onSortChange('newest');
+        controls.onSortDirChange('desc');
+      }
+    },
+    [controls, filters.sort],
+  );
+
+  // By-ingredient mode (#794 tranche 3): the picker is fed by the
+  // ingredient-names endpoint, filtered client-side by its search
+  // text; a selection applies the existing `ingredient` filter and
+  // removing it clears that filter.
+  const [ingredientSearchText, setIngredientSearchText] = useState('');
+  const ingredientNamesQuery = useQuery({
+    queryKey: queryKeys.ingredientNames(userId),
+    queryFn: () => eciperay.recipes.listIngredientNames(),
+    enabled: browseMode === 'ingredient' && session !== null,
+  });
+  const selectedIngredient = (filters.ingredient ?? '').trim();
+  const ingredientPicker = {
+    searchText: ingredientSearchText,
+    onSearchTextChange: setIngredientSearchText,
+    options: (ingredientNamesQuery.data ?? [])
+      .filter(
+        name =>
+          name !== selectedIngredient &&
+          name
+            .toLowerCase()
+            .includes(ingredientSearchText.trim().toLowerCase()),
+      )
+      .map(name => ({id: name, label: name})),
+    isSearching: ingredientNamesQuery.isLoading,
+    selectedItem: selectedIngredient
+      ? {id: selectedIngredient, label: selectedIngredient}
+      : null,
+    onSelectItem: (id: string) => {
+      controls.onIngredientChange(id);
+      setIngredientSearchText('');
+    },
+    onRemoveSelectedItem: () => {
+      controls.onIngredientChange('');
+    },
+    placeholder: i18n._({
+      id: 'recipes.ingredientPickerPlaceholder',
+      message: 'Search ingredients…',
+    }),
+    searchAccessibilityLabel: i18n._({
+      id: 'recipes.ingredientPickerLabel',
+      message: 'Ingredient name',
+    }),
+    noResultsMessage: i18n._({
+      id: 'recipes.ingredientPickerNoResults',
+      message: 'No ingredients match.',
+    }),
+    searchError: ingredientNamesQuery.isError
+      ? i18n._({
+          id: 'recipes.ingredientPickerError',
+          message: "Couldn't load ingredients.",
+        })
+      : null,
+  };
+
   const [headerSearchExpanded, setHeaderSearchExpanded] = useState(false);
 
   const expandHeaderSearch = useCallback(() => {
@@ -303,6 +383,9 @@ export const RecipesScreen = ({navigation}: Props) => {
       onOwnLoadMore={loadMoreOwn}
       loadMoreErrorMessage={loadMoreErrorMessage}
       onLoadMoreRetry={handleOwnLoadMoreRetry}
+      browseMode={browseMode}
+      onBrowseModeChange={handleBrowseModeChange}
+      ingredientPicker={ingredientPicker}
     />
   );
 };

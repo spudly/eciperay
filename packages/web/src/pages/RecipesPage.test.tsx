@@ -2200,3 +2200,395 @@ describe('RecipesPage (signed-out public browse)', () => {
   // the page renders no sort UI to drive — the absence contract is
   // pinned by 'renders no in-page search or Filters UI' above.
 });
+
+describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
+  const tag = (id: string, name: string) => ({
+    id,
+    userId: 'u',
+    name,
+    color: '',
+    isPreset: false,
+  });
+
+  test('Categories groups the own list under tag headings, untagged last', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/recipes', () =>
+        HttpResponse.json([
+          makeRecipeDetail({
+            id: 'r-pasta',
+            title: 'Pasta',
+            slug: 'pasta',
+            tags: [tag('t-dinner', 'Dinner')],
+          }),
+          makeRecipeDetail({
+            id: 'r-salad',
+            title: 'Salad',
+            slug: 'salad',
+            tags: [tag('t-lunch', 'Lunch')],
+          }),
+          makeRecipeDetail({
+            id: 'r-soup',
+            title: 'Soup',
+            slug: 'soup',
+            // Explicitly untagged: the shared fixture otherwise
+            // defaults every recipe to a Dinner tag.
+            tags: [],
+          }),
+        ]),
+      ),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Pasta')).toBeInTheDocument();
+    });
+    // No group headings in the default All mode.
+    expect(screen.queryByText('Untagged')).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('tab', {name: 'Categories'}),
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Dinner')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Lunch')).toBeInTheDocument();
+    expect(screen.getByText('Untagged')).toBeInTheDocument();
+    expect(screen.getByText('Soup')).toBeInTheDocument();
+  });
+
+  test('A–Z applies the server title sort and groups under letter headings', async () => {
+    const sorts: (string | null)[] = [];
+    server.use(
+      http.get('http://localhost:8080/api/recipes', ({request}) => {
+        sorts.push(new URL(request.url).searchParams.get('sort'));
+        return HttpResponse.json([
+          makeRecipeDetail({
+            id: 'r-banana',
+            title: 'Banana Bread',
+            slug: 'banana-bread',
+          }),
+          makeRecipeDetail({
+            id: 'r-apple',
+            title: 'Apple Pie',
+            slug: 'apple-pie',
+          }),
+        ]);
+      }),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Banana Bread')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('tab', {name: 'A–Z'}));
+    await waitFor(() => {
+      expect(sorts).toContain('title');
+    });
+    await waitFor(() => {
+      expect(screen.getByText('A')).toBeInTheDocument();
+    });
+    expect(screen.getByText('B')).toBeInTheDocument();
+    expect(screen.getByText('Apple Pie')).toBeInTheDocument();
+  });
+
+  test('By ingredient picker applies the ingredient filter from the names endpoint', async () => {
+    const ingredients: (string | null)[] = [];
+    server.use(
+      http.get('http://localhost:8080/api/recipes/ingredient-names', () =>
+        HttpResponse.json(['Chicken', 'Rice']),
+      ),
+      http.get('http://localhost:8080/api/recipes', ({request}) => {
+        ingredients.push(
+          new URL(request.url).searchParams.get('ingredient'),
+        );
+        return HttpResponse.json([
+          makeRecipeDetail({
+            id: 'r-roast',
+            title: 'Roast Chicken',
+            slug: 'roast-chicken',
+          }),
+        ]);
+      }),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Roast Chicken')).toBeInTheDocument();
+    });
+    await userEvent.click(
+      screen.getByRole('tab', {name: 'By ingredient'}),
+    );
+    const picker = await screen.findByLabelText('Ingredient name');
+    await userEvent.type(picker, 'chick');
+    await userEvent.click(await screen.findByText('Chicken'));
+    await waitFor(() => {
+      expect(ingredients).toContain('Chicken');
+    });
+  });
+
+  test('leaving A–Z for All restores the default sort', async () => {
+    const sorts: (string | null)[] = [];
+    server.use(
+      http.get('http://localhost:8080/api/recipes', ({request}) => {
+        sorts.push(new URL(request.url).searchParams.get('sort'));
+        return HttpResponse.json([
+          makeRecipeDetail({
+            id: 'r-banana',
+            title: 'Banana Bread',
+            slug: 'banana-bread',
+          }),
+          makeRecipeDetail({
+            id: 'r-apple',
+            title: 'Apple Pie',
+            slug: 'apple-pie',
+          }),
+        ]);
+      }),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Banana Bread')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('tab', {name: 'A–Z'}));
+    await waitFor(() => {
+      expect(sorts).toContain('title');
+    });
+    await waitFor(() => {
+      expect(screen.getByText('A')).toBeInTheDocument();
+    });
+    // Leaving A–Z while the title sort is still active restores the
+    // default newest-first sort and drops the letter groupings.
+    await userEvent.click(screen.getByRole('tab', {name: 'All'}));
+    await waitFor(() => {
+      expect(sorts[sorts.length - 1]).toBe('newest');
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('A')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Apple Pie')).toBeInTheDocument();
+  });
+
+  test('removing the selected ingredient clears the ingredient filter', async () => {
+    const ingredients: (string | null)[] = [];
+    server.use(
+      http.get('http://localhost:8080/api/recipes/ingredient-names', () =>
+        HttpResponse.json(['Chicken', 'Rice']),
+      ),
+      http.get('http://localhost:8080/api/recipes', ({request}) => {
+        ingredients.push(
+          new URL(request.url).searchParams.get('ingredient'),
+        );
+        return HttpResponse.json([
+          makeRecipeDetail({
+            id: 'r-roast',
+            title: 'Roast Chicken',
+            slug: 'roast-chicken',
+          }),
+        ]);
+      }),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Roast Chicken')).toBeInTheDocument();
+    });
+    await userEvent.click(
+      screen.getByRole('tab', {name: 'By ingredient'}),
+    );
+    const picker = await screen.findByLabelText('Ingredient name');
+    await userEvent.type(picker, 'chick');
+    await userEvent.click(await screen.findByText('Chicken'));
+    await waitFor(() => {
+      expect(ingredients).toContain('Chicken');
+    });
+    const removeButton = await screen.findByRole('button', {
+      name: 'Remove Chicken',
+    });
+    await userEvent.click(removeButton);
+    // The chip leaves the picker and the filter clears, so a later
+    // list request no longer carries the ingredient.
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', {name: 'Remove Chicken'}),
+      ).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(ingredients[ingredients.length - 1]).not.toBe('Chicken');
+    });
+  });
+
+  test('By ingredient picker surfaces an error when the names endpoint fails', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/recipes/ingredient-names', () =>
+        HttpResponse.json(
+          {error: 'Ingredient names unavailable'},
+          {status: 500},
+        ),
+      ),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    });
+    await userEvent.click(
+      screen.getByRole('tab', {name: 'By ingredient'}),
+    );
+    const picker = await screen.findByLabelText('Ingredient name');
+    await userEvent.type(picker, 'zzz');
+    await waitFor(() => {
+      // The picker announces the error in its live region and also
+      // renders it as an alert, so the message appears twice.
+      expect(
+        screen.getAllByText("Couldn't load ingredients.").length,
+      ).toBeGreaterThan(0);
+    });
+  });
+
+  test('restores the browse mode saved on an earlier entry on Back (#468)', async () => {
+    const BackButton = () => {
+      const navigate = useNavigate();
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            void navigate(-1);
+          }}
+        >
+          Go back
+        </button>
+      );
+    };
+    await renderWithProviders(
+      <>
+        <BackButton />
+        <Routes>
+          <Route
+            path="/recipes"
+            element={<RecipesPage />}
+          />
+        </Routes>
+      </>,
+      {
+        routerProps: {
+          initialEntries: [
+            {
+              pathname: '/recipes',
+              state: {
+                recipeListFilters: {},
+                recipeBrowseMode: 'categories',
+              },
+            },
+            {
+              pathname: '/recipes',
+              state: {
+                recipeListFilters: {},
+                recipeBrowseMode: 'categories',
+              },
+            },
+            '/recipes',
+          ],
+          initialIndex: 2,
+        },
+      },
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    });
+    // The plain entry renders the flat All list: no group headings.
+    expect(screen.queryByText('Dinner')).not.toBeInTheDocument();
+    // Back to the middle entry: its saved Categories mode differs
+    // from the current All mode, so the restore applies it and the
+    // own list groups under its tag headings.
+    await userEvent.click(screen.getByRole('button', {name: 'Go back'}));
+    await waitFor(() => {
+      expect(screen.getByText('Dinner')).toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole('tab', {name: 'Categories'}),
+    ).toHaveAttribute('aria-selected', 'true');
+    // Back again to the first entry, which saved the same mode:
+    // the mode is already active, so nothing changes.
+    await userEvent.click(screen.getByRole('button', {name: 'Go back'}));
+    await waitFor(() => {
+      expect(screen.getByText('Dinner')).toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole('tab', {name: 'Categories'}),
+    ).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('leaving A–Z after a Back restore changed the sort does not re-apply the default sort', async () => {
+    const sorts: (string | null)[] = [];
+    server.use(
+      http.get('http://localhost:8080/api/recipes', ({request}) => {
+        sorts.push(new URL(request.url).searchParams.get('sort'));
+        return HttpResponse.json([
+          makeRecipeDetail({
+            id: 'r-banana',
+            title: 'Banana Bread',
+            slug: 'banana-bread',
+          }),
+        ]);
+      }),
+    );
+    const BackButton = () => {
+      const navigate = useNavigate();
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            void navigate(-1);
+          }}
+        >
+          Go back
+        </button>
+      );
+    };
+    await renderWithProviders(
+      <>
+        <BackButton />
+        <Routes>
+          <Route
+            path="/recipes"
+            element={<RecipesPage />}
+          />
+        </Routes>
+      </>,
+      {
+        routerProps: {
+          initialEntries: [
+            {
+              pathname: '/recipes',
+              state: {
+                recipeListFilters: {sort: 'newest', sortDir: 'desc'},
+              },
+            },
+            '/recipes',
+          ],
+          initialIndex: 1,
+        },
+      },
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Banana Bread')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('tab', {name: 'A–Z'}));
+    await waitFor(() => {
+      expect(sorts).toContain('title');
+    });
+    // Back restores the earlier entry's filters (sort newest) but
+    // that entry saved no browse mode, so A–Z stays active with a
+    // non-title sort.
+    await userEvent.click(screen.getByRole('button', {name: 'Go back'}));
+    await waitFor(() => {
+      expect(sorts[sorts.length - 1]).toBe('newest');
+    });
+    expect(
+      screen.getByRole('tab', {name: 'A–Z'}),
+    ).toHaveAttribute('aria-selected', 'true');
+    // Leaving A–Z now must not touch the sort again (it is no
+    // longer the title sort the mode applied).
+    await userEvent.click(screen.getByRole('tab', {name: 'All'}));
+    await waitFor(() => {
+      expect(
+        screen.getByRole('tab', {name: 'All'}),
+      ).toHaveAttribute('aria-selected', 'true');
+    });
+    expect(sorts[sorts.length - 1]).toBe('newest');
+  });
+});
