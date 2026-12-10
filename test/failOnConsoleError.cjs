@@ -32,9 +32,19 @@ const installFailOnConsoleError = () => {
 
   // Patterns for React act() warnings that are benign with Tamagui components
   // (they trigger async state updates that are hard to wrap in tests).
+  // Tamagui also injects a <style> tag whose CSS (custom properties,
+  // @scope rules) jsdom's CSS parser cannot handle ("Could not parse
+  // CSS stylesheet"); the CSS is valid — this is a jsdom limitation,
+  // not an application error. The web host's vitest setup filters the
+  // same noise for the same reason (packages/web/src/test/setup.ts).
+  // Under Jest the jsdom error reaches console.error as a plain
+  // jsdomError object (formatted as JSON), so match its
+  // "type":"css parsing" marker as well as the message form.
   const ignoredPatterns = [
     /not wrapped in act\(\.\.\.\)/,
     /overlapping act\(\) calls/,
+    /Could not parse CSS stylesheet/,
+    /"type":\s*"css parsing"/,
   ];
 
   const shouldIgnore = args => {

@@ -27,6 +27,7 @@ module.exports = {
     'src/**/*.{ts,tsx}',
     '!**/*.test.ts',
     '!**/*.test.tsx',
+    '!**/*.stories.tsx',
     '!**/*.d.ts',
     '!src/index.ts',
     '!src/test/**',

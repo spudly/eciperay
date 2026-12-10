@@ -3,18 +3,19 @@ import {
   type ConsentPreferencesPageProps,
 } from '@spudly/ui';
 
-export type {ConsentPreferencesPageProps};
+export type {ConsentPreferencesPageProps} from '@spudly/ui';
 
 /**
  * ConsentPreferencesPage (#996, DS #1137 migration): the standalone
  * privacy-choices page — the recorded analytics-consent choice with
  * its accept / decline / withdraw actions.
  * This is the page's ONLY host module (Stephen, 2026-12-09: one host
- * copy per migrated page) — it lives in the web package, with its
- * fixtures, stories, and test beside it, once. There is no
- * app-package twin: the consent surface is web-only (the route is
- * `/privacy/consent`, rendered by ConsentPreferencesHost), and no
- * `@eciperay/app` files change in this PR.
+ * copy per migrated page) — it lives in @eciperay/client (#1033, the
+ * shared package both hosts already depend on), with its fixtures,
+ * stories, and test beside it, once. The consent surface is web-only
+ * (the route is `/privacy/consent`, rendered by web's
+ * ConsentPreferencesHost, which imports this module from
+ * @eciperay/client); the native app has no consent route or screen.
  *
  * This host page follows the repo's established pattern for every
  * other DS page (TagsPage, AddRecipeMenuPage #992,

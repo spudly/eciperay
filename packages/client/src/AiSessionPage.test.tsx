@@ -1,7 +1,6 @@
 import {screen} from '@testing-library/react';
 
-import {renderWithProviders} from '../test/testUtils.js';
-
+import {renderWithProviders} from './test/pageTestUtils.js';
 import {
   aiSessionGenerateConfigFixture,
   aiSessionPlanningFixture,
@@ -39,15 +38,15 @@ describe('AiSessionPage', () => {
     );
     expect(
       screen.getByRole('heading', {name: 'Generate'}),
-    ).toBeInTheDocument();
+    ).toBeTruthy();
     expect(
       screen.getByPlaceholderText(
         'e.g. A cozy vegetarian dinner for four…',
       ),
-    ).toBeInTheDocument();
+    ).toBeTruthy();
     expect(
       screen.getByRole('button', {name: 'Start planning'}),
-    ).toBeInTheDocument();
+    ).toBeTruthy();
   });
 
   test('renders the planning session transcript and phase label', async () => {
@@ -61,14 +60,14 @@ describe('AiSessionPage', () => {
         {...noopHandlers}
       />,
     );
-    expect(screen.getByText('Planning')).toBeInTheDocument();
+    expect(screen.getByText('Planning')).toBeTruthy();
     expect(
       screen.getByText(
         'A cozy vegetarian dinner for four, something with mushrooms.',
       ),
-    ).toBeInTheDocument();
+    ).toBeTruthy();
     expect(
       screen.getByText(/creamy mushroom stroganoff over egg noodles/),
-    ).toBeInTheDocument();
+    ).toBeTruthy();
   });
 });

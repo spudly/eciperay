@@ -1,16 +1,15 @@
 import {screen} from '@testing-library/react';
 
-import {renderWithProviders} from '../test/testUtils.js';
-
+import {renderWithProviders} from './test/pageTestUtils.js';
 import {adminDataQualityRowsFixture} from './adminDataQualityFixtures.js';
 import {AdminDataQualityPage} from './AdminDataQualityPage.js';
 
 const noopHandlers = {
-  onGenerateImage: () => undefined,
-  onRunLinking: () => undefined,
-  onSetProvenance: () => undefined,
-  onReword: () => undefined,
-  onMakePublic: () => undefined,
+  onGenerateImage: () => {},
+  onRunLinking: () => {},
+  onSetProvenance: () => {},
+  onReword: () => {},
+  onMakePublic: () => {},
 };
 
 // Adapted from the DS page's contract (#993 migration, DS
@@ -26,7 +25,7 @@ describe('AdminDataQualityPage (#993)', () => {
         {...noopHandlers}
       />,
     );
-    expect(screen.getByText('Data quality')).toBeInTheDocument();
+    expect(screen.getByText('Data quality')).toBeTruthy();
     expect(
       screen.getAllByText('Weeknight Tomato Pasta').length,
     ).toBeGreaterThan(0);
@@ -49,13 +48,13 @@ describe('AdminDataQualityPage (#993)', () => {
       screen.queryByRole('button', {
         name: "Generate image for Grandma's Cookbook Cake",
       }),
-    ).not.toBeInTheDocument();
+    ).toBeNull();
   });
 
   test('renders the empty state for an empty queue', async () => {
     await renderWithProviders(
       <AdminDataQualityPage rows={[]} {...noopHandlers} />,
     );
-    expect(screen.getByText('No recipes need attention.')).toBeInTheDocument();
+    expect(screen.getByText('No recipes need attention.')).toBeTruthy();
   });
 });

@@ -77,7 +77,11 @@ export default defineConfig(({mode}) => {
     build: {sourcemap: mode === 'production'},
     server: {port, proxy: {'/api': createApiProxy(apiTarget)}},
     resolve: {
-      dedupe: ['react', 'react-dom', '@tanstack/react-query'],
+      // @spudly/ui is deduped for the same reason as react: it is installed
+      // per workspace package, and a migrated client page (#1033) resolving
+      // the client's copy gets a second Voice context from this package's
+      // VoiceProvider copy, so useVoice throws "no VoiceProvider found".
+      dedupe: ['react', 'react-dom', '@tanstack/react-query', '@spudly/ui'],
       // Platform extensions, web first (the design system's web
       // Storybook makes the same choice): @spudly/ui 1.15's root graph
       // reaches react-native-svg, whose package ships .web.js

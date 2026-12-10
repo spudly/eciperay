@@ -1,4 +1,10 @@
-import {queryKeys} from '@eciperay/client';
+import {
+  AdminDataQualityPage,
+  queryKeys,
+  type AdminDataQualityProvenance,
+  type AdminDataQualityRow,
+  type AdminDataQualityWarning,
+} from '@eciperay/client';
 import type {
   AdminDataQualityImageBackfillResult,
   AdminDataQualityItem,
@@ -9,18 +15,13 @@ import {useState} from 'react';
 
 import {eciperay} from '../lib/api.js';
 
-import {
-  AdminDataQualityPage,
-  type AdminDataQualityProvenance,
-  type AdminDataQualityRow,
-  type AdminDataQualityWarning,
-} from './AdminDataQualityPage.js';
 import {buildAdminNav} from './adminNav.js';
 
 /**
- * Admin data-quality host (#842): feeds the host-local
+ * Admin data-quality host (#842): feeds the @eciperay/client
  * AdminDataQualityPage (#993, migrated from @spudly/ui under
- * DS #1137) the aggregate queue from `adminApi` and wires its
+ * DS #1137; host copy moved to @eciperay/client in #1033) the
+ * aggregate queue from `adminApi` and wires its
  * five action callbacks to the
  * action endpoints (shipped in #835). Editorial warnings carry an
  * `editorHref` deep link into the version editor for that recipe —

@@ -1,14 +1,13 @@
-import {useLingui} from '@lingui/react';
-
 import {
   AddRecipeMenuPage,
   type AddRecipeMenuPageOption,
-} from './AddRecipeMenuPage.js';
+} from '@eciperay/client';
+import {useLingui} from '@lingui/react';
 
 // The menu options' labels and descriptions are page-unique copy and
 // flow through the Lingui catalogs (#465 tranche 9: explicit ids
 // `add.<option>Label` / `add.<option>Description`); the page chrome
-// itself is rendered by the host-local AddRecipeMenuPage (#992,
+// itself is rendered by the @eciperay/client AddRecipeMenuPage (#992,
 // migrated from @spudly/ui under DS #1137), whose copy is voice-owned.
 // Navigation crosses as hrefs (#248): each option
 // carries its route and the page renders real links — no press

@@ -1,5 +1,8 @@
+import {
+  AddRecipeMenuPage,
+  type AddRecipeMenuPageOption,
+} from '@eciperay/client';
 import {useLingui} from '@lingui/react';
-import {AddRecipeMenuPage, type AddRecipeMenuPageOption} from '@spudly/ui';
 
 import {addOptionHrefs} from '../lib/deepLinks';
 
@@ -7,8 +10,9 @@ import {addOptionHrefs} from '../lib/deepLinks';
 // flow through the Lingui catalogs (#465 tranche 9: explicit ids
 // `add.<option>Label` / `add.<option>Description`, shared with web but
 // with this platform's own wording in its catalogs where the two
-// platforms differ); the page chrome itself is rendered by the design
-// system's AddRecipeMenuPage, whose copy is DS-owned. Navigation
+// platforms differ); the page chrome itself is rendered by the
+// @eciperay/client AddRecipeMenuPage (#1033: the migrated host copy
+// both hosts import), whose copy is voice-owned. Navigation
 // crosses as hrefs (#248): each option carries its in-app deep link
 // (routed by the linking config in RootNavigator) and the page renders
 // real links — no press callback, so this screen no longer needs its

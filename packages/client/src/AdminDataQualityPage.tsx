@@ -1,9 +1,6 @@
 import {
   AdminDataQualityPage as AdminDataQualityPageView,
   type AdminDataQualityPageProps,
-  type AdminDataQualityProvenance,
-  type AdminDataQualityRow,
-  type AdminDataQualityWarning,
 } from '@spudly/ui';
 
 // Only the types a host module actually consumes are re-exported
@@ -20,13 +17,15 @@ export type {
   AdminDataQualityProvenance,
   AdminDataQualityRow,
   AdminDataQualityWarning,
-};
+} from '@spudly/ui';
 
 /**
  * AdminDataQualityPage (#993, DS #1137 migration): the admin
- * data-quality queue, hosted locally so AdminDataQualityHost
- * renders this host module instead of importing the page from
- * @spudly/ui directly.
+ * data-quality queue, hosted in @eciperay/client (#1033, the shared
+ * package both hosts already depend on) so web's
+ * AdminDataQualityHost renders this host module — imported from
+ * @eciperay/client — instead of importing the page from @spudly/ui
+ * directly.
  *
  * This host page follows the repo's established pattern for DS
  * pages whose widgets are not package exports (see

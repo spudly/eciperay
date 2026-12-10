@@ -264,6 +264,28 @@ export {
   isAuthSessionRejectedError,
   useAuth,
 } from './AuthProvider.js';
+export {
+  AddRecipeMenuPage,
+  type AddRecipeMenuPageOption,
+  type AddRecipeMenuPageProps,
+} from './AddRecipeMenuPage.js';
+export {
+  AdminDataQualityPage,
+  type AdminDataQualityPageProps,
+  type AdminDataQualityProvenance,
+  type AdminDataQualityRow,
+  type AdminDataQualityWarning,
+} from './AdminDataQualityPage.js';
+export {
+  AiSessionPage,
+  type AiSessionPageConfig,
+  type AiSessionPageProps,
+  type AiSessionPageSession,
+} from './AiSessionPage.js';
+export {
+  ConsentPreferencesPage,
+  type ConsentPreferencesPageProps,
+} from './ConsentPreferencesPage.js';
 export type {AuthSessionRejectedError} from './AuthProvider.js';
 export {
   createAuthSessionLifecycle,

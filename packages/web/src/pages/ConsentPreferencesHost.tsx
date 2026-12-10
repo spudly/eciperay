@@ -1,5 +1,6 @@
 import {
   clearAnalyticsConsent,
+  ConsentPreferencesPage,
   identifyAnalyticsUser,
   readAnalyticsConsent,
   subscribeAnalyticsConsent,
@@ -14,8 +15,6 @@ import {useEffect, useState} from 'react';
 import {StaticPageHead} from '../components/StaticPageHead.js';
 import {analytics, disablePostHog, enablePostHog} from '../lib/analytics.js';
 
-import {ConsentPreferencesPage} from './ConsentPreferencesPage.js';
-
 /**
  * Consent preferences host (eciperay#408): the on-demand counterpart to the
  * one-shot consent banner. Any visitor — signed in or out — can accept,
@@ -25,8 +24,9 @@ import {ConsentPreferencesPage} from './ConsentPreferencesPage.js';
  * analytics stops immediately, and the banner re-presents on the next page view
  * as for a new visitor.
  *
- * The host-local ConsentPreferencesPage (#996, migrated from
- * @spudly/ui under DS #1137) renders the surface; this host keeps the
+ * The @eciperay/client ConsentPreferencesPage (#996, migrated from
+ * @spudly/ui under DS #1137; host copy moved to @eciperay/client in
+ * #1033) renders the surface; this host keeps the
  * consent record and its side effects: the current choice crosses as data, the
  * three intents report back here, and the host's precise analytics wording
  * crosses as the page's description/hint copy — page-unique copy that flows
