@@ -125,8 +125,7 @@ const isVerbUseAt = (stepTokens: string[], start: number): boolean => {
 
 /**
  * True when the entry occurs in the step and every occurrence is a
- * verb use (#1038). False when there is no consecutive occurrence —
- * the caller then keeps its bag-of-tokens behavior.
+ * verb use (#1038). False when there is no consecutive occurrence.
  */
 const allOccurrencesAreVerbUses = (
   stepTokens: string[],
@@ -137,6 +136,23 @@ const allOccurrencesAreVerbUses = (
     starts.length > 0 && starts.every(start => isVerbUseAt(stepTokens, start))
   );
 };
+
+/**
+ * Whether a step mentions a lexicon entry (#1067). Single-token terms
+ * match on presence anywhere in the step. Multi-token terms must
+ * occur as a phrase — their tokens adjacent, in order, with the
+ * existing singularization handling (`tokenMatches`) — not merely
+ * co-present in the step: "sesame dressing" plus "chili oil" in one
+ * step is not a mention of "sesame oil".
+ */
+const entryMentionedInStep = (
+  entryTokens: string[],
+  stepTokens: string[],
+  stepForms: Set<string>,
+): boolean =>
+  entryTokens.length <= 1
+    ? allTokensPresent(entryTokens, stepForms)
+    : occurrenceStarts(stepTokens, entryTokens).length > 0;
 
 type LexiconEntry = (typeof lexiconEntries)[number];
 
@@ -167,7 +183,7 @@ export const collectMissingIngredientWarnings = (
     const collectiveForms = collectiveFormsForStep(new Set(stepTokens));
     for (const entry of lexiconEntries) {
       if (warnedTerms.has(entry.name)) continue;
-      if (!allTokensPresent(entry.tokens, stepForms)) continue;
+      if (!entryMentionedInStep(entry.tokens, stepTokens, stepForms)) continue;
       if (entry.tokens.every(token => collectiveForms.has(token))) continue;
       if (isVerbOnlyEntry(entry, stepTokens)) continue;
       if (lexiconTermCovered(entry.tokens, listedTokenSets)) continue;
