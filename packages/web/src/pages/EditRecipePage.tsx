@@ -1,10 +1,10 @@
 import {
   buildRecipePath,
+  EditRecipePage as EditRecipeShell,
   invalidateRecipeQueries,
   queryKeys,
   recipeDetailToInput,
 } from '@eciperay/client';
-import {EditRecipePage as EditRecipeShell} from '@spudly/ui';
 import {useLingui} from '@lingui/react';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {useNavigate, useParams} from 'react-router-dom';

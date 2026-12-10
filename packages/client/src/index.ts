@@ -302,6 +302,10 @@ export {
   type AppShellPageTabBarTabType,
 } from './AppShellPage.js';
 export {
+  EditRecipePage,
+  type EditRecipePageProps,
+} from './EditRecipePage.js';
+export {
   CookingModePage,
   type CookingModePageCookLogForm,
   type CookingModePageCookLogFormValues,
