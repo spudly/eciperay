@@ -309,6 +309,7 @@ export {
   FeedbackPage,
   type FeedbackPageProps,
 } from './FeedbackPage.js';
+export {
   EditVersionPage,
   type EditVersionPageProps,
 } from './EditVersionPage.js';
