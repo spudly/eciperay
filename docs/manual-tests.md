@@ -303,6 +303,18 @@ without); one recipe may be created fresh in case 1.
     intended recipe on all three surfaces. Search with only a qualifier
     (`status:perfected`): **Expected:** the filtered list loads normally (no
     error).
+22. **Browser print matches the Print button (#1065).** On web, open a recipe
+    detail and print three ways: the on-page Print button, Ctrl+P, and the
+    browser menu's Print (use the print preview; nothing needs to reach
+    paper). **Expected:** all three produce the same clean recipe sheet —
+    title, servings/times line, description, ingredients, and instructions
+    only; no app header or footer, no hero image, no action buttons, and no
+    screen-layout sections (nutrition, history, comments). Repeat on a
+    public recipe page signed out. **Expected:** the same clean sheet.
+
+**Run when (case 22):** `packages/web/src/components/PrintRecipeSheet.tsx`,
+`packages/web/src/index.css` print rules, `packages/client/src/buildPrintHtml.ts`,
+`packages/web/src/lib/printRecipe.ts`.
 
 **Run when:**
 `packages/app/src/screens/{Recipes,RecipeDetail,EditRecipe,EditVersion,ManualEntry,SharedWithMe,Home}Screen.tsx`,
