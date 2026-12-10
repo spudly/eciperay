@@ -98,7 +98,10 @@ export const deleteAdminUser = async (
     res.status(400).json({error: 'You cannot delete your own account'});
     return;
   }
-  if (row.is_admin === true) {
+  // Captured before the admin guard below narrows `row.is_admin` to
+  // `false`, which would make a later `=== true` comparison a type error.
+  const targetIsAdmin = row.is_admin === true;
+  if (targetIsAdmin) {
     res
       .status(400)
       .json({error: 'You cannot delete another admin account'});
@@ -126,7 +129,7 @@ export const deleteAdminUser = async (
     actorEmail: req.userEmail,
     targetId: row.id,
     targetEmail: row.email,
-    targetIsAdmin: row.is_admin === true,
+    targetIsAdmin,
     targetIsInternalTest: row.is_internal_test === true,
     confirmRealContent,
     ...ownedData,

@@ -39,7 +39,9 @@ const parsePositiveInt = (value: unknown, fallback: number): number => {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 };
 
-export const toAdminUser = (row: UserRow): AdminUser => ({
+export const toAdminUser = (
+  row: Omit<UserRow, 'total_count'>,
+): AdminUser => ({
   id: row.id,
   email: row.email,
   displayName: row.display_name,
