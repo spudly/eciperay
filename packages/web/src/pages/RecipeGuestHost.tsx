@@ -26,6 +26,7 @@ import {RecipeDetailPage} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
 import {useState} from 'react';
 
+import {PrintRecipeSheet} from '../components/PrintRecipeSheet.js';
 import {eciperay} from '../lib/api.js';
 
 /**
@@ -198,7 +199,12 @@ export const RecipeGuestHost = ({
   };
 
   return (
-    <RecipeDetailPage
+    <>
+      {/* Browser print (#1065): the print-only sheet, mirroring the
+          owner host — Ctrl+P prints the clean recipe format instead
+          of the full page. */}
+      <PrintRecipeSheet recipe={recipe} />
+      <RecipeDetailPage
       state="ready"
       viewer={session ? 'signedIn' : 'signedOut'}
       overview={{
@@ -284,6 +290,7 @@ export const RecipeGuestHost = ({
       }}
       ratings={ratings}
       comments={commentsProps}
-    />
+      />
+    </>
   );
 };

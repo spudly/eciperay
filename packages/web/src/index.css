@@ -93,3 +93,75 @@ body,
   flex-direction: column;
 }
 
+/* Print-only recipe sheet (#1065): PrintRecipeSheet portals the clean
+   recipe format (the Print button document's body, from
+   @eciperay/client's buildPrintBodyHtml) to <body>, hidden on screen.
+   Under @media print, on pages carrying a sheet, everything else —
+   the app root with its header/footer, hero, action buttons, and the
+   DS screen layout — is hidden and only the sheet prints. The sheet
+   rules below mirror the print document's own CSS in
+   packages/client/src/buildPrintHtml.ts, scoped to the sheet and with
+   the list styles the global reset above removes put back. Pages
+   without a sheet keep their default print rendering (the :has guard
+   scopes the hiding to sheet pages only). */
+.print-recipe-sheet {
+  display: none;
+}
+
+@media print {
+  body:has(> .print-recipe-sheet) > *:not(.print-recipe-sheet) {
+    display: none !important;
+  }
+
+  .print-recipe-sheet {
+    display: block;
+    font-family: Georgia, serif;
+    max-width: 600px;
+    margin: 40px auto;
+    padding: 0 20px;
+    color: #000;
+  }
+
+  .print-recipe-sheet h1 {
+    font-size: 28px;
+    margin-bottom: 4px;
+  }
+
+  .print-recipe-sheet p {
+    margin-bottom: 16px;
+  }
+
+  .print-recipe-sheet .meta {
+    color: #666;
+    font-size: 14px;
+    margin-bottom: 24px;
+  }
+
+  .print-recipe-sheet h2 {
+    font-size: 18px;
+    border-bottom: 1px solid #ddd;
+    padding-bottom: 4px;
+    margin-top: 24px;
+  }
+
+  .print-recipe-sheet h3 {
+    font-size: 16px;
+    margin-top: 16px;
+    margin-bottom: 4px;
+  }
+
+  .print-recipe-sheet ul,
+  .print-recipe-sheet ol {
+    padding-left: 20px;
+    line-height: 1.8;
+  }
+
+  .print-recipe-sheet ul {
+    list-style: disc;
+  }
+
+  .print-recipe-sheet ol {
+    list-style: decimal;
+  }
+}
+

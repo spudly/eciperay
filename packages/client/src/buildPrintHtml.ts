@@ -56,7 +56,25 @@ const buildSectionedList = (
   return html;
 };
 
-const buildBody = (recipe: RecipeDetail): string =>
+/**
+ * The recipe fields the print rendering reads. The full RecipeDetail
+ * satisfies this; the web guest host's narrower recipe pick does too,
+ * so both detail hosts can render the print sheet from the same source
+ * (#1065).
+ */
+export type PrintRecipeSource = Pick<
+  RecipeDetail,
+  | 'title'
+  | 'description'
+  | 'servings'
+  | 'prepTimeMin'
+  | 'cookTimeMin'
+  | 'totalTimeMin'
+  | 'ingredients'
+  | 'instructions'
+>;
+
+const buildBody = (recipe: PrintRecipeSource): string =>
   `<h1>${escapeHtml(recipe.title)}</h1>
   <p class="meta">${recipe.servings} servings
     ${recipe.prepTimeMin ? `· Prep: ${recipe.prepTimeMin} min` : ''}
@@ -66,5 +84,15 @@ const buildBody = (recipe: RecipeDetail): string =>
   <h2>Ingredients</h2>${buildSectionedList(sortIngredientsByInstructionUse(recipe.ingredients, recipe.instructions), 'ul', ingredientLine)}
   <h2>Instructions</h2>${buildSectionedList(recipe.instructions, 'ol', instructionItem)}`;
 
-export const buildPrintHtml = (recipe: RecipeDetail): string =>
+/**
+ * The print document's body markup on its own (#1065): the web recipe
+ * details page renders this into its print-only sheet so the browser's
+ * own print produces the same clean recipe format as the Print
+ * button's iframe document. The sheet's scoped styles live in the web
+ * app's print CSS and mirror the CSS above.
+ */
+export const buildPrintBodyHtml = (recipe: PrintRecipeSource): string =>
+  buildBody(recipe);
+
+export const buildPrintHtml = (recipe: PrintRecipeSource): string =>
   `<html><head><style>${CSS}</style></head><body>${buildBody(recipe)}</body></html>`;

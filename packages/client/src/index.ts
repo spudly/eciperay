@@ -36,7 +36,11 @@ export {
   validateAuthEmail,
 } from './authEmail.js';
 export {PLAN_LABELS, apiTokensPowerNotice} from './billingCopy.js';
-export {buildPrintHtml} from './buildPrintHtml.js';
+export {
+  buildPrintBodyHtml,
+  buildPrintHtml,
+  type PrintRecipeSource,
+} from './buildPrintHtml.js';
 export {
   recipeDetailToInput,
   recipeVersionDetailToInput,

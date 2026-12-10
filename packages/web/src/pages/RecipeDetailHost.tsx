@@ -42,6 +42,7 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useRef, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 
+import {PrintRecipeSheet} from '../components/PrintRecipeSheet.js';
 import {eciperay} from '../lib/api.js';
 import {printRecipe} from '../lib/printRecipe.js';
 import {recipeViewHistoryStorage} from '../lib/recipeViewHistoryStorage.js';
@@ -654,6 +655,10 @@ export const RecipeDetailHost = ({
 
   return (
     <>
+      {/* Browser print (#1065): the print-only sheet for the displayed
+          recipe — the same recipe object the Print button prints —
+          so Ctrl+P matches the button's clean format. */}
+      <PrintRecipeSheet recipe={displayRecipe} />
       <RecipeDetailPage
         state="ready"
         // Recipe-owner warnings (#643, DS #948): the page renders

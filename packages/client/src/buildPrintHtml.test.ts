@@ -1,5 +1,5 @@
 import {makeRecipeDetail, VERSION_ID} from './test/fixtures/recipe.js';
-import {buildPrintHtml} from './buildPrintHtml.js';
+import {buildPrintBodyHtml, buildPrintHtml} from './buildPrintHtml.js';
 
 describe('buildPrintHtml', () => {
   test('includes recipe title', () => {
@@ -240,6 +240,20 @@ describe('buildPrintHtml', () => {
     expect(html).toContain('Cook &lt; 5 minutes');
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(html).not.toContain('<script>');
+  });
+
+  test('buildPrintBodyHtml is exactly the print document body (#1065)', () => {
+    const recipe = makeRecipeDetail();
+    const body = buildPrintBodyHtml(recipe);
+    // No document wrapper or styles — the web print sheet supplies
+    // its own scoped print styles; the markup must match the body
+    // the Print button's iframe document prints.
+    expect(body).not.toContain('<html>');
+    expect(body).not.toContain('<style>');
+    expect(buildPrintHtml(recipe)).toContain(`<body>${body}</body>`);
+    expect(body).toContain('Test Recipe');
+    expect(body).toContain('Flour');
+    expect(body).toContain('Mix dry ingredients');
   });
 
   test('renders quantity without unit when unit is null', () => {
