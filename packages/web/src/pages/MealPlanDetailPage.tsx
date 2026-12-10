@@ -398,7 +398,16 @@ const planDetailViewProps = (
   // host owns the month model and its navigation. When the
   // month builder can build a grid for the displayed month, the
   // DS page renders it instead of the week grid (the page's own
-  // precedence), so the month grid is the desktop overview. The
+  // precedence), so the month grid is the desktop overview.
+  // Month drag-and-drop (#962, DS #1121 in @spudly/ui 17.2):
+  // month cells render real entries through the SAME drag
+  // render props supplied below (entry drag handles with the
+  // shared mealPlanEntryDragId encodings, entry drop targets,
+  // and day drop targets), and the entries/days built here
+  // carry the same drop-target state as the week view's, so a
+  // month-view drag lands in the page host's single DndContext
+  // and resolves through the same drag-end move path as a
+  // week-view drag — there is no month-specific move code. The
   // week view is still supplied alongside: the page resolves
   // the day view against the week days first, which keeps every
   // plan day focusable from the grid (grouped days cover all
@@ -515,6 +524,12 @@ const planDetailViewProps = (
           // dnd-kit bindings, and the day/entry wrappers
           // registering the host's droppable nodes. Entry/member
           // drag ids are the shared client core's encodings.
+          // These same props serve the month grid (#962 — DS
+          // #1121): the DS invokes them for each month-cell
+          // entry and day cell too, with the identical entry
+          // models, so month drag ids cannot collide with the
+          // week view's — they ARE the week view's encodings,
+          // and only one view renders at a time.
           renderEntryDragHandle: (
             entry: MealPlanDetailPageEntry,
             grip: ReactNode,

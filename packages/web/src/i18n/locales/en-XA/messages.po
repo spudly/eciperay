@@ -1241,4 +1241,51 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/pages/AdminPage.tsx:29
 msgid "admin.usersDescription"
+#: src/pages/RecipesPage.tsx
+msgid "recipes.browseModeAll"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx
+msgid "recipes.browseModeCategories"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx
+msgid "recipes.browseModeAz"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx
+msgid "recipes.browseModeIngredient"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx
+msgid "recipes.browseModeLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx
+msgid "recipes.untaggedSection"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx
+msgid "recipes.ingredientPickerPlaceholder"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx
+msgid "recipes.ingredientPickerLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx
+msgid "recipes.ingredientPickerNoResults"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx
+msgid "recipes.ingredientPickerError"
 msgstr ""

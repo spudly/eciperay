@@ -25,7 +25,9 @@ const meta: Meta<typeof AppShellPage> = {
 export default meta;
 type Story = StoryObj<typeof AppShellPage>;
 
-const noop = () => {};
+const noop = () => {
+  /* noop */
+};
 
 function RecipesContent() {
   return (

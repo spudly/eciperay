@@ -3,6 +3,7 @@ export const eciperay = {
     list: jest.fn(),
     listSharedWithMe: jest.fn(),
     listPublic: jest.fn(),
+    listIngredientNames: jest.fn(),
     get: jest.fn(),
     create: jest.fn(),
     put: jest.fn(),

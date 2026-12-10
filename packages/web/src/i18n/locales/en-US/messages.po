@@ -1242,3 +1242,51 @@ msgstr "Users"
 #: src/pages/AdminPage.tsx:29
 msgid "admin.usersDescription"
 msgstr "Grant or remove the Admin and QA roles on accounts."
+#: src/pages/RecipesPage.tsx
+msgid "recipes.browseModeAll"
+msgstr "All"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx
+msgid "recipes.browseModeCategories"
+msgstr "Categories"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx
+msgid "recipes.browseModeAz"
+msgstr "A–Z"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx
+msgid "recipes.browseModeIngredient"
+msgstr "By ingredient"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx
+msgid "recipes.browseModeLabel"
+msgstr "Browse mode"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx
+msgid "recipes.untaggedSection"
+msgstr "Untagged"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx
+msgid "recipes.ingredientPickerPlaceholder"
+msgstr "Search ingredients…"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx
+msgid "recipes.ingredientPickerLabel"
+msgstr "Ingredient name"
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx
+msgid "recipes.ingredientPickerNoResults"
+msgstr "No ingredients match."
+
+#. js-lingui-explicit-id
+#: src/pages/RecipesPage.tsx
+msgid "recipes.ingredientPickerError"
+msgstr "Couldn't load ingredients."

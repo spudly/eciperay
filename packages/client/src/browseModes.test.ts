@@ -2,6 +2,8 @@ import {
   groupRecipesByFirstLetter,
   groupRecipesByTag,
   parseRecipeBrowseMode,
+  recipeBrowseModeFromPageValue,
+  recipeBrowseModeToPageValue,
 } from './browseModes.js';
 
 const recipe = (title: string, tags: string[] = []) => ({
@@ -132,5 +134,18 @@ describe('parseRecipeBrowseMode (#794 tranche 3)', () => {
     expect(parseRecipeBrowseMode({})).toBeUndefined();
     expect(parseRecipeBrowseMode({recipeBrowseMode: 'grid'})).toBeUndefined();
     expect(parseRecipeBrowseMode({recipeBrowseMode: 3})).toBeUndefined();
+  });
+});
+
+describe('page-value translation (#794 tranche 3 host adoption)', () => {
+  test('a-z is the only mode whose spelling changes at the DS boundary', () => {
+    expect(recipeBrowseModeToPageValue('a-z')).toBe('az');
+    expect(recipeBrowseModeToPageValue('all')).toBe('all');
+    expect(recipeBrowseModeToPageValue('categories')).toBe('categories');
+    expect(recipeBrowseModeToPageValue('ingredient')).toBe('ingredient');
+    expect(recipeBrowseModeFromPageValue('az')).toBe('a-z');
+    expect(recipeBrowseModeFromPageValue('all')).toBe('all');
+    expect(recipeBrowseModeFromPageValue('categories')).toBe('categories');
+    expect(recipeBrowseModeFromPageValue('ingredient')).toBe('ingredient');
   });
 });
