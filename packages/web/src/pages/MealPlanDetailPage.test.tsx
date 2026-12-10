@@ -1,4 +1,8 @@
-import {queryKeys} from '@eciperay/client';
+import {
+  mealPlanDayDropId,
+  mealPlanEntryDragId,
+  queryKeys,
+} from '@eciperay/client';
 import {act, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {http, HttpResponse} from 'msw';
@@ -240,10 +244,11 @@ describe('MealPlanDetailPage', () => {
       'href',
       `/meal-plans/${PLAN_ID}/shopping-list`,
     );
-    // Month cells show entry titles only (#954): the fixture's
-    // entries fall back to the plan's first day (2026-01-01) and
-    // render as titles in that day's cell — the full entry rows
-    // (links, subtitles) live in the day view, entered below.
+    // Month cells render real entries (#954, #962 — DS #1121):
+    // the fixture's entries fall back to the plan's first day
+    // (2026-01-01) and render as bordered entries in that day's
+    // cell — the full entry rows (links, subtitles) live in the
+    // day view, entered below.
     expect(screen.getByText('Sunday Dinner')).toBeInTheDocument();
     expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     // The weekly band renders the eaten totals + daily averages for this
@@ -1253,6 +1258,193 @@ describe('MealPlanDetailPage', () => {
     });
     expect(screen.getByText('This week')).toBeInTheDocument();
   });
+
+  test('month view: entries render drag handles in their month cells (#962)', async () => {
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('January 2026')).toBeInTheDocument();
+    });
+    // The month grid is the rendered view (no day view has been
+    // entered): DS #1121 renders each month-cell entry through
+    // the host's renderEntryDragHandle, so both the meal entry
+    // and the recipe entry carry their drag activator — with
+    // the same accessible names the week/day views use — right
+    // in the calendar view.
+    expect(
+      screen.getByRole('button', {name: 'Drag Sunday Dinner'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {name: 'Drag Test Recipe'}),
+    ).toBeInTheDocument();
+  });
+
+  test('month view: dragging an entry onto another day resolves to the move operation (#962)', async () => {
+    let putBody: {entries: {mealId?: string; recipeId?: string; day?: string}[]} | null =
+      null;
+    server.use(
+      http.put(
+        `http://localhost:8080/api/meal-plans/${PLAN_ID}`,
+        async ({request}) => {
+          putBody = (await request.json()) as typeof putBody;
+          return HttpResponse.json(makeMealPlanDetail());
+        },
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('January 2026')).toBeInTheDocument();
+    });
+    // Still in the month view: the meal entry's handle is the
+    // month cell's handle (the day view was never entered).
+    expect(
+      screen.getByRole('button', {name: 'Drag Sunday Dinner'}),
+    ).toBeInTheDocument();
+    const handlers = capturedDndProps.current;
+    expect(typeof handlers?.onDragEnd).toBe('function');
+    // A month-view drag reports the SAME ids a week-view drag
+    // does: the entry drag id is the shared client core's
+    // encoding of the entry's client key (the fixture entry is
+    // undated, so its key carries the empty day suffix), and
+    // the drop target is the other day's day drop id.
+    const activeId = mealPlanEntryDragId(`meal:${MEAL_ID}@`);
+    const overId = mealPlanDayDropId('2026-01-02');
+    act(() => {
+      handlers?.onDragStart?.({active: {id: activeId}});
+    });
+    act(() => {
+      handlers?.onDragOver?.({over: {id: overId}});
+    });
+    act(() => {
+      handlers?.onDragEnd?.({active: {id: activeId}, over: {id: overId}});
+    });
+    // The drag resolves through the inline-editing hook's
+    // drag-end path into the same moveEntry whole-plan PUT the
+    // week view and the "Move to day…" picker perform: the
+    // meal entry lands on 2026-01-02 in the saved plan, and
+    // the move's undo snackbar appears.
+    await waitFor(() => {
+      expect(screen.getByText('Moved “Sunday Dinner”')).toBeInTheDocument();
+    });
+    expect(putBody).not.toBeNull();
+    expect(
+      putBody?.entries.find(entry => entry.mealId === MEAL_ID)?.day,
+    ).toBe('2026-01-02');
+  }, 30000);
+
+  test('month view: dragging an entry onto another month entry moves it before that entry (#962)', async () => {
+    let putBody: {entries: {mealId?: string; recipeId?: string; day?: string}[]} | null =
+      null;
+    server.use(
+      http.get(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
+        HttpResponse.json(
+          makeMealPlanDetail({
+            entries: [
+              {
+                type: 'meal',
+                id: 'entry-meal',
+                mealId: MEAL_ID,
+                sortOrder: 0,
+                quantity: 1,
+                day: '2026-01-01',
+                title: 'Sunday Dinner',
+                memberCount: 2,
+                recipeCount: 1,
+                nutrition: null,
+              },
+              {
+                type: 'recipe',
+                id: 'entry-recipe',
+                recipeId: 'recipe-uuid-1',
+                sortOrder: 1,
+                quantity: 1,
+                day: '2026-01-03',
+                servingsToCook: 4,
+                servingsToEat: 2,
+                title: 'Test Recipe',
+                imageUrl: null,
+                recipeServings: 4,
+                accessLost: false,
+                nutrition: null,
+                satietyScore: null,
+                nutritionStatus: null,
+                calories: null,
+                proteinG: null,
+                carbsG: null,
+                fatG: null,
+              },
+            ],
+          }),
+        ),
+      ),
+      http.put(
+        `http://localhost:8080/api/meal-plans/${PLAN_ID}`,
+        async ({request}) => {
+          putBody = (await request.json()) as typeof putBody;
+          return HttpResponse.json(makeMealPlanDetail());
+        },
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('January 2026')).toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole('button', {name: 'Drag Test Recipe'}),
+    ).toBeInTheDocument();
+    const handlers = capturedDndProps.current;
+    // Drop the recipe entry (in the 2026-01-03 month cell) onto
+    // the meal entry (in the 2026-01-01 month cell): the entry
+    // drop target a month cell registers is the target entry's
+    // own drag-id encoding, exactly as in the week view, so
+    // the shared drag core resolves it to a moveEntry inserted
+    // before the meal entry on its day.
+    const activeId = mealPlanEntryDragId('recipe:recipe-uuid-1@2026-01-03');
+    const overId = mealPlanEntryDragId(`meal:${MEAL_ID}@2026-01-01`);
+    act(() => {
+      handlers?.onDragStart?.({active: {id: activeId}});
+    });
+    act(() => {
+      handlers?.onDragOver?.({over: {id: overId}});
+    });
+    act(() => {
+      handlers?.onDragEnd?.({active: {id: activeId}, over: {id: overId}});
+    });
+    await waitFor(() => {
+      expect(screen.getByText('Moved “Test Recipe”')).toBeInTheDocument();
+    });
+    expect(putBody).not.toBeNull();
+    const moved = putBody?.entries.find(
+      entry => entry.recipeId === 'recipe-uuid-1',
+    );
+    expect(moved?.day).toBe('2026-01-01');
+    // Inserted before the meal entry it was dropped on.
+    expect(putBody?.entries[0]?.recipeId).toBe('recipe-uuid-1');
+    expect(putBody?.entries[1]?.mealId).toBe(MEAL_ID);
+  }, 30000);
 
   test('drags an entry with the keyboard sensor', async () => {
     const user = userEvent.setup();
