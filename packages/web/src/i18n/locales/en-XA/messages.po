@@ -1241,6 +1241,8 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/pages/AdminPage.tsx:29
 msgid "admin.usersDescription"
+
+#. js-lingui-explicit-id
 #: src/pages/RecipesPage.tsx
 msgid "recipes.browseModeAll"
 msgstr ""

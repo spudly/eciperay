@@ -1242,6 +1242,8 @@ msgstr "Users"
 #: src/pages/AdminPage.tsx:29
 msgid "admin.usersDescription"
 msgstr "Grant or remove the Admin and QA roles on accounts."
+
+#. js-lingui-explicit-id
 #: src/pages/RecipesPage.tsx
 msgid "recipes.browseModeAll"
 msgstr "All"
