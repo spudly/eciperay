@@ -5,11 +5,6 @@ import {
   recipeSearchHelp,
   useAuth,
 } from '@eciperay/client';
-import {
-  AppShellPage,
-  type AppShellPageContextualHeader,
-  type AppShellPageNavItem,
-} from '@spudly/ui';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {
   Outlet,
@@ -20,6 +15,11 @@ import {
 
 import {eciperay} from '../lib/api.js';
 import {shareRecipe} from '../lib/shareRecipe.js';
+import {
+  AppShellPage,
+  type AppShellPageContextualHeader,
+  type AppShellPageNavItem,
+} from '../pages/AppShellPage.js';
 import {sharedFooter} from '../pages/legal/legalDocumentData.js';
 
 import {AuthenticatedPageHead} from './AuthenticatedPageHead.js';
