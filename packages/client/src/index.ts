@@ -306,6 +306,10 @@ export {
   type EditRecipePageProps,
 } from './EditRecipePage.js';
 export {
+  FeedbackPage,
+  type FeedbackPageProps,
+} from './FeedbackPage.js';
+export {
   CookingModePage,
   type CookingModePageCookLogForm,
   type CookingModePageCookLogFormValues,
