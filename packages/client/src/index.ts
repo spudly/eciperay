@@ -316,6 +316,13 @@ export {
   type FeedbackPageProps,
 } from './FeedbackPage.js';
 export {
+  HomePage,
+  type HomePageCookLogForm,
+  type HomePageCookLogFormValues,
+  type HomePageProps,
+  type HomePageRecipe,
+} from './HomePage.js';
+export {
   ImportReviewPage,
   type ImportReviewPageProps,
   type ImportReviewProvenanceOption,
