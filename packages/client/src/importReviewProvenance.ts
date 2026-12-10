@@ -1,5 +1,5 @@
 import type {RecipeProvenance} from '@eciperay/types';
-import type {ImportReviewProvenanceOption} from '@spudly/ui';
+import type {ImportReviewProvenanceOption} from './ImportReviewPage.js';
 
 /**
  * Import-review provenance (#609): shared mapping between the DS
