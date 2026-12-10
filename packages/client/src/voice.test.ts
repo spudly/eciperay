@@ -70,6 +70,16 @@ describe('eciperayVoice', () => {
     );
   });
 
+  it('formats the hidden-recipes unhide label for a recipe title', () => {
+    expect(voiceForms.hiddenRecipesView.unhideLabelFor('Tomato Soup')).toBe(
+      'Unhide Tomato Soup',
+    );
+    expect(eciperayVoice.hiddenRecipesView.unhideLabelFor('Tomato Soup')).toBe(
+      'Unhide Tomato Soup',
+    );
+    expect(eciperayVoice.hiddenRecipesView.title).toBe('Hidden recipes');
+  });
+
   it('formats the DS v17 heading, tips, and ingredient-link formatters', () => {
     expect(eciperayVoice.recipeIngredientRowView.headingLabel(2)).toBe(
       'Ingredient heading 2',

@@ -34,8 +34,8 @@ import {buildAdminNav} from './adminNav.js';
  * per-recipe outcome, and the host renders those outcomes as a
  * list — attached recipes leave the queue on the refetch, failed
  * ones stay queued and their outcome stays visible here. A failed
- * per-entry generation surfaces through the DS page's own error
- * alert: the server answers non-2xx for every non-attached outcome
+ * per-entry generation surfaces through the DS page's own failure
+ * toast: the server answers non-2xx for every non-attached outcome
  * (#903), so the host's boolean failure contract fires instead of
  * the failure reading as success.
  *
@@ -189,7 +189,7 @@ export const AdminDataQualityHost = () => {
   });
 
   // The DS page's failure contract (#374 pattern): a handler that
-  // resolves `false` or rejects renders the page's own error alert,
+  // resolves `false` or rejects renders the page's own failure toast,
   // so each action drives its mutation with mutateAsync and reports
   // the outcome as a boolean.
   const runAction = async (run: () => Promise<unknown>) => {

@@ -181,16 +181,20 @@ describe('MealPlanDetailScreen', () => {
   // linking config routes it to the same screens.
   test('opens deep links for the navigation actions', async () => {
     jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    const {findByText, findByLabelText} = await renderWithProviders(
-      <MealPlanDetailScreen {...stackProps} />,
-    );
+    const {findByText, findByLabelText, findAllByLabelText} =
+      await renderWithProviders(<MealPlanDetailScreen {...stackProps} />);
     await fireEvent.press(await findByText('Edit'));
     expect(Linking.openURL).toHaveBeenCalledWith(mealPlanEditHref(planId));
     await fireEvent.press(await findByText('Shopping list'));
     expect(Linking.openURL).toHaveBeenCalledWith(shoppingListHref(planId));
-    await fireEvent.press(await findByLabelText(/Meal · Sunday Dinner, Qty/));
+    await fireEvent.press(await findByLabelText('Sunday Dinner'));
     expect(Linking.openURL).toHaveBeenCalledWith(mealHref(mealId));
-    await fireEvent.press(await findByLabelText(/Recipe · Test Recipe, Qty/));
+    // @spudly/ui 17.2 entry/member rows carry the plain title as
+    // their label, so the meal's Test Recipe member row and the
+    // standalone recipe entry share the label — both link to the
+    // same recipe, so pressing the first is representative.
+    const recipeLinks = await findAllByLabelText('Test Recipe');
+    await fireEvent.press(recipeLinks[0]!);
     expect(Linking.openURL).toHaveBeenCalledWith(
       recipeHref({id: recipeId, title: 'Test Recipe'}),
     );

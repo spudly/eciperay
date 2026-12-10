@@ -45,6 +45,11 @@ const installFailOnConsoleError = () => {
     /overlapping act\(\) calls/,
     /Could not parse CSS stylesheet/,
     /"type":\s*"css parsing"/,
+    // React 19's wording for the same benign case when the Tamagui
+    // update is a transition (e.g. a Sheet/Portal dispatch from
+    // @spudly/ui 17.2's servings BottomSheet): the act-environment
+    // flag is off when the deferred update lands.
+    /The current testing environment is not configured to support act\(\.\.\.\)/,
   ];
 
   const shouldIgnore = args => {

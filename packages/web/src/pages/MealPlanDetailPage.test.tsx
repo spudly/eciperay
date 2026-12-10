@@ -292,23 +292,27 @@ describe('MealPlanDetailPage', () => {
     await userEvent.click(viewDayButtons[0]!);
     // The day view renders the day's full entry rows: the meal
     // entry is a real link (#248) and the recipe entry shows both
-    // servings numbers (#363).
+    // servings numbers (#363). @spudly/ui 17.2 (DS #1125/#1133):
+    // entry links carry the plain title (no kind prefix), the Qty /
+    // recipe-count / servings segments drop out of the subtitle, and
+    // servings render as the pill naming both numbers.
     expect(
-      screen.getByRole('link', {name: /Meal · Sunday Dinner/}),
+      screen.getByRole('link', {name: 'Sunday Dinner'}),
     ).toHaveAttribute('href', `/meals/${MEAL_ID}`);
     expect(
-      screen.getByText('Qty 1 · Servings to cook: 4 · Servings to eat: 2'),
-    ).toBeInTheDocument();
-    // The meal entry's subtitle counts recipes only (#498): the
-    // fixture meal has 2 members (1 recipe + 1 direct ingredient) and
-    // must read "1 recipe" (singular), not "2 recipes".
-    expect(screen.getByText(/Qty 1 · 1 recipe(?!s)/)).toBeInTheDocument();
+      screen.getAllByRole('button', {
+        name: 'Servings for Test Recipe, currently 4 to cook and 2 to eat',
+      }).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText('4 cook · 2 eat').length).toBeGreaterThan(0);
+    // The dropped segments render nowhere as a subtitle line.
+    expect(screen.queryByText(/Qty 1 · 1 recipe(?!s)/)).not.toBeInTheDocument();
     // Inline editing (#646) also renders the meal entry's members,
     // so the recipe appears as two links with this name (the meal
     // member row and the standalone recipe entry) — both navigate
     // to the same recipe; assert that target is among them.
     const recipeLinks = screen.getAllByRole('link', {
-      name: /Recipe · Test Recipe/,
+      name: 'Test Recipe',
     });
     expect(
       recipeLinks.some(
@@ -676,7 +680,7 @@ describe('MealPlanDetailPage', () => {
     expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
   });
 
-  test('renders entry nutrition suffixes and plural recipe counts in the day view', async () => {
+  test('renders entry nutrition suffixes in the day view', async () => {
     const entryNutrition = {
       calories: 200,
       proteinG: 20,
@@ -751,12 +755,16 @@ describe('MealPlanDetailPage', () => {
     await userEvent.click(viewDayButtons[0]!);
     const suffix =
       '200 cal · 20g protein · 30g carbs · 25g net carbs · 10g fat · satiety 60';
-    expect(screen.getByText(`Qty 1 · 2 recipes · ${suffix}`)).toBeInTheDocument();
+    // @spudly/ui 17.2 (DS #1125/#1133): Qty / recipe-count / servings
+    // segments drop out of the entry subtitles, leaving the nutrition
+    // suffix as the subtitle line for both entries (the meal's and
+    // the recipe's, which share this fixture's nutrition).
+    expect(screen.getAllByText(suffix).length).toBe(2);
     expect(
-      screen.getByText(
-        `Qty 1 · Servings to cook: 4 · Servings to eat: 2 · ${suffix}`,
-      ),
-    ).toBeInTheDocument();
+      screen.getAllByRole('button', {
+        name: 'Servings for Test Recipe, currently 4 to cook and 2 to eat',
+      }).length,
+    ).toBeGreaterThan(0);
   });
 
   test('navigates months through the DS month buttons', async () => {
@@ -1269,7 +1277,7 @@ describe('MealPlanDetailPage', () => {
     await user.keyboard('[Space]');
     await user.keyboard('[Escape]');
     expect(
-      screen.getByRole('link', {name: /Meal · Sunday Dinner/}),
+      screen.getByRole('link', {name: 'Sunday Dinner'}),
     ).toBeInTheDocument();
     // A full keyboard drag: start, move, drop.
     screen.getByRole('button', {name: 'Drag Sunday Dinner'}).focus();

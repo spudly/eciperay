@@ -68,6 +68,7 @@ export const adminDataQualityRowsFixture: AdminDataQualityRow[] = [
 
 export const adminDataQualityNavFixture: AdminSectionNavData = {
   items: [
+    {value: 'admin', label: 'Admin', href: '/admin'},
     {value: 'tags', label: 'Tags', href: '/tags'},
     {value: 'data-quality', label: 'Data Quality', href: '/admin/data-quality'},
   ],
