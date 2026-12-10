@@ -1343,7 +1343,7 @@ describe('MealPlanDetailPage', () => {
     });
     expect(putBody).not.toBeNull();
     expect(
-      putBody?.entries.find(entry => entry.mealId === MEAL_ID)?.day,
+      putBody!.entries.find(entry => entry.mealId === MEAL_ID)?.day,
     ).toBe('2026-01-02');
   }, 30000);
 
@@ -1437,13 +1437,13 @@ describe('MealPlanDetailPage', () => {
       expect(screen.getByText('Moved “Test Recipe”')).toBeInTheDocument();
     });
     expect(putBody).not.toBeNull();
-    const moved = putBody?.entries.find(
+    const moved = putBody!.entries.find(
       entry => entry.recipeId === 'recipe-uuid-1',
     );
     expect(moved?.day).toBe('2026-01-01');
     // Inserted before the meal entry it was dropped on.
-    expect(putBody?.entries[0]?.recipeId).toBe('recipe-uuid-1');
-    expect(putBody?.entries[1]?.mealId).toBe(MEAL_ID);
+    expect(putBody!.entries[0]?.recipeId).toBe('recipe-uuid-1');
+    expect(putBody!.entries[1]?.mealId).toBe(MEAL_ID);
   }, 30000);
 
   test('drags an entry with the keyboard sensor', async () => {
