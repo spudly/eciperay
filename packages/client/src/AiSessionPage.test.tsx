@@ -8,14 +8,30 @@ import {
 import {AiSessionPage} from './AiSessionPage.js';
 
 const noopHandlers = {
-  onPromptChange: () => {},
-  onFollowUpChange: () => {},
-  onStart: () => {},
-  onSendMessage: () => {},
-  onApprovePlan: () => {},
-  onFinalize: () => {},
-  onCancel: () => {},
-  onEmptyCancel: () => {},
+  onPromptChange: () => {
+    /* noop */
+  },
+  onFollowUpChange: () => {
+    /* noop */
+  },
+  onStart: () => {
+    /* noop */
+  },
+  onSendMessage: () => {
+    /* noop */
+  },
+  onApprovePlan: () => {
+    /* noop */
+  },
+  onFinalize: () => {
+    /* noop */
+  },
+  onCancel: () => {
+    /* noop */
+  },
+  onEmptyCancel: () => {
+    /* noop */
+  },
 };
 
 // Dedicated tests for the migrated AiSessionPage host module

@@ -64,7 +64,9 @@ describe('AppShellPage', () => {
         activeItemId="home"
         actions={[
           {id: 'sign-in', label: 'Sign in', href: '/sign-in'},
-          {id: 'sign-out', label: 'Sign out', onPress: () => {}},
+          {id: 'sign-out', label: 'Sign out', onPress: () => {
+            /* noop */
+          }},
         ]}
       >
         <Text>Page surface</Text>
@@ -87,8 +89,12 @@ describe('AppShellPage', () => {
           label: 'Search recipes',
           placeholder: 'Search recipes',
           value: 'soup',
-          onValueChange: () => {},
-          onSubmit: () => {},
+          onValueChange: () => {
+            /* noop */
+          },
+          onSubmit: () => {
+            /* noop */
+          },
         }}
       >
         <Text>Page surface</Text>
