@@ -114,3 +114,24 @@ export const parseRecipeBrowseMode = (
     ? (raw as RecipeBrowseMode)
     : undefined;
 };
+
+/**
+ * The DS RecipesPage's browse-mode vocabulary (design-system#1140):
+ * identical to the client's except A–Z, which the page calls `az`
+ * and the client calls `a-z`. Hosts translate at the page boundary
+ * with these two functions so the client's mode value — the one
+ * persisted in location state — stays the single canonical spelling.
+ */
+export type RecipesPageBrowseModeValue =
+  | 'all'
+  | 'categories'
+  | 'az'
+  | 'ingredient';
+
+export const recipeBrowseModeToPageValue = (
+  mode: RecipeBrowseMode,
+): RecipesPageBrowseModeValue => (mode === 'a-z' ? 'az' : mode);
+
+export const recipeBrowseModeFromPageValue = (
+  value: RecipesPageBrowseModeValue,
+): RecipeBrowseMode => (value === 'az' ? 'a-z' : value);

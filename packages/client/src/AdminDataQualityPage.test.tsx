@@ -5,11 +5,21 @@ import {adminDataQualityRowsFixture} from './adminDataQualityFixtures.js';
 import {AdminDataQualityPage} from './AdminDataQualityPage.js';
 
 const noopHandlers = {
-  onGenerateImage: () => {},
-  onRunLinking: () => {},
-  onSetProvenance: () => {},
-  onReword: () => {},
-  onMakePublic: () => {},
+  onGenerateImage: () => {
+    /* noop */
+  },
+  onRunLinking: () => {
+    /* noop */
+  },
+  onSetProvenance: () => {
+    /* noop */
+  },
+  onReword: () => {
+    /* noop */
+  },
+  onMakePublic: () => {
+    /* noop */
+  },
 };
 
 // Adapted from the DS page's contract (#993 migration, DS

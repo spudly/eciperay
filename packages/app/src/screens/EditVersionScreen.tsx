@@ -1,4 +1,5 @@
 import {
+  EditVersionPage,
   invalidateRecipeQueries,
   queryKeys,
   recipeVersionDetailToInput,
@@ -6,7 +7,6 @@ import {
 import {useState} from 'react';
 import {useLingui} from '@lingui/react';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {EditVersionPage} from '@spudly/ui';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import type {RecipeVersionInput} from '@eciperay/types';
 
