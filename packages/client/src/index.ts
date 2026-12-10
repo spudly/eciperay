@@ -313,6 +313,10 @@ export {
   type HomePageRecipe,
 } from './HomePage.js';
 export {
+  ImportImagePage,
+  type ImportImagePageProps,
+} from './ImportImagePage.js';
+export {
   EditVersionPage,
   type EditVersionPageProps,
 } from './EditVersionPage.js';
