@@ -68,6 +68,7 @@ describe('invalidateDiscoveryQueries', () => {
   test('logs a warning with the stringified value when invalidation rejects with a non-Error', async () => {
     const logger = makeLogger();
     const {queryClient} = makeQueryClient(() =>
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- intentional non-Error rejection to cover the String(error) logging branch
       Promise.reject('plain failure'),
     );
 
