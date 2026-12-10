@@ -1,5 +1,217 @@
 # @eciperay/client
 
+## 1.37.0
+
+### Patch Changes
+
+- 5273d3d: Migrate FeedbackPage from @spudly/ui into eciperay (#1000, DS #1137
+  program): the page's single host copy — page, fixtures, stories, and a
+  dedicated per-page test — now lives in `packages/client/src`, exported from
+  `@eciperay/client`'s public entry, following the #1033 pattern. Web's
+  FeedbackForm and native's FeedbackForm now import the page from
+  `@eciperay/client`; no host import of the page from `@spudly/ui` remains. The
+  client module delegates to the DS-exported page view (the DS page's widgets
+  are not package exports), so behavior is preserved exactly.
+- d92da2b: Migrate HomePage from @spudly/ui into eciperay (#1001, DS #1137
+  program): the page's single host copy — page, fixtures, stories, and a
+  dedicated per-page test — now lives in `packages/client/src`, exported from
+  `@eciperay/client`'s public entry, following the #1033 pattern. Native's
+  HomeScreen now imports the page from `@eciperay/client`; no host import of the
+  page from `@spudly/ui` remains (web has no HomePage consumer — its `/` route
+  renders the unified landing page since #832). The client module delegates to
+  the DS-exported page view (the DS page's widgets are not package exports), so
+  behavior is preserved exactly.
+- cd39d01: Migrate ImportImagePage from @spudly/ui into eciperay (#1002, DS
+  #1137 program): the page's single host copy — page, fixtures, stories, and a
+  dedicated per-page test — now lives in `packages/client/src`, exported from
+  `@eciperay/client`'s public entry, following the #1033 pattern. Web's
+  ImportImagePage host wrapper and native's ImportImageScreen now import the
+  page from `@eciperay/client`; no host import of the page from `@spudly/ui`
+  remains. The client module delegates to the DS-exported page view (the DS
+  page's widgets are not package exports), so behavior is preserved exactly.
+- 178bdb6: Migrate ImportReviewPage from @spudly/ui into eciperay (#1003, DS
+  #1137 program): the page's single host copy — page, fixtures, stories, and a
+  dedicated per-page test — now lives in `packages/client/src`, exported from
+  `@eciperay/client`'s public entry, following the #1033 pattern. Web's
+  ImportReviewPage host wrapper and native's ImportReviewScreen now import the
+  page from `@eciperay/client`; no host import of the page from `@spudly/ui`
+  remains. The client module delegates to the DS-exported page view (the DS
+  page's widgets and RecipePreviewView are not package exports), so behavior is
+  preserved exactly.
+- 7c58f68: Migrate ImportTextPage from @spudly/ui into eciperay (#1004, DS #1137
+  program): the page's single host copy — page, fixtures, stories, and a
+  dedicated per-page test — now lives in `packages/client/src`, exported from
+  `@eciperay/client`'s public entry, following the #1033 pattern. Web's
+  ImportTextPage host wrapper and native's ImportTextScreen now import the page
+  from `@eciperay/client`; no host import of the page from `@spudly/ui` remains.
+  The client module delegates to the DS-exported page view (the DS page's
+  widgets are not package exports), so behavior is preserved exactly.
+- c6b08f0: Migrate ImportUrlPage from @spudly/ui into eciperay (#1005, DS #1137
+  program): the page's single host copy — page, fixtures, stories, and a
+  dedicated per-page test — now lives in `packages/client/src`, exported from
+  `@eciperay/client`'s public entry, following the #1033 pattern. Web's
+  ImportUrlPage host wrapper and native's ImportUrlScreen now import the page
+  from `@eciperay/client`; no host import of the page from `@spudly/ui` remains.
+  The client module delegates to the DS-exported page view (the DS page's
+  widgets are not package exports), so behavior is preserved exactly.
+- e4e3542: Move the migrated AppShellPage (#995) and CookingModePage (#997) host
+  copies into @eciperay/client (#1033, Stephen's corrected 2026-12-09 decision):
+  page, fixtures, stories, and dedicated per-page tests, one copy each, now live
+  in `packages/client/src`, exported from `@eciperay/client`'s public entry,
+  instead of `packages/web/src/pages/`. Web's AppShell, useShellBannerProps,
+  useFeedbackBubbleProps, and CookingModeHost and native's CookingModeScreen,
+  CookingModeParts, and TabNavigator now import the pages (and their types) from
+  `@eciperay/client`; no app import of a migrated page from `@spudly/ui` remains
+  (the server package's SSR shell keeps importing the DS AppShellPage from
+  `@spudly/ui` — it pins the ^11 line). Behavior preserved.
+- 97e28d8: Move the migrated host pages into @eciperay/client (#1033, DS #1137
+  program): AddRecipeMenuPage (#992), AdminDataQualityPage (#993), AiSessionPage
+  (#994), and ConsentPreferencesPage (#996) — page, fixtures, stories, and
+  dedicated per-page tests, one copy each — now live in `packages/client/src`,
+  exported from `@eciperay/client`'s public entry, instead of
+  `packages/web/src/pages/`. Web's AddPage, AdminDataQualityHost, AiSessionHost,
+  and ConsentPreferencesHost and native's AddScreen and AiSessionFlow now import
+  the pages from `@eciperay/client`; no app import of a migrated page from
+  `@spudly/ui` remains (TagsPage was never migrated — no host copy exists — so
+  TagsScreen keeps importing it from `@spudly/ui`). The web Storybook now also
+  globs the client stories. Behavior preserved.
+- 374cf48: Fix a data-quality false positive in recipe warnings (#1038): the
+  missing-ingredient matcher no longer treats verb uses of a lexicon term as
+  ingredient mentions — "cream together", "cream the butter", "flour the
+  surface", "butter the pan", "sugar the rim", and coordinated forms like
+  "butter and flour the pan" no longer flag cream/flour/butter/sugar as missing.
+  Genuine noun mentions still warn (a step that folds in cream when cream is not
+  listed still flags, including in a later step after a verb use). Regression
+  tests cover the verb forms and the preserved true positives.
+- 22efb46: Fix browser print on recipe details pages (#1065): the browser's own
+  print (Ctrl+P / browser menu) printed the full page — app header, footer,
+  hero, and screen layout — because the page had no print styling; only the
+  Print button produced the clean recipe format, from a purpose-built iframe
+  document. @eciperay/client now exports `buildPrintBodyHtml` (the print
+  document's body markup, from the same builder the button uses) and the web
+  detail hosts (owner and guest) render it in a print-only `PrintRecipeSheet`,
+  portaled to `<body>` and hidden on screen; the web print CSS hides everything
+  else under `@media print` and shows only the sheet with styles mirroring the
+  print document, so both print paths produce the same clean recipe format. The
+  Print button's output and mechanism are unchanged.
+- 9af6046: Wire up discovery save / hard hide on web and native (#794, tranche
+  2): when no search or filter is active, signed-in discovery on both hosts runs
+  on the authenticated ranked feed (`GET /discovery/feed`, which now also
+  returns each item's `authorId`); with a search active it keeps the public
+  #611/#612 search. Signed-in discovery cards gain four actions — Save/Unsave
+  (state-aware), Not interested (hard hide), Show less like this, and
+  Follow/Unfollow — through a shared client hook (`useDiscoveryCardActions`)
+  that fires the tranche-1 discovery calls and invalidates the feed + saved
+  queries. Saved recipes merge into the own list with a "Saved" badge (Stephen's
+  decision 4b — no distinct Saved section). Signed-out browse is unchanged and
+  offers no actions. The Profile "Hidden recipes" list is gated on
+  spudly/design-system#1108 (a `hiddenRecipes` data prop for the DS ProfilePage,
+  which the pages-only DS does not yet expose).
+- 91bc620: Own-library browse modes foundation (#794, tranche 3): the recipe
+  list gains a real server-side `title` sort (`sort=title&sortDir=asc` orders by
+  case-insensitive title across pages, on the own, shared-with-me, and public
+  lists) so the A–Z view groups the whole library instead of one client-fetched
+  page, and a new `GET /recipes/ingredient-names` endpoint returns the distinct
+  ingredient names across the requester's own + shared + saved recipes (saved
+  recipes contribute only while public, per the tranche-1 visibility guard) for
+  the By-ingredient picker. The client gains `recipes.listIngredientNames`, a
+  user-scoped `queryKeys.ingredientNames`, and the tested browse-mode grouping
+  layer (`groupRecipesByTag` for Categories, `groupRecipesByFirstLetter` for
+  A–Z, `RecipeBrowseMode` + `parseRecipeBrowseMode` for #468-style
+  location-state persistence). Rendering the modes in the hosts is gated on
+  spudly/design-system#1140 (RecipesPage grouped own sections + browse-mode
+  switcher contract, filed with this tranche — the DS is pages-only, so hosts
+  cannot compose grouped sections themselves); the hosts adopt it via a version
+  bump when it lands.
+- 5ee1a6a: Own-library browse modes host adoption (#794, tranche 3 remainder):
+  the web and native Recipes hosts now wire the DS browse-mode contract that
+  spudly/design-system#1140 shipped in @spudly/ui 17.2.0 — a mode switcher (All
+  / Categories / A–Z / By ingredient) above the own section, grouped own
+  sections computed with the client's tranche-3 grouping helpers over own +
+  shared + saved recipes, and the By-ingredient picker fed by
+  `GET /recipes/ingredient-names`, whose selection applies the existing
+  `ingredient` list filter. A–Z applies the server `title` sort so letter groups
+  stay correct across pages; the web host persists the mode in location state
+  alongside the #468 filter values (restored on Back), and the client gains the
+  page-vocabulary translation helpers (`recipeBrowseModeToPageValue` /
+  `recipeBrowseModeFromPageValue`) for the one spelling difference at the DS
+  boundary (`a-z` vs `az`). Discovery is never grouped.
+- f7f9047: The `/` surface is now ONE unified landing page (#832): HomeEntry
+  picks only the auth variant and the DS UnifiedLandingPage renders both — the
+  guest lead (hero + sign-in/sign-up CTAs) and the personalized signed-in lead
+  (today's meal plan from `homeTodaysMealPlanQueryOptions` plus recent recipes
+  with the cook-log form) — over the shared public recipe rail
+  (`homeRecipeRailQueryOptions`, public-only, rating-first) and the five feature
+  showcases passed as one `features` array (Tweak, import, meal planning, the
+  meal cook mode unified timeline from #964, and the MCP server), whose copy
+  lives in @eciperay/client's new unifiedLandingCopy. The retired HomePage and
+  MarketingLandingPage hosts are deleted.
+- bf1abbc: Recipe sections reach the screens (#896 tranche 3, the final
+  tranche): the hosts now wire the heading-row model (tranche 1) through the DS
+  section surfaces (spudly/design-system#1081, shipped in @spudly/ui v17).
+  Recipe detail (app, web owner, and web guest hosts) maps instructions and
+  ingredients through the new shared client mappers `toRecipeDetailInstructions`
+  / `toRecipeDetailIngredients` — heading rows cross with their kind and text so
+  the detail page groups steps under section headings with continuous numbering,
+  renders step titles, and shows ingredient group headings unscaled and
+  unmarkable. Cook mode: `buildCookingModeSteps` passes heading rows through as
+  section markers (never a stoppable step, no panel), carries step titles, keeps
+  heading ingredients out of per-step panels, and lands the mise en place
+  gathering on the first step row; both cook-mode hosts bound navigation by
+  step-row count. The recipe form (app and web hosts) renders heading rows in
+  both lists, wires the DS add-heading intents and the step-title field, and
+  keeps headings out of the ingredient-linking surfaces (linkable sets, per-step
+  summaries, and the walk-through all see step/ingredient rows only); the form's
+  first-use auto-sort now keeps canonical order when a heading row pins its
+  group, mirroring the persisted-recipe sort. Flat recipes render exactly as
+  before.
+- 522c51a: SSR pages now serve the page's real head in the initial HTML (#961):
+  when an SSR route streams the built SPA document template, it substitutes the
+  page's shared #414 head config into the template head before streaming. A
+  public recipe page serves its title, meta description, canonical link, Open
+  Graph and Twitter cards (from `buildPublicRecipeHead`), and its Recipe JSON-LD
+  (from `buildRecipeJsonLd`, now also re-exported from
+  `@eciperay/client/pageHead`) in the head; the `/recipes` discover page serves
+  its Discover title/description/canonical from `buildStaticPageHead` for
+  `/recipes`. Client `PageHead` behavior is unchanged — it re-applies the
+  identical values after hydration.
+- c6fc1f9: Admin user management (#978): new admin-only server endpoints under
+  `packages/server/src/routes/admin/` — `GET /admin/users` lists users (email,
+  display name, `is_admin`, `is_internal_test`) with search by email/display
+  name and pagination, and `POST /admin/users/:userId/admin` /
+  `POST /admin/users/:userId/internal-test` set or unset exactly one role flag
+  each. The server refuses an admin removing their own admin role (self-lockout,
+  rejected before any update). The DS `AdminUsersPage` (design-system #1136,
+  @spudly/ui 17.2.0) is hosted in @eciperay/client and wired on web at
+  `/admin/users` (a Users entry in `buildAdminNav` alongside Tags and Data
+  Quality, plus a Users card on the admin landing page) and in the app as an
+  admin-only Profile-stack screen; both hosts supply the list from the new
+  endpoint, mark the signed-in admin's own row so their Admin toggle renders
+  disabled, and perform role changes through the endpoints with the page's
+  spinner/toast pattern, patching the cached list on success only.
+- 13e8d69: Migrate EditRecipePage from @spudly/ui into eciperay (#998, DS #1137
+  program): the page's single host copy — page, fixtures, stories, and a
+  dedicated per-page test — now lives in `packages/client/src`, exported from
+  `@eciperay/client`'s public entry, following the #1033 pattern. Web's
+  EditRecipePage host wrapper and native's EditRecipeScreen now import the page
+  from `@eciperay/client`; no host import of the page from `@spudly/ui` remains.
+  The client module delegates to the DS-exported page view (the DS page's
+  widgets are not package exports), so behavior is preserved exactly.
+- d2ff23e: Migrate EditVersionPage from @spudly/ui into eciperay (#999, DS #1137
+  program): the page's single host copy — page, fixtures, stories, and a
+  dedicated per-page test — now lives in `packages/client/src`, exported from
+  `@eciperay/client`'s public entry, following the #1033 pattern. Web's
+  EditVersionPage host wrapper and native's EditVersionScreen now import the
+  page from `@eciperay/client`; no host import of the page from `@spudly/ui`
+  remains. The client module delegates to the DS-exported page view (the DS
+  page's widgets are not package exports), so behavior is preserved exactly.
+- Updated dependencies [9af6046]
+- Updated dependencies [91bc620]
+- Updated dependencies [5d57409]
+- Updated dependencies [d84a8a1]
+- Updated dependencies [c6fc1f9]
+  - @eciperay/types@1.37.0
+
 ## 1.36.5
 
 ### Patch Changes
