@@ -5,6 +5,7 @@ import {renderWithProviders} from '../test/testUtils.js';
 
 import {
   eciperayFooterFixture,
+  eciperayInstallBannerFixture,
   shellConsentBannerFixture,
 } from './appShellFixtures.js';
 import {AppShellPage, type AppShellPageNavItem} from './AppShellPage.js';
@@ -165,5 +166,54 @@ describe('AppShellPage', () => {
       'href',
       '/privacy',
     );
+  });
+
+  test('fires the consent banner fixture accept and decline actions', async () => {
+    await renderWithProviders(
+      <AppShellPage
+        brand={{label: 'Eciperay', href: '/'}}
+        navItems={navItems}
+        activeItemId="recipes"
+        consentBanner={shellConsentBannerFixture}
+      >
+        <p>Page surface</p>
+      </AppShellPage>,
+    );
+    fireEvent.click(screen.getByRole('button', {name: 'Accept'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Decline'}));
+    // The fixture callbacks are host-side no-ops: the banner stays
+    // rendered (the host owns consent state) and the page is intact.
+    expect(
+      screen.getByText(/We use cookies and analytics as described in our/),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Page surface')).toBeInTheDocument();
+  });
+
+  test('renders the install banner from banner data and fires its dismiss action', async () => {
+    await renderWithProviders(
+      <AppShellPage
+        brand={{label: 'Eciperay', href: '/'}}
+        navItems={navItems}
+        activeItemId="recipes"
+        installBanner={eciperayInstallBannerFixture}
+      >
+        <p>Page surface</p>
+      </AppShellPage>,
+    );
+    expect(
+      screen.getByText('Get the Eciperay app for the best cooking experience.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', {name: 'Download on the App Store'}),
+    ).toHaveAttribute('href', '/app-store');
+    expect(
+      screen.getByRole('link', {name: 'Get it on Google Play'}),
+    ).toHaveAttribute('href', '/google-play');
+    fireEvent.click(
+      screen.getByRole('button', {name: 'Dismiss install banner'}),
+    );
+    // The fixture dismiss callback is a host-side no-op: dismissal
+    // state belongs to the host, so the page content stays intact.
+    expect(screen.getByText('Page surface')).toBeInTheDocument();
   });
 });

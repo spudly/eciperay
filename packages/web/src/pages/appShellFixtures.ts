@@ -68,8 +68,8 @@ export const shellConsentBannerFixture: AppShellPageConsentBanner = {
 export const eciperayInstallBannerFixture: AppShellPageInstallBanner = {
   message: 'Get the Eciperay app for the best cooking experience.',
   links: [
-    {label: 'Download on the App Store', href: '/get-the-app'},
-    {label: 'Get it on Google Play', href: '/get-the-app'},
+    {label: 'Download on the App Store', href: '/app-store'},
+    {label: 'Get it on Google Play', href: '/google-play'},
   ],
   onDismiss: () => {},
 };
