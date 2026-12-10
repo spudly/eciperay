@@ -1,9 +1,11 @@
-import {isDuplicateRecipeError, useAnalytics} from '@eciperay/client';
+import {
+  ImportTextPage as ImportTextPageView,
+  isDuplicateRecipeError,
+  useAnalytics,
+} from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import {useState} from 'react';
 import {useNavigate} from 'react-router-dom';
-
-import {ImportTextPage as ImportTextPageView} from '@spudly/ui';
 
 import {eciperay} from '../lib/api.js';
 
