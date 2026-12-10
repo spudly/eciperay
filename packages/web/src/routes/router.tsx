@@ -19,7 +19,7 @@ import {ImportTextPage} from '../pages/ImportTextPage.js';
 import {ImportUrlPage} from '../pages/ImportUrlPage.js';
 import {LoginPage} from '../pages/auth/LoginPage.js';
 import {ManualEntryPage} from '../pages/ManualEntryPage.js';
-import {ConsentPreferencesPage} from '../pages/ConsentPreferencesPage.js';
+import {ConsentPreferencesHost} from '../pages/ConsentPreferencesHost.js';
 import {PrivacyPolicyPage} from '../pages/PrivacyPolicyPage.js';
 import {ProfilePage} from '../pages/ProfilePage.js';
 import {RecipeDetailPage} from '../pages/RecipeDetailPage.js';
@@ -128,7 +128,7 @@ export const router = createBrowserRouter([
       {path: '/reset-password', element: <ResetPasswordPage />},
       {path: '/pay', element: <PayPage />},
       {path: '/privacy', element: <PrivacyPolicyPage />},
-      {path: '/privacy/consent', element: <ConsentPreferencesPage />},
+      {path: '/privacy/consent', element: <ConsentPreferencesHost />},
       {path: '/terms', element: <TermsOfServicePage />},
       // The public permalink and the app detail routes below render
       // the ONE unified recipe page host (#649): viewer treatment is

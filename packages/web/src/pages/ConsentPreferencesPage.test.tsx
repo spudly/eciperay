@@ -2,148 +2,88 @@ import {screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {vi} from 'vitest';
 
-import {FeedbackPreferenceProvider} from '@eciperay/client';
-
 import {renderWithProviders} from '../test/testUtils.js';
 
 import {ConsentPreferencesPage} from './ConsentPreferencesPage.js';
 
-const {mockEnablePostHog, mockDisablePostHog, mockIdentify} = vi.hoisted(
-  () => ({
-    mockEnablePostHog: vi.fn(),
-    mockDisablePostHog: vi.fn(),
-    mockIdentify: vi.fn(),
-  }),
-);
+const noopHandlers = {
+  onAccept: () => {},
+  onDecline: () => {},
+  onWithdraw: () => {},
+};
 
-vi.mock('../lib/analytics.js', () => ({
-  analytics: {identifyUser: mockIdentify},
-  enablePostHog: () => mockEnablePostHog(),
-  disablePostHog: () => mockDisablePostHog(),
-}));
-
+// Dedicated tests for the migrated ConsentPreferencesPage host
+// module (#996, DS #1137; per DS #1103 the page has its own test
+// file and its own story file, no aggregate files), adapted from
+// the DS page's voice test: the page renders its copy and defaults
+// from the voice object (the host voice's consentPreferencesPage
+// title is "Privacy choices"), the current-choice line follows the
+// recorded choice, a caller description/hint wins over the voice
+// defaults, and the three actions report their intents. The
+// consent record and its side effects stay covered by
+// ConsentPreferencesHost's tests.
 describe('ConsentPreferencesPage', () => {
-  beforeEach(() => {
-    localStorage.clear();
-    mockEnablePostHog.mockClear();
-    mockDisablePostHog.mockClear();
-    mockIdentify.mockClear();
-  });
-
-  test('shows the undecided state on a fresh browser', async () => {
-    await renderWithProviders(<ConsentPreferencesPage />, {withAuth: false});
+  test('renders its title and defaults from the voice object', async () => {
+    await renderWithProviders(
+      <ConsentPreferencesPage currentChoice={null} {...noopHandlers} />,
+    );
+    expect(screen.getByText('Privacy choices')).toBeInTheDocument();
+    expect(
+      screen.getByText(/We use privacy-respecting analytics/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Withdrawing consent removes your previous choice/),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(/Your current choice: Not set/),
     ).toBeInTheDocument();
   });
 
-  test('shows the page-unique copy from the Lingui catalog (#465)', async () => {
-    await renderWithProviders(<ConsentPreferencesPage />, {withAuth: false});
-    expect(
-      screen.getByText(/Eciperay uses cookies and product analytics/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Withdrawing consent removes your stored choice/),
-    ).toBeInTheDocument();
-  });
-
-  test('accept stores the choice and enables PostHog immediately', async () => {
-    await renderWithProviders(<ConsentPreferencesPage />, {withAuth: false});
-    await userEvent.click(screen.getByRole('button', {name: 'Accept'}));
-    expect(localStorage.getItem('eciperay.analyticsConsent')).toBe('accepted');
-    expect(mockEnablePostHog).toHaveBeenCalled();
+  test('renders the accepted and declined choice labels', async () => {
+    await renderWithProviders(
+      <ConsentPreferencesPage currentChoice="accepted" {...noopHandlers} />,
+    );
     expect(
       screen.getByText(/Your current choice: Accepted/),
     ).toBeInTheDocument();
   });
 
-  test('accept identifies the signed-in user (#408)', async () => {
-    // With auth (the render default), the mocked Supabase session is
-    // present, so accepting must also identify the analytics user —
-    // the signed-out accept tests above never reach that call.
-    await renderWithProviders(<ConsentPreferencesPage />);
-    await userEvent.click(screen.getByRole('button', {name: 'Accept'}));
-    expect(mockEnablePostHog).toHaveBeenCalled();
-    expect(mockIdentify).toHaveBeenCalledWith('user-1', {
-      email: 'test@example.com',
-    });
-    expect(localStorage.getItem('eciperay.analyticsConsent')).toBe('accepted');
-  });
-
-  test('decline stores the choice and disables PostHog immediately', async () => {
-    localStorage.setItem('eciperay.analyticsConsent', 'accepted');
-    await renderWithProviders(<ConsentPreferencesPage />, {withAuth: false});
-    await userEvent.click(screen.getByRole('button', {name: 'Decline'}));
-    expect(localStorage.getItem('eciperay.analyticsConsent')).toBe('declined');
-    expect(mockDisablePostHog).toHaveBeenCalled();
+  test('a caller description and hint win over the voice defaults', async () => {
+    await renderWithProviders(
+      <ConsentPreferencesPage
+        currentChoice="declined"
+        description="Caller description"
+        hint="Caller hint"
+        {...noopHandlers}
+      />,
+    );
     expect(
       screen.getByText(/Your current choice: Declined/),
     ).toBeInTheDocument();
-  });
-
-  test('declining forces the feedback shortcut preference off (#256)', async () => {
-    localStorage.setItem('eciperay.feedbackShortcutEnabled', 'true');
-    await renderWithProviders(
-      <FeedbackPreferenceProvider initialEnabled>
-        <ConsentPreferencesPage />
-      </FeedbackPreferenceProvider>,
-      {withAuth: false},
-    );
-    await userEvent.click(screen.getByRole('button', {name: 'Decline'}));
-    expect(localStorage.getItem('eciperay.feedbackShortcutEnabled')).toBeNull();
-  });
-
-  test('withdrawing forces the feedback shortcut preference off (#256)', async () => {
-    localStorage.setItem('eciperay.analyticsConsent', 'accepted');
-    localStorage.setItem('eciperay.feedbackShortcutEnabled', 'true');
-    await renderWithProviders(
-      <FeedbackPreferenceProvider initialEnabled>
-        <ConsentPreferencesPage />
-      </FeedbackPreferenceProvider>,
-      {withAuth: false},
-    );
-    await userEvent.click(screen.getByRole('button', {name: 'Withdraw'}));
-    expect(localStorage.getItem('eciperay.feedbackShortcutEnabled')).toBeNull();
-  });
-
-  test('declining clears a stale stored shortcut preference this tab never saw (#256)', async () => {
-    // This tab's provider mounted disabled, but another tab enabled
-    // the shortcut afterwards: the stored preference is 'true' while
-    // this tab's state says off. The decline write must be
-    // unconditional — gated on this tab's state, it would skip the
-    // write and leave the stored preference on.
-    localStorage.setItem('eciperay.feedbackShortcutEnabled', 'true');
-    await renderWithProviders(
-      <FeedbackPreferenceProvider initialEnabled={false}>
-        <ConsentPreferencesPage />
-      </FeedbackPreferenceProvider>,
-      {withAuth: false},
-    );
-    await userEvent.click(screen.getByRole('button', {name: 'Decline'}));
-    expect(localStorage.getItem('eciperay.feedbackShortcutEnabled')).toBeNull();
-  });
-
-  test('withdrawing clears a stale stored shortcut preference this tab never saw (#256)', async () => {
-    localStorage.setItem('eciperay.analyticsConsent', 'accepted');
-    localStorage.setItem('eciperay.feedbackShortcutEnabled', 'true');
-    await renderWithProviders(
-      <FeedbackPreferenceProvider initialEnabled={false}>
-        <ConsentPreferencesPage />
-      </FeedbackPreferenceProvider>,
-      {withAuth: false},
-    );
-    await userEvent.click(screen.getByRole('button', {name: 'Withdraw'}));
-    expect(localStorage.getItem('eciperay.feedbackShortcutEnabled')).toBeNull();
-  });
-
-  test('withdraw clears the stored choice and disables PostHog', async () => {
-    localStorage.setItem('eciperay.analyticsConsent', 'accepted');
-    await renderWithProviders(<ConsentPreferencesPage />, {withAuth: false});
-    await userEvent.click(screen.getByRole('button', {name: 'Withdraw'}));
-    expect(localStorage.getItem('eciperay.analyticsConsent')).toBeNull();
-    expect(mockDisablePostHog).toHaveBeenCalled();
+    expect(screen.getByText('Caller description')).toBeInTheDocument();
+    expect(screen.getByText('Caller hint')).toBeInTheDocument();
     expect(
-      screen.getByText(/Your current choice: Not set/),
-    ).toBeInTheDocument();
+      screen.queryByText(/We use privacy-respecting analytics/),
+    ).not.toBeInTheDocument();
+  });
+
+  test('the three actions report their intents', async () => {
+    const onAccept = vi.fn();
+    const onDecline = vi.fn();
+    const onWithdraw = vi.fn();
+    await renderWithProviders(
+      <ConsentPreferencesPage
+        currentChoice={null}
+        onAccept={onAccept}
+        onDecline={onDecline}
+        onWithdraw={onWithdraw}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', {name: 'Accept'}));
+    await userEvent.click(screen.getByRole('button', {name: 'Decline'}));
+    await userEvent.click(screen.getByRole('button', {name: 'Withdraw'}));
+    expect(onAccept).toHaveBeenCalledTimes(1);
+    expect(onDecline).toHaveBeenCalledTimes(1);
+    expect(onWithdraw).toHaveBeenCalledTimes(1);
   });
 });
