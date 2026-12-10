@@ -1,0 +1,119 @@
+import {lexiconEntries} from './recipeWarningLexicon.js';
+import {singularize} from './recipeWarningTokens.js';
+
+/**
+ * Noun/verb collisions (#1038): some lexicon terms double as cooking
+ * verbs — "cream together the butter and sugar", "flour the surface",
+ * "butter the pan", "sugar the rim". A verb use is not an ingredient
+ * mention. Audit note: "oil the pan" / "salt the water" cannot flag
+ * today — neither is a single-token lexicon entry (oils are
+ * multi-token: "olive oil", …) — and this check keeps them safe if a
+ * single-token entry is ever added.
+ */
+const VERB_OBJECT_STARTERS = new Set([
+  'a',
+  'an',
+  'its',
+  'my',
+  'that',
+  'the',
+  'this',
+  'your',
+]);
+
+// Followers that keep a step-opening term a noun, not an imperative
+// verb: auxiliaries and prepositions ("Butter in the pan melts").
+const IMPERATIVE_FOLLOW_EXCLUSIONS = new Set([
+  'and',
+  'are',
+  'as',
+  'at',
+  'be',
+  'been',
+  'by',
+  'can',
+  'could',
+  'for',
+  'from',
+  'had',
+  'has',
+  'have',
+  'in',
+  'into',
+  'is',
+  'must',
+  'of',
+  'on',
+  'or',
+  'over',
+  'should',
+  'to',
+  'under',
+  'was',
+  'were',
+  'will',
+  'with',
+  'without',
+  'would',
+]);
+
+const singleTokenLexiconTokens = new Set(
+  lexiconEntries
+    .filter(entry => entry.tokens.length === 1)
+    .flatMap(entry => entry.tokens),
+);
+
+const tokenMatches = (stepToken: string, termToken: string): boolean =>
+  stepToken === termToken || singularize(stepToken) === singularize(termToken);
+
+/** Start indexes where the entry's tokens occur consecutively in the step. */
+const occurrenceStarts = (stepTokens: string[], entryTokens: string[]): number[] => {
+  const starts: number[] = [];
+  for (let i = 0; i + entryTokens.length <= stepTokens.length; i++) {
+    if (
+      entryTokens.every((termToken, offset) =>
+        tokenMatches(stepTokens[i + offset] ?? '', termToken),
+      )
+    ) {
+      starts.push(i);
+    }
+  }
+  return starts;
+};
+
+const isVerbUseAt = (stepTokens: string[], start: number): boolean => {
+  const next = stepTokens[start + 1];
+  if (next === undefined) return false;
+  if (next === 'together' || VERB_OBJECT_STARTERS.has(next)) return true;
+  if (next === 'and') {
+    // Coordinated verbs sharing one object: "butter and flour the pan".
+    const coordinated = stepTokens[start + 2];
+    const afterCoordinated = stepTokens[start + 3];
+    return (
+      coordinated !== undefined &&
+      singleTokenLexiconTokens.has(coordinated) &&
+      afterCoordinated !== undefined &&
+      (afterCoordinated === 'together' ||
+        VERB_OBJECT_STARTERS.has(afterCoordinated))
+    );
+  }
+  // Direct object named without an article: "cream butter and sugar".
+  if (singleTokenLexiconTokens.has(next)) return true;
+  // Imperative at the very start of a step: "Flour surface well".
+  return start === 0 && !IMPERATIVE_FOLLOW_EXCLUSIONS.has(next);
+};
+
+/**
+ * True when the entry occurs in the step and every occurrence is a
+ * verb use (#1038). False when there is no consecutive occurrence —
+ * the caller then keeps its bag-of-tokens behavior.
+ */
+export const allOccurrencesAreVerbUses = (
+  stepTokens: string[],
+  entryTokens: string[],
+): boolean => {
+  const starts = occurrenceStarts(stepTokens, entryTokens);
+  return (
+    starts.length > 0 && starts.every(start => isVerbUseAt(stepTokens, start))
+  );
+};

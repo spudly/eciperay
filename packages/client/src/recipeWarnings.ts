@@ -9,9 +9,9 @@ import {
   allTokensPresent,
   formsOf,
   ingredientNameTokens,
-  singularize,
   tokenize,
 } from './recipeWarningTokens.js';
+import {allOccurrencesAreVerbUses} from './recipeWarningVerbs.js';
 
 /**
  * Recipe warnings (#643 warnings tranche). Owners see warnings on view;
@@ -91,120 +91,6 @@ const collectiveFormsForStep = (stepRawTokens: Set<string>): Set<string> =>
       .flatMap(entry => [...formsOf(entry.tokens)]),
   );
 
-/**
- * Noun/verb collisions (#1038): some lexicon terms double as cooking
- * verbs — "cream together the butter and sugar", "flour the surface",
- * "butter the pan", "sugar the rim". A verb use is not an ingredient
- * mention, so an occurrence in one of the verb shapes below must not
- * flag the term as missing. An occurrence counts as a verb use when
- * the term is a single token and is followed by:
- * - "together" ("cream together …");
- * - a determiner/possessive opening its direct object ("cream the
- *   butter", "flour your hands", "butter a dish");
- * - another lexicon ingredient naming its direct object ("cream
- *   butter and sugar until fluffy");
- * - "and" plus a coordinated verb in one of the shapes above
- *   ("butter and flour the pan" — both verbs share the object);
- * or when it opens the step (imperative position) and is not followed
- * by an auxiliary/preposition ("Flour the surface", "Cream butter…"
- * vs. the noun-subject "Butter in the pan melts").
- * Audit note: "oil the pan" / "salt the water" cannot flag today —
- * neither "oil" nor "salt" is a single-token lexicon entry (oils are
- * multi-token: "olive oil", …) — and this check keeps them safe if a
- * single-token entry is ever added. A term still flags when ANY
- * occurrence in the step is a genuine noun mention.
- */
-const VERB_OBJECT_STARTERS = new Set([
-  'a',
-  'an',
-  'its',
-  'my',
-  'that',
-  'the',
-  'this',
-  'your',
-]);
-
-const IMPERATIVE_FOLLOW_EXCLUSIONS = new Set([
-  'and',
-  'are',
-  'as',
-  'at',
-  'be',
-  'been',
-  'by',
-  'can',
-  'could',
-  'for',
-  'from',
-  'had',
-  'has',
-  'have',
-  'in',
-  'into',
-  'is',
-  'must',
-  'of',
-  'on',
-  'or',
-  'over',
-  'should',
-  'to',
-  'under',
-  'was',
-  'were',
-  'will',
-  'with',
-  'without',
-  'would',
-]);
-
-const singleTokenLexiconTokens = new Set(
-  lexiconEntries
-    .filter(entry => entry.tokens.length === 1)
-    .flatMap(entry => entry.tokens),
-);
-
-const tokenMatches = (stepToken: string, termToken: string): boolean =>
-  stepToken === termToken || singularize(stepToken) === singularize(termToken);
-
-/** Start indexes where the entry's tokens occur consecutively in the step. */
-const occurrenceStarts = (stepTokens: string[], entryTokens: string[]): number[] => {
-  const starts: number[] = [];
-  for (let i = 0; i + entryTokens.length <= stepTokens.length; i++) {
-    if (
-      entryTokens.every((termToken, offset) =>
-        tokenMatches(stepTokens[i + offset] ?? '', termToken),
-      )
-    ) {
-      starts.push(i);
-    }
-  }
-  return starts;
-};
-
-const isVerbUseAt = (stepTokens: string[], start: number): boolean => {
-  const next = stepTokens[start + 1];
-  if (next === undefined) return false;
-  if (next === 'together' || VERB_OBJECT_STARTERS.has(next)) return true;
-  if (next === 'and') {
-    // Coordinated verbs sharing one object: "butter and flour the pan".
-    const coordinated = stepTokens[start + 2];
-    const afterCoordinated = stepTokens[start + 3];
-    return (
-      coordinated !== undefined &&
-      singleTokenLexiconTokens.has(coordinated) &&
-      afterCoordinated !== undefined &&
-      (afterCoordinated === 'together' ||
-        VERB_OBJECT_STARTERS.has(afterCoordinated))
-    );
-  }
-  // Direct object named without an article: "cream butter and sugar".
-  if (singleTokenLexiconTokens.has(next)) return true;
-  // Imperative at the very start of a step: "Flour surface well".
-  return start === 0 && !IMPERATIVE_FOLLOW_EXCLUSIONS.has(next);
-};
-
 const collectMissingIngredientWarnings = (
   instructions: WarnableRecipe['instructions'],
   listedTokenSets: string[][],
@@ -227,16 +113,11 @@ const collectMissingIngredientWarnings = (
       if (entry.tokens.every(token => collectiveForms.has(token))) continue;
       // #1038: a term used only as a verb in this step ("cream
       // together", "flour the surface") is not an ingredient mention.
-      // Entries with no consecutive occurrence keep the bag-of-tokens
-      // behavior above; multi-token entries are never verb phrases.
-      if (entry.tokens.length === 1) {
-        const starts = occurrenceStarts(stepTokens, entry.tokens);
-        if (
-          starts.length > 0 &&
-          starts.every(start => isVerbUseAt(stepTokens, start))
-        ) {
-          continue;
-        }
+      if (
+        entry.tokens.length === 1 &&
+        allOccurrencesAreVerbUses(stepTokens, entry.tokens)
+      ) {
+        continue;
       }
       if (lexiconTermCovered(entry.tokens, listedTokenSets)) continue;
       warnedTerms.add(entry.name);

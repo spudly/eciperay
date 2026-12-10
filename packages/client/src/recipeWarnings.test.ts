@@ -365,16 +365,16 @@ describe('computeRecipeWarnings — verb uses of lexicon terms (#1038)', () => {
     ]);
   });
 
-  test('noun coordination ("add butter and sugar") still flags both terms', () => {
+  test('noun coordination ("add butter and flour") still flags both terms', () => {
     const warnings = computeRecipeWarnings(
       recipeWith(
-        [{id: 'i-1', name: 'Flour'}],
-        [{body: 'Add butter and sugar to the bowl.'}],
+        [{id: 'i-1', name: 'Egg'}],
+        [{body: 'Add butter and flour to the bowl.'}],
       ),
     );
     expect(warnings).toEqual([
       {kind: 'missing-ingredient', ingredientName: 'butter', stepNumber: 1},
-      {kind: 'missing-ingredient', ingredientName: 'sugar', stepNumber: 1},
+      {kind: 'missing-ingredient', ingredientName: 'flour', stepNumber: 1},
     ]);
   });
 
