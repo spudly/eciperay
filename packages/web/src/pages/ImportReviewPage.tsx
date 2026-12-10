@@ -2,6 +2,7 @@ import {
   buildRecipePath,
   errorMessage,
   IMPORT_REVIEW_PROVENANCE_OPTIONS,
+  ImportReviewPage as ImportReviewPageView,
   initialImportReviewProvenance,
   isSameProvenance,
   isServerDerivedProvenance,
@@ -14,8 +15,6 @@ import {
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useState} from 'react';
 import {useNavigate, useParams} from 'react-router-dom';
-
-import {ImportReviewPage as ImportReviewPageView} from '@spudly/ui';
 
 import {eciperay} from '../lib/api.js';
 

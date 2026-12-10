@@ -1,6 +1,7 @@
 import {
   errorMessage,
   IMPORT_REVIEW_PROVENANCE_OPTIONS,
+  ImportReviewPage,
   initialImportReviewProvenance,
   isSameProvenance,
   isServerDerivedProvenance,
@@ -15,7 +16,6 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useState} from 'react';
 
-import {ImportReviewPage} from '@spudly/ui';
 import {eciperay} from '../lib/api';
 import type {AddStackParamList} from '../navigation/types';
 
