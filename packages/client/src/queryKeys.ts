@@ -51,6 +51,7 @@ export const queryKeys = {
   nutrition: (id: string) => ['nutrition', id] as const,
   tags: () => ['tags'] as const,
   adminDataQuality: () => ['adminDataQuality'] as const,
+  adminUsers: () => ['adminUsers'] as const,
   currentUser: (userId: string) => ['currentUser', userId] as const,
   publicRecipe: (id: string, slug?: string, shareToken?: string) =>
     [

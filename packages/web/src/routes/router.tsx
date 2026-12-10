@@ -35,6 +35,7 @@ import {PayPage} from '../pages/PayPage.js';
 import {MealsHubPage} from '../pages/MealsHubPage.js';
 import {ShoppingListPage} from '../pages/ShoppingListPage.js';
 import {AdminDataQualityHost} from '../pages/AdminDataQualityHost.js';
+import {AdminUsersHost} from '../pages/AdminUsersHost.js';
 import {AdminPage} from '../pages/AdminPage.js';
 import {TagsPage} from '../pages/TagsPage.js';
 import {TermsOfServicePage} from '../pages/TermsOfServicePage.js';
@@ -113,6 +114,7 @@ const adminRoutes = [
       {path: '/admin', element: <AdminPage />},
       {path: '/tags', element: <TagsPage />},
       {path: '/admin/data-quality', element: <AdminDataQualityHost />},
+      {path: '/admin/users', element: <AdminUsersHost />},
     ],
   },
 ];

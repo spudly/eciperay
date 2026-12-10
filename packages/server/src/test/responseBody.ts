@@ -72,6 +72,8 @@ export type ResponseBody = {
   nutritionGoals: ResponseBody;
   outcome: ResponseBody;
   paddleCustomerId: ResponseBody;
+  page: ResponseBody;
+  pageSize: ResponseBody;
   path: ResponseBody;
   periodEndsAt: ResponseBody;
   phase: ResponseBody;
@@ -103,10 +105,13 @@ export type ResponseBody = {
   title: ResponseBody;
   token: ResponseBody;
   tokenPrefix: ResponseBody;
+  total: ResponseBody;
   unlimited: ResponseBody;
   unreferencedIngredientIds: ResponseBody;
   updatedAt: ResponseBody;
+  user: ResponseBody;
   userId: ResponseBody;
+  users: ResponseBody;
   version: ResponseBody;
   versionId: ResponseBody;
   versionNumber: ResponseBody;
