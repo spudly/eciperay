@@ -1,9 +1,12 @@
-import {isDuplicateRecipeError, useAnalytics} from '@eciperay/client';
+import {
+  ImportUrlPage,
+  isDuplicateRecipeError,
+  useAnalytics,
+} from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useState} from 'react';
 
-import {ImportUrlPage} from '@spudly/ui';
 import {eciperay} from '../lib/api';
 import type {AddStackParamList} from '../navigation/types';
 
