@@ -6,6 +6,7 @@ import {
 import {
   allTokensPresent,
   formsOf,
+  isPhraseSuppressed,
   occurrenceStarts,
   tokenize,
 } from './recipeWarningTokens.js';
@@ -149,6 +150,19 @@ const collectiveFormsForStep = (stepRawTokens: Set<string>): Set<string> =>
       .flatMap(entry => [...formsOf(entry.tokens)]),
   );
 
+const buildWarning = (
+  entry: LexiconEntry,
+  stepNumber: number,
+  warnedTerms: Set<string>,
+  warnedPhraseTokens: Set<string>,
+): MissingIngredientWarning => {
+  warnedTerms.add(entry.name);
+  if (entry.tokens.length > 1) {
+    for (const token of entry.tokens) warnedPhraseTokens.add(token);
+  }
+  return {kind: 'missing-ingredient', ingredientName: entry.name, stepNumber};
+};
+
 export const collectMissingIngredientWarnings = (
   instructions: StepLike[],
   listedTokenSets: string[][],
@@ -172,16 +186,10 @@ export const collectMissingIngredientWarnings = (
       if (entry.tokens.every(token => collectiveForms.has(token))) continue;
       if (isVerbOnlyEntry(entry, stepTokens)) continue;
       if (lexiconTermCovered(entry.tokens, listedTokenSets)) continue;
-      if (entry.tokens.length === 1 && warnedPhraseTokens.has(entry.tokens[0] ?? '')) continue;
-      warnedTerms.add(entry.name);
-      if (entry.tokens.length > 1) {
-        for (const token of entry.tokens) warnedPhraseTokens.add(token);
-      }
-      warnings.push({
-        kind: 'missing-ingredient',
-        ingredientName: entry.name,
-        stepNumber: instruction.stepNumber,
-      });
+      if (isPhraseSuppressed(entry.tokens, warnedPhraseTokens)) continue;
+      warnings.push(
+        buildWarning(entry, instruction.stepNumber, warnedTerms, warnedPhraseTokens),
+      );
     }
   }
   return warnings;

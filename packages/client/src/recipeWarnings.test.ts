@@ -336,6 +336,36 @@ describe('computeRecipeWarnings — multi-token phrase matching (#1067)', () => 
       },
     ]);
   });
+
+  test('a warned phrase suppresses its single-token ingredient in the same step ("chicken broth" does not also warn "chicken")', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [{id: 'i-1', name: 'Flour'}],
+        [{body: 'Simmer the chicken broth until hot.'}],
+      ),
+    );
+    expect(warnings).toEqual([
+      {
+        kind: 'missing-ingredient',
+        ingredientName: 'chicken broth',
+        stepNumber: 1,
+      },
+    ]);
+  });
+
+  test('a warned phrase suppresses a plural single-token ingredient in the same step ("sweet potatoes" does not also warn "potato")', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [{id: 'i-1', name: 'Flour'}],
+        [{body: 'Fold in the sweet potatoes and mash well.'}],
+      ),
+    );
+    expect(warnings).not.toContainEqual({
+      kind: 'missing-ingredient',
+      ingredientName: 'potato',
+      stepNumber: 1,
+    });
+  });
 });
 
 describe('computeRecipeWarnings — verb uses of lexicon terms (#1038)', () => {

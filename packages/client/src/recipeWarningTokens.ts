@@ -113,6 +113,13 @@ export const occurrenceStarts = (
   return starts;
 };
 
+/** True when a single-token term's token was already warned as part of a phrase this step. */
+export const isPhraseSuppressed = (
+  tokens: string[],
+  warnedPhraseTokens: Set<string>,
+): boolean =>
+  tokens.length === 1 && tokens.some(token => warnedPhraseTokens.has(token));
+
 export const allTokensPresent = (tokens: string[], present: Set<string>): boolean =>
   tokens.length > 0 &&
   tokens.every(token => [...tokenForms(token)].some(form => present.has(form)));
