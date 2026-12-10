@@ -51,6 +51,15 @@ module.exports = {
     '^@eciperay/client/i18n/locales/([^/]+)/messages\\.po$':
       '<rootDir>/../client/src/i18n/locales/$1/messages.po',
     '^@eciperay/client$': '<rootDir>/../client/src/index.ts',
+    // @spudly/ui is installed per workspace package (app and client each
+    // carry a copy in their own node_modules), so without this mapping a
+    // migrated client page (#1033) resolves the client's copy while this
+    // package's VoiceProvider comes from the app's copy — two module
+    // instances, two Voice contexts, and useVoice throws "no
+    // VoiceProvider found" inside the client pages. Force every import
+    // in this test run onto the app's single copy (Metro already does
+    // the equivalent via nodeModulesPaths + disableHierarchicalLookup).
+    '^@spudly/ui$': '<rootDir>/node_modules/@spudly/ui',
     // React is hoisted to the workspace root node_modules (same pattern as
     // metro.config.cjs); the app package has no local react copy.
     '^react$': '<rootDir>/../../node_modules/react',
