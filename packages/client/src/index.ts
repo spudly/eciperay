@@ -585,9 +585,12 @@ export {
   groupRecipesByFirstLetter,
   groupRecipesByTag,
   parseRecipeBrowseMode,
+  recipeBrowseModeFromPageValue,
+  recipeBrowseModeToPageValue,
   RECIPE_BROWSE_MODES,
   type RecipeBrowseMode,
   type RecipeBrowseSection,
+  type RecipesPageBrowseModeValue,
 } from './browseModes.js';
 export {
   createImportApi,

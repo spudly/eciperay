@@ -960,3 +960,59 @@ describe('RecipesListView section pagination (#559)', () => {
     expect(onLoadMore).not.toHaveBeenCalled();
   });
 });
+
+describe('RecipesListView browse modes (#794 tranche 3 host adoption)', () => {
+  const controls = demoRecipeListFilters();
+  const tag = (id: string, name: string) => ({
+    id,
+    userId: 'u',
+    name,
+    color: '',
+    isPreset: false,
+  });
+
+  test('Categories renders grouped own sections under tag headings', async () => {
+    const {findByText} = await renderWithProviders(
+      <RecipesListView
+        {...controls}
+        isLoading={false}
+        recipes={[
+          makeRecipeDetail({
+            id: 'r-pasta',
+            title: 'Pasta',
+            tags: [tag('t-dinner', 'Dinner')],
+          }),
+          makeRecipeDetail({id: 'r-soup', title: 'Soup'}),
+        ]}
+        isFetchingNextPage={false}
+        onLoadMore={jest.fn()}
+        browseMode="categories"
+        onBrowseModeChange={jest.fn()}
+      />,
+    );
+    await findByText('Dinner');
+    await findByText('Untagged');
+    await findByText('Pasta');
+    await findByText('Soup');
+  });
+
+  test('switcher selections report client mode values (az → a-z)', async () => {
+    const onBrowseModeChange = jest.fn();
+    const {findByText} = await renderWithProviders(
+      <RecipesListView
+        {...controls}
+        isLoading={false}
+        recipes={[makeRecipeDetail({id: 'r-pasta', title: 'Pasta'})]}
+        isFetchingNextPage={false}
+        onLoadMore={jest.fn()}
+        browseMode="all"
+        onBrowseModeChange={onBrowseModeChange}
+      />,
+    );
+    const azTab = await findByText('A–Z');
+    await act(async () => {
+      fireEvent.press(azTab);
+    });
+    expect(onBrowseModeChange).toHaveBeenCalledWith('a-z');
+  });
+});

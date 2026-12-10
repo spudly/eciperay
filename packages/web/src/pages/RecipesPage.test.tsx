@@ -2200,3 +2200,118 @@ describe('RecipesPage (signed-out public browse)', () => {
   // the page renders no sort UI to drive — the absence contract is
   // pinned by 'renders no in-page search or Filters UI' above.
 });
+
+describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
+  const tag = (id: string, name: string) => ({
+    id,
+    userId: 'u',
+    name,
+    color: '',
+    isPreset: false,
+  });
+
+  test('Categories groups the own list under tag headings, untagged last', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/recipes', () =>
+        HttpResponse.json([
+          makeRecipeDetail({
+            id: 'r-pasta',
+            title: 'Pasta',
+            slug: 'pasta',
+            tags: [tag('t-dinner', 'Dinner')],
+          }),
+          makeRecipeDetail({
+            id: 'r-salad',
+            title: 'Salad',
+            slug: 'salad',
+            tags: [tag('t-lunch', 'Lunch')],
+          }),
+          makeRecipeDetail({id: 'r-soup', title: 'Soup', slug: 'soup'}),
+        ]),
+      ),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Pasta')).toBeInTheDocument();
+    });
+    // No group headings in the default All mode.
+    expect(screen.queryByText('Untagged')).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Categories'}),
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Dinner')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Lunch')).toBeInTheDocument();
+    expect(screen.getByText('Untagged')).toBeInTheDocument();
+    expect(screen.getByText('Soup')).toBeInTheDocument();
+  });
+
+  test('A–Z applies the server title sort and groups under letter headings', async () => {
+    const sorts: (string | null)[] = [];
+    server.use(
+      http.get('http://localhost:8080/api/recipes', ({request}) => {
+        sorts.push(new URL(request.url).searchParams.get('sort'));
+        return HttpResponse.json([
+          makeRecipeDetail({
+            id: 'r-banana',
+            title: 'Banana Bread',
+            slug: 'banana-bread',
+          }),
+          makeRecipeDetail({
+            id: 'r-apple',
+            title: 'Apple Pie',
+            slug: 'apple-pie',
+          }),
+        ]);
+      }),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Banana Bread')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('button', {name: 'A–Z'}));
+    await waitFor(() => {
+      expect(sorts).toContain('title');
+    });
+    await waitFor(() => {
+      expect(screen.getByText('A')).toBeInTheDocument();
+    });
+    expect(screen.getByText('B')).toBeInTheDocument();
+    expect(screen.getByText('Apple Pie')).toBeInTheDocument();
+  });
+
+  test('By ingredient picker applies the ingredient filter from the names endpoint', async () => {
+    const ingredients: (string | null)[] = [];
+    server.use(
+      http.get('http://localhost:8080/api/recipes/ingredient-names', () =>
+        HttpResponse.json(['Chicken', 'Rice']),
+      ),
+      http.get('http://localhost:8080/api/recipes', ({request}) => {
+        ingredients.push(
+          new URL(request.url).searchParams.get('ingredient'),
+        );
+        return HttpResponse.json([
+          makeRecipeDetail({
+            id: 'r-roast',
+            title: 'Roast Chicken',
+            slug: 'roast-chicken',
+          }),
+        ]);
+      }),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Roast Chicken')).toBeInTheDocument();
+    });
+    await userEvent.click(
+      screen.getByRole('button', {name: 'By ingredient'}),
+    );
+    const picker = await screen.findByLabelText('Ingredient name');
+    await userEvent.type(picker, 'chick');
+    await userEvent.click(await screen.findByText('Chicken'));
+    await waitFor(() => {
+      expect(ingredients).toContain('Chicken');
+    });
+  });
+});
