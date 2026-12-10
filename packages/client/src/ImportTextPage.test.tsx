@@ -49,7 +49,7 @@ describe('ImportTextPage', () => {
     const onSubmit = jest.fn();
     await renderWithProviders(
       <ImportTextPage
-        initialText="Pasta\n\nBoil water."
+        initialText={'Pasta\n\nBoil water.'}
         onSubmit={onSubmit}
       />,
     );
