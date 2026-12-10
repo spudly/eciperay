@@ -59,6 +59,18 @@ type CapturedListViewProps = {
   discoveryErrorMessage?: string | null;
   loadingDiscovery?: boolean;
   isFetchingNextOwnPage?: boolean;
+  browseMode?: string;
+  onBrowseModeChange?: (mode: 'all' | 'categories' | 'a-z' | 'ingredient') => void;
+  ingredientPicker?: {
+    searchText: string;
+    onSearchTextChange: (value: string) => void;
+    options: {id: string; label: string}[];
+    isSearching: boolean;
+    selectedItem: {id: string; label: string} | null;
+    onSelectItem: (id: string) => void;
+    onRemoveSelectedItem: () => void;
+    searchError: string | null;
+  };
 };
 
 let mockListViewProps: CapturedListViewProps | null = null;
@@ -82,6 +94,8 @@ const mockListSharedWithMe = eciperay.recipes.listSharedWithMe as jest.Mock;
 const mockListPublic = eciperay.recipes.listPublic as jest.Mock;
 const mockDelete = eciperay.recipes.delete as jest.Mock;
 const mockFeed = eciperay.discovery.feed as jest.Mock;
+const mockListIngredientNames = eciperay.recipes
+  .listIngredientNames as jest.Mock;
 
 // RNTL v14 renders host elements only: the list is the host scroll view
 // that receives the FlatList onEndReached prop.
@@ -1133,5 +1147,123 @@ describe('RecipesScreen signed-in ranked feed (#794 tranche 2)', () => {
         sortDir: 'desc',
       });
     });
+  });
+});
+
+describe('RecipesScreen browse modes (#794 tranche 3)', () => {
+  beforeEach(() => {
+    mockListViewProps = null;
+    mockUseAuth.mockReturnValue({
+      session: {user: {id: 'user-1'}},
+      isLoading: false,
+    });
+    mockList.mockResolvedValue([
+      makeRecipeDetail({id: 'r-pasta', title: 'Pasta'}),
+    ]);
+    mockListSharedWithMe.mockResolvedValue([]);
+    mockListPublic.mockResolvedValue([]);
+    mockFeed.mockResolvedValue([]);
+    mockListIngredientNames.mockResolvedValue(['Chicken', 'Rice']);
+    jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    mockUseAuth.mockReturnValue({session: null, isLoading: false});
+  });
+
+  test('A–Z applies the title sort and leaving it restores the default sort', async () => {
+    const {findByLabelText} = await renderWithProviders(<RecipesScreen />);
+    await findByLabelText('Pasta');
+    expect(mockListViewProps?.browseMode).toBe('all');
+
+    await act(async () => {
+      mockListViewProps?.onBrowseModeChange?.('a-z');
+    });
+    await waitFor(() => {
+      expect(mockList).toHaveBeenCalledWith(
+        expect.objectContaining({sort: 'title', sortDir: 'asc'}),
+      );
+    });
+    expect(mockListViewProps?.browseMode).toBe('a-z');
+
+    await act(async () => {
+      mockListViewProps?.onBrowseModeChange?.('all');
+    });
+    await waitFor(() => {
+      expect(mockList).toHaveBeenCalledWith(
+        expect.objectContaining({sort: 'newest', sortDir: 'desc'}),
+      );
+    });
+    expect(mockListViewProps?.browseMode).toBe('all');
+  });
+
+  test('By ingredient picker searches names, applies the filter on select, and clears it on remove', async () => {
+    const {findByLabelText} = await renderWithProviders(<RecipesScreen />);
+    await findByLabelText('Pasta');
+
+    await act(async () => {
+      mockListViewProps?.onBrowseModeChange?.('ingredient');
+    });
+    await waitFor(() => {
+      expect(mockListIngredientNames).toHaveBeenCalled();
+    });
+    await waitFor(() => {
+      expect(mockListViewProps?.ingredientPicker?.options).toEqual([
+        {id: 'Chicken', label: 'Chicken'},
+        {id: 'Rice', label: 'Rice'},
+      ]);
+    });
+    expect(mockListViewProps?.ingredientPicker?.searchError).toBeNull();
+
+    await act(async () => {
+      mockListViewProps?.ingredientPicker?.onSearchTextChange('chick');
+    });
+    await waitFor(() => {
+      expect(mockListViewProps?.ingredientPicker?.options).toEqual([
+        {id: 'Chicken', label: 'Chicken'},
+      ]);
+    });
+
+    await act(async () => {
+      mockListViewProps?.ingredientPicker?.onSelectItem('Chicken');
+    });
+    await waitFor(() => {
+      expect(mockList).toHaveBeenCalledWith(
+        expect.objectContaining({ingredient: 'Chicken'}),
+      );
+    });
+    await waitFor(() => {
+      expect(mockListViewProps?.ingredientPicker?.selectedItem).toEqual({
+        id: 'Chicken',
+        label: 'Chicken',
+      });
+    });
+    // The selected name is excluded from the picker's options.
+    expect(mockListViewProps?.ingredientPicker?.options).toEqual([
+      {id: 'Rice', label: 'Rice'},
+    ]);
+
+    await act(async () => {
+      mockListViewProps?.ingredientPicker?.onRemoveSelectedItem();
+    });
+    await waitFor(() => {
+      expect(mockListViewProps?.ingredientPicker?.selectedItem).toBeNull();
+    });
+  });
+
+  test('By ingredient picker surfaces an error when the names endpoint fails', async () => {
+    mockListIngredientNames.mockRejectedValue(new Error('names failed'));
+    const {findByLabelText} = await renderWithProviders(<RecipesScreen />);
+    await findByLabelText('Pasta');
+
+    await act(async () => {
+      mockListViewProps?.onBrowseModeChange?.('ingredient');
+    });
+    await waitFor(() => {
+      expect(mockListViewProps?.ingredientPicker?.searchError).toBe(
+        "Couldn't load ingredients.",
+      );
+    });
+    expect(mockListViewProps?.ingredientPicker?.options).toEqual([]);
   });
 });

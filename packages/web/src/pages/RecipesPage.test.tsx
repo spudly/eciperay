@@ -2226,7 +2226,14 @@ describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
             slug: 'salad',
             tags: [tag('t-lunch', 'Lunch')],
           }),
-          makeRecipeDetail({id: 'r-soup', title: 'Soup', slug: 'soup'}),
+          makeRecipeDetail({
+            id: 'r-soup',
+            title: 'Soup',
+            slug: 'soup',
+            // Explicitly untagged: the shared fixture otherwise
+            // defaults every recipe to a Dinner tag.
+            tags: [],
+          }),
         ]),
       ),
     );
@@ -2237,7 +2244,7 @@ describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
     // No group headings in the default All mode.
     expect(screen.queryByText('Untagged')).not.toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole('button', {name: 'Categories'}),
+      screen.getByRole('tab', {name: 'Categories'}),
     );
     await waitFor(() => {
       expect(screen.getByText('Dinner')).toBeInTheDocument();
@@ -2270,7 +2277,7 @@ describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
     await waitFor(() => {
       expect(screen.getByText('Banana Bread')).toBeInTheDocument();
     });
-    await userEvent.click(screen.getByRole('button', {name: 'A–Z'}));
+    await userEvent.click(screen.getByRole('tab', {name: 'A–Z'}));
     await waitFor(() => {
       expect(sorts).toContain('title');
     });
@@ -2305,7 +2312,7 @@ describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
       expect(screen.getByText('Roast Chicken')).toBeInTheDocument();
     });
     await userEvent.click(
-      screen.getByRole('button', {name: 'By ingredient'}),
+      screen.getByRole('tab', {name: 'By ingredient'}),
     );
     const picker = await screen.findByLabelText('Ingredient name');
     await userEvent.type(picker, 'chick');

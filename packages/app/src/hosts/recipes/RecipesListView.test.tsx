@@ -972,7 +972,7 @@ describe('RecipesListView browse modes (#794 tranche 3 host adoption)', () => {
   });
 
   test('Categories renders grouped own sections under tag headings', async () => {
-    const {findByText} = await renderWithProviders(
+    const {findByText, findByLabelText} = await renderWithProviders(
       <RecipesListView
         {...controls}
         isLoading={false}
@@ -992,8 +992,53 @@ describe('RecipesListView browse modes (#794 tranche 3 host adoption)', () => {
     );
     await findByText('Dinner');
     await findByText('Untagged');
-    await findByText('Pasta');
-    await findByText('Soup');
+    // Card rows are found by their accessible label (the recipe
+    // title), not by text — the visible title text is marked
+    // accessible={false} by the DS card (see the note at the top of
+    // RecipesScreen.test.tsx).
+    await findByLabelText('Pasta');
+    await findByLabelText('Soup');
+  });
+
+  test('A–Z renders grouped own sections under letter headings', async () => {
+    const {findByText, findByLabelText} = await renderWithProviders(
+      <RecipesListView
+        {...controls}
+        isLoading={false}
+        recipes={[
+          makeRecipeDetail({id: 'r-banana', title: 'Banana Bread'}),
+          makeRecipeDetail({id: 'r-apple', title: 'Apple Pie'}),
+        ]}
+        isFetchingNextPage={false}
+        onLoadMore={jest.fn()}
+        browseMode="a-z"
+        onBrowseModeChange={jest.fn()}
+      />,
+    );
+    await findByText('A');
+    await findByText('B');
+    await findByLabelText('Apple Pie');
+    await findByLabelText('Banana Bread');
+  });
+
+  test('switcher press without a host handler is a no-op', async () => {
+    const {findByText} = await renderWithProviders(
+      <RecipesListView
+        {...controls}
+        isLoading={false}
+        recipes={[makeRecipeDetail({id: 'r-pasta', title: 'Pasta'})]}
+        isFetchingNextPage={false}
+        onLoadMore={jest.fn()}
+        browseMode="all"
+      />,
+    );
+    const azTab = await findByText('A–Z');
+    await act(async () => {
+      fireEvent.press(azTab);
+    });
+    // No handler was supplied, so nothing reports and nothing throws;
+    // the view stays in the mode the host passed.
+    await findByText('All');
   });
 
   test('switcher selections report client mode values (az → a-z)', async () => {
