@@ -1,13 +1,14 @@
 /* eslint-disable max-lines -- tab navigator registers multiple nested stacks */
-import {queryKeys, useAuth, useFeedbackShortcutEnabled} from '@eciperay/client';
+import {
+  queryKeys,
+  useAuth,
+  useFeedbackShortcutEnabled,
+  type AppShellPageNavItemKind,
+} from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
-import {
-  eciperayTheme,
-  NavIconView,
-  type AppShellPageNavItemKind,
-} from '@spudly/ui';
+import {eciperayTheme, NavIconView} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
 
 import {AddScreen} from '../screens/AddScreen';

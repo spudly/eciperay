@@ -1,12 +1,12 @@
 import {
   readAnalyticsConsent,
   useFeedbackShortcutEnabled,
+  type AppShellPageFeedbackBubble,
 } from '@eciperay/client';
 import {createElement, useState} from 'react';
 import {useLocation} from 'react-router-dom';
 
 import {POSTHOG_KEY} from '../lib/env.js';
-import type {AppShellPageFeedbackBubble} from '../pages/AppShellPage.js';
 
 import {FeedbackForm} from './FeedbackForm.js';
 

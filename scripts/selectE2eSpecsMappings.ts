@@ -58,7 +58,7 @@ export const AREA_MAPPINGS: AreaMapping[] = [
       'packages/web/src/pages/MealPlan*Page*',
       'packages/web/src/pages/meals/**',
       'packages/web/src/pages/Meal*Page*',
-      'packages/web/src/pages/CookingModePage*',
+      'packages/client/src/CookingModePage*',
       'packages/web/src/pages/cooks/**',
       'packages/client/src/**/meal*',
       'packages/server/src/**/meal*',

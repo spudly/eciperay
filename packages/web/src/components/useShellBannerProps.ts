@@ -9,15 +9,13 @@ import {
   useAuth,
   writeAnalyticsConsent,
   writeMobileAppInstallDismissal,
+  type AppShellPageConsentBanner,
+  type AppShellPageInstallBanner,
 } from '@eciperay/client';
 import {useEffect, useState} from 'react';
 
 import {analytics, disablePostHog, enablePostHog} from '../lib/analytics.js';
 import {POSTHOG_KEY} from '../lib/env.js';
-import type {
-  AppShellPageConsentBanner,
-  AppShellPageInstallBanner,
-} from '../pages/AppShellPage.js';
 
 const shouldPromptForConsent = () =>
   POSTHOG_KEY.length > 0 && readAnalyticsConsent() === null;

@@ -1,8 +1,7 @@
 import {fireEvent, screen} from '@testing-library/react';
-import {vi} from 'vitest';
+import {Text} from 'tamagui';
 
-import {renderWithProviders} from '../test/testUtils.js';
-
+import {renderWithProviders} from './test/pageTestUtils.js';
 import {
   eciperayFooterFixture,
   eciperayInstallBannerFixture,
@@ -17,7 +16,9 @@ const navItems: AppShellPageNavItem[] = [
 ];
 
 // Dedicated tests for the migrated AppShellPage host module
-// (#995, DS #1137; per DS #1103 the page has its own test file):
+// (#995, DS #1137; per DS #1103 the page has its own test file),
+// adapted from the web package's Vitest setup to this package's
+// Jest setup (pageTestUtils, jest.fn in place of vi.fn):
 // the host module renders the DS page view with the props passed
 // straight through — the brand and nav as real links with exactly
 // the active item current, the header search as a landmark field,
@@ -34,7 +35,7 @@ describe('AppShellPage', () => {
         navLabel="Eciperay sections"
         activeItemId="recipes"
       >
-        <p>Page surface</p>
+        <Text>Page surface</Text>
       </AppShellPage>,
     );
     expect(screen.getByRole('link', {name: 'Eciperay'})).toHaveAttribute(
@@ -66,16 +67,14 @@ describe('AppShellPage', () => {
           {id: 'sign-out', label: 'Sign out', onPress: () => {}},
         ]}
       >
-        <p>Page surface</p>
+        <Text>Page surface</Text>
       </AppShellPage>,
     );
     expect(screen.getByRole('link', {name: 'Sign in'})).toHaveAttribute(
       'href',
       '/sign-in',
     );
-    expect(
-      screen.getByRole('button', {name: 'Sign out'}),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'Sign out'})).toBeInTheDocument();
   });
 
   test('renders the header search inside a search landmark with its value', async () => {
@@ -92,7 +91,7 @@ describe('AppShellPage', () => {
           onSubmit: () => {},
         }}
       >
-        <p>Page surface</p>
+        <Text>Page surface</Text>
       </AppShellPage>,
     );
     expect(screen.getByRole('search')).toBeInTheDocument();
@@ -107,7 +106,7 @@ describe('AppShellPage', () => {
         activeItemId="home"
         footer={eciperayFooterFixture}
       >
-        <p>Page surface</p>
+        <Text>Page surface</Text>
       </AppShellPage>,
     );
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
@@ -119,14 +118,14 @@ describe('AppShellPage', () => {
         navItems={navItems}
         activeItemId="home"
       >
-        <p>Page surface</p>
+        <Text>Page surface</Text>
       </AppShellPage>,
     );
     expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();
   });
 
   test('renders a notice above the content and fires its action', async () => {
-    const onPress = vi.fn();
+    const onPress = jest.fn();
     await renderWithProviders(
       <AppShellPage
         brand={{label: 'Eciperay', href: '/'}}
@@ -137,7 +136,7 @@ describe('AppShellPage', () => {
           action: {label: 'Try again', onPress},
         }}
       >
-        <p>Page surface</p>
+        <Text>Page surface</Text>
       </AppShellPage>,
     );
     expect(
@@ -156,7 +155,7 @@ describe('AppShellPage', () => {
         activeItemId="recipes"
         consentBanner={shellConsentBannerFixture}
       >
-        <p>Page surface</p>
+        <Text>Page surface</Text>
       </AppShellPage>,
     );
     expect(
@@ -176,7 +175,7 @@ describe('AppShellPage', () => {
         activeItemId="recipes"
         consentBanner={shellConsentBannerFixture}
       >
-        <p>Page surface</p>
+        <Text>Page surface</Text>
       </AppShellPage>,
     );
     fireEvent.click(screen.getByRole('button', {name: 'Accept'}));
@@ -197,7 +196,7 @@ describe('AppShellPage', () => {
         activeItemId="recipes"
         installBanner={eciperayInstallBannerFixture}
       >
-        <p>Page surface</p>
+        <Text>Page surface</Text>
       </AppShellPage>,
     );
     expect(
