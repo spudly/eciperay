@@ -32,16 +32,18 @@ buildscript {
 apply plugin: "com.facebook.react.rootproject"
 
 // AGP 9's built-in Kotlin compiles from a separate Kotlin source set that
-// does not inherit directories added to a module's Java source set.
-// react-native-localize adds its architecture-specific sources
-// (src/newarch, containing RNLocalizeModule.kt) only via java.srcDirs,
-// so under AGP 9 they are never compiled and RNLocalizePackage fails
-// with an unresolved reference. Mirror the Java source directories into
-// the Kotlin source set for that module. (patch-package cannot be used
-// here: the package is installed nested under packages/app/node_modules,
-// and patch-package only supports root-level packages.)
+// does not inherit directories added to a module's Java source set. Some
+// libraries add their architecture-specific sources only via java.srcDirs:
+// react-native-localize (src/newarch, containing RNLocalizeModule.kt) and
+// @posthog/react-native-plugin v3 (src/newarch, containing the
+// PosthogReactNativePluginSpec typealias its module extends). Under AGP 9
+// those files are never compiled and the modules fail with unresolved
+// references. Mirror the Java source directories into the Kotlin source
+// set for those modules. (patch-package cannot be used here: the packages
+// are installed nested under packages/app/node_modules, and
+// patch-package only supports root-level packages.)
 subprojects { subproject ->
-    if (subproject.name == 'react-native-localize') {
+    if (subproject.name in ['react-native-localize', 'posthog_react-native-plugin']) {
         subproject.afterEvaluate {
             def mainSourceSet = subproject.android.sourceSets.main
             mainSourceSet.kotlin.srcDirs = new ArrayList(mainSourceSet.java.srcDirs)
