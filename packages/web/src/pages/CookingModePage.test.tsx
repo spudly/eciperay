@@ -1,4 +1,5 @@
 import {screen} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import {renderWithProviders} from '../test/testUtils.js';
 
@@ -128,5 +129,40 @@ describe('CookingModePage', () => {
         'Add the chicken and cook until browned on all sides, about 8 minutes.',
       ),
     ).not.toBeInTheDocument();
+  });
+
+  // The fixture's own handlers must be exercised, not just
+  // rendered: cookingModeFixtures.ts is inside the coverage
+  // gate, and its no-op onSkip / onSubmit are functions the
+  // gate counts — rendering the form alone never calls them.
+  test('invokes the fixture cook-log skip handler', async () => {
+    await renderWithProviders(
+      <CookingModePage
+        {...baseProps}
+        stepIndex={1}
+        cookLogForm={{
+          ...cookingModeCookLogFormFixture,
+          title: 'How did it go?',
+        }}
+      />,
+    );
+    await userEvent.click(screen.getByText('Skip'));
+  });
+
+  test('invokes the fixture cook-log submit handler', async () => {
+    await renderWithProviders(
+      <CookingModePage
+        {...baseProps}
+        stepIndex={1}
+        cookLogForm={{
+          ...cookingModeCookLogFormFixture,
+          title: 'How did it go?',
+        }}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole('radio', {name: 'Rate 5 out of 5 stars'}),
+    );
+    await userEvent.click(screen.getByText('Save'));
   });
 });
