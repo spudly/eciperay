@@ -4,9 +4,15 @@ import {renderWithProviders} from './test/pageTestUtils.js';
 import {ConsentPreferencesPage} from './ConsentPreferencesPage.js';
 
 const noopHandlers = {
-  onAccept: () => {},
-  onDecline: () => {},
-  onWithdraw: () => {},
+  onAccept: () => {
+    /* noop */
+  },
+  onDecline: () => {
+    /* noop */
+  },
+  onWithdraw: () => {
+    /* noop */
+  },
 };
 
 // Dedicated tests for the migrated ConsentPreferencesPage host

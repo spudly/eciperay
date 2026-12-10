@@ -1,10 +1,10 @@
 import {
   buildRecipePath,
+  EditVersionPage as EditVersionShell,
   invalidateRecipeQueries,
   queryKeys,
   recipeVersionDetailToInput,
 } from '@eciperay/client';
-import {EditVersionPage as EditVersionShell} from '@spudly/ui';
 import {useLingui} from '@lingui/react';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {useState} from 'react';
