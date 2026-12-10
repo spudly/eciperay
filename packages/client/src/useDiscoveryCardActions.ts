@@ -10,7 +10,12 @@ import {
   type DiscoveryCardMutations,
   type DiscoveryMutation,
 } from './discoveryCardActionBuilders.js';
+import {
+  invalidateDiscoveryQueries,
+  invalidateDiscoveryQuery,
+} from './invalidateDiscoveryQueries.js';
 import {queryKeys} from './queryKeys.js';
+import {useAnalyticsLogger} from './useAnalyticsLogger.js';
 
 export type {
   DiscoveryActionItem,
@@ -20,14 +25,9 @@ export type {
 
 const useInvalidateDiscovery = (userId: string) => {
   const queryClient = useQueryClient();
+  const logger = useAnalyticsLogger();
   return () => {
-    void queryClient.invalidateQueries({
-      queryKey: queryKeys.discoveryFeed(userId),
-    });
-    void queryClient.invalidateQueries({
-      queryKey: queryKeys.savedRecipes(userId),
-    });
-    void queryClient.invalidateQueries({queryKey: ['publicRecipeDiscovery']});
+    invalidateDiscoveryQueries(queryClient, logger, userId);
   };
 };
 
@@ -87,11 +87,12 @@ const useDiscoveryCardMutations = (
 ): DiscoveryCardMutations => {
   const inv = useInvalidateDiscovery(userId);
   const queryClient = useQueryClient();
+  const logger = useAnalyticsLogger();
   const withExtra =
     (queryKey: readonly unknown[]) =>
     () => {
       inv();
-      void queryClient.invalidateQueries({queryKey});
+      invalidateDiscoveryQuery(queryClient, logger, queryKey);
     };
   const helpers: MutationHelpers = {inv, withExtra};
   const saveHide = useSaveHideMutations(client, userId, helpers);
