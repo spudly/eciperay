@@ -306,6 +306,10 @@ export {
   type EditRecipePageProps,
 } from './EditRecipePage.js';
 export {
+  ImportImagePage,
+  type ImportImagePageProps,
+} from './ImportImagePage.js';
+export {
   EditVersionPage,
   type EditVersionPageProps,
 } from './EditVersionPage.js';

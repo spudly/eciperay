@@ -1,4 +1,8 @@
-import {isDuplicateRecipeError, useAnalytics} from '@eciperay/client';
+import {
+  ImportImagePage,
+  isDuplicateRecipeError,
+  useAnalytics,
+} from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useEffect, useRef, useState} from 'react';
@@ -7,7 +11,6 @@ import {Alert} from 'react-native';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
 
-import {ImportImagePage} from '@spudly/ui';
 import {eciperay} from '../lib/api';
 import {
   confirmPhotoLibraryAccess,
