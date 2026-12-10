@@ -1,6 +1,7 @@
 import {
   ingredientNameTokens,
   normalizeText,
+  occurrenceStarts,
   singularize,
   tokenize,
 } from './recipeWarningTokens.js';
@@ -59,5 +60,17 @@ describe('ingredientNameTokens', () => {
 
   test('an empty name yields no tokens', () => {
     expect(ingredientNameTokens('')).toEqual([]);
+  });
+});
+
+describe('occurrenceStarts', () => {
+  test('finds consecutive phrase occurrences, tolerating plurals', () => {
+    expect(occurrenceStarts(['fold', 'in', 'sweet', 'potatoes'], ['sweet', 'potato'])).toEqual([2]);
+    expect(occurrenceStarts(['sesame', 'dressing', 'chili', 'oil'], ['sesame', 'oil'])).toEqual([]);
+  });
+
+  test('finds repeated and single-token occurrences', () => {
+    expect(occurrenceStarts(['oil', 'and', 'oil'], ['oil'])).toEqual([0, 2]);
+    expect(occurrenceStarts([], ['oil'])).toEqual([]);
   });
 });

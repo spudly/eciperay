@@ -6,7 +6,7 @@ import {
 import {
   allTokensPresent,
   formsOf,
-  singularize,
+  occurrenceStarts,
   tokenize,
 } from './recipeWarningTokens.js';
 
@@ -81,25 +81,6 @@ const singleTokenLexiconTokens = new Set(
     .filter(entry => entry.tokens.length === 1)
     .flatMap(entry => entry.tokens),
 );
-
-const tokenMatches = (stepToken: string, termToken: string): boolean =>
-  stepToken === termToken || singularize(stepToken) === singularize(termToken);
-
-/** Start indexes where the entry's tokens occur consecutively in the step. */
-const occurrenceStarts = (stepTokens: string[], entryTokens: string[]): number[] => {
-  const starts: number[] = [];
-  for (let i = 0; i + entryTokens.length <= stepTokens.length; i++) {
-    if (
-      entryTokens.every((termToken, offset) =>
-        /* c8 ignore next -- the loop bound keeps i + offset in range; the ?? '' fallback is defensive only */
-        tokenMatches(stepTokens[i + offset] ?? '', termToken),
-      )
-    ) {
-      starts.push(i);
-    }
-  }
-  return starts;
-};
 
 const isVerbUseAt = (stepTokens: string[], start: number): boolean => {
   const next = stepTokens[start + 1];
@@ -181,13 +162,21 @@ export const collectMissingIngredientWarnings = (
     // group — kind 3 warns on it, so the same noun must not ALSO warn
     // here as missing (#768 double-warning fix).
     const collectiveForms = collectiveFormsForStep(new Set(stepTokens));
+    // Multi-token entries sort first: a token already warned as part
+    // of a phrase this step ("potato" in "sweet potato") must not
+    // warn again on its own for the same mention.
+    const warnedPhraseTokens = new Set<string>();
     for (const entry of lexiconEntries) {
       if (warnedTerms.has(entry.name)) continue;
       if (!entryMentionedInStep(entry.tokens, stepTokens, stepForms)) continue;
       if (entry.tokens.every(token => collectiveForms.has(token))) continue;
       if (isVerbOnlyEntry(entry, stepTokens)) continue;
       if (lexiconTermCovered(entry.tokens, listedTokenSets)) continue;
+      if (entry.tokens.length === 1 && warnedPhraseTokens.has(entry.tokens[0] ?? '')) continue;
       warnedTerms.add(entry.name);
+      if (entry.tokens.length > 1) {
+        for (const token of entry.tokens) warnedPhraseTokens.add(token);
+      }
       warnings.push({
         kind: 'missing-ingredient',
         ingredientName: entry.name,
