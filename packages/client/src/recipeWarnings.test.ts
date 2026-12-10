@@ -244,6 +244,171 @@ describe('computeRecipeWarnings — missing ingredients', () => {
   });
 });
 
+describe('computeRecipeWarnings — verb uses of lexicon terms (#1038)', () => {
+  test('"cream together" is a verb, not a cream mention (Mom\'s Chocolate Chip Cookies repro)', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Butter'},
+          {id: 'i-2', name: 'Sugar'},
+        ],
+        [{body: 'Cream together the butter and sugar until light and fluffy.'}],
+      ),
+    );
+    expect(warnings).toEqual([]);
+  });
+
+  test('"cream the …" is a verb use', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Butter'},
+          {id: 'i-2', name: 'Sugar'},
+        ],
+        [{body: 'Cream the butter and sugar until fluffy.'}],
+      ),
+    );
+    expect(warnings).toEqual([]);
+  });
+
+  test('"cream <ingredient>" with no article is a verb use', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Butter'},
+          {id: 'i-2', name: 'Sugar'},
+        ],
+        [{body: 'Cream butter and sugar until light and fluffy.'}],
+      ),
+    );
+    expect(warnings).toEqual([]);
+  });
+
+  test('"flour the surface" and "flour your hands" are verb uses', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Butter'},
+          {id: 'i-2', name: 'Egg'},
+        ],
+        [
+          {body: 'Lightly flour the work surface, then butter the pan.'},
+          {body: 'Flour your hands before shaping the dough.'},
+        ],
+      ),
+    );
+    expect(warnings).toEqual([]);
+  });
+
+  test('"butter the pan" is a verb use', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [{id: 'i-1', name: 'Flour'}],
+        [{body: 'Butter the pan generously.'}],
+      ),
+    );
+    expect(warnings).toEqual([]);
+  });
+
+  test('coordinated verbs sharing an object are both verb uses', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [{id: 'i-1', name: 'Egg'}],
+        [{body: 'Butter and flour the pan.'}],
+      ),
+    );
+    expect(warnings).toEqual([]);
+  });
+
+  test('"sugar the rim" and "bread the chicken" are verb uses', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [{id: 'i-1', name: 'Chicken'}],
+        [
+          {body: 'Sugar the rim of the glass.'},
+          {body: 'Bread the chicken cutlets until golden.'},
+        ],
+      ),
+    );
+    expect(warnings).toEqual([]);
+  });
+
+  test('"oil the pan" and "salt the water" do not warn', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [{id: 'i-1', name: 'Flour'}],
+        [{body: 'Oil the pan and salt the water.'}],
+      ),
+    );
+    expect(warnings).toEqual([]);
+  });
+
+  test('an imperative verb opening a step with an article-less object is a verb use', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [{id: 'i-1', name: 'Egg'}],
+        [{body: 'Flour surface lightly before rolling out the dough.'}],
+      ),
+    );
+    expect(warnings).toEqual([]);
+  });
+
+  test('a noun subject opening a step still flags', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [{id: 'i-1', name: 'Flour'}],
+        [{body: 'Butter in the pan melts quickly.'}],
+      ),
+    );
+    expect(warnings).toEqual([
+      {kind: 'missing-ingredient', ingredientName: 'butter', stepNumber: 1},
+    ]);
+  });
+
+  test('noun coordination ("add butter and flour") still flags both terms', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [{id: 'i-1', name: 'Egg'}],
+        [{body: 'Add butter and flour to the bowl.'}],
+      ),
+    );
+    expect(warnings).toEqual([
+      {kind: 'missing-ingredient', ingredientName: 'butter', stepNumber: 1},
+      {kind: 'missing-ingredient', ingredientName: 'flour', stepNumber: 1},
+    ]);
+  });
+
+  test('a genuine cream mention still flags when cream is not listed', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [{id: 'i-1', name: 'Flour'}],
+        [{body: 'Fold in the cream until just combined.'}],
+      ),
+    );
+    expect(warnings).toEqual([
+      {kind: 'missing-ingredient', ingredientName: 'cream', stepNumber: 1},
+    ]);
+  });
+
+  test('a verb use in one step does not suppress a genuine mention in a later step', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Butter'},
+          {id: 'i-2', name: 'Sugar'},
+        ],
+        [
+          {body: 'Cream together the butter and sugar.'},
+          {body: 'Drizzle the cream over the top.'},
+        ],
+      ),
+    );
+    expect(warnings).toEqual([
+      {kind: 'missing-ingredient', ingredientName: 'cream', stepNumber: 2},
+    ]);
+  });
+});
+
 describe('computeRecipeWarnings — collective mentions (#768)', () => {
   test('warns for a step referring to a group collectively', () => {
     const warnings = computeRecipeWarnings(

@@ -12,6 +12,17 @@ import type {AppShellPageProps} from '@spudly/ui';
  * actions. The header search is data with inert callbacks, exactly
  * like the page intent callbacks: the client re-renders the shell with
  * live callbacks on takeover.
+ *
+ * Nav-item kinds (#942): this shell passes no `kind` on any item —
+ * it cannot. This package pins @spudly/ui ^11, whose
+ * AppTopBarNavItem has no `kind` field at all (its nav items take an
+ * `icon` name, and the v11 IconName union — add, feedback, home,
+ * meals, print, profile, recipes, share, shared, tags, warning —
+ * has no 'admin' either), so the SSR shell cannot express
+ * kind: 'admin' for the Admin item. The web AppShell
+ * (packages/web, @spudly/ui ^17.2.0) passes kind: 'admin' and the
+ * client takeover renders the DS admin glyph; the SSR-side kind
+ * lands only when this package adopts the current DS line.
  */
 
 export type SsrShellVariant = {

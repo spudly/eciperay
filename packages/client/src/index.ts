@@ -309,6 +309,9 @@ export {
   FeedbackPage,
   type FeedbackPageProps,
 } from './FeedbackPage.js';
+  EditVersionPage,
+  type EditVersionPageProps,
+} from './EditVersionPage.js';
 export {
   CookingModePage,
   type CookingModePageCookLogForm,
@@ -589,9 +592,12 @@ export {
   groupRecipesByFirstLetter,
   groupRecipesByTag,
   parseRecipeBrowseMode,
+  recipeBrowseModeFromPageValue,
+  recipeBrowseModeToPageValue,
   RECIPE_BROWSE_MODES,
   type RecipeBrowseMode,
   type RecipeBrowseSection,
+  type RecipesPageBrowseModeValue,
 } from './browseModes.js';
 export {
   createImportApi,

@@ -90,10 +90,13 @@ describe('AppShell', () => {
     );
     // The test user is an admin, so the admin-only Admin entry is
     // offered, pointing at the admin landing page (#842).
-    expect(await screen.findByRole('link', {name: 'Admin'})).toHaveAttribute(
-      'href',
-      '/admin',
-    );
+    const adminLink = await screen.findByRole('link', {name: 'Admin'});
+    expect(adminLink).toHaveAttribute('href', '/admin');
+    // The Admin item passes kind: 'admin' (#942), so the DS renders
+    // its admin glyph inside the link — an svg, like every other
+    // nav item's glyph — instead of the label alone. The glyph is
+    // decorative; the link's accessible name stays 'Admin'.
+    expect(adminLink.querySelector('svg') ?? null).not.toBeNull();
     // The profile avatar renders the user's initials from /auth/me
     // (#941): "Test User" → "TU", never the label-derived "PR". The
     // profile link's accessible name stays 'Profile' (asserted
