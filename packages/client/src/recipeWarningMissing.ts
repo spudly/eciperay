@@ -145,8 +145,6 @@ const isVerbOnlyEntry = (entry: LexiconEntry, stepTokens: string[]): boolean =>
   entry.tokens.length === 1 &&
   allOccurrencesAreVerbUses(stepTokens, entry.tokens);
 
-type CollectiveEntry = (typeof collectiveEntries)[number];
-
 const collectiveFormsForStep = (stepRawTokens: Set<string>): Set<string> =>
   new Set(
     collectiveEntries
