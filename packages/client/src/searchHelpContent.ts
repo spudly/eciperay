@@ -1,4 +1,4 @@
-import type {AppShellPageSearch} from '@spudly/ui';
+import type {AppShellPageSearch} from './AppShellPage.js';
 
 /**
  * The recipe search-syntax help content (#806): the #611 grammar as

@@ -286,6 +286,29 @@ export {
   ConsentPreferencesPage,
   type ConsentPreferencesPageProps,
 } from './ConsentPreferencesPage.js';
+export {
+  AppShellPage,
+  type AppShellPageAction,
+  type AppShellPageConsentBanner,
+  type AppShellPageContextualHeader,
+  type AppShellPageFeedbackBubble,
+  type AppShellPageInstallBanner,
+  type AppShellPageNavItem,
+  type AppShellPageNavItemKind,
+  type AppShellPageProps,
+  type AppShellPageSearch,
+  type AppShellPageTabBar,
+  type AppShellPageTabBarTab,
+  type AppShellPageTabBarTabType,
+} from './AppShellPage.js';
+export {
+  CookingModePage,
+  type CookingModePageCookLogForm,
+  type CookingModePageCookLogFormValues,
+  type CookingModePageIngredients,
+  type CookingModePageProps,
+  type CookingModePageStep,
+} from './CookingModePage.js';
 export type {AuthSessionRejectedError} from './AuthProvider.js';
 export {
   createAuthSessionLifecycle,

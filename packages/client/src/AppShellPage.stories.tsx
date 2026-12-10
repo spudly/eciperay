@@ -14,8 +14,9 @@ import {
 
 /**
  * Stories for the migrated AppShellPage (#995, DS #1137), copied
- * from spudly/design-system `main` beside the host page copy; they
- * run in this host's web Storybook (#991). The DS stories composed
+ * from spudly/design-system `main` beside the page copy; they run
+ * in the web host's Storybook (#991), which globs @eciperay/client
+ * stories since the pages moved there (#1033). The DS stories composed
  * their stand-in page surface from DS-internal Card / SectionCard
  * / Text widgets, which are not package exports, so the surface
  * here is plain host text — the shell chrome is the subject.

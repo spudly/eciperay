@@ -1,4 +1,4 @@
-import type {CookingModePageProps} from '@spudly/ui';
+import type {CookingModePageProps} from '@eciperay/client';
 import {useState} from 'react';
 
 // The shell's responder event type comes from the DS page prop contract

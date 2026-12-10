@@ -1,7 +1,6 @@
-import {screen} from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import {fireEvent, screen} from '@testing-library/react';
 
-import {renderWithProviders} from '../test/testUtils.js';
+import {renderWithProviders} from './test/pageTestUtils.js';
 
 import {
   cookingModeCookLogFormFixture,
@@ -25,7 +24,9 @@ const baseProps: CookingModePageProps = {
 };
 
 // Dedicated tests for the migrated CookingModePage host module
-// (#997, DS #1137; per DS #1103 the page has its own test file):
+// (#997, DS #1137; per DS #1103 the page has its own test file),
+// adapted from the web package's Vitest setup to this package's
+// Jest setup (pageTestUtils, fireEvent in place of userEvent):
 // the host module renders the DS page view with the props passed
 // straight through — the active step, the page-level ingredients
 // panel, a step's own panel winning over it, the section banner
@@ -146,7 +147,7 @@ describe('CookingModePage', () => {
         }}
       />,
     );
-    await userEvent.click(screen.getByText('Skip'));
+    fireEvent.click(screen.getByText('Skip'));
   });
 
   test('invokes the fixture cook-log submit handler', async () => {
@@ -160,9 +161,9 @@ describe('CookingModePage', () => {
         }}
       />,
     );
-    await userEvent.click(
+    fireEvent.click(
       screen.getByRole('radio', {name: 'Rate 5 out of 5 stars'}),
     );
-    await userEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('Save'));
   });
 });

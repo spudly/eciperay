@@ -1,4 +1,5 @@
 import {
+  CookingModePage,
   buildCookingModeSteps,
   formatScaledIngredientLine,
   formatServingsLabel,
@@ -10,7 +11,6 @@ import {
 } from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {CookingModePage} from '@spudly/ui';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useState} from 'react';
 import KeepAwake from 'react-native-keep-awake';

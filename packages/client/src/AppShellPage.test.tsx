@@ -1,7 +1,6 @@
 import {fireEvent, screen} from '@testing-library/react';
-import {vi} from 'vitest';
 
-import {renderWithProviders} from '../test/testUtils.js';
+import {renderWithProviders} from './test/pageTestUtils.js';
 
 import {
   eciperayFooterFixture,
@@ -17,7 +16,9 @@ const navItems: AppShellPageNavItem[] = [
 ];
 
 // Dedicated tests for the migrated AppShellPage host module
-// (#995, DS #1137; per DS #1103 the page has its own test file):
+// (#995, DS #1137; per DS #1103 the page has its own test file),
+// adapted from the web package's Vitest setup to this package's
+// Jest setup (pageTestUtils, jest.fn in place of vi.fn):
 // the host module renders the DS page view with the props passed
 // straight through — the brand and nav as real links with exactly
 // the active item current, the header search as a landmark field,
@@ -126,7 +127,7 @@ describe('AppShellPage', () => {
   });
 
   test('renders a notice above the content and fires its action', async () => {
-    const onPress = vi.fn();
+    const onPress = jest.fn();
     await renderWithProviders(
       <AppShellPage
         brand={{label: 'Eciperay', href: '/'}}

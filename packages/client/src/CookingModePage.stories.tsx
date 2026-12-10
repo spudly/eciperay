@@ -15,7 +15,9 @@ import {CookingModePage} from './CookingModePage.js';
  * Stories for the migrated CookingModePage (#997, DS #1137),
  * copied from spudly/design-system `main`
  * (src/pages/eciperay/CookingModePage.stories.tsx) beside the
- * host page copy; they run in this host's web Storybook (#991).
+ * page copy; they run in the web host's Storybook (#991), which
+ * globs @eciperay/client stories since the pages moved there
+ * (#1033).
  */
 const meta: Meta<typeof CookingModePage> = {
   title: 'Pages/CookingModePage',

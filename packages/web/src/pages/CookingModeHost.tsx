@@ -1,4 +1,5 @@
 import {
+  CookingModePage,
   buildCookingModeSteps,
   formatScaledIngredientLine,
   formatServingsLabel,
@@ -16,11 +17,11 @@ import type {CookLogInput} from '@eciperay/types';
 
 import {eciperay} from '../lib/api.js';
 
-import {CookingModePage} from './CookingModePage.js';
 
 /**
- * Cooking mode host: feeds the host-local CookingModePage
- * (#997, migrated from @spudly/ui under DS #1137) the recipe's
+ * Cooking mode host: feeds the @eciperay/client CookingModePage
+ * (#997, migrated from @spudly/ui under DS #1137; host copy moved
+ * to @eciperay/client in #1033) the recipe's
  * steps, scaled ingredients, and cook-log form data, and wires
  * its prev / next / done callbacks to the host's step state,
  * keyboard navigation, and router.
