@@ -473,32 +473,26 @@ describe('MealPlanDetailView', () => {
 
   test('composes entry meta lines and routes entry presses by kind', async () => {
     const props = handlers();
-    const {findByLabelText} = await renderWithProviders(
+    const {findByLabelText, findByText} = await renderWithProviders(
       <MealPlanDetailView
         plan={makePlan()}
         {...props}
       />,
     );
-    // Entry rows are links: the meta line is part of the row's
-    // accessible name ("title, subtitle"), and the row itself is
-    // found by its title label.
+    // Entry rows are links found by their title label (@spudly/ui
+    // 17.2, DS #1125/#1133): the DS page drops the Qty / recipe-count
+    // / servings segments from the entry subtitle, so only the
+    // nutrition segments remain as the subtitle line, and servings
+    // render as the pill + sheet when editing handlers are present
+    // (absent here, so no servings line renders at all).
     expect(
-      await findByLabelText(/Qty 2 · 3 recipes · 300 cal · 20g protein/),
-    ).toBeTruthy();
-    expect(
-      await findByLabelText(/Qty 1 · Servings to cook: 4 · Servings to eat: 4/),
-    ).toBeTruthy();
-    fireEvent.press(
-      await findByLabelText(
-        'Meal · Sunday Dinner, Qty 2 · 3 recipes · 300 cal · 20g protein · 40g carbs · 35g net carbs · 10g fat',
+      await findByText(
+        '300 cal · 20g protein · 40g carbs · 35g net carbs · 10g fat',
       ),
-    );
+    ).toBeTruthy();
+    fireEvent.press(await findByLabelText('Sunday Dinner'));
     expect(Linking.openURL).toHaveBeenCalledWith('app://meals/meal-1');
-    fireEvent.press(
-      await findByLabelText(
-        'Recipe · Test Recipe, Qty 1 · Servings to cook: 4 · Servings to eat: 4',
-      ),
-    );
+    fireEvent.press(await findByLabelText('Test Recipe'));
     expect(Linking.openURL).toHaveBeenCalledWith('app://recipes/recipe-1');
   });
 
@@ -516,7 +510,7 @@ describe('MealPlanDetailView', () => {
         {...props}
       />,
     );
-    const title = await findByText('Recipe · Test Recipe (unavailable)');
+    const title = await findByText('Test Recipe (unavailable)');
     // The DS row mirrors the app's disabled Pressable: no press handler
     // anywhere above the title, and the row is marked disabled.
     let node: typeof title | null = title;

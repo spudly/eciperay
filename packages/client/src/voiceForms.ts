@@ -1,6 +1,6 @@
 import type {Voice} from '@spudly/ui';
 
-export const voiceForms: Pick<Voice, 'showLessView' | 'subscriptionView' | 'transferRecipesView' | 'signInForm' | 'signUpForm' | 'forgotPasswordForm' | 'resetPasswordForm' | 'recipeCommentsView' | 'recipeSharingView' | 'nutritionGoalsForm' | 'ratingForm' | 'changedListBanner' | 'consentBannerView' | 'installBannerView' | 'recipeExportPickerView' | 'signInPage' | 'signUpPage' | 'forgotPasswordPage' | 'resetPasswordPage' | 'feedbackPage'> = {
+export const voiceForms: Pick<Voice, 'showLessView' | 'hiddenRecipesView' | 'subscriptionView' | 'transferRecipesView' | 'signInForm' | 'signUpForm' | 'forgotPasswordForm' | 'resetPasswordForm' | 'recipeCommentsView' | 'recipeSharingView' | 'nutritionGoalsForm' | 'ratingForm' | 'changedListBanner' | 'consentBannerView' | 'installBannerView' | 'recipeExportPickerView' | 'signInPage' | 'signUpPage' | 'forgotPasswordPage' | 'resetPasswordPage' | 'feedbackPage'> = {
   showLessView: {
     title: 'Show less like this',
     description:
@@ -11,6 +11,17 @@ export const voiceForms: Pick<Voice, 'showLessView' | 'subscriptionView' | 'tran
     undoLabel: 'Undo',
     loadFailedMessage: 'Could not load your show-less list. Try again later.',
     undoLabelFor: (recipeTitle: string) => `Undo show less for ${recipeTitle}`,
+  },
+  hiddenRecipesView: {
+    title: 'Hidden recipes',
+    description:
+      'Recipes you hid with \u201CNot interested\u201D \u2014 a hard hide that removes them from your recommendations entirely. Unhide an entry to bring it back.',
+    loadingLabel: 'Loading\u2026',
+    emptyMessage:
+      'You haven\u2019t hidden any recipes yet. When you choose \u201CNot interested\u201D on a recipe, it will appear here.',
+    unhideLabel: 'Unhide',
+    loadFailedMessage: 'Could not load your hidden recipes. Try again later.',
+    unhideLabelFor: (recipeTitle: string) => `Unhide ${recipeTitle}`,
   },
   subscriptionView: {
     title: 'Subscription',
