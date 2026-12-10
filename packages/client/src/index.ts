@@ -310,6 +310,14 @@ export {
   type ImportTextPageProps,
 } from './ImportTextPage.js';
 export {
+  ImportImagePage,
+  type ImportImagePageProps,
+} from './ImportImagePage.js';
+export {
+  EditVersionPage,
+  type EditVersionPageProps,
+} from './EditVersionPage.js';
+export {
   CookingModePage,
   type CookingModePageCookLogForm,
   type CookingModePageCookLogFormValues,
@@ -589,9 +597,12 @@ export {
   groupRecipesByFirstLetter,
   groupRecipesByTag,
   parseRecipeBrowseMode,
+  recipeBrowseModeFromPageValue,
+  recipeBrowseModeToPageValue,
   RECIPE_BROWSE_MODES,
   type RecipeBrowseMode,
   type RecipeBrowseSection,
+  type RecipesPageBrowseModeValue,
 } from './browseModes.js';
 export {
   createImportApi,
