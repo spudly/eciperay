@@ -52,7 +52,7 @@ const navItems: AppShellPageNavItem[] = [
   // are the primary surface, so the top bar goes straight there.
   {id: 'meals', label: 'Meals', href: '/meals?tab=plans', kind: 'meals'},
   {id: 'add', label: 'Add', href: '/add', kind: 'add'},
-  {id: 'admin', label: 'Admin', href: '/admin'},
+  {id: 'admin', label: 'Admin', href: '/admin', kind: 'admin'},
   {id: 'profile', label: 'Profile', href: '/profile', kind: 'profile'},
 ];
 
