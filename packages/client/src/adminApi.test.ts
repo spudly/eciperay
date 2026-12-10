@@ -42,6 +42,32 @@ describe('createAdminApi', () => {
     });
   });
 
+  test('users fetches the list endpoint, with and without params (#978)', async () => {
+    const {fetch, admin} = makeApi();
+    await admin.users();
+    expect(fetch).toHaveBeenCalledWith('/admin/users');
+    await admin.users({search: 'mel', page: 2, pageSize: 5});
+    expect(fetch).toHaveBeenCalledWith(
+      '/admin/users?search=mel&page=2&pageSize=5',
+    );
+    await admin.users({search: 'mel'});
+    expect(fetch).toHaveBeenCalledWith('/admin/users?search=mel');
+  });
+
+  test('role toggles post the boolean value to the per-role endpoints (#978)', async () => {
+    const {fetch, admin} = makeApi();
+    await admin.setAdminRole('u1', true);
+    expect(fetch).toHaveBeenCalledWith('/admin/users/u1/admin', {
+      method: 'POST',
+      body: JSON.stringify({value: true}),
+    });
+    await admin.setQaRole('u1', false);
+    expect(fetch).toHaveBeenCalledWith('/admin/users/u1/internal-test', {
+      method: 'POST',
+      body: JSON.stringify({value: false}),
+    });
+  });
+
   test('setProvenance posts the provenance record', async () => {
     const {fetch, admin} = makeApi();
     await admin.setProvenance('r1', {source: 'unknown', detail: null});

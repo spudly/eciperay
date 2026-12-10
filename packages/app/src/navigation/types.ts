@@ -26,7 +26,11 @@ export type AddStackParamList = {
   ImportReview: {recipeId: string};
 };
 
-export type ProfileStackParamList = {ProfileHome: undefined; Tags: undefined};
+export type ProfileStackParamList = {
+  ProfileHome: undefined;
+  Tags: undefined;
+  AdminUsers: undefined;
+};
 
 export type MealsStackParamList = {
   MealsHub: undefined;
