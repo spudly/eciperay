@@ -280,7 +280,12 @@ describe('AdminDataQualityHost (#842)', () => {
       name: 'Generate image for Soup One',
     });
     await userEvent.click(generateButtons[0]!);
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    // @spudly/ui 17.2.0 renders a failed operation as a Toast
+    // (role="status") naming the operation — there is no
+    // page-level role="alert" any more (DS page docs, #374 pattern).
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      "Couldn't generate the image. Please try again.",
+    );
     // Success-only patching: the row keeps all three issue
     // sections and the queue is not refetched.
     expect(screen.getAllByText('Soup One').length).toBe(3);
@@ -335,7 +340,7 @@ describe('AdminDataQualityHost (#842)', () => {
     });
   });
 
-  test('a failed action surfaces the page error alert', async () => {
+  test('a failed action surfaces the page error toast', async () => {
     mockQueue();
     server.use(
       http.post(`${API}/api/admin/data-quality/recipe-1/link-ingredients`, () =>
@@ -347,7 +352,9 @@ describe('AdminDataQualityHost (#842)', () => {
       name: 'Run linking for Soup One',
     });
     await userEvent.click(linkButtons[0]!);
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      "Couldn't run the linking pass. Please try again.",
+    );
   });
 
   test('the missing-images section uses the singular copy for one imageless recipe (#903)', async () => {
@@ -411,7 +418,7 @@ describe('AdminDataQualityHost (#842)', () => {
     ).toBeInTheDocument();
   });
 
-  test('a failed generate image surfaces the page error alert (#903)', async () => {
+  test('a failed generate image surfaces the page error toast (#903)', async () => {
     mockQueue();
     server.use(
       http.post(`${API}/api/admin/data-quality/recipe-1/generate-image`, () =>
@@ -430,7 +437,9 @@ describe('AdminDataQualityHost (#842)', () => {
       name: 'Generate image for Soup One',
     });
     await userEvent.click(generateButtons[0]!);
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      "Couldn't generate the image. Please try again.",
+    );
   });
 
   test('an empty queue renders the DS empty state', async () => {
