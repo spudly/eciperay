@@ -29,6 +29,7 @@ describe('queryKeys', () => {
     expect(queryKeys.nutrition('r1')).toEqual(['nutrition', 'r1']);
     expect(queryKeys.tags()).toEqual(['tags']);
     expect(queryKeys.adminDataQuality()).toEqual(['adminDataQuality']);
+    expect(queryKeys.adminUsers()).toEqual(['adminUsers']);
     expect(queryKeys.publicRecipe('r1', 'pasta', 'token')).toEqual([
       'publicRecipe',
       'r1',

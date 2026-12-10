@@ -37,6 +37,7 @@ import {
   SharedWithMeScreen,
   sharedWithMeScreenOptions,
 } from '../screens/SharedWithMeScreen';
+import {AdminUsersScreen} from '../screens/AdminUsersScreen';
 import {TagsScreen} from '../screens/TagsScreen';
 import {TweakAiScreen} from '../screens/TweakAiScreen';
 import {eciperay} from '../lib/api';
@@ -200,6 +201,13 @@ const ProfileStackNavigator = () => {
           name="Tags"
           component={TagsScreen}
           options={{title: 'Tags'}}
+        />
+      ) : null}
+      {me?.isAdmin ? (
+        <ProfileStack.Screen
+          name="AdminUsers"
+          component={AdminUsersScreen}
+          options={{title: 'Users'}}
         />
       ) : null}
     </ProfileStack.Navigator>

@@ -9,6 +9,11 @@ export type {
   AdminDataQualityWarning,
 } from './adminDataQuality.js';
 export type {
+  AdminUser,
+  AdminUserRoleResult,
+  AdminUsersResponse,
+} from './adminUsers.js';
+export type {
   Ingredient,
   IngredientInput,
   IngredientKind,

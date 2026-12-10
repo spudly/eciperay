@@ -13,7 +13,12 @@ import {
 } from './actions.js';
 import {adminGenerateAllImages} from './backfillImages.js';
 import {getDataQuality} from './getDataQuality.js';
+import {getAdminUsers} from './getUsers.js';
 import {adminRewordRecipe} from './rewordRecipe.js';
+import {
+  setUserAdminRole,
+  setUserInternalTestRole,
+} from './setUserRole.js';
 
 type QueryFn = typeof defaultQuery;
 
@@ -28,6 +33,24 @@ export const createAdminRouter = (queryFn: QueryFn) => {
   const router = Router();
   router.get('/data-quality', requireAuth, requireAdmin(queryFn), (_req, res) =>
     getDataQuality(res, queryFn),
+  );
+  // User management (#978): list/search users and toggle the
+  // Admin / QA (internal-test) role flags, behind the same
+  // requireAuth + requireAdmin gate as every admin route.
+  router.get('/users', requireAuth, requireAdmin(queryFn), (req, res) =>
+    getAdminUsers(req, res, queryFn),
+  );
+  router.post(
+    '/users/:userId/admin',
+    requireAuth,
+    requireAdmin(queryFn),
+    (req, res) => setUserAdminRole(a(req), res, queryFn),
+  );
+  router.post(
+    '/users/:userId/internal-test',
+    requireAuth,
+    requireAdmin(queryFn),
+    (req, res) => setUserInternalTestRole(a(req), res, queryFn),
   );
   router.post(
     '/data-quality/generate-images',

@@ -1,11 +1,11 @@
 import {
+  FeedbackPage,
   useAnalytics,
   useAuth,
   validateUserFeedbackMessage,
   validateUserFeedbackReplyEmail,
   type SubmitUserFeedbackInput,
 } from '@eciperay/client';
-import {FeedbackPage} from '@spudly/ui';
 import {useEffect, useRef, useState} from 'react';
 
 import {APP_VERSION} from '../lib/env.js';
