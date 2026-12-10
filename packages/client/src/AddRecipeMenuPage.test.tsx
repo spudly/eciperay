@@ -1,6 +1,6 @@
 import {screen} from '@testing-library/react';
 
-import {renderWithProviders} from '../test/testUtils.js';
+import {renderWithProviders} from './test/pageTestUtils.js';
 
 import {addRecipeMenuFixture} from './addRecipeMenuFixtures.js';
 import {AddRecipeMenuPage} from './AddRecipeMenuPage.js';
@@ -17,7 +17,7 @@ import {AddRecipeMenuPage} from './AddRecipeMenuPage.js';
 describe('AddRecipeMenuPage', () => {
   test('renders its title from the voice object', async () => {
     await renderWithProviders(<AddRecipeMenuPage options={[]} />);
-    expect(screen.getByText('Add Recipe')).toBeInTheDocument();
+    expect(screen.getByText('Add Recipe')).toBeTruthy();
   });
 
   test('renders each option as a link with its href', async () => {

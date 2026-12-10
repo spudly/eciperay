@@ -1,9 +1,9 @@
 import {
+  AiSessionPage,
   errorMessage,
   parseProposedRecipe,
   recipePreviewViewData,
 } from '@eciperay/client';
-import {AiSessionPage} from '@spudly/ui';
 import {useMutation} from '@tanstack/react-query';
 import React, {useState} from 'react';
 import type {TweakAiMessage, TweakAiPhase} from '@eciperay/types';
@@ -47,7 +47,7 @@ type Props = {
 };
 
 /**
- * Host for the design system AiSessionPage (design-system#126): this component
+ * Host for the @eciperay/client AiSessionPage (#1033; design-system#126): this component
  * keeps the session state machine, the five session mutations, and the error
  * mapping, and maps the session to the page's view-model — the phase resolved
  * to its label string, the stage booleans derived from the phase, and the

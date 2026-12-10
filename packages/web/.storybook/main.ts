@@ -3,10 +3,12 @@ import {join} from 'node:path';
 import type {StorybookConfig} from '@storybook/react-vite';
 
 // Web Storybook for the Eciperay host (#991, DS #1137 §2): migrated
-// pages' stories live beside their host files under packages/web/src
-// and run here, the same way the design system's root Storybook runs
-// its pages' stories. The native counterpart is packages/app's
-// .rnstorybook (same CSF files pattern, on-device).
+// pages' stories live beside their page files and run here, the same
+// way the design system's root Storybook runs its pages' stories.
+// Since #1033 the migrated pages live in @eciperay/client, so this
+// Storybook also globs packages/client/src stories. The native
+// counterpart is packages/app's .rnstorybook (same CSF files
+// pattern, on-device).
 //
 // Absolute path (Storybook runs from packages/web): the alias below
 // replaces the whole import specifier, so a relative replacement
@@ -48,7 +50,10 @@ const tamaguiEnvVars = [
 ];
 
 const config: StorybookConfig = {
-  stories: ['../src/**/*.stories.@(ts|tsx)'],
+  stories: [
+    '../src/**/*.stories.@(ts|tsx)',
+    '../../client/src/**/*.stories.@(ts|tsx)',
+  ],
   framework: {name: '@storybook/react-vite', options: {}},
   // eslint-disable-next-line @typescript-eslint/require-await -- viteFinal is async-shaped for Storybook's config type; the body is synchronous.
   viteFinal: async config => {

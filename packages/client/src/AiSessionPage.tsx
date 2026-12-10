@@ -13,8 +13,11 @@ export type {
 
 /**
  * AiSessionPage (#994, DS #1137 migration): the AI session page,
- * hosted locally so AiSessionHost renders this host module instead
- * of importing the page from @spudly/ui directly.
+ * hosted in @eciperay/client (#1033, the shared package both hosts
+ * already depend on) so web's AiSessionHost and native's
+ * AiSessionFlow render this host module — imported from
+ * @eciperay/client — instead of importing the page from @spudly/ui
+ * directly.
  *
  * This host page follows the repo's established host pattern for
  * every other DS page (TagsPage, ConsentPreferencesPage, and the

@@ -1160,7 +1160,7 @@ where analytics (PostHog) is configured._
 **Run when:** `packages/client/src/analyticsConsent.ts`,
 `packages/client/src/pageHead.ts`, `packages/server/src/staticWeb.ts`,
 `packages/web/src/i18n/voice.ts`, `packages/app/src/i18n/voice.ts`,
-`packages/web/src/pages/ConsentPreferencesPage.tsx`,
+`packages/client/src/ConsentPreferencesPage.tsx`,
 `packages/web/src/components/useShellBannerProps.ts`,
 `packages/web/src/components/AppShell.tsx`,
 `packages/web/src/components/ProfileFeedbackPreference.tsx`,

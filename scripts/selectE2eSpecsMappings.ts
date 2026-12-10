@@ -93,7 +93,7 @@ export const AREA_MAPPINGS: AreaMapping[] = [
     patterns: [
       'packages/web/src/pages/account/**',
       'packages/web/src/pages/ProfilePage*',
-      'packages/web/src/pages/ConsentPreferencesPage*',
+      'packages/client/src/ConsentPreferencesPage*',
       'packages/web/src/pages/billing/**',
       'packages/web/src/pages/PayPage*',
       'packages/client/src/**/account*',

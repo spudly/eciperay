@@ -1,8 +1,6 @@
-import {screen} from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import {vi} from 'vitest';
+import {fireEvent, screen} from '@testing-library/react';
 
-import {renderWithProviders} from '../test/testUtils.js';
+import {renderWithProviders} from './test/pageTestUtils.js';
 
 import {ConsentPreferencesPage} from './ConsentPreferencesPage.js';
 
@@ -27,16 +25,16 @@ describe('ConsentPreferencesPage', () => {
     await renderWithProviders(
       <ConsentPreferencesPage currentChoice={null} {...noopHandlers} />,
     );
-    expect(screen.getByText('Privacy choices')).toBeInTheDocument();
+    expect(screen.getByText('Privacy choices')).toBeTruthy();
     expect(
       screen.getByText(/We use privacy-respecting analytics/),
-    ).toBeInTheDocument();
+    ).toBeTruthy();
     expect(
       screen.getByText(/Withdrawing consent removes your previous choice/),
-    ).toBeInTheDocument();
+    ).toBeTruthy();
     expect(
       screen.getByText(/Your current choice: Not set/),
-    ).toBeInTheDocument();
+    ).toBeTruthy();
   });
 
   test('renders the accepted and declined choice labels', async () => {
@@ -45,7 +43,7 @@ describe('ConsentPreferencesPage', () => {
     );
     expect(
       screen.getByText(/Your current choice: Accepted/),
-    ).toBeInTheDocument();
+    ).toBeTruthy();
   });
 
   test('a caller description and hint win over the voice defaults', async () => {
@@ -59,18 +57,18 @@ describe('ConsentPreferencesPage', () => {
     );
     expect(
       screen.getByText(/Your current choice: Declined/),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Caller description')).toBeInTheDocument();
-    expect(screen.getByText('Caller hint')).toBeInTheDocument();
+    ).toBeTruthy();
+    expect(screen.getByText('Caller description')).toBeTruthy();
+    expect(screen.getByText('Caller hint')).toBeTruthy();
     expect(
       screen.queryByText(/We use privacy-respecting analytics/),
-    ).not.toBeInTheDocument();
+    ).toBeNull();
   });
 
   test('the three actions report their intents', async () => {
-    const onAccept = vi.fn();
-    const onDecline = vi.fn();
-    const onWithdraw = vi.fn();
+    const onAccept = jest.fn();
+    const onDecline = jest.fn();
+    const onWithdraw = jest.fn();
     await renderWithProviders(
       <ConsentPreferencesPage
         currentChoice={null}
@@ -79,9 +77,9 @@ describe('ConsentPreferencesPage', () => {
         onWithdraw={onWithdraw}
       />,
     );
-    await userEvent.click(screen.getByRole('button', {name: 'Accept'}));
-    await userEvent.click(screen.getByRole('button', {name: 'Decline'}));
-    await userEvent.click(screen.getByRole('button', {name: 'Withdraw'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Accept'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Decline'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Withdraw'}));
     expect(onAccept).toHaveBeenCalledTimes(1);
     expect(onDecline).toHaveBeenCalledTimes(1);
     expect(onWithdraw).toHaveBeenCalledTimes(1);
