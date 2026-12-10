@@ -427,6 +427,40 @@ describe('findDuplicateRecipe', () => {
     ).resolves.toEqual({recipeId: 'recipe-uuid-9', title: 'Pasted Pasta'});
   });
 
+  test('never matches a candidate with no ingredients and no instructions (#1058)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(
+      makeQueryResult([
+        candidateRow({ingredients: [], instructions: []}),
+      ]),
+    );
+    await expect(
+      findDuplicateRecipe('user-uuid-1', input, mockQuery),
+    ).resolves.toBeNull();
+  });
+
+  test('never matches an empty import against an empty candidate (#1058)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(
+      makeQueryResult([
+        candidateRow({
+          title: 'Unknown Recipe',
+          ingredients: [],
+          instructions: [],
+        }),
+      ]),
+    );
+    await expect(
+      findDuplicateRecipe(
+        'user-uuid-1',
+        {title: 'Unknown Recipe', ingredients: [], instructions: []},
+        mockQuery,
+      ),
+    ).resolves.toBeNull();
+    // The empty import short-circuits: no candidate lookup is needed.
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
   test('returns null for an empty library', async () => {
     const mockQuery = createMockQuery();
     mockQuery.mockResolvedValue(makeQueryResult([]));

@@ -60,6 +60,22 @@ describe('rewriteImportedDescription (#609 tranche 2)', () => {
     expect(request.messages[0]?.content).toContain('grandmother');
   });
 
+  test('drops the description when the rewrite returns a refusal (#1058)', async () => {
+    const create = jest
+      .fn<() => Promise<{content: {type: string; text: string}[]}>>()
+      .mockResolvedValue({
+        content: [
+          {
+            type: 'text',
+            text: 'I cannot rewrite this as it does not contain a recipe description to work with.',
+          },
+        ],
+      });
+    await expect(
+      rewriteImportedDescription(recipe, makeClient(create)),
+    ).resolves.toBeNull();
+  });
+
   test('drops the description when the rewrite pass fails', async () => {
     const create = jest
       .fn<() => Promise<{content: {type: string; text: string}[]}>>()

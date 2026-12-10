@@ -1,6 +1,7 @@
 import type {RecipeImport} from '@eciperay/types';
 
 import {anthropic as defaultAnthropic, HAIKU, SONNET} from './anthropic.js';
+import {isAiRefusalText} from './aiRefusal.js';
 import {splitPreparationQualifier} from './parseIngredientText.js';
 import {RecipeImportSchema} from './schemas.js';
 import {parseAiJson} from './validate.js';
@@ -70,7 +71,11 @@ const generateDescription = async (
     return null;
   }
   const description = first.text.trim();
-  return description.length > 0 ? description : null;
+  // #1058: a refusal ("I cannot…") is not a description of the dish.
+  if (!description || isAiRefusalText(description)) {
+    return null;
+  }
+  return description;
 };
 
 const extractText = (
@@ -107,7 +112,9 @@ export const parseWithClaude = async (
   });
   const trimmedDescription = parsed.description?.trim();
   const description =
-    trimmedDescription && trimmedDescription.length > 0
+    trimmedDescription &&
+    trimmedDescription.length > 0 &&
+    !isAiRefusalText(trimmedDescription)
       ? trimmedDescription
       : await generateDescription(pageText, parsed.title, client, signal);
   // The model is asked for at most 10 declared values, but its output is
