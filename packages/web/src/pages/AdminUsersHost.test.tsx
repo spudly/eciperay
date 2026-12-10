@@ -159,17 +159,27 @@ describe('AdminUsersHost (#978)', () => {
 
   test('a failed list load renders the load-failed state with retry', async () => {
     mockMe();
+    let calls = 0;
     server.use(
-      http.get(`${API}/api/admin/users`, () =>
-        HttpResponse.json({error: 'boom'}, {status: 500}),
-      ),
+      http.get(`${API}/api/admin/users`, () => {
+        calls += 1;
+        if (calls === 1) {
+          return HttpResponse.json({error: 'boom'}, {status: 500});
+        }
+        return HttpResponse.json({
+          users,
+          total: users.length,
+          page: 1,
+          pageSize: 1000,
+        });
+      }),
     );
     await renderWithProviders(<AdminUsersHost />);
     expect(
       await screen.findByText("Couldn't load the user list."),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', {name: 'Try again'}),
-    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', {name: 'Try again'}));
+    expect(await screen.findByText('Melody Sorensen')).toBeInTheDocument();
+    expect(calls).toBe(2);
   });
 });

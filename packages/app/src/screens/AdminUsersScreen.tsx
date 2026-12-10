@@ -49,7 +49,7 @@ export const AdminUsersScreen = (): React.JSX.Element => {
       queryClient.setQueryData<AdminUsersResponse>(
         queryKeys.adminUsers(),
         current => {
-          /* c8 ignore next 3 -- a toggle fires only on a row the users query rendered, so the cache entry always exists when a patch runs */
+          /* istanbul ignore next -- a toggle fires only on a row the users query rendered, so the cache entry always exists when a patch runs */
           if (!current) {
             return current;
           }
