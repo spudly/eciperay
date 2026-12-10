@@ -12,7 +12,13 @@ import {
   parseRecipeListFilterValues,
   useDebouncedValue,
   discoveryFeedInfiniteQueryOptions,
+  groupRecipesByFirstLetter,
+  groupRecipesByTag,
+  parseRecipeBrowseMode,
   publicRecipeDiscoveryInfiniteQueryOptions,
+  queryKeys,
+  recipeBrowseModeFromPageValue,
+  recipeBrowseModeToPageValue,
   recipeListInfiniteQueryOptions,
   resizedImageUrl,
   sharedWithMeInfiniteQueryOptions,
@@ -20,7 +26,9 @@ import {
   useDiscoveryCardActions,
   useRecipeListFilters,
   type DiscoveryCardActionData,
+  type RecipeBrowseMode,
   type RecipeListFilterValues,
+  type RecipesPageBrowseModeValue,
 } from '@eciperay/client';
 import type {
   CookLogInput,
@@ -37,6 +45,7 @@ import {
 import {
   useInfiniteQuery,
   useMutation,
+  useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import {useCallback, useEffect, useRef, useState} from 'react';
@@ -185,6 +194,17 @@ const SignedInRecipesPage = () => {
   const {filters, controls, values} = useRecipeListFilters({
     initialValues: initialFilterValues,
   });
+  // Own-library browse mode (#794 tranche 3 host adoption): seeded
+  // from the same location-state entry as the filters (#468 — the
+  // mode rides alongside them under its own key, parsed by the
+  // client's defensive parser) and written back with them below.
+  const [browseMode, setBrowseMode] = useState<RecipeBrowseMode>(
+    () => parseRecipeBrowseMode(location.state) ?? 'all',
+  );
+  const browseModeRef = useRef(browseMode);
+  useEffect(() => {
+    browseModeRef.current = browseMode;
+  });
   const [searchParams] = useSearchParams();
   const headerSearch = searchParams.get('q') ?? '';
 
@@ -231,6 +251,9 @@ const SignedInRecipesPage = () => {
     c.onMaxSatietyChange('');
     c.onSortChange('newest');
     c.onSortDirChange('desc');
+    // A fresh arrival starts in the All browse mode too (#794
+    // tranche 3): the mode is entry state, like the filters above.
+    setBrowseMode('all');
   }, [headerSearch, location.key, location.state]);
 
   // Restore on POP navigations between two browse entries (#468,
@@ -264,6 +287,14 @@ const SignedInRecipesPage = () => {
     const saved = parseRecipeListFilterValues(location.state);
     if (!saved) {
       return;
+    }
+    // The browse mode rides in the same entry (#794 tranche 3):
+    // restore it alongside the filters — before the filters-equal
+    // early return below, since two entries can share filter values
+    // while differing in mode.
+    const savedMode = parseRecipeBrowseMode(location.state);
+    if (savedMode && savedMode !== browseModeRef.current) {
+      setBrowseMode(savedMode);
     }
     const restored: RecipeListFilterValues = {
       search: '',
@@ -315,9 +346,13 @@ const SignedInRecipesPage = () => {
   // tweaks must never become Back stops of their own.
   const syncedFiltersRef = useRef<string | null>(null);
   const writeFilterState = useCallback(
-    (currentValues: RecipeListFilterValues) => {
+    (currentValues: RecipeListFilterValues, currentMode: RecipeBrowseMode) => {
       const serialized = JSON.stringify(currentValues);
-      if (syncedFiltersRef.current === serialized) {
+      // The browse mode is part of the synced entry (#794 tranche
+      // 3), so the dedupe key covers it too: a mode-only change must
+      // still write, and a filters-only write must not drop the mode.
+      const syncKey = `${serialized}|${currentMode}`;
+      if (syncedFiltersRef.current === syncKey) {
         return;
       }
       const pending = pendingRestoreRef.current;
@@ -335,20 +370,28 @@ const SignedInRecipesPage = () => {
       const saved = parseRecipeListFilterValues(locationRef.current.state);
       if (
         saved &&
-        JSON.stringify({...currentValues, ...saved}) === serialized
+        JSON.stringify({...currentValues, ...saved}) === serialized &&
+        (parseRecipeBrowseMode(locationRef.current.state) ?? 'all') ===
+          currentMode
       ) {
         // The entry already carries exactly these values (the mount
         // this page was seeded from, or our own previous write).
-        syncedFiltersRef.current = serialized;
+        syncedFiltersRef.current = syncKey;
         return;
       }
-      syncedFiltersRef.current = serialized;
+      syncedFiltersRef.current = syncKey;
       void navigate(
         {
           pathname: locationRef.current.pathname,
           search: locationRef.current.search,
         },
-        {replace: true, state: {recipeListFilters: currentValues}},
+        {
+          replace: true,
+          state: {
+            recipeListFilters: currentValues,
+            recipeBrowseMode: currentMode,
+          },
+        },
       );
     },
     [navigate],
@@ -364,15 +407,15 @@ const SignedInRecipesPage = () => {
   // own click handling pushes the new entry.
   const debouncedFilterValues = useDebouncedValue(values);
   useEffect(() => {
-    writeFilterState(debouncedFilterValues);
-  }, [debouncedFilterValues, writeFilterState]);
+    writeFilterState(debouncedFilterValues, browseMode);
+  }, [debouncedFilterValues, browseMode, writeFilterState]);
   useEffect(() => {
     const flushOnLinkClick = (event: MouseEvent) => {
       const target = event.target as Element | null;
       if (!target?.closest?.('a[href]')) {
         return;
       }
-      writeFilterState(valuesRef.current);
+      writeFilterState(valuesRef.current, browseModeRef.current);
     };
     // The shell's header search leaves via a form submit, not a
     // link: flush on any document submit (capture phase, before the
@@ -380,7 +423,7 @@ const SignedInRecipesPage = () => {
     // the debounce settles still records the latest edits on the
     // entry being left (#468, CodeRabbit round 3).
     const flushOnSubmit = () => {
-      writeFilterState(valuesRef.current);
+      writeFilterState(valuesRef.current, browseModeRef.current);
     };
     document.addEventListener('click', flushOnLinkClick, true);
     document.addEventListener('submit', flushOnSubmit, true);
@@ -615,38 +658,59 @@ const SignedInRecipesPage = () => {
     }
   }, [ownRecipes, openCookLogId]);
 
-  const ownItems: RecipesPageItem[] = ownRecipes.map(recipe => ({
-    id: recipe.id,
-    href: buildRecipePath(recipe),
+  // Personal-area entries (#794 tranche 3): each recipe's data
+  // (title/tags — the grouping inputs) paired with its mapped row
+  // item, built in one pass so the flat list and the grouped
+  // sections below can never drift apart.
+  type PersonalEntry = {
+    title: string;
+    tags?: readonly {name: string}[] | null;
+    item: RecipesPageItem;
+  };
+  const ownEntries: PersonalEntry[] = ownRecipes.map(recipe => ({
     title: recipe.title,
-    // Very small warning indicator (#643 warnings tranche): a warned
-    // owner's recipe carries ⚠ at the end of its subtitle; the
-    // detail page lists the actual warnings. Shared/discovery rows
-    // are not the viewer's recipes and never carry it.
-    subtitle: hasRecipeWarnings(recipe)
-      ? `${formatRecipesPageSubtitle(recipe)} · ${RECIPE_WARNING_INDICATOR}`
-      : formatRecipesPageSubtitle(recipe),
-    rating: getDisplayRating(recipe),
-    imageUrl: resizedImageUrl(recipe.imageUrl, 400),
+    tags: recipe.tags,
+    item: {
+      id: recipe.id,
+      href: buildRecipePath(recipe),
+      title: recipe.title,
+      // Very small warning indicator (#643 warnings tranche): a warned
+      // owner's recipe carries ⚠ at the end of its subtitle; the
+      // detail page lists the actual warnings. Shared/discovery rows
+      // are not the viewer's recipes and never carry it.
+      subtitle: hasRecipeWarnings(recipe)
+        ? `${formatRecipesPageSubtitle(recipe)} · ${RECIPE_WARNING_INDICATOR}`
+        : formatRecipesPageSubtitle(recipe),
+      rating: getDisplayRating(recipe),
+      imageUrl: resizedImageUrl(recipe.imageUrl, 400),
+    },
   }));
+  const ownItems: RecipesPageItem[] = ownEntries.map(entry => entry.item);
 
   // Shared-with-me rows, in the shared query's order after the user's
   // own recipes: same subtitle composition the retired shared screen
   // used (its rating stays in the text — these rows have no log-cook
   // rating control), with the shared badge and the public permalink
   // the old card's link pointed at.
-  const sharedItems: RecipesPageItem[] = sharedRecipes.map(recipe => ({
-    id: recipe.id,
-    href: `/recipe/${recipe.id}/${recipe.slug}`,
+  const sharedEntries: PersonalEntry[] = sharedRecipes.map(recipe => ({
     title: recipe.title,
-    subtitle: formatRecipeListSubtitle(recipe),
-    imageUrl: resizedImageUrl(recipe.imageUrl, 400),
-    // Family-shared rows (#617) carry the "Family" badge so the
-    // recipient can tell them from individually shared recipes; the
-    // server marks them `sharedVia: 'family'` (an individual grant
-    // wins the marker when both exist).
-    badgeLabel: recipe.sharedVia === 'family' ? 'Family' : 'Shared',
+    tags: recipe.tags,
+    item: {
+      id: recipe.id,
+      href: `/recipe/${recipe.id}/${recipe.slug}`,
+      title: recipe.title,
+      subtitle: formatRecipeListSubtitle(recipe),
+      imageUrl: resizedImageUrl(recipe.imageUrl, 400),
+      // Family-shared rows (#617) carry the "Family" badge so the
+      // recipient can tell them from individually shared recipes; the
+      // server marks them `sharedVia: 'family'` (an individual grant
+      // wins the marker when both exist).
+      badgeLabel: recipe.sharedVia === 'family' ? 'Family' : 'Shared',
+    },
   }));
+  const sharedItems: RecipesPageItem[] = sharedEntries.map(
+    entry => entry.item,
+  );
 
   // Saved recipes merged into the own list with the "Saved" badge
   // (#794 tranche 2, Stephen's decision 4b — NOT a distinct section):
@@ -659,12 +723,17 @@ const SignedInRecipesPage = () => {
     ...ownRecipes.map(recipe => recipe.id),
     ...sharedRecipes.map(recipe => recipe.id),
   ]);
-  const savedItems: RecipesPageItem[] = discoverySearchActive
+  const savedEntries: PersonalEntry[] = discoverySearchActive
     ? []
     : savedRecipes
         .filter(saved => !ownAndSharedIds.has(saved.recipeId))
-        .map(saved =>
-          toSavedItem(
+        .map(saved => ({
+          title: saved.title,
+          // Saved rows carry no tag data (the tranche-1 saved-list
+          // shape), so in Categories mode they land in the untagged
+          // section.
+          tags: null,
+          item: toSavedItem(
             saved,
             authorName =>
               i18n._({
@@ -674,7 +743,111 @@ const SignedInRecipesPage = () => {
               }),
             i18n._({id: 'recipes.savedBadge', message: 'Saved'}),
           ),
-        );
+        }));
+  const savedItems: RecipesPageItem[] = savedEntries.map(entry => entry.item);
+
+  // Browse modes (#794 tranche 3 host adoption): the DS page renders
+  // the switcher and, in the grouped modes, the host-computed
+  // sections (design-system#1140, in @spudly/ui 17.2). Grouping runs
+  // over the personal area only — own + shared + saved, in that
+  // order — pairing each recipe's data (title/tags, for grouping)
+  // with its already-mapped row item; discovery is never grouped.
+  const personalEntries: PersonalEntry[] = [
+    ...ownEntries,
+    ...sharedEntries,
+    ...savedEntries,
+  ];
+  const ownSections =
+    browseMode === 'categories'
+      ? groupRecipesByTag(
+          personalEntries,
+          i18n._({id: 'recipes.untaggedSection', message: 'Untagged'}),
+        ).map(section => ({
+          title: section.title,
+          items: section.items.map(entry => entry.item),
+        }))
+      : browseMode === 'a-z'
+        ? groupRecipesByFirstLetter(personalEntries).map(section => ({
+            title: section.title,
+            items: section.items.map(entry => entry.item),
+          }))
+        : undefined;
+
+  // Switching modes is a host state change; A–Z additionally applies
+  // the server title sort (tranche 3's foundation) so letter groups
+  // stay correct across pages, and leaving A–Z restores the default
+  // sort when the title sort is still the active one.
+  const handleBrowseModeChange = useCallback(
+    (pageValue: RecipesPageBrowseModeValue) => {
+      const mode = recipeBrowseModeFromPageValue(pageValue);
+      const previous = browseModeRef.current;
+      setBrowseMode(mode);
+      const c = controlsRef.current;
+      if (mode === 'a-z') {
+        c.onSortChange('title');
+        c.onSortDirChange('asc');
+      } else if (previous === 'a-z' && valuesRef.current.sort === 'title') {
+        c.onSortChange('newest');
+        c.onSortDirChange('desc');
+      }
+    },
+    [],
+  );
+
+  // By-ingredient mode: the picker is fed by the tranche-3
+  // ingredient-names endpoint (distinct names across own + shared +
+  // saved), filtered client-side by the picker's search text; a
+  // selection applies the existing `ingredient` filter, and removing
+  // it clears that filter — no new filtering semantics.
+  const [ingredientSearchText, setIngredientSearchText] = useState('');
+  const ingredientNamesQuery = useQuery({
+    queryKey: queryKeys.ingredientNames(userId),
+    queryFn: () => eciperay.recipes.listIngredientNames(),
+    enabled: browseMode === 'ingredient',
+  });
+  const selectedIngredient = values.ingredient.trim();
+  const ingredientPicker = {
+    searchText: ingredientSearchText,
+    onSearchTextChange: setIngredientSearchText,
+    options: (ingredientNamesQuery.data ?? [])
+      .filter(
+        name =>
+          name !== selectedIngredient &&
+          name
+            .toLowerCase()
+            .includes(ingredientSearchText.trim().toLowerCase()),
+      )
+      .map(name => ({id: name, label: name})),
+    isSearching: ingredientNamesQuery.isLoading,
+    selectedItem: selectedIngredient
+      ? {id: selectedIngredient, label: selectedIngredient}
+      : null,
+    onSelectItem: (id: string) => {
+      controls.onIngredientChange(id);
+      setIngredientSearchText('');
+    },
+    onRemoveSelectedItem: () => {
+      controls.onIngredientChange('');
+    },
+    placeholder: i18n._({
+      id: 'recipes.ingredientPickerPlaceholder',
+      message: 'Search ingredients…',
+    }),
+    searchAccessibilityLabel: i18n._({
+      id: 'recipes.ingredientPickerLabel',
+      message: 'Ingredient name',
+    }),
+    noResultsMessage: i18n._({
+      id: 'recipes.ingredientPickerNoResults',
+      message: 'No ingredients match.',
+    }),
+    searchError: ingredientNamesQuery.isError
+      ? i18n._({
+          id: 'recipes.ingredientPickerError',
+          message: "Couldn't load ingredients.",
+        })
+      : null,
+  };
 
   return (
     <>
@@ -682,6 +855,26 @@ const SignedInRecipesPage = () => {
         title="Recipes"
         ownTitle={i18n._({id: 'recipes.ownTitle', message: 'Your recipes'})}
         ownRecipes={[...ownItems, ...sharedItems, ...savedItems]}
+        ownSections={ownSections}
+        browseMode={recipeBrowseModeToPageValue(browseMode)}
+        onBrowseModeChange={handleBrowseModeChange}
+        browseModeLabels={{
+          all: i18n._({id: 'recipes.browseModeAll', message: 'All'}),
+          categories: i18n._({
+            id: 'recipes.browseModeCategories',
+            message: 'Categories',
+          }),
+          az: i18n._({id: 'recipes.browseModeAz', message: 'A–Z'}),
+          ingredient: i18n._({
+            id: 'recipes.browseModeIngredient',
+            message: 'By ingredient',
+          }),
+        }}
+        browseModeLabel={i18n._({
+          id: 'recipes.browseModeLabel',
+          message: 'Browse mode',
+        })}
+        ingredientPicker={ingredientPicker}
         loadingOwn={ownQuery.isLoading || sharedQuery.isLoading}
         ownErrorMessage={ownErrorMessage}
         isFetchingNextOwnPage={

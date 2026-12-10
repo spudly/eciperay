@@ -10,13 +10,18 @@ import {
   formatDiscoveryListMeta,
   formatRecipeListSubtitle,
   formatSatietyLabel,
+  groupRecipesByFirstLetter,
+  groupRecipesByTag,
   hasRecipeWarnings,
   RECIPE_WARNING_INDICATOR,
   formatYieldLabel,
   getDisplayRating,
   invalidateRecipeQueries,
   makeRecipeDetail,
+  recipeBrowseModeFromPageValue,
+  recipeBrowseModeToPageValue,
   WEB_APP_BASE_URL,
+  type RecipeBrowseMode,
 } from '@eciperay/client';
 import type {
   CookLogInput,
@@ -26,7 +31,9 @@ import type {
 } from '@eciperay/types';
 import {
   RecipesPage,
+  type RecipeBrowseModeValue,
   type RecipesPageDiscoveryItem,
+  type RecipesPageIngredientPicker,
   type RecipesPageItem,
 } from '@spudly/ui';
 import {useLingui} from '@lingui/react';
@@ -93,6 +100,23 @@ type RecipesListViewOwnProps = Omit<
    * (`ownErrorMessage`), distinct from the load-more failure above.
    */
   ownErrorMessage?: string | null;
+  /**
+   * The own-library browse mode (#794 tranche 3 host adoption): the
+   * screen owns the mode state (and the A–Z title sort it applies);
+   * the view translates it to the DS page's vocabulary, groups the
+   * personal area with the client helpers, and passes the sections
+   * through. Absent (demo / signed-out compositions), no switcher
+   * renders and the own list stays flat.
+   */
+  browseMode?: RecipeBrowseMode;
+  /** Reports a browse-mode selection from the page's switcher. */
+  onBrowseModeChange?: (mode: RecipeBrowseMode) => void;
+  /**
+   * The By-ingredient picker slot's data (#794 tranche 3), composed
+   * by the screen from the ingredient-names endpoint: the view
+   * forwards it to the page untouched.
+   */
+  ingredientPicker?: RecipesPageIngredientPicker;
   /**
    * Recipes shared with the user, in the shared query's order: the view appends
    * them to the own section after the created rows (the unified browse, #412 —
@@ -231,6 +255,9 @@ export const RecipesListView = ({
   loadMoreErrorMessage,
   onLoadMoreRetry,
   ownErrorMessage,
+  browseMode,
+  onBrowseModeChange,
+  ingredientPicker,
 }: RecipesListViewOwnProps) => {
   const {i18n} = useLingui();
   // The cook-log form's open state: DS 14's RecipesPage renders ONE
@@ -303,18 +330,32 @@ export const RecipesListView = ({
     }
   }, [recipes, openCookLogId]);
 
-  const items: RecipesPageItem[] = recipes.map(recipe => ({
-    id: recipe.id,
-    href: recipeHref(recipe),
+  // Personal-area entries (#794 tranche 3), mirroring the web host:
+  // each recipe's data (title/tags — the grouping inputs) paired with
+  // its mapped row item, built in one pass so the flat list and the
+  // grouped sections below can never drift apart.
+  type PersonalEntry = {
+    title: string;
+    tags?: readonly {name: string}[] | null;
+    item: RecipesPageItem;
+  };
+  const ownEntries: PersonalEntry[] = recipes.map(recipe => ({
     title: recipe.title,
-    // Very small warning indicator (#643 warnings tranche), mirroring
-    // the web list: ⚠ at the end of a warned owner's recipe subtitle.
-    subtitle: hasRecipeWarnings(recipe)
-      ? `${formatRecipesPageSubtitle(recipe)} · ${RECIPE_WARNING_INDICATOR}`
-      : formatRecipesPageSubtitle(recipe),
-    rating: getDisplayRating(recipe),
-    imageUrl: recipe.imageUrl,
+    tags: recipe.tags,
+    item: {
+      id: recipe.id,
+      href: recipeHref(recipe),
+      title: recipe.title,
+      // Very small warning indicator (#643 warnings tranche), mirroring
+      // the web list: ⚠ at the end of a warned owner's recipe subtitle.
+      subtitle: hasRecipeWarnings(recipe)
+        ? `${formatRecipesPageSubtitle(recipe)} · ${RECIPE_WARNING_INDICATOR}`
+        : formatRecipesPageSubtitle(recipe),
+      rating: getDisplayRating(recipe),
+      imageUrl: recipe.imageUrl,
+    },
   }));
+  const items: RecipesPageItem[] = ownEntries.map(entry => entry.item);
 
   // Shared-with-me rows, in the shared query's order after the user's
   // own recipes (the unified browse, #412 — this mapping moved here
@@ -324,17 +365,24 @@ export const RecipesListView = ({
   // public permalink the old row's link pointed at, and
   // `canLogCook: false` so the page renders no log-cook control for
   // them at all (DS #543; cook logs are owner-only).
-  const sharedItems: RecipesPageItem[] = sharedRecipes.map(recipe => ({
-    id: recipe.id,
-    href: buildRecipePermalink(WEB_APP_BASE_URL, recipe),
+  const sharedEntries: PersonalEntry[] = sharedRecipes.map(recipe => ({
     title: recipe.title,
-    subtitle: formatRecipeListSubtitle(recipe),
-    imageUrl: recipe.imageUrl,
-    // Family-shared rows (#617) carry the "Family" badge, mirroring
-    // the web host; the server marks them `sharedVia: 'family'`.
-    badgeLabel: recipe.sharedVia === 'family' ? 'Family' : 'Shared',
-    canLogCook: false,
+    tags: recipe.tags,
+    item: {
+      id: recipe.id,
+      href: buildRecipePermalink(WEB_APP_BASE_URL, recipe),
+      title: recipe.title,
+      subtitle: formatRecipeListSubtitle(recipe),
+      imageUrl: recipe.imageUrl,
+      // Family-shared rows (#617) carry the "Family" badge, mirroring
+      // the web host; the server marks them `sharedVia: 'family'`.
+      badgeLabel: recipe.sharedVia === 'family' ? 'Family' : 'Shared',
+      canLogCook: false,
+    },
   }));
+  const sharedItems: RecipesPageItem[] = sharedEntries.map(
+    entry => entry.item,
+  );
 
   // Saved recipes merged into the own section with the "Saved" badge
   // (#794 tranche 2, Stephen's decision 4b — NOT a distinct section),
@@ -345,23 +393,52 @@ export const RecipesListView = ({
     ...recipes.map(recipe => recipe.id),
     ...sharedRecipes.map(recipe => recipe.id),
   ]);
-  const savedItems: RecipesPageItem[] = savedRecipes
+  const savedEntries: PersonalEntry[] = savedRecipes
     .filter(saved => !ownAndSharedIds.has(saved.recipeId))
     .map(saved => {
       const authorName = formatDiscoveryAuthorName(saved.authorDisplayName);
       return {
-        id: saved.recipeId,
-        href: buildRecipePermalink(WEB_APP_BASE_URL, {
-          id: saved.recipeId,
-          slug: saved.slug,
-        }),
         title: saved.title,
-        subtitle: `${authorName ? `By ${authorName} · ` : ''}${formatDiscoveryListMeta(saved)}`,
-        imageUrl: saved.imageUrl,
-        badgeLabel: 'Saved',
-        canLogCook: false,
+        // Saved rows carry no tag data (the tranche-1 saved-list
+        // shape), so in Categories mode they land in Untagged.
+        tags: null,
+        item: {
+          id: saved.recipeId,
+          href: buildRecipePermalink(WEB_APP_BASE_URL, {
+            id: saved.recipeId,
+            slug: saved.slug,
+          }),
+          title: saved.title,
+          subtitle: `${authorName ? `By ${authorName} · ` : ''}${formatDiscoveryListMeta(saved)}`,
+          imageUrl: saved.imageUrl,
+          badgeLabel: 'Saved',
+          canLogCook: false,
+        },
       };
     });
+  const savedItems: RecipesPageItem[] = savedEntries.map(entry => entry.item);
+
+  // Grouped own sections for the Categories / A–Z browse modes
+  // (#794 tranche 3): the client grouping helpers over the personal
+  // entries; All and By-ingredient keep the flat list (ingredient
+  // mode filters through the existing `ingredient` filter instead).
+  const personalEntries: PersonalEntry[] = [
+    ...ownEntries,
+    ...sharedEntries,
+    ...savedEntries,
+  ];
+  const ownSections =
+    browseMode === 'categories'
+      ? groupRecipesByTag(personalEntries, 'Untagged').map(section => ({
+          title: section.title,
+          items: section.items.map(entry => entry.item),
+        }))
+      : browseMode === 'a-z'
+        ? groupRecipesByFirstLetter(personalEntries).map(section => ({
+            title: section.title,
+            items: section.items.map(entry => entry.item),
+          }))
+        : undefined;
 
   // The unified page (#412): the own section is the user's created
   // recipes followed by the recipes shared with them, and the
@@ -376,6 +453,32 @@ export const RecipesListView = ({
     <RecipesPage
       ownTitle={i18n._({id: 'recipes.ownTitle', message: 'Your recipes'})}
       ownRecipes={[...items, ...sharedItems, ...savedItems]}
+      ownSections={ownSections}
+      {...(browseMode !== undefined
+        ? {
+            browseMode: recipeBrowseModeToPageValue(browseMode),
+            onBrowseModeChange: (pageValue: RecipeBrowseModeValue) => {
+              onBrowseModeChange?.(recipeBrowseModeFromPageValue(pageValue));
+            },
+            browseModeLabels: {
+              all: i18n._({id: 'recipes.browseModeAll', message: 'All'}),
+              categories: i18n._({
+                id: 'recipes.browseModeCategories',
+                message: 'Categories',
+              }),
+              az: i18n._({id: 'recipes.browseModeAz', message: 'A–Z'}),
+              ingredient: i18n._({
+                id: 'recipes.browseModeIngredient',
+                message: 'By ingredient',
+              }),
+            },
+            browseModeLabel: i18n._({
+              id: 'recipes.browseModeLabel',
+              message: 'Browse mode',
+            }),
+            ingredientPicker,
+          }
+        : {})}
       loadingOwn={isLoading}
       ownErrorMessage={ownErrorMessage ?? null}
       isFetchingNextOwnPage={isFetchingNextOwnPage}

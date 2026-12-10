@@ -17,9 +17,15 @@ const baseProps: CookingModePageProps = {
   recipeTitle: 'Skillet Chicken',
   steps: cookingModeStepsFixture,
   stepIndex: 0,
-  onPrev: () => {},
-  onNext: () => {},
-  onDone: () => {},
+  onPrev: () => {
+    /* noop */
+  },
+  onNext: () => {
+    /* noop */
+  },
+  onDone: () => {
+    /* noop */
+  },
 };
 
 // Dedicated tests for the migrated CookingModePage host module

@@ -61,8 +61,12 @@ export const shellConsentBannerFixture: AppShellPageConsentBanner = {
   linkLabel: 'privacy policy',
   linkHref: '/privacy',
   messageAfterLink: '.',
-  onAccept: () => {},
-  onDecline: () => {},
+  onAccept: () => {
+    /* noop */
+  },
+  onDecline: () => {
+    /* noop */
+  },
 };
 
 export const eciperayInstallBannerFixture: AppShellPageInstallBanner = {
@@ -71,5 +75,7 @@ export const eciperayInstallBannerFixture: AppShellPageInstallBanner = {
     {label: 'Download on the App Store', href: '/app-store'},
     {label: 'Get it on Google Play', href: '/google-play'},
   ],
-  onDismiss: () => {},
+  onDismiss: () => {
+    /* noop */
+  },
 };

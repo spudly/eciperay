@@ -202,3 +202,48 @@ msgstr ""
 #: src/hosts/recipes/RecipesHeaderSearch.tsx:119
 msgid "recipes.searchPlaceholder"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/RecipesListView.tsx
+msgid "recipes.browseModeAll"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/RecipesListView.tsx
+msgid "recipes.browseModeCategories"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/RecipesListView.tsx
+msgid "recipes.browseModeAz"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/RecipesListView.tsx
+msgid "recipes.browseModeIngredient"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/RecipesListView.tsx
+msgid "recipes.browseModeLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/screens/RecipesScreen.tsx
+msgid "recipes.ingredientPickerPlaceholder"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/screens/RecipesScreen.tsx
+msgid "recipes.ingredientPickerLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/screens/RecipesScreen.tsx
+msgid "recipes.ingredientPickerNoResults"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/screens/RecipesScreen.tsx
+msgid "recipes.ingredientPickerError"
+msgstr ""
