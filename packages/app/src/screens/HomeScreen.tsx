@@ -3,6 +3,7 @@ import {
   formatSatietyLabel,
   formatYieldLabel,
   getDisplayRating,
+  HomePage,
   homeRecentlyViewedRecipesQueryOptions,
   invalidateRecipeQueries,
   queryKeys,
@@ -14,8 +15,6 @@ import {useFocusEffect} from '@react-navigation/native';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {CookLogInput, RecipeDetail} from '@eciperay/types';
-
-import {HomePage} from '@spudly/ui';
 
 import {eciperay} from '../lib/api';
 import {
