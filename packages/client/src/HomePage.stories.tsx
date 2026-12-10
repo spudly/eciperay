@@ -41,12 +41,7 @@ const noop = () => {
  * long title + long meta line (the cramped-layout regression
  * case from the old app-side card).
  */
-export const WithRecipes: Story = {
-  render: () => (
-    <HomePage
-      footer={eciperayFooterFixture}
-      {...homeFixture}
-      recipes={[
+const sampleRecipes = [
         {
           id: 'tuscan-chicken',
           href: '/recipes/tuscan-chicken',
@@ -69,7 +64,14 @@ export const WithRecipes: Story = {
             '6 servings · 1 hr 20 min · braised · weeknight favorite with a very long meta line',
           rating: 5,
         },
-      ]}
+      ];
+
+export const WithRecipes: Story = {
+  render: () => (
+    <HomePage
+      footer={eciperayFooterFixture}
+      {...homeFixture}
+      recipes={sampleRecipes}
       onLogCookPress={noop}
       browseHref="/recipes"
       addHref="/recipes/new"
