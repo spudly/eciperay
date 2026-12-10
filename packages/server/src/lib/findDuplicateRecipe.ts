@@ -7,6 +7,11 @@ import type {
 import {query as defaultQuery} from '../db/query.js';
 
 import {parseIngredientText} from './parseIngredientText.js';
+import {
+  hasIngredientContent,
+  hasInstructionContent,
+  hasNoRecipeContent,
+} from './recipeContent.js';
 
 type QueryFn = typeof defaultQuery;
 
@@ -97,7 +102,12 @@ export const ingredientListFingerprint = (
     .sort()
     .join('\n');
 
-type CandidateRow = {id: string; title: string; ingredients: unknown};
+type CandidateRow = {
+  id: string;
+  title: string;
+  ingredients: unknown;
+  instructions?: unknown;
+};
 
 // The SQL title normalization must match normalizeForDuplicateMatch
 // (JavaScript) for every title the JS side can match. JS `\s` and trim
@@ -125,7 +135,15 @@ const CANDIDATE_RECIPES_SQL = String.raw`
       )
       from ingredients i
       where i.recipe_version_id = rv.id
-    ), '[]') as ingredients
+    ), '[]') as ingredients,
+    coalesce((
+      select json_agg(
+        jsonb_build_object('body', ins.body, 'kind', ins.kind)
+        order by ins.step_number
+      )
+      from instructions ins
+      where ins.recipe_version_id = rv.id
+    ), '[]') as instructions
   from recipes r
   join recipe_versions rv on rv.id = r.active_version_id
   where r.user_id = $1
@@ -156,11 +174,29 @@ const isCandidateIngredient = (
  * plausible matches, and the exact comparison below remains the authority for
  * rows the pre-filter returns.
  */
+type CandidateInstruction = {body?: unknown; kind?: unknown};
+
+const isCandidateInstruction = (
+  value: unknown,
+): value is CandidateInstruction =>
+  typeof value === 'object' && value !== null;
+
 export const findDuplicateRecipe = async (
   userId: string,
-  input: Pick<RecipeInput, 'title' | 'ingredients'>,
+  input: Pick<RecipeInput, 'title' | 'ingredients'> &
+    Partial<Pick<RecipeInput, 'instructions'>>,
   queryFn: QueryFn,
 ): Promise<DuplicateRecipeMatch | null> => {
+  // #1058: an empty import (no ingredients and no instructions) is not
+  // a recipe and can never be a duplicate — and it must never be
+  // blocked by an empty shell already in the library either.
+  if (
+    !hasIngredientContent(input.ingredients) &&
+    (input.instructions === undefined ||
+      !hasInstructionContent(input.instructions))
+  ) {
+    return null;
+  }
   const targetTitle = normalizeForDuplicateMatch(input.title);
   const result = await queryFn(CANDIDATE_RECIPES_SQL, [userId, targetTitle]);
   const targetIngredients = ingredientListFingerprint(input.ingredients);
@@ -174,6 +210,27 @@ export const findDuplicateRecipe = async (
     const candidateIngredients = Array.isArray(row.ingredients)
       ? row.ingredients.filter(isCandidateIngredient)
       : [];
+    // #1058: duplicate detection never matches a recipe with no
+    // ingredients and no instructions — an empty shell in the library
+    // (created before the empty-import guard) must not block a
+    // legitimate import that happens to share its placeholder title
+    // and empty ingredient list. A candidate whose instructions were
+    // not loaded (older callers' rows) is treated as carrying none
+    // when it also carries no ingredients.
+    const candidateInstructions = Array.isArray(row.instructions)
+      ? row.instructions.filter(isCandidateInstruction).map(instruction => ({
+          kind: typeof instruction.kind === 'string' ? instruction.kind : null,
+          body: typeof instruction.body === 'string' ? instruction.body : null,
+        }))
+      : [];
+    if (
+      hasNoRecipeContent({
+        ingredients: candidateIngredients,
+        instructions: candidateInstructions,
+      })
+    ) {
+      continue;
+    }
     if (ingredientListFingerprint(candidateIngredients) !== targetIngredients) {
       continue;
     }

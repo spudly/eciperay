@@ -649,6 +649,82 @@ describe('POST /recipes/import/url', () => {
     expect(insertCall).toBeUndefined();
   });
 
+  test('returns 422 and creates nothing when extraction finds no recipe content (#1058)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com').get('/plain').reply(200, PLAIN_HTML);
+    // The parser can only produce a placeholder shell: no ingredients,
+    // no instructions, and a rewriter-style refusal as the description.
+    nockAnthropicMessage(
+      JSON.stringify({
+        title: 'Unknown Recipe',
+        description:
+          'I cannot rewrite this as it does not contain a recipe description to work with.',
+        servings: 1,
+        prepTimeMin: null,
+        cookTimeMin: null,
+        totalTimeMin: null,
+        sourceUrl: 'https://recipe.example.com/plain',
+        ingredients: [],
+        instructions: [],
+      }),
+    );
+    // The generated-description fallback also refuses; it must not be
+    // persisted either.
+    nockAnthropicMessage(
+      'I cannot provide a rewritten description because no recipe content was provided to rewrite.',
+    );
+    mockBillingMetered(mockQuery, 'plus');
+    // One more response for refundAiCall's UPDATE on the failure path.
+    mockQuery.mockResolvedValueOnce(makeQueryResult([]));
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://recipe.example.com/plain'});
+    expect(res.status).toBe(422);
+    expect(responseBody(res)).toEqual({
+      error: "Sorry, we weren't able to find the recipe on that page.",
+    });
+    const insertCall = mockQuery.mock.calls.find(args =>
+      args[0].includes('insert into recipes'),
+    );
+    expect(insertCall).toBeUndefined();
+    const versionInsert = mockQuery.mock.calls.find(args =>
+      args[0].includes('insert into recipe_versions'),
+    );
+    expect(versionInsert).toBeUndefined();
+  });
+
+  test('is not blocked as a duplicate of an empty library recipe (#1058)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com').get('/').reply(200, SCHEMA_ORG_HTML);
+    mockBillingPlan(mockQuery, 'plus');
+    mockQuery
+      // Tag options for the save flow.
+      .mockResolvedValueOnce(makeQueryResult([]))
+      // Duplicate check (#296): the only candidate is an empty shell
+      // (no ingredients, no instructions) — it must never match.
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {
+            id: 'recipe-uuid-empty',
+            title: 'Pasta',
+            ingredients: [],
+            instructions: [],
+          },
+        ]),
+      )
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockResolvedValue(
+        makeQueryResult([makeRecipeDetailRow({title: 'Pasta'})]),
+      );
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://recipe.example.com/'});
+    expect(res.status).toBe(201);
+    expect(responseBody(res).title).toBe('Pasta');
+  });
+
   test('imports anyway with allowDuplicate after the warning (#296)', async () => {
     nockSupabaseGetUser('user-uuid-1');
     nock('https://recipe.example.com').get('/').reply(200, SCHEMA_ORG_HTML);

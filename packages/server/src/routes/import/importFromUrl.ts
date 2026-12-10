@@ -31,6 +31,8 @@ import {
   tryRewordImportedRecipe,
 } from '../../lib/rewordRecipe.js';
 import {logger} from '../../lib/logger.js';
+import {isAiRefusalText} from '../../lib/aiRefusal.js';
+import {hasRecipeContent} from '../../lib/recipeContent.js';
 import {recordHandledFailure} from '../../lib/handledFailures.js';
 import {serverLog} from '../../lib/posthogLogs.js';
 
@@ -456,6 +458,14 @@ export const importFromUrl = async (
   }
   try {
     const parsed = await parseFromHtml(html, url);
+    // #1058: extraction that produced no ingredients and no
+    // instructions found no recipe on the page — fail with the same
+    // 422 other no-recipe pages get, before the reword step can turn
+    // the empty parse into a placeholder recipe whose description is
+    // a rewriter refusal. No recipe row is created.
+    if (!hasRecipeContent(parsed)) {
+      throw new RecipeImportError(URL_IMPORT_NO_RECIPE_ERROR);
+    }
     const result = await withRecipeCap(
       req.userId,
       req.entitlement.plan,
@@ -485,9 +495,23 @@ export const importFromUrl = async (
           // and the auto-image flow supplies one later.
           cleanDescription: true,
         });
+        // #1058: never persist a rewriter refusal as the title or
+        // description, and never save a recipe the reword/prepare
+        // steps emptied of all content — that is the no-recipe case
+        // again, so fail it the same way (the throw rolls the cap
+        // transaction back; no recipe row is created).
+        if (
+          isAiRefusalText(preparedInput.title) ||
+          !hasRecipeContent(preparedInput)
+        ) {
+          throw new RecipeImportError(URL_IMPORT_NO_RECIPE_ERROR);
+        }
+        const sanitizedInput = isAiRefusalText(preparedInput.description)
+          ? {...preparedInput, description: null}
+          : preparedInput;
         const input = rewordAttempt.reworded
-          ? preparedInput
-          : {...preparedInput, visibility: 'private' as const};
+          ? sanitizedInput
+          : {...sanitizedInput, visibility: 'private' as const};
         // An import whose steps all came back empty used to save
         // silently (#871); count it as a handled failure so the
         // data-quality signal exists even though the recipe itself saves.

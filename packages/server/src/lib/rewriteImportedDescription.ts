@@ -1,6 +1,7 @@
 import type {RecipeImport} from '@eciperay/types';
 
 import {anthropic as defaultAnthropic, HAIKU} from './anthropic.js';
+import {isAiRefusalText} from './aiRefusal.js';
 
 type AnthropicClient = typeof defaultAnthropic;
 
@@ -55,6 +56,13 @@ export const rewriteImportedDescription = async (
     }
     const rewritten = first.text.trim();
     if (!rewritten || rewritten === original) {
+      return null;
+    }
+    // #1058: when the source describes no dish, the model can answer
+    // with a refusal sentence instead of the empty response the prompt
+    // asks for. A refusal is not a dish description — drop it like any
+    // other unusable rewrite rather than saving it as the description.
+    if (isAiRefusalText(rewritten)) {
       return null;
     }
     return rewritten;

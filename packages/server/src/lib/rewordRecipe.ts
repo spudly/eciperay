@@ -1,6 +1,8 @@
 import type {RecipeImport} from '@eciperay/types';
 
 import {anthropic as defaultAnthropic, SONNET} from './anthropic.js';
+import {isAiRefusalText} from './aiRefusal.js';
+import {hasRecipeContent} from './recipeContent.js';
 import {RecipeImportSchema, parseAiJson} from './schemas.js';
 
 type AnthropicClient = typeof defaultAnthropic;
@@ -118,6 +120,20 @@ export const tryRewordImportedRecipe = async (
 ): Promise<{recipe: RecipeImport; reworded: boolean}> => {
   try {
     const reworded = await rewordRecipeContent(recipe, client);
+    // #1058: a reword of a content-less recipe can come back as a
+    // refusal ("I cannot rewrite this as it does not contain a recipe
+    // description…") dressed up as a title/description, or with all
+    // recipe content dropped. Neither is a reword — treat it as a
+    // reword failure so the caller falls back to the original recipe
+    // (which the import routes then reject when it too is empty)
+    // instead of persisting the refusal as recipe prose.
+    if (
+      !hasRecipeContent(reworded) ||
+      isAiRefusalText(reworded.title) ||
+      isAiRefusalText(reworded.description)
+    ) {
+      return {recipe, reworded: false};
+    }
     return {
       recipe: {
         ...reworded,
