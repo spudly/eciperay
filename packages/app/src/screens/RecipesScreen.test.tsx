@@ -21,9 +21,12 @@ import {recipeHref} from '../lib/deepLinks';
 
 import {RecipesScreen} from './RecipesScreen';
 
+import type {RecipesListView} from '../hosts/recipes/RecipesListView';
 import type {TestInstance} from 'test-renderer';
 
 jest.mock('../lib/api');
+
+type RealListViewProps = Parameters<typeof RecipesListView>[0];
 
 // The signed-in composition (#794 tranche 2) is driven by the auth
 // session: the default session is null (the signed-out composition
@@ -59,18 +62,9 @@ type CapturedListViewProps = {
   discoveryErrorMessage?: string | null;
   loadingDiscovery?: boolean;
   isFetchingNextOwnPage?: boolean;
-  browseMode?: string;
-  onBrowseModeChange?: (mode: 'all' | 'categories' | 'a-z' | 'ingredient') => void;
-  ingredientPicker?: {
-    searchText: string;
-    onSearchTextChange: (value: string) => void;
-    options: {id: string; label: string}[];
-    isSearching: boolean;
-    selectedItem: {id: string; label: string} | null;
-    onSelectItem: (id: string) => void;
-    onRemoveSelectedItem: () => void;
-    searchError: string | null;
-  };
+  browseMode?: RealListViewProps['browseMode'];
+  onBrowseModeChange?: RealListViewProps['onBrowseModeChange'];
+  ingredientPicker?: RealListViewProps['ingredientPicker'];
 };
 
 let mockListViewProps: CapturedListViewProps | null = null;
@@ -1244,7 +1238,7 @@ describe('RecipesScreen browse modes (#794 tranche 3)', () => {
     ]);
 
     await act(async () => {
-      mockListViewProps?.ingredientPicker?.onRemoveSelectedItem();
+      mockListViewProps?.ingredientPicker?.onRemoveSelectedItem('Chicken');
     });
     await waitFor(() => {
       expect(mockListViewProps?.ingredientPicker?.selectedItem).toBeNull();
