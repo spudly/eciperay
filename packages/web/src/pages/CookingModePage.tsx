@@ -1,228 +1,52 @@
 import {
-  buildCookingModeSteps,
-  formatScaledIngredientLine,
-  formatServingsLabel,
-  invalidateRecipeQueries,
-  queryKeys,
-  resolveRecipeServings,
-  scaleFactorFromServings,
-  sortIngredientsByInstructionUse,
-} from '@eciperay/client';
-import {useLingui} from '@lingui/react';
-import {CookingModePage as CookingModePageView} from '@spudly/ui';
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import {useEffect, useState} from 'react';
-import {useNavigate, useParams, useSearchParams} from 'react-router-dom';
-import type {CookLogInput} from '@eciperay/types';
+  CookingModePage as CookingModePageView,
+  type CookingModePageCookLogForm,
+  type CookingModePageIngredients,
+  type CookingModePageProps,
+  type CookingModePageStep,
+} from '@spudly/ui';
 
-import {eciperay} from '../lib/api.js';
+// Only the types a host module actually consumes are re-exported
+// here (the page's dedicated test, the story fixtures, and the
+// stories); the rest of the DS page's types stay importable from
+// @spudly/ui directly.
+export type {
+  CookingModePageCookLogForm,
+  CookingModePageIngredients,
+  CookingModePageProps,
+  CookingModePageStep,
+};
 
 /**
- * The cook-log form (#664, following the #687 pattern on
- * RecipeDetailPage/RecipesPage): the DS CookingModePage renders the form itself
- * (its dark RatingForm variant) from the `cookLogForm` data prop below,
- * replacing the step view while the prop is present. The host keeps only the
- * open state, the mutation, and navigation.
+ * CookingModePage (#997, DS #1137 migration): the single-recipe
+ * cooking mode page, hosted locally so CookingModeHost renders
+ * this host module instead of importing the page from @spudly/ui
+ * directly.
+ *
+ * This is the page's ONLY host module (Stephen, 2026-12-09: one
+ * host copy per migrated page) — it lives in the web package,
+ * with its fixtures, stories, and test beside it, once. There
+ * is no app-package twin: native's CookingModeScreen composes
+ * the DS-exported page directly (the TagsScreen pattern), with
+ * no per-page host module.
+ *
+ * This host page follows the repo's established pattern for DS
+ * pages whose widgets are not package exports (see
+ * AddRecipeMenuPage, #992): @spudly/ui exports pages only from
+ * its root, and the DS CookingModePage's widgets and views
+ * (FullScreenShell, SwipeShellView, LoadingScope, TextSkeleton,
+ * Col, RatingForm, StepOverlay, ScaledIngredientsView, and
+ * StepNavControls — design-system `main`
+ * src/pages/eciperay/CookingModePage.tsx) live at internal DS
+ * paths and only the DS page itself may compose them. So this
+ * host copy delegates to the DS-exported CookingModePage view,
+ * passing the host-composed steps, scaled-ingredients panel,
+ * cook-log form data, and prev / next / done callbacks straight
+ * through, and re-exports the types host modules consume.
+ * Behavior is exactly the DS page's. The full inlined copy can
+ * replace this delegation unchanged once the DS exports the
+ * widgets from the package root and this host bumps @spudly/ui.
  */
-export const CookingModePage = () => {
-  const {i18n} = useLingui();
-  const {recipeId = ''} = useParams();
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [step, setStep] = useState(0);
-  const [showCookLogForm, setShowCookLogForm] = useState(false);
-
-  const {data: recipe, isLoading} = useQuery({
-    queryKey: queryKeys.recipe(recipeId),
-    queryFn: () => eciperay.recipes.get(recipeId),
-    enabled: recipeId.length > 0,
-  });
-
-  const versionId = searchParams.get('versionId') ?? recipe?.versionId ?? '';
-
-  const {data: versionRecipe} = useQuery({
-    queryKey: queryKeys.version(recipeId, versionId),
-    queryFn: () => eciperay.versions.get(recipeId, versionId),
-    enabled:
-      recipeId.length > 0 &&
-      versionId.length > 0 &&
-      versionId !== recipe?.versionId,
-  });
-
-  const displayRecipe =
-    versionRecipe && recipe
-      ? {
-          ...recipe,
-          title: versionRecipe.title,
-          description: versionRecipe.description,
-          servings: versionRecipe.servings,
-          prepTimeMin: versionRecipe.prepTimeMin,
-          cookTimeMin: versionRecipe.cookTimeMin,
-          totalTimeMin: versionRecipe.totalTimeMin,
-          ingredients: versionRecipe.ingredients,
-          instructions: versionRecipe.instructions,
-          versionId: versionRecipe.id,
-        }
-      : recipe;
-
-  const steps = [...(displayRecipe?.instructions ?? [])].sort(
-    (a, b) => a.stepNumber - b.stepNumber,
-  );
-  // Heading rows (#896) are never a stoppable step: the DS page's
-  // stepIndex counts step rows only, so the host's bounds do too.
-  const stepCount = steps.filter(step => step.kind !== 'heading').length;
-  const servings = resolveRecipeServings(
-    searchParams.get('servings'),
-    displayRecipe?.servings ?? 1,
-  );
-  const scaleFactor = displayRecipe
-    ? scaleFactorFromServings(displayRecipe.servings, servings)
-    : 1;
-
-  const cookLogMutation = useMutation({
-    mutationFn: (input: CookLogInput) =>
-      eciperay.cookLogs.create(recipeId, versionId, input),
-    onSuccess: async () => {
-      await invalidateRecipeQueries(queryClient, recipeId, versionId);
-      void navigate(-1);
-    },
-  });
-
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (showCookLogForm) {
-        return;
-      }
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-        setStep(s => Math.max(0, Math.min(s + 1, stepCount - 1)));
-      }
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-        setStep(s => Math.max(s - 1, 0));
-      }
-      if (e.key === 'Escape') {
-        setShowCookLogForm(true);
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => {
-      window.removeEventListener('keydown', handleKey);
-    };
-  }, [stepCount, showCookLogForm]);
-
-  // Hold the whole cooking view — including the Done path and the cook
-  // log form — on the DS page's loading skeleton (#667) until the recipe
-  // has loaded. Before it resolves, versionId can still be empty (no
-  // ?versionId= param), and a cook log submitted in that window posts to
-  // an empty-version URL and is silently lost (#247).
-  if (isLoading || !recipe) {
-    return (
-      <CookingModePageView
-        loading
-        recipeTitle=""
-        steps={[]}
-        stepIndex={0}
-        ingredients={null}
-        cookLogForm={null}
-        /* c8 ignore next 3 -- the DS page renders only a loading skeleton while `loading` and never invokes these callbacks; they are required props whose live counterparts are the ones below */
-        onDone={() => {
-          setShowCookLogForm(true);
-        }}
-        /* c8 ignore next 3 -- same loading-skeleton case as onDone above */
-        onPrev={() => {
-          setStep(s => Math.max(s - 1, 0));
-        }}
-        /* c8 ignore next 3 -- same loading-skeleton case as onDone above */
-        onNext={() => {
-          setStep(s => Math.max(0, Math.min(s + 1, stepCount - 1)));
-        }}
-      />
-    );
-  }
-
-  return (
-    <CookingModePageView
-      /* c8 ignore next -- displayRecipe is always set here: the loading return above handles the no-recipe case, so the empty-title arm cannot be reached */
-      recipeTitle={displayRecipe ? displayRecipe.title : ''}
-      steps={buildCookingModeSteps(
-        steps,
-        /* c8 ignore next -- same guard as above: displayRecipe is always set past the loading return, so the ?? fallback cannot be reached */
-        displayRecipe?.ingredients ?? [],
-        scaleFactor,
-        {
-          miseEnPlace: i18n._({
-            id: 'cookingMode.miseEnPlaceHeading',
-            message: 'Mise en place',
-          }),
-          forThisStep: i18n._({
-            id: 'cookingMode.stepIngredientsHeading',
-            message: 'For this step',
-          }),
-        },
-      )}
-      stepIndex={step}
-      ingredients={
-        /* c8 ignore start -- displayRecipe is always set past the loading return above, so the null arm of this ternary cannot be reached */
-        displayRecipe
-        /* c8 ignore stop */
-          ? {
-              heading:
-                scaleFactor === 1
-                  ? i18n._({
-                      id: 'cookingMode.ingredientsHeading',
-                      message: 'Ingredients ({label})',
-                      values: {label: formatServingsLabel(servings)},
-                    })
-                  : i18n._({
-                      id: 'cookingMode.ingredientsHeadingScaled',
-                      message: 'Ingredients (scaled to {label})',
-                      values: {label: formatServingsLabel(servings)},
-                    }),
-              lines: sortIngredientsByInstructionUse(displayRecipe.ingredients, displayRecipe.instructions).map(
-                ingredient =>
-                  formatScaledIngredientLine(ingredient, scaleFactor),
-              ),
-            }
-          : null
-      }
-      cookLogForm={
-        showCookLogForm
-          ? {
-              title: i18n._({
-                id: 'recipeDetail.cookLogHeading',
-                message: 'How did it go?',
-              }),
-              notesPlaceholder: i18n._({
-                id: 'cookingMode.cookLogNotesPlaceholder',
-                message:
-                  'Notes from this cook — what worked, what to change next time (optional)',
-              }),
-              secondaryLabel: i18n._({
-                id: 'recipeDetail.cookLogSkipLabel',
-                message: 'Skip',
-              }),
-              isPending: cookLogMutation.isPending,
-              onSkip: () => {
-                void navigate(-1);
-              },
-              onSubmit: values => {
-                cookLogMutation.mutate({
-                  authorStarRating: values.rating,
-                  notes: values.notes,
-                });
-              },
-            }
-          : null
-      }
-      onDone={() => {
-        setShowCookLogForm(true);
-      }}
-      onPrev={() => {
-        setStep(s => Math.max(s - 1, 0));
-      }}
-      onNext={() => {
-        setStep(s => Math.max(0, Math.min(s + 1, stepCount - 1)));
-      }}
-    />
-  );
-};
+export function CookingModePage(props: CookingModePageProps) {
+  return <CookingModePageView {...props} />;
+}
