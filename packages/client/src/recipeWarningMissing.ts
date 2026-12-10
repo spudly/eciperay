@@ -1,5 +1,24 @@
-import {lexiconEntries} from './recipeWarningLexicon.js';
-import {singularize} from './recipeWarningTokens.js';
+import {
+  collectiveEntries,
+  lexiconEntries,
+  lexiconTermCovered,
+} from './recipeWarningLexicon.js';
+import {
+  allTokensPresent,
+  formsOf,
+  singularize,
+  tokenize,
+} from './recipeWarningTokens.js';
+
+export type MissingIngredientWarning = {
+  kind: 'missing-ingredient';
+  /** The mentioned ingredient's lexicon display name. */
+  ingredientName: string;
+  /** 1-based step number of the first step mentioning it. */
+  stepNumber: number;
+};
+
+type StepLike = {body: string; stepNumber: number};
 
 /**
  * Noun/verb collisions (#1038): some lexicon terms double as cooking
@@ -72,6 +91,7 @@ const occurrenceStarts = (stepTokens: string[], entryTokens: string[]): number[]
   for (let i = 0; i + entryTokens.length <= stepTokens.length; i++) {
     if (
       entryTokens.every((termToken, offset) =>
+        /* c8 ignore next -- the loop bound keeps i + offset in range; the ?? '' fallback is defensive only */
         tokenMatches(stepTokens[i + offset] ?? '', termToken),
       )
     ) {
@@ -108,7 +128,7 @@ const isVerbUseAt = (stepTokens: string[], start: number): boolean => {
  * verb use (#1038). False when there is no consecutive occurrence —
  * the caller then keeps its bag-of-tokens behavior.
  */
-export const allOccurrencesAreVerbUses = (
+const allOccurrencesAreVerbUses = (
   stepTokens: string[],
   entryTokens: string[],
 ): boolean => {
@@ -116,4 +136,50 @@ export const allOccurrencesAreVerbUses = (
   return (
     starts.length > 0 && starts.every(start => isVerbUseAt(stepTokens, start))
   );
+};
+
+type LexiconEntry = (typeof lexiconEntries)[number];
+
+/** True when this entry's every occurrence in the step is a verb use. */
+const isVerbOnlyEntry = (entry: LexiconEntry, stepTokens: string[]): boolean =>
+  entry.tokens.length === 1 &&
+  allOccurrencesAreVerbUses(stepTokens, entry.tokens);
+
+type CollectiveEntry = (typeof collectiveEntries)[number];
+
+const collectiveFormsForStep = (stepRawTokens: Set<string>): Set<string> =>
+  new Set(
+    collectiveEntries
+      .filter(entry => entry.tokens.every(token => stepRawTokens.has(token)))
+      .flatMap(entry => [...formsOf(entry.tokens)]),
+  );
+
+export const collectMissingIngredientWarnings = (
+  instructions: StepLike[],
+  listedTokenSets: string[][],
+): MissingIngredientWarning[] => {
+  const warnings: MissingIngredientWarning[] = [];
+  const warnedTerms = new Set<string>();
+  for (const instruction of instructions) {
+    const stepTokens = tokenize(instruction.body);
+    const stepForms = formsOf(stepTokens);
+    // A collective term in this step ("the cheeses") refers to the
+    // group — kind 3 warns on it, so the same noun must not ALSO warn
+    // here as missing (#768 double-warning fix).
+    const collectiveForms = collectiveFormsForStep(new Set(stepTokens));
+    for (const entry of lexiconEntries) {
+      if (warnedTerms.has(entry.name)) continue;
+      if (!allTokensPresent(entry.tokens, stepForms)) continue;
+      if (entry.tokens.every(token => collectiveForms.has(token))) continue;
+      if (isVerbOnlyEntry(entry, stepTokens)) continue;
+      if (lexiconTermCovered(entry.tokens, listedTokenSets)) continue;
+      warnedTerms.add(entry.name);
+      warnings.push({
+        kind: 'missing-ingredient',
+        ingredientName: entry.name,
+        stepNumber: instruction.stepNumber,
+      });
+    }
+  }
+  return warnings;
 };
