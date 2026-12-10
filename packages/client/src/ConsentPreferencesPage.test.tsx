@@ -1,7 +1,6 @@
 import {fireEvent, screen} from '@testing-library/react';
 
 import {renderWithProviders} from './test/pageTestUtils.js';
-
 import {ConsentPreferencesPage} from './ConsentPreferencesPage.js';
 
 const noopHandlers = {

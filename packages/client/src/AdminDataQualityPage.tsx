@@ -1,9 +1,6 @@
 import {
   AdminDataQualityPage as AdminDataQualityPageView,
   type AdminDataQualityPageProps,
-  type AdminDataQualityProvenance,
-  type AdminDataQualityRow,
-  type AdminDataQualityWarning,
 } from '@spudly/ui';
 
 // Only the types a host module actually consumes are re-exported
@@ -20,7 +17,7 @@ export type {
   AdminDataQualityProvenance,
   AdminDataQualityRow,
   AdminDataQualityWarning,
-};
+} from '@spudly/ui';
 
 /**
  * AdminDataQualityPage (#993, DS #1137 migration): the admin

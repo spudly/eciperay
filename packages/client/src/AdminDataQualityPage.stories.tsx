@@ -30,11 +30,11 @@ export default meta;
 type Story = StoryObj<typeof AdminDataQualityPage>;
 
 const noopHandlers = {
-  onGenerateImage: () => undefined,
-  onRunLinking: () => undefined,
-  onSetProvenance: () => undefined,
-  onReword: () => undefined,
-  onMakePublic: () => undefined,
+  onGenerateImage: () => {},
+  onRunLinking: () => {},
+  onSetProvenance: () => {},
+  onReword: () => {},
+  onMakePublic: () => {},
 };
 
 const failingHandlers = {

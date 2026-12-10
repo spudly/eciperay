@@ -1,15 +1,13 @@
 import {
   AiSessionPage as AiSessionPageView,
-  type AiSessionPageConfig,
   type AiSessionPageProps,
-  type AiSessionPageSession,
 } from '@spudly/ui';
 
 export type {
   AiSessionPageConfig,
   AiSessionPageProps,
   AiSessionPageSession,
-};
+} from '@spudly/ui';
 
 /**
  * AiSessionPage (#994, DS #1137 migration): the AI session page,

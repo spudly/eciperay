@@ -1,7 +1,6 @@
 import {screen} from '@testing-library/react';
 
 import {renderWithProviders} from './test/pageTestUtils.js';
-
 import {addRecipeMenuFixture} from './addRecipeMenuFixtures.js';
 import {AddRecipeMenuPage} from './AddRecipeMenuPage.js';
 

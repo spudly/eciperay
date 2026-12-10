@@ -3,7 +3,7 @@ import {
   type ConsentPreferencesPageProps,
 } from '@spudly/ui';
 
-export type {ConsentPreferencesPageProps};
+export type {ConsentPreferencesPageProps} from '@spudly/ui';
 
 /**
  * ConsentPreferencesPage (#996, DS #1137 migration): the standalone

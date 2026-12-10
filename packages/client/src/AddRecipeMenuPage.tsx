@@ -1,10 +1,9 @@
 import {
   AddRecipeMenuPage as AddRecipeMenuPageView,
-  type AddRecipeMenuPageOption,
   type AddRecipeMenuPageProps,
 } from '@spudly/ui';
 
-export type {AddRecipeMenuPageOption, AddRecipeMenuPageProps};
+export type {AddRecipeMenuPageOption, AddRecipeMenuPageProps} from '@spudly/ui';
 
 /**
  * AddRecipeMenuPage (#992, DS #1137 migration): the add-recipe menu.

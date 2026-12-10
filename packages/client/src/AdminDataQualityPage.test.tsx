@@ -1,16 +1,15 @@
 import {screen} from '@testing-library/react';
 
 import {renderWithProviders} from './test/pageTestUtils.js';
-
 import {adminDataQualityRowsFixture} from './adminDataQualityFixtures.js';
 import {AdminDataQualityPage} from './AdminDataQualityPage.js';
 
 const noopHandlers = {
-  onGenerateImage: () => undefined,
-  onRunLinking: () => undefined,
-  onSetProvenance: () => undefined,
-  onReword: () => undefined,
-  onMakePublic: () => undefined,
+  onGenerateImage: () => {},
+  onRunLinking: () => {},
+  onSetProvenance: () => {},
+  onReword: () => {},
+  onMakePublic: () => {},
 };
 
 // Adapted from the DS page's contract (#993 migration, DS
