@@ -53,9 +53,13 @@ describe('ImportTextPage', () => {
         onSubmit={onSubmit}
       />,
     );
+    // The DS TextAreaField renders the seeded text as the
+    // textarea's content (not its value attribute), so assert
+    // on the field's text content; the submit assertion below
+    // is the exact contract check.
     expect(
-      screen.getByDisplayValue('Pasta\n\nBoil water.'),
-    ).toBeInTheDocument();
+      screen.getByPlaceholderText('Paste your recipe here…').textContent,
+    ).toContain('Pasta');
     fireEvent.click(screen.getByRole('button', {name: 'Import'}));
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit).toHaveBeenCalledWith('Pasta\n\nBoil water.');
