@@ -2,6 +2,8 @@ import type {
   AdminDataQualityActionResult,
   AdminDataQualityImageBackfillResponse,
   AdminDataQualityResponse,
+  AdminUserRoleResult,
+  AdminUsersResponse,
   RecipeProvenance,
 } from '@eciperay/types';
 
@@ -51,7 +53,43 @@ const createAdminRecipeApi = (client: ApiClient) => ({
  * admin-only server-side (`requireAdmin`); a non-admin caller gets a
  * 403 from the server, never data.
  */
+const createAdminUsersApi = (client: ApiClient) => ({
+  users: (params: {search?: string; page?: number; pageSize?: number} = {}) => {
+    const query = new URLSearchParams();
+    if (params.search) {
+      query.set('search', params.search);
+    }
+    if (params.page !== undefined) {
+      query.set('page', String(params.page));
+    }
+    if (params.pageSize !== undefined) {
+      query.set('pageSize', String(params.pageSize));
+    }
+    const suffix = query.toString();
+    return client.fetch<AdminUsersResponse>(
+      suffix ? `/admin/users?${suffix}` : '/admin/users',
+    );
+  },
+  setAdminRole: (userId: string, value: boolean) =>
+    client.fetch<AdminUserRoleResult>(`/admin/users/${userId}/admin`, {
+      method: 'POST',
+      body: JSON.stringify({value}),
+    }),
+  setQaRole: (userId: string, value: boolean) =>
+    client.fetch<AdminUserRoleResult>(`/admin/users/${userId}/internal-test`, {
+      method: 'POST',
+      body: JSON.stringify({value}),
+    }),
+});
+
+/**
+ * Admin user management (#978): the user list/search/pagination
+ * endpoint and the Admin / QA role toggles. Every endpoint is
+ * admin-only server-side (`requireAdmin`); the server also refuses
+ * an admin removing their own admin role.
+ */
 export const createAdminApi = (client: ApiClient) => ({
   ...createAdminQueueApi(client),
   ...createAdminRecipeApi(client),
+  ...createAdminUsersApi(client),
 });

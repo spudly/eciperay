@@ -26,6 +26,10 @@ describe('AdminPage (#842, #943)', () => {
       'href',
       '/admin/data-quality',
     );
+    expect(screen.getByRole('link', {name: 'Users'})).toHaveAttribute(
+      'href',
+      '/admin/users',
+    );
   });
 
   test('renders both sections as link cards with their descriptions', async () => {
@@ -43,5 +47,10 @@ describe('AdminPage (#842, #943)', () => {
         name: 'Data Quality Work the queue of recipes with missing data or warnings.',
       }),
     ).toHaveAttribute('href', '/admin/data-quality');
+    expect(
+      screen.getByRole('link', {
+        name: 'Users Grant or remove the Admin and QA roles on accounts.',
+      }),
+    ).toHaveAttribute('href', '/admin/users');
   });
 });

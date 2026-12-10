@@ -1232,3 +1232,13 @@ msgstr ""
 #: src/pages/AdminPage.tsx:29
 msgid "admin.dataQualityDescription"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/AdminPage.tsx:27
+msgid "admin.usersLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/pages/AdminPage.tsx:29
+msgid "admin.usersDescription"
+msgstr ""

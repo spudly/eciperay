@@ -1232,3 +1232,13 @@ msgstr "Tags"
 #: src/pages/AdminPage.tsx:29
 msgid "admin.dataQualityDescription"
 msgstr "Work the queue of recipes with missing data or warnings."
+
+#. js-lingui-explicit-id
+#: src/pages/AdminPage.tsx:27
+msgid "admin.usersLabel"
+msgstr "Users"
+
+#. js-lingui-explicit-id
+#: src/pages/AdminPage.tsx:29
+msgid "admin.usersDescription"
+msgstr "Grant or remove the Admin and QA roles on accounts."
