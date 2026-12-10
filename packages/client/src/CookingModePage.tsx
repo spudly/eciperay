@@ -1,10 +1,6 @@
 import {
   CookingModePage as CookingModePageView,
-  type CookingModePageCookLogForm,
-  type CookingModePageCookLogFormValues,
-  type CookingModePageIngredients,
   type CookingModePageProps,
-  type CookingModePageStep,
 } from '@spudly/ui';
 
 // Every DS page type is re-exported here so the host modules that
@@ -18,7 +14,7 @@ export type {
   CookingModePageIngredients,
   CookingModePageProps,
   CookingModePageStep,
-};
+} from '@spudly/ui';
 
 /**
  * CookingModePage (#997, DS #1137 migration): the single-recipe

@@ -1,17 +1,6 @@
 import {
   AppShellPage as AppShellPageView,
-  type AppShellPageAction,
-  type AppShellPageConsentBanner,
-  type AppShellPageContextualHeader,
-  type AppShellPageFeedbackBubble,
-  type AppShellPageInstallBanner,
-  type AppShellPageNavItem,
-  type AppShellPageNavItemKind,
   type AppShellPageProps,
-  type AppShellPageSearch,
-  type AppShellPageTabBar,
-  type AppShellPageTabBarTab,
-  type AppShellPageTabBarTabType,
 } from '@spudly/ui';
 
 // Every DS page type is re-exported here so the host modules that
@@ -38,7 +27,7 @@ export type {
   AppShellPageTabBar,
   AppShellPageTabBarTab,
   AppShellPageTabBarTabType,
-};
+} from '@spudly/ui';
 
 /**
  * AppShellPage (#995, DS #1137 migration): the routed app shell.

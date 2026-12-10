@@ -25,6 +25,37 @@ vi.mock('@eciperay/client', async importOriginal => {
   const actual = await importOriginal<typeof import('@eciperay/client')>();
   return {
     ...actual,
+    // AppShellPage moved into @eciperay/client (#1033): the host now
+    // imports the page from there, so the stub below (see the
+    // @spudly/ui mock) must be applied at this layer too — the
+    // client's own copy of @spudly/ui is a separate module instance
+    // the @spudly/ui mock does not reach.
+    AppShellPage: ({
+      contextualHeader,
+      children,
+    }: {
+      contextualHeader?: {
+        favorite?: {isFavorite: boolean; onPress: () => void};
+      };
+      children?: ReactNode;
+    }) => (
+      <div>
+        {contextualHeader?.favorite ? (
+          <button
+            type="button"
+            aria-label={
+              contextualHeader.favorite.isFavorite
+                ? 'Remove from favorites'
+                : 'Add to favorites'
+            }
+            onClick={contextualHeader.favorite.onPress}
+          >
+            Favorite
+          </button>
+        ) : null}
+        {children}
+      </div>
+    ),
     readAnalyticsConsent: vi.fn(actual.readAnalyticsConsent),
     useAnalytics: () => ({
       ...actual.createAnalytics(actual.createNoopAnalyticsAdapter(), 'web'),
@@ -35,9 +66,11 @@ vi.mock('@eciperay/client', async importOriginal => {
 
 // The DS slim bar renders only at mobile width (measured from layout,
 // #1069), which jsdom never produces — so this file stubs AppShellPage
-// to surface the contextual header the host supplies, and exercises the
-// host's favorite wiring (#881) through it. The real-DS rendering of
-// the bar is covered in the design-system repo.
+// (at both the @spudly/ui layer and, since the #1033 move, the
+// @eciperay/client layer the host actually imports) to surface the
+// contextual header the host supplies, and exercises the host's
+// favorite wiring (#881) through it. The real-DS rendering of the
+// bar is covered in the design-system repo.
 vi.mock('@spudly/ui', async importOriginal => {
   const actual = await importOriginal<typeof import('@spudly/ui')>();
   return {
@@ -47,10 +80,7 @@ vi.mock('@spudly/ui', async importOriginal => {
       children,
     }: {
       contextualHeader?: {
-        favorite?: {
-          isFavorite: boolean;
-          onPress: () => void;
-        };
+        favorite?: {isFavorite: boolean; onPress: () => void};
       };
       children?: ReactNode;
     }) => (

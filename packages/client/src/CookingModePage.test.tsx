@@ -1,7 +1,6 @@
 import {fireEvent, screen} from '@testing-library/react';
 
 import {renderWithProviders} from './test/pageTestUtils.js';
-
 import {
   cookingModeCookLogFormFixture,
   cookingModeIngredientsFixture,
@@ -148,6 +147,9 @@ describe('CookingModePage', () => {
       />,
     );
     fireEvent.click(screen.getByText('Skip'));
+    // The fixture skip handler is a host-side no-op: the form
+    // stays rendered (the host owns cook-log state).
+    expect(screen.getByText('How did it go?')).toBeInTheDocument();
   });
 
   test('invokes the fixture cook-log submit handler', async () => {
@@ -165,5 +167,8 @@ describe('CookingModePage', () => {
       screen.getByRole('radio', {name: 'Rate 5 out of 5 stars'}),
     );
     fireEvent.click(screen.getByText('Save'));
+    // The fixture submit handler is a host-side no-op: the form
+    // stays rendered (the host owns cook-log state).
+    expect(screen.getByText('How did it go?')).toBeInTheDocument();
   });
 });
