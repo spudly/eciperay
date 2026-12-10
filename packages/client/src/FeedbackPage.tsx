@@ -1,0 +1,46 @@
+import {
+  FeedbackPage as FeedbackPageView,
+  type FeedbackPageProps,
+} from '@spudly/ui';
+
+export type {FeedbackPageProps} from '@spudly/ui';
+
+/**
+ * FeedbackPage (#1000, DS #1137 migration): the feedback view —
+ * the fully controlled feedback form (message, reply email, and
+ * bug-report marker) with its error alert, submit/cancel actions,
+ * and submitted thanks state.
+ *
+ * This is the page's ONLY host module (Stephen, 2026-12-09: one
+ * host copy per migrated page) — it lives in @eciperay/client
+ * (#1033, the shared package both hosts already depend on), with
+ * its fixtures, stories, and test beside it, once. There is no
+ * second copy in either host package: web's FeedbackForm and
+ * native's FeedbackForm both render this module imported from
+ * @eciperay/client instead of importing the page from @spudly/ui
+ * directly. Everything the DS audit leaves app-side stays in
+ * those hosts: the analytics submission, the session-derived
+ * reply-email prefill, the focus reset, and validation (which
+ * crosses only as the `submitDisabled` boolean).
+ *
+ * This host page follows the repo's established pattern for DS
+ * pages whose widgets are not package exports (see
+ * AddRecipeMenuPage, #992, and ConsentPreferencesPage, #996):
+ * @spudly/ui exports pages only from its root, and the DS
+ * FeedbackPage's widgets (BigFooterShell, Alert, Button,
+ * ButtonRow, CheckboxField, TextAreaField, ScreenContainer,
+ * Text, and TextField — design-system `main`
+ * src/pages/eciperay/FeedbackPage.tsx) live at internal DS paths
+ * and only the DS page itself may compose them. Each is
+ * genuinely reused across many DS pages, so per the issue's
+ * step 2 they stay behind the DS page export. So this host copy
+ * delegates to the DS-exported FeedbackPage view, passing every
+ * prop straight through, and re-exports `FeedbackPageProps`, the
+ * prop type host modules consume. Behavior is exactly the DS
+ * page's. The full inlined copy can replace this delegation
+ * unchanged once the DS exports the widgets from the package
+ * root and this host bumps @spudly/ui.
+ */
+export function FeedbackPage(props: FeedbackPageProps) {
+  return <FeedbackPageView {...props} />;
+}
