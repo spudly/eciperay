@@ -202,3 +202,63 @@ msgstr "Search recipes…"
 #: src/hosts/recipes/RecipesHeaderSearch.tsx
 msgid "recipes.searchLabel"
 msgstr "Search recipes"
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/DiscoveryDeckView.tsx
+msgid "discover.deckToggle"
+msgstr "Swipe deck"
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/DiscoveryDeckView.tsx
+msgid "discover.deckClose"
+msgstr "Close"
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/DiscoveryDeckView.tsx
+msgid "discover.deckLoading"
+msgstr "Loading recipes…"
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/DiscoveryDeckView.tsx
+msgid "discover.deckRetry"
+msgstr "Try again"
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/DiscoveryDeckView.tsx
+msgid "discover.deckEmptyTitle"
+msgstr "You're all caught up"
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/DiscoveryDeckView.tsx
+msgid "discover.deckEmptyBody"
+msgstr "Save recipes or follow authors to surface more recipes here."
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/DiscoveryDeckView.tsx
+msgid "discover.deckSaveLabel"
+msgstr "Save {title}"
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/DiscoveryDeckView.tsx
+msgid "discover.deckHideLabel"
+msgstr "Not interested in {title}"
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/DiscoveryDeckView.tsx
+msgid "discover.deckSkipLabel"
+msgstr "Skip {title}"
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/DiscoveryDeckView.tsx
+msgid "discover.deckViewLabel"
+msgstr "View {title}"
+
+#. js-lingui-explicit-id
+#: src/hosts/recipes/DiscoveryDeckView.tsx
+msgid "discover.deckSkip"
+msgstr "Skip"
+
+#. js-lingui-explicit-id
+#: src/screens/DiscoveryDeckScreen.tsx
+msgid "discover.deckError"
+msgstr "Couldn't load recipes. Check your connection and try again."
