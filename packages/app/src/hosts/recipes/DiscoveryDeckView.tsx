@@ -26,7 +26,7 @@ import {Pressable, Text, View} from 'react-native';
  */
 
 /** Upward travel (dp) past which a touch reads as a swipe-up skip. */
-export const DECK_SWIPE_UP_THRESHOLD = 50;
+const DECK_SWIPE_UP_THRESHOLD = 50;
 
 /** One deck card's view-model, composed by the screen. */
 export type DiscoveryDeckItem = {

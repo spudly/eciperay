@@ -214,6 +214,50 @@ describe('DiscoveryDeckScreen (#794 tranche 5)', () => {
     });
   });
 
+  test('prefetches the next page when the queue runs low', async () => {
+    const page1 = Array.from({length: 20}, (_, i) =>
+      feedItem(`r${i + 1}`, `Recipe ${i + 1}`),
+    );
+    mockFeed.mockResolvedValueOnce(page1).mockResolvedValue([]);
+    const {getByText, getByLabelText} = await renderWithProviders(
+      <DiscoveryDeckScreen {...screenProps} />,
+    );
+    await waitFor(() => {
+      expect(getByText('Recipe 1')).toBeTruthy();
+    });
+    // Advance until only the prefetch threshold (3) remains queued.
+    for (let i = 1; i <= 17; i++) {
+      now += 2500;
+      await fireEvent.press(getByLabelText(`Skip Recipe ${i}`));
+    }
+
+    await waitFor(() => {
+      expect(mockFeed).toHaveBeenCalledWith({limit: 20, offset: 20});
+    });
+    expect(getByText('Recipe 18')).toBeTruthy();
+  });
+
+  test('retrying a failed feed refetches and shows the deck', async () => {
+    mockFeed
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue([feedItem('r1', 'Pasta')]);
+    const {getByText, getByLabelText} = await renderWithProviders(
+      <DiscoveryDeckScreen {...screenProps} />,
+    );
+    await waitFor(() => {
+      expect(
+        getByText("Couldn't load recipes. Check your connection and try again."),
+      ).toBeTruthy();
+    });
+
+    await fireEvent.press(getByLabelText('Try again'));
+
+    await waitFor(() => {
+      expect(getByText('Pasta')).toBeTruthy();
+    });
+    expect(mockFeed).toHaveBeenCalledTimes(2);
+  });
+
   test('a failed feed shows the deck error state', async () => {
     mockFeed.mockRejectedValue(new Error('offline'));
     const {getByText} = await renderWithProviders(

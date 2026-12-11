@@ -25,7 +25,7 @@ describe('deckSignalKind (#794 tranche 5)', () => {
     expect(
       deckSignalKind({dwellMs: DECK_INTEREST_DWELL_MS, detailOpened: false}),
     ).toBe('interest');
-    expect(deckSignalKind({dwellMs: 30000, detailOpened: false})).toBe(
+    expect(deckSignalKind({dwellMs: 30_000, detailOpened: false})).toBe(
       'interest',
     );
   });

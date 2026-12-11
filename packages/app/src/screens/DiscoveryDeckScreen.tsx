@@ -154,6 +154,7 @@ export const DiscoveryDeckScreen = ({navigation}: Props) => {
   );
 
   const handleSkip = useCallback(() => {
+    /* istanbul ignore next -- the deck View only wires these actions when a card is current, so the no-card arm cannot be driven through the UI */
     if (!current) {
       return;
     }
@@ -168,6 +169,7 @@ export const DiscoveryDeckScreen = ({navigation}: Props) => {
   }, [current, advance, signalMutation]);
 
   const handleLike = useCallback(() => {
+    /* istanbul ignore next -- the deck View only wires these actions when a card is current, so the no-card arm cannot be driven through the UI */
     if (!current) {
       return;
     }
@@ -176,6 +178,7 @@ export const DiscoveryDeckScreen = ({navigation}: Props) => {
   }, [current, advance, saveMutation]);
 
   const handleDislike = useCallback(() => {
+    /* istanbul ignore next -- the deck View only wires these actions when a card is current, so the no-card arm cannot be driven through the UI */
     if (!current) {
       return;
     }
@@ -184,6 +187,7 @@ export const DiscoveryDeckScreen = ({navigation}: Props) => {
   }, [current, advance, hideMutation]);
 
   const handleOpenDetail = useCallback(() => {
+    /* istanbul ignore next -- the deck View only wires these actions when a card is current, so the no-card arm cannot be driven through the UI */
     if (!current) {
       return;
     }

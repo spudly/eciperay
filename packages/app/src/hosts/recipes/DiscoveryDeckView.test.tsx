@@ -100,6 +100,17 @@ describe('DiscoveryDeckView (#794 tranche 5)', () => {
     expect(h.onSkip).toHaveBeenCalledTimes(1);
   });
 
+  test('a touch end with no preceding touch start does not fire onSkip', async () => {
+    const h = handlers();
+    const {getByTestId} = await renderWithProviders(
+      <DiscoveryDeckView item={item} isLoading={false} errorMessage={null} {...h} />,
+    );
+    const deck = getByTestId('discovery-deck');
+
+    await fireEvent(deck, 'touchEnd', {nativeEvent: {pageY: 100}});
+    expect(h.onSkip).not.toHaveBeenCalled();
+  });
+
   test('a swipe down never fires onSkip', async () => {
     const h = handlers();
     const {getByTestId} = await renderWithProviders(
