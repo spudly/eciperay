@@ -141,7 +141,7 @@ const makeCacheQuery = (selectRows: DbRow[]) => {
     text: string,
     params?: unknown[],
   ) => Promise<QueryResult<QueryResultRow>>;
-  (mockQuery as unknown as jest.Mock).mockImplementation(impl);
+  mockQuery.mockImplementation(impl as typeof mockQuery);
   return {mockQuery, calls};
 };
 

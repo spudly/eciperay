@@ -79,13 +79,13 @@ const ROW_COLUMNS = `
   source_dataset, source_brand, match_status, matched_name, last_checked_at
 `;
 
-export const SELECT_INGREDIENT_NUTRITION_SQL = `
+const SELECT_INGREDIENT_NUTRITION_SQL = `
   select ${ROW_COLUMNS}
   from ingredient_nutrition
   where normalized_name = $1
 `;
 
-export const INSERT_INGREDIENT_NUTRITION_SQL = `
+const INSERT_INGREDIENT_NUTRITION_SQL = `
   insert into ingredient_nutrition (
     normalized_name, display_name, calories_kcal, protein_g, carbs_g,
     fiber_g, fat_g, sodium_mg, sugar_g, provenance, source_ref,
@@ -98,7 +98,7 @@ export const INSERT_INGREDIENT_NUTRITION_SQL = `
 `;
 
 /** In-place self-upgrade: every value/provenance field moves together. */
-export const UPGRADE_INGREDIENT_NUTRITION_SQL = `
+const UPGRADE_INGREDIENT_NUTRITION_SQL = `
   update ingredient_nutrition
   set display_name = $2, calories_kcal = $3, protein_g = $4, carbs_g = $5,
       fiber_g = $6, fat_g = $7, sodium_mg = $8, sugar_g = $9,
@@ -110,7 +110,7 @@ export const UPGRADE_INGREDIENT_NUTRITION_SQL = `
 `;
 
 /** Re-check miss: bookkeeping only — the stored estimate is untouched. */
-export const TOUCH_INGREDIENT_NUTRITION_SQL = `
+const TOUCH_INGREDIENT_NUTRITION_SQL = `
   update ingredient_nutrition
   set last_checked_at = $2
   where id = $1
