@@ -26,10 +26,36 @@ jest.unstable_mockModule('./autoGenerateRecipeImage.js', () => ({
   ) => { mockScheduleAutoGenerateRecipeImage(...args); },
 }));
 
+// #1078: import saves run one AI linking pass through the auto-link
+// layer — stub the model call so save tests can assert when it runs
+// (imports only) without hitting Anthropic.
+const mockLinkIngredientsWithAi = jest.fn<
+  (
+    ingredients: {id: string; name: string}[],
+    instructions: {id: string; body: string}[],
+  ) => Promise<{
+    links: {instructionId: string; ingredientIds: string[]}[];
+    unreferencedIngredientIds: string[];
+    source: 'ai' | 'matcher-only';
+  }>
+>();
+
+jest.unstable_mockModule('./linkIngredientsWithAi.js', () => ({
+  linkIngredientsWithAi: (
+    ...args: Parameters<typeof mockLinkIngredientsWithAi>
+  ) => mockLinkIngredientsWithAi(...args),
+}));
+
 const {RecipeNotFoundError, saveNewRecipeFromInput, saveRecipeFromInput} =
   await import('./saveRecipeFromInput.js');
 
 beforeEach(() => {
+  mockLinkIngredientsWithAi.mockReset();
+  mockLinkIngredientsWithAi.mockResolvedValue({
+    links: [],
+    unreferencedIngredientIds: [],
+    source: 'ai',
+  });
   mockScheduleAutoGenerateRecipeImage.mockReset();
   mockScheduleAutoGenerateRecipeImage.mockImplementation(
     actualAutoImageModule.scheduleAutoGenerateRecipeImage,
@@ -235,6 +261,7 @@ describe('saveRecipeFromInput', () => {
       ),
     ).rejects.toThrow(RecipeNotFoundError);
   });
+
 });
 
 describe('saveNewRecipeFromInput', () => {
@@ -332,5 +359,98 @@ describe('saveNewRecipeFromInput', () => {
         mockQuery,
       ),
     ).rejects.toThrow(RecipeNotFoundError);
+  });
+  // #1078: the deterministic matcher runs on create — an instruction
+  // whose text mentions an ingredient is stored with that ingredient's
+  // (server-assigned) ID in its references, with no client-sent links.
+  test('stores deterministic matcher links on create (#1078)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-1'}]))
+      .mockResolvedValue(makeQueryResult([makeRecipeDetailRow()]));
+    await saveNewRecipeFromInput(
+      {
+        userId: 'user-uuid-1',
+        input: makeRecipeInput({
+          instructions: [{stepNumber: 1, body: 'Mix the flour into a dough.'}],
+        }),
+        createdVia: 'manual',
+      },
+      mockQuery,
+    );
+    const ingredientCall = mockQuery.mock.calls.find(([sql]) =>
+      (sql as string).includes('insert into ingredients'),
+    );
+    const assignedIngredientId = ingredientCall?.[1]?.[7];
+    expect(assignedIngredientId).toEqual(expect.any(String));
+    const instructionCall = mockQuery.mock.calls.find(([sql]) =>
+      (sql as string).includes('insert into instructions'),
+    );
+    expect(instructionCall?.[1]?.[5]).toBe(
+      JSON.stringify([assignedIngredientId]),
+    );
+    // Manual creates get matcher links only — no AI pass.
+    expect(mockLinkIngredientsWithAi).not.toHaveBeenCalled();
+  });
+
+  // #1078: an import save runs the AI linking pass once, after the
+  // save, and persists its proposal over the matcher links.
+  test('runs the AI linking pass once on import saves (#1078)', async () => {
+    mockLinkIngredientsWithAi.mockResolvedValue({
+      links: [
+        {
+          instructionId: 'instruction-uuid-1',
+          ingredientIds: ['ingredient-uuid-1'],
+        },
+      ],
+      unreferencedIngredientIds: [],
+      source: 'ai',
+    });
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-1'}]))
+      .mockResolvedValue(makeQueryResult([makeRecipeDetailRow()]));
+    await saveNewRecipeFromInput(
+      {
+        userId: 'user-uuid-1',
+        input: makeRecipeInput({sourceUrl: 'https://example.com/recipe'}),
+        createdVia: 'import_url',
+      },
+      mockQuery,
+    );
+    expect(mockLinkIngredientsWithAi).toHaveBeenCalledTimes(1);
+    const updateCall = mockQuery.mock.calls.find(([sql]) =>
+      (sql as string).includes(
+        'update instructions set ingredient_references',
+      ),
+    );
+    expect(updateCall?.[1]).toEqual([
+      'instruction-uuid-1',
+      JSON.stringify(['ingredient-uuid-1']),
+      'version-uuid-1',
+    ]);
+  });
+
+  // #1078: an AI-pass failure never fails the import — the save still
+  // returns its (matcher-linked) recipe.
+  test('import save survives an AI linking failure (#1078)', async () => {
+    mockLinkIngredientsWithAi.mockRejectedValue(new Error('boom'));
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-1'}]))
+      .mockResolvedValue(makeQueryResult([makeRecipeDetailRow()]));
+    const result = await saveNewRecipeFromInput(
+      {
+        userId: 'user-uuid-1',
+        input: makeRecipeInput({sourceUrl: 'https://example.com/recipe'}),
+        createdVia: 'import_text',
+      },
+      mockQuery,
+    );
+    expect(result.recipeId).toBe('recipe-uuid-1');
+    expect(result.recipe.title).toBe('Test Recipe');
   });
 });

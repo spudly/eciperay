@@ -35,6 +35,11 @@ import {
   autoImageContextFromDetail,
   scheduleAutoGenerateRecipeImage,
 } from './autoGenerateRecipeImage.js';
+import {
+  applyImportAiIngredientLinks,
+  isImportCreatedVia,
+  withDeterministicIngredientLinks,
+} from './autoLinkIngredients.js';
 import {mapRowToRecipeDetail} from './mapRowToRecipeDetail.js';
 import {scheduleNutritionRefresh} from './refreshRecipeNutrition.js';
 import {slugifyRecipeTitle} from './slugifyRecipeTitle.js';
@@ -107,7 +112,11 @@ const createLineageWithVersion = async (opts: {
   provenanceAuthor?: string | null;
   versionChangeSummary?: string | null;
 }): Promise<CreateRecipeResult> => {
-  const {input, userId, createdVia, queryFn, provenanceDetail, provenanceAuthor, versionChangeSummary} = opts;
+  const {userId, createdVia, queryFn, provenanceDetail, provenanceAuthor, versionChangeSummary} = opts;
+  // #1078: the deterministic ingredient matcher runs on every create
+  // through this shared layer (manual create and every import),
+  // unioned with any references the caller sent.
+  const input = withDeterministicIngredientLinks(opts.input);
   // #609: every new recipe records its provenance at creation (derived
   // from the creation path; validated per type) and takes the
   // public-by-default visibility for that provenance. A caller-declared
@@ -196,20 +205,19 @@ const saveRecipe = async (
   opts: SaveRecipeFromInputOptions,
   queryFn: QueryFn,
 ): Promise<CreateRecipeResult> => {
+  // #1078: edit/version saves through this layer get the same
+  // deterministic matcher pass (the create branch applies it inside
+  // createLineageWithVersion, which saveNewRecipeFromInput also uses).
+  const input = withDeterministicIngredientLinks(opts.input);
   if (opts.versionId) {
     if (!opts.recipeId) {
       throw new RecipeNotFoundError();
     }
-    await updateExistingVersion(
-      opts.recipeId,
-      opts.versionId,
-      opts.input,
-      queryFn,
-    );
+    await updateExistingVersion(opts.recipeId, opts.versionId, input, queryFn);
     return {recipeId: opts.recipeId, versionId: opts.versionId};
   }
   return createLineageWithVersion({
-    input: opts.input,
+    input,
     userId: opts.userId,
     createdVia: opts.createdVia ?? 'manual',
     queryFn,
@@ -264,9 +272,30 @@ export const saveNewRecipeFromInput = async (
   if (!row) {
     throw new RecipeNotFoundError();
   }
-  const recipe = mapRowToRecipeDetail(
+  let recipe = mapRowToRecipeDetail(
     row as Parameters<typeof mapRowToRecipeDetail>[0],
   );
+  // #1078: imports get ONE automatic AI linking pass on top of the
+  // deterministic matcher links the save already wrote. It runs after
+  // the save has committed and never fails the import (the helper
+  // swallows failures, and linkIngredientsWithAi itself falls back to
+  // a matcher-only proposal on AI-layer failures, #1077). On success
+  // the detail is re-read so the response carries the persisted links.
+  if (isImportCreatedVia(opts.createdVia)) {
+    const applied = await applyImportAiIngredientLinks(recipe, queryFn);
+    if (applied) {
+      const refreshed = await queryFn(GET_RECIPE_DETAIL_SQL, [
+        ids.recipeId,
+        opts.userId,
+      ]);
+      const refreshedRow = refreshed.rows[0];
+      if (refreshedRow) {
+        recipe = mapRowToRecipeDetail(
+          refreshedRow as Parameters<typeof mapRowToRecipeDetail>[0],
+        );
+      }
+    }
+  }
   // #535: fire the auto-image trigger from the shared save layer so every
   // new-recipe path is covered in one place — import URL/text/image, AI
   // create-session saves, bulk import, and manual/MCP create (createRecipe
