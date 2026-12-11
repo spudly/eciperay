@@ -25,6 +25,26 @@ const NUTRITION_RESPONSE = JSON.stringify({
   disclaimer: 'AI-estimated values.',
 });
 
+const ingredientCacheRow = {
+  id: 'nutrition-1',
+  normalized_name: 'flour',
+  display_name: 'Flour',
+  calories_kcal: 364,
+  protein_g: 10,
+  carbs_g: 76,
+  fiber_g: 3,
+  fat_g: 1,
+  sodium_mg: 2,
+  sugar_g: 0,
+  provenance: 'usda_fdc',
+  source_ref: '169761',
+  source_dataset: 'foundation',
+  source_brand: null,
+  match_status: 'auto',
+  matched_name: 'Flour',
+  last_checked_at: '2026-12-10T00:00:00.000Z',
+};
+
 const readyNutritionRow = {
   version_id: 'version-uuid-1',
   recipe_id: 'recipe-uuid-1',
@@ -97,6 +117,8 @@ describe('GET /recipes/:id/ai/nutrition', () => {
       .mockResolvedValueOnce(
         makeQueryResult([{name: 'Flour', quantity: 2, unit: 'cups'}]),
       )
+      // #1051: cache resolver SELECT returns a USDA row for Flour.
+      .mockResolvedValueOnce(makeQueryResult([ingredientCacheRow]))
       // update nutrition
       .mockResolvedValueOnce(makeQueryResult([]))
       // final fetch
@@ -183,6 +205,8 @@ describe('GET /recipes/:id/ai/nutrition', () => {
       .mockResolvedValueOnce(
         makeQueryResult([{name: 'Flour', quantity: 2, unit: 'cups'}]),
       )
+      // #1051: cache resolver SELECT returns a USDA row for Flour.
+      .mockResolvedValueOnce(makeQueryResult([ingredientCacheRow]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([readyNutritionRow]));
     const res = await request(getApp())
@@ -208,6 +232,8 @@ describe('GET /recipes/:id/ai/nutrition', () => {
       .mockResolvedValueOnce(
         makeQueryResult([{name: 'Flour', quantity: 2, unit: 'cups'}]),
       )
+      // #1051: cache resolver SELECT returns a USDA row for Flour.
+      .mockResolvedValueOnce(makeQueryResult([ingredientCacheRow]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([readyNutritionRow]));
     const res = await request(getApp())
@@ -237,7 +263,7 @@ describe('GET /recipes/:id/ai/nutrition', () => {
     expect(res.status).toBe(502);
   });
 
-  test('handles ingredients with null quantity and unit', async () => {
+  test('handles an ingredient resolved through the nutrition cache', async () => {
     nockSupabaseGetUser('user-uuid-1');
     mockBillingPlan(mockQuery, 'plus');
     nockAnthropicMessage(NUTRITION_RESPONSE);
@@ -255,7 +281,12 @@ describe('GET /recipes/:id/ai/nutrition', () => {
       .mockResolvedValueOnce(makeQueryResult([pendingNutritionRow]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(
-        makeQueryResult([{name: 'salt', quantity: null, unit: null}]),
+        makeQueryResult([{name: 'salt', quantity: 1, unit: 'tsp'}]),
+      )
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {...ingredientCacheRow, normalized_name: 'salt', display_name: 'Salt'},
+        ]),
       )
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([readyNutritionRow]));

@@ -1,144 +1,159 @@
-
 import {makeQueryResult} from '../test/fixtures/queryResult.js';
 import {createMockQuery} from '../test/mockQuery.js';
-import {nockAnthropicMessage} from '../test/mockNockAnthropic.js';
 import {spyOnGlobal} from '../test/spyOnGlobal.js';
 
+import type {StoredIngredientNutrition} from './nutrition/ingredientNutritionCache.js';
 import {
   refreshRecipeNutrition,
   scheduleNutritionRefresh,
 } from './refreshRecipeNutrition.js';
 
-const NUTRITION_RESPONSE = JSON.stringify({
-  calories: 100,
-  proteinG: 10,
-  carbsG: 5,
-  fatG: 2,
-  fiberG: 1,
-  sugarG: 0,
-  sodiumMg: 50,
-  preparedWeightG: 400,
-  disclaimer: 'Estimated.',
+const versionRow = (overrides: Record<string, unknown> = {}) => ({
+  version_id: 'version-1',
+  recipe_id: 'recipe-1',
+  servings: 2,
+  title: 'Soup',
+  calories: null,
+  protein_g: null,
+  carbs_g: null,
+  fat_g: null,
+  fiber_g: null,
+  sugar_g: null,
+  sodium_mg: null,
+  prepared_weight_g: null,
+  satiety_score: null,
+  nutrition_status: null,
+  nutrition_disclaimer: null,
+  nutrition_updated_at: null,
+  nutrition_has_ai_estimate: true,
+  nutrition_has_off: false,
+  ...overrides,
+});
+
+const storedRow = (
+  overrides: Partial<StoredIngredientNutrition> = {},
+): StoredIngredientNutrition => ({
+  id: 'nutrition-1',
+  normalizedName: 'broth',
+  displayName: 'Broth',
+  caloriesKcal: 50,
+  proteinG: 5,
+  carbsG: 2,
+  fiberG: 0,
+  fatG: 1,
+  sodiumMg: 400,
+  sugarG: 1,
+  provenance: 'usda_fdc',
+  sourceRef: '123',
+  sourceDataset: 'foundation',
+  sourceBrand: null,
+  matchStatus: 'auto',
+  matchedName: 'Broth',
+  lastCheckedAt: '2026-12-10T00:00:00.000Z',
+  ...overrides,
+});
+
+const resolveBroth = async () => ({
+  row: storedRow(),
+  origin: 'cache' as const,
+  sourceErrors: [],
 });
 
 describe('refreshRecipeNutrition', () => {
-  test('persists macros and satiety score', async () => {
-    nockAnthropicMessage(
-      JSON.stringify({
-        calories: 100,
-        proteinG: 10,
-        carbsG: 5,
-        fatG: 2,
-        fiberG: null,
-        sugarG: null,
-        sodiumMg: null,
-        preparedWeightG: 400,
-        disclaimer: 'Estimated.',
-      }),
-    );
+  test('sums per-ingredient cached values deterministically and persists flags', async () => {
     const mockQuery = createMockQuery();
     mockQuery
+      .mockResolvedValueOnce(makeQueryResult([versionRow()]))
+      .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(
         makeQueryResult([
           {
-            version_id: 'version-1',
-            recipe_id: 'recipe-1',
-            servings: 2,
-            title: 'Soup',
-            calories: null,
-            protein_g: null,
-            carbs_g: null,
-            fat_g: null,
-            fiber_g: null,
-            sugar_g: null,
-            sodium_mg: null,
-            prepared_weight_g: null,
-            satiety_score: null,
-            nutrition_status: null,
-            nutrition_disclaimer: null,
-            nutrition_updated_at: null,
+            id: 'ing-1',
+            kind: 'ingredient',
+            nutrition_id: null,
+            name: 'Broth',
+            quantity: 2,
+            unit: 'cups',
+          },
+          {
+            id: 'ing-2',
+            kind: 'heading',
+            nutrition_id: null,
+            name: 'Section',
+            quantity: null,
+            unit: null,
           },
         ]),
       )
+      // link update for ing-1
+      .mockResolvedValueOnce(makeQueryResult([]))
+      // nutrition update
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(
         makeQueryResult([
-          {name: 'Broth', quantity: 2, unit: 'cups'},
-          {name: 'Salt', quantity: null, unit: null},
-        ]),
-      )
-      .mockResolvedValueOnce(makeQueryResult([]))
-      .mockResolvedValueOnce(
-        makeQueryResult([
-          {
-            version_id: 'version-1',
-            recipe_id: 'recipe-1',
-            servings: 2,
-            title: 'Soup',
-            calories: 100,
-            protein_g: 10,
-            carbs_g: 5,
-            fat_g: 2,
-            fiber_g: null,
-            sugar_g: null,
-            sodium_mg: null,
-            prepared_weight_g: 400,
+          versionRow({
+            calories: 120,
+            protein_g: 12,
+            carbs_g: 4.8,
+            fat_g: 2.4,
+            fiber_g: 0,
+            sugar_g: 2.4,
+            sodium_mg: 960,
+            prepared_weight_g: 480,
             satiety_score: 70,
             nutrition_status: 'ready',
-            nutrition_disclaimer: 'Estimated.',
+            nutrition_disclaimer: 'x',
             nutrition_updated_at: '2024-01-01T00:00:00.000Z',
-          },
+            nutrition_has_ai_estimate: false,
+          }),
         ]),
       );
 
-    const result = await refreshRecipeNutrition('version-1', mockQuery);
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {
+      resolve: resolveBroth,
+    });
+
+    // 2 cups = 480 g; per-100g 50 kcal -> 240 kcal whole, 120 per serving.
     expect(result).toMatchObject({
-      calories: 100,
-      preparedWeightG: 400,
+      calories: 120,
+      preparedWeightG: 480,
       status: 'ready',
+      containsAiEstimate: false,
+      containsOffValues: false,
     });
     expect(result?.satietyScore).toBeGreaterThan(0);
     expect(mockQuery).toHaveBeenCalledWith(
+      expect.stringContaining('nutrition_id'),
+      ['ing-1', 'nutrition-1'],
+    );
+    expect(mockQuery).toHaveBeenCalledWith(
       expect.stringContaining('satiety_score'),
-      expect.arrayContaining(['version-1', 100, 10, 5, 2]),
+      expect.arrayContaining(['version-1', 120, 12]),
     );
   });
 
   test('returns null when the post-update nutrition fetch is empty', async () => {
-    nockAnthropicMessage(NUTRITION_RESPONSE);
     const mockQuery = createMockQuery();
     mockQuery
+      .mockResolvedValueOnce(makeQueryResult([versionRow()]))
+      .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(
         makeQueryResult([
           {
-            version_id: 'version-1',
-            recipe_id: 'recipe-1',
-            servings: 2,
-            title: 'Soup',
-            calories: null,
-            protein_g: null,
-            carbs_g: null,
-            fat_g: null,
-            fiber_g: null,
-            sugar_g: null,
-            sodium_mg: null,
-            prepared_weight_g: null,
-            satiety_score: null,
-            nutrition_status: null,
-            nutrition_disclaimer: null,
-            nutrition_updated_at: null,
+            id: 'ing-1',
+            kind: 'ingredient',
+            nutrition_id: 'nutrition-1',
+            name: 'Broth',
+            quantity: 100,
+            unit: 'g',
           },
         ]),
-      )
-      .mockResolvedValueOnce(makeQueryResult([]))
-      .mockResolvedValueOnce(
-        makeQueryResult([{name: 'Broth', quantity: 2, unit: 'cups'}]),
       )
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([]));
 
     await expect(
-      refreshRecipeNutrition('version-1', mockQuery),
+      refreshRecipeNutrition('version-1', mockQuery, {resolve: resolveBroth}),
     ).resolves.toBeNull();
   });
 
@@ -153,34 +168,41 @@ describe('refreshRecipeNutrition', () => {
   test('marks nutrition failed and rethrows on error', async () => {
     const mockQuery = createMockQuery();
     mockQuery
-      .mockResolvedValueOnce(
-        makeQueryResult([
-          {
-            version_id: 'version-1',
-            recipe_id: 'recipe-1',
-            servings: 2,
-            title: 'Soup',
-            calories: null,
-            protein_g: null,
-            carbs_g: null,
-            fat_g: null,
-            fiber_g: null,
-            sugar_g: null,
-            sodium_mg: null,
-            prepared_weight_g: null,
-            satiety_score: null,
-            nutrition_status: null,
-            nutrition_disclaimer: null,
-            nutrition_updated_at: null,
-          },
-        ]),
-      )
+      .mockResolvedValueOnce(makeQueryResult([versionRow()]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockRejectedValueOnce(new Error('ingredient query failed'));
 
     await expect(
-      refreshRecipeNutrition('version-1', mockQuery),
+      refreshRecipeNutrition('version-1', mockQuery, {resolve: resolveBroth}),
     ).rejects.toThrow('ingredient query failed');
+    expect(mockQuery).toHaveBeenCalledWith(
+      expect.stringContaining("nutrition_status = 'failed'"),
+      ['version-1'],
+    );
+  });
+
+  test('marks nutrition failed when no ingredient can contribute', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([versionRow()]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {
+            id: 'ing-1',
+            kind: 'ingredient',
+            nutrition_id: 'nutrition-1',
+            name: 'Broth',
+            quantity: 3,
+            unit: 'cloves',
+          },
+        ]),
+      )
+      .mockResolvedValue(makeQueryResult([]));
+
+    await expect(
+      refreshRecipeNutrition('version-1', mockQuery, {resolve: resolveBroth}),
+    ).rejects.toThrow('No ingredient nutrition could be calculated');
     expect(mockQuery).toHaveBeenCalledWith(
       expect.stringContaining("nutrition_status = 'failed'"),
       ['version-1'],
@@ -190,28 +212,10 @@ describe('refreshRecipeNutrition', () => {
   test('schedules background refresh outside Jest workers', async () => {
     const previousWorkerId = process.env['JEST_WORKER_ID'];
     delete process.env['JEST_WORKER_ID'];
-    const pendingVersion = {
-      version_id: 'version-1',
-      recipe_id: 'recipe-1',
-      servings: 2,
-      title: 'Soup',
-      calories: null,
-      protein_g: null,
-      carbs_g: null,
-      fat_g: null,
-      fiber_g: null,
-      sugar_g: null,
-      sodium_mg: null,
-      prepared_weight_g: null,
-      satiety_score: null,
-      nutrition_status: null,
-      nutrition_disclaimer: null,
-      nutrition_updated_at: null,
-    };
     const runScheduledRefresh = async (rejection: unknown) => {
       const mockQuery = createMockQuery();
       mockQuery
-        .mockResolvedValueOnce(makeQueryResult([pendingVersion]))
+        .mockResolvedValueOnce(makeQueryResult([versionRow()]))
         .mockResolvedValueOnce(makeQueryResult([]))
         .mockRejectedValueOnce(rejection)
         .mockResolvedValue(makeQueryResult([]));

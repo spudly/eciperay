@@ -15,6 +15,10 @@ export type NutritionInfo = {
   disclaimer: string;
   satietyScore: number;
   status: NutritionStatus;
+  /** True when any contributing ingredient's values are an AI estimate (#1051). */
+  containsAiEstimate?: boolean;
+  /** True when any contributing ingredient's values came from Open Food Facts (#1051). */
+  containsOffValues?: boolean;
 };
 
 /** Nutrition fields projected onto list/detail recipe payloads. */
@@ -27,4 +31,7 @@ export type RecipeNutritionSummary = {
   fatG: number | null;
   /** Present on server-built summaries; net carbs = carbsG − fiberG (#613). */
   fiberG?: number | null;
+  /** Present on server-built summaries (#1051 provenance flags). */
+  containsAiEstimate?: boolean;
+  containsOffValues?: boolean;
 };

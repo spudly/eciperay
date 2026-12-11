@@ -1,8 +1,20 @@
 import type {MealIngredientInput, NutritionStatus} from '@eciperay/types';
 
+import {query as defaultQuery} from '../db/query.js';
+
 import {logger} from './logger.js';
-import {estimateNutritionFromAi} from './refreshRecipeNutrition.js';
+import {
+  buildNutritionDisclaimer,
+  sumIngredientNutrition,
+} from './nutrition/calculateNutrition.js';
+import {
+  resolveIngredientNutrition,
+  type ResolvedIngredientNutrition,
+} from './nutrition/ingredientNutritionCache.js';
+import {unitToGrams} from './nutrition/unitToGrams.js';
 import {calculateSatiety} from './satiety.js';
+
+type QueryFn = typeof defaultQuery;
 
 /**
  * Stored nutrition for one direct meal ingredient (#362), in the recipe
@@ -21,6 +33,10 @@ export type MealIngredientNutrition = {
   satietyScore: number | null;
   nutritionStatus: NutritionStatus;
   nutritionDisclaimer: string | null;
+  /** The `ingredient_nutrition` cache row this entry resolved to (#1051). */
+  nutritionId: string | null;
+  hasAiEstimate: boolean;
+  hasOff: boolean;
 };
 
 const failedNutrition: MealIngredientNutrition = {
@@ -35,69 +51,94 @@ const failedNutrition: MealIngredientNutrition = {
   satietyScore: null,
   nutritionStatus: 'failed',
   nutritionDisclaimer: null,
+  nutritionId: null,
+  hasAiEstimate: false,
+  hasOff: false,
+};
+
+export type MealIngredientNutritionDeps = {
+  /** Injectable for tests; defaults to the real cache resolver. */
+  resolve?: (
+    name: string,
+    queryFn: QueryFn,
+  ) => Promise<ResolvedIngredientNutrition>;
 };
 
 /**
- * Estimate a direct ingredient's nutrition with the same lookup full recipes
- * use (#362, Stephen's approval): `estimateNutritionFromAi` over the entry's
- * name/quantity/unit, at the entry's own servings. There are no user-entered
- * nutrition values.
+ * Resolve a direct ingredient's nutrition through the same #1051
+ * per-ingredient cache chain recipes use: USDA -> OFF -> stored AI
+ * estimate (with the calc-time self-upgrade re-check inside the
+ * resolver), then a deterministic per-100g x grams sum for the
+ * entry's quantity. There are no user-entered nutrition values.
  *
- * A failed estimate does not fail the meal save — mirroring recipe nutrition,
- * the entry is stored with status 'failed' and null macros, so aggregation
- * treats it as non-contributing (meal totals go 'partial'/'unavailable')
- * instead of inventing numbers.
+ * A failed resolution does not fail the meal save — mirroring recipe
+ * nutrition, the entry is stored with status 'failed' and null
+ * macros, so aggregation treats it as non-contributing (meal totals
+ * go 'partial'/'unavailable') instead of inventing numbers.
  */
 export const estimateMealIngredientNutrition = async (
   // `servings` here is the entry's servings-to-cook (#363): the
-  // estimate covers the amount cooked (the entry's quantity), and the
-  // aggregation layer re-scales the stored per-serving macros to the
-  // servings actually eaten.
+  // calculation covers the amount cooked (the entry's quantity), and
+  // the aggregation layer re-scales the stored per-serving macros to
+  // the servings actually eaten.
   ingredient: MealIngredientInput & {servings: number},
+  queryFn: QueryFn = defaultQuery,
+  deps: MealIngredientNutritionDeps = {},
 ): Promise<MealIngredientNutrition> => {
   try {
-    const estimated = await estimateNutritionFromAi(
-      [
-        {
-          name: ingredient.name,
-          quantity: ingredient.quantity ?? null,
-          unit: ingredient.unit ?? null,
-        },
-      ],
-      ingredient.servings,
-    );
-    // Satiety is computed over the whole entry, exactly as
-    // refreshRecipeNutrition computes it over the whole recipe:
-    // per-serving macros scaled back up by the entry's servings, with
-    // the whole-entry prepared weight.
+    if (ingredient.servings <= 0) {
+      return failedNutrition;
+    }
+    const resolve = deps.resolve ?? resolveIngredientNutrition;
+    const resolved = await resolve(ingredient.name, queryFn);
+    const totals = sumIngredientNutrition([
+      {
+        values: resolved.row,
+        grams: unitToGrams(
+          ingredient.quantity ?? null,
+          ingredient.unit ?? null,
+        ),
+        provenance: resolved.row.provenance,
+      },
+    ]);
+    if (totals.contributingCount === 0) {
+      return failedNutrition;
+    }
     const satiety = calculateSatiety({
-      calories: estimated.calories * ingredient.servings,
-      protein: estimated.proteinG * ingredient.servings,
-      fat: estimated.fatG * ingredient.servings,
-      totalCarbs: estimated.carbsG * ingredient.servings,
-      fiber: (estimated.fiberG ?? 0) * ingredient.servings,
-      sugar: (estimated.sugarG ?? 0) * ingredient.servings,
-      sodium: (estimated.sodiumMg ?? 0) * ingredient.servings,
-      weight: estimated.preparedWeightG,
+      calories: totals.calories,
+      protein: totals.proteinG,
+      fat: totals.fatG,
+      totalCarbs: totals.carbsG,
+      fiber: totals.fiberKnownG,
+      sugar: totals.sugarG ?? 0,
+      sodium: totals.sodiumMg ?? 0,
+      weight: totals.preparedWeightG,
     });
+    const servings = ingredient.servings;
     return {
-      calories: estimated.calories,
-      proteinG: estimated.proteinG,
-      carbsG: estimated.carbsG,
-      fatG: estimated.fatG,
-      fiberG: estimated.fiberG,
-      sugarG: estimated.sugarG,
-      sodiumMg: estimated.sodiumMg,
-      preparedWeightG: estimated.preparedWeightG,
+      calories: totals.calories / servings,
+      proteinG: totals.proteinG / servings,
+      carbsG: totals.carbsG / servings,
+      fatG: totals.fatG / servings,
+      fiberG: totals.fiberG === null ? null : totals.fiberG / servings,
+      sugarG: totals.sugarG === null ? null : totals.sugarG / servings,
+      sodiumMg: totals.sodiumMg === null ? null : totals.sodiumMg / servings,
+      preparedWeightG: totals.preparedWeightG,
       satietyScore: satiety.score,
       nutritionStatus: 'ready',
-      nutritionDisclaimer: estimated.disclaimer,
+      nutritionDisclaimer: buildNutritionDisclaimer(
+        totals.hasAiEstimate,
+        totals.hasOff,
+      ),
+      nutritionId: resolved.row.id,
+      hasAiEstimate: totals.hasAiEstimate,
+      hasOff: totals.hasOff,
     };
   } catch (error) {
-    // Log the cause (never the ingredient text): without it, an
-    // Anthropic outage, bad model output, and a satiety failure are
-    // indistinguishable behind the stored 'failed' status.
-    logger.warn({err: error}, 'Meal ingredient nutrition estimate failed');
+    // Log the cause (never the ingredient text): without it, a source
+    // outage, bad AI output, and a satiety failure are indistinguishable
+    // behind the stored 'failed' status.
+    logger.warn({err: error}, 'Meal ingredient nutrition resolution failed');
     return failedNutrition;
   }
 };

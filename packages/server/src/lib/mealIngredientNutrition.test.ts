@@ -1,99 +1,83 @@
-import {
-  anthropicCreateSpy,
-  nockAnthropicMessage,
-} from '../test/mockNockAnthropic.js';
+import {createMockQuery} from '../test/mockQuery.js';
 
 import {estimateMealIngredientNutrition} from './mealIngredientNutrition.js';
+import type {StoredIngredientNutrition} from './nutrition/ingredientNutritionCache.js';
 
-describe('estimateMealIngredientNutrition (#362)', () => {
-  test('estimates via the recipe AI lookup and stores per-serving macros', async () => {
-    nockAnthropicMessage(
-      JSON.stringify({
-        calories: 200,
-        proteinG: 4,
-        carbsG: 44,
-        fatG: 1,
-        fiberG: 1,
-        sugarG: 0,
-        sodiumMg: 5,
-        preparedWeightG: 300,
-        disclaimer: 'Estimated.',
-      }),
+const storedRow = (
+  overrides: Partial<StoredIngredientNutrition> = {},
+): StoredIngredientNutrition => ({
+  id: 'nutrition-1',
+  normalizedName: 'rice',
+  displayName: 'Rice',
+  caloriesKcal: 130,
+  proteinG: 2.7,
+  carbsG: 28,
+  fiberG: 0.4,
+  fatG: 0.3,
+  sodiumMg: 1,
+  sugarG: 0.1,
+  provenance: 'usda_fdc',
+  sourceRef: '123',
+  sourceDataset: 'foundation',
+  sourceBrand: null,
+  matchStatus: 'auto',
+  matchedName: 'Rice',
+  lastCheckedAt: '2026-12-10T00:00:00.000Z',
+  ...overrides,
+});
+
+const resolveRice = async () => ({
+  row: storedRow(),
+  origin: 'cache' as const,
+  sourceErrors: [],
+});
+
+describe('estimateMealIngredientNutrition (#362, #1051 calc)', () => {
+  test('calculates per-serving macros from the cached per-100g row', async () => {
+    const result = await estimateMealIngredientNutrition(
+      {name: 'Rice', quantity: 2, unit: 'cups', servings: 2},
+      createMockQuery(),
+      {resolve: resolveRice},
     );
 
-    const result = await estimateMealIngredientNutrition({
-      name: 'Rice',
-      quantity: 2,
-      unit: 'cups',
-      servings: 2,
-    });
-
+    // 2 cups = 480 g; 130 kcal/100g -> 624 kcal whole, 312 per serving.
     expect(result).toMatchObject({
-      calories: 200,
-      proteinG: 4,
-      carbsG: 44,
-      fatG: 1,
-      fiberG: 1,
-      sugarG: 0,
-      sodiumMg: 5,
-      preparedWeightG: 300,
+      calories: 312,
+      proteinG: 6.48,
+      carbsG: 67.2,
+      fatG: 0.72,
+      preparedWeightG: 480,
       nutritionStatus: 'ready',
-      nutritionDisclaimer: 'Estimated.',
+      nutritionId: 'nutrition-1',
+      hasAiEstimate: false,
+      hasOff: false,
     });
     expect(result.satietyScore).toBeGreaterThan(0);
-    // The lookup is the recipe one: one ingredient line, entry servings.
-    const call = anthropicCreateSpy.mock.calls.at(-1) as unknown as [
-      {messages: {content: string}[]},
-    ];
-    expect(call[0].messages[0]?.content).toContain('Rice');
-    expect(call[0].messages[0]?.content).toContain('2 servings');
+    expect(result.nutritionDisclaimer).toContain('USDA FoodData Central');
   });
 
-  test('handles an entry without quantity/unit and an estimate with null fiber, sugar, and sodium', async () => {
-    nockAnthropicMessage(
-      JSON.stringify({
-        calories: 200,
-        proteinG: 4,
-        carbsG: 44,
-        fatG: 1,
-        fiberG: null,
-        sugarG: null,
-        sodiumMg: null,
-        preparedWeightG: 300,
-        disclaimer: 'Estimated.',
-      }),
+  test('propagates provenance flags from the resolved row', async () => {
+    const result = await estimateMealIngredientNutrition(
+      {name: 'Rice', quantity: 100, unit: 'g', servings: 1},
+      createMockQuery(),
+      {
+        resolve: async () => ({
+          row: storedRow({provenance: 'ai-estimate', sourceRef: null}),
+          origin: 'ai-estimate' as const,
+          sourceErrors: [],
+        }),
+      },
     );
-
-    const result = await estimateMealIngredientNutrition({
-      name: 'Rice',
-      servings: 2,
-    });
-
-    expect(result).toMatchObject({
-      calories: 200,
-      fiberG: null,
-      sugarG: null,
-      sodiumMg: null,
-      nutritionStatus: 'ready',
-    });
-    expect(result.satietyScore).toEqual(expect.any(Number));
-    // The lookup receives null quantity/unit for an entry that omits them.
-    const call = anthropicCreateSpy.mock.calls.at(-1) as unknown as [
-      {messages: {content: string}[]},
-    ];
-    expect(call[0].messages[0]?.content).toContain('Rice');
+    expect(result.hasAiEstimate).toBe(true);
+    expect(result.nutritionDisclaimer).toContain('AI estimates');
   });
 
-  test('returns failed nutrition (no throw) when the lookup fails', async () => {
-    nockAnthropicMessage('not json');
-
-    const result = await estimateMealIngredientNutrition({
-      name: 'Rice',
-      quantity: 2,
-      unit: 'cups',
-      servings: 1,
-    });
-
+  test('returns failed nutrition (no throw) when the quantity cannot be converted', async () => {
+    const result = await estimateMealIngredientNutrition(
+      {name: 'Rice', quantity: 3, unit: 'cloves', servings: 1},
+      createMockQuery(),
+      {resolve: resolveRice},
+    );
     expect(result).toEqual({
       calories: null,
       proteinG: null,
@@ -106,6 +90,23 @@ describe('estimateMealIngredientNutrition (#362)', () => {
       satietyScore: null,
       nutritionStatus: 'failed',
       nutritionDisclaimer: null,
+      nutritionId: null,
+      hasAiEstimate: false,
+      hasOff: false,
     });
+  });
+
+  test('returns failed nutrition (no throw) when resolution fails', async () => {
+    const result = await estimateMealIngredientNutrition(
+      {name: 'Rice', quantity: 100, unit: 'g', servings: 1},
+      createMockQuery(),
+      {
+        resolve: async () => {
+          throw new Error('lookup down');
+        },
+      },
+    );
+    expect(result.nutritionStatus).toBe('failed');
+    expect(result.calories).toBeNull();
   });
 });

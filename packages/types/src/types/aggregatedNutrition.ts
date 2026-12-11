@@ -17,6 +17,10 @@ export type AggregatedNutrition = {
   preparedWeightG: number;
   satietyScore: number | null;
   status: AggregatedNutritionStatus;
+  /** True when any contributing portion rests on AI-estimated values (#1051). */
+  containsAiEstimate?: boolean;
+  /** True when any contributing portion includes Open Food Facts values (#1051). */
+  containsOffValues?: boolean;
 };
 
 export type MealPlanNutrition = AggregatedNutrition & {

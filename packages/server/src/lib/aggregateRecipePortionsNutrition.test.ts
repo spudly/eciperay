@@ -70,6 +70,8 @@ describe('aggregateRecipePortionsNutrition', () => {
         nutritionStatus: 'ready',
       }),
     ).toEqual({
+      containsAiEstimate: false,
+      containsOffValues: false,
       calories: 0,
       proteinG: 0,
       carbsG: 0,
@@ -80,6 +82,18 @@ describe('aggregateRecipePortionsNutrition', () => {
       sodiumMg: 0,
       preparedWeightG: 0,
     });
+  });
+
+  test('propagates provenance flags from any contributing portion (#1051)', () => {
+    const result = aggregateRecipePortionsNutrition([
+      readyPortion,
+      {...readyPortion, containsAiEstimate: true, containsOffValues: true},
+    ]);
+    expect(result.containsAiEstimate).toBe(true);
+    expect(result.containsOffValues).toBe(true);
+    const plain = aggregateRecipePortionsNutrition([readyPortion]);
+    expect(plain.containsAiEstimate).toBe(false);
+    expect(plain.containsOffValues).toBe(false);
   });
 
   test('a zero-servings portion with unknown fiber does not poison the aggregate fiber (#613 review)', () => {

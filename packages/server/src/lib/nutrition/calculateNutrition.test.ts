@@ -1,0 +1,87 @@
+import {
+  buildNutritionDisclaimer,
+  sumIngredientNutrition,
+  type IngredientNutritionContribution,
+} from './calculateNutrition.js';
+import type {Per100gValues} from './types.js';
+
+const values = (overrides: Partial<Per100gValues> = {}): Per100gValues => ({
+  caloriesKcal: 100,
+  proteinG: 10,
+  carbsG: 20,
+  fiberG: 2,
+  fatG: 5,
+  sodiumMg: 50,
+  sugarG: 3,
+  ...overrides,
+});
+
+const contribution = (
+  overrides: Partial<IngredientNutritionContribution> = {},
+): IngredientNutritionContribution => ({
+  values: values(),
+  grams: 200,
+  provenance: 'usda_fdc',
+  ...overrides,
+});
+
+describe('sumIngredientNutrition', () => {
+  test('sums per-100g values scaled by grams, deterministically', () => {
+    const result = sumIngredientNutrition([
+      contribution(),
+      contribution({
+        values: values({caloriesKcal: 50, proteinG: 0, carbsG: 10, fatG: 0}),
+        grams: 100,
+        provenance: 'open_food_facts',
+      }),
+    ]);
+    expect(result.calories).toBe(250);
+    expect(result.proteinG).toBe(20);
+    expect(result.carbsG).toBe(50);
+    expect(result.preparedWeightG).toBe(300);
+    expect(result.contributingCount).toBe(2);
+    expect(result.skippedCount).toBe(0);
+    expect(result.hasOff).toBe(true);
+    expect(result.hasAiEstimate).toBe(false);
+  });
+
+  test('flags AI estimates and keeps unknown fiber/sugar/sodium unknown', () => {
+    const result = sumIngredientNutrition([
+      contribution({
+        values: values({fiberG: null, sugarG: null, sodiumMg: null}),
+        provenance: 'ai-estimate',
+      }),
+    ]);
+    expect(result.hasAiEstimate).toBe(true);
+    expect(result.fiberG).toBeNull();
+    expect(result.fiberKnownG).toBe(0);
+    expect(result.sugarG).toBeNull();
+    expect(result.sodiumMg).toBeNull();
+  });
+
+  test('skips unconvertible or incomplete ingredients instead of inventing values', () => {
+    const result = sumIngredientNutrition([
+      contribution({grams: null}),
+      contribution({values: values({caloriesKcal: null})}),
+      contribution(),
+    ]);
+    expect(result.contributingCount).toBe(1);
+    expect(result.skippedCount).toBe(2);
+    expect(result.calories).toBe(200);
+  });
+});
+
+describe('buildNutritionDisclaimer', () => {
+  test('names only the tiers that contributed', () => {
+    expect(buildNutritionDisclaimer(false, false)).toContain(
+      'USDA FoodData Central',
+    );
+    expect(buildNutritionDisclaimer(false, false)).not.toContain(
+      'Open Food Facts',
+    );
+    expect(buildNutritionDisclaimer(true, true)).toContain('AI estimates');
+    expect(buildNutritionDisclaimer(true, true)).toContain(
+      'Open Food Facts',
+    );
+  });
+});
