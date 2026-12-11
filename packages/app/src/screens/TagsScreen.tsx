@@ -7,9 +7,11 @@ import {
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import React, {useState} from 'react';
 
-import {TagsPage, type TagsPageTag} from '@spudly/ui';
-
-import {TAG_COLOR_NAME_OPTIONS} from '@eciperay/client';
+import {
+  TAG_COLOR_NAME_OPTIONS,
+  TagsPage,
+  type TagsPageTag,
+} from '@eciperay/client';
 import {eciperay} from '../lib/api';
 
 export const TagsScreen = (): React.JSX.Element => {
