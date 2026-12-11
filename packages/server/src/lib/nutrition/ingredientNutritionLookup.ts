@@ -5,9 +5,10 @@
  *      configured — see nutritionConfig).
  *   2. Open Food Facts — only on a USDA no-match.
  *
- * The third tier (a one-time stored AI estimate) and the cache /
- * calculation wiring are later tranches of #1051; this module returns
- * `no_match` for them to handle and never invents values. A candidate
+ * The third tier (a one-time stored AI estimate) and the cache live
+ * in ingredientNutritionCache.ts / aiEstimate.ts (tranche 3); this
+ * module returns `no_match` for them to handle and never invents
+ * values. A candidate
  * below the auto-accept threshold is returned as `unconfirmed`
  * candidates for the DQ confirmation tranche — never as a match
  * (approved plan, open question 3a).
