@@ -348,6 +348,12 @@ export {
   type EditVersionPageProps,
 } from './EditVersionPage.js';
 export {
+  TagsPage,
+  type TagsPageOperationResult,
+  type TagsPageProps,
+  type TagsPageTag,
+} from './TagsPage.js';
+export {
   CookingModePage,
   type CookingModePageCookLogForm,
   type CookingModePageCookLogFormValues,
