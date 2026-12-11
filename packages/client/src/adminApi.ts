@@ -2,6 +2,7 @@ import type {
   AdminDataQualityActionResult,
   AdminDataQualityImageBackfillResponse,
   AdminDataQualityResponse,
+  AdminUserDeleteResult,
   AdminUserRoleResult,
   AdminUsersResponse,
   RecipeProvenance,
@@ -53,23 +54,29 @@ const createAdminRecipeApi = (client: ApiClient) => ({
  * admin-only server-side (`requireAdmin`); a non-admin caller gets a
  * 403 from the server, never data.
  */
+const fetchAdminUsers = (
+  client: ApiClient,
+  params: {search?: string; page?: number; pageSize?: number} = {},
+) => {
+  const query = new URLSearchParams();
+  if (params.search) {
+    query.set('search', params.search);
+  }
+  if (params.page !== undefined) {
+    query.set('page', String(params.page));
+  }
+  if (params.pageSize !== undefined) {
+    query.set('pageSize', String(params.pageSize));
+  }
+  const suffix = query.toString();
+  return client.fetch<AdminUsersResponse>(
+    suffix ? `/admin/users?${suffix}` : '/admin/users',
+  );
+};
+
 const createAdminUsersApi = (client: ApiClient) => ({
-  users: (params: {search?: string; page?: number; pageSize?: number} = {}) => {
-    const query = new URLSearchParams();
-    if (params.search) {
-      query.set('search', params.search);
-    }
-    if (params.page !== undefined) {
-      query.set('page', String(params.page));
-    }
-    if (params.pageSize !== undefined) {
-      query.set('pageSize', String(params.pageSize));
-    }
-    const suffix = query.toString();
-    return client.fetch<AdminUsersResponse>(
-      suffix ? `/admin/users?${suffix}` : '/admin/users',
-    );
-  },
+  users: (params: {search?: string; page?: number; pageSize?: number} = {}) =>
+    fetchAdminUsers(client, params),
   setAdminRole: (userId: string, value: boolean) =>
     client.fetch<AdminUserRoleResult>(`/admin/users/${userId}/admin`, {
       method: 'POST',
@@ -79,6 +86,16 @@ const createAdminUsersApi = (client: ApiClient) => ({
     client.fetch<AdminUserRoleResult>(`/admin/users/${userId}/internal-test`, {
       method: 'POST',
       body: JSON.stringify({value}),
+    }),
+  deleteUser: (
+    userId: string,
+    options: {confirmRealContent?: boolean} = {},
+  ) =>
+    client.fetch<AdminUserDeleteResult>(`/admin/users/${userId}`, {
+      method: 'DELETE',
+      ...(options.confirmRealContent
+        ? {body: JSON.stringify({confirmRealContent: true})}
+        : {}),
     }),
 });
 

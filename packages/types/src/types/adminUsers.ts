@@ -31,3 +31,33 @@ export type AdminUsersResponse = {
 export type AdminUserRoleResult = {
   user: AdminUser;
 };
+
+/**
+ * Owned-data inventory for an admin user deletion (#1052): counts of
+ * the rows that deleting the users row cascades away. Share grants
+ * given are grants on the target's recipes (held by recipients);
+ * share grants received are grants the target holds on others'
+ * recipes. Family grants are counted in both directions.
+ */
+export type AdminUserOwnedData = {
+  recipes: number;
+  meals: number;
+  mealPlans: number;
+  shareGrantsGiven: number;
+  shareGrantsReceived: number;
+  familyGrantsGiven: number;
+  familyGrantsReceived: number;
+};
+
+/**
+ * Result of an admin user deletion (#1052), also the body of the
+ * 409 response when an unflagged account holding real content is
+ * not confirmed: `user` is the target as it was before deletion,
+ * `ownedData` is its inventory, and `flaggedRealContent` reports
+ * whether the account was flagged as holding real content.
+ */
+export type AdminUserDeleteResult = {
+  user: AdminUser;
+  ownedData: AdminUserOwnedData;
+  flaggedRealContent: boolean;
+};

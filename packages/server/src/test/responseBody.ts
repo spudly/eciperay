@@ -52,6 +52,7 @@ export type ResponseBody = {
   errors: ResponseBody;
   exportedAt: ResponseBody;
   familyShareGrants: ResponseBody;
+  flaggedRealContent: ResponseBody;
   followeeId: ResponseBody;
   formatVersion: ResponseBody;
   fromFollowee: ResponseBody;
@@ -71,6 +72,7 @@ export type ResponseBody = {
   notes: ResponseBody;
   nutritionGoals: ResponseBody;
   outcome: ResponseBody;
+  ownedData: ResponseBody;
   paddleCustomerId: ResponseBody;
   page: ResponseBody;
   pageSize: ResponseBody;
