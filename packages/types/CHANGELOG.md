@@ -1,5 +1,82 @@
 # @eciperay/types
 
+## 1.37.0
+
+### Patch Changes
+
+- 9af6046: Wire up discovery save / hard hide on web and native (#794, tranche
+  2): when no search or filter is active, signed-in discovery on both hosts runs
+  on the authenticated ranked feed (`GET /discovery/feed`, which now also
+  returns each item's `authorId`); with a search active it keeps the public
+  #611/#612 search. Signed-in discovery cards gain four actions — Save/Unsave
+  (state-aware), Not interested (hard hide), Show less like this, and
+  Follow/Unfollow — through a shared client hook (`useDiscoveryCardActions`)
+  that fires the tranche-1 discovery calls and invalidates the feed + saved
+  queries. Saved recipes merge into the own list with a "Saved" badge (Stephen's
+  decision 4b — no distinct Saved section). Signed-out browse is unchanged and
+  offers no actions. The Profile "Hidden recipes" list is gated on
+  spudly/design-system#1108 (a `hiddenRecipes` data prop for the DS ProfilePage,
+  which the pages-only DS does not yet expose).
+- 91bc620: Own-library browse modes foundation (#794, tranche 3): the recipe
+  list gains a real server-side `title` sort (`sort=title&sortDir=asc` orders by
+  case-insensitive title across pages, on the own, shared-with-me, and public
+  lists) so the A–Z view groups the whole library instead of one client-fetched
+  page, and a new `GET /recipes/ingredient-names` endpoint returns the distinct
+  ingredient names across the requester's own + shared + saved recipes (saved
+  recipes contribute only while public, per the tranche-1 visibility guard) for
+  the By-ingredient picker. The client gains `recipes.listIngredientNames`, a
+  user-scoped `queryKeys.ingredientNames`, and the tested browse-mode grouping
+  layer (`groupRecipesByTag` for Categories, `groupRecipesByFirstLetter` for
+  A–Z, `RecipeBrowseMode` + `parseRecipeBrowseMode` for #468-style
+  location-state persistence). Rendering the modes in the hosts is gated on
+  spudly/design-system#1140 (RecipesPage grouped own sections + browse-mode
+  switcher contract, filed with this tranche — the DS is pages-only, so hosts
+  cannot compose grouped sections themselves); the hosts adopt it via a version
+  bump when it lands.
+- 5d57409: Meal cook mode now shows ingredients (#963): the meal cook plan
+  carries a per-step scaled-ingredients panel on each timeline step — the step's
+  linked ingredients, scaled to the servings the meal cooks that member recipe
+  at, composed server-side by `buildMealCookPlan` exactly as recipe cook mode
+  computes them (#643), including the mise en place gathering of unreferenced
+  ingredients on a linked recipe's first step and an explicit no-panel marker
+  for linked steps that use no ingredients. `MealTimelineStep` gains the
+  optional `ingredients` field in the DS `CookingModePageIngredients` shape
+  (`heading` + `lines`), and both hosts (web `MealCookingModePage`, app
+  `MealCookingModeScreen`) pass each step's panel through to
+  `MealCookingModePage` unchanged, so meal steps render their panel just like
+  recipe steps.
+- d84a8a1: Force recipes owned by internal/test accounts to stay private (#969):
+  a new `users.is_internal_test` flag (migration 037, set by manual update like
+  `is_admin` — never a hardcoded email) marks accounts such as the shared QA
+  account. The recipe create path — manual create, URL/text/image/bulk import,
+  AI create sessions, and MCP `create_recipe`, which all funnel through the
+  shared save layer — forces `visibility = 'private'` for flagged owners in the
+  provenance/visibility write, overriding both the #609 public-by-default
+  resolution and any explicit visibility. The sharing endpoint (also the MCP
+  `update_recipe` visibility path) refuses public/unlisted for flagged owners
+  with a 403, and the admin Data Quality make-public action refuses them too
+  (and is no longer offered for their recipes in the queue). Clones already
+  insert as private and stay that way. Migration 037 also sweeps
+  already-published flagged-owner recipes back to private with share tokens and
+  grants revoked, and a new `forceInternalTestRecipesPrivate` server script
+  repeats that sweep (reporting each recipe) for accounts flagged after the
+  migration runs. `/auth/me` and the shared `User` type now carry
+  `isInternalTest`.
+- c6fc1f9: Admin user management (#978): new admin-only server endpoints under
+  `packages/server/src/routes/admin/` — `GET /admin/users` lists users (email,
+  display name, `is_admin`, `is_internal_test`) with search by email/display
+  name and pagination, and `POST /admin/users/:userId/admin` /
+  `POST /admin/users/:userId/internal-test` set or unset exactly one role flag
+  each. The server refuses an admin removing their own admin role (self-lockout,
+  rejected before any update). The DS `AdminUsersPage` (design-system #1136,
+  @spudly/ui 17.2.0) is hosted in @eciperay/client and wired on web at
+  `/admin/users` (a Users entry in `buildAdminNav` alongside Tags and Data
+  Quality, plus a Users card on the admin landing page) and in the app as an
+  admin-only Profile-stack screen; both hosts supply the list from the new
+  endpoint, mark the signed-in admin's own row so their Admin toggle renders
+  disabled, and perform role changes through the endpoints with the page's
+  spinner/toast pattern, patching the cached list on success only.
+
 ## 1.36.5
 
 No changes in this release.

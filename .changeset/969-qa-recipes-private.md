@@ -1,6 +1,0 @@
----
-"@eciperay/server": patch
-"@eciperay/types": patch
----
-
-Force recipes owned by internal/test accounts to stay private (#969): a new `users.is_internal_test` flag (migration 037, set by manual update like `is_admin` — never a hardcoded email) marks accounts such as the shared QA account. The recipe create path — manual create, URL/text/image/bulk import, AI create sessions, and MCP `create_recipe`, which all funnel through the shared save layer — forces `visibility = 'private'` for flagged owners in the provenance/visibility write, overriding both the #609 public-by-default resolution and any explicit visibility. The sharing endpoint (also the MCP `update_recipe` visibility path) refuses public/unlisted for flagged owners with a 403, and the admin Data Quality make-public action refuses them too (and is no longer offered for their recipes in the queue). Clones already insert as private and stay that way. Migration 037 also sweeps already-published flagged-owner recipes back to private with share tokens and grants revoked, and a new `forceInternalTestRecipesPrivate` server script repeats that sweep (reporting each recipe) for accounts flagged after the migration runs. `/auth/me` and the shared `User` type now carry `isInternalTest`.

@@ -1,5 +1,195 @@
 # @eciperay/server
 
+## 1.37.0
+
+### Minor Changes
+
+- 5bb861e: Imports are now reworded at import time (#970): URL, image/OCR, and
+  paste-text imports all run the existing #831 reword transformation
+  (description + instruction prose rewritten in fresh wording; title, servings,
+  times, ingredients, and step order/actions/temperatures/durations preserved)
+  server-side before the recipe is saved, so the stored recipe is the reworded
+  one from birth. Public-by-default (#609) applies only when the reword
+  succeeds; if the reword step fails or is unavailable, the import still
+  completes but lands private and is flagged for the Admin Data Quality queue
+  (`needs-reword`, via the failure recorded as the first version's change
+  summary — the same representation the admin reword action uses), where the
+  manual reword action remains. A recipe reworded at import is not offered a
+  redundant reword in the queue.
+
+### Patch Changes
+
+- f4201f0: Fix URL import creating empty "Unknown Recipe" shells (#1058): when
+  extraction produces no ingredients and no instructions,
+  `POST /api/recipes/import/url` now fails with HTTP 422 ("Sorry, we weren't
+  able to find the recipe on that page.") and creates no recipe, instead of
+  saving a placeholder recipe whose description was a rewriter refusal sentence.
+  AI refusal output ("I cannot rewrite this…") is never persisted as a title or
+  description — the description-rewrite, description-generation, parse, and
+  reword passes all treat a refusal as no output, and a reword that drops all
+  recipe content counts as a reword failure. Duplicate detection never matches a
+  recipe with no ingredients and no instructions, so a pre-existing empty shell
+  can no longer block a legitimate import with a 409. Regression tests cover the
+  422/no-create import and the duplicate-of-empty import.
+- 69347e8: Retry the pool-saturation fallback lookup in `upsertUserRecord` with
+  bounded backoff (#736 recurrence): the fallback select goes through the same
+  saturated session-mode pool as the upsert it rescues, so a single unguarded
+  select threw the same `EMAXCONNSESSION` / connection-timeout error uncaught
+  and the request failed as if no fallback existed. The select now retries up to
+  three times (100 ms, 300 ms, 900 ms) when it hits pool saturation itself; if
+  every attempt is saturated, or a retried select finds no row (genuine first
+  login), the original upsert error propagates, and a non-saturation select
+  error propagates immediately unretried.
+- 9af6046: Wire up discovery save / hard hide on web and native (#794, tranche
+  2): when no search or filter is active, signed-in discovery on both hosts runs
+  on the authenticated ranked feed (`GET /discovery/feed`, which now also
+  returns each item's `authorId`); with a search active it keeps the public
+  #611/#612 search. Signed-in discovery cards gain four actions — Save/Unsave
+  (state-aware), Not interested (hard hide), Show less like this, and
+  Follow/Unfollow — through a shared client hook (`useDiscoveryCardActions`)
+  that fires the tranche-1 discovery calls and invalidates the feed + saved
+  queries. Saved recipes merge into the own list with a "Saved" badge (Stephen's
+  decision 4b — no distinct Saved section). Signed-out browse is unchanged and
+  offers no actions. The Profile "Hidden recipes" list is gated on
+  spudly/design-system#1108 (a `hiddenRecipes` data prop for the DS ProfilePage,
+  which the pages-only DS does not yet expose).
+- 91bc620: Own-library browse modes foundation (#794, tranche 3): the recipe
+  list gains a real server-side `title` sort (`sort=title&sortDir=asc` orders by
+  case-insensitive title across pages, on the own, shared-with-me, and public
+  lists) so the A–Z view groups the whole library instead of one client-fetched
+  page, and a new `GET /recipes/ingredient-names` endpoint returns the distinct
+  ingredient names across the requester's own + shared + saved recipes (saved
+  recipes contribute only while public, per the tranche-1 visibility guard) for
+  the By-ingredient picker. The client gains `recipes.listIngredientNames`, a
+  user-scoped `queryKeys.ingredientNames`, and the tested browse-mode grouping
+  layer (`groupRecipesByTag` for Categories, `groupRecipesByFirstLetter` for
+  A–Z, `RecipeBrowseMode` + `parseRecipeBrowseMode` for #468-style
+  location-state persistence). Rendering the modes in the hosts is gated on
+  spudly/design-system#1140 (RecipesPage grouped own sections + browse-mode
+  switcher contract, filed with this tranche — the DS is pages-only, so hosts
+  cannot compose grouped sections themselves); the hosts adopt it via a version
+  bump when it lands.
+- 770fd68: Add privacy-safe request context to the `missing_token`
+  auth-rejection telemetry (#951): the log line now carries the route (path
+  template, or the query-stripped path), method, truncated user-agent, origin,
+  the Authorization header shape (`absent` / `non_bearer` / `bearer_empty` /
+  `bearer_present`, via the new `authHeaderShape` helper), and whether a session
+  cookie was present (cookie name matched only, via the new `hasSessionCookie`
+  helper). No token or cookie value is ever logged, and the Supabase-error
+  rejection branches are unchanged.
+- 522e8a6: Admin Data Quality page loads in constant time regardless of recipe
+  count (#957): GET /admin/data-quality no longer loads every recipe's full
+  detail one at a time, serially. The candidate query now computes the cheap
+  column-level flags (image, provenance, ingredient/instruction existence) in
+  SQL so provably clean recipes never get a detail load, and all remaining
+  candidates' details are loaded in a single batched `id = any($1)` query and
+  grouped in memory — the returned queue is identical, computed by the same
+  shared recipeWarnings module.
+- 850cd0f: Meals page loads in constant time regardless of meal, member, and
+  plan-entry counts (#958): `listMealsForUser` no longer calls `loadMealDetail`
+  once per meal in a serial loop, `loadMealDetail` no longer loads member
+  recipes one at a time (loadAccessibleRecipe, then
+  loadRecipeRowIgnoringAccess + userHasShareAccess per member), and
+  `loadMealPlanDetail` no longer loads each plan entry serially. All three paths
+  now use the #644 batching pattern — a constant number of `any($1)` queries
+  (meals, meal members, meal ingredients, recipes, share access), grouped in
+  memory and assembled with the same toMember / toIngredientMember mappings and
+  nutrition aggregation helpers — so returned payloads are unchanged.
+  Query-counting tests cover the meals list, the meal detail, and the meal-plan
+  detail paths.
+- 522c51a: SSR pages now serve the page's real head in the initial HTML (#961):
+  when an SSR route streams the built SPA document template, it substitutes the
+  page's shared #414 head config into the template head before streaming. A
+  public recipe page serves its title, meta description, canonical link, Open
+  Graph and Twitter cards (from `buildPublicRecipeHead`), and its Recipe JSON-LD
+  (from `buildRecipeJsonLd`, now also re-exported from
+  `@eciperay/client/pageHead`) in the head; the `/recipes` discover page serves
+  its Discover title/description/canonical from `buildStaticPageHead` for
+  `/recipes`. Client `PageHead` behavior is unchanged — it re-applies the
+  identical values after hydration.
+- 5d57409: Meal cook mode now shows ingredients (#963): the meal cook plan
+  carries a per-step scaled-ingredients panel on each timeline step — the step's
+  linked ingredients, scaled to the servings the meal cooks that member recipe
+  at, composed server-side by `buildMealCookPlan` exactly as recipe cook mode
+  computes them (#643), including the mise en place gathering of unreferenced
+  ingredients on a linked recipe's first step and an explicit no-panel marker
+  for linked steps that use no ingredients. `MealTimelineStep` gains the
+  optional `ingredients` field in the DS `CookingModePageIngredients` shape
+  (`heading` + `lines`), and both hosts (web `MealCookingModePage`, app
+  `MealCookingModeScreen`) pass each step's panel through to
+  `MealCookingModePage` unchanged, so meal steps render their panel just like
+  recipe steps.
+- d84a8a1: Force recipes owned by internal/test accounts to stay private (#969):
+  a new `users.is_internal_test` flag (migration 037, set by manual update like
+  `is_admin` — never a hardcoded email) marks accounts such as the shared QA
+  account. The recipe create path — manual create, URL/text/image/bulk import,
+  AI create sessions, and MCP `create_recipe`, which all funnel through the
+  shared save layer — forces `visibility = 'private'` for flagged owners in the
+  provenance/visibility write, overriding both the #609 public-by-default
+  resolution and any explicit visibility. The sharing endpoint (also the MCP
+  `update_recipe` visibility path) refuses public/unlisted for flagged owners
+  with a 403, and the admin Data Quality make-public action refuses them too
+  (and is no longer offered for their recipes in the queue). Clones already
+  insert as private and stay that way. Migration 037 also sweeps
+  already-published flagged-owner recipes back to private with share tokens and
+  grants revoked, and a new `forceInternalTestRecipesPrivate` server script
+  repeats that sweep (reporting each recipe) for accounts flagged after the
+  migration runs. `/auth/me` and the shared `User` type now carry
+  `isInternalTest`.
+- c6fc1f9: Admin user management (#978): new admin-only server endpoints under
+  `packages/server/src/routes/admin/` — `GET /admin/users` lists users (email,
+  display name, `is_admin`, `is_internal_test`) with search by email/display
+  name and pagination, and `POST /admin/users/:userId/admin` /
+  `POST /admin/users/:userId/internal-test` set or unset exactly one role flag
+  each. The server refuses an admin removing their own admin role (self-lockout,
+  rejected before any update). The DS `AdminUsersPage` (design-system #1136,
+  @spudly/ui 17.2.0) is hosted in @eciperay/client and wired on web at
+  `/admin/users` (a Users entry in `buildAdminNav` alongside Tags and Data
+  Quality, plus a Users card on the admin landing page) and in the app as an
+  admin-only Profile-stack screen; both hosts supply the list from the new
+  endpoint, mark the signed-in admin's own row so their Admin toggle renders
+  disabled, and perform role changes through the endpoints with the page's
+  spinner/toast pattern, patching the cached list on success only.
+- aefd765: fix(server): serve the auth user upsert from the existing row when
+  the local pg pool times out acquiring a connection (pooler saturation, #982),
+  extending the #736 EMAXCONNSESSION fallback to the pg-pool connection-timeout
+  phase
+- b176814: Fix the admin Data Quality set-provenance failure (#983): migration
+  038 extends the `recipes_provenance_source_check` database constraint to allow
+  the explicit `unknown` provenance source. #831 added `unknown` to the
+  `RecipeProvenanceSource` type, the provenance zod schema, and the admin editor
+  — a set provenance record meaning the source genuinely isn't known, which
+  satisfies the make-public provenance requirement — but migration 029's check
+  constraint was never updated, so `adminSetProvenance` (and any other write of
+  an `unknown` provenance) violated the constraint in production. The constraint
+  now carries the full canonical source set, pinned by a migration test against
+  the values migration 029 allowed plus `unknown`.
+- Updated dependencies [5273d3d]
+- Updated dependencies [d92da2b]
+- Updated dependencies [cd39d01]
+- Updated dependencies [178bdb6]
+- Updated dependencies [7c58f68]
+- Updated dependencies [c6b08f0]
+- Updated dependencies [e4e3542]
+- Updated dependencies [97e28d8]
+- Updated dependencies [374cf48]
+- Updated dependencies [22efb46]
+- Updated dependencies [4ce9ed9]
+- Updated dependencies [9af6046]
+- Updated dependencies [91bc620]
+- Updated dependencies [5ee1a6a]
+- Updated dependencies [f7f9047]
+- Updated dependencies [bf1abbc]
+- Updated dependencies [522c51a]
+- Updated dependencies [5d57409]
+- Updated dependencies [d84a8a1]
+- Updated dependencies [c6fc1f9]
+- Updated dependencies [13e8d69]
+- Updated dependencies [d2ff23e]
+  - @eciperay/client@1.37.0
+  - @eciperay/types@1.37.0
+  - @eciperay/mcp-server@1.37.0
+
 ## 1.36.5
 
 ### Patch Changes
