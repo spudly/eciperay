@@ -111,6 +111,17 @@ export const AdminDataQualityHost = () => {
     },
   });
   const [linkingNotice, setLinkingNotice] = useState<string | null>(null);
+  // #1081 tranche 2b: the last run-linking result's resolved
+  // collectives, shown in the section below so the admin sees what
+  // the pass expanded (term, step, ingredients) without opening
+  // the recipe. Replaced on every linking run — a run that resolved
+  // none clears the previous run's list.
+  const [linkingResolutions, setLinkingResolutions] = useState<{
+    recipeId: string;
+    collectives: NonNullable<
+      Awaited<ReturnType<typeof eciperay.admin.runLinking>>['resolvedCollectives']
+    >;
+  } | null>(null);
   const runLinkingMutation = useMutation({
     mutationFn: (recipeId: string) => eciperay.admin.runLinking(recipeId),
     // A successful linking pass (or the already-linked skip)
@@ -122,6 +133,10 @@ export const AdminDataQualityHost = () => {
       // row still settles — but the degradation must stay visible
       // instead of reading as a full AI linking pass.
       setLinkingNotice(result.notice ?? null);
+      setLinkingResolutions({
+        recipeId,
+        collectives: result.resolvedCollectives ?? [],
+      });
       patchQueueItem(recipeId, item => withoutIssue(item, 'never-linked'));
     },
   });
@@ -239,11 +254,36 @@ export const AdminDataQualityHost = () => {
     item.issues.includes('no-image'),
   ).length;
 
+  // The resolutions name their recipe by ID; its title comes from
+  // the current queue. The run that produced them may have settled
+  // the row's last issue and patched it out of the queue, in which
+  // case the generic fallback title shows instead.
+  const linkingTitle =
+    (data?.items ?? []).find(
+      item => item.recipeId === linkingResolutions?.recipeId,
+    )?.title ?? 'Recipe';
+
   return (
     <>
       {linkingNotice && (
         <section aria-label="Linking notice">
           <p role="alert">{linkingNotice}</p>
+        </section>
+      )}
+      {linkingResolutions && linkingResolutions.collectives.length > 0 && (
+        <section aria-label="Resolved collective references">
+          <h2>Resolved collective references</h2>
+          <p>
+            {linkingTitle}: the linking pass resolved these
+            collective references:
+          </p>
+          <ul aria-label="Resolved collectives">
+            {linkingResolutions.collectives.map(collective => (
+              <li
+                key={`${collective.stepNumber}-${collective.term}`}
+              >{`Step ${collective.stepNumber}: "${collective.term}" → ${collective.ingredientNames.join(', ')}`}</li>
+            ))}
+          </ul>
         </section>
       )}
       {(noImageCount > 0 || backfillResults !== null || backfillFailed) && (

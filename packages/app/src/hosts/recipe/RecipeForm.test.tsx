@@ -1908,6 +1908,39 @@ describe('RecipeForm (#787 tranche B)', () => {
     expect(await utils.findByText('Step 1: Flour')).toBeTruthy();
   });
 
+  test('shows the collective references the AI proposal resolved (#1081 tranche 2b)', async () => {
+    mockLinkIngredients.mockImplementation(
+      async (_recipeId: string, input: {instructions: {id: string}[]; ingredients: {id: string}[]}) => ({
+        links: [
+          {
+            instructionId: input.instructions[0].id,
+            ingredientIds: [input.ingredients[0].id, input.ingredients[1].id],
+          },
+        ],
+        resolvedCollectives: [
+          {
+            instructionId: input.instructions[0].id,
+            term: 'dry goods',
+            ingredientIds: [input.ingredients[0].id, input.ingredients[1].id],
+          },
+        ],
+      }),
+    );
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Suggest links'));
+    expect(
+      await utils.findByText('Step 1: "dry goods" → Flour, Salt'),
+    ).toBeTruthy();
+    expect(utils.getByText('Resolved collective references')).toBeTruthy();
+  });
+
   test('shows the suggesting label while the AI proposal is in flight', async () => {
     let resolveProposal: (value: unknown) => void = () => {};
     mockLinkIngredients.mockImplementation(

@@ -195,6 +195,68 @@ describe('AdminDataQualityHost (#842)', () => {
     );
   });
 
+  test('run linking shows the collective references it resolved (#1081 tranche 2b)', async () => {
+    mockQueue();
+    mockAction(
+      'recipe-1/link-ingredients',
+      undefined,
+      {
+        recipeId: 'recipe-1',
+        outcome: 'linked',
+        resolvedCollectives: [
+          {term: 'vegetables', stepNumber: 2, ingredientNames: ['Carrots', 'Onions']},
+        ],
+      },
+    );
+    await renderWithProviders(<AdminDataQualityHost />);
+    const linkButtons = await screen.findAllByRole('button', {
+      name: 'Run linking for Soup One',
+    });
+    await userEvent.click(linkButtons[0]!);
+    expect(
+      await screen.findByText('Step 2: "vegetables" → Carrots, Onions'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Soup One: the linking pass resolved/),
+    ).toBeInTheDocument();
+  });
+
+  test('run linking falls back to a generic title when the run settles the row out of the queue (#1081 tranche 2b)', async () => {
+    server.use(
+      http.get(`${API}/api/admin/data-quality`, () =>
+        HttpResponse.json({
+          items: [{...queueItem, warnings: [], issues: ['never-linked']}],
+        }),
+      ),
+    );
+    mockAction(
+      'recipe-1/link-ingredients',
+      undefined,
+      {
+        recipeId: 'recipe-1',
+        outcome: 'linked',
+        resolvedCollectives: [
+          {term: 'vegetables', stepNumber: 2, ingredientNames: ['Carrots', 'Onions']},
+        ],
+      },
+    );
+    await renderWithProviders(<AdminDataQualityHost />);
+    const linkButtons = await screen.findAllByRole('button', {
+      name: 'Run linking for Soup One',
+    });
+    await userEvent.click(linkButtons[0]!);
+    // Settling never-linked — the row's only issue — patches the
+    // row out of the queue, so the resolutions section can no
+    // longer name it and falls back to the generic title.
+    expect(
+      await screen.findByText(/Recipe: the linking pass resolved/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Step 2: "vegetables" → Carrots, Onions'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Soup One')).not.toBeInTheDocument();
+  });
+
   test('set provenance enables make public in place without refetching (#960)', async () => {
     let fetchCount = 0;
     mockQueue(() => {

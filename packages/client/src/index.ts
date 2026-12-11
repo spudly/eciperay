@@ -65,6 +65,11 @@ export {
   type ResolvedCollectiveLink,
 } from './ingredientLinking.js';
 export {
+  formatResolvedCollectiveDisplay,
+  resolvedCollectiveDisplays,
+  type ResolvedCollectiveDisplay,
+} from './resolvedCollectives.js';
+export {
   computeRecipeWarnings,
   computeUnreferencedIngredientWarnings,
   hasRecipeWarnings,

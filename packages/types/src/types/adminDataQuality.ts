@@ -67,6 +67,18 @@ export type AdminDataQualityActionResult = {
    * AI service was unavailable).
    */
   notice?: string;
+  /**
+   * Collective references the run-linking action resolved (#1081
+   * tranche 2b), expanded for display: the term as written, the
+   * step it appears in, and the names of the ingredients it
+   * expanded to. Present (possibly empty) on run-linking results
+   * only, so the page can show what was resolved.
+   */
+  resolvedCollectives?: {
+    term: string;
+    stepNumber: number;
+    ingredientNames: string[];
+  }[];
 };
 
 /**
