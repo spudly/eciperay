@@ -58,6 +58,8 @@ module.exports = {
       '<rootDir>/../client/src/resizedImageUrl.ts',
     '^@eciperay/client/profileAvatarName$':
       '<rootDir>/../client/src/profileAvatarName.ts',
+    '^@eciperay/client/AppShellPage$':
+      '<rootDir>/../client/src/AppShellPage.tsx',
   },
   transform: {
     '^.+\\.[tj]s$': [

@@ -1,4 +1,5 @@
-import {AppShellPage, RecipesPage} from '@spudly/ui';
+import {AppShellPage} from '@eciperay/client/AppShellPage';
+import {RecipesPage} from '@spudly/ui';
 import type {
   PipeableStream,
   RenderToPipeableStreamOptions,
@@ -23,7 +24,8 @@ import {getWebAppBaseUrl} from './seoUrls.js';
  * data access (loadRecipesPageData) — no internal HTTP hop. The shared
  * Tamagui/Voice setup lives in renderServerPage.tsx.
  *
- * Since #793 the page renders inside the DS AppShellPage wrap, so the
+ * Since #793 the page renders inside the AppShellPage wrap (the host
+ * copy in @eciperay/client since the #995 rewire), so the
  * header (brand, nav, search, Sign in / profile actions) is part of
  * the SSR HTML for both variants — public for anonymous viewers, and
  * the signed-in variant (own + shared + discovery sections, full nav)

@@ -7,13 +7,13 @@ import {
 // consume them — web's AppShell, useShellBannerProps, and
 // useFeedbackBubbleProps, the app package's TabNavigator (the nav
 // item kind), this package's own searchHelpContent (the search
-// type), and the story fixtures — take them from @eciperay/client
-// instead of @spudly/ui directly (#1033). The one deliberate
-// exception is the server package: its SSR shell modules
-// (buildAppShellProps, renderRecipes, renderPublicRecipe) keep
-// importing the DS page and its types from @spudly/ui, because the
-// server pins the @spudly/ui ^11 line while this package delegates
-// to the ^17 line.
+// type), the story fixtures, and the server package's SSR shell
+// modules (buildAppShellProps, renderRecipes, renderPublicRecipe)
+// — take them from @eciperay/client instead of @spudly/ui
+// directly (#1033). The server still pins the @spudly/ui ^11 line
+// for its not-yet-migrated DS pages, but its shell is this host
+// copy (#995 rewire), which cleared the last eciperay consumer
+// blocking the DS original's deletion (design-system #1162).
 export type {
   AppShellPageAction,
   AppShellPageConsentBanner,
