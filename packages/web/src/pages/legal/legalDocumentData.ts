@@ -1,10 +1,10 @@
 import {LEGAL_CONTACT_EMAIL, LEGAL_OPERATOR_NAME} from '@eciperay/client';
 import type {I18n} from '@lingui/core';
 import type {
-  BigFooterData,
   LegalDocumentBlock,
   LegalDocumentSpan,
-} from '@spudly/ui';
+} from '@eciperay/client';
+import type {BigFooterData} from '@spudly/ui';
 
 // Builders for the legal documents' structured block model (#170):
 // the DS LegalDocumentPage renders sections of paragraph/list

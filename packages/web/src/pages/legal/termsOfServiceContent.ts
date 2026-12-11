@@ -1,6 +1,6 @@
 import {LEGAL_OPERATOR_NAME} from '@eciperay/client';
 import type {I18n} from '@lingui/core';
-import type {LegalDocumentSection} from '@spudly/ui';
+import type {LegalDocumentSection} from '@eciperay/client';
 
 import {
   legalContactLinkSpan,
