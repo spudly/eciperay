@@ -354,6 +354,14 @@ export {
   type EditVersionPageProps,
 } from './EditVersionPage.js';
 export {
+  LandingPage,
+  type LandingPageConsentBanner,
+  type LandingPageCta,
+  type LandingPageFeature,
+  type LandingPageInstallBanner,
+  type LandingPageProps,
+} from './LandingPage.js';
+export {
   TagsPage,
   type TagsPageOperationResult,
   type TagsPageProps,
