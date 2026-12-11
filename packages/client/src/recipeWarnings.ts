@@ -14,7 +14,8 @@ import {ingredientNameTokens, tokenize} from './recipeWarningTokens.js';
  * (a version with no references never warns); (2) `missing-ingredient` -
  * a lexicon term in a step's text that no listed ingredient covers;
  * (3) `collective-mention` - a collective term ("add the spices") used
- * instead of naming ingredients (#768), one warning per term. Pure and
+ * instead of naming ingredients (#768), one warning per term, unless
+ * the step's stored links already resolve the collective (#1081). Pure and
  * host-shared so web and app cannot drift.
  */
 
@@ -87,11 +88,41 @@ const isSuppressedGenericTerm = (
   /* c8 ignore next -- collective entries are built by splitting non-empty term names, so tokens[0] is always defined; the ?? '' fallback is defensive only */
   specificTokens.has(entry.tokens[0] ?? '');
 
+/**
+ * Link coverage for a collective reference (#1081): the linking pass
+ * resolves a collective ("add the vegetables") by linking the member
+ * ingredients to the step, and those members are exactly the linked
+ * ingredients the step's text does NOT name. Two or more such links
+ * are the signature of a resolved collective, so the warning clears
+ * itself once linking has run — no separate collective workflow.
+ */
+const stepLinksCoverCollective = (
+  instruction: WarnableRecipe['instructions'][number],
+  ingredientsById: Map<string, WarnableRecipe['ingredients'][number]>,
+  stepTokens: Set<string>,
+): boolean => {
+  const unnamedLinked = new Set<string>();
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- pre-#643 payloads may omit ingredientReferences (see computeUnreferencedIngredientWarnings)
+  for (const id of instruction.ingredientReferences ?? []) {
+    const ingredient = ingredientsById.get(id);
+    if (!ingredient) continue;
+    const nameTokens = ingredientNameTokens(ingredient.name);
+    if (nameTokens.length > 0 && !nameTokens.some(t => stepTokens.has(t))) {
+      unnamedLinked.add(id);
+    }
+  }
+  return unnamedLinked.size >= 2;
+};
+
 const collectCollectiveMentionWarnings = (
   instructions: WarnableRecipe['instructions'],
+  ingredients: WarnableRecipe['ingredients'],
 ): RecipeWarning[] => {
   const warnings: RecipeWarning[] = [];
   const warnedCollectiveTerms = new Set<string>();
+  const ingredientsById = new Map(
+    ingredients.map(ingredient => [ingredient.id, ingredient]),
+  );
   for (const instruction of instructions) {
     // Collective terms match as written (no singularization): "add
     // the cheese" names one ingredient and must not warn, while "add
@@ -105,6 +136,14 @@ const collectCollectiveMentionWarnings = (
     const specificTokens = specificCollectiveTokens(matched);
     for (const entry of matched) {
       if (isSuppressedGenericTerm(entry, specificTokens)) {
+        continue;
+      }
+      // #1081: a collective already resolved by stored links does not
+      // warn at this step. A later step using the same term without
+      // covering links still warns (the term is not marked warned).
+      if (
+        stepLinksCoverCollective(instruction, ingredientsById, stepTokens)
+      ) {
         continue;
       }
       warnedCollectiveTerms.add(entry.name);
@@ -141,7 +180,7 @@ export const computeRecipeWarnings = (
     // A specific phrase ("dry ingredients") suppresses the generic
     // term it contains ("ingredients") in the same step — one warning
     // per collective reference, not two.
-    ...collectCollectiveMentionWarnings(instructions),
+    ...collectCollectiveMentionWarnings(instructions, ingredients),
   ];
 };
 
