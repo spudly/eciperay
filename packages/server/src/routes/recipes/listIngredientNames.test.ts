@@ -50,6 +50,10 @@ describe('GET /recipes/ingredient-names (#794 tranche 3)', () => {
     expect(LIST_INGREDIENT_NAMES_SQL).toContain("btrim(i.name) <> ''");
     // Alphabetical, case-insensitive — the picker renders it as-is.
     expect(LIST_INGREDIENT_NAMES_SQL).toContain('order by lower(i.name) asc');
-    expect(LIST_INGREDIENT_NAMES_SQL).toContain('select distinct i.name');
+    expect(LIST_INGREDIENT_NAMES_SQL).toContain('select i.name');
+    // GROUP BY dedupes; SELECT DISTINCT + ORDER BY lower(i.name) is
+    // invalid Postgres (42P10) and 500'd in production (#1090).
+    expect(LIST_INGREDIENT_NAMES_SQL).toContain('group by i.name');
+    expect(LIST_INGREDIENT_NAMES_SQL).not.toContain('distinct');
   });
 });
