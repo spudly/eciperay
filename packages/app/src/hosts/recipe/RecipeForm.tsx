@@ -79,7 +79,6 @@ type Props = {
   initial: RecipeFormInitial;
   recipeId?: string;
   parentVersion?: RecipeVersionDetail;
-  contentLocked?: boolean;
   submitLabel: string;
   onSubmit: (
     input: RecipeInput,
@@ -156,7 +155,6 @@ export const RecipeForm = ({
   initial,
   recipeId,
   parentVersion,
-  contentLocked = false,
   submitLabel,
   onSubmit,
 }: Props) => {
@@ -842,22 +840,16 @@ export const RecipeForm = ({
     sourceUrl: sourceUrl || null,
     // Blank rows are editing scaffolding, never content: the server
     // normalizes the same way (trim + drop blanks) on every save path.
-    tips: contentLocked
-      ? (initial.tips ?? [])
-      : tips.map(tip => tip.trim()).filter(tip => tip.length > 0),
-    ingredients: contentLocked
-      ? initial.ingredients
-      : toRecipeInputIngredients(
-          sortFormIngredientsByInstructionUse(ingredients, instructions).map(
-            ingredient => ({
-              ...ingredient,
-              quantity: toQuantity(ingredient.quantity),
-            }),
-          ),
+    tips: tips.map(tip => tip.trim()).filter(tip => tip.length > 0),
+    ingredients: toRecipeInputIngredients(
+        sortFormIngredientsByInstructionUse(ingredients, instructions).map(
+          ingredient => ({
+            ...ingredient,
+            quantity: toQuantity(ingredient.quantity),
+          }),
         ),
-    instructions: contentLocked
-      ? initial.instructions
-      : toRecipeInputInstructions(instructions),
+      ),
+    instructions: toRecipeInputInstructions(instructions),
     tagIds,
   });
 
@@ -983,8 +975,6 @@ export const RecipeForm = ({
   // its walk-through render through the DS form page's
   // `ingredientLinks` / `ingredientLinking` data props (#1056,
   // adopted in #813); the host keeps the link data and walk state.
-  // Hidden while content is locked (the form submits the initial
-  // instructions untouched in that mode).
   // Heading rows (#896) are not ingredients and not steps: the
   // linking surfaces below see ingredient rows and step rows only.
   const namedIngredients = ingredients.filter(
@@ -994,9 +984,7 @@ export const RecipeForm = ({
   const stepInstructions = instructions.filter(
     instruction => instruction.kind !== 'heading',
   );
-  const unreferencedIngredients = contentLocked
-    ? []
-    : unreferencedFormIngredients(ingredients, instructions);
+  const unreferencedIngredients = unreferencedFormIngredients(ingredients, instructions);
   const linkingInstruction =
     linkingStepIndex === null
       ? null
@@ -1089,7 +1077,6 @@ export const RecipeForm = ({
         }}
         isGeneratingDescription={descriptionGenerating}
         descriptionError={descriptionError}
-        contentLocked={contentLocked}
         image={{
           imagePreviewUri: imagePreview || null,
           isUploading: imageUploading,
@@ -1299,10 +1286,7 @@ export const RecipeForm = ({
               }
             : null
         }
-        ingredientLinks={
-          contentLocked
-            ? null
-            : {
+        ingredientLinks={{
                 // One summary per STEP row (#896): heading rows are
                 // sections, not steps, and carry no links.
                 steps: stepInstructions.map(instruction => ({

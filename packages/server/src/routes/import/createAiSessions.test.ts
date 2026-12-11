@@ -43,6 +43,8 @@ const mockSaveRecipeFromInput =
   jest.fn<typeof actualSaveRecipeModule.saveRecipeFromInput>();
 const mockSaveNewRecipeFromInput =
   jest.fn<typeof actualSaveRecipeModule.saveNewRecipeFromInput>();
+const mockSaveRecipeContentAsNewVersion =
+  jest.fn<typeof actualSaveRecipeModule.saveRecipeContentAsNewVersion>();
 
 jest.unstable_mockModule('../../lib/prepareImportedRecipeInput.js', () => ({
   prepareImportedRecipeInput: (
@@ -57,6 +59,11 @@ jest.unstable_mockModule('../../lib/saveRecipeFromInput.js', () => ({
   saveNewRecipeFromInput: (
     ...args: Parameters<typeof actualSaveRecipeModule.saveNewRecipeFromInput>
   ) => mockSaveNewRecipeFromInput(...args),
+  saveRecipeContentAsNewVersion: (
+    ...args: Parameters<
+      typeof actualSaveRecipeModule.saveRecipeContentAsNewVersion
+    >
+  ) => mockSaveRecipeContentAsNewVersion(...args),
   RecipeNotFoundError,
 }));
 
@@ -71,6 +78,9 @@ beforeEach(() => {
   );
   mockSaveNewRecipeFromInput.mockImplementation(
     actualSaveRecipeModule.saveNewRecipeFromInput,
+  );
+  mockSaveRecipeContentAsNewVersion.mockImplementation(
+    actualSaveRecipeModule.saveRecipeContentAsNewVersion,
   );
 });
 

@@ -54,6 +54,15 @@ describe('EditRecipeScreen', () => {
     });
   });
 
+  test('renders the form with no locked banner (#1106)', async () => {
+    const {findByText, queryByText} = await renderWithProviders(
+      <EditRecipeScreen {...stackProps} />,
+    );
+    expect(await findByText('Edit Recipe')).toBeTruthy();
+    expect(queryByText(/locked on the active version/)).toBeNull();
+    expect(queryByText(/Create a draft/)).toBeNull();
+  });
+
   test('renders nothing while the recipe is fetching (#667)', async () => {
     jest.useFakeTimers();
     mockGet.mockImplementation(

@@ -18,6 +18,7 @@ import {
 } from '../routes/recipes/queries.js';
 import {
   buildVersionOptions,
+  getNextVersionNumber,
   incrementContentRevision,
   insertLineage,
   insertVersion,
@@ -235,6 +236,76 @@ export const saveRecipeFromInput = async (
   scheduleNutritionRefresh(ids.versionId, queryFn);
   const detail = await queryFn(GET_RECIPE_DETAIL_SQL, [
     ids.recipeId,
+    opts.userId,
+  ]);
+  const row = detail.rows[0];
+  if (!row) {
+    throw new RecipeNotFoundError();
+  }
+  return mapRowToRecipeDetail(
+    row as Parameters<typeof mapRowToRecipeDetail>[0],
+  );
+};
+
+type SaveRecipeContentAsNewVersionOptions = {
+  userId: string;
+  input: RecipeInput;
+  recipeId: string;
+  /** The currently active version the new version is derived from. */
+  versionId: string;
+  /** Stored tips carried onto the new version when the input omits them. */
+  fallbackTips?: string[];
+};
+
+/**
+ * Transparent versioning for a content edit of the active version
+ * (#1106, per the #610 simplified model): the submitted content is
+ * written to a NEW version derived from the active one — the same
+ * branching path editVersionContent uses when it names the active
+ * version — and the new version becomes the recipe's current version
+ * in the same transaction. The old version is never modified, so it
+ * stays restorable from history. No draft step, no lock.
+ */
+export const saveRecipeContentAsNewVersion = async (
+  opts: SaveRecipeContentAsNewVersionOptions,
+  queryFn: QueryFn,
+): Promise<RecipeDetail> => {
+  const input = withDeterministicIngredientLinks({
+    ...opts.input,
+    tips: opts.input.tips ?? opts.fallbackTips,
+  });
+  const newVersionId = await runTransactional(queryFn, async q => {
+    const versionNumber = await getNextVersionNumber(opts.recipeId, q);
+    const created = await insertVersion(
+      buildVersionOptions({
+        input,
+        recipeId: opts.recipeId,
+        versionNumber,
+        createdVia: 'tweak_manual',
+        extras: {derivedFromVersionId: opts.versionId},
+      }),
+      q,
+    );
+    const createdId = created.rows[0]?.id;
+    if (!createdId) {
+      throw new Error('Failed to create version');
+    }
+    await insertIngredients(createdId, input.ingredients, q);
+    await insertInstructions(createdId, input.instructions, q);
+    await linkTags(createdId, input.tagIds, q);
+    await setActiveVersion(opts.recipeId, createdId, q);
+    await updateRecipeSlug(
+      opts.recipeId,
+      slugifyRecipeTitle(input.title),
+      q,
+    );
+    await incrementContentRevision(opts.recipeId, q);
+    await touchMealsForRecipe(opts.recipeId, q);
+    return createdId;
+  });
+  scheduleNutritionRefresh(newVersionId, queryFn);
+  const detail = await queryFn(GET_RECIPE_DETAIL_SQL, [
+    opts.recipeId,
     opts.userId,
   ]);
   const row = detail.rows[0];
