@@ -31,7 +31,7 @@
     "seed:qa": "tsx scripts/seedQaDataset.ts",
     "start": "npm run start --workspace=packages/server",
     "migrate": "npm run migrate --workspace=packages/server",
-    "typecheck": "node_modules/typescript7/bin/tsc -b tsconfig.json packages/types packages/server && npm run typecheck --workspace=packages/client && npm run typecheck --workspace=packages/web && npm run typecheck --workspace=packages/app && npm run typecheck --workspace=packages/mcp-server",
+    "typecheck": "node_modules/typescript7/bin/tsc -b tsconfig.json packages/types && npm run typecheck --workspace=packages/server && npm run typecheck --workspace=packages/client && npm run typecheck --workspace=packages/web && npm run typecheck --workspace=packages/app && npm run typecheck --workspace=packages/mcp-server",
     "prettier": "prettier --write .",
     "prettier:check": "prettier --check .",
     "actionlint": "github-actionlint .github/workflows/*.yml",

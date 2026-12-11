@@ -84,7 +84,12 @@ const ssrShellFooter: NonNullable<AppShellPageProps['footer']> = {
 export const buildAppShellProps = (
   variant: SsrShellVariant,
   activeItemId: string | null,
-): Omit<AppShellPageProps, 'children'> => ({
+): Omit<AppShellPageProps, 'children' | 'navItems'> & {
+  // The builder always supplies the nav items (the shell's public
+  // or signed-in set), so its callers and tests read them as
+  // present even though the page prop itself is optional.
+  navItems: NonNullable<AppShellPageProps['navItems']>;
+} => ({
   brand: {label: 'Eciperay', href: '/'},
   // The profile item's avatarName (#941) mirrors the web host: the
   // signed-in user's name (display name, else email-derived), never
