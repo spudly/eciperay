@@ -117,6 +117,7 @@ describe('FeedbackPreferenceContext', () => {
         const React = await import('react');
         const {createRoot} = await import('react-dom/client');
         const fresh = await import('./FeedbackPreferenceContext.js');
+        /* eslint-disable no-create-element/no-create-element -- elements must be built with the freshly imported React copy; JSX here would compile against the outer module's React and mix the two copies */
         const FreshProbe = () => {
           const {enabled, setEnabled} = fresh.useFeedbackShortcutEnabled();
           return React.createElement(
@@ -148,6 +149,7 @@ describe('FeedbackPreferenceContext', () => {
           );
           await Promise.resolve();
         });
+        /* eslint-enable no-create-element/no-create-element -- end of the fresh-React-copy section above */
         // No storage to read: the provider stays at the default, and
         // toggling updates only the in-memory state.
         expect(container.textContent).toContain('off');
