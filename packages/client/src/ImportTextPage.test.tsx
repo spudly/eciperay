@@ -33,14 +33,14 @@ describe('ImportTextPage', () => {
 
   test('renders the footer when the host supplies footer data', async () => {
     await renderWithProviders(
-      <ImportTextPage footer={eciperayFooterFixture} onSubmit={() => {}} />,
+      <ImportTextPage footer={eciperayFooterFixture} onSubmit={() => { /* noop */ }} />,
     );
     expect(screen.getByText('Privacy Policy')).toBeInTheDocument();
   });
 
   test('renders a host error as an alert', async () => {
     await renderWithProviders(
-      <ImportTextPage error="Import failed" onSubmit={() => {}} />,
+      <ImportTextPage error="Import failed" onSubmit={() => { /* noop */ }} />,
     );
     expect(screen.getByText('Import failed')).toBeInTheDocument();
   });
@@ -67,7 +67,7 @@ describe('ImportTextPage', () => {
 
   test('shows the loading label while an import is in flight', async () => {
     await renderWithProviders(
-      <ImportTextPage initialText="Pasta" loading onSubmit={() => {}} />,
+      <ImportTextPage initialText="Pasta" loading onSubmit={() => { /* noop */ }} />,
     );
     expect(screen.getByText('Importing…')).toBeInTheDocument();
     expect(screen.getByRole('button', {name: 'Import'})).toBeDisabled();

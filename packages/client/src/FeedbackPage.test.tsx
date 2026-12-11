@@ -6,12 +6,12 @@ import {FeedbackPage} from './FeedbackPage.js';
 
 const baseProps = {
   message: "The shopping list didn't keep my checks after I closed the app.",
-  onMessageChange: () => {},
+  onMessageChange: () => { /* noop */ },
   replyEmail: 'cook@example.com',
-  onReplyEmailChange: () => {},
+  onReplyEmailChange: () => { /* noop */ },
   isBug: true,
-  onIsBugChange: () => {},
-  onSubmit: () => {},
+  onIsBugChange: () => { /* noop */ },
+  onSubmit: () => { /* noop */ },
 };
 
 // Dedicated tests for the migrated FeedbackPage host module
@@ -56,7 +56,7 @@ describe('FeedbackPage', () => {
 
   test('renders the submitted thanks instead of the form', async () => {
     await renderWithProviders(
-      <FeedbackPage {...baseProps} submitted onResetPress={() => {}} />,
+      <FeedbackPage {...baseProps} submitted onResetPress={() => { /* noop */ }} />,
     );
     expect(
       screen.getByText(/Thanks — we got your feedback/),

@@ -25,8 +25,8 @@ const idleProps = {
   busy: false,
   acceptPending: false,
   editsPending: false,
-  onAccept: () => {},
-  onStartEdits: () => {},
+  onAccept: () => { /* noop */ },
+  onStartEdits: () => { /* noop */ },
 };
 
 describe('ImportReviewPage', () => {
@@ -87,8 +87,8 @@ describe('ImportReviewPage', () => {
         provenanceOptions={importReviewProvenanceOptionsFixture}
         provenanceTypeId="cookbook"
         provenanceValue="The Joy of Cooking"
-        onProvenanceTypeChange={() => {}}
-        onProvenanceValueChange={() => {}}
+        onProvenanceTypeChange={() => { /* noop */ }}
+        onProvenanceValueChange={() => { /* noop */ }}
       />,
     );
     expect(
@@ -103,8 +103,8 @@ describe('ImportReviewPage', () => {
         provenanceOptions={importReviewProvenanceOptionsFixture}
         provenanceTypeId="family"
         provenanceValue=""
-        onProvenanceTypeChange={() => {}}
-        onProvenanceValueChange={() => {}}
+        onProvenanceTypeChange={() => { /* noop */ }}
+        onProvenanceValueChange={() => { /* noop */ }}
       />,
     );
     expect(screen.queryByText('Cookbook name')).toBeNull();

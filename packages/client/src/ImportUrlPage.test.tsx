@@ -19,7 +19,7 @@ describe('ImportUrlPage', () => {
   test('renders the title and URL field, with Import disabled on a blank URL', async () => {
     const onSubmit = jest.fn();
     await renderWithProviders(
-      <ImportUrlPage url="" onUrlChange={() => {}} onSubmit={onSubmit} />,
+      <ImportUrlPage url="" onUrlChange={() => { /* noop */ }} onSubmit={onSubmit} />,
     );
     expect(screen.getByText('Import from URL')).toBeInTheDocument();
     expect(
@@ -34,8 +34,8 @@ describe('ImportUrlPage', () => {
       <ImportUrlPage
         footer={eciperayFooterFixture}
         url=""
-        onUrlChange={() => {}}
-        onSubmit={() => {}}
+        onUrlChange={() => { /* noop */ }}
+        onSubmit={() => { /* noop */ }}
       />,
     );
     expect(screen.getByText('Privacy Policy')).toBeInTheDocument();
@@ -46,8 +46,8 @@ describe('ImportUrlPage', () => {
       <ImportUrlPage
         error="Import failed"
         url="https://example.com/recipe"
-        onUrlChange={() => {}}
-        onSubmit={() => {}}
+        onUrlChange={() => { /* noop */ }}
+        onSubmit={() => { /* noop */ }}
       />,
     );
     expect(screen.getByText('Import failed')).toBeInTheDocument();
@@ -77,8 +77,8 @@ describe('ImportUrlPage', () => {
       <ImportUrlPage
         loading
         url="https://example.com/recipe"
-        onUrlChange={() => {}}
-        onSubmit={() => {}}
+        onUrlChange={() => { /* noop */ }}
+        onSubmit={() => { /* noop */ }}
       />,
     );
     expect(screen.getByText('Importing…')).toBeInTheDocument();

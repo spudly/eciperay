@@ -26,7 +26,7 @@ export const Default: Story = {
       footer={eciperayFooterFixture}
       adminNav={adminUsersNavFixture}
       users={adminUsersFixture}
-      onToggleRole={() => {}}
+      onToggleRole={() => { /* noop */ }}
     />
   ),
 };
@@ -38,7 +38,7 @@ export const Loading: Story = {
       adminNav={adminUsersNavFixture}
       users={[]}
       loading
-      onToggleRole={() => {}}
+      onToggleRole={() => { /* noop */ }}
     />
   ),
 };
@@ -50,8 +50,8 @@ export const LoadFailed: Story = {
       adminNav={adminUsersNavFixture}
       users={[]}
       loadFailed
-      onRetry={() => {}}
-      onToggleRole={() => {}}
+      onRetry={() => { /* noop */ }}
+      onToggleRole={() => { /* noop */ }}
     />
   ),
 };
