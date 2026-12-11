@@ -63,7 +63,7 @@ describe('EditVersionPage', () => {
       <EditVersionPage
         versionNumber={2}
         editName="Less sugar"
-        onEditNameChange={() => {}}
+        onEditNameChange={() => { /* noop */ }}
       >
         <Text>Recipe form</Text>
       </EditVersionPage>,

@@ -40,8 +40,8 @@ describe('ImportImagePage', () => {
     await renderWithProviders(
       <ImportImagePage
         footer={eciperayFooterFixture}
-        onPickCamera={() => {}}
-        onPickLibrary={() => {}}
+        onPickCamera={() => { /* noop */ }}
+        onPickLibrary={() => { /* noop */ }}
       />,
     );
     expect(screen.getByText('Privacy Policy')).toBeInTheDocument();
@@ -51,8 +51,8 @@ describe('ImportImagePage', () => {
     await renderWithProviders(
       <ImportImagePage
         error="Import failed"
-        onPickCamera={() => {}}
-        onPickLibrary={() => {}}
+        onPickCamera={() => { /* noop */ }}
+        onPickLibrary={() => { /* noop */ }}
       />,
     );
     expect(screen.getByText('Import failed')).toBeInTheDocument();
@@ -62,8 +62,8 @@ describe('ImportImagePage', () => {
     const onImportAnyway = jest.fn();
     await renderWithProviders(
       <ImportImagePage
-        onPickCamera={() => {}}
-        onPickLibrary={() => {}}
+        onPickCamera={() => { /* noop */ }}
+        onPickLibrary={() => { /* noop */ }}
         onImportAnyway={onImportAnyway}
       />,
     );

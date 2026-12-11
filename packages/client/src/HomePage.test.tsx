@@ -11,7 +11,7 @@ const baseProps: HomePageProps = {
   browseHref: '/recipes',
   addHref: '/recipes/new',
   sharedWithMeHref: '/shared-with-me',
-  onLogCookPress: () => {},
+  onLogCookPress: () => { /* noop */ },
 };
 
 // Dedicated tests for the migrated HomePage host module
@@ -78,8 +78,8 @@ describe('HomePage', () => {
         {...baseProps}
         cookLogForm={{
           recipeId: 'tuscan-chicken',
-          onSubmit: () => {},
-          onSkip: () => {},
+          onSubmit: () => { /* noop */ },
+          onSkip: () => { /* noop */ },
           isPending: false,
         }}
       />,
