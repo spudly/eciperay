@@ -1,0 +1,83 @@
+# Fly.io config for the persistent staging pool (issue #979,
+# docs/staging-pool.md). The pool is three persistent apps —
+# eciperay-stage-1, eciperay-stage-2, eciperay-stage-3 — with stable
+# hostnames (https://eciperay-stage-<n>.fly.dev), so the browser can
+# stay signed in as the QA account per slot for signed-in screenshot
+# captures. Per-PR review apps (fly.review.toml) cannot do this: each
+# PR gets a new ephemeral hostname, so no saved session carries to it.
+#
+# Per-slot app name: `app` below is only a placeholder, exactly as in
+# fly.review.toml. Every deploy names its slot explicitly, and the
+# --app flag overrides the value in this file:
+#
+#   flyctl deploy --config fly.stage.toml --app eciperay-stage-1
+#   flyctl deploy --config fly.stage.toml --app eciperay-stage-2
+#   flyctl deploy --config fly.stage.toml --app eciperay-stage-3
+#
+# Slots are claimed and released through scripts/stagingPool.ts
+# (claim -> deploy -> capture -> release; see docs/staging-pool.md).
+# No slot is ever deployed to without a claim, and no pool app is
+# created outside the inventory recorded there.
+#
+# Dataset: pool apps run against the Supabase QA dataset, NOT
+# production — the same five PREVIEW_* repository secrets that back
+# the persistent preview (eciperay-next, fly.preview.toml) and the
+# review apps (fly.review.toml): PREVIEW_DATABASE_URL,
+# PREVIEW_SUPABASE_URL, and PREVIEW_SUPABASE_SECRET_KEY feed the
+# server runtime; PREVIEW_VITE_SUPABASE_URL and
+# PREVIEW_VITE_SUPABASE_ANON_KEY feed the web build. Pool apps must
+# never be pointed at production data.
+#
+# Deliberate differences from fly.toml (production):
+#   - The [deploy] release_command matches production, the persistent
+#     preview, and the review apps: pool apps share the Supabase QA
+#     dataset, and a slot whose branch selects a column its own
+#     migration adds must migrate that dataset before the new code
+#     serves traffic (the #596 reasoning in fly.review.toml). This is
+#     safe only because the dataset is QA-only, and repo migrations
+#     are additive and idempotent (`add column if not exists`,
+#     tracked in _migrations).
+#   - min_machines_running = 0: pool apps scale to zero when idle;
+#     they are QA targets, not user-facing services, and should cost
+#     as little as possible. A capture run wakes its slot by polling
+#     /api/health after deploy (see docs/staging-pool.md).
+
+app = 'eciperay-stage-1'
+primary_region = 'iad'
+
+[build]
+  dockerfile = 'Dockerfile'
+
+  [build.args]
+    VITE_API_BASE_URL = '/api'
+
+[deploy]
+  release_command = 'npm run migrate --workspace=packages/server'
+
+[env]
+  NODE_ENV = 'production'
+  HOST = '0.0.0.0'
+  # SSR for public recipe pages (#304) — enabled so pool slots exercise
+  # the SSR routes before production (#800). Matches fly.toml.
+  SSR_PUBLIC_RECIPE = '1'
+  SSR_RENDERER_BUNDLE_PATH = '/app/packages/server/dist-ssr/renderPublicRecipe.mjs'
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ['app']
+
+  [[http_service.checks]]
+    interval = '15s'
+    timeout = '2s'
+    grace_period = '15s'
+    method = 'GET'
+    path = '/api/health'
+
+[[vm]]
+  memory = '512mb'
+  cpu_kind = 'shared'
+  cpus = 1
