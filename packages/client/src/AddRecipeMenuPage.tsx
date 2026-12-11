@@ -1,3 +1,4 @@
+/* eslint-disable test-colocation/exact-base-name -- this file is the directory's first source file, so the rule reports the AppShellPage.banners.stories.tsx companion here; that split stories file carries its own disable with the rationale (#858 tranche 13) */
 import {
   AddRecipeMenuPage as AddRecipeMenuPageView,
   type AddRecipeMenuPageProps,

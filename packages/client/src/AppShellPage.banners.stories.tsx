@@ -1,3 +1,4 @@
+/* eslint-disable test-colocation/exact-base-name -- split from AppShellPage.stories.tsx for the file line limit; same component and Storybook title, so there is no AppShellPage.banners source module for this companion to colocate with (#858 tranche 13) */
 import type {Meta, StoryObj} from '@storybook/react-vite';
 import {useState, type ReactNode} from 'react';
 import {Text} from 'tamagui';
