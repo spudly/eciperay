@@ -11,6 +11,7 @@ describe('recipeContentUnchanged', () => {
     const version = {
       ingredients: [makeIngredient()],
       instructions: [makeInstruction()],
+      tips: [],
     };
     expect(recipeContentUnchanged(version, makeRecipeInput())).toBe(true);
     expect(
@@ -36,6 +37,7 @@ describe('recipeContentUnchanged', () => {
         {...makeIngredient(), quantity: null, notes: null, isOptional: false},
       ],
       instructions: [makeInstruction()],
+      tips: [],
     };
     expect(
       recipeContentUnchanged(version, {
@@ -88,6 +90,7 @@ describe('recipeContentUnchanged', () => {
     const version = {
       ingredients: [{...makeIngredient(), unit: null}],
       instructions: [makeInstruction()],
+      tips: [],
     };
     expect(
       recipeContentUnchanged(version, {
