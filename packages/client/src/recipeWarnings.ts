@@ -114,6 +114,39 @@ const stepLinksCoverCollective = (
   return unnamedLinked.size >= 2;
 };
 
+const collectStepCollectiveWarnings = (
+  instruction: WarnableRecipe['instructions'][number],
+  ingredientsById: Map<string, WarnableRecipe['ingredients'][number]>,
+  warnedCollectiveTerms: Set<string>,
+  warnings: RecipeWarning[],
+): void => {
+  // Collective terms match as written (no singularization): "add
+  // the cheese" names one ingredient and must not warn, while "add
+  // the cheeses" refers to the group.
+  const stepTokens = new Set(tokenize(instruction.body));
+  const matched = collectiveEntries.filter(
+    entry =>
+      !warnedCollectiveTerms.has(entry.name) &&
+      entry.tokens.every(token => stepTokens.has(token)),
+  );
+  const specificTokens = specificCollectiveTokens(matched);
+  for (const entry of matched) {
+    if (isSuppressedGenericTerm(entry, specificTokens)) continue;
+    // #1081: a collective already resolved by stored links does not
+    // warn at this step. A later step using the same term without
+    // covering links still warns (the term is not marked warned).
+    if (stepLinksCoverCollective(instruction, ingredientsById, stepTokens)) {
+      continue;
+    }
+    warnedCollectiveTerms.add(entry.name);
+    warnings.push({
+      kind: 'collective-mention',
+      term: entry.name,
+      stepNumber: instruction.stepNumber,
+    });
+  }
+};
+
 const collectCollectiveMentionWarnings = (
   instructions: WarnableRecipe['instructions'],
   ingredients: WarnableRecipe['ingredients'],
@@ -124,35 +157,12 @@ const collectCollectiveMentionWarnings = (
     ingredients.map(ingredient => [ingredient.id, ingredient]),
   );
   for (const instruction of instructions) {
-    // Collective terms match as written (no singularization): "add
-    // the cheese" names one ingredient and must not warn, while "add
-    // the cheeses" refers to the group.
-    const stepTokens = new Set(tokenize(instruction.body));
-    const matched = collectiveEntries.filter(
-      entry =>
-        !warnedCollectiveTerms.has(entry.name) &&
-        entry.tokens.every(token => stepTokens.has(token)),
+    collectStepCollectiveWarnings(
+      instruction,
+      ingredientsById,
+      warnedCollectiveTerms,
+      warnings,
     );
-    const specificTokens = specificCollectiveTokens(matched);
-    for (const entry of matched) {
-      if (isSuppressedGenericTerm(entry, specificTokens)) {
-        continue;
-      }
-      // #1081: a collective already resolved by stored links does not
-      // warn at this step. A later step using the same term without
-      // covering links still warns (the term is not marked warned).
-      if (
-        stepLinksCoverCollective(instruction, ingredientsById, stepTokens)
-      ) {
-        continue;
-      }
-      warnedCollectiveTerms.add(entry.name);
-      warnings.push({
-        kind: 'collective-mention',
-        term: entry.name,
-        stepNumber: instruction.stepNumber,
-      });
-    }
   }
   return warnings;
 };

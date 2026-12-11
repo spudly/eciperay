@@ -611,8 +611,8 @@ describe('computeRecipeWarnings — collective mentions (#768)', () => {
       ),
     );
     expect(warnings).toEqual([
-      {kind: 'collective-mention', term: 'spices', stepNumber: 1},
       {kind: 'unmentioned-ingredient', ingredientName: 'Paprika'},
+      {kind: 'collective-mention', term: 'spices', stepNumber: 1},
     ]);
   });
 
