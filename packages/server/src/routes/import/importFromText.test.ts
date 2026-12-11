@@ -55,9 +55,12 @@ const mockSaveFlow = () => {
     // Duplicate check (#296): no candidates in the user's library.
     .mockResolvedValueOnce(makeQueryResult([]))
     .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-    .mockResolvedValue(
-      makeQueryResult([makeRecipeDetailRow({title: 'Pasted Pasta'})]),
-    );
+    .mockImplementation((async (sql, params) =>
+      sql.startsWith('select id from ingredients')
+        ? makeQueryResult(
+            ((params?.[1] ?? []) as string[]).map(id => ({id}))
+          )
+        : makeQueryResult([makeRecipeDetailRow({title: 'Pasted Pasta'})])) as typeof mockQuery);
 };
 
 // An existing library recipe identical to what CLAUDE_RESPONSE parses to.
@@ -175,9 +178,12 @@ describe('POST /recipes/import/text', () => {
     mockQuery
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-      .mockResolvedValue(
-        makeQueryResult([makeRecipeDetailRow({title: 'Pasted Pasta'})]),
-      );
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id}))
+            )
+          : makeQueryResult([makeRecipeDetailRow({title: 'Pasted Pasta'})])) as typeof mockQuery);
     const res = await request(getApp())
       .post('/api/recipes/import/text')
       .set('Authorization', 'Bearer valid-token')
@@ -234,11 +240,12 @@ describe('POST /recipes/import/text', () => {
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-      .mockResolvedValue(
-        makeQueryResult([
-          makeRecipeDetailRow({title: 'Pasted Pasta', image_url: bucketUrl}),
-        ]),
-      );
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id}))
+            )
+          : makeQueryResult([makeRecipeDetailRow({title: 'Pasted Pasta', image_url: bucketUrl})])) as typeof mockQuery);
     const res = await request(getApp())
       .post('/api/recipes/import/text')
       .set('Authorization', 'Bearer valid-token')
@@ -332,11 +339,12 @@ describe('POST /recipes/import/text', () => {
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-      .mockResolvedValue(
-        makeQueryResult([
-          makeRecipeDetailRow({title: 'Pasted Pasta', image_url: bucketUrl}),
-        ]),
-      );
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id}))
+            )
+          : makeQueryResult([makeRecipeDetailRow({title: 'Pasted Pasta', image_url: bucketUrl})])) as typeof mockQuery);
     const res = await request(getApp())
       .post('/api/recipes/import/text')
       .set('Authorization', 'Bearer valid-token')
@@ -492,9 +500,12 @@ describe('POST /recipes/import/text', () => {
             ]) as unknown as QueryResult<T>;
           },
         )
-        .mockResolvedValue(
-          makeQueryResult([makeRecipeDetailRow({title: 'Pasted Pasta'})]),
-        );
+        .mockImplementation((async (sql, params) =>
+          sql.startsWith('select id from ingredients')
+            ? makeQueryResult(
+                ((params?.[1] ?? []) as string[]).map(id => ({id}))
+              )
+            : makeQueryResult([makeRecipeDetailRow({title: 'Pasted Pasta'})])) as typeof mockQuery);
 
       const res = await request(getApp())
         .post('/api/recipes/import/text')
@@ -673,13 +684,23 @@ describe('POST /recipes/import/text', () => {
       // Duplicate check (#296): no candidates in the user's library.
       .mockResolvedValueOnce(makeQueryResult([]))
       // Save: lineage, version, provenance update (#609), active
-      // version, ingredients, instructions, then the save's own
-      // detail query.
+      // version, ingredients, the ingredient-existence lookup for the
+      // deterministic links (#1078), instructions, then the save's
+      // own detail query.
       .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
       .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-1'}]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([]))
+      .mockImplementationOnce(
+        async <T extends QueryResultRow>(
+          _sql: string,
+          params?: unknown[],
+        ): Promise<QueryResult<T>> => {
+          const ids = (params?.[1] ?? []) as string[];
+          return makeQueryResult(ids.map(id => ({id}))) as unknown as QueryResult<T>;
+        },
+      )
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(
         makeQueryResult([makeRecipeDetailRow({title: 'Pasted Pasta'})]),
