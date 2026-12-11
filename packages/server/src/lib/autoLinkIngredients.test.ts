@@ -119,6 +119,7 @@ describe('isImportCreatedVia (#1078)', () => {
 describe('applyImportAiIngredientLinks (#1078)', () => {
   test('persists the AI proposal as stored instruction references', async () => {
     mockLinkIngredientsWithAi.mockResolvedValue({
+      resolvedCollectives: [],
       links: [{instructionId: 'instruction-uuid-1', ingredientIds: ['ingredient-uuid-1']}],
       unreferencedIngredientIds: [],
       source: 'ai',
@@ -138,6 +139,7 @@ describe('applyImportAiIngredientLinks (#1078)', () => {
 
   test('persists a matcher-only fallback proposal the same way (#1077)', async () => {
     mockLinkIngredientsWithAi.mockResolvedValue({
+      resolvedCollectives: [],
       links: [{instructionId: 'instruction-uuid-1', ingredientIds: []}],
       unreferencedIngredientIds: ['ingredient-uuid-1'],
       source: 'matcher-only',
