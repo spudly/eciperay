@@ -78,7 +78,9 @@ describe('loadRecipesPageData', () => {
     // The list queries run against the LOCAL user id from the upsert,
     // with the client's first-page size (20).
     const listCalls = mockQuery.mock.calls.filter(
-      ([sql]) => !String(sql).includes('insert into users'),
+      ([sql]) =>
+        !String(sql).includes('insert into users') &&
+        !String(sql).includes('where supabase_uid = $1'),
     );
     for (const [, values] of listCalls) {
       expect(values).toContain(20);

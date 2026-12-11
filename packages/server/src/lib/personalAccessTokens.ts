@@ -96,20 +96,39 @@ export const revokePersonalAccessToken = async (
 
 /**
  * Resolve the owning user for a personal access token. Returns null for unknown
- * or revoked tokens. Touches last_used_at on success.
+ * or revoked tokens. Touches last_used_at on success, throttled to at
+ * most once per hour per token: the touch used to be an unconditional
+ * UPDATE on every authenticated request — a write holding a pooler
+ * connection on the auth hot path, the same write-per-request pressure
+ * behind the session-pool saturation in issues #736 / #982 (the #982
+ * timeout fingerprint recurred through this sub-path on 2026-12-10).
+ * When the throttled touch updates no row, a plain select distinguishes
+ * "token exists but was touched recently" from unknown/revoked, so
+ * revocation is still checked on every request.
  */
 export const resolveUserByPersonalAccessToken = async (
   token: string,
   queryFn: QueryFn,
 ): Promise<TokenUser | null> => {
+  const tokenHash = hashToken(token);
   const used = await queryFn<{user_id: string}>(
     `update personal_access_tokens
      set last_used_at = now()
      where token_hash = $1 and revoked_at is null
+       and (last_used_at is null or last_used_at < now() - interval '1 hour')
      returning user_id`,
-    [hashToken(token)],
+    [tokenHash],
   );
-  const tokenRow = used.rows[0];
+  let tokenRow = used.rows[0];
+  if (!tokenRow) {
+    const existing = await queryFn<{user_id: string}>(
+      `select user_id
+       from personal_access_tokens
+       where token_hash = $1 and revoked_at is null`,
+      [tokenHash],
+    );
+    tokenRow = existing.rows[0];
+  }
   if (!tokenRow) {
     return null;
   }

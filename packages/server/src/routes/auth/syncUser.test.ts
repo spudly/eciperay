@@ -25,7 +25,11 @@ describe('POST /auth/sync', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({displayName: 'Test User'});
     expect(res.status).toBe(200);
-    expect(mockQuery).toHaveBeenCalledTimes(1);
+    // Read-first resolution (#736): the stored-row lookup runs first;
+    // the fixture row's email differs from the authenticated email, so
+    // the upsert still runs to reconcile it.
+    expect(mockQuery).toHaveBeenCalledTimes(2);
+    expect(mockQuery.mock.calls[1]?.[0]).toContain('insert into users');
   });
 
   test('returns 401 when Authorization header is missing', async () => {
@@ -107,16 +111,27 @@ describe('POST /auth/sync', () => {
     nockSupabaseGetUser('user-uuid-1');
     nockSupabaseGetUser('user-uuid-1');
     // Simulate Postgres for two racing first-login inserts of the same
-    // new user: one insert violates users_pkey (issue #157) while the
-    // other creates the row; the loser must retry and succeed.
-    mockQuery.mockRejectedValueOnce(
-      Object.assign(
-        new Error(
-          'duplicate key value violates unique constraint "users_pkey"',
-        ),
-        {code: '23505', constraint: 'users_pkey'},
-      ),
-    );
+    // new user: the read-first lookup finds no row for either, one
+    // insert violates users_pkey (issue #157) while the other creates
+    // the row; the loser must retry and succeed.
+    let insertAttempts = 0;
+    mockQuery.mockImplementation(((sql: string) => {
+      if (String(sql).includes('insert into users')) {
+        insertAttempts += 1;
+        if (insertAttempts === 1) {
+          return Promise.reject(
+            Object.assign(
+              new Error(
+                'duplicate key value violates unique constraint "users_pkey"',
+              ),
+              {code: '23505', constraint: 'users_pkey'},
+            ),
+          );
+        }
+        return Promise.resolve(makeQueryResult([makeUser()]));
+      }
+      return Promise.resolve(makeQueryResult([]));
+    }) as typeof mockQuery);
     const app = getApp();
     const [first, second] = await Promise.all([
       request(app)

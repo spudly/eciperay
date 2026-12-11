@@ -171,7 +171,11 @@ describe('account personal access token routes', () => {
   });
 
   test('a revoked personal access token is rejected', async () => {
-    mockQuery.mockResolvedValueOnce(makeQueryResult([]));
+    // The throttled last_used_at touch updates no row, and the
+    // follow-up existence select finds no live token either.
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]));
 
     const res = await request(getApp())
       .get('/api/account/personal-access-tokens')
