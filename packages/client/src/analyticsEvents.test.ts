@@ -11,6 +11,7 @@ describe('analyticsEvents', () => {
       'recipe_created',
       'recipe_deleted',
       'recipe_imported',
+      'import_review_opened',
       'share_intent_received',
       'share_intent_held',
       'share_intent_delivered',
@@ -41,6 +42,7 @@ describe('analyticsEvents', () => {
       recipe_created: {recipe_id: 'recipe-1', source: 'manual'},
       recipe_deleted: {recipe_id: 'recipe-1'},
       recipe_imported: {recipe_id: 'recipe-1', source: 'url'},
+      import_review_opened: {recipe_id: 'recipe-1'},
       share_intent_received: {
         kind: 'url',
         has_text: true,

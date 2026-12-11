@@ -21,6 +21,7 @@ export type AnalyticsEventProperties = {
   recipe_created: {recipe_id: string; source: RecipeCreateSource};
   recipe_deleted: {recipe_id: string};
   recipe_imported: {recipe_id: string; source: RecipeImportSource};
+  import_review_opened: {recipe_id: string};
   share_intent_received: {
     kind: 'image' | 'url' | 'text' | 'none';
     has_text: boolean;
@@ -54,6 +55,7 @@ export const ANALYTICS_EVENT_NAMES = [
   'recipe_created',
   'recipe_deleted',
   'recipe_imported',
+  'import_review_opened',
   'share_intent_received',
   'share_intent_held',
   'share_intent_delivered',
