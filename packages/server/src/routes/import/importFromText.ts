@@ -79,6 +79,10 @@ export const importFromText = async (
   if (!body.ok) {
     return;
   }
+  // #1056: an optional source URL rides through exactly as the URL
+  // import threads its URL — into the parse, into the prepared input,
+  // and (via deriveRecipeProvenance) into the provenance record.
+  const sourceUrl = body.data.sourceUrl ?? null;
   const {html, imageCandidate} = normalizePastedRecipeHtml(body.data.text);
   const plainText = htmlToText(html);
   if (plainText.length === 0) {
@@ -117,7 +121,7 @@ export const importFromText = async (
     // starting), instead of leaving the provider call running after
     // the quota refund below.
     parsed = await withTimeoutSignal(
-      signal => parseWithClaude(plainText, null, undefined, signal),
+      signal => parseWithClaude(plainText, sourceUrl, undefined, signal),
       parseTimeoutMs(),
       'recipe text parse',
     );
@@ -152,6 +156,7 @@ export const importFromText = async (
             recipe: rewordAttempt.recipe,
             userId: req.userId,
             queryFn,
+            options: {sourceUrl},
             signal,
             onDroppedSourceTagNames: names => {
               droppedSourceTagNames = names;

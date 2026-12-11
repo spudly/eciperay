@@ -82,6 +82,58 @@ describe('POST /recipes/import/text', () => {
     expect(responseBody(res).title).toBe('Pasted Pasta');
   });
 
+  test('persists sourceUrl with URL-import provenance when supplied (#1056)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nockAnthropicMessage(CLAUDE_RESPONSE);
+    mockSaveFlow();
+    const res = await request(getApp())
+      .post('/api/recipes/import/text')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({
+        text: 'Pasta\n\nIngredients:\n200g pasta\n\nBoil pasta.',
+        sourceUrl: 'https://example.com/pasted-pasta',
+      });
+    expect(res.status).toBe(201);
+    const provenanceCall = mockQuery.mock.calls.find(args =>
+      args[0].includes('set provenance_source'),
+    );
+    expect(provenanceCall?.[1]?.slice(0, 4)).toEqual([
+      'recipe-uuid-1',
+      'import_url',
+      'https://example.com/pasted-pasta',
+      null,
+    ]);
+    // The version row itself carries the source link.
+    const versionCall = mockQuery.mock.calls.find(
+      args =>
+        typeof args[0] === 'string' &&
+        args[0].includes('insert into recipe_versions') &&
+        Array.isArray(args[1]) &&
+        args[1].includes('https://example.com/pasted-pasta'),
+    );
+    expect(versionCall).toBeDefined();
+  });
+
+  test('keeps bare import_text provenance when no sourceUrl is supplied (#1056)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nockAnthropicMessage(CLAUDE_RESPONSE);
+    mockSaveFlow();
+    const res = await request(getApp())
+      .post('/api/recipes/import/text')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({text: 'Pasta\n\nIngredients:\n200g pasta\n\nBoil pasta.'});
+    expect(res.status).toBe(201);
+    const provenanceCall = mockQuery.mock.calls.find(args =>
+      args[0].includes('set provenance_source'),
+    );
+    expect(provenanceCall?.[1]?.slice(0, 4)).toEqual([
+      'recipe-uuid-1',
+      'import_text',
+      null,
+      null,
+    ]);
+  });
+
   test('returns 409 with the duplicate warning when the recipe already exists (#296)', async () => {
     nockSupabaseGetUser('user-uuid-1');
     nockAnthropicMessage(CLAUDE_RESPONSE);

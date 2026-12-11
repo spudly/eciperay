@@ -75,6 +75,28 @@ describe('ImportTextScreen', () => {
     });
   });
 
+  test('passes an optional source URL to the text import (#1056)', async () => {
+    mockImportText.mockResolvedValue(makeRecipeDetail({id: 'imported-url'}));
+    const {getByPlaceholderText, getByText} = await renderWithProviders(
+      <ImportTextScreen {...stackProps} />,
+    );
+    await fireEvent.changeText(
+      getByPlaceholderText('Paste your recipe here…'),
+      'Pasta\n\nBoil water.',
+    );
+    await fireEvent.changeText(
+      getByPlaceholderText('Source URL (optional)'),
+      'https://example.com/recipe',
+    );
+    await fireEvent.press(getByText('Import'));
+    await waitFor(() => {
+      expect(mockImportText).toHaveBeenCalledWith('Pasta\n\nBoil water.', {
+        allowDuplicate: false,
+        sourceUrl: 'https://example.com/recipe',
+      });
+    });
+  });
+
   test('warns on a duplicate, then imports anyway on resubmit (#296)', async () => {
     const duplicateError = Object.assign(
       new Error(

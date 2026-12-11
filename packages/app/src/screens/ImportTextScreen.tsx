@@ -6,6 +6,7 @@ import {
 import {useLingui} from '@lingui/react';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useState} from 'react';
+import {TextInput} from 'react-native';
 
 import {eciperay} from '../lib/api';
 import type {AddStackParamList} from '../navigation/types';
@@ -16,6 +17,9 @@ export const ImportTextScreen = ({navigation, route}: Props) => {
   const {i18n} = useLingui();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Optional source link for the pasted recipe (#1056), collected by
+  // the host until the DS ImportTextPage renders the field itself.
+  const [sourceUrl, setSourceUrl] = useState('');
   // Text that already drew the duplicate warning (#296): submitting the
   // same text again means "import anyway" and creates a second copy.
   const [duplicateWarnedText, setDuplicateWarnedText] = useState<string | null>(
@@ -27,9 +31,16 @@ export const ImportTextScreen = ({navigation, route}: Props) => {
     setLoading(true);
     setError(null);
     try {
-      const recipe = await eciperay.import.importText(text, {
-        allowDuplicate: duplicateWarnedText === text,
-      });
+      const trimmedSourceUrl = sourceUrl.trim();
+      const recipe = await eciperay.import.importText(
+        text,
+        trimmedSourceUrl
+          ? {
+              allowDuplicate: duplicateWarnedText === text,
+              sourceUrl: trimmedSourceUrl,
+            }
+          : {allowDuplicate: duplicateWarnedText === text},
+      );
       analytics.track('recipe_imported', {
         recipe_id: recipe.id,
         source: 'text',
@@ -46,15 +57,26 @@ export const ImportTextScreen = ({navigation, route}: Props) => {
   };
 
   return (
-    <ImportTextPage
-      // Text shared into the app (#749) pre-loads the page's field via
-      // the DS page's initialText prop (DS #956).
-      initialText={route.params?.sharedText}
-      loading={loading}
-      error={error}
-      onSubmit={text => {
-        void handleImport(text);
-      }}
-    />
+    <>
+      <TextInput
+        accessibilityLabel="Source URL"
+        placeholder="Source URL (optional)"
+        value={sourceUrl}
+        onChangeText={setSourceUrl}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="url"
+      />
+      <ImportTextPage
+        // Text shared into the app (#749) pre-loads the page's field via
+        // the DS page's initialText prop (DS #956).
+        initialText={route.params?.sharedText}
+        loading={loading}
+        error={error}
+        onSubmit={text => {
+          void handleImport(text);
+        }}
+      />
+    </>
   );
 };

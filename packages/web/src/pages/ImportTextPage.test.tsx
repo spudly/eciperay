@@ -33,6 +33,30 @@ describe('ImportTextPage', () => {
     });
   });
 
+  test('passes an optional source URL to the text import (#1056)', async () => {
+    const importText = vi.spyOn(eciperay.import, 'importText');
+    await renderWithProviders(
+      <Routes>
+        <Route path="/add/text" element={<ImportTextPage />} />
+        <Route path="/import/review/:recipeId" element={<div>Review</div>} />
+      </Routes>,
+      {route: '/add/text'},
+    );
+    await userEvent.type(getEditor(), 'Pasta\n\nBoil water.');
+    await userEvent.type(
+      screen.getByLabelText('Source URL (optional)'),
+      'https://example.com/recipe',
+    );
+    await userEvent.click(screen.getByText('Import'));
+    await waitFor(() => {
+      expect(screen.getByText('Review')).toBeInTheDocument();
+    });
+    expect(importText).toHaveBeenCalledWith('Pasta\n\nBoil water.', {
+      allowDuplicate: false,
+      sourceUrl: 'https://example.com/recipe',
+    });
+  });
+
   test('shows error on failure', async () => {
     server.use(
       http.post('http://localhost:8080/api/recipes/import/text', () =>

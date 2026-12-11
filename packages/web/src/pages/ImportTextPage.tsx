@@ -13,6 +13,9 @@ export const ImportTextPage = () => {
   const {i18n} = useLingui();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Optional source link for the pasted recipe (#1056), collected by
+  // the host until the DS ImportTextPage renders the field itself.
+  const [sourceUrl, setSourceUrl] = useState('');
   // Text that already drew the duplicate warning (#296): submitting the
   // same text again means "import anyway" and creates a second copy.
   const [duplicateWarnedText, setDuplicateWarnedText] = useState<string | null>(
@@ -25,9 +28,16 @@ export const ImportTextPage = () => {
     setLoading(true);
     setError(null);
     try {
-      const recipe = await eciperay.import.importText(text, {
-        allowDuplicate: duplicateWarnedText === text,
-      });
+      const trimmedSourceUrl = sourceUrl.trim();
+      const recipe = await eciperay.import.importText(
+        text,
+        trimmedSourceUrl
+          ? {
+              allowDuplicate: duplicateWarnedText === text,
+              sourceUrl: trimmedSourceUrl,
+            }
+          : {allowDuplicate: duplicateWarnedText === text},
+      );
       analytics.track('recipe_imported', {
         recipe_id: recipe.id,
         source: 'text',
@@ -44,12 +54,25 @@ export const ImportTextPage = () => {
   };
 
   return (
-    <ImportTextPageView
-      loading={loading}
-      error={error}
-      onSubmit={text => {
-        void handleImport(text);
-      }}
-    />
+    <>
+      <label>
+        Source URL (optional)
+        <input
+          type="url"
+          value={sourceUrl}
+          onChange={event => {
+            setSourceUrl(event.target.value);
+          }}
+          placeholder="https://example.com/recipe"
+        />
+      </label>
+      <ImportTextPageView
+        loading={loading}
+        error={error}
+        onSubmit={text => {
+          void handleImport(text);
+        }}
+      />
+    </>
   );
 };

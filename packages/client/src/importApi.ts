@@ -22,7 +22,21 @@ export const isDuplicateRecipeError = (error: unknown): boolean =>
 export type ImportOptions = {
   /** Import even though the recipe duplicates an existing library entry. */
   allowDuplicate?: boolean;
+  /**
+   * Source link for a text import (#1056): where the pasted recipe came
+   * from. Sent only by `importText`; the server records it as the
+   * recipe's sourceUrl with URL-import provenance (#609).
+   */
+  sourceUrl?: string;
 };
+
+type ImportBundle = RecipeExportBundle | Pick<RecipeExportBundle, 'recipes'>;
+
+const importBulkRequest = (client: ApiClient, bundle: ImportBundle) =>
+  client.fetch<BulkImportResult>('/recipes/import/bulk', {
+    method: 'POST',
+    body: JSON.stringify(bundle),
+  });
 
 export const createImportApi = (client: ApiClient) => ({
   importUrl: (url: string, options?: ImportOptions) =>
@@ -41,13 +55,11 @@ export const createImportApi = (client: ApiClient) => ({
   importText: (text: string, options?: ImportOptions) =>
     client.fetch<RecipeDetail & CreateRecipeResult>('/recipes/import/text', {
       method: 'POST',
-      body: JSON.stringify({text, allowDuplicate: options?.allowDuplicate}),
+      body: JSON.stringify({
+        text,
+        allowDuplicate: options?.allowDuplicate,
+        sourceUrl: options?.sourceUrl,
+      }),
     }),
-  importBulk: (
-    bundle: RecipeExportBundle | Pick<RecipeExportBundle, 'recipes'>,
-  ) =>
-    client.fetch<BulkImportResult>('/recipes/import/bulk', {
-      method: 'POST',
-      body: JSON.stringify(bundle),
-    }),
+  importBulk: (bundle: ImportBundle) => importBulkRequest(client, bundle),
 });
