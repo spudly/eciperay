@@ -1549,7 +1549,7 @@ export const RecipeFormHost = ({
           ingredientLinks contract has no slot for resolutions) —
           the same host-section pattern as the DQ page's linking
           notice. Empty when no suggestion resolved a collective. */}
-      {!contentLocked && aiResolvedCollectives.length > 0 && (
+      {aiResolvedCollectives.length > 0 && (
         <section aria-label="Resolved collective references">
           <h2>Resolved collective references</h2>
           <p>
