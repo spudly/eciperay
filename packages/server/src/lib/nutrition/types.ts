@@ -21,14 +21,14 @@ export type Per100gValues = {
 
 export type UsdaDataset = 'foundation' | 'sr_legacy' | 'branded';
 
-type NutritionProvenance =
+export type IngredientNutritionProvenance =
   | 'usda_fdc'
   | 'open_food_facts'
   | 'ai-estimate';
 
 /** One source entry, mapped from a raw USDA or OFF payload. */
 export type NutritionCandidate = {
-  provenance: Exclude<NutritionProvenance, 'ai-estimate'>;
+  provenance: Exclude<IngredientNutritionProvenance, 'ai-estimate'>;
   /** FDC fdcId for USDA, product code for OFF. Stored as `source_ref`. */
   sourceRef: string;
   /** USDA dataset; null for OFF. Stored as `source_dataset`. */
@@ -53,12 +53,14 @@ export type IngredientNutritionRow = {
   fatG: number | null;
   sodiumMg: number | null;
   sugarG: number | null;
-  provenance: NutritionCandidate['provenance'];
-  sourceRef: string;
+  provenance: IngredientNutritionProvenance;
+  /** FDC fdcId / OFF code; null for AI estimates (no source entry). */
+  sourceRef: string | null;
   sourceDataset: UsdaDataset | null;
   sourceBrand: string | null;
-  matchStatus: 'auto' | 'unconfirmed';
-  matchedName: string;
+  matchStatus: 'auto' | 'confirmed' | 'unconfirmed';
+  /** The source entry's name; null for AI estimates. */
+  matchedName: string | null;
   lastCheckedAt: string;
 };
 

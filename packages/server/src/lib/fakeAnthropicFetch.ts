@@ -19,6 +19,8 @@
  *   "Imported Soup" heading, so the canned payload produces exactly those.
  * - Tag selection (selectTagsForRecipe): an empty selection.
  * - Nutrition estimate (refreshRecipeNutrition): fixed plausible values.
+ * - Per-ingredient nutrition estimate (#1051 AI tier): fixed plausible
+ *   per-100g values.
  * - Description fallback (parseWithClaude's generateDescription): one plain
  *   sentence.
  * - Substitutions (getSubstitutions): one generic entry.
@@ -74,6 +76,19 @@ const NUTRITION_TEXT = JSON.stringify({
   sugarG: 1,
   sodiumMg: 480,
   preparedWeightG: 500,
+  disclaimer:
+    'Fake estimate from the canned AI transport (ECIPERAY_AI_FAKE=1); ' +
+    'not a real nutrition analysis.',
+});
+
+const INGREDIENT_NUTRITION_TEXT = JSON.stringify({
+  calories: 165,
+  proteinG: 31,
+  carbsG: 0,
+  fatG: 3.6,
+  fiberG: 0,
+  sugarG: 0,
+  sodiumMg: 74,
   disclaimer:
     'Fake estimate from the canned AI transport (ECIPERAY_AI_FAKE=1); ' +
     'not a real nutrition analysis.',
@@ -208,6 +223,9 @@ const cannedTextFor = ({systemText, userText}: CannedRequest): string => {
   }
   if (systemText.includes('Write one appetizing sentence')) {
     return DESCRIPTION_TEXT;
+  }
+  if (userText.includes('Estimate nutrition per 100g for the ingredient')) {
+    return INGREDIENT_NUTRITION_TEXT;
   }
   if (userText.includes('Estimate nutrition per serving')) {
     return NUTRITION_TEXT;

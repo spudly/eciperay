@@ -10,6 +10,7 @@ import {
 } from './fakeAnthropicFetch.js';
 import {parseWithClaude} from './parseWithClaude.js';
 import {
+  AiIngredientNutritionResponseSchema,
   AiNutritionResponseSchema,
   AiSubstitutionsResponseSchema,
   RecipeImportSchema,
@@ -253,6 +254,34 @@ describe('fakeAnthropicFetch canned responses', () => {
       sugarG: 1,
       sodiumMg: 480,
       preparedWeightG: 500,
+      disclaimer:
+        'Fake estimate from the canned AI transport (ECIPERAY_AI_FAKE=1); ' +
+        'not a real nutrition analysis.',
+    });
+  });
+
+  test('answers the per-ingredient nutrition prompt with schema-valid per-100g values', async () => {
+    const {message} = await postMessages({
+      messages: [
+        {
+          role: 'user',
+          content:
+            'Estimate nutrition per 100g for the ingredient "chicken breast".',
+        },
+      ],
+    });
+    const nutrition = parseAiJson(
+      AiIngredientNutritionResponseSchema,
+      responseText(message),
+    );
+    expect(nutrition).toEqual({
+      calories: 165,
+      proteinG: 31,
+      carbsG: 0,
+      fatG: 3.6,
+      fiberG: 0,
+      sugarG: 0,
+      sodiumMg: 74,
       disclaimer:
         'Fake estimate from the canned AI transport (ECIPERAY_AI_FAKE=1); ' +
         'not a real nutrition analysis.',

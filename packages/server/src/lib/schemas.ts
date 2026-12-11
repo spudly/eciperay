@@ -335,6 +335,23 @@ export const AiIngredientLinksResponseSchema = z.object({
     .optional(),
 });
 
+/**
+ * Per-100g values for ONE ingredient — the #1051 AI-estimate tier.
+ * Same nutrient fields as the whole-recipe schema, minus the
+ * recipe-level prepared weight: an estimate row stores per-100g
+ * values in the ingredient_nutrition cache, like a USDA/OFF row.
+ */
+export const AiIngredientNutritionResponseSchema = z.object({
+  calories: z.number().nonnegative(),
+  proteinG: z.number().nonnegative(),
+  carbsG: z.number().nonnegative(),
+  fatG: z.number().nonnegative(),
+  fiberG: z.number().nonnegative().nullable(),
+  sugarG: z.number().nonnegative().nullable(),
+  sodiumMg: z.number().nonnegative().nullable(),
+  disclaimer: z.string(),
+});
+
 export const AiNutritionResponseSchema = z.object({
   calories: z.number().nonnegative(),
   proteinG: z.number().nonnegative(),
