@@ -109,10 +109,10 @@ describe('LandingPage', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', {name: 'Download on the App Store'}),
-    ).toHaveAttribute('href', '/get-the-app');
+    ).toHaveAttribute('href', '/app-store');
     expect(
       screen.getByRole('link', {name: 'Get it on Google Play'}),
-    ).toHaveAttribute('href', '/get-the-app');
+    ).toHaveAttribute('href', '/google-play');
     fireEvent.click(
       screen.getByRole('button', {name: 'Dismiss install banner'}),
     );
