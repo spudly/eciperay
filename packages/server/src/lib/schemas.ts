@@ -204,6 +204,10 @@ export const IMPORT_TEXT_PLAIN_MAX = 100_000;
 
 export const ImportTextSchema = z.object({
   text: z.string().min(1).max(IMPORT_TEXT_REQUEST_MAX),
+  // Optional source link for pasted text (#1056): validated with the
+  // same z.url() the URL-import schema applies to its `url`, so a text
+  // import can record where the recipe came from (#609 provenance).
+  sourceUrl: z.url().optional(),
   allowDuplicate: z.boolean().optional(),
 });
 

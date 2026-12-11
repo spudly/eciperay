@@ -114,6 +114,27 @@ describe('ImportTextSchema', () => {
       ImportTextSchema.parse({text: 'x'.repeat(10_000_001)}),
     ).toThrow(z.ZodError);
   });
+
+  test('accepts an optional valid sourceUrl (#1056)', () => {
+    expect(
+      ImportTextSchema.parse({
+        text: 'Pasta recipe',
+        sourceUrl: 'https://example.com/recipe',
+      }).sourceUrl,
+    ).toBe('https://example.com/recipe');
+  });
+
+  test('rejects an invalid sourceUrl (#1056)', () => {
+    expect(() =>
+      ImportTextSchema.parse({text: 'Pasta recipe', sourceUrl: 'not-a-url'}),
+    ).toThrow(z.ZodError);
+  });
+
+  test('leaves sourceUrl absent when not supplied (#1056)', () => {
+    expect(
+      ImportTextSchema.parse({text: 'Pasta recipe'}).sourceUrl,
+    ).toBeUndefined();
+  });
 });
 
 describe('ImportAiSchema', () => {

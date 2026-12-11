@@ -30,7 +30,12 @@ export const deriveRecipeProvenance = (
   explicitDetail?: string | null,
 ): RecipeProvenance => {
   const source = SOURCE_BY_CREATED_VIA[createdVia];
-  if (source === 'import_url') {
+  // #1056 (Stephen's approved provenance decision, 2026-12-10): a text
+  // import that carries a source URL records provenance exactly as a
+  // URL import does — the source is the URL; the import method stays
+  // visible via createdVia ('import_text'). Bare text imports keep the
+  // import_text provenance below.
+  if (source === 'import_url' || (source === 'import_text' && input.sourceUrl)) {
     const detail = input.sourceUrl ?? explicitDetail ?? null;
     if (!detail) {
       throw new RecipeProvenanceError(
@@ -50,7 +55,7 @@ export const deriveRecipeProvenance = (
         'Provenance detail for a website source must be an http(s) URL',
       );
     }
-    return {source, detail};
+    return {source: 'import_url', detail};
   }
   if (source === 'import_cookbook_photo' || source === 'other') {
     return {source, detail: explicitDetail?.trim() ? explicitDetail.trim() : null};

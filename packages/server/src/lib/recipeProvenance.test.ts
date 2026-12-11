@@ -29,6 +29,24 @@ describe('deriveRecipeProvenance (#609)', () => {
     ).toEqual({source: 'import_url', detail: 'https://example.com/recipe'});
   });
 
+  test('text imports with a source URL match URL-import provenance (#1056)', () => {
+    expect(
+      deriveRecipeProvenance('import_text', {
+        sourceUrl: 'https://example.com/recipe',
+      }),
+    ).toEqual({source: 'import_url', detail: 'https://example.com/recipe'});
+    expect(() =>
+      deriveRecipeProvenance('import_text', {sourceUrl: 'ftp://example.com/x'}),
+    ).toThrow(RecipeProvenanceError);
+  });
+
+  test('bare text imports keep import_text provenance (#1056)', () => {
+    expect(deriveRecipeProvenance('import_text', {sourceUrl: null})).toEqual({
+      source: 'import_text',
+      detail: null,
+    });
+  });
+
   test('URL imports without a source URL are rejected', () => {
     expect(() =>
       deriveRecipeProvenance('import_url', {sourceUrl: null}),

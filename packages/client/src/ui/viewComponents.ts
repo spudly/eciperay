@@ -94,7 +94,10 @@ export type ImportReviewViewProps = {
 export type ImportTextViewProps = {
   loading: boolean;
   error?: string | null;
-  onSubmit: (text: string) => void;
+  /** Optional source link for the pasted recipe (#1056), when the view renders the field. */
+  sourceUrl?: string;
+  onSourceUrlChange?: (value: string) => void;
+  onSubmit: (text: string, sourceUrl?: string) => void;
 };
 
 export type ImportUrlViewProps = {

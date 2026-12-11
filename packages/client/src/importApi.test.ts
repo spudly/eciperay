@@ -25,6 +25,20 @@ describe('createImportApi duplicate override (#296)', () => {
     });
   });
 
+  test('sends sourceUrl for a text import when supplied (#1056)', async () => {
+    const {api, fetch} = makeClient();
+    await api.importText('Pasta recipe', {
+      sourceUrl: 'https://example.com/recipe',
+    });
+    expect(fetch).toHaveBeenCalledWith('/recipes/import/text', {
+      method: 'POST',
+      body: JSON.stringify({
+        text: 'Pasta recipe',
+        sourceUrl: 'https://example.com/recipe',
+      }),
+    });
+  });
+
   test('sends allowDuplicate when the user imports anyway', async () => {
     const {api, fetch} = makeClient();
     await api.importText('Pasta recipe', {allowDuplicate: true});
