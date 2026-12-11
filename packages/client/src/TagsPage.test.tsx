@@ -68,9 +68,13 @@ describe('TagsPage', () => {
     await renderWithProviders(
       <TagsPage {...baseProps} onStartEdit={onStartEdit} onDelete={onDelete} />,
     );
-    fireEvent.click(screen.getAllByText('Edit')[0]!);
+    const [editButton] = screen.getAllByText('Edit');
+    if (!editButton) throw new Error('expected an Edit button');
+    fireEvent.click(editButton);
     expect(onStartEdit).toHaveBeenCalledWith(tagsFixture.tags[0]);
-    fireEvent.click(screen.getAllByText('Delete')[0]!);
+    const [deleteButton] = screen.getAllByText('Delete');
+    if (!deleteButton) throw new Error('expected a Delete button');
+    fireEvent.click(deleteButton);
     expect(onDelete).toHaveBeenCalledWith('tag-1');
   });
 
