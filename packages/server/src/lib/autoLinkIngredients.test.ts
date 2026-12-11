@@ -1,5 +1,7 @@
 import {jest} from '@jest/globals';
 
+import type {IngredientInput, InstructionInput} from '@eciperay/types';
+
 import {makeRecipeDetail} from '../test/fixtures/recipe.js';
 import {makeQueryResult} from '../test/fixtures/queryResult.js';
 import {createMockQuery} from '../test/mockQuery.js';
@@ -35,15 +37,17 @@ beforeEach(() => {
 
 describe('withDeterministicIngredientLinks (#1078)', () => {
   test('links ingredients the instruction text mentions, assigning IDs first', () => {
+    const ingredients: IngredientInput[] = [
+      {sortOrder: 0, name: 'Flour', quantity: 2, unit: 'cups', notes: null, isOptional: false},
+      {sortOrder: 1, name: 'Sugar', quantity: 1, unit: 'cup', notes: null, isOptional: false},
+    ];
+    const instructions: InstructionInput[] = [
+      {stepNumber: 1, body: 'Whisk the flour and sugar together.'},
+      {stepNumber: 2, body: 'Preheat the oven.'},
+    ];
     const result = withDeterministicIngredientLinks({
-      ingredients: [
-        {sortOrder: 0, name: 'Flour', quantity: 2, unit: 'cups', notes: null, isOptional: false},
-        {sortOrder: 1, name: 'Sugar', quantity: 1, unit: 'cup', notes: null, isOptional: false},
-      ],
-      instructions: [
-        {stepNumber: 1, body: 'Whisk the flour and sugar together.'},
-        {stepNumber: 2, body: 'Preheat the oven.'},
-      ],
+      ingredients,
+      instructions,
     });
     const [flour, sugar] = result.ingredients;
     expect(flour?.id).toEqual(expect.any(String));
@@ -56,19 +60,21 @@ describe('withDeterministicIngredientLinks (#1078)', () => {
   });
 
   test('preserves caller-supplied IDs and unions with existing references', () => {
+    const ingredients: IngredientInput[] = [
+      {id: 'ing-flour', sortOrder: 0, name: 'Flour', quantity: 2, unit: 'cups', notes: null, isOptional: false},
+      {id: 'ing-butter', sortOrder: 1, name: 'Butter', quantity: 1, unit: 'stick', notes: null, isOptional: false},
+    ];
+    const instructions: InstructionInput[] = [
+      {
+        stepNumber: 1,
+        body: 'Melt the butter.',
+        // The author already linked flour by hand; the matcher adds butter.
+        ingredientReferences: ['ing-flour'],
+      },
+    ];
     const result = withDeterministicIngredientLinks({
-      ingredients: [
-        {id: 'ing-flour', sortOrder: 0, name: 'Flour', quantity: 2, unit: 'cups', notes: null, isOptional: false},
-        {id: 'ing-butter', sortOrder: 1, name: 'Butter', quantity: 1, unit: 'stick', notes: null, isOptional: false},
-      ],
-      instructions: [
-        {
-          stepNumber: 1,
-          body: 'Melt the butter.',
-          // The author already linked flour by hand; the matcher adds butter.
-          ingredientReferences: ['ing-flour'],
-        },
-      ],
+      ingredients,
+      instructions,
     });
     expect(result.ingredients.map(i => i.id)).toEqual(['ing-flour', 'ing-butter']);
     expect(result.instructions[0]?.ingredientReferences).toEqual([
@@ -78,7 +84,10 @@ describe('withDeterministicIngredientLinks (#1078)', () => {
   });
 
   test('does not mutate the input and leaves heading rows unlinked', () => {
-    const input = {
+    const input: {
+      ingredients: IngredientInput[];
+      instructions: InstructionInput[];
+    } = {
       ingredients: [
         {sortOrder: 0, name: 'Flour', quantity: 2, unit: 'cups', notes: null, isOptional: false},
       ],

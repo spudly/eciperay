@@ -368,7 +368,12 @@ describe('saveNewRecipeFromInput', () => {
     mockQuery
       .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
       .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-1'}]))
-      .mockResolvedValue(makeQueryResult([makeRecipeDetailRow()]));
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id}))
+            )
+          : makeQueryResult([makeRecipeDetailRow()])) as typeof mockQuery);
     await saveNewRecipeFromInput(
       {
         userId: 'user-uuid-1',

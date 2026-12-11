@@ -75,9 +75,12 @@ describe('import-time rewording (#970)', () => {
         .mockResolvedValueOnce(makeQueryResult([]))
         .mockResolvedValueOnce(makeQueryResult([]))
         .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-        .mockResolvedValue(
-          makeQueryResult([makeRecipeDetailRow({title: 'Pasta'})]),
-        );
+        .mockImplementation((async (sql, params) =>
+          sql.startsWith('select id from ingredients')
+            ? makeQueryResult(
+                ((params?.[1] ?? []) as string[]).map(id => ({id}))
+              )
+            : makeQueryResult([makeRecipeDetailRow({title: 'Pasta'})])) as typeof mockQuery);
     };
 
     test('stores the reworded recipe and lands public on reword success', async () => {
@@ -159,9 +162,12 @@ describe('import-time rewording (#970)', () => {
         .mockResolvedValueOnce(makeQueryResult([]))
         .mockResolvedValueOnce(makeQueryResult([]))
         .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-        .mockResolvedValue(
-          makeQueryResult([makeRecipeDetailRow({title: 'Scanned Cake'})]),
-        );
+        .mockImplementation((async (sql, params) =>
+          sql.startsWith('select id from ingredients')
+            ? makeQueryResult(
+                ((params?.[1] ?? []) as string[]).map(id => ({id}))
+              )
+            : makeQueryResult([makeRecipeDetailRow({title: 'Scanned Cake'})])) as typeof mockQuery);
     };
 
     test('stores the reworded recipe and lands public on reword success', async () => {
@@ -220,9 +226,12 @@ describe('import-time rewording (#970)', () => {
         .mockResolvedValueOnce(makeQueryResult([]))
         .mockResolvedValueOnce(makeQueryResult([]))
         .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-        .mockResolvedValue(
-          makeQueryResult([makeRecipeDetailRow({title: 'Pasted Pasta'})]),
-        );
+        .mockImplementation((async (sql, params) =>
+          sql.startsWith('select id from ingredients')
+            ? makeQueryResult(
+                ((params?.[1] ?? []) as string[]).map(id => ({id}))
+              )
+            : makeQueryResult([makeRecipeDetailRow({title: 'Pasted Pasta'})])) as typeof mockQuery);
     };
 
     test('stores the reworded recipe and lands public on reword success', async () => {

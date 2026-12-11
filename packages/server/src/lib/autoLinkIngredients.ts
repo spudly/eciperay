@@ -83,7 +83,7 @@ export const withDeterministicIngredientLinks = <T extends LinkableInput>(
 };
 
 /** Creation paths that are imports — the AI layer runs once for these. */
-export const IMPORT_AI_LINKING_CREATED_VIA: ReadonlySet<VersionCreatedVia> =
+const IMPORT_AI_LINKING_CREATED_VIA: ReadonlySet<VersionCreatedVia> =
   new Set(['import_url', 'import_image', 'import_text', 'import_bulk']);
 
 export const isImportCreatedVia = (createdVia: VersionCreatedVia): boolean =>

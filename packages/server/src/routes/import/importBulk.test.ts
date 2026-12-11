@@ -172,7 +172,12 @@ describe('POST /recipes/import/bulk', () => {
         ]),
       )
       .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-      .mockResolvedValue(makeQueryResult([makeRecipeDetailRow()]));
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id}))
+            )
+          : makeQueryResult([makeRecipeDetailRow()])) as typeof mockQuery);
 
     const res = await request(getApp())
       .post('/api/recipes/import/bulk')
@@ -196,7 +201,12 @@ describe('POST /recipes/import/bulk', () => {
         ]),
       )
       .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-      .mockResolvedValue(makeQueryResult([makeRecipeDetailRow()]));
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id}))
+            )
+          : makeQueryResult([makeRecipeDetailRow()])) as typeof mockQuery);
 
     const res = await request(getApp())
       .post('/api/recipes/import/bulk')
