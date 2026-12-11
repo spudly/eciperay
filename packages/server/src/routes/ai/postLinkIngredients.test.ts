@@ -1,3 +1,4 @@
+import Anthropic from '@anthropic-ai/sdk';
 import request from 'supertest';
 
 import {makeQueryResult} from '../../test/fixtures/queryResult.js';
@@ -108,6 +109,25 @@ describe('POST /recipes/:id/ai/link-ingredients', () => {
     expect(responseBody).toMatchObject({
       error: 'Provide non-empty ingredients and instructions arrays',
     });
+  });
+
+  test('returns a matcher-only proposal instead of 502 when the AI service fails (#1077)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockBillingMetered(mockQuery, 'plus');
+    anthropicCreateSpy.mockRejectedValueOnce(
+      new Anthropic.APIError(529, undefined, 'Overloaded', undefined),
+    );
+    const res = await request(getApp())
+      .post('/api/recipes/recipe-uuid-1/ai/link-ingredients')
+      .set('Authorization', 'Bearer <redacted>')
+      .send(BODY);
+    expect(res.status).toBe(200);
+    expect(responseBody(res).source).toBe('matcher-only');
+    expect(responseBody(res).notice).toContain('text matching only');
+    expect(responseBody(res).links).toEqual([
+      {instructionId: 'step-1', ingredientIds: ['ing-onion']},
+      {instructionId: 'step-2', ingredientIds: []},
+    ]);
   });
 
   test('refunds the AI quota and rethrows when Claude fails', async () => {

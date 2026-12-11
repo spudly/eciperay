@@ -61,6 +61,12 @@ export type AdminDataQualityActionResult = {
   outcome: string;
   /** Present when the action created a new recipe version (reword). */
   versionId?: string;
+  /**
+   * Human-readable notice about a degraded-but-successful action
+   * (#1077: run-linking fell back to text matching only because the
+   * AI service was unavailable).
+   */
+  notice?: string;
 };
 
 /**

@@ -173,6 +173,28 @@ describe('AdminDataQualityHost (#842)', () => {
     expect(fetchCount).toBe(1);
   });
 
+  test('run linking shows the matcher-only fallback notice (#1077)', async () => {
+    mockQueue();
+    mockAction(
+      'recipe-1/link-ingredients',
+      undefined,
+      {
+        recipeId: 'recipe-1',
+        outcome: 'linked-matcher-only',
+        notice:
+          'AI linking was unavailable, so this proposal uses text matching only. Links from collective or pronoun references may be missing.',
+      },
+    );
+    await renderWithProviders(<AdminDataQualityHost />);
+    const linkButtons = await screen.findAllByRole('button', {
+      name: 'Run linking for Soup One',
+    });
+    await userEvent.click(linkButtons[0]!);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'AI linking was unavailable, so this proposal uses text matching only.',
+    );
+  });
+
   test('set provenance enables make public in place without refetching (#960)', async () => {
     let fetchCount = 0;
     mockQueue(() => {

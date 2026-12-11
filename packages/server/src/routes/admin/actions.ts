@@ -143,6 +143,18 @@ export const adminRunLinking = async (
       context.detail.versionId,
     ]);
   }
+  // #1077: a matcher-only fallback still persists its (usable) links,
+  // but the outcome and notice say plainly that the AI pass did not
+  // run, so the page can warn instead of presenting a degraded link
+  // set as a full AI result.
+  if (proposal.source === 'matcher-only') {
+    res.json({
+      recipeId,
+      outcome: 'linked-matcher-only',
+      notice: proposal.notice,
+    });
+    return;
+  }
   res.json({recipeId, outcome: 'linked'});
 };
 
