@@ -1040,6 +1040,25 @@ describe('RecipesScreen signed-in ranked feed (#794 tranche 2)', () => {
     mockUseAuth.mockReturnValue({session: null, isLoading: false});
   });
 
+  test('offers the swipe deck in the header for signed-in viewers (#794 tranche 5)', async () => {
+    const setOptions = jest.fn();
+    const navigate = jest.fn();
+    const navigation = {
+      setOptions,
+      navigate,
+    } as unknown as Parameters<typeof RecipesScreen>[0]['navigation'];
+    await renderWithProviders(<RecipesScreen navigation={navigation} />);
+
+    const collapsedOptions =
+      setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
+    const {getByText} = await renderWithProviders(
+      collapsedOptions.headerRight({}),
+    );
+
+    await fireEvent.press(getByText('Swipe deck'));
+    expect(navigate).toHaveBeenCalledWith('DiscoveryDeck');
+  });
+
   test('renders discovery from the ranked feed, not the public catalog', async () => {
     mockFeed.mockResolvedValue([
       makeFeedItem({id: 'feed-1', slug: 'feed-pie', title: 'Feed Pie'}),

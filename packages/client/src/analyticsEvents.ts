@@ -22,6 +22,21 @@ export type AnalyticsEventProperties = {
   recipe_deleted: {recipe_id: string};
   recipe_imported: {recipe_id: string; source: RecipeImportSource};
   import_review_opened: {recipe_id: string};
+  share_intent_received: {
+    kind: 'image' | 'url' | 'text' | 'none';
+    has_text: boolean;
+    has_web_url: boolean;
+    file_count: number;
+    signed_in: boolean;
+  };
+  share_intent_held: {
+    kind: 'image' | 'url' | 'text' | 'none';
+    reason: 'signed_out' | 'navigation_not_ready';
+  };
+  share_intent_delivered: {
+    kind: 'image' | 'url' | 'text' | 'none';
+    attempts?: number;
+  };
   user_feedback: {
     message: string;
     is_bug: boolean;
@@ -41,5 +56,8 @@ export const ANALYTICS_EVENT_NAMES = [
   'recipe_deleted',
   'recipe_imported',
   'import_review_opened',
+  'share_intent_received',
+  'share_intent_held',
+  'share_intent_delivered',
   'user_feedback',
 ] as const satisfies readonly AnalyticsEventName[];

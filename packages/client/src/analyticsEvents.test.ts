@@ -12,6 +12,9 @@ describe('analyticsEvents', () => {
       'recipe_deleted',
       'recipe_imported',
       'import_review_opened',
+      'share_intent_received',
+      'share_intent_held',
+      'share_intent_delivered',
       'user_feedback',
     ]);
   });
@@ -40,6 +43,15 @@ describe('analyticsEvents', () => {
       recipe_deleted: {recipe_id: 'recipe-1'},
       recipe_imported: {recipe_id: 'recipe-1', source: 'url'},
       import_review_opened: {recipe_id: 'recipe-1'},
+      share_intent_received: {
+        kind: 'url',
+        has_text: true,
+        has_web_url: true,
+        file_count: 0,
+        signed_in: true,
+      },
+      share_intent_held: {kind: 'url', reason: 'signed_out'},
+      share_intent_delivered: {kind: 'url', attempts: 2},
       user_feedback: {
         message: 'Something broke',
         is_bug: true,

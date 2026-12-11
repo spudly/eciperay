@@ -577,6 +577,127 @@ describe('computeRecipeWarnings — collective mentions (#768)', () => {
     ]);
   });
 
+  test('stored links resolving the collective clear the warning (#1081)', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Cumin'},
+          {id: 'i-2', name: 'Paprika'},
+        ],
+        [
+          {
+            body: 'Add the spices and stir.',
+            ingredientReferences: ['i-1', 'i-2'],
+          },
+        ],
+      ),
+    );
+    expect(warnings).toEqual([]);
+  });
+
+  test('a single unnamed link does not cover the collective (#1081)', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Cumin'},
+          {id: 'i-2', name: 'Paprika'},
+        ],
+        [
+          {
+            body: 'Add the spices and stir.',
+            ingredientReferences: ['i-1'],
+          },
+        ],
+      ),
+    );
+    expect(warnings).toEqual([
+      {kind: 'unmentioned-ingredient', ingredientName: 'Paprika'},
+      {kind: 'collective-mention', term: 'spices', stepNumber: 1},
+    ]);
+  });
+
+  test('links to ingredients the step names do not cover the collective (#1081)', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Cumin'},
+          {id: 'i-2', name: 'Paprika'},
+        ],
+        [
+          {
+            body: 'Add the cumin and paprika — the spices — and stir.',
+            ingredientReferences: ['i-1', 'i-2'],
+          },
+        ],
+      ),
+    );
+    expect(warnings).toEqual([
+      {kind: 'collective-mention', term: 'spices', stepNumber: 1},
+    ]);
+  });
+
+  test('a covered first use does not suppress a later uncovered use (#1081)', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Cumin'},
+          {id: 'i-2', name: 'Paprika'},
+        ],
+        [
+          {
+            body: 'Add the spices and stir.',
+            ingredientReferences: ['i-1', 'i-2'],
+          },
+          {body: 'Season with the spices again.'},
+        ],
+      ),
+    );
+    expect(warnings).toEqual([
+      {kind: 'collective-mention', term: 'spices', stepNumber: 2},
+    ]);
+  });
+
+  test('a dangling stored link does not cover the collective (#1081)', () => {
+    const warnings = computeRecipeWarnings(
+      recipeWith(
+        [
+          {id: 'i-1', name: 'Cumin'},
+          {id: 'i-2', name: 'Paprika'},
+        ],
+        [
+          {
+            body: 'Add the spices and stir.',
+            ingredientReferences: ['i-dangling', 'i-1'],
+          },
+        ],
+      ),
+    );
+    expect(warnings).toEqual([
+      {kind: 'unmentioned-ingredient', ingredientName: 'Paprika'},
+      {kind: 'collective-mention', term: 'spices', stepNumber: 1},
+    ]);
+  });
+
+  test('a step omitting ingredientReferences entirely still warns (#1081)', () => {
+    const recipe = recipeWith(
+      [
+        {id: 'i-1', name: 'Cumin'},
+        {id: 'i-2', name: 'Paprika'},
+      ],
+      [{body: 'Add the spices and stir.'}],
+    );
+    // recipeWith normalizes the field to []; strip it to mirror
+    // pre-#643 payloads, which stepLinksCoverCollective must tolerate.
+    for (const instruction of recipe.instructions) {
+      (
+        instruction as unknown as {ingredientReferences?: string[]}
+      ).ingredientReferences = undefined;
+    }
+    expect(computeRecipeWarnings(recipe)).toEqual([
+      {kind: 'collective-mention', term: 'spices', stepNumber: 1},
+    ]);
+  });
+
   test('individually named ingredients do not warn', () => {
     const warnings = computeRecipeWarnings(
       recipeWith(

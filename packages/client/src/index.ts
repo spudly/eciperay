@@ -348,6 +348,12 @@ export {
   type EditVersionPageProps,
 } from './EditVersionPage.js';
 export {
+  TagsPage,
+  type TagsPageOperationResult,
+  type TagsPageProps,
+  type TagsPageTag,
+} from './TagsPage.js';
+export {
   CookingModePage,
   type CookingModePageCookLogForm,
   type CookingModePageCookLogFormValues,
@@ -654,6 +660,14 @@ export {createVersionsApi, type TweakWithAiResult} from './versionsApi.js';
 export {createCookLogsApi} from './cookLogsApi.js';
 export {createDiscoveryApi} from './discoveryApi.js';
 export type {DiscoveryPageParams} from './discoveryApi.js';
+export {
+  appendDeckItems,
+  DECK_DISINTEREST_DWELL_MS,
+  DECK_INTEREST_DWELL_MS,
+  deckSignalInput,
+  deckSignalKind,
+  removeDeckItem,
+} from './discoveryDeck.js';
 export {createTweakAiApi} from './tweakAiApi.js';
 export {createCreateAiApi} from './createAiApi.js';
 export {

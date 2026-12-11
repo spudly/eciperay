@@ -4,6 +4,9 @@ import type {RecipeVersionInput} from '@eciperay/types';
 import {runTransactional} from '../../db/withTransaction.js';
 import {query as defaultQuery} from '../../db/query.js';
 import type {AuthedRequest} from '../../middleware/requireAuth.js';
+import {
+  withDeterministicIngredientLinks,
+} from '../../lib/autoLinkIngredients.js';
 import {fetchVersionDetail} from '../../lib/fetchVersionDetail.js';
 import {getParam} from '../../lib/getParam.js';
 import {
@@ -125,7 +128,10 @@ export const editVersionContent = async (
   if (!body.ok) {
     return;
   }
-  const input = body.data;
+  // #1078: version-content saves get the deterministic ingredient
+  // matcher pass too (unioned with the references the editor sent);
+  // AI linking stays the editor's manual "Run linking" enhancement.
+  const input = withDeterministicIngredientLinks(body.data);
   const recipeId = getParam(req, 'id');
   const versionId = getParam(req, 'versionId');
   const recipeResult = await queryFn(GET_RECIPE_DETAIL_SQL, [

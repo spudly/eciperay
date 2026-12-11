@@ -13,6 +13,7 @@ import {useQuery} from '@tanstack/react-query';
 
 import {AddScreen} from '../screens/AddScreen';
 import {CookingModeScreen} from '../screens/CookingModeScreen';
+import {DiscoveryDeckScreen} from '../screens/DiscoveryDeckScreen';
 import {EditRecipeScreen} from '../screens/EditRecipeScreen';
 import {EditVersionScreen} from '../screens/EditVersionScreen';
 import {FeedbackScreen} from '../screens/FeedbackScreen';
@@ -79,6 +80,11 @@ const RecipesStackNavigator = () => {
       <RecipesStack.Screen
         name="CookingMode"
         component={CookingModeScreen}
+        options={{headerShown: false, presentation: 'fullScreenModal'}}
+      />
+      <RecipesStack.Screen
+        name="DiscoveryDeck"
+        component={DiscoveryDeckScreen}
         options={{headerShown: false, presentation: 'fullScreenModal'}}
       />
       <RecipesStack.Screen

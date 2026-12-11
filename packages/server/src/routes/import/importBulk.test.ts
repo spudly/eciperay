@@ -26,6 +26,28 @@ jest.unstable_mockModule('../../lib/uploadRecipeImageServer.js', () => ({
   resolveImportedImageUrl,
 }));
 
+// #1078: bulk imports run one AI linking pass through the auto-link
+// layer — stub the model call so these tests never hit Anthropic (the
+// real call outlives the 5s test timeout and hangs the two create tests).
+const mockLinkIngredientsWithAi = jest.fn<
+  () => Promise<{
+    links: {instructionId: string; ingredientIds: string[]}[];
+    unreferencedIngredientIds: string[];
+    source: 'ai' | 'matcher-only';
+  }>
+>();
+mockLinkIngredientsWithAi.mockResolvedValue({
+  links: [],
+  unreferencedIngredientIds: [],
+  source: 'ai',
+});
+
+jest.unstable_mockModule('../../lib/linkIngredientsWithAi.js', () => ({
+  linkIngredientsWithAi: (
+    ...args: Parameters<typeof mockLinkIngredientsWithAi>
+  ) => mockLinkIngredientsWithAi(...args),
+}));
+
 const mockQuery = createMockQuery();
 const getApp = lazyTestApp({query: mockQuery});
 
@@ -172,7 +194,12 @@ describe('POST /recipes/import/bulk', () => {
         ]),
       )
       .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-      .mockResolvedValue(makeQueryResult([makeRecipeDetailRow()]));
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id}))
+            )
+          : makeQueryResult([makeRecipeDetailRow()])) as typeof mockQuery);
 
     const res = await request(getApp())
       .post('/api/recipes/import/bulk')
@@ -196,7 +223,12 @@ describe('POST /recipes/import/bulk', () => {
         ]),
       )
       .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-      .mockResolvedValue(makeQueryResult([makeRecipeDetailRow()]));
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id}))
+            )
+          : makeQueryResult([makeRecipeDetailRow()])) as typeof mockQuery);
 
     const res = await request(getApp())
       .post('/api/recipes/import/bulk')

@@ -78,9 +78,12 @@ const mockSaveFlow = () => {
     // Duplicate check (#296): no candidates in the user's library.
     .mockResolvedValueOnce(makeQueryResult([]))
     .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-    .mockResolvedValue(
-      makeQueryResult([makeRecipeDetailRow({title: 'Pasta'})]),
-    );
+    .mockImplementation((async (sql, params) =>
+      sql.startsWith('select id from ingredients')
+        ? makeQueryResult(
+            ((params?.[1] ?? []) as string[]).map(id => ({id}))
+          )
+        : makeQueryResult([makeRecipeDetailRow({title: 'Pasta'})])) as typeof mockQuery);
 };
 
 // An existing library recipe identical to the schema.org fixture below
@@ -394,9 +397,12 @@ describe('POST /recipes/import/url', () => {
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-      .mockResolvedValue(
-        makeQueryResult([makeRecipeDetailRow({title: 'AI Parsed Pasta'})]),
-      );
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id}))
+            )
+          : makeQueryResult([makeRecipeDetailRow({title: 'AI Parsed Pasta'})])) as typeof mockQuery);
     const res = await request(getApp())
       .post('/api/recipes/import/url')
       .set('Authorization', 'Bearer valid-token')
@@ -420,9 +426,12 @@ describe('POST /recipes/import/url', () => {
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-      .mockResolvedValue(
-        makeQueryResult([makeRecipeDetailRow({title: 'AI Parsed Pasta'})]),
-      );
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id}))
+            )
+          : makeQueryResult([makeRecipeDetailRow({title: 'AI Parsed Pasta'})])) as typeof mockQuery);
     const res = await request(getApp())
       .post('/api/recipes/import/url')
       .set('Authorization', 'Bearer valid-token')
@@ -465,9 +474,12 @@ describe('POST /recipes/import/url', () => {
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-      .mockResolvedValue(
-        makeQueryResult([makeRecipeDetailRow({title: 'AI Parsed Pasta'})]),
-      );
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id}))
+            )
+          : makeQueryResult([makeRecipeDetailRow({title: 'AI Parsed Pasta'})])) as typeof mockQuery);
     const res = await request(getApp())
       .post('/api/recipes/import/url')
       .set('Authorization', 'Bearer valid-token')
@@ -525,9 +537,12 @@ describe('POST /recipes/import/url', () => {
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-      .mockResolvedValue(
-        makeQueryResult([makeRecipeDetailRow({title: 'AI Parsed Pasta'})]),
-      );
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id}))
+            )
+          : makeQueryResult([makeRecipeDetailRow({title: 'AI Parsed Pasta'})])) as typeof mockQuery);
     const res = await request(getApp())
       .post('/api/recipes/import/url')
       .set('Authorization', 'Bearer valid-token')
@@ -551,9 +566,12 @@ describe('POST /recipes/import/url', () => {
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-      .mockResolvedValue(
-        makeQueryResult([makeRecipeDetailRow({title: 'AI Parsed Pasta'})]),
-      );
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id}))
+            )
+          : makeQueryResult([makeRecipeDetailRow({title: 'AI Parsed Pasta'})])) as typeof mockQuery);
     const res = await request(getApp())
       .post('/api/recipes/import/url')
       .set('Authorization', 'Bearer valid-token')
@@ -714,9 +732,12 @@ describe('POST /recipes/import/url', () => {
         ]),
       )
       .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-      .mockResolvedValue(
-        makeQueryResult([makeRecipeDetailRow({title: 'Pasta'})]),
-      );
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id}))
+            )
+          : makeQueryResult([makeRecipeDetailRow({title: 'Pasta'})])) as typeof mockQuery);
     const res = await request(getApp())
       .post('/api/recipes/import/url')
       .set('Authorization', 'Bearer valid-token')
@@ -734,9 +755,12 @@ describe('POST /recipes/import/url', () => {
     mockQuery
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
-      .mockResolvedValue(
-        makeQueryResult([makeRecipeDetailRow({title: 'Pasta'})]),
-      );
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id}))
+            )
+          : makeQueryResult([makeRecipeDetailRow({title: 'Pasta'})])) as typeof mockQuery);
     const res = await request(getApp())
       .post('/api/recipes/import/url')
       .set('Authorization', 'Bearer valid-token')
