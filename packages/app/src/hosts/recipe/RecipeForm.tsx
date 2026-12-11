@@ -1381,7 +1381,7 @@ export const RecipeForm = ({
         resolved, host-rendered below the DS form page (the page's
         ingredientLinks contract has no slot for resolutions).
         Empty when no suggestion resolved a collective. */}
-    {!contentLocked && aiResolvedCollectives.length > 0 && (
+    {aiResolvedCollectives.length > 0 && (
       <View accessibilityLabel="Resolved collective references">
         <Text>
           {i18n._({
