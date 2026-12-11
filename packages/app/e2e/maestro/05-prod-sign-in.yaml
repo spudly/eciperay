@@ -24,7 +24,12 @@ appId: com.eciperay
 # screen and this assertion fails.
 - assertVisible: "Welcome to Eciperay"
 - tapOn: "Recipes"
-# The Recipes screen rendering its search field proves the signed-in
-# data load completed against production (the screen is the #162
-# empty-box regression surface).
+# The Recipes header search is collapsed behind a "Search" toggle
+# (RecipesHeaderSearch, #888): tapping it expands the field into the
+# header's title slot. The expanded field's placeholder proves the
+# signed-in data load completed against production (the screen is
+# the #162 empty-box regression surface). Asserting the placeholder
+# without expanding first was the #876 stale-selector failure: no
+# always-visible "Search recipes…" element exists on this screen.
+- tapOn: "Search"
 - assertVisible: "Search recipes…"
