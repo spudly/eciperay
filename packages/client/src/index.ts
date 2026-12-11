@@ -333,6 +333,14 @@ export {
   type HomePageRecipe,
 } from './HomePage.js';
 export {
+  LegalDocumentPage,
+  type LegalDocumentBlock,
+  type LegalDocumentLink,
+  type LegalDocumentPageProps,
+  type LegalDocumentSection,
+  type LegalDocumentSpan,
+} from './LegalDocumentPage.js';
+export {
   ImportTextPage,
   type ImportTextPageProps,
 } from './ImportTextPage.js';

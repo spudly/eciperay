@@ -1,5 +1,5 @@
 import {useLingui} from '@lingui/react';
-import {LegalDocumentPage} from '@spudly/ui';
+import {LegalDocumentPage} from '@eciperay/client';
 
 import {StaticPageHead} from '../components/StaticPageHead.js';
 
