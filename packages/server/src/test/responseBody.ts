@@ -70,6 +70,7 @@ export type ResponseBody = {
   message: ResponseBody;
   name: ResponseBody;
   notes: ResponseBody;
+  notice: ResponseBody;
   nutritionGoals: ResponseBody;
   outcome: ResponseBody;
   ownedData: ResponseBody;
@@ -99,6 +100,7 @@ export type ResponseBody = {
   shareToken: ResponseBody;
   signal: ResponseBody;
   slugMismatch: ResponseBody;
+  source: ResponseBody;
   sourceRecipeId: ResponseBody;
   status: ResponseBody;
   steps: ResponseBody;
