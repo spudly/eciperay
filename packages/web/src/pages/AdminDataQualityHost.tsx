@@ -117,7 +117,7 @@ export const AdminDataQualityHost = () => {
   // the recipe. Replaced on every linking run — a run that resolved
   // none clears the previous run's list.
   const [linkingResolutions, setLinkingResolutions] = useState<{
-    title: string;
+    recipeId: string;
     collectives: NonNullable<
       Awaited<ReturnType<typeof eciperay.admin.runLinking>>['resolvedCollectives']
     >;
@@ -134,9 +134,7 @@ export const AdminDataQualityHost = () => {
       // instead of reading as a full AI linking pass.
       setLinkingNotice(result.notice ?? null);
       setLinkingResolutions({
-        title:
-          (data?.items ?? []).find(item => item.recipeId === recipeId)
-            ?.title ?? 'Recipe',
+        recipeId,
         collectives: result.resolvedCollectives ?? [],
       });
       patchQueueItem(recipeId, item => withoutIssue(item, 'never-linked'));
@@ -256,6 +254,15 @@ export const AdminDataQualityHost = () => {
     item.issues.includes('no-image'),
   ).length;
 
+  // The resolutions name their recipe by ID; its title comes from
+  // the current queue. The run that produced them may have settled
+  // the row's last issue and patched it out of the queue, in which
+  // case the generic fallback title shows instead.
+  const linkingTitle =
+    (data?.items ?? []).find(
+      item => item.recipeId === linkingResolutions?.recipeId,
+    )?.title ?? 'Recipe';
+
   return (
     <>
       {linkingNotice && (
@@ -267,7 +274,7 @@ export const AdminDataQualityHost = () => {
         <section aria-label="Resolved collective references">
           <h2>Resolved collective references</h2>
           <p>
-            {linkingResolutions.title}: the linking pass resolved these
+            {linkingTitle}: the linking pass resolved these
             collective references:
           </p>
           <ul aria-label="Resolved collectives">

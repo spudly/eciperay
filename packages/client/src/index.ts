@@ -61,12 +61,14 @@ export {
   unreferencedFormIngredients,
   withInstructionReferences,
   withoutIngredientReference,
-  formatResolvedCollectiveDisplay,
-  resolvedCollectiveDisplays,
   type IngredientLinkProposal,
-  type ResolvedCollectiveDisplay,
   type ResolvedCollectiveLink,
 } from './ingredientLinking.js';
+export {
+  formatResolvedCollectiveDisplay,
+  resolvedCollectiveDisplays,
+  type ResolvedCollectiveDisplay,
+} from './resolvedCollectives.js';
 export {
   computeRecipeWarnings,
   computeUnreferencedIngredientWarnings,

@@ -1,15 +1,17 @@
 import {
   applyIngredientLinkProposal,
   formIngredientLinkId,
-  formatResolvedCollectiveDisplay,
   ingredientRowIdForKey,
-  resolvedCollectiveDisplays,
   sortFormIngredientsByInstructionUse,
   toggleIngredientReference,
   unreferencedFormIngredients,
   withInstructionReferences,
   withoutIngredientReference,
 } from './ingredientLinking.js';
+import {
+  formatResolvedCollectiveDisplay,
+  resolvedCollectiveDisplays,
+} from './resolvedCollectives.js';
 import type {FormIngredientRow, FormInstructionRow} from './recipeFormRows.js';
 
 const ingredient = (
@@ -189,7 +191,11 @@ describe('resolvedCollectiveDisplays (#1081 tranche 2b)', () => {
         ingredientNames: ['Flour', 'Salt'],
       },
     ]);
-    expect(formatResolvedCollectiveDisplay(displays[0]!)).toBe(
+    const [display] = displays;
+    if (!display) {
+      throw new Error('expected one resolved collective display');
+    }
+    expect(formatResolvedCollectiveDisplay(display)).toBe(
       'Step 2: "the dry goods" → Flour, Salt',
     );
   });
@@ -214,7 +220,6 @@ describe('resolvedCollectiveDisplays (#1081 tranche 2b)', () => {
       ]),
     ).toEqual([]);
     expect(resolvedCollectiveDisplays(ingredients, steps)).toEqual([]);
-    expect(resolvedCollectiveDisplays(ingredients, steps, undefined)).toEqual([]);
   });
 });
 
