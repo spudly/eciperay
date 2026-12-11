@@ -24,7 +24,7 @@ import {getNutritionConfig, type NutritionConfig} from './nutritionConfig.js';
 import {searchOpenFoodFacts} from './openFoodFacts.js';
 import type {IngredientNutritionRow, NutritionCandidate} from './types.js';
 
-export type NutritionSearchFn = (
+type NutritionSearchFn = (
   query: string,
 ) => Promise<NutritionCandidate[]>;
 

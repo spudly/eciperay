@@ -21,7 +21,7 @@ export type Per100gValues = {
 
 export type UsdaDataset = 'foundation' | 'sr_legacy' | 'branded';
 
-export type NutritionProvenance =
+type NutritionProvenance =
   | 'usda_fdc'
   | 'open_food_facts'
   | 'ai-estimate';

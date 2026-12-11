@@ -22,7 +22,7 @@ import type {FetchFn, NutritionCandidate, Per100gValues} from './types.js';
 export const OPEN_FOOD_FACTS_ATTRIBUTION =
   'Data from Open Food Facts contributors (ODbL)';
 
-export type OffNutriments = Record<string, number | undefined>;
+type OffNutriments = Record<string, number | undefined>;
 
 export type OffProduct = {
   code?: string;
@@ -31,7 +31,7 @@ export type OffProduct = {
   nutriments?: OffNutriments;
 };
 
-export type OffSearchResponse = {
+type OffSearchResponse = {
   products?: OffProduct[];
 };
 
@@ -58,7 +58,7 @@ const sodiumMg = (nutriments: OffNutriments): number | null => {
   return saltG !== null ? (saltG / 2.5) * 1000 : null;
 };
 
-export const mapOffProductValues = (
+const mapOffProductValues = (
   nutriments: OffNutriments,
 ): Per100gValues => ({
   caloriesKcal: energyKcal(nutriments),
@@ -98,7 +98,7 @@ export const mapOffProduct = (product: OffProduct): NutritionCandidate | null =>
 };
 
 /** OFF candidates rank purely by match score (no dataset tiers). */
-export const rankOffCandidates = (
+const rankOffCandidates = (
   query: string,
   candidates: NutritionCandidate[],
 ): NutritionCandidate[] =>

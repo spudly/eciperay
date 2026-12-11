@@ -25,7 +25,7 @@ import type {
   UsdaDataset,
 } from './types.js';
 
-export type FdcFoodNutrient = {
+type FdcFoodNutrient = {
   nutrientNumber?: string;
   nutrientName?: string;
   value?: number;
@@ -41,7 +41,7 @@ export type FdcFood = {
   foodNutrients?: FdcFoodNutrient[];
 };
 
-export type FdcSearchResponse = {
+type FdcSearchResponse = {
   foods?: FdcFood[];
 };
 
@@ -52,7 +52,7 @@ const DATASET_BY_DATA_TYPE: Record<string, UsdaDataset> = {
 };
 
 /** Lower sorts first: Foundation -> SR Legacy -> Branded. */
-export const USDA_DATASET_ORDER: Record<UsdaDataset, number> = {
+const USDA_DATASET_ORDER: Record<UsdaDataset, number> = {
   foundation: 0,
   sr_legacy: 1,
   branded: 2,
@@ -88,7 +88,7 @@ const energyKcal = (nutrients: FdcFoodNutrient[]): number | null => {
     : null;
 };
 
-export const mapFdcFoodValues = (food: FdcFood): Per100gValues => {
+const mapFdcFoodValues = (food: FdcFood): Per100gValues => {
   const nutrients = food.foodNutrients ?? [];
   const byNumber = (number: string) =>
     finiteOrNull(nutrientByNumber(nutrients, number)?.value);

@@ -1,3 +1,5 @@
+import {jest} from '@jest/globals';
+
 import {
   lookupIngredientNutrition,
   toIngredientNutritionRow,
@@ -37,6 +39,9 @@ const offCandidate = candidate({
 
 const config = getNutritionConfig({USDA_FDC_API_KEY: 'test-key'});
 
+const searchFn = () =>
+  jest.fn<(query: string) => Promise<NutritionCandidate[]>>();
+
 describe('normalizeIngredientName / scoreNameMatch', () => {
   test('normalizes case, punctuation, and parenthetical qualifiers', () => {
     expect(normalizeIngredientName(' Chicken Breast (boneless, raw)! ')).toBe(
@@ -54,10 +59,10 @@ describe('normalizeIngredientName / scoreNameMatch', () => {
 
 describe('lookupIngredientNutrition', () => {
   test('returns the USDA match and never calls OFF', async () => {
-    const searchOff = jest.fn().mockResolvedValue([offCandidate]);
+    const searchOff = searchFn().mockResolvedValue([offCandidate]);
     const result = await lookupIngredientNutrition('Chicken breast', {
       config,
-      searchUsda: jest.fn().mockResolvedValue([candidate({})]),
+      searchUsda: searchFn().mockResolvedValue([candidate({})]),
       searchOff,
     });
     expect(result.kind).toBe('matched');
@@ -72,8 +77,8 @@ describe('lookupIngredientNutrition', () => {
   test('falls back to OFF only on a USDA no-match', async () => {
     const result = await lookupIngredientNutrition('Chicken breast', {
       config,
-      searchUsda: jest.fn().mockResolvedValue([]),
-      searchOff: jest.fn().mockResolvedValue([offCandidate]),
+      searchUsda: searchFn().mockResolvedValue([]),
+      searchOff: searchFn().mockResolvedValue([offCandidate]),
     });
     expect(result.kind).toBe('matched');
     if (result.kind === 'matched') {
@@ -85,7 +90,7 @@ describe('lookupIngredientNutrition', () => {
   test('skips USDA without a key via the real client and still matches OFF', async () => {
     const result = await lookupIngredientNutrition('Chicken breast', {
       config: getNutritionConfig({}),
-      searchOff: jest.fn().mockResolvedValue([offCandidate]),
+      searchOff: searchFn().mockResolvedValue([offCandidate]),
     });
     expect(result.kind).toBe('matched');
     if (result.kind === 'matched') {
@@ -97,8 +102,8 @@ describe('lookupIngredientNutrition', () => {
     const weak = candidate({matchedName: 'Chicken stock', score: 0.5});
     const result = await lookupIngredientNutrition('Chicken breast', {
       config,
-      searchUsda: jest.fn().mockResolvedValue([weak]),
-      searchOff: jest.fn().mockResolvedValue([]),
+      searchUsda: searchFn().mockResolvedValue([weak]),
+      searchOff: searchFn().mockResolvedValue([]),
     });
     expect(result.kind).toBe('unconfirmed');
     if (result.kind === 'unconfirmed') {
@@ -109,8 +114,8 @@ describe('lookupIngredientNutrition', () => {
   test('returns no_match when both sources miss', async () => {
     const result = await lookupIngredientNutrition('Unobtainium', {
       config,
-      searchUsda: jest.fn().mockResolvedValue([]),
-      searchOff: jest.fn().mockResolvedValue([]),
+      searchUsda: searchFn().mockResolvedValue([]),
+      searchOff: searchFn().mockResolvedValue([]),
     });
     expect(result).toMatchObject({kind: 'no_match', candidates: []});
   });
@@ -118,8 +123,8 @@ describe('lookupIngredientNutrition', () => {
   test('a USDA failure falls through to OFF and is recorded', async () => {
     const result = await lookupIngredientNutrition('Chicken breast', {
       config,
-      searchUsda: jest.fn().mockRejectedValue(new Error('rate limited')),
-      searchOff: jest.fn().mockResolvedValue([offCandidate]),
+      searchUsda: searchFn().mockRejectedValue(new Error('rate limited')),
+      searchOff: searchFn().mockResolvedValue([offCandidate]),
     });
     expect(result.kind).toBe('matched');
     expect(result.sourceErrors).toEqual(['usda: rate limited']);
@@ -128,8 +133,8 @@ describe('lookupIngredientNutrition', () => {
   test('both sources failing yields no_match with both errors recorded', async () => {
     const result = await lookupIngredientNutrition('Chicken breast', {
       config,
-      searchUsda: jest.fn().mockRejectedValue('boom'),
-      searchOff: jest.fn().mockRejectedValue(new Error('down')),
+      searchUsda: searchFn().mockRejectedValue('boom'),
+      searchOff: searchFn().mockRejectedValue(new Error('down')),
     });
     expect(result.kind).toBe('no_match');
     expect(result.sourceErrors).toEqual(['usda: boom', 'off: down']);

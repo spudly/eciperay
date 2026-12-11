@@ -1,3 +1,5 @@
+import {jest} from '@jest/globals';
+
 import {
   mapOffProduct,
   OPEN_FOOD_FACTS_ATTRIBUTION,
