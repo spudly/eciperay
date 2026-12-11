@@ -94,6 +94,21 @@ describe('LandingPage', () => {
     expect(onDecline).toHaveBeenCalledTimes(1);
   });
 
+  test('renders both banners with the fixture callbacks as-is', async () => {
+    await renderWithProviders(
+      <LandingPage
+        {...landingFixture}
+        consentBanner={shellConsentBannerFixture}
+        installBanner={eciperayInstallBannerFixture}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', {name: 'Accept'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Decline'}));
+    fireEvent.click(
+      screen.getByRole('button', {name: 'Dismiss install banner'}),
+    );
+  });
+
   test('renders the install banner from banner data and fires its dismiss action', async () => {
     const onDismiss = jest.fn();
     await renderWithProviders(
