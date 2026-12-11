@@ -414,6 +414,7 @@ describe('POST /admin/data-quality/:recipeId/link-ingredients', () => {
     nockSupabaseGetUser('user-uuid-1');
     routeQueries(makeRecipeDetailRow());
     mockLinkIngredientsWithAi.mockResolvedValue({
+      resolvedCollectives: [],
       links: [
         {instructionId: 'instruction-uuid-1', ingredientIds: ['ingredient-uuid-1']},
       ],
@@ -438,6 +439,7 @@ describe('POST /admin/data-quality/:recipeId/link-ingredients', () => {
     nockSupabaseGetUser('user-uuid-1');
     routeQueries(makeRecipeDetailRow());
     mockLinkIngredientsWithAi.mockResolvedValue({
+      resolvedCollectives: [],
       links: [
         {instructionId: 'instruction-uuid-1', ingredientIds: ['ingredient-uuid-1']},
       ],
@@ -484,6 +486,7 @@ describe('POST /admin/data-quality/:recipeId/link-ingredients', () => {
       }),
     );
     mockLinkIngredientsWithAi.mockResolvedValue({
+      resolvedCollectives: [],
       links: [
         {
           instructionId: 'instruction-uuid-1',
