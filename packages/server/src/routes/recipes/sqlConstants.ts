@@ -138,9 +138,13 @@ export const buildListPublicRecipesSql = (
  * saved. A saved recipe contributes only while it stays visible to
  * the saver under the tranche-1 saved-list guard (public, owned, or
  * shared); heading rows and blank names are not ingredients.
+ *
+ * Deduped with GROUP BY, never SELECT DISTINCT: Postgres rejects
+ * ORDER BY lower(i.name) over DISTINCT because the expression is not
+ * in the select list (42P10) — the DISTINCT form 500'd in prod (#1090).
  */
 export const LIST_INGREDIENT_NAMES_SQL = `
-  select distinct i.name
+  select i.name
   from ingredients i
   join recipe_versions rv on rv.id = i.recipe_version_id
   join recipes r on r.active_version_id = rv.id
@@ -164,6 +168,7 @@ export const LIST_INGREDIENT_NAMES_SQL = `
         )
       )
     )
+  group by i.name
   order by lower(i.name) asc
 `;
 
