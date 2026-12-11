@@ -418,6 +418,7 @@ describe('POST /admin/data-quality/:recipeId/link-ingredients', () => {
         {instructionId: 'instruction-uuid-1', ingredientIds: ['ingredient-uuid-1']},
       ],
       unreferencedIngredientIds: [],
+      source: 'ai',
     });
     const res = await request(getApp())
       .post(`/api/admin/data-quality/${RECIPE_ID}/link-ingredients`)
@@ -431,6 +432,26 @@ describe('POST /admin/data-quality/:recipeId/link-ingredients', () => {
       JSON.stringify(['ingredient-uuid-1']),
       'version-uuid-1',
     ]);
+  });
+
+  test('persists a matcher-only fallback and reports its notice (#1077)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow());
+    mockLinkIngredientsWithAi.mockResolvedValue({
+      links: [
+        {instructionId: 'instruction-uuid-1', ingredientIds: ['ingredient-uuid-1']},
+      ],
+      unreferencedIngredientIds: [],
+      source: 'matcher-only',
+      notice: 'AI linking was unavailable, so this proposal uses text matching only.',
+    });
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/link-ingredients`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(200);
+    expect(responseBody(res).outcome).toBe('linked-matcher-only');
+    expect(responseBody(res).notice).toContain('text matching only');
+    expect(findCall('update instructions set ingredient_references')).toBeDefined();
   });
 
   test('returns 404 for a malformed recipe id (#845)', async () => {

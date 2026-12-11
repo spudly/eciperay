@@ -68,6 +68,13 @@ export type LinkIngredientsInput = {
 export type LinkIngredientsResult = {
   links: {instructionId: string; ingredientIds: string[]}[];
   unreferencedIngredientIds: string[];
+  /**
+   * `matcher-only` when the AI layer failed and the proposal is the
+   * deterministic text-matching seed alone (#1077); `notice` then
+   * explains the degradation for display.
+   */
+  source?: 'ai' | 'matcher-only';
+  notice?: string;
 };
 
 export const createAiApi = (client: ApiClient) => ({

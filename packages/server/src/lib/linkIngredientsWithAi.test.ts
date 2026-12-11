@@ -1,6 +1,13 @@
-import {nockAnthropicMessage} from '../test/mockNockAnthropic.js';
+import Anthropic from '@anthropic-ai/sdk';
 
 import {
+  anthropicCreateSpy,
+  nockAnthropicMessage,
+} from '../test/mockNockAnthropic.js';
+
+import {
+  LINK_INGREDIENTS_MAX_TOKENS,
+  MATCHER_ONLY_LINKING_NOTICE,
   linkIngredientsWithAi,
   mergeAiIngredientLinks,
 } from './linkIngredientsWithAi.js';
@@ -103,5 +110,91 @@ describe('linkIngredientsWithAi', () => {
       ingredientIds: ['ing-onion', 'ing-garlic', 'ing-carrot'],
     });
     expect(proposal.unreferencedIngredientIds).toEqual(['ing-parsley']);
+    expect(proposal.source).toBe('ai');
+    expect(proposal.notice).toBeUndefined();
+    // #1077: the old 2048-token budget truncated long recipes.
+    expect(anthropicCreateSpy).toHaveBeenCalledWith(
+      expect.objectContaining({max_tokens: LINK_INGREDIENTS_MAX_TOKENS}),
+    );
+    expect(LINK_INGREDIENTS_MAX_TOKENS).toBeGreaterThan(2048);
+  });
+
+  it('falls back to the matcher-only proposal when the AI response does not parse (#1077)', async () => {
+    nockAnthropicMessage('{"links": [{"instructionId": "step-1", "ingred');
+    const proposal = await linkIngredientsWithAi(ingredients, instructions);
+    expect(proposal.source).toBe('matcher-only');
+    expect(proposal.notice).toBe(MATCHER_ONLY_LINKING_NOTICE);
+    // The deterministic seed survives: explicit mentions still link.
+    expect(proposal.links[0]).toEqual({
+      instructionId: 'step-1',
+      ingredientIds: ['ing-onion', 'ing-garlic'],
+    });
+    expect(proposal.links[1]).toEqual({
+      instructionId: 'step-2',
+      ingredientIds: [],
+    });
+    expect(proposal.unreferencedIngredientIds).toEqual([
+      'ing-carrot',
+      'ing-parsley',
+    ]);
+  });
+
+  it('falls back to the matcher-only proposal on an Anthropic API error (#1077)', async () => {
+    anthropicCreateSpy.mockRejectedValueOnce(
+      new Anthropic.APIError(529, undefined, 'Overloaded', undefined),
+    );
+    const proposal = await linkIngredientsWithAi(ingredients, instructions);
+    expect(proposal.source).toBe('matcher-only');
+    expect(proposal.notice).toBe(MATCHER_ONLY_LINKING_NOTICE);
+    expect(proposal.links[0]?.ingredientIds).toEqual([
+      'ing-onion',
+      'ing-garlic',
+    ]);
+  });
+
+  it('falls back to the matcher-only proposal on a connection error (#1077)', async () => {
+    anthropicCreateSpy.mockRejectedValueOnce(
+      new Anthropic.APIConnectionError({message: 'Connection reset'}),
+    );
+    const proposal = await linkIngredientsWithAi(ingredients, instructions);
+    expect(proposal.source).toBe('matcher-only');
+  });
+
+  it('treats a max_tokens stop as truncation and falls back (#1077)', async () => {
+    anthropicCreateSpy.mockResolvedValueOnce({
+      id: 'msg-test',
+      type: 'message',
+      role: 'assistant',
+      content: [{type: 'text', text: '{"links": [{"instructionId": "st'}],
+      model: 'claude-haiku-4-5',
+      stop_reason: 'max_tokens',
+      stop_sequence: null,
+      usage: {input_tokens: 10, output_tokens: 8192},
+    } as unknown as Parameters<typeof anthropicCreateSpy.mockResolvedValueOnce>[0]);
+    const proposal = await linkIngredientsWithAi(ingredients, instructions);
+    expect(proposal.source).toBe('matcher-only');
+    expect(proposal.notice).toBe(MATCHER_ONLY_LINKING_NOTICE);
+  });
+
+  it('falls back when Claude returns a non-text block (#1077)', async () => {
+    anthropicCreateSpy.mockResolvedValueOnce({
+      id: 'msg-test',
+      type: 'message',
+      role: 'assistant',
+      content: [{type: 'tool_use', id: 't-1', name: 'x', input: {}}],
+      model: 'claude-haiku-4-5',
+      stop_reason: 'tool_use',
+      stop_sequence: null,
+      usage: {input_tokens: 10, output_tokens: 10},
+    } as unknown as Parameters<typeof anthropicCreateSpy.mockResolvedValueOnce>[0]);
+    const proposal = await linkIngredientsWithAi(ingredients, instructions);
+    expect(proposal.source).toBe('matcher-only');
+  });
+
+  it('rethrows non-AI failures instead of masking them as a fallback (#1077)', async () => {
+    anthropicCreateSpy.mockRejectedValueOnce(new Error('database exploded'));
+    await expect(
+      linkIngredientsWithAi(ingredients, instructions),
+    ).rejects.toThrow('database exploded');
   });
 });

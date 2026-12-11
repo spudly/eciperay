@@ -1116,6 +1116,39 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       }
     });
 
+    test('applies a matcher-only proposal and shows its notice (#1077)', async () => {
+      const spy = vi
+        .spyOn(eciperay.ai, 'linkIngredients')
+        .mockImplementation(async (_id, input) => ({
+          links: [
+            {
+              instructionId: input.instructions[0]!.id,
+              ingredientIds: [input.ingredients[0]!.id],
+            },
+          ],
+          unreferencedIngredientIds: [input.ingredients[1]!.id],
+          source: 'matcher-only' as const,
+          notice:
+            'AI linking was unavailable, so this proposal uses text matching only.',
+        }));
+      try {
+        await renderForm({recipeId: 'recipe-uuid-1'});
+        await userEvent.click(
+          screen.getByRole('button', {name: 'Suggest links'}),
+        );
+        expect(
+          await screen.findByText('Step 1: Flour'),
+        ).toBeInTheDocument();
+        expect(
+          await screen.findByText(
+            'AI linking was unavailable, so this proposal uses text matching only.',
+          ),
+        ).toBeInTheDocument();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
     test('shows the AI linking error', async () => {
       const spy = vi
         .spyOn(eciperay.ai, 'linkIngredients')

@@ -110,13 +110,18 @@ export const AdminDataQualityHost = () => {
       patchQueueItem(recipeId, item => withoutIssue(item, 'no-image'));
     },
   });
+  const [linkingNotice, setLinkingNotice] = useState<string | null>(null);
   const runLinkingMutation = useMutation({
     mutationFn: (recipeId: string) => eciperay.admin.runLinking(recipeId),
     // A successful linking pass (or the already-linked skip)
     // settles `never-linked`. What the new links do to the row's
     // editorial warnings cannot be derived from the result, so
     // the warnings are left untouched rather than recomputed.
-    onSuccess: (_result, recipeId) => {
+    onSuccess: (result, recipeId) => {
+      // #1077: a matcher-only fallback persisted its links, so the
+      // row still settles — but the degradation must stay visible
+      // instead of reading as a full AI linking pass.
+      setLinkingNotice(result.notice ?? null);
       patchQueueItem(recipeId, item => withoutIssue(item, 'never-linked'));
     },
   });
@@ -236,6 +241,11 @@ export const AdminDataQualityHost = () => {
 
   return (
     <>
+      {linkingNotice && (
+        <section aria-label="Linking notice">
+          <p role="alert">{linkingNotice}</p>
+        </section>
+      )}
       {(noImageCount > 0 || backfillResults !== null || backfillFailed) && (
         <section aria-label="Backfill missing images">
           <h2>Missing images</h2>

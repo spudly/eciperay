@@ -820,6 +820,12 @@ export const RecipeFormHost = ({
       setInstructions(
         applyIngredientLinkProposal(ingredients, instructions, proposal),
       );
+      // #1077: a matcher-only fallback proposal is still applied, but
+      // its notice surfaces through the linking message slot so the
+      // author knows the AI pass did not run.
+      if (proposal.notice) {
+        setAiLinkError(proposal.notice);
+      }
     } catch (error_) {
       setAiLinkError(
         error_ instanceof Error

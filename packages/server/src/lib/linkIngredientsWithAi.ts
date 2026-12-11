@@ -18,6 +18,8 @@
  * (the editor correction UI is a later tranche-2 slice).
  */
 
+import Anthropic from '@anthropic-ai/sdk';
+
 import {anthropic, HAIKU} from './anthropic.js';
 import {
   matchInstructionIngredients,
@@ -25,12 +27,38 @@ import {
   type MatchableInstruction,
 } from './matchInstructionIngredients.js';
 import {AiIngredientLinksResponseSchema, parseAiJson} from './schemas.js';
+import {AiResponseParseError} from './validate.js';
+
+/**
+ * Output budget for the linking completion (#1077). The response must
+ * enumerate every step with its full UUID ingredient IDs: each link
+ * entry costs roughly 15 tokens of JSON scaffolding plus ~10 tokens
+ * per 36-char UUID, so the old 2048-token budget held only ~150–200
+ * ingredient links and truncated long recipes mid-JSON — a parse
+ * failure the endpoint surfaced as a bare 502. 8192 tokens holds
+ * ~600+ links, comfortably past any single recipe in the corpus,
+ * while staying well under Haiku's output ceiling.
+ */
+export const LINK_INGREDIENTS_MAX_TOKENS = 8192;
+
+/** Notice carried by a matcher-only fallback proposal (#1077). */
+export const MATCHER_ONLY_LINKING_NOTICE =
+  'AI linking was unavailable, so this proposal uses text matching only. Links from collective or pronoun references may be missing.';
 
 export type IngredientLinkProposal = {
   /** Per instruction, in instruction order: the proposed ingredient IDs. */
   links: {instructionId: string; ingredientIds: string[]}[];
   /** Ingredient IDs no instruction references, in ingredient-list order. */
   unreferencedIngredientIds: string[];
+  /**
+   * How the proposal was produced (#1077): `ai` when the model pass
+   * completed and was merged over the matcher seed, `matcher-only`
+   * when the AI layer failed and the deterministic seed alone is the
+   * proposal.
+   */
+  source: 'ai' | 'matcher-only';
+  /** Human-readable fallback notice; present only on `matcher-only`. */
+  notice?: string;
 };
 
 type AiLink = {instructionId: string; ingredientIds: string[]};
@@ -73,6 +101,7 @@ export function mergeAiIngredientLinks(
     unreferencedIngredientIds: ingredients
       .map((ingredient) => ingredient.id)
       .filter((id) => !referenced.has(id)),
+    source: 'ai',
   };
 }
 
@@ -122,30 +151,65 @@ export const linkIngredientsWithAi = async (
     instruction => instruction.kind !== 'heading',
   );
   const seed = matchInstructionIngredients(ingredients, instructions);
-  const response = await anthropic.messages.create({
-    model: HAIKU,
-    max_tokens: 2048,
-    messages: [
-      {
-        role: 'user',
-        content: buildPrompt(
-          ingredients,
-          instructions,
-          seed.referencesByInstructionId,
-        ),
-      },
-    ],
-  });
-  const content = response.content[0];
-  /* c8 ignore next 3 -- Claude returns non-text blocks only on API errors */
-  if (content?.type !== 'text') {
-    throw new Error('Unexpected Claude response');
+  try {
+    const response = await anthropic.messages.create({
+      model: HAIKU,
+      max_tokens: LINK_INGREDIENTS_MAX_TOKENS,
+      messages: [
+        {
+          role: 'user',
+          content: buildPrompt(
+            ingredients,
+            instructions,
+            seed.referencesByInstructionId,
+          ),
+        },
+      ],
+    });
+    const content = response.content[0];
+    if (content?.type !== 'text') {
+      throw new Error('Unexpected Claude response');
+    }
+    // A max_tokens stop means the JSON is truncated by construction:
+    // route it through the same parse-failure fallback instead of
+    // handing parseAiJson a body that can never validate (#1077).
+    if (response.stop_reason === 'max_tokens') {
+      throw new AiResponseParseError(
+        new Error('AI linking response truncated at max_tokens'),
+      );
+    }
+    const parsed = parseAiJson(AiIngredientLinksResponseSchema, content.text);
+    return mergeAiIngredientLinks(
+      ingredients,
+      instructions,
+      seed.referencesByInstructionId,
+      parsed.links,
+    );
+  } catch (error) {
+    // AI-layer failures only (#1077): an upstream Anthropic error
+    // (429/529/5xx/connection, after the SDK's retries), an
+    // unparseable or truncated response, or a non-text response.
+    // The deterministic matcher seed is already computed, so the
+    // caller still gets a usable proposal — flagged matcher-only
+    // with a visible notice — instead of a bare 502 that throws the
+    // seed away. Anything else is a genuine non-AI failure and
+    // propagates unchanged.
+    const isAiLayerFailure =
+      error instanceof Anthropic.APIError ||
+      error instanceof AiResponseParseError ||
+      (error instanceof Error && error.message === 'Unexpected Claude response');
+    if (!isAiLayerFailure) {
+      throw error;
+    }
+    return {
+      ...mergeAiIngredientLinks(
+        ingredients,
+        instructions,
+        seed.referencesByInstructionId,
+        [],
+      ),
+      source: 'matcher-only',
+      notice: MATCHER_ONLY_LINKING_NOTICE,
+    };
   }
-  const parsed = parseAiJson(AiIngredientLinksResponseSchema, content.text);
-  return mergeAiIngredientLinks(
-    ingredients,
-    instructions,
-    seed.referencesByInstructionId,
-    parsed.links,
-  );
 };
