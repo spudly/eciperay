@@ -474,7 +474,7 @@ describe('POST /admin/data-quality/:recipeId/link-ingredients', () => {
     expect(mockLinkIngredientsWithAi).not.toHaveBeenCalled();
   });
 
-  test('skips a recipe that is already linked', async () => {
+  test('runs on a partially-linked recipe and union-merges with stored links (#1079)', async () => {
     nockSupabaseGetUser('user-uuid-1');
     routeQueries(
       makeRecipeDetailRow({
@@ -483,12 +483,31 @@ describe('POST /admin/data-quality/:recipeId/link-ingredients', () => {
         ],
       }),
     );
+    mockLinkIngredientsWithAi.mockResolvedValue({
+      links: [
+        {
+          instructionId: 'instruction-uuid-1',
+          ingredientIds: ['ingredient-uuid-2', 'ingredient-uuid-1'],
+        },
+      ],
+      unreferencedIngredientIds: [],
+      source: 'ai',
+    });
     const res = await request(getApp())
       .post(`/api/admin/data-quality/${RECIPE_ID}/link-ingredients`)
       .set('Authorization', AUTH);
     expect(res.status).toBe(200);
-    expect(responseBody(res).outcome).toBe('skipped-already-linked');
-    expect(mockLinkIngredientsWithAi).not.toHaveBeenCalled();
+    expect(responseBody(res).outcome).toBe('expanded-links');
+    expect(mockLinkIngredientsWithAi).toHaveBeenCalled();
+    const update = findCall('update instructions set ingredient_references');
+    expect(update).toBeDefined();
+    // The stored link is kept first and never dropped; the proposal's
+    // duplicate of it is not repeated.
+    expect(update?.[1]).toEqual([
+      'instruction-uuid-1',
+      JSON.stringify(['ingredient-uuid-1', 'ingredient-uuid-2']),
+      'version-uuid-1',
+    ]);
   });
 });
 

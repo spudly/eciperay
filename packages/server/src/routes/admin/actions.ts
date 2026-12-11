@@ -128,18 +128,31 @@ export const adminRunLinking = async (
     res.status(404).json({error: 'Recipe not found'});
     return;
   }
-  if (!isNeverLinked(context.detail)) {
-    res.json({recipeId, outcome: 'skipped-already-linked'});
-    return;
-  }
+  // #1079: the pass also runs on partially-linked recipes — the
+  // never-linked gate made collective mentions on such recipes
+  // unfixable from this page. The proposal is UNION-merged with the
+  // version's stored links: an existing stored link is never dropped
+  // by the admin action.
+  const wasNeverLinked = isNeverLinked(context.detail);
+  const existingByInstruction = new Map(
+    context.detail.instructions.map(instruction => [
+      instruction.id,
+      instruction.ingredientReferences ?? [],
+    ]),
+  );
   const proposal = await linkIngredientsWithAi(
     context.detail.ingredients.map(({id, name}) => ({id, name})),
     context.detail.instructions.map(({id, body}) => ({id, body})),
   );
   for (const link of proposal.links) {
+    const existing = existingByInstruction.get(link.instructionId) ?? [];
+    const merged = [
+      ...existing,
+      ...link.ingredientIds.filter(id => !existing.includes(id)),
+    ];
     await queryFn(UPDATE_INSTRUCTION_REFERENCES_SQL, [
       link.instructionId,
-      JSON.stringify(link.ingredientIds),
+      JSON.stringify(merged),
       context.detail.versionId,
     ]);
   }
@@ -155,7 +168,12 @@ export const adminRunLinking = async (
     });
     return;
   }
-  res.json({recipeId, outcome: 'linked'});
+  // #1079: a pass over a recipe that already carried links reports
+  // honestly that it expanded the stored set, not a fresh linking.
+  res.json({
+    recipeId,
+    outcome: wasNeverLinked ? 'linked' : 'expanded-links',
+  });
 };
 
 /**
