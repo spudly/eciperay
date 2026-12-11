@@ -1,7 +1,9 @@
 import {
   applyIngredientLinkProposal,
   formIngredientLinkId,
+  formatResolvedCollectiveDisplay,
   ingredientRowIdForKey,
+  resolvedCollectiveDisplays,
   sortFormIngredientsByInstructionUse,
   toggleIngredientReference,
   unreferencedFormIngredients,
@@ -162,6 +164,57 @@ describe('applyIngredientLinkProposal', () => {
       // Steps the proposal omits keep their current references.
       ['i-salt'],
     ]);
+  });
+});
+
+describe('resolvedCollectiveDisplays (#1081 tranche 2b)', () => {
+  const steps = [
+    instruction({key: 's-1', stepNumber: 1}),
+    instruction({key: 's-2', stepNumber: 2}),
+  ];
+
+  test('maps a resolution to its step number and expanded ingredient names', () => {
+    const displays = resolvedCollectiveDisplays(ingredients, steps, [
+      {
+        instructionId: 's-2',
+        term: ' the dry goods ',
+        ingredientIds: ['i-flour', 'i-salt'],
+      },
+    ]);
+    expect(displays).toEqual([
+      {
+        instructionId: 's-2',
+        term: 'the dry goods',
+        stepNumber: 2,
+        ingredientNames: ['Flour', 'Salt'],
+      },
+    ]);
+    expect(formatResolvedCollectiveDisplay(displays[0]!)).toBe(
+      'Step 2: "the dry goods" → Flour, Salt',
+    );
+  });
+
+  test('resolves unsaved rows by their row key', () => {
+    const displays = resolvedCollectiveDisplays(ingredients, steps, [
+      {
+        instructionId: 's-1',
+        term: 'seasonings',
+        ingredientIds: ['k-sugar', 'i-salt'],
+      },
+    ]);
+    expect(displays[0]?.ingredientNames).toEqual(['Sugar', 'Salt']);
+  });
+
+  test('drops ghost steps, blank terms, and expansions under two named ingredients', () => {
+    expect(
+      resolvedCollectiveDisplays(ingredients, steps, [
+        {instructionId: 's-ghost', term: 'goods', ingredientIds: ['i-flour', 'i-salt']},
+        {instructionId: 's-1', term: '  ', ingredientIds: ['i-flour', 'i-salt']},
+        {instructionId: 's-1', term: 'flour', ingredientIds: ['i-flour', 'gone']},
+      ]),
+    ).toEqual([]);
+    expect(resolvedCollectiveDisplays(ingredients, steps)).toEqual([]);
+    expect(resolvedCollectiveDisplays(ingredients, steps, undefined)).toEqual([]);
   });
 });
 

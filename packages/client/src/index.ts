@@ -61,7 +61,10 @@ export {
   unreferencedFormIngredients,
   withInstructionReferences,
   withoutIngredientReference,
+  formatResolvedCollectiveDisplay,
+  resolvedCollectiveDisplays,
   type IngredientLinkProposal,
+  type ResolvedCollectiveDisplay,
   type ResolvedCollectiveLink,
 } from './ingredientLinking.js';
 export {

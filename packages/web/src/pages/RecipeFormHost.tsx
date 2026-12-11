@@ -6,7 +6,9 @@ import {
   ensureIngredientRowKeys,
   ensureInstructionRowKeys,
   formIngredientLinkId,
+  formatResolvedCollectiveDisplay,
   ingredientRowIdForKey,
+  resolvedCollectiveDisplays,
   sortFormIngredientsByInstructionUse,
   toggleIngredientReference,
   unreferencedFormIngredients,
@@ -30,6 +32,7 @@ import {
   type FormIngredientRow,
   type FormInstructionRow,
   type RecipeFormInitial,
+  type ResolvedCollectiveDisplay,
   type VersionScalarField,
 } from '@eciperay/client';
 import type {
@@ -312,6 +315,13 @@ export const RecipeFormHost = ({
   );
   const [aiLinking, setAiLinking] = useState(false);
   const [aiLinkError, setAiLinkError] = useState<string | null>(null);
+  // #1081 tranche 2b: the collective references the last AI linking
+  // suggestion resolved, shown in the host section below the form so
+  // the author sees what each collective expanded to. Replaced on
+  // every suggestion run — a run that resolved none clears it.
+  const [aiResolvedCollectives, setAiResolvedCollectives] = useState<
+    ResolvedCollectiveDisplay[]
+  >([]);
 
   // The tags query lived in the TagPicker container before the split;
   // the DS page takes the options as view-models, so the query moves
@@ -801,6 +811,7 @@ export const RecipeFormHost = ({
       return;
     }
     setAiLinkError(null);
+    setAiResolvedCollectives([]);
     setAiLinking(true);
     try {
       // The proposal is keyed by the IDs sent: instruction row keys
@@ -819,6 +830,16 @@ export const RecipeFormHost = ({
       });
       setInstructions(
         applyIngredientLinkProposal(ingredients, instructions, proposal),
+      );
+      // #1081 tranche 2b: show what the pass resolved — the step
+      // rows (headings excluded) give each collective its displayed
+      // step number, matching the linking section's numbering.
+      setAiResolvedCollectives(
+        resolvedCollectiveDisplays(
+          ingredients,
+          instructions.filter(instruction => instruction.kind !== 'heading'),
+          proposal.resolvedCollectives,
+        ),
       );
       // #1077: a matcher-only fallback proposal is still applied, but
       // its notice surfaces through the linking message slot so the
@@ -1539,6 +1560,28 @@ export const RecipeFormHost = ({
           />
         </SortableContext>
       </DndContext>
+      {/* #1081 tranche 2b: what the last AI linking suggestion
+          resolved, host-rendered below the DS form page (the page's
+          ingredientLinks contract has no slot for resolutions) —
+          the same host-section pattern as the DQ page's linking
+          notice. Empty when no suggestion resolved a collective. */}
+      {!contentLocked && aiResolvedCollectives.length > 0 && (
+        <section aria-label="Resolved collective references">
+          <h2>Resolved collective references</h2>
+          <p>
+            The linking suggestion resolved these collective references:
+          </p>
+          <ul aria-label="Resolved collectives">
+            {aiResolvedCollectives.map(display => (
+              <li
+                key={`${display.instructionId}-${display.term}`}
+              >
+                {formatResolvedCollectiveDisplay(display)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {/* The DS image view's pick / take-photo intents land here: the
           file inputs the #124 contract leaves with the host, hidden
           via the `hidden` attribute (the UA stylesheet's display:

@@ -435,6 +435,52 @@ describe('POST /admin/data-quality/:recipeId/link-ingredients', () => {
     ]);
   });
 
+  test('reports the collective resolutions expanded for display (#1081 tranche 2b)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(
+      makeRecipeDetailRow({
+        ingredients: [
+          makeIngredient({id: 'ingredient-uuid-1', name: 'Carrots'}),
+          makeIngredient({id: 'ingredient-uuid-2', name: 'Onions', sortOrder: 1}),
+        ],
+        instructions: [
+          makeInstruction({id: 'instruction-uuid-1', stepNumber: 3}),
+        ],
+      }),
+    );
+    mockLinkIngredientsWithAi.mockResolvedValue({
+      resolvedCollectives: [
+        {
+          instructionId: 'instruction-uuid-1',
+          term: 'vegetables',
+          ingredientIds: ['ingredient-uuid-1', 'ingredient-uuid-2'],
+        },
+        // A resolution pointing at a step the recipe does not have
+        // cannot be displayed honestly and is dropped.
+        {
+          instructionId: 'instruction-ghost',
+          term: 'spices',
+          ingredientIds: ['ingredient-uuid-1', 'ingredient-uuid-2'],
+        },
+      ],
+      links: [
+        {
+          instructionId: 'instruction-uuid-1',
+          ingredientIds: ['ingredient-uuid-1', 'ingredient-uuid-2'],
+        },
+      ],
+      unreferencedIngredientIds: [],
+      source: 'ai',
+    });
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/link-ingredients`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(200);
+    expect(responseBody(res).resolvedCollectives).toEqual([
+      {term: 'vegetables', stepNumber: 3, ingredientNames: ['Carrots', 'Onions']},
+    ]);
+  });
+
   test('persists a matcher-only fallback and reports its notice (#1077)', async () => {
     nockSupabaseGetUser('user-uuid-1');
     routeQueries(makeRecipeDetailRow());

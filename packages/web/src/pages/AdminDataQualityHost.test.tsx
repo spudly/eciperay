@@ -195,6 +195,32 @@ describe('AdminDataQualityHost (#842)', () => {
     );
   });
 
+  test('run linking shows the collective references it resolved (#1081 tranche 2b)', async () => {
+    mockQueue();
+    mockAction(
+      'recipe-1/link-ingredients',
+      undefined,
+      {
+        recipeId: 'recipe-1',
+        outcome: 'linked',
+        resolvedCollectives: [
+          {term: 'vegetables', stepNumber: 2, ingredientNames: ['Carrots', 'Onions']},
+        ],
+      },
+    );
+    await renderWithProviders(<AdminDataQualityHost />);
+    const linkButtons = await screen.findAllByRole('button', {
+      name: 'Run linking for Soup One',
+    });
+    await userEvent.click(linkButtons[0]!);
+    expect(
+      await screen.findByText('Step 2: "vegetables" → Carrots, Onions'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Soup One: the linking pass resolved/),
+    ).toBeInTheDocument();
+  });
+
   test('set provenance enables make public in place without refetching (#960)', async () => {
     let fetchCount = 0;
     mockQueue(() => {

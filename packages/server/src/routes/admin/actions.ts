@@ -156,6 +156,30 @@ export const adminRunLinking = async (
       context.detail.versionId,
     ]);
   }
+  // #1081 tranche 2b: report what the pass resolved — each collective
+  // reference expanded to its step number and the NAMES of the
+  // ingredients it linked — so the DQ page can show the resolutions
+  // instead of the admin having to open the recipe to verify them.
+  const stepNumberByInstruction = new Map(
+    context.detail.instructions.map(instruction => [
+      instruction.id,
+      instruction.stepNumber,
+    ]),
+  );
+  const nameByIngredient = new Map(
+    context.detail.ingredients.map(ingredient => [ingredient.id, ingredient.name]),
+  );
+  const resolvedCollectives = proposal.resolvedCollectives.flatMap(
+    collective => {
+      const stepNumber = stepNumberByInstruction.get(collective.instructionId);
+      const ingredientNames = collective.ingredientIds
+        .map(id => nameByIngredient.get(id)?.trim())
+        .filter((name): name is string => Boolean(name));
+      return stepNumber !== undefined && ingredientNames.length >= 2
+        ? [{term: collective.term, stepNumber, ingredientNames}]
+        : [];
+    },
+  );
   // #1077: a matcher-only fallback still persists its (usable) links,
   // but the outcome and notice say plainly that the AI pass did not
   // run, so the page can warn instead of presenting a degraded link
@@ -165,6 +189,7 @@ export const adminRunLinking = async (
       recipeId,
       outcome: 'linked-matcher-only',
       notice: proposal.notice,
+      resolvedCollectives,
     });
     return;
   }
@@ -173,6 +198,7 @@ export const adminRunLinking = async (
   res.json({
     recipeId,
     outcome: wasNeverLinked ? 'linked' : 'expanded-links',
+    resolvedCollectives,
   });
 };
 

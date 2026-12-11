@@ -5,6 +5,8 @@ import {
   ensureIngredientRowKeys,
   ensureInstructionRowKeys,
   formIngredientLinkId,
+  formatResolvedCollectiveDisplay,
+  resolvedCollectiveDisplays,
   sortFormIngredientsByInstructionUse,
   toggleIngredientReference,
   unreferencedFormIngredients,
@@ -27,6 +29,7 @@ import {
   type FormIngredientRow,
   type FormInstructionRow,
   type RecipeFormInitial,
+  type ResolvedCollectiveDisplay,
   type VersionScalarField,
 } from '@eciperay/client';
 import type {
@@ -39,7 +42,7 @@ import {useLingui} from '@lingui/react';
 import {RecipeFormPage, type RecipeFormPageField} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
 import React, {useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {PanResponder} from 'react-native';
+import {PanResponder, Text, View} from 'react-native';
 import {
   launchCamera,
   launchImageLibrary,
@@ -257,6 +260,13 @@ export const RecipeForm = ({
   );
   const [aiLinking, setAiLinking] = useState(false);
   const [aiLinkError, setAiLinkError] = useState<string | null>(null);
+  // #1081 tranche 2b: the collective references the last AI linking
+  // suggestion resolved, shown below the form so the author sees
+  // what each collective expanded to. Replaced on every suggestion
+  // run — a run that resolved none clears it.
+  const [aiResolvedCollectives, setAiResolvedCollectives] = useState<
+    ResolvedCollectiveDisplay[]
+  >([]);
 
   // The tags query lived in the TagPicker container before the
   // split; the DS page takes the options as view-models, so the
@@ -795,6 +805,7 @@ export const RecipeForm = ({
       return;
     }
     setAiLinkError(null);
+    setAiResolvedCollectives([]);
     setAiLinking(true);
     try {
       // The proposal is keyed by the IDs sent: instruction row keys
@@ -813,6 +824,16 @@ export const RecipeForm = ({
       });
       setInstructions(
         applyIngredientLinkProposal(ingredients, instructions, proposal),
+      );
+      // #1081 tranche 2b: show what the pass resolved — the step
+      // rows (headings excluded) give each collective its displayed
+      // step number, matching the linking section's numbering.
+      setAiResolvedCollectives(
+        resolvedCollectiveDisplays(
+          ingredients,
+          instructions.filter(instruction => instruction.kind !== 'heading'),
+          proposal.resolvedCollectives,
+        ),
       );
     } catch (error_) {
       setAiLinkError(
@@ -1012,6 +1033,7 @@ export const RecipeForm = ({
       .filter((name): name is string => Boolean(name?.trim()));
 
   return (
+    <>
     <RecipeFormPage
         title={title}
         onTitleChange={setTitle}
@@ -1371,5 +1393,25 @@ export const RecipeForm = ({
           void handleSubmit();
         }}
       />
+    {/* #1081 tranche 2b: what the last AI linking suggestion
+        resolved, host-rendered below the DS form page (the page's
+        ingredientLinks contract has no slot for resolutions).
+        Empty when no suggestion resolved a collective. */}
+    {!contentLocked && aiResolvedCollectives.length > 0 && (
+      <View accessibilityLabel="Resolved collective references">
+        <Text>
+          {i18n._({
+            id: 'recipeForm.resolvedCollectivesHeading',
+            message: 'Resolved collective references',
+          })}
+        </Text>
+        {aiResolvedCollectives.map(display => (
+          <Text key={`${display.instructionId}-${display.term}`}>
+            {formatResolvedCollectiveDisplay(display)}
+          </Text>
+        ))}
+      </View>
+    )}
+    </>
   );
 };
