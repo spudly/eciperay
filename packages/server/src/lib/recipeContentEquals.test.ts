@@ -54,6 +54,36 @@ describe('recipeContentUnchanged', () => {
     ).toBe(true);
   });
 
+  test('treats tips as content (#1106)', () => {
+    const version = {
+      ingredients: [makeIngredient()],
+      instructions: [makeInstruction()],
+      tips: ['Rest the dough'],
+    };
+    expect(
+      recipeContentUnchanged(version, {
+        ...makeRecipeInput(),
+        tips: ['Rest the dough'],
+      }),
+    ).toBe(true);
+    expect(
+      recipeContentUnchanged(version, {
+        ...makeRecipeInput(),
+        tips: ['Chill overnight'],
+      }),
+    ).toBe(false);
+    // An omitted tips list leaves the stored tips unchanged.
+    expect(recipeContentUnchanged(version, makeRecipeInput())).toBe(true);
+    // Normalization: surrounding whitespace and blank entries are
+    // not a change.
+    expect(
+      recipeContentUnchanged(version, {
+        ...makeRecipeInput(),
+        tips: ['  Rest the dough  ', ''],
+      }),
+    ).toBe(true);
+  });
+
   test('treats null and undefined unit as equivalent', () => {
     const version = {
       ingredients: [{...makeIngredient(), unit: null}],

@@ -8,14 +8,11 @@ import {
 } from '../../lib/autoGenerateRecipeImage.js';
 import {fetchVersionDetail} from '../../lib/fetchVersionDetail.js';
 import {getParam} from '../../lib/getParam.js';
-import {
-  isVersionContentLocked,
-  isVersionEditable,
-  versionContentLockedError,
-} from '../../lib/isVersionEditable.js';
+import {isVersionEditable} from '../../lib/isVersionEditable.js';
 import {recipeContentUnchanged} from '../../lib/recipeContentEquals.js';
 import {
   RecipeNotFoundError,
+  saveRecipeContentAsNewVersion,
   saveRecipeFromInput,
 } from '../../lib/saveRecipeFromInput.js';
 import {saveRecipeMetadata} from '../../lib/saveRecipeMetadata.js';
@@ -29,6 +26,20 @@ import {GET_RECIPE_DETAIL_SQL} from './queries.js';
 
 type QueryFn = typeof defaultQuery;
 
+/**
+ * Full-recipe save (#1106, per the #610 simplified model): there is
+ * no content lock and no draft step on this path.
+ *
+ * - A save that leaves the content (ingredients, instructions, tips)
+ *   untouched is metadata-only and writes in place on the active
+ *   version, whatever its role.
+ * - A content change on an editable version (a draft with no cook
+ *   logs and no children) also writes in place, as before.
+ * - Any other content change versions transparently: the content is
+ *   written to a new version derived from the active one, which
+ *   becomes current in the same transaction; the old version stays
+ *   restorable from history.
+ */
 export const putRecipe = async (
   req: AuthedRequest,
   res: Response,
@@ -56,19 +67,14 @@ export const putRecipe = async (
     res.status(404).json({error: 'Recipe not found'});
     return;
   }
-  const contentLocked = isVersionContentLocked(activeVersion);
 
-  if (contentLocked) {
-    if (!recipeContentUnchanged(activeVersion, body.data)) {
-      res.status(409).json({error: versionContentLockedError()});
-      return;
-    }
-    const metadata = RecipeMetadataInputSchema.safeParse(body.data);
-    if (!metadata.success) {
-      res.status(400).json({error: metadata.error.message});
-      return;
-    }
-    try {
+  try {
+    if (recipeContentUnchanged(activeVersion, body.data)) {
+      const metadata = RecipeMetadataInputSchema.safeParse(body.data);
+      if (!metadata.success) {
+        res.status(400).json({error: metadata.error.message});
+        return;
+      }
       const detail = await saveRecipeMetadata(
         {userId: req.userId, recipeId, versionId, input: metadata.data},
         queryFn,
@@ -84,26 +90,24 @@ export const putRecipe = async (
         queryFn,
       );
       res.json(detail);
-    } catch (error) {
-      if (error instanceof RecipeNotFoundError) {
-        res.status(404).json({error: 'Recipe not found'});
-        return;
-      }
-      throw error;
+      return;
     }
-    return;
-  }
 
-  if (!isVersionEditable(activeVersion)) {
-    res.status(409).json({error: versionContentLockedError()});
-    return;
-  }
-
-  try {
-    const detail = await saveRecipeFromInput(
-      {userId: req.userId, input: body.data, recipeId, versionId},
-      queryFn,
-    );
+    const detail = isVersionEditable(activeVersion)
+      ? await saveRecipeFromInput(
+          {userId: req.userId, input: body.data, recipeId, versionId},
+          queryFn,
+        )
+      : await saveRecipeContentAsNewVersion(
+          {
+            userId: req.userId,
+            input: body.data,
+            recipeId,
+            versionId,
+            fallbackTips: activeVersion.tips,
+          },
+          queryFn,
+        );
     scheduleAutoGenerateRecipeImage(
       {
         userId: req.userId,

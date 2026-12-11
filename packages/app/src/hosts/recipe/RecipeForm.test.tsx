@@ -1974,43 +1974,34 @@ describe('RecipeForm (#787 tranche B)', () => {
     expect(mockLinkIngredients).not.toHaveBeenCalled();
   });
 
-  test('hides linking and tips editors when content is locked and submits initial content', async () => {
+  test('shows linking and tips editors and submits the tips (#1106)', async () => {
     const onSubmit = mockOnSubmit();
     const initial = recipeVersionDetailToInput(
-      makeRecipeVersionDetail({tips: ['Locked tip']}),
+      makeRecipeVersionDetail({tips: ['A tip']}),
     );
     const utils = await renderForm(
-      <RecipeForm
-        initial={initial}
-        contentLocked
-        submitLabel="Save"
-        onSubmit={onSubmit}
-      />,
+      <RecipeForm initial={initial} submitLabel="Save" onSubmit={onSubmit} />,
     );
-    expect(utils.queryByText('Ingredient links')).toBeNull();
-    expect(utils.queryByText('Tips')).toBeNull();
+    expect(utils.queryByText('Ingredient links')).not.toBeNull();
+    expect(utils.queryByText('Tips')).not.toBeNull();
+    expect(utils.queryByText(/locked on the active version/)).toBeNull();
     await fireEvent.press(utils.getByText('Save'));
     await waitFor(() => {
       expect(onSubmit).toHaveBeenCalledWith(
-        expect.objectContaining({tips: ['Locked tip']}),
+        expect.objectContaining({tips: ['A tip']}),
         undefined,
       );
     });
   });
 
-  test('a content-locked form whose initial carries no tips submits an empty tips list', async () => {
+  test('a form whose initial carries no tips submits an empty tips list', async () => {
     const onSubmit = mockOnSubmit();
     const initial = {
       ...recipeVersionDetailToInput(makeRecipeVersionDetail({})),
       tips: undefined,
     };
     const utils = await renderForm(
-      <RecipeForm
-        initial={initial}
-        contentLocked
-        submitLabel="Save"
-        onSubmit={onSubmit}
-      />,
+      <RecipeForm initial={initial} submitLabel="Save" onSubmit={onSubmit} />,
     );
     await fireEvent.press(utils.getByText('Save'));
     await waitFor(() => {

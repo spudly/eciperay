@@ -48,7 +48,6 @@ type FormOptions = {
   initial?: RecipeFormInitial;
   recipeId?: string;
   parentVersion?: RecipeVersionDetail;
-  contentLocked?: boolean;
   onSubmit?: SubmitFn;
   withAuth?: boolean;
 };
@@ -63,7 +62,6 @@ const renderForm = async (options: FormOptions = {}) => {
       initial={initial}
       recipeId={options.recipeId}
       parentVersion={options.parentVersion}
-      contentLocked={options.contentLocked}
       submitLabel="Save Recipe"
       onSubmit={onSubmit}
     />,
@@ -1467,12 +1465,17 @@ describe('RecipeFormHost (#798 tranche A)', () => {
     });
   });
 
-  describe('content locked', () => {
-    test('keeps content read-only while metadata stays editable', async () => {
+  describe('content editing (#1106)', () => {
+    test('submits edited ingredients alongside metadata', async () => {
       const initial = recipeDetailToInput(makeRecipeDetail());
-      const {onSubmit} = await renderForm({initial, contentLocked: true});
+      const {onSubmit} = await renderForm({initial});
       await userEvent.clear(screen.getByLabelText('Servings'));
       await userEvent.type(screen.getByLabelText('Servings'), '9');
+      await userEvent.clear(screen.getByLabelText('Ingredient 1 name'));
+      await userEvent.type(
+        screen.getByLabelText('Ingredient 1 name'),
+        'Almond flour',
+      );
       await userEvent.click(
         screen.getByRole('button', {name: 'Save Recipe'}),
       );
@@ -1482,15 +1485,26 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       const input = vi.mocked(onSubmit).mock.calls[0]![0];
       expect(input.servings).toBe(9);
       expect(input.title).toBe('Test Recipe');
-      expect(input.ingredients.map(i => i.name)).toEqual(['Flour', 'Salt']);
+      expect(input.ingredients.map(i => i.name)).toEqual([
+        'Almond flour',
+        'Salt',
+      ]);
     });
 
-    test('submits empty tips when a locked initial carries none', async () => {
+    test('shows no locked banner and keeps the linking section visible', async () => {
+      await renderForm();
+      expect(
+        screen.queryByText(/locked on the active version/),
+      ).not.toBeInTheDocument();
+      expect(screen.getByText('Ingredient links')).toBeInTheDocument();
+    });
+
+    test('submits empty tips when the initial carries none', async () => {
       const initial: RecipeFormInitial = {
         ...recipeDetailToInput(makeRecipeDetail()),
         tips: undefined,
       };
-      const {onSubmit} = await renderForm({initial, contentLocked: true});
+      const {onSubmit} = await renderForm({initial});
       await userEvent.click(
         screen.getByRole('button', {name: 'Save Recipe'}),
       );

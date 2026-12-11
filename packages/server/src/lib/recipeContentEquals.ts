@@ -4,6 +4,8 @@ import type {
   RecipeVersionDetail,
 } from '@eciperay/types';
 
+import {normalizeRecipeTips} from './recipeTips.js';
+
 const normalizeIngredient = (ingredient: IngredientInput) =>
   [
     ingredient.name,
@@ -33,10 +35,24 @@ const serializeInstructions = (
     .join(';');
 
 export const recipeContentUnchanged = (
-  version: Pick<RecipeVersionDetail, 'ingredients' | 'instructions'>,
-  input: {ingredients: IngredientInput[]; instructions: InstructionInput[]},
+  version: Pick<
+    RecipeVersionDetail,
+    'ingredients' | 'instructions' | 'tips'
+  >,
+  input: {
+    ingredients: IngredientInput[];
+    instructions: InstructionInput[];
+    tips?: string[];
+  },
 ): boolean =>
   serializeIngredients(version.ingredients) ===
     serializeIngredients(input.ingredients) &&
   serializeInstructions(version.instructions) ===
-    serializeInstructions(input.instructions);
+    serializeInstructions(input.instructions) &&
+  // Tips are content too (#1106): an omitted tips list leaves the
+  // stored tips unchanged (the updateVersion semantics), while a
+  // provided list must match the stored one, normalized the same
+  // way saves normalize it (trimmed, blanks dropped).
+  (input.tips === undefined ||
+    JSON.stringify(normalizeRecipeTips(version.tips)) ===
+      JSON.stringify(normalizeRecipeTips(input.tips)));

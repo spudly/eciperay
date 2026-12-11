@@ -74,6 +74,26 @@ describe('EditRecipePage', () => {
     );
   });
 
+  test('renders the form with content editable and no locked banner (#1106)', async () => {
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/recipes/:recipeId/edit"
+          element={<EditRecipePage />}
+        />
+        <Route path="/recipes/:recipeId" element={<div>Saved</div>} />
+      </Routes>,
+      {route: '/recipes/recipe-uuid-1/edit'},
+    );
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Test Recipe')).toBeInTheDocument();
+    });
+    expect(
+      screen.queryByText(/locked on the active version/),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Ingredient 1 name')).not.toBeDisabled();
+  });
+
   test('blocks saving while a staged paste waits behind an image upload (#446)', async () => {
     let resolveUpload: (value: string) => void = () => undefined;
     mockUploadRecipeImage.mockImplementation(

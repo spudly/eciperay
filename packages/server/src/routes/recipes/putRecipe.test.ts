@@ -40,6 +40,10 @@ const mockSaveNewRecipeFromInput =
   jest.fn<typeof actualSaveRecipeFromInputModule.saveNewRecipeFromInput>();
 const mockSaveRecipeMetadata =
   jest.fn<typeof actualSaveRecipeMetadataModule.saveRecipeMetadata>();
+const mockSaveRecipeContentAsNewVersion =
+  jest.fn<
+    typeof actualSaveRecipeFromInputModule.saveRecipeContentAsNewVersion
+  >();
 
 jest.unstable_mockModule('../../lib/isVersionEditable.js', () => ({
   isVersionEditable: (
@@ -57,6 +61,11 @@ jest.unstable_mockModule('../../lib/isVersionEditable.js', () => ({
 }));
 
 jest.unstable_mockModule('../../lib/saveRecipeFromInput.js', () => ({
+  saveRecipeContentAsNewVersion: (
+    ...args: Parameters<
+      typeof actualSaveRecipeFromInputModule.saveRecipeContentAsNewVersion
+    >
+  ) => mockSaveRecipeContentAsNewVersion(...args),
   saveRecipeFromInput: (
     ...args: Parameters<
       typeof actualSaveRecipeFromInputModule.saveRecipeFromInput
@@ -99,10 +108,16 @@ beforeEach(() => {
   mockSaveRecipeMetadata.mockImplementation(
     actualSaveRecipeMetadataModule.saveRecipeMetadata,
   );
+  mockSaveRecipeContentAsNewVersion.mockImplementation(
+    actualSaveRecipeFromInputModule.saveRecipeContentAsNewVersion,
+  );
 });
 
 describe('PUT /recipes/:id', () => {
-  test('returns 409 when content-locked version ingredient list changes', async () => {
+  test('versions transparently when a content change lands on the active version (#1106)', async () => {
+    mockSaveRecipeContentAsNewVersion.mockImplementation(() =>
+      Promise.resolve(makeRecipeDetail({title: 'Updated Title'})),
+    );
     nockSupabaseGetUser('user-uuid-1');
     mockQuery
       .mockResolvedValueOnce(makeQueryResult([makeRecipeDetailRow()]))
@@ -127,10 +142,17 @@ describe('PUT /recipes/:id', () => {
         }),
       );
 
-    expect(res.status).toBe(409);
-    expect(responseBody(res).error).toBe(
-      'Ingredients and instructions are locked on this version',
+    expect(res.status).toBe(200);
+    expect(responseBody(res).title).toBe('Updated Title');
+    expect(mockSaveRecipeContentAsNewVersion).toHaveBeenCalledTimes(1);
+    expect(mockSaveRecipeContentAsNewVersion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipeId: 'recipe-uuid-1',
+        versionId: 'version-uuid-1',
+      }),
+      expect.anything(),
     );
+    expect(mockSaveRecipeFromInput).not.toHaveBeenCalled();
   });
 
   test('returns 404 when recipe is not found', async () => {
@@ -201,15 +223,19 @@ describe('PUT /recipes/:id', () => {
   });
 });
 
-// Former putRecipe.draftLocked.test.ts: isVersionEditable and
-// isVersionContentLocked both false.
-describe('PUT /recipes/:id non-editable draft guard', () => {
+// Former putRecipe.draftLocked.test.ts, reworked for #1106: a
+// non-editable version no longer 409s a content change — the save
+// branches transparently to a new version instead.
+describe('PUT /recipes/:id non-editable version content change', () => {
   beforeEach(() => {
     mockIsVersionEditable.mockImplementation(() => false);
     mockIsVersionContentLocked.mockImplementation(() => false);
+    mockSaveRecipeContentAsNewVersion.mockImplementation(() =>
+      Promise.resolve(makeRecipeDetail({title: 'Branched Title'})),
+    );
   });
 
-  test('returns 409 when version is not editable and not content-locked', async () => {
+  test('branches to a new version instead of returning 409', async () => {
     nockSupabaseGetUser('user-uuid-1');
     mockQuery
       .mockResolvedValueOnce(makeQueryResult([makeRecipeDetailRow()]))
@@ -217,13 +243,42 @@ describe('PUT /recipes/:id non-editable draft guard', () => {
 
     const res = await request(getApp())
       .put('/api/recipes/recipe-uuid-1')
-      .set('Authorization', 'Bearer valid-token')
-      .send(makeRecipeInput());
+      .set('Authorization', 'Bearer <redacted>')
+      .send(
+        makeRecipeInput({
+          title: 'Branched Title',
+          ingredients: [
+            {
+              sortOrder: 0,
+              name: 'Changed',
+              quantity: 1,
+              unit: 'cup',
+              notes: null,
+              isOptional: false,
+            },
+          ],
+        }),
+      );
 
-    expect(res.status).toBe(409);
-    expect(responseBody(res).error).toBe(
-      'Ingredients and instructions are locked on this version',
-    );
+    expect(res.status).toBe(200);
+    expect(responseBody(res).title).toBe('Branched Title');
+    expect(mockSaveRecipeContentAsNewVersion).toHaveBeenCalledTimes(1);
+    expect(mockSaveRecipeFromInput).not.toHaveBeenCalled();
+  });
+
+  test('branches on a tips-only change', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([makeRecipeDetailRow()]))
+      .mockResolvedValueOnce(makeQueryResult([makeVersionDetailRow()]));
+
+    const res = await request(getApp())
+      .put('/api/recipes/recipe-uuid-1')
+      .set('Authorization', 'Bearer <redacted>')
+      .send(makeRecipeInput({tips: ['A new tip']}));
+
+    expect(res.status).toBe(200);
+    expect(mockSaveRecipeContentAsNewVersion).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -250,7 +305,19 @@ describe('PUT /recipes/:id editable save', () => {
     const res = await request(getApp())
       .put('/api/recipes/recipe-uuid-1')
       .set('Authorization', 'Bearer valid-token')
-      .send(makeRecipeInput({title: 'Updated Title'}));
+      .send(makeRecipeInput({
+          title: 'Updated Title',
+          ingredients: [
+            {
+              sortOrder: 0,
+              name: 'Changed',
+              quantity: 1,
+              unit: 'cup',
+              notes: null,
+              isOptional: false,
+            },
+          ],
+        }));
 
     expect(res.status).toBe(200);
     expect(responseBody(res).title).toBe('Updated Title');
@@ -334,7 +401,19 @@ describe('PUT /recipes/:id save not found', () => {
     const res = await request(getApp())
       .put('/api/recipes/recipe-uuid-1')
       .set('Authorization', 'Bearer valid-token')
-      .send(makeRecipeInput());
+      .send(makeRecipeInput({
+          title: 'Updated Title',
+          ingredients: [
+            {
+              sortOrder: 0,
+              name: 'Changed',
+              quantity: 1,
+              unit: 'cup',
+              notes: null,
+              isOptional: false,
+            },
+          ],
+        }));
 
     expect(res.status).toBe(404);
     expect(responseBody(res).error).toBe('Recipe not found');
@@ -365,7 +444,19 @@ describe('PUT /recipes/:id save rethrow', () => {
       request(getApp())
         .put('/api/recipes/recipe-uuid-1')
         .set('Authorization', 'Bearer valid-token')
-        .send(makeRecipeInput()),
+        .send(makeRecipeInput({
+          title: 'Updated Title',
+          ingredients: [
+            {
+              sortOrder: 0,
+              name: 'Changed',
+              quantity: 1,
+              unit: 'cup',
+              notes: null,
+              isOptional: false,
+            },
+          ],
+        })),
     ).resolves.toMatchObject({status: 500});
   });
 });

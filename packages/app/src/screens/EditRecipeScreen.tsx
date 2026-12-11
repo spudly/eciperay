@@ -44,7 +44,6 @@ export const EditRecipeScreen = ({route, navigation}: Props) => {
       <RecipeForm
         initial={recipeDetailToInput(recipe)}
         recipeId={recipeId}
-        contentLocked
         submitLabel={i18n._({
           id: 'recipeForm.submitSaveChanges',
           message: 'Save Changes',

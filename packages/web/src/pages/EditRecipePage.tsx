@@ -46,7 +46,6 @@ export const EditRecipePage = () => {
       <RecipeFormHost
         initial={recipeDetailToInput(recipe)}
         recipeId={recipeId}
-        contentLocked
         submitLabel={i18n._({
           id: 'recipeForm.submitSaveChanges',
           message: 'Save Changes',

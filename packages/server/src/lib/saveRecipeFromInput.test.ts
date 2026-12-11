@@ -46,8 +46,12 @@ jest.unstable_mockModule('./linkIngredientsWithAi.js', () => ({
   ) => mockLinkIngredientsWithAi(...args),
 }));
 
-const {RecipeNotFoundError, saveNewRecipeFromInput, saveRecipeFromInput} =
-  await import('./saveRecipeFromInput.js');
+const {
+  RecipeNotFoundError,
+  saveNewRecipeFromInput,
+  saveRecipeContentAsNewVersion,
+  saveRecipeFromInput,
+} = await import('./saveRecipeFromInput.js');
 
 beforeEach(() => {
   mockLinkIngredientsWithAi.mockReset();
@@ -262,6 +266,79 @@ describe('saveRecipeFromInput', () => {
     ).rejects.toThrow(RecipeNotFoundError);
   });
 
+});
+
+describe('saveRecipeContentAsNewVersion (#1106)', () => {
+  test('branches a new version from the active one and activates it', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([{max: 1}]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-2'}]))
+      .mockResolvedValue(makeQueryResult([makeRecipeDetailRow()]));
+    const result = await saveRecipeContentAsNewVersion(
+      {
+        userId: 'user-uuid-1',
+        input: makeRecipeInput({title: 'Branched Title'}),
+        recipeId: 'recipe-uuid-1',
+        versionId: 'version-uuid-1',
+        fallbackTips: ['Stored tip'],
+      },
+      mockQuery,
+    );
+    expect(result.title).toBe('Test Recipe');
+    const insertCall = mockQuery.mock.calls.find(([sql]) =>
+      (sql as string).includes('insert into recipe_versions'),
+    );
+    expect(insertCall).toBeDefined();
+    // version_number 2, created via tweak_manual, derived from the
+    // previously active version, carrying the fallback tips because
+    // the input omitted them.
+    expect(insertCall?.[1]).toEqual([
+      'recipe-uuid-1',
+      2,
+      'Branched Title',
+      'A test recipe',
+      4,
+      15,
+      30,
+      45,
+      null,
+      null,
+      JSON.stringify(['Stored tip']),
+      'tweak_manual',
+      null,
+      'version-uuid-1',
+      null,
+    ]);
+    // The new version becomes current; the old one is never updated.
+    expect(mockQuery).toHaveBeenCalledWith(
+      expect.stringContaining('update recipes set active_version_id'),
+      ['recipe-uuid-1', 'version-uuid-2'],
+    );
+    const updateVersionCall = mockQuery.mock.calls.find(([sql]) =>
+      (sql as string).includes('update recipe_versions set'),
+    );
+    expect(updateVersionCall).toBeUndefined();
+  });
+
+  test('throws RecipeNotFoundError when the detail fetch returns no row', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([{max: 1}]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-2'}]))
+      .mockResolvedValue(makeQueryResult([]));
+    await expect(
+      saveRecipeContentAsNewVersion(
+        {
+          userId: 'user-uuid-1',
+          input: makeRecipeInput(),
+          recipeId: 'recipe-uuid-1',
+          versionId: 'version-uuid-1',
+        },
+        mockQuery,
+      ),
+    ).rejects.toThrow(RecipeNotFoundError);
+  });
 });
 
 describe('saveNewRecipeFromInput', () => {
