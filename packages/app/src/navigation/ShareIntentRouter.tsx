@@ -4,6 +4,7 @@ import {useShareIntent} from 'expo-share-intent';
 import {useEffect, useRef} from 'react';
 import type {RefObject} from 'react';
 
+import {analytics} from '../lib/analytics';
 import {
   classifySharePayload,
   holdPendingSharePayload,
@@ -86,6 +87,17 @@ export const ShareIntentRouter = ({
       webUrl: shareIntent.webUrl,
       files: shareIntent.files,
     });
+    // Stage telemetry for #1097 (share opens Home and nothing happens):
+    // record each stage with shape only — never the shared content —
+    // so a failed share can be traced to receipt, classification,
+    // holding, or navigation from PostHog alone.
+    analytics.track('share_intent_received', {
+      kind: payload.kind,
+      has_text: Boolean(shareIntent.text?.trim()),
+      has_web_url: Boolean(shareIntent.webUrl?.trim()),
+      file_count: shareIntent.files?.length ?? 0,
+      signed_in: Boolean(session),
+    });
     // Clear the native intent as soon as it is classified so it is
     // never delivered twice; the classified payload is what lives on.
     resetShareIntent();
@@ -93,13 +105,17 @@ export const ShareIntentRouter = ({
       return;
     }
     if (!session) {
+      analytics.track('share_intent_held', {kind: payload.kind, reason: 'signed_out'});
       holdPendingSharePayload(payload);
       return;
     }
     if (!navigateToShareTarget(navigationRef, payload)) {
       // Navigation (or the Main branch) is not up yet — hold the
       // payload and let the session effect below deliver it.
+      analytics.track('share_intent_held', {kind: payload.kind, reason: 'navigation_not_ready'});
       holdPendingSharePayload(payload);
+    } else {
+      analytics.track('share_intent_delivered', {kind: payload.kind});
     }
   }, [hasShareIntent, shareIntent, resetShareIntent, session, navigationRef]);
 
@@ -118,14 +134,16 @@ export const ShareIntentRouter = ({
       }
       if (navigateToShareTarget(navigationRef, payload)) {
         takePendingSharePayload();
+        analytics.track('share_intent_delivered', {kind: payload.kind, attempts});
         return;
       }
       attempts += 1;
-      // The Main branch mounts in the same commit as the session; a
-      // few short retries cover the mount lag without polling forever.
-      if (attempts < 5) {
-        retryTimerRef.current = setTimeout(deliver, 250);
-      }
+      // The Main branch mounts in the same commit as the session, but
+      // on a cold start it can lag well past a few retries — the old
+      // 5-attempt cap (~1.25s) silently dropped the share on Home
+      // (#1097). Keep retrying while the payload is held; delivery,
+      // unmount, or a newer share taking the hold ends the loop.
+      retryTimerRef.current = setTimeout(deliver, 250);
     };
     deliver();
     return () => {
