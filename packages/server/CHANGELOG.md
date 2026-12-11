@@ -1,5 +1,17 @@
 # @eciperay/server
 
+## 1.37.1
+
+### Patch Changes
+
+- ce632c5: Fix the By-ingredient browse picker 500ing in production (#1090):
+  LIST_INGREDIENT_NAMES_SQL paired SELECT DISTINCT with ORDER BY lower(name),
+  which Postgres rejects (42P10). The query now dedupes with GROUP BY, keeping
+  the same case-insensitive alphabetical picker results.
+- @eciperay/client@1.37.1
+  - @eciperay/mcp-server@1.37.1
+  - @eciperay/types@1.37.1
+
 ## 1.37.0
 
 ### Minor Changes
