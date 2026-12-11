@@ -51,7 +51,7 @@ export const GET_VERSION_INGREDIENTS_SQL = `
   order by i.sort_order
 `;
 
-export const LINK_INGREDIENT_NUTRITION_SQL = `
+const LINK_INGREDIENT_NUTRITION_SQL = `
   update ingredients
   set nutrition_id = $2
   where id = $1
