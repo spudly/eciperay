@@ -36,7 +36,7 @@ const SELECT_USER_BY_SUPABASE_UID_SQL = `
   where supabase_uid = $1
 `;
 
-// When the Supabase session-mode pooler is saturated, the upsert fails
+// When the Supabase session-mode pooler is saturated, a query fails
 // in one of two phases. The pooler itself rejects with EMAXCONNSESSION
 // (issue #736); before that, the local pg pool gives up waiting for a
 // connection and pg-pool raises "Connection terminated due to
@@ -108,21 +108,59 @@ const selectExistingUserWithRetry = async (
   throw originalError;
 };
 
+type ExistingUserRow = {
+  email?: string | null;
+  display_name?: string | null;
+};
+
+// Read-first resolution (issues #736 / #982, 2026-12-10 recurrence):
+// the earlier fixes only fell back to a select AFTER the upsert had
+// already failed against the saturated pooler, so every authenticated
+// request still led with a write — an INSERT ... ON CONFLICT DO UPDATE
+// that rewrites the row even when email and display name are unchanged,
+// taking a row lock and holding its pooler connection for a write
+// transaction. A burst (the 2026-12-10 admin data-quality
+// link-ingredients run: 21 requireAuth failures in ~2 minutes) kept the
+// 15-client session pool saturated longer than the fallback's ~1.3 s
+// retry window, and each failing request's retries competed for the
+// same slots. Resolving the common case — a returning user whose stored
+// email/display name already match — with a single read removes that
+// write pressure from the auth path entirely: no row lock, no WAL, and
+// the shortest possible connection hold. The upsert still runs whenever
+// the row is missing (first login) or a field actually changed, and the
+// saturation fallback below still guards that write.
+const isUnchangedUserRow = (
+  row: ExistingUserRow,
+  {email, displayName}: Omit<UpsertUserOptions, 'supabaseUid'>,
+): boolean =>
+  row.email === email &&
+  // The upsert's DO UPDATE keeps the stored display name when the
+  // incoming one is null (coalesce), so a null display name never
+  // makes the stored row stale.
+  (displayName === null || row.display_name === displayName);
+
 export const upsertUserRecord = async (
   {supabaseUid, email, displayName}: UpsertUserOptions,
   queryFn: QueryFn = defaultQuery,
 ) => {
+  const existing = await queryFn(SELECT_USER_BY_SUPABASE_UID_SQL, [
+    supabaseUid,
+  ]);
+  const existingRow = existing.rows[0] as ExistingUserRow | undefined;
+  if (existingRow && isUnchangedUserRow(existingRow, {email, displayName})) {
+    return existing;
+  }
   try {
     return await queryFn(UPSERT_USER_SQL, [supabaseUid, email, displayName]);
   } catch (error) {
     if (isPoolSaturationError(error)) {
-      const existing = await selectExistingUserWithRetry(
+      const resolved = await selectExistingUserWithRetry(
         queryFn,
         supabaseUid,
         error,
       );
-      if (existing.rows.length > 0) {
-        return existing;
+      if (resolved.rows.length > 0) {
+        return resolved;
       }
       throw error;
     }

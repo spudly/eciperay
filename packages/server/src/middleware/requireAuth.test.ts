@@ -114,6 +114,8 @@ describe('requireAuth', () => {
   test('succeeds when the user upsert loses a concurrent first-login users_pkey race and retries', async () => {
     nockSupabaseGetUser('4e35e006-2ea0-40f2-8ef9-af42b51f266a');
     mockQuery
+      // Read-first lookup: no row yet (first login).
+      .mockResolvedValueOnce(makeQueryResult([]))
       .mockRejectedValueOnce(
         Object.assign(
           new Error(
@@ -140,7 +142,7 @@ describe('requireAuth', () => {
       userId: '4e35e006-2ea0-40f2-8ef9-af42b51f266a',
       supabaseUid: '4e35e006-2ea0-40f2-8ef9-af42b51f266a',
     });
-    expect(mockQuery).toHaveBeenCalledTimes(2);
+    expect(mockQuery).toHaveBeenCalledTimes(3);
   });
 
   test('uses supabaseUid as userId when user upsert is skipped', async () => {
