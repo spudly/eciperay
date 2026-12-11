@@ -1,9 +1,7 @@
 /* eslint-disable no-restricted-syntax -- React error boundaries require a class component */
 import React from 'react';
 
-import {useAnalytics} from './AnalyticsProvider.js';
-
-type AnalyticsErrorBoundaryProps = {
+export type AnalyticsErrorBoundaryProps = {
   /** Content rendered inside the boundary; replaced by the fallback when a descendant throws. */
   children: React.ReactNode;
   /** Content rendered instead of the children after the boundary catches an error; when omitted, nothing is rendered on error. */
@@ -12,7 +10,7 @@ type AnalyticsErrorBoundaryProps = {
 
 type AnalyticsErrorBoundaryState = {error: Error | null};
 
-class AnalyticsErrorBoundary extends React.Component<
+export class AnalyticsErrorBoundary extends React.Component<
   AnalyticsErrorBoundaryProps & {captureException: (error: Error) => void},
   AnalyticsErrorBoundaryState
 > {
@@ -37,19 +35,7 @@ class AnalyticsErrorBoundary extends React.Component<
   }
 }
 
-export const AnalyticsErrorBoundaryProvider: React.FC<
-  AnalyticsErrorBoundaryProps
-> = ({children, fallback}) => {
-  const analytics = useAnalytics();
-
-  return (
-    <AnalyticsErrorBoundary
-      captureException={error => {
-        analytics.captureException(error);
-      }}
-      fallback={fallback}
-    >
-      {children}
-    </AnalyticsErrorBoundary>
-  );
-};
+// The analytics-connected wrapper lives in its own module named after
+// it (one-component-per-module, #858 tranche 13); re-exported here so
+// existing imports from './AnalyticsErrorBoundary.js' keep working.
+export {AnalyticsErrorBoundaryProvider} from './AnalyticsErrorBoundaryProvider.js';
