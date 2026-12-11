@@ -17,7 +17,7 @@ import type {LegalDocumentPageProps} from './LegalDocumentPage.js';
  * the contact section. Dates are fixed literals. Hrefs are
  * root-relative story destinations.
  */
-export const legalFooterFixture: BigFooterData = {
+const legalFooterFixture: BigFooterData = {
   brand: {label: 'Eciperay', href: '/', mark: 'eciperay'},
   columns: [
     {
