@@ -14,6 +14,7 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useInfiniteQuery, useQuery} from '@tanstack/react-query';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
+import {DiscoveryDeckToggle} from '../hosts/recipes/DiscoveryDeckView';
 import {
   RecipesHeaderSearchField,
   RecipesHeaderSearchToggle,
@@ -192,9 +193,24 @@ export const RecipesScreen = ({navigation}: Props) => {
           }
         : {
             headerTitle: undefined,
-            headerRight: () => (
-              <RecipesHeaderSearchToggle onExpand={expandHeaderSearch} />
-            ),
+            // The swipe deck's entry (#794 tranche 5): signed-in
+            // viewers get the deck toggle next to the search toggle —
+            // the deck runs on the authenticated ranked feed, so a
+            // signed-out composition has no deck to open and keeps
+            // the bare search toggle element it has always returned.
+            headerRight: () =>
+              session !== null && navigation ? (
+                <>
+                  <DiscoveryDeckToggle
+                    onOpen={() => {
+                      navigation.navigate('DiscoveryDeck');
+                    }}
+                  />
+                  <RecipesHeaderSearchToggle onExpand={expandHeaderSearch} />
+                </>
+              ) : (
+                <RecipesHeaderSearchToggle onExpand={expandHeaderSearch} />
+              ),
           },
     [
       headerSearchExpanded,
@@ -202,6 +218,8 @@ export const RecipesScreen = ({navigation}: Props) => {
       controls.onSearchChange,
       collapseHeaderSearch,
       expandHeaderSearch,
+      session,
+      navigation,
     ],
   );
 

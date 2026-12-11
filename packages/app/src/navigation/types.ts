@@ -9,6 +9,7 @@ export type RecipesStackParamList = {
   SharedWithMe: undefined;
   RecipeDetail: {recipeId: string; slug?: string; versionId?: string};
   CookingMode: {recipeId: string; versionId?: string; servings?: number};
+  DiscoveryDeck: undefined;
   EditRecipe: {recipeId: string};
   TweakAi: {recipeId: string};
   EditVersion: {recipeId: string; versionId: string};
