@@ -102,6 +102,14 @@ describe('LandingPage', () => {
         installBanner={eciperayInstallBannerFixture}
       />,
     );
+    expect(
+      screen.getByText(/We use cookies and analytics as described in our/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Get the Eciperay app for the best cooking experience.',
+      ),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', {name: 'Accept'}));
     fireEvent.click(screen.getByRole('button', {name: 'Decline'}));
     fireEvent.click(
