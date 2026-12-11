@@ -75,6 +75,16 @@ export type LinkIngredientsResult = {
    */
   source?: 'ai' | 'matcher-only';
   notice?: string;
+  /**
+   * Collective references the pass resolved (#1081 tranche 2):
+   * term + the ingredient IDs it expanded to, per step. Absent on
+   * matcher-only proposals.
+   */
+  resolvedCollectives?: {
+    instructionId: string;
+    term: string;
+    ingredientIds: string[];
+  }[];
 };
 
 export const createAiApi = (client: ApiClient) => ({

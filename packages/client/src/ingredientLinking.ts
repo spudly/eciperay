@@ -154,9 +154,24 @@ export const unreferencedFormIngredients = (
   );
 };
 
+/** A collective reference the AI linking pass resolved (#1081 tranche 2). */
+export type ResolvedCollectiveLink = {
+  instructionId: string;
+  /** The collective term as written, e.g. "vegetables". */
+  term: string;
+  /** The ingredient IDs the collective expanded to, in list order. */
+  ingredientIds: string[];
+};
+
 export type IngredientLinkProposal = {
   links: {instructionId: string; ingredientIds: string[]}[];
   unreferencedIngredientIds: string[];
+  /**
+   * Collective resolutions reported by the server pass (#1081
+   * tranche 2). Optional: matcher-only proposals and older server
+   * shapes omit it. Display-only — applying a proposal uses `links`.
+   */
+  resolvedCollectives?: ResolvedCollectiveLink[];
 };
 
 /**

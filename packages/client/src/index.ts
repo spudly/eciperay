@@ -62,6 +62,7 @@ export {
   withInstructionReferences,
   withoutIngredientReference,
   type IngredientLinkProposal,
+  type ResolvedCollectiveLink,
 } from './ingredientLinking.js';
 export {
   computeRecipeWarnings,

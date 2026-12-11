@@ -73,6 +73,65 @@ describe('mergeAiIngredientLinks', () => {
     expect(proposal.links[1]?.ingredientIds).toContain('ing-ghost-seed');
   });
 
+  it('validates reported collective resolutions against the merged links (#1081 tranche 2)', () => {
+    const seed = new Map<string, string[]>([
+      ['step-1', ['ing-onion', 'ing-garlic']],
+      ['step-2', []],
+      ['step-3', []],
+    ]);
+    const proposal = mergeAiIngredientLinks(
+      ingredients,
+      instructions,
+      seed,
+      [{instructionId: 'step-2', ingredientIds: ['ing-carrot', 'ing-onion']}],
+      [
+        // Valid: both ids landed in step 2's merged links; order is
+        // normalized to ingredient-list order and the term is trimmed.
+        {
+          instructionId: 'step-2',
+          term: ' vegetables ',
+          ingredientIds: ['ing-carrot', 'ing-onion', 'ing-carrot'],
+        },
+        // Duplicate of the same step+term: dropped.
+        {
+          instructionId: 'step-2',
+          term: 'Vegetables',
+          ingredientIds: ['ing-onion', 'ing-carrot'],
+        },
+        // Only one member actually linked: not a collective.
+        {
+          instructionId: 'step-1',
+          term: 'alliums',
+          ingredientIds: ['ing-onion', 'ing-parsley'],
+        },
+        // Unknown step: dropped.
+        {
+          instructionId: 'step-ghost',
+          term: 'vegetables',
+          ingredientIds: ['ing-onion', 'ing-carrot'],
+        },
+        // Empty term: dropped.
+        {
+          instructionId: 'step-2',
+          term: '  ',
+          ingredientIds: ['ing-onion', 'ing-carrot'],
+        },
+      ],
+    );
+    expect(proposal.resolvedCollectives).toEqual([
+      {
+        instructionId: 'step-2',
+        term: 'vegetables',
+        ingredientIds: ['ing-onion', 'ing-carrot'],
+      },
+    ]);
+  });
+
+  it('reports no collective resolutions when the AI reports none', () => {
+    const proposal = mergeAiIngredientLinks(ingredients, instructions, new Map(), []);
+    expect(proposal.resolvedCollectives).toEqual([]);
+  });
+
   it('falls back to the seed for instructions the AI omits', () => {
     const seed = new Map<string, string[]>([
       ['step-1', ['ing-onion', 'ing-garlic']],
@@ -119,11 +178,43 @@ describe('linkIngredientsWithAi', () => {
     expect(LINK_INGREDIENTS_MAX_TOKENS).toBeGreaterThan(2048);
   });
 
+  it('returns the validated collective resolutions from the Claude response (#1081 tranche 2)', async () => {
+    nockAnthropicMessage(
+      JSON.stringify({
+        links: [
+          {instructionId: 'step-1', ingredientIds: ['ing-onion', 'ing-garlic']},
+          {
+            instructionId: 'step-2',
+            ingredientIds: ['ing-onion', 'ing-garlic', 'ing-carrot'],
+          },
+          {instructionId: 'step-3', ingredientIds: []},
+        ],
+        resolvedCollectives: [
+          {
+            instructionId: 'step-2',
+            term: 'vegetables',
+            ingredientIds: ['ing-onion', 'ing-garlic', 'ing-carrot'],
+          },
+        ],
+      }),
+    );
+    const proposal = await linkIngredientsWithAi(ingredients, instructions);
+    expect(proposal.resolvedCollectives).toEqual([
+      {
+        instructionId: 'step-2',
+        term: 'vegetables',
+        ingredientIds: ['ing-onion', 'ing-garlic', 'ing-carrot'],
+      },
+    ]);
+    expect(proposal.source).toBe('ai');
+  });
+
   it('falls back to the matcher-only proposal when the AI response does not parse (#1077)', async () => {
     nockAnthropicMessage('{"links": [{"instructionId": "step-1", "ingred');
     const proposal = await linkIngredientsWithAi(ingredients, instructions);
     expect(proposal.source).toBe('matcher-only');
     expect(proposal.notice).toBe(MATCHER_ONLY_LINKING_NOTICE);
+    expect(proposal.resolvedCollectives).toEqual([]);
     // The deterministic seed survives: explicit mentions still link.
     expect(proposal.links[0]).toEqual({
       instructionId: 'step-1',

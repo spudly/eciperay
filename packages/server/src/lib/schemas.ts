@@ -321,6 +321,18 @@ export const AiIngredientLinksResponseSchema = z.object({
       ingredientIds: z.array(z.string()),
     }),
   ),
+  // #1081 tranche 2: the collective references the pass resolved, so
+  // callers can show what was resolved. Optional — older/truncated
+  // shapes without it still validate (and yield no resolutions).
+  resolvedCollectives: z
+    .array(
+      z.object({
+        instructionId: z.string(),
+        term: z.string(),
+        ingredientIds: z.array(z.string()),
+      }),
+    )
+    .optional(),
 });
 
 export const AiNutritionResponseSchema = z.object({

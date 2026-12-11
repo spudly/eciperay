@@ -45,9 +45,25 @@ export const LINK_INGREDIENTS_MAX_TOKENS = 8192;
 export const MATCHER_ONLY_LINKING_NOTICE =
   'AI linking was unavailable, so this proposal uses text matching only. Links from collective or pronoun references may be missing.';
 
+/** A collective reference the linking pass resolved (#1081 tranche 2). */
+export type ResolvedCollective = {
+  instructionId: string;
+  /** The collective term as written, e.g. "vegetables". */
+  term: string;
+  /** The ingredient IDs the collective expanded to, in list order. */
+  ingredientIds: string[];
+};
+
 export type IngredientLinkProposal = {
   /** Per instruction, in instruction order: the proposed ingredient IDs. */
   links: {instructionId: string; ingredientIds: string[]}[];
+  /**
+   * Collective references the AI pass reported resolving (#1081
+   * tranche 2), validated against the merged links: unknown steps,
+   * unknown ingredients, and expansions with fewer than two members
+   * (not a collective) are dropped. Empty on a matcher-only fallback.
+   */
+  resolvedCollectives: ResolvedCollective[];
   /** Ingredient IDs no instruction references, in ingredient-list order. */
   unreferencedIngredientIds: string[];
   /**
@@ -72,6 +88,7 @@ export function mergeAiIngredientLinks(
   instructions: MatchableInstruction[],
   seed: Map<string, string[]>,
   aiLinks: AiLink[],
+  aiCollectives: ResolvedCollective[] = [],
 ): IngredientLinkProposal {
   const ingredientOrder = new Map(
     ingredients.map((ingredient, index) => [ingredient.id, index]),
@@ -96,8 +113,39 @@ export function mergeAiIngredientLinks(
     return {instructionId: instruction.id, ingredientIds};
   });
 
+  // Validate the reported collective resolutions against the merged
+  // links (#1081 tranche 2): a resolution counts only when its step
+  // exists, its term is non-empty, and at least two of its ingredient
+  // IDs actually landed in that step's merged links — the same
+  // two-or-more signature the link-aware warning uses client-side.
+  const linksByInstruction = new Map(
+    links.map((link) => [link.instructionId, new Set(link.ingredientIds)]),
+  );
+  const seenCollectives = new Set<string>();
+  const resolvedCollectives: ResolvedCollective[] = [];
+  for (const collective of aiCollectives) {
+    const term = collective.term.trim();
+    const linked = linksByInstruction.get(collective.instructionId);
+    if (!term || !linked) continue;
+    const key = `${collective.instructionId}\0${term.toLowerCase()}`;
+    if (seenCollectives.has(key)) continue;
+    const ingredientIds = [...new Set(collective.ingredientIds)]
+      .filter((id) => linked.has(id))
+      .sort(
+        (a, b) => (ingredientOrder.get(a) ?? 0) - (ingredientOrder.get(b) ?? 0),
+      );
+    if (ingredientIds.length < 2) continue;
+    seenCollectives.add(key);
+    resolvedCollectives.push({
+      instructionId: collective.instructionId,
+      term,
+      ingredientIds,
+    });
+  }
+
   return {
     links,
+    resolvedCollectives,
     unreferencedIngredientIds: ingredients
       .map((ingredient) => ingredient.id)
       .filter((id) => !referenced.has(id)),
@@ -135,7 +183,8 @@ Rules:
 - An ingredient may be linked from several steps (prepared in one, used in another).
 - Keep the already-matched ids for each step; add any the text matching missed.
 - A step that uses no ingredient (preheat, boil water) gets an empty list.
-- Return ONLY JSON, no markdown: {"links": [{"instructionId": string, "ingredientIds": [string]}]} covering every step id exactly once.`;
+- When a step refers to ingredients collectively ("the vegetables", "the spices", "the sauce") and you expand that reference into two or more ingredient ids, also report it in "resolvedCollectives" with the collective term exactly as written in the step and the ids it expanded to. Omit steps with no collective reference.
+- Return ONLY JSON, no markdown: {"links": [{"instructionId": string, "ingredientIds": [string]}], "resolvedCollectives": [{"instructionId": string, "term": string, "ingredientIds": [string]}]} covering every step id exactly once in "links".`;
 };
 
 export const linkIngredientsWithAi = async (
@@ -184,6 +233,7 @@ export const linkIngredientsWithAi = async (
       instructions,
       seed.referencesByInstructionId,
       parsed.links,
+      parsed.resolvedCollectives ?? [],
     );
   } catch (error) {
     // AI-layer failures only (#1077): an upstream Anthropic error
