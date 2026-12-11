@@ -96,6 +96,7 @@ export const DiscoveryDeckScreen = ({navigation}: Props) => {
   const detailOpenedRef = useRef(false);
   const currentIdRef = useRef<string | null>(null);
   useEffect(() => {
+    /* istanbul ignore else -- the effect re-runs only when the head card's identity changes (appendDeckItems preserves item references), which is exactly when its id differs from the tracked ref; the no-change arm is the steady state and cannot be driven through the UI */
     if (current?.id !== currentIdRef.current) {
       currentIdRef.current = current?.id ?? null;
       shownAtRef.current = Date.now();

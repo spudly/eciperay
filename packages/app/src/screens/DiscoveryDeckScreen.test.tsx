@@ -258,6 +258,32 @@ describe('DiscoveryDeckScreen (#794 tranche 5)', () => {
     expect(mockFeed).toHaveBeenCalledTimes(2);
   });
 
+  test('a signed-out viewer gets the empty state and no feed fetch', async () => {
+    mockUseAuth.mockReturnValue({session: null, isLoading: false});
+    const {getByText} = await renderWithProviders(
+      <DiscoveryDeckScreen {...screenProps} />,
+    );
+
+    await waitFor(() => {
+      expect(getByText("You're all caught up")).toBeTruthy();
+    });
+    expect(mockFeed).not.toHaveBeenCalled();
+  });
+
+  test('a card without an author display name shows no byline', async () => {
+    mockFeed.mockResolvedValue([
+      {...feedItem('r1', 'Pasta'), authorDisplayName: null},
+    ]);
+    const {getByText, queryByText} = await renderWithProviders(
+      <DiscoveryDeckScreen {...screenProps} />,
+    );
+
+    await waitFor(() => {
+      expect(getByText('Pasta')).toBeTruthy();
+    });
+    expect(queryByText(/Pat Public/)).toBeNull();
+  });
+
   test('a failed feed shows the deck error state', async () => {
     mockFeed.mockRejectedValue(new Error('offline'));
     const {getByText} = await renderWithProviders(
