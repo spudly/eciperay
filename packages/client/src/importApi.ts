@@ -30,6 +30,14 @@ export type ImportOptions = {
   sourceUrl?: string;
 };
 
+type ImportBundle = RecipeExportBundle | Pick<RecipeExportBundle, 'recipes'>;
+
+const importBulkRequest = (client: ApiClient, bundle: ImportBundle) =>
+  client.fetch<BulkImportResult>('/recipes/import/bulk', {
+    method: 'POST',
+    body: JSON.stringify(bundle),
+  });
+
 export const createImportApi = (client: ApiClient) => ({
   importUrl: (url: string, options?: ImportOptions) =>
     client.fetch<RecipeDetail & CreateRecipeResult>('/recipes/import/url', {
@@ -53,11 +61,5 @@ export const createImportApi = (client: ApiClient) => ({
         sourceUrl: options?.sourceUrl,
       }),
     }),
-  importBulk: (
-    bundle: RecipeExportBundle | Pick<RecipeExportBundle, 'recipes'>,
-  ) =>
-    client.fetch<BulkImportResult>('/recipes/import/bulk', {
-      method: 'POST',
-      body: JSON.stringify(bundle),
-    }),
+  importBulk: (bundle: ImportBundle) => importBulkRequest(client, bundle),
 });
