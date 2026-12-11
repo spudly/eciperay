@@ -21,6 +21,7 @@ export type AnalyticsEventProperties = {
   recipe_created: {recipe_id: string; source: RecipeCreateSource};
   recipe_deleted: {recipe_id: string};
   recipe_imported: {recipe_id: string; source: RecipeImportSource};
+  import_review_opened: {recipe_id: string};
   user_feedback: {
     message: string;
     is_bug: boolean;
@@ -39,5 +40,6 @@ export const ANALYTICS_EVENT_NAMES = [
   'recipe_created',
   'recipe_deleted',
   'recipe_imported',
+  'import_review_opened',
   'user_feedback',
 ] as const satisfies readonly AnalyticsEventName[];

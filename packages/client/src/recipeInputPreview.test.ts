@@ -211,6 +211,30 @@ describe('recipePreviewViewData (#779 coverage)', () => {
     ).toBe('Serves 4 · Prep 10 min · Cook 20 min');
   });
 
+  test('null ingredients and instructions preview as empty lists instead of throwing (#1098)', () => {
+    expect(
+      recipePreviewViewData({
+        ...input,
+        ingredients: null,
+        instructions: null,
+      } as unknown as RecipeVersionInput),
+    ).toEqual({
+      title: 'Pasta',
+      metaLabel: 'Serves 4 · Prep 10 min · Cook 20 min',
+      ingredients: [],
+      instructions: [],
+    });
+  });
+
+  test('a null instruction body previews as an empty line instead of throwing (#1098)', () => {
+    expect(
+      recipePreviewViewData({
+        ...input,
+        instructions: [{stepNumber: 1, body: null}],
+      } as unknown as RecipeVersionInput).instructions,
+    ).toEqual(['']);
+  });
+
   test('includes only the recorded time segment', () => {
     expect(
       recipePreviewViewData({...input, prepTimeMin: null}).metaLabel,

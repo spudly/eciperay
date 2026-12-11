@@ -11,6 +11,9 @@ import {ImportReviewScreen} from './ImportReviewScreen';
 jest.mock('../lib/api');
 jest.mock('../lib/supabase', () => ({supabase: {}}));
 
+const mockTrack = jest.fn();
+const mockCaptureException = jest.fn();
+
 jest.mock('@eciperay/client', () => {
   const actual = jest.requireActual('@eciperay/client');
   return {
@@ -18,6 +21,10 @@ jest.mock('@eciperay/client', () => {
     useAuth: jest.fn(() => ({
       session: {user: {id: 'user-1'}},
       isLoading: false,
+    })),
+    useAnalytics: jest.fn(() => ({
+      track: mockTrack,
+      captureException: mockCaptureException,
     })),
     uploadRecipeImageFromBase64: jest.fn(),
   };
@@ -244,6 +251,82 @@ describe('ImportReviewScreen', () => {
       expect(mockParentNavigate).toHaveBeenCalled();
     });
     expect(mockDispatch).not.toHaveBeenCalled();
+  });
+});
+
+describe('ImportReviewScreen post-import crash guard (#1098)', () => {
+  beforeEach(() => {
+    mockTrack.mockReset();
+    mockCaptureException.mockReset();
+    mockAcceptImport.mockResolvedValue(makeRecipeDetail());
+    mockPatchProvenance.mockReset();
+    mockPatchProvenance.mockResolvedValue(makeRecipeDetail());
+  });
+
+  test('tracks import_review_opened once the review renders', async () => {
+    mockGet.mockResolvedValue(
+      makeRecipeDetail({
+        provenance: {source: 'import_url', detail: 'https://example.com'},
+      }),
+    );
+    const {findByText} = await renderWithProviders(
+      <ImportReviewScreen {...stackProps} />,
+    );
+    expect(await findByText('Review Import')).toBeTruthy();
+    await waitFor(() => {
+      expect(mockTrack).toHaveBeenCalledWith('import_review_opened', {
+        recipe_id: 'recipe-uuid-1',
+      });
+    });
+    expect(mockCaptureException).not.toHaveBeenCalled();
+  });
+
+  test('renders the review for a freshly imported recipe whose arrays are null', async () => {
+    mockGet.mockResolvedValue({
+      ...makeRecipeDetail({
+        provenance: {source: 'import_url', detail: 'https://example.com'},
+      }),
+      ingredients: null,
+      instructions: null,
+      tags: null,
+    });
+    const {findByText} = await renderWithProviders(
+      <ImportReviewScreen {...stackProps} />,
+    );
+    expect(await findByText('Review Import')).toBeTruthy();
+    await waitFor(() => {
+      expect(mockTrack).toHaveBeenCalledWith('import_review_opened', {
+        recipe_id: 'recipe-uuid-1',
+      });
+    });
+  });
+
+  test('captures a preview-mapping failure and still renders instead of throwing', async () => {
+    mockGet.mockResolvedValue({
+      ...makeRecipeDetail({
+        provenance: {source: 'import_url', detail: 'https://example.com'},
+      }),
+      // A null entry inside the array still throws in the mapping:
+      // the screen must capture it with its stage and stay alive.
+      ingredients: [null],
+    });
+    const {findByText} = await renderWithProviders(
+      <ImportReviewScreen {...stackProps} />,
+    );
+    expect(await findByText('Review Import')).toBeTruthy();
+    expect(
+      await findByText(/could not be previewed/),
+    ).toBeTruthy();
+    await waitFor(() => {
+      expect(mockCaptureException).toHaveBeenCalledWith(expect.anything(), {
+        stage: 'import_review_preview',
+        recipe_id: 'recipe-uuid-1',
+      });
+    });
+    expect(mockTrack).not.toHaveBeenCalledWith(
+      'import_review_opened',
+      expect.anything(),
+    );
   });
 });
 

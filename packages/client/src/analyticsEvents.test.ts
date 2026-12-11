@@ -11,6 +11,7 @@ describe('analyticsEvents', () => {
       'recipe_created',
       'recipe_deleted',
       'recipe_imported',
+      'import_review_opened',
       'user_feedback',
     ]);
   });
@@ -38,6 +39,7 @@ describe('analyticsEvents', () => {
       recipe_created: {recipe_id: 'recipe-1', source: 'manual'},
       recipe_deleted: {recipe_id: 'recipe-1'},
       recipe_imported: {recipe_id: 'recipe-1', source: 'url'},
+      import_review_opened: {recipe_id: 'recipe-1'},
       user_feedback: {
         message: 'Something broke',
         is_bug: true,

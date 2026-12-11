@@ -9,12 +9,14 @@ import {
   recipeDetailToInput,
   recipePreviewViewData,
   resolveImportReviewProvenance,
+  useAnalytics,
   type ImportReviewProvenanceSelection,
+  type RecipePreviewViewData,
 } from '@eciperay/client';
 import {CommonActions} from '@react-navigation/native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import {useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 
 import {eciperay} from '../lib/api';
 import type {AddStackParamList} from '../navigation/types';
@@ -24,6 +26,7 @@ type Props = NativeStackScreenProps<AddStackParamList, 'ImportReview'>;
 export const ImportReviewScreen = ({route, navigation}: Props) => {
   const {recipeId} = route.params;
   const queryClient = useQueryClient();
+  const analytics = useAnalytics();
 
   const {data: recipe, isLoading} = useQuery({
     queryKey: queryKeys.recipe(recipeId),
@@ -118,10 +121,55 @@ export const ImportReviewScreen = ({route, navigation}: Props) => {
   });
 
   const busy = acceptMutation.isPending || startEditsMutation.isPending;
-  const error =
+  const mutationError =
     acceptMutation.error || startEditsMutation.error
       ? errorMessage(acceptMutation.error ?? startEditsMutation.error)
       : null;
+
+  // #1098: the app died after a successful import with no $exception
+  // captured, so the preview mapping over the freshly imported recipe
+  // runs guarded: a throw here is captured with its stage and recipe
+  // id and the review still renders (with an empty preview and the
+  // error shown) instead of taking the screen — or the app — down.
+  const previewResult = useMemo<{
+    preview: RecipePreviewViewData | null;
+    error: unknown;
+  }>(() => {
+    if (!recipe) {
+      return {preview: null, error: null};
+    }
+    try {
+      return {
+        preview: recipePreviewViewData(recipeDetailToInput(recipe)),
+        error: null,
+      };
+    } catch (error) {
+      return {preview: null, error};
+    }
+  }, [recipe]);
+
+  const capturedPreviewError = useRef<unknown>(null);
+  useEffect(() => {
+    if (previewResult.error && capturedPreviewError.current !== previewResult.error) {
+      capturedPreviewError.current = previewResult.error;
+      analytics.captureException(previewResult.error, {
+        stage: 'import_review_preview',
+        recipe_id: recipeId,
+      });
+    }
+  }, [analytics, previewResult.error, recipeId]);
+
+  // #1098 stage trail: recipe_imported fires before the navigate to
+  // this screen; this event marks the review actually rendering for
+  // the imported recipe, so a future post-import death is bracketed
+  // to before or after this point from the event stream alone.
+  const trackedReviewOpen = useRef<string | null>(null);
+  useEffect(() => {
+    if (previewResult.preview && trackedReviewOpen.current !== recipeId) {
+      trackedReviewOpen.current = recipeId;
+      analytics.track('import_review_opened', {recipe_id: recipeId});
+    }
+  }, [analytics, previewResult.preview, recipeId]);
 
   // #667: the DS ImportReviewPage carries no `loading` prop and its
   // preview comes from the loaded recipe, so render nothing while it
@@ -130,14 +178,21 @@ export const ImportReviewScreen = ({route, navigation}: Props) => {
     return null;
   }
 
-  const preview = recipeDetailToInput(recipe);
+  const preview: RecipePreviewViewData = previewResult.preview ?? {
+    title: recipe.title,
+    ingredients: [],
+    instructions: [],
+  };
+  const error = previewResult.error
+    ? 'The imported recipe could not be previewed. You can still accept it or make edits.'
+    : mutationError;
   const versionLabel = recipe.versionNumber ? `v${recipe.versionNumber}` : 'v1';
 
   return (
     <ImportReviewPage
       versionLabel={versionLabel}
       imageUrl={recipe.imageUrl}
-      preview={recipePreviewViewData(preview)}
+      preview={preview}
       error={error}
       busy={busy}
       acceptPending={acceptMutation.isPending}

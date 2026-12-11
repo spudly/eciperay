@@ -44,10 +44,12 @@ export const parseProposedRecipe = (
 };
 
 export const sortedPreviewIngredients = (input: RecipeVersionInput) =>
-  [...input.ingredients].sort((a, b) => a.sortOrder - b.sortOrder);
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- a freshly imported recipe's payload may omit or null these arrays, whatever the current type says; the import review must not throw on them (#1098)
+  [...(input.ingredients ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
 
 export const sortedPreviewInstructions = (input: RecipeVersionInput) =>
-  [...input.instructions].sort((a, b) => a.stepNumber - b.stepNumber);
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- same #1098 payload tolerance as above
+  [...(input.instructions ?? [])].sort((a, b) => a.stepNumber - b.stepNumber);
 
 export type RecipePreviewViewData = {
   title: string;
@@ -87,6 +89,9 @@ export const recipePreviewViewData = (
     ingredients: sortedPreviewIngredients(input).map(ingredient =>
       formatScaledIngredientLine(ingredient, 1),
     ),
-    instructions: sortedPreviewInstructions(input).map(step => step.body),
+    instructions: sortedPreviewInstructions(input).map(
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- an imported step's body may be null in the stored payload (#1098)
+      step => step.body ?? '',
+    ),
   };
 };

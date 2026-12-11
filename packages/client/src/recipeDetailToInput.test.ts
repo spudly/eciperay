@@ -200,6 +200,30 @@ describe('recipeDetailToInput', () => {
 
 });
 
+describe('recipeDetailToInput malformed payloads (#1098)', () => {
+  test('null ingredients, instructions, and tags map to empty lists instead of throwing', () => {
+    const detail = makeRecipeDetail();
+    const input = recipeDetailToInput({
+      ...detail,
+      ingredients: null,
+      instructions: null,
+      tags: null,
+    } as unknown as typeof detail);
+    expect(input.ingredients).toEqual([]);
+    expect(input.instructions).toEqual([]);
+    expect(input.tagIds).toEqual([]);
+  });
+
+  test('omitted ingredients, instructions, and tags map to empty lists instead of throwing', () => {
+    const detail = makeRecipeDetail();
+    const {ingredients: _i, instructions: _s, tags: _t, ...rest} = detail;
+    const input = recipeDetailToInput(rest as typeof detail);
+    expect(input.ingredients).toEqual([]);
+    expect(input.instructions).toEqual([]);
+    expect(input.tagIds).toEqual([]);
+  });
+});
+
 describe('recipeDetailToInput legacy instructions (#779 coverage)', () => {
   test('an instruction stored without ingredientReferences maps to an empty list', () => {
     const detail = makeRecipeDetail();

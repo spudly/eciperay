@@ -5,7 +5,8 @@ import type {RecipeFormInitial} from './recipeFormRows.js';
 const mapIngredients = (
   ingredients: RecipeDetail['ingredients'],
 ): RecipeFormInitial['ingredients'] =>
-  [...ingredients]
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- a freshly imported recipe's payload may omit or null these arrays, whatever the current type says; the import review must not throw on them (#1098)
+  [...(ingredients ?? [])]
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map(({id, sortOrder, kind, name, quantity, unit, notes, isOptional}) => ({
       key: id,
@@ -26,7 +27,8 @@ const mapIngredients = (
 const mapInstructions = (
   instructions: RecipeDetail['instructions'],
 ): RecipeFormInitial['instructions'] =>
-  [...instructions]
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- same #1098 payload tolerance as mapIngredients above
+  [...(instructions ?? [])]
     .sort((a, b) => a.stepNumber - b.stepNumber)
     .map(({id, stepNumber, kind, title, body, ingredientReferences}) => ({
       key: id,
@@ -66,7 +68,8 @@ const mapContentToFormInitial = (detail: {
   tips: [...(detail.tips ?? [])],
   ingredients: mapIngredients(detail.ingredients),
   instructions: mapInstructions(detail.instructions),
-  tagIds: detail.tags.map(tag => tag.id),
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- same #1098 payload tolerance as above
+  tagIds: (detail.tags ?? []).map(tag => tag.id),
 });
 
 export const recipeDetailToInput = (detail: RecipeDetail): RecipeFormInitial =>
