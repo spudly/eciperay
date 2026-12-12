@@ -187,6 +187,30 @@ describe('applyIngredientLinkProposal', () => {
       'Stir well.',
     ]);
   });
+
+  test('applies a rewording to a step the proposal gives no links for (#1081 final tranche)', () => {
+    const instructions = [
+      instruction({
+        key: 's-1',
+        body: 'Add the dry goods.',
+        ingredientReferences: ['i-flour'],
+      }),
+      instruction({key: 's-2', stepNumber: 2, body: 'Stir well.'}),
+    ];
+    const next = applyIngredientLinkProposal(ingredients, instructions, {
+      links: [],
+      unreferencedIngredientIds: [],
+      rewordedSteps: [
+        {instructionId: 's-1', text: 'Add the flour and salt.'},
+      ],
+    });
+    // The rewording replaces the step body, and the step's existing
+    // references pass through untouched (no proposed links to apply).
+    expect(next[0]?.body).toBe('Add the flour and salt.');
+    expect(next[0]?.ingredientReferences).toEqual(['i-flour']);
+    // A step with neither links nor a rewording is returned as-is.
+    expect(next[1]).toBe(instructions[1]);
+  });
 });
 
 describe('resolvedCollectiveDisplays (#1081 tranche 2b)', () => {
@@ -241,6 +265,22 @@ describe('resolvedCollectiveDisplays (#1081 tranche 2b)', () => {
     expect(formatRewordedStepDisplay(display)).toBe(
       'Step 2 reworded: Add the flour and salt.',
     );
+  });
+
+  test('formats no rewording line when none was proposed for the step', () => {
+    const displays = resolvedCollectiveDisplays(ingredients, steps, [
+      {
+        instructionId: 's-2',
+        term: 'the dry goods',
+        ingredientIds: ['i-flour', 'i-salt'],
+      },
+    ]);
+    const [display] = displays;
+    if (!display) {
+      throw new Error('expected one resolved collective display');
+    }
+    expect(display.rewordedText).toBeUndefined();
+    expect(formatRewordedStepDisplay(display)).toBeUndefined();
   });
 
   test('resolves unsaved rows by their row key', () => {
