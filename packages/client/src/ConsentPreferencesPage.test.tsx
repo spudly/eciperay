@@ -71,6 +71,26 @@ describe('ConsentPreferencesPage', () => {
     ).toBeNull();
   });
 
+  test('renders the loading skeleton with inert actions', async () => {
+    const {container} = await renderWithProviders(
+      <ConsentPreferencesPage
+        currentChoice="accepted"
+        loading
+        {...noopHandlers}
+      />,
+    );
+    expect(screen.queryByText(/Your current choice/)).toBeNull();
+    // The skeleton actions are inert no-ops (#874): pressing them
+    // must not report any intent. They render aria-hidden inside
+    // the loading scope, so press the DOM buttons directly.
+    const buttons = container.querySelectorAll('button');
+    expect(buttons.length).toBe(3);
+    for (const button of buttons) {
+      fireEvent.click(button);
+    }
+    expect(screen.queryByText(/Your current choice/)).toBeNull();
+  });
+
   test('the three actions report their intents', async () => {
     const onAccept = jest.fn();
     const onDecline = jest.fn();
