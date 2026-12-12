@@ -10,6 +10,7 @@ import {fetchVersionDetail} from '../../lib/fetchVersionDetail.js';
 import {getParam} from '../../lib/getParam.js';
 import {isVersionEditable} from '../../lib/isVersionEditable.js';
 import {recipeContentUnchanged} from '../../lib/recipeContentEquals.js';
+import {instructionsOrIngredientsChanged} from '../../lib/rewordTrigger.js';
 import {
   RecipeNotFoundError,
   saveRecipeContentAsNewVersion,
@@ -93,9 +94,23 @@ export const putRecipe = async (
       return;
     }
 
+    // #1081 trigger condition: the collective/linking/reword state
+    // is disturbed only when instructions or ingredients changed —
+    // a content save that changed neither (e.g. tips only) preserves
+    // the recipe's instructionsRewordedAt.
+    const preserveInstructionsReworded = !instructionsOrIngredientsChanged(
+      activeVersion,
+      body.data,
+    );
     const detail = isVersionEditable(activeVersion)
       ? await saveRecipeFromInput(
-          {userId: req.userId, input: body.data, recipeId, versionId},
+          {
+            userId: req.userId,
+            input: body.data,
+            recipeId,
+            versionId,
+            preserveInstructionsReworded,
+          },
           queryFn,
         )
       : await saveRecipeContentAsNewVersion(
@@ -105,6 +120,7 @@ export const putRecipe = async (
             recipeId,
             versionId,
             fallbackTips: activeVersion.tips,
+            preserveInstructionsReworded,
           },
           queryFn,
         );

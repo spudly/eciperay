@@ -172,6 +172,13 @@ export type IngredientLinkProposal = {
    * shapes omit it. Display-only — applying a proposal uses `links`.
    */
   resolvedCollectives?: ResolvedCollectiveLink[];
+  /**
+   * Proposed rewritten step texts (#1081 final tranche), keyed by
+   * the same instruction IDs as `links`. Applying the proposal is
+   * the author's acceptance step: an accepted rewording replaces
+   * the step's body in form state and persists on the normal save.
+   */
+  rewordedSteps?: {instructionId: string; text: string}[];
 };
 
 /**
@@ -190,14 +197,30 @@ export const applyIngredientLinkProposal = (
   const byInstructionKey = new Map(
     proposal.links.map(link => [link.instructionId, link.ingredientIds]),
   );
+  const rewordedByInstructionKey = new Map(
+    (proposal.rewordedSteps ?? []).map(step => [step.instructionId, step.text]),
+  );
   return instructions.map(instruction => {
     const proposed = byInstructionKey.get(instruction.key);
-    if (!proposed) {
+    const reworded = rewordedByInstructionKey.get(instruction.key);
+    if (!proposed && reworded === undefined) {
       return instruction;
     }
     return {
       ...instruction,
-      ingredientReferences: orderedIngredientReferences(ingredients, proposed),
+      ...(proposed
+        ? {
+            ingredientReferences: orderedIngredientReferences(
+              ingredients,
+              proposed,
+            ),
+          }
+        : {}),
+      // #1081: accepting the proposal also accepts its rewordings —
+      // the step body in form state becomes the proposed text. It is
+      // never applied silently: this runs only on the author's
+      // explicit "suggest links" acceptance in the editor.
+      ...(reworded !== undefined ? {body: reworded} : {}),
     };
   });
 };

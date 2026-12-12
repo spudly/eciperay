@@ -10,6 +10,7 @@ import {
 } from './ingredientLinking.js';
 import {
   formatResolvedCollectiveDisplay,
+  formatRewordedStepDisplay,
   resolvedCollectiveDisplays,
 } from './resolvedCollectives.js';
 import type {FormIngredientRow, FormInstructionRow} from './recipeFormRows.js';
@@ -167,6 +168,25 @@ describe('applyIngredientLinkProposal', () => {
       ['i-salt'],
     ]);
   });
+
+  test('applying a proposal also applies its reworded step text (#1081 final tranche)', () => {
+    const instructions = [
+      instruction({key: 's-1', body: 'Add the dry goods.'}),
+      instruction({key: 's-2', stepNumber: 2, body: 'Stir well.'}),
+    ];
+    const next = applyIngredientLinkProposal(ingredients, instructions, {
+      links: [{instructionId: 's-1', ingredientIds: ['i-flour', 'i-salt']}],
+      unreferencedIngredientIds: [],
+      rewordedSteps: [
+        {instructionId: 's-1', text: 'Add the flour and salt.'},
+      ],
+    });
+    expect(next.map(row => row.body)).toEqual([
+      'Add the flour and salt.',
+      // Steps with no rewording keep their original text.
+      'Stir well.',
+    ]);
+  });
 });
 
 describe('resolvedCollectiveDisplays (#1081 tranche 2b)', () => {
@@ -197,6 +217,29 @@ describe('resolvedCollectiveDisplays (#1081 tranche 2b)', () => {
     }
     expect(formatResolvedCollectiveDisplay(display)).toBe(
       'Step 2: "the dry goods" → Flour, Salt',
+    );
+  });
+
+  test('carries the proposed reworded text for the step (#1081 final tranche)', () => {
+    const displays = resolvedCollectiveDisplays(
+      ingredients,
+      steps,
+      [
+        {
+          instructionId: 's-2',
+          term: 'the dry goods',
+          ingredientIds: ['i-flour', 'i-salt'],
+        },
+      ],
+      [{instructionId: 's-2', text: 'Add the flour and salt.'}],
+    );
+    expect(displays[0]?.rewordedText).toBe('Add the flour and salt.');
+    const [display] = displays;
+    if (!display) {
+      throw new Error('expected one resolved collective display');
+    }
+    expect(formatRewordedStepDisplay(display)).toBe(
+      'Step 2 reworded: Add the flour and salt.',
     );
   });
 

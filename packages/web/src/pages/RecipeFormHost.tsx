@@ -7,6 +7,7 @@ import {
   ensureInstructionRowKeys,
   formIngredientLinkId,
   formatResolvedCollectiveDisplay,
+  formatRewordedStepDisplay,
   ingredientRowIdForKey,
   resolvedCollectiveDisplays,
   sortFormIngredientsByInstructionUse,
@@ -837,6 +838,8 @@ export const RecipeFormHost = ({
           ingredients,
           instructions.filter(instruction => instruction.kind !== 'heading'),
           proposal.resolvedCollectives,
+          // #1081 final tranche: proposed reworded text per step.
+          proposal.rewordedSteps,
         ),
       );
       // #1077: a matcher-only fallback proposal is still applied, but
@@ -1561,6 +1564,12 @@ export const RecipeFormHost = ({
                 key={`${display.instructionId}-${display.term}`}
               >
                 {formatResolvedCollectiveDisplay(display)}
+                {formatRewordedStepDisplay(display) && (
+                  <>
+                    <br />
+                    {formatRewordedStepDisplay(display)}
+                  </>
+                )}
               </li>
             ))}
           </ul>

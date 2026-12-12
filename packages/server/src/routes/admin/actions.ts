@@ -9,6 +9,7 @@ import {
   autoImageContextFromDetail,
 } from '../../lib/autoGenerateRecipeImage.js';
 import {linkIngredientsWithAi} from '../../lib/linkIngredientsWithAi.js';
+import {saveRecipeContentAsNewVersion} from '../../lib/saveRecipeFromInput.js';
 import {
   RecipeProvenanceError,
   resolveExplicitProvenance,
@@ -143,7 +144,107 @@ export const adminRunLinking = async (
   const proposal = await linkIngredientsWithAi(
     context.detail.ingredients.map(({id, name}) => ({id, name})),
     context.detail.instructions.map(({id, body}) => ({id, body})),
+    // #1081 provenance guard: `original` recipes are never reworded.
+    {provenanceSource: context.detail.provenance?.source ?? null},
   );
+  // #1081 final tranche + Stephen's approval condition (2026-12-11):
+  // the DQ admin action is the ONE surface that applies rewordings
+  // directly — and applying them creates a NEW VERSION of the recipe
+  // (through the repo's existing version mechanism,
+  // saveRecipeContentAsNewVersion) so the change can be reverted.
+  // The new version carries the merged links AND the reworded step
+  // texts together, and stamps the persisted reworded state.
+  const rewordedSteps = proposal.rewordedSteps ?? [];
+  if (rewordedSteps.length > 0) {
+    const rewordedByInstruction = new Map(
+      rewordedSteps.map(step => [step.instructionId, step.text]),
+    );
+    const linksByInstruction = new Map(
+      proposal.links.map(link => [link.instructionId, link.ingredientIds]),
+    );
+    const detail = context.detail;
+    const newDetail = await saveRecipeContentAsNewVersion(
+      {
+        userId: context.ownerId,
+        recipeId,
+        versionId: detail.versionId,
+        fallbackTips: detail.tips,
+        changeSummary: 'AI collective reword (admin data quality, #1081)',
+        markInstructionsReworded: true,
+        input: {
+          title: detail.title,
+          description: detail.description,
+          servings: detail.servings,
+          yieldText: detail.yieldText ?? null,
+          prepTimeMin: detail.prepTimeMin,
+          cookTimeMin: detail.cookTimeMin,
+          totalTimeMin: detail.totalTimeMin,
+          imageUrl: detail.imageUrl,
+          sourceUrl: detail.sourceUrl,
+          tips: detail.tips ?? [],
+          tagIds: detail.tags.map(tag => tag.id),
+          ingredients: detail.ingredients.map(ingredient => ({
+            id: ingredient.id,
+            kind: ingredient.kind,
+            sortOrder: ingredient.sortOrder,
+            name: ingredient.name,
+            quantity: ingredient.quantity,
+            unit: ingredient.unit,
+            notes: ingredient.notes,
+            isOptional: ingredient.isOptional,
+          })),
+          instructions: detail.instructions.map(instruction => ({
+            stepNumber: instruction.stepNumber,
+            kind: instruction.kind,
+            title: instruction.title,
+            body:
+              rewordedByInstruction.get(instruction.id) ?? instruction.body,
+            ingredientReferences:
+              linksByInstruction.get(instruction.id) ??
+              instruction.ingredientReferences ??
+              [],
+          })),
+        },
+      },
+      queryFn,
+    );
+    const stepNumberByInstruction = new Map(
+      detail.instructions.map(instruction => [
+        instruction.id,
+        instruction.stepNumber,
+      ]),
+    );
+    res.status(201).json({
+      recipeId,
+      outcome: 'linked-and-reworded',
+      versionId: newDetail.versionId,
+      resolvedCollectives: proposal.resolvedCollectives.flatMap(
+        collective => {
+          const stepNumber = stepNumberByInstruction.get(
+            collective.instructionId,
+          );
+          const ingredientNames = collective.ingredientIds
+            .map(
+              id =>
+                detail.ingredients
+                  .find(ingredient => ingredient.id === id)
+                  ?.name.trim(),
+            )
+            .filter((name): name is string => Boolean(name));
+          return stepNumber !== undefined && ingredientNames.length >= 2
+            ? [{term: collective.term, stepNumber, ingredientNames}]
+            : [];
+        },
+      ),
+      rewordedSteps: rewordedSteps.flatMap(step => {
+        const stepNumber = stepNumberByInstruction.get(step.instructionId);
+        return stepNumber !== undefined
+          ? [{stepNumber, text: step.text}]
+          : [];
+      }),
+    });
+    return;
+  }
   for (const link of proposal.links) {
     const existing = existingByInstruction.get(link.instructionId) ?? [];
     const merged = [
@@ -190,6 +291,7 @@ export const adminRunLinking = async (
       outcome: 'linked-matcher-only',
       notice: proposal.notice,
       resolvedCollectives,
+      rewordedSteps: [],
     });
     return;
   }
@@ -199,6 +301,7 @@ export const adminRunLinking = async (
     recipeId,
     outcome: wasNeverLinked ? 'linked' : 'expanded-links',
     resolvedCollectives,
+    rewordedSteps: [],
   });
 };
 

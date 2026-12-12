@@ -121,6 +121,9 @@ export const AdminDataQualityHost = () => {
     collectives: NonNullable<
       Awaited<ReturnType<typeof eciperay.admin.runLinking>>['resolvedCollectives']
     >;
+    rewordedSteps: NonNullable<
+      Awaited<ReturnType<typeof eciperay.admin.runLinking>>['rewordedSteps']
+    >;
   } | null>(null);
   const runLinkingMutation = useMutation({
     mutationFn: (recipeId: string) => eciperay.admin.runLinking(recipeId),
@@ -136,6 +139,7 @@ export const AdminDataQualityHost = () => {
       setLinkingResolutions({
         recipeId,
         collectives: result.resolvedCollectives ?? [],
+        rewordedSteps: result.rewordedSteps ?? [],
       });
       patchQueueItem(recipeId, item => withoutIssue(item, 'never-linked'));
     },
@@ -284,6 +288,21 @@ export const AdminDataQualityHost = () => {
               >{`Step ${collective.stepNumber}: "${collective.term}" → ${collective.ingredientNames.join(', ')}`}</li>
             ))}
           </ul>
+          {linkingResolutions.rewordedSteps.length > 0 && (
+            <>
+              <p>
+                These step texts were reworded to name the ingredients
+                explicitly and applied as a new version of the recipe:
+              </p>
+              <ul aria-label="Reworded steps">
+                {linkingResolutions.rewordedSteps.map(step => (
+                  <li
+                    key={step.stepNumber}
+                  >{`Step ${step.stepNumber}: ${step.text}`}</li>
+                ))}
+              </ul>
+            </>
+          )}
         </section>
       )}
       {(noImageCount > 0 || backfillResults !== null || backfillFailed) && (

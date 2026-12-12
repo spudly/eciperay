@@ -54,6 +54,13 @@ export type ResolvedCollective = {
   ingredientIds: string[];
 };
 
+/** A step text rewritten to name its collective's ingredients (#1081 final tranche). */
+export type RewordedStep = {
+  instructionId: string;
+  /** The proposed replacement body for the step. */
+  text: string;
+};
+
 export type IngredientLinkProposal = {
   /** Per instruction, in instruction order: the proposed ingredient IDs. */
   links: {instructionId: string; ingredientIds: string[]}[];
@@ -64,6 +71,17 @@ export type IngredientLinkProposal = {
    * (not a collective) are dropped. Empty on a matcher-only fallback.
    */
   resolvedCollectives: ResolvedCollective[];
+  /**
+   * Proposed rewritten step texts (#1081 final tranche), validated
+   * against `resolvedCollectives`: an entry survives only when its
+   * step carries a resolved collective and its text is non-empty and
+   * differs from the step's original body. A PROPOSAL only — callers
+   * apply it on author acceptance (editor) or an admin action (DQ),
+   * never silently. Empty on a matcher-only fallback, and always
+   * empty for `original`-provenance recipes (Stephen, 2026-12-10:
+   * an author's own words are never reworded).
+   */
+  rewordedSteps: RewordedStep[];
   /** Ingredient IDs no instruction references, in ingredient-list order. */
   unreferencedIngredientIds: string[];
   /**
@@ -89,6 +107,7 @@ export function mergeAiIngredientLinks(
   seed: Map<string, string[]>,
   aiLinks: AiLink[],
   aiCollectives: ResolvedCollective[] = [],
+  aiRewordedSteps: RewordedStep[] = [],
 ): IngredientLinkProposal {
   const ingredientOrder = new Map(
     ingredients.map((ingredient, index) => [ingredient.id, index]),
@@ -143,9 +162,33 @@ export function mergeAiIngredientLinks(
     });
   }
 
+  // Validate the proposed rewordings (#1081 final tranche): an entry
+  // is kept only when its step has a validated resolved collective,
+  // its text is non-empty, and it actually changes the step's text.
+  // Anything else (unlinked step, mismatched step, blank, verbatim)
+  // is dropped, never applied.
+  const resolvedStepIds = new Set(
+    resolvedCollectives.map((collective) => collective.instructionId),
+  );
+  const bodyByInstruction = new Map(
+    instructions.map((instruction) => [instruction.id, instruction.body]),
+  );
+  const seenReworded = new Set<string>();
+  const rewordedSteps: RewordedStep[] = [];
+  for (const reworded of aiRewordedSteps) {
+    const text = reworded.text.trim();
+    if (!text || seenReworded.has(reworded.instructionId)) continue;
+    if (!resolvedStepIds.has(reworded.instructionId)) continue;
+    const original = bodyByInstruction.get(reworded.instructionId);
+    if (original === undefined || text === original.trim()) continue;
+    seenReworded.add(reworded.instructionId);
+    rewordedSteps.push({instructionId: reworded.instructionId, text});
+  }
+
   return {
     links,
     resolvedCollectives,
+    rewordedSteps,
     unreferencedIngredientIds: ingredients
       .map((ingredient) => ingredient.id)
       .filter((id) => !referenced.has(id)),
@@ -157,6 +200,7 @@ const buildPrompt = (
   ingredients: MatchableIngredient[],
   instructions: MatchableInstruction[],
   seed: Map<string, string[]>,
+  allowRewording: boolean,
 ): string => {
   const ingredientLines = ingredients
     .map((ingredient) => `- id=${ingredient.id} name=${ingredient.name}`)
@@ -183,14 +227,29 @@ Rules:
 - An ingredient may be linked from several steps (prepared in one, used in another).
 - Keep the already-matched ids for each step; add any the text matching missed.
 - A step that uses no ingredient (preheat, boil water) gets an empty list.
-- When a step refers to ingredients collectively ("the vegetables", "the spices", "the sauce") and you expand that reference into two or more ingredient ids, also report it in "resolvedCollectives" with the collective term exactly as written in the step and the ids it expanded to. Omit steps with no collective reference.
-- Return ONLY JSON, no markdown: {"links": [{"instructionId": string, "ingredientIds": [string]}], "resolvedCollectives": [{"instructionId": string, "term": string, "ingredientIds": [string]}]} covering every step id exactly once in "links".`;
+- When a step refers to ingredients collectively ("the vegetables", "the spices", "the sauce") and you expand that reference into two or more ingredient ids, also report it in "resolvedCollectives" with the collective term exactly as written in the step and the ids it expanded to. Omit steps with no collective reference.${allowRewording ? `
+- For every step reported in "resolvedCollectives", also add an entry to "rewordedSteps": the step's full text rewritten so the collective reference is replaced by the explicit ingredient names (e.g. "add the vegetables" becomes "add the carrots, onions, and bell peppers"), preserving every other action, quantity, temperature, and duration exactly. Omit "rewordedSteps" entries for steps with no resolved collective.` : `
+- This recipe's text is the author's own original wording: do NOT rewrite any step text and return no "rewordedSteps" entries.`}
+- Return ONLY JSON, no markdown: {"links": [{"instructionId": string, "ingredientIds": [string]}], "resolvedCollectives": [{"instructionId": string, "term": string, "ingredientIds": [string]}], "rewordedSteps": [{"instructionId": string, "text": string}]} covering every step id exactly once in "links".`;
+};
+
+export type LinkIngredientsOptions = {
+  /**
+   * The recipe's provenance source (#609), when the caller knows it.
+   * `original` recipes NEVER receive rewordedSteps (Stephen,
+   * 2026-12-10): the prompt forbids rewriting and any reworded
+   * entries the model returns anyway are dropped server-side.
+   * Linking itself is unaffected.
+   */
+  provenanceSource?: string | null;
 };
 
 export const linkIngredientsWithAi = async (
   allIngredients: MatchableIngredient[],
   allInstructions: MatchableInstruction[],
+  options: LinkIngredientsOptions = {},
 ): Promise<IngredientLinkProposal> => {
+  const allowRewording = options.provenanceSource !== 'original';
   // Heading rows (#896) are not linkable: filter them out before the
   // matcher seed, the prompt, and the merged proposal.
   const ingredients = allIngredients.filter(
@@ -211,6 +270,7 @@ export const linkIngredientsWithAi = async (
             ingredients,
             instructions,
             seed.referencesByInstructionId,
+            allowRewording,
           ),
         },
       ],
@@ -234,6 +294,9 @@ export const linkIngredientsWithAi = async (
       seed.referencesByInstructionId,
       parsed.links,
       parsed.resolvedCollectives ?? [],
+      // Provenance guard (#1081): an `original` recipe's rewordings
+      // are dropped here even if the model returned them anyway.
+      allowRewording ? (parsed.rewordedSteps ?? []) : [],
     );
   } catch (error) {
     // AI-layer failures only (#1077): an upstream Anthropic error

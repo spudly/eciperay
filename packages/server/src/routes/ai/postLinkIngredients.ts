@@ -6,8 +6,13 @@ import {
   quotaExhaustedBody,
   refundAiCall,
 } from '../../lib/aiMetering.js';
+import {getParam} from '../../lib/getParam.js';
 import {linkIngredientsWithAi} from '../../lib/linkIngredientsWithAi.js';
 import type {EntitledRequest} from '../../middleware/loadEntitlement.js';
+
+const LOAD_PROVENANCE_SQL = `
+  select provenance_source from recipes where id = $1
+`;
 
 type QueryFn = typeof defaultQuery;
 
@@ -66,9 +71,20 @@ export const postLinkIngredients = async (
     return;
   }
   try {
+    // #1081 provenance guard: an `original` recipe's steps are never
+    // reworded — the pass needs the recipe's provenance source to
+    // enforce that server-side. A lookup miss leaves it unset (the
+    // recipe may be unsaved/new), which permits rewording proposals.
+    const provenanceRows = await queryFn(LOAD_PROVENANCE_SQL, [
+      getParam(req, 'id'),
+    ]);
+    const provenanceSource =
+      (provenanceRows?.rows[0] as {provenance_source?: string | null} | undefined)
+        ?.provenance_source ?? null;
     const proposal = await linkIngredientsWithAi(
       body.ingredients as LinkableIngredient[],
       body.instructions as LinkableInstruction[],
+      {provenanceSource},
     );
     res.json(proposal);
   } catch (error) {

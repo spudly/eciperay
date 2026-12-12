@@ -415,6 +415,7 @@ describe('POST /admin/data-quality/:recipeId/link-ingredients', () => {
     routeQueries(makeRecipeDetailRow());
     mockLinkIngredientsWithAi.mockResolvedValue({
       resolvedCollectives: [],
+      rewordedSteps: [],
       links: [
         {instructionId: 'instruction-uuid-1', ingredientIds: ['ingredient-uuid-1']},
       ],
@@ -463,6 +464,7 @@ describe('POST /admin/data-quality/:recipeId/link-ingredients', () => {
           ingredientIds: ['ingredient-uuid-1', 'ingredient-uuid-2'],
         },
       ],
+      rewordedSteps: [],
       links: [
         {
           instructionId: 'instruction-uuid-1',
@@ -481,11 +483,80 @@ describe('POST /admin/data-quality/:recipeId/link-ingredients', () => {
     ]);
   });
 
+  test('applies rewordings directly as a NEW VERSION (#1081 final tranche)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(
+      makeRecipeDetailRow({
+        ingredients: [
+          makeIngredient({id: 'ingredient-uuid-1', name: 'Carrots'}),
+          makeIngredient({id: 'ingredient-uuid-2', name: 'Onions', sortOrder: 1}),
+        ],
+        instructions: [
+          makeInstruction({
+            id: 'instruction-uuid-1',
+            body: 'Add the vegetables.',
+          }),
+        ],
+      }),
+    );
+    mockLinkIngredientsWithAi.mockResolvedValue({
+      resolvedCollectives: [
+        {
+          instructionId: 'instruction-uuid-1',
+          term: 'vegetables',
+          ingredientIds: ['ingredient-uuid-1', 'ingredient-uuid-2'],
+        },
+      ],
+      rewordedSteps: [
+        {
+          instructionId: 'instruction-uuid-1',
+          text: 'Add the carrots and onions.',
+        },
+      ],
+      links: [
+        {
+          instructionId: 'instruction-uuid-1',
+          ingredientIds: ['ingredient-uuid-1', 'ingredient-uuid-2'],
+        },
+      ],
+      unreferencedIngredientIds: [],
+      source: 'ai',
+    });
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/${RECIPE_ID}/link-ingredients`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(201);
+    expect(responseBody(res).outcome).toBe('linked-and-reworded');
+    expect(responseBody(res).rewordedSteps).toEqual([
+      {stepNumber: 1, text: 'Add the carrots and onions.'},
+    ]);
+    // Stephen's condition: applying creates a new version (revertible),
+    // never an in-place overwrite of the current version's steps.
+    expect(findCall('insert into recipe_versions')).toBeDefined();
+    expect(
+      findCall('update instructions set ingredient_references'),
+    ).toBeUndefined();
+    // The reworded state is stamped on the recipe record.
+    const stamp = findCall('instructions_reworded_at = now()');
+    expect(stamp).toBeDefined();
+    expect(stamp?.[1]).toEqual([RECIPE_ID]);
+    // The new version's instruction carries the reworded text.
+    const insertInstruction = mockQuery.mock.calls.find(
+      ([text, params]) =>
+        typeof text === 'string' &&
+        text.includes('insert into instructions') &&
+        Array.isArray(params) &&
+        params.includes('Add the carrots and onions.'),
+    );
+    expect(insertInstruction).toBeDefined();
+  });
+
   test('persists a matcher-only fallback and reports its notice (#1077)', async () => {
     nockSupabaseGetUser('user-uuid-1');
     routeQueries(makeRecipeDetailRow());
     mockLinkIngredientsWithAi.mockResolvedValue({
       resolvedCollectives: [],
+      rewordedSteps: [],
       links: [
         {instructionId: 'instruction-uuid-1', ingredientIds: ['ingredient-uuid-1']},
       ],
@@ -533,6 +604,7 @@ describe('POST /admin/data-quality/:recipeId/link-ingredients', () => {
     );
     mockLinkIngredientsWithAi.mockResolvedValue({
       resolvedCollectives: [],
+      rewordedSteps: [],
       links: [
         {
           instructionId: 'instruction-uuid-1',

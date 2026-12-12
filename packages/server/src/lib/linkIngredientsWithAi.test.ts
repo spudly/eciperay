@@ -289,3 +289,138 @@ describe('linkIngredientsWithAi', () => {
     ).rejects.toThrow('database exploded');
   });
 });
+
+describe('rewordedSteps (#1081 final tranche)', () => {
+  const seed = new Map<string, string[]>([
+    ['step-1', ['ing-onion', 'ing-garlic']],
+    ['step-2', []],
+    ['step-3', []],
+  ]);
+  const collectives = [
+    {
+      instructionId: 'step-2',
+      term: 'vegetables',
+      ingredientIds: ['ing-onion', 'ing-carrot'],
+    },
+  ];
+  const aiLinks = [
+    {instructionId: 'step-2', ingredientIds: ['ing-carrot', 'ing-onion']},
+  ];
+
+  it('keeps only rewordings tied to a resolved collective that change the text', () => {
+    const proposal = mergeAiIngredientLinks(
+      ingredients,
+      instructions,
+      seed,
+      aiLinks,
+      collectives,
+      [
+        // Valid: step 2 resolved a collective and the text differs.
+        {
+          instructionId: 'step-2',
+          text: 'Add the onion and carrots and simmer.',
+        },
+        // Step 1 has no resolved collective: dropped.
+        {instructionId: 'step-1', text: 'Chop the onion and garlic finely.'},
+        // Unknown step: dropped.
+        {instructionId: 'step-ghost', text: 'Add everything.'},
+      ],
+    );
+    expect(proposal.rewordedSteps).toEqual([
+      {instructionId: 'step-2', text: 'Add the onion and carrots and simmer.'},
+    ]);
+  });
+
+  it('drops blank and verbatim rewordings', () => {
+    const proposal = mergeAiIngredientLinks(
+      ingredients,
+      instructions,
+      seed,
+      aiLinks,
+      collectives,
+      [
+        {instructionId: 'step-2', text: '   '},
+        {instructionId: 'step-2', text: 'Add the vegetables and simmer.'},
+      ],
+    );
+    expect(proposal.rewordedSteps).toEqual([]);
+  });
+
+  it('returns rewordings from the Claude response in the same call', async () => {
+    nockAnthropicMessage(
+      JSON.stringify({
+        links: [
+          {instructionId: 'step-1', ingredientIds: ['ing-onion', 'ing-garlic']},
+          {
+            instructionId: 'step-2',
+            ingredientIds: ['ing-onion', 'ing-garlic', 'ing-carrot'],
+          },
+          {instructionId: 'step-3', ingredientIds: []},
+        ],
+        resolvedCollectives: [
+          {
+            instructionId: 'step-2',
+            term: 'vegetables',
+            ingredientIds: ['ing-onion', 'ing-garlic', 'ing-carrot'],
+          },
+        ],
+        rewordedSteps: [
+          {
+            instructionId: 'step-2',
+            text: 'Add the onion, garlic, and carrots and simmer.',
+          },
+        ],
+      }),
+    );
+    const proposal = await linkIngredientsWithAi(ingredients, instructions);
+    expect(proposal.rewordedSteps).toEqual([
+      {
+        instructionId: 'step-2',
+        text: 'Add the onion, garlic, and carrots and simmer.',
+      },
+    ]);
+  });
+
+  it('never returns rewordings for original-provenance recipes', async () => {
+    nockAnthropicMessage(
+      JSON.stringify({
+        links: [
+          {instructionId: 'step-1', ingredientIds: ['ing-onion', 'ing-garlic']},
+          {
+            instructionId: 'step-2',
+            ingredientIds: ['ing-onion', 'ing-garlic', 'ing-carrot'],
+          },
+          {instructionId: 'step-3', ingredientIds: []},
+        ],
+        resolvedCollectives: [
+          {
+            instructionId: 'step-2',
+            term: 'vegetables',
+            ingredientIds: ['ing-onion', 'ing-garlic', 'ing-carrot'],
+          },
+        ],
+        rewordedSteps: [
+          {
+            instructionId: 'step-2',
+            text: 'Add the onion, garlic, and carrots and simmer.',
+          },
+        ],
+      }),
+    );
+    const proposal = await linkIngredientsWithAi(ingredients, instructions, {
+      provenanceSource: 'original',
+    });
+    // Linking and collective resolution still apply; only rewording is barred.
+    expect(proposal.resolvedCollectives).toHaveLength(1);
+    expect(proposal.rewordedSteps).toEqual([]);
+  });
+
+  it('matcher-only fallback returns no rewordings', async () => {
+    anthropicCreateSpy.mockRejectedValueOnce(
+      new Anthropic.APIError(529, undefined, 'Overloaded', undefined),
+    );
+    const proposal = await linkIngredientsWithAi(ingredients, instructions);
+    expect(proposal.source).toBe('matcher-only');
+    expect(proposal.rewordedSteps).toEqual([]);
+  });
+});

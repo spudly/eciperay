@@ -33,6 +33,8 @@ type RecipeDetailRow = {
   provenance_source?: RecipeProvenanceSource | null;
   provenance_detail?: string | null;
   provenance_author?: string | null;
+  /** Instructions-reworded timestamp (#1081); absent on rows from queries that do not select it. */
+  instructions_reworded_at?: string | null;
   star_rating: RecipeDetail['starRating'];
   active_version_id: string;
   version_id: string;
@@ -237,6 +239,9 @@ export const mapRowToRecipeDetail = (row: RecipeDetailRow): RecipeDetail => ({
     : {}),
   createdAt: row.created_at,
   updatedAt: row.updated_at,
+  ...(row.instructions_reworded_at !== undefined
+    ? {instructionsRewordedAt: row.instructions_reworded_at}
+    : {}),
   ...mapNutritionSummary(row),
   nutrition: mapNutritionInfoFromDetailRow(row),
   communityRating: mapCommunityRatingFromRow(row),

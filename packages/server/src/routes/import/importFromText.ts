@@ -240,6 +240,7 @@ export const importFromText = async (
         versionChangeSummary: rewordAttempt.reworded
           ? IMPORT_REWORD_CHANGE_SUMMARY
           : IMPORT_REWORD_FAILED_CHANGE_SUMMARY,
+          instructionsReworded: rewordAttempt.reworded,
       },
       queryFn,
     );

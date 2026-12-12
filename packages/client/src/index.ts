@@ -66,8 +66,10 @@ export {
 } from './ingredientLinking.js';
 export {
   formatResolvedCollectiveDisplay,
+  formatRewordedStepDisplay,
   resolvedCollectiveDisplays,
   type ResolvedCollectiveDisplay,
+  type RewordedStepProposal,
 } from './resolvedCollectives.js';
 export {
   computeRecipeWarnings,

@@ -79,6 +79,14 @@ export type Recipe = {
   createdVia: VersionCreatedVia;
   /** Recipe-level provenance (#609); null only for legacy rows the backfill could not classify. Absent on surfaces that do not select the provenance columns. */
   provenance?: RecipeProvenance | null;
+  /**
+   * When the recipe's instructions were last reworded by the
+   * consolidated linking pass (#1081 final tranche) — collective
+   * references rewritten to name the ingredients explicitly. Null
+   * when the instructions were never reworded or were hand-edited
+   * since. Absent on surfaces that do not select the column.
+   */
+  instructionsRewordedAt?: string | null;
   createdAt: string;
   updatedAt: string;
   sharedVia?: RecipeSharedVia;

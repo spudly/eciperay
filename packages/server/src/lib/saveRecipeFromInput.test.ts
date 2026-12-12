@@ -536,3 +536,87 @@ describe('saveNewRecipeFromInput', () => {
     expect(result.recipe.title).toBe('Test Recipe');
   });
 });
+
+describe('instructionsRewordedAt set/clear semantics (#1081)', () => {
+  const rewordedCalls = (mockQuery: ReturnType<typeof createMockQuery>) =>
+    mockQuery.mock.calls.filter(([sql]) =>
+      (sql as string).includes('update recipes set instructions_reworded_at'),
+    );
+
+  test('create with instructionsReworded stamps the timestamp (import path persisting the flag)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-1'}]))
+      .mockResolvedValue(makeQueryResult([makeRecipeDetailRow()]));
+    await saveNewRecipeFromInput(
+      {
+        userId: 'user-uuid-1',
+        input: makeRecipeInput(),
+        createdVia: 'import_text',
+        instructionsReworded: true,
+      },
+      mockQuery,
+    );
+    const calls = rewordedCalls(mockQuery);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.[0]).toContain('instructions_reworded_at = now()');
+    expect(calls[0]?.[1]).toEqual(['recipe-uuid-1']);
+  });
+
+  test('create without the flag does not stamp the timestamp', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-1'}]))
+      .mockResolvedValue(makeQueryResult([makeRecipeDetailRow()]));
+    await saveRecipeFromInput(
+      {userId: 'user-uuid-1', input: makeRecipeInput()},
+      mockQuery,
+    );
+    expect(rewordedCalls(mockQuery)).toHaveLength(0);
+  });
+
+  test('a hand content edit of an existing version clears the timestamp', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce({
+        ...makeQueryResult([{id: 'version-uuid-1'}]),
+        rowCount: 1,
+      })
+      .mockResolvedValue(makeQueryResult([makeRecipeDetailRow()]));
+    await saveRecipeFromInput(
+      {
+        userId: 'user-uuid-1',
+        input: makeRecipeInput(),
+        recipeId: 'recipe-uuid-1',
+        versionId: 'version-uuid-1',
+      },
+      mockQuery,
+    );
+    const calls = rewordedCalls(mockQuery);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.[0]).toContain('instructions_reworded_at = null');
+  });
+
+  test('a new-version save stamps instead of clearing when it applies a rewording', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([{max: 1}]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-2'}]))
+      .mockResolvedValue(makeQueryResult([makeRecipeDetailRow()]));
+    await saveRecipeContentAsNewVersion(
+      {
+        userId: 'user-uuid-1',
+        input: makeRecipeInput(),
+        recipeId: 'recipe-uuid-1',
+        versionId: 'version-uuid-1',
+        markInstructionsReworded: true,
+      },
+      mockQuery,
+    );
+    const calls = rewordedCalls(mockQuery);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.[0]).toContain('instructions_reworded_at = now()');
+  });
+});

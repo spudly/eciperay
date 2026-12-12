@@ -61,7 +61,27 @@ type SaveRecipeFromInputOptions = {
   provenanceAuthor?: string | null;
   /** Change summary recorded on the first version (e.g. the import-time reword result, #970 — the same representation the admin reword action records on its new version). */
   versionChangeSummary?: string | null;
+  /**
+   * The creation path's instructions were reworded (#1081 final
+   * tranche: the import path's transient `reworded` boolean writes
+   * the persisted field on save) — stamp `instructions_reworded_at`.
+   */
+  instructionsReworded?: boolean;
+  /**
+   * The save changed no instructions or ingredients (#1081 trigger
+   * condition — e.g. a tips-only edit routed here by putRecipe):
+   * preserve `instructions_reworded_at` instead of clearing it.
+   */
+  preserveInstructionsReworded?: boolean;
 };
+
+const SET_INSTRUCTIONS_REWORDED_AT_SQL = `
+  update recipes set instructions_reworded_at = now() where id = $1
+`;
+
+const CLEAR_INSTRUCTIONS_REWORDED_AT_SQL = `
+  update recipes set instructions_reworded_at = null where id = $1
+`;
 
 export class RecipeNotFoundError extends Error {
   constructor() {
@@ -112,8 +132,9 @@ const createLineageWithVersion = async (opts: {
   provenanceDetail?: string | null;
   provenanceAuthor?: string | null;
   versionChangeSummary?: string | null;
+  instructionsReworded?: boolean;
 }): Promise<CreateRecipeResult> => {
-  const {userId, createdVia, queryFn, provenanceDetail, provenanceAuthor, versionChangeSummary} = opts;
+  const {userId, createdVia, queryFn, provenanceDetail, provenanceAuthor, versionChangeSummary, instructionsReworded} = opts;
   // #1078: the deterministic ingredient matcher runs on every create
   // through this shared layer (manual create and every import),
   // unioned with any references the caller sent.
@@ -166,6 +187,9 @@ const createLineageWithVersion = async (opts: {
     userId,
   ]);
   await setActiveVersion(recipeId, versionId, queryFn);
+  if (instructionsReworded) {
+    await queryFn(SET_INSTRUCTIONS_REWORDED_AT_SQL, [recipeId]);
+  }
   await insertIngredients(versionId, input.ingredients, queryFn);
   await insertInstructions(versionId, input.instructions, queryFn);
   await linkTags(versionId, input.tagIds, queryFn);
@@ -177,6 +201,7 @@ const updateExistingVersion = async (
   versionId: string,
   input: RecipeInput,
   queryFn: QueryFn,
+  preserveInstructionsReworded = false,
 ) => {
   const result = await updateVersion(
     versionId,
@@ -193,6 +218,14 @@ const updateExistingVersion = async (
   }
   await updateRecipeSlug(recipeId, slugifyRecipeTitle(input.title), queryFn);
   await incrementContentRevision(recipeId, queryFn);
+  // #1081: a hand edit of ingredients/instructions means the stored
+  // text is no longer the reworded text, so the reworded state
+  // clears — unless the caller established (via the trigger
+  // condition) that neither changed. Metadata-only saves go through
+  // saveRecipeMetadata and always preserve it.
+  if (!preserveInstructionsReworded) {
+    await queryFn(CLEAR_INSTRUCTIONS_REWORDED_AT_SQL, [recipeId]);
+  }
   await replaceVersionChildren(versionId, input, queryFn);
   // An editable-version save changes what meal detail reads for each
   // member meal, so advance those meals' updated_at (their ETag token,
@@ -214,7 +247,13 @@ const saveRecipe = async (
     if (!opts.recipeId) {
       throw new RecipeNotFoundError();
     }
-    await updateExistingVersion(opts.recipeId, opts.versionId, input, queryFn);
+    await updateExistingVersion(
+      opts.recipeId,
+      opts.versionId,
+      input,
+      queryFn,
+      opts.preserveInstructionsReworded ?? false,
+    );
     return {recipeId: opts.recipeId, versionId: opts.versionId};
   }
   return createLineageWithVersion({
@@ -225,6 +264,7 @@ const saveRecipe = async (
     provenanceDetail: opts.provenanceDetail,
     provenanceAuthor: opts.provenanceAuthor,
     versionChangeSummary: opts.versionChangeSummary,
+    instructionsReworded: opts.instructionsReworded,
   });
 };
 
@@ -255,6 +295,16 @@ type SaveRecipeContentAsNewVersionOptions = {
   versionId: string;
   /** Stored tips carried onto the new version when the input omits them. */
   fallbackTips?: string[];
+  /** Change summary recorded on the new version (e.g. the DQ linking apply, #1081). */
+  changeSummary?: string | null;
+  /**
+   * The new version's text IS the accepted/applied rewording
+   * (#1081): stamp `instructions_reworded_at` instead of clearing
+   * it. Hand edits leave this unset and clear the timestamp.
+   */
+  markInstructionsReworded?: boolean;
+  /** Neither instructions nor ingredients changed (#1081 trigger condition): preserve the reworded timestamp. */
+  preserveInstructionsReworded?: boolean;
 };
 
 /**
@@ -282,7 +332,10 @@ export const saveRecipeContentAsNewVersion = async (
         recipeId: opts.recipeId,
         versionNumber,
         createdVia: 'tweak_manual',
-        extras: {derivedFromVersionId: opts.versionId},
+        extras: {
+          derivedFromVersionId: opts.versionId,
+          changeSummary: opts.changeSummary ?? null,
+        },
       }),
       q,
     );
@@ -294,6 +347,15 @@ export const saveRecipeContentAsNewVersion = async (
     await insertInstructions(createdId, input.instructions, q);
     await linkTags(createdId, input.tagIds, q);
     await setActiveVersion(opts.recipeId, createdId, q);
+    // #1081: a new-version content save either applies an accepted
+    // rewording (stamp the reworded state) or is a hand edit (clear
+    // it — the new text is no longer the reworded text). A save that
+    // changed neither instructions nor ingredients preserves it.
+    if (opts.markInstructionsReworded) {
+      await q(SET_INSTRUCTIONS_REWORDED_AT_SQL, [opts.recipeId]);
+    } else if (!opts.preserveInstructionsReworded) {
+      await q(CLEAR_INSTRUCTIONS_REWORDED_AT_SQL, [opts.recipeId]);
+    }
     await updateRecipeSlug(
       opts.recipeId,
       slugifyRecipeTitle(input.title),
@@ -332,6 +394,7 @@ export const saveNewRecipeFromInput = async (
       provenanceDetail: opts.provenanceDetail,
       provenanceAuthor: opts.provenanceAuthor,
       versionChangeSummary: opts.versionChangeSummary,
+      instructionsReworded: opts.instructionsReworded,
     }),
   );
   scheduleNutritionRefresh(ids.versionId, queryFn);
