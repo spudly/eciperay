@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./i18n/locales/en-US/messages.po": "./src/i18n/locales/en-US/messages.po",
     "./i18n/locales/en-XA/messages.po": "./src/i18n/locales/en-XA/messages.po",
+    "./AppShellPage": "./src/AppShellPage.tsx",
     "./sanitizeAnalyticsProperties": "./src/sanitizeAnalyticsProperties.ts",
     "./pageHead": "./src/pageHead.ts",
     "./recipeScaling": "./src/recipeScaling.ts",

@@ -1,28 +1,24 @@
+import type {AppShellPageProps} from '@eciperay/client/AppShellPage';
 import {profileAvatarName} from '@eciperay/client/profileAvatarName';
-import type {AppShellPageProps} from '@spudly/ui';
 
 /**
- * SSR view-model for the DS AppShellPage header/footer wrap (#793):
- * mirrors the web host's AppShell (packages/web/src/components/
- * AppShell.tsx) as data — the server cannot import from the web
- * package. A signed-out viewer gets the public nav (Home, Recipes)
- * plus a Sign in action; a signed-in viewer gets the full nav, with
- * the admin-only Tags item only for admins (the /auth/me isAdmin rule,
- * #621), and the profile destination in the nav itself, so no header
- * actions. The header search is data with inert callbacks, exactly
- * like the page intent callbacks: the client re-renders the shell with
- * live callbacks on takeover.
+ * SSR view-model for the host AppShellPage header/footer wrap (#793;
+ * the @eciperay/client copy since the #995 rewire): mirrors the web
+ * host's AppShell (packages/web/src/components/AppShell.tsx) as
+ * data — the server cannot import from the web package. A signed-out
+ * viewer gets the public nav (Home, Recipes) plus a Sign in action;
+ * a signed-in viewer gets the full nav, with the admin-only Tags
+ * item only for admins (the /auth/me isAdmin rule, #621), and the
+ * profile destination in the nav itself, so no header actions. The
+ * header search is data with inert callbacks, exactly like the page
+ * intent callbacks: the client re-renders the shell with live
+ * callbacks on takeover.
  *
- * Nav-item kinds (#942): this shell passes no `kind` on any item —
- * it cannot. This package pins @spudly/ui ^11, whose
- * AppTopBarNavItem has no `kind` field at all (its nav items take an
- * `icon` name, and the v11 IconName union — add, feedback, home,
- * meals, print, profile, recipes, share, shared, tags, warning —
- * has no 'admin' either), so the SSR shell cannot express
- * kind: 'admin' for the Admin item. The web AppShell
- * (packages/web, @spudly/ui ^17.2.0) passes kind: 'admin' and the
- * client takeover renders the DS admin glyph; the SSR-side kind
- * lands only when this package adopts the current DS line.
+ * Nav-item kinds (#942): this shell passes no `kind` on any item,
+ * deliberately — the SSR HTML keeps the label-only form it has
+ * always rendered. The web AppShell passes kinds (kind: 'admin' for
+ * the Tags item) and the client takeover renders the DS glyphs
+ * live.
  */
 
 export type SsrShellVariant = {
@@ -88,15 +84,16 @@ const ssrShellFooter: NonNullable<AppShellPageProps['footer']> = {
 export const buildAppShellProps = (
   variant: SsrShellVariant,
   activeItemId: string | null,
-): Omit<AppShellPageProps, 'children'> => ({
+): Omit<AppShellPageProps, 'children' | 'navItems'> & {
+  // The builder always supplies the nav items (the shell's public
+  // or signed-in set), so its callers and tests read them as
+  // present even though the page prop itself is optional.
+  navItems: NonNullable<AppShellPageProps['navItems']>;
+} => ({
   brand: {label: 'Eciperay', href: '/'},
   // The profile item's avatarName (#941) mirrors the web host: the
   // signed-in user's name (display name, else email-derived), never
-  // the label "Profile". This package's @spudly/ui v11 nav-item type
-  // predates avatarName (the same version skew as the search cast
-  // below), so the item is cast at this boundary — the v11 runtime
-  // ignores the extra field and the client takeover renders the
-  // current shell with it live.
+  // the label "Profile".
   navItems: (
     !variant.signedIn
       ? allNavItems.filter(item => publicNavItemIds.has(item.id))
@@ -107,20 +104,16 @@ export const buildAppShellProps = (
     const avatarName =
       item.id === 'profile' ? profileAvatarName(variant) : undefined;
     return avatarName ? {...item, avatarName} : item;
-  }) as NonNullable<AppShellPageProps['navItems']>,
+  }),
   navLabel: 'Eciperay sections',
   activeItemId,
   actions: !variant.signedIn
     ? [{id: 'sign-in', label: 'Sign in', href: '/login'}]
     : undefined,
-  // The searchHelp field is @spudly/ui 16.2's shape (DS #973): this
-  // package is pinned to the v11 line (see i18n/voice.ts), whose
-  // AppTopBarSearch predates the field, so the search object is cast
-  // at this boundary — the same version-skew bridge as the `status`
-  // prop in buildPublicRecipePageProps. The v11 runtime ignores the
-  // extra field; the client takeover renders the 16.2 shell with the
-  // help trigger live. The cast goes away when the server adopts the
-  // current DS line.
+  // The searchHelp field (DS #973) is the #611 grammar as data,
+  // mirroring @eciperay/client's recipeSearchHelp (the server cannot
+  // import the client subpath for this — it mirrors the shell data
+  // here, as with the footer above).
   search: {
     label: 'Search recipes',
     placeholder: 'Search recipes…',
@@ -167,8 +160,6 @@ export const buildAppShellProps = (
     value: '',
     onValueChange: noop,
     onSubmit: noop,
-  } as NonNullable<AppShellPageProps['search']>,
-  // The cast above widens only the search field; the surrounding
-  // object is still checked against AppShellPageProps.
+  },
   footer: ssrShellFooter,
 });

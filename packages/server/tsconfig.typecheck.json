@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@eciperay/client/AppShellPage": [
+        "./src/types/eciperayClientAppShellPage.d.ts"
+      ]
+    }
+  }
+}

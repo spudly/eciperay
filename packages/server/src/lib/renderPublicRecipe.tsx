@@ -1,5 +1,6 @@
+import {AppShellPage} from '@eciperay/client/AppShellPage';
 import type {PublicRecipeResponse} from '@eciperay/types';
-import {AppShellPage, PublicRecipePage} from '@spudly/ui';
+import {PublicRecipePage} from '@spudly/ui';
 import type {
   PipeableStream,
   RenderToPipeableStreamOptions,
@@ -46,8 +47,9 @@ export const renderPublicRecipeStream = (
           slug: body.canonicalSlug,
         })}
       />
-      {/* Since #793 the page renders inside the DS AppShellPage wrap
-        (signed-out variant — this is a public permalink page by
+      {/* Since #793 the page renders inside the AppShellPage wrap
+        (the host copy in @eciperay/client since the #995 rewire;
+        signed-out variant — this is a public permalink page by
         design), so the header is in the SSR HTML; the fragment is
         streamed inside the built SPA document by the route. */}
       <AppShellPage
