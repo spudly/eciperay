@@ -25,6 +25,9 @@ const meta: Meta<typeof AppShellPage> = {
 export default meta;
 type Story = StoryObj<typeof AppShellPage>;
 
+const WEEKNIGHT_CHICKEN_LABEL = 'Weeknight chicken';
+const VEGETABLE_BEEF_SOUP_LABEL = 'Vegetable beef soup';
+
 const noop = () => {
   /* noop */
 };
@@ -32,8 +35,8 @@ const noop = () => {
 function RecipesContent() {
   return (
     <>
-      <Text>Weeknight chicken</Text>
-      <Text>Vegetable beef soup</Text>
+      <Text>{WEEKNIGHT_CHICKEN_LABEL}</Text>
+      <Text>{VEGETABLE_BEEF_SOUP_LABEL}</Text>
     </>
   );
 }
