@@ -31,13 +31,11 @@ const meta: Meta<typeof EditRecipePage> = {
 export default meta;
 type Story = StoryObj<typeof EditRecipePage>;
 
-const RECIPE_FORM_LABEL = 'Recipe form (host-composed)';
-
 export const Default: Story = {
   render: () => (
     <>
       <EditRecipePage footer={eciperayFooterFixture}>
-        <Text>{RECIPE_FORM_LABEL}</Text>
+        <Text>Recipe form (host-composed)</Text>
       </EditRecipePage>
     </>
   ),

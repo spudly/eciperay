@@ -255,6 +255,21 @@ export default [
     rules: {'react-native/no-raw-text': 'off'},
   },
 
+  // ─── 9c. jsx-no-literals — stories and tests excluded (#858) ─────────────
+  // The rule forces shipped UI copy through the i18n voice mechanism;
+  // stories and test files are dev fixtures, not shipped UI, so they
+  // are excluded by file pattern (the exclusion itself is
+  // eslint-config #117) — never by hoisting literals in those files.
+  {
+    files: [
+      '**/*.stories.{ts,tsx,jsx}',
+      '**/*.test.{ts,tsx,js,jsx}',
+      '**/*.spec.{ts,tsx,js,jsx}',
+      '**/__tests__/**/*.{ts,tsx,js,jsx}',
+    ],
+    rules: {'jsx-no-literals/no-literals': 'off'},
+  },
+
   // ─── 10b. UI — no direct styling in app/web source (#803) ────────────────
   // All styling lives in @spudly/ui; app code never imports Tamagui
   // primitives directly, sets className, or uses the inline style prop.

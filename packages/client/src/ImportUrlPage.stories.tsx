@@ -55,7 +55,6 @@ function InteractiveDemo() {
     'https://example.com/recipes/mushroom-stroganoff',
   );
   const [submitted, setSubmitted] = useState(0);
-  const submittedLabel = `Submitted ${submitted} times`;
   return (
     <>
       <ImportUrlPage
@@ -66,7 +65,7 @@ function InteractiveDemo() {
           setSubmitted(current => current + 1);
         }}
       />
-      <Text>{submittedLabel}</Text>
+      <Text>Submitted {submitted} times</Text>
     </>
   );
 }

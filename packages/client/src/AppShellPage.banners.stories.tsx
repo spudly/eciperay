@@ -28,10 +28,6 @@ const meta: Meta<typeof AppShellPage> = {
 export default meta;
 type Story = StoryObj<typeof AppShellPage>;
 
-const WEEKNIGHT_CHICKEN_LABEL = 'Weeknight chicken';
-const VEGETABLE_BEEF_SOUP_LABEL = 'Vegetable beef soup';
-const FEEDBACK_FORM_LABEL = "The host's feedback form renders here.";
-
 const noop = () => {
   /* noop */
 };
@@ -39,8 +35,8 @@ const noop = () => {
 function RecipesContent() {
   return (
     <>
-      <Text>{WEEKNIGHT_CHICKEN_LABEL}</Text>
-      <Text>{VEGETABLE_BEEF_SOUP_LABEL}</Text>
+      <Text>Weeknight chicken</Text>
+      <Text>Vegetable beef soup</Text>
     </>
   );
 }
@@ -164,7 +160,7 @@ function ShellWithFeedbackBubble() {
       onToggle: () => {
         setOpen(current => !current);
       },
-      children: <Text>{FEEDBACK_FORM_LABEL}</Text>,
+      children: <Text>The host's feedback form renders here.</Text>,
     },
   });
 }
