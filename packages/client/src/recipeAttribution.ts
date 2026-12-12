@@ -55,6 +55,13 @@ const identifiedSourceAttribution = (
  * Original, AI, text/bulk, shared-clone, missing-provenance, and
  * unusable-detail cases return undefined (no line renders).
  */
+// resolveRecipeBylineAuthor (#1132) lives in the UI-free leaf module
+// recipeBylineAuthor.ts so the server can import it without pulling
+// this module's `@spudly/ui` type graph into its typecheck program
+// (see that file); it is re-exported here so existing imports from
+// './recipeAttribution.js' keep working.
+export {resolveRecipeBylineAuthor} from './recipeBylineAuthor.js';
+
 export const recipeAttribution = (
   provenance: RecipeProvenance | null | undefined,
 ): RecipeDetailPageAttribution | undefined => {

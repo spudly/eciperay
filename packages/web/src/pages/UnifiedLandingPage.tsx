@@ -9,6 +9,7 @@ import {
   homeTodaysMealPlanQueryOptions,
   invalidateRecipeQueries,
   resizedImageUrl,
+  resolveRecipeBylineAuthor,
   UNIFIED_LANDING_FEATURES,
   UNIFIED_LANDING_FEATURES_TITLE,
   UNIFIED_LANDING_RAIL_EMPTY_MESSAGE,
@@ -258,7 +259,10 @@ export const UnifiedLandingPage = ({variant}: UnifiedLandingPageProps) => {
           title: recipe.title,
           imageUrl: resizedImageUrl(recipe.imageUrl, 600),
           communityRating: recipe.communityRating?.average ?? null,
-          authorDisplayName: recipe.authorDisplayName,
+          // The rail card's byline follows Stephen's provenance rule
+          // (#1132): provenance author for imported recipes, the owner
+          // only for originals, no byline otherwise.
+          authorDisplayName: resolveRecipeBylineAuthor(recipe),
           href: `/recipe/${recipe.id}/${recipe.slug}`,
         }))}
         featuresTitle={UNIFIED_LANDING_FEATURES_TITLE}

@@ -10,6 +10,7 @@ import {
   getDisplayRating,
   invalidateRecipeQueries,
   parseRecipeListFilterValues,
+  resolveRecipeBylineAuthor,
   useDebouncedValue,
   discoveryFeedInfiniteQueryOptions,
   groupRecipesByFirstLetter,
@@ -75,14 +76,11 @@ const formatRecipesPageSubtitle = (recipe: RecipeDetail) =>
     formatSatietyLabel(recipe.satietyScore, recipe.nutritionStatus),
   ].join(' · ')}`;
 
-// The author byline is omitted entirely when the author has no
-// display name (#498) — see the Discover host's formatAuthorName.
-const formatDiscoveryAuthorName = (
-  authorDisplayName: string | null,
-): string | null => {
-  const trimmed = authorDisplayName?.trim();
-  return trimmed ? trimmed : null;
-};
+// The author byline follows Stephen's provenance rule (#1132),
+// resolved by @eciperay/client's resolveRecipeBylineAuthor: an
+// imported recipe credits its provenance author or no one — never the
+// importer named by authorDisplayName alone. The byline is omitted
+// entirely when the resolved name is null (#498).
 
 // Feed items carry their author's user id (#794 tranche 2, for the
 // Follow/Unfollow card action); public-search items do not. The
@@ -101,7 +99,7 @@ const toDiscoveryItem = (
   authorByline: (authorName: string) => string,
   actions?: DiscoveryCardActionData[],
 ): RecipesPageDiscoveryItem => {
-  const authorName = formatDiscoveryAuthorName(recipe.authorDisplayName);
+  const authorName = resolveRecipeBylineAuthor(recipe);
   return {
     id: recipe.id,
     title: recipe.title,
@@ -124,7 +122,7 @@ const toSavedItem = (
   authorByline: (authorName: string) => string,
   savedBadgeLabel: string,
 ): RecipesPageItem => {
-  const authorName = formatDiscoveryAuthorName(saved.authorDisplayName);
+  const authorName = resolveRecipeBylineAuthor(saved);
   return {
     id: saved.recipeId,
     href: `/recipe/${saved.recipeId}/${saved.slug}`,
@@ -991,18 +989,14 @@ const SignedInRecipesPage = () => {
 // page-level footer: the shell supplies both the header and the
 // shared footer. Its head is the public one: StaticPageHead plus
 // the ItemList JSON-LD head.
-const formatPublicAuthorName = (
-  authorDisplayName: string | null,
-): string | null => {
-  const trimmed = authorDisplayName?.trim();
-  return trimmed ? trimmed : null;
-};
+// Public-feed bylines use the same provenance resolution (#1132) as
+// the signed-in discovery rows above.
 
 const toPublicItem = (
   recipe: PublicRecipeDiscoveryItem,
   noRatingsLabel: string,
 ) => {
-  const authorName = formatPublicAuthorName(recipe.authorDisplayName);
+  const authorName = resolveRecipeBylineAuthor(recipe);
   return {
     id: recipe.id,
     title: recipe.title,

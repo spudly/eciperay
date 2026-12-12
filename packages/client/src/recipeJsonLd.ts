@@ -4,6 +4,7 @@ import type {
   RecipeCommunityRating,
 } from '@eciperay/types';
 
+import {resolveRecipeBylineAuthor} from './recipeBylineAuthor.js';
 import {formatScaledIngredientLine} from './recipeScaling.js';
 import {buildSchemaInstructions} from './recipeSchemaInstructions.js';
 import {
@@ -86,11 +87,14 @@ const applyAuthorField = (
   recipe: PublicRecipeDetail,
 ): void => {
   // The server only exposes authorDisplayName when the owner allows
-  // their name on public recipes; never emit author otherwise.
+  // their name on public recipes; never emit author otherwise. The
+  // credited name follows Stephen's provenance rule (#1132): an
+  // imported recipe credits its provenance author (or no author at
+  // all), never the importer — see resolveRecipeBylineAuthor.
   if (recipe.visibility !== 'public') {
     return;
   }
-  const name = recipe.authorDisplayName?.trim();
+  const name = resolveRecipeBylineAuthor(recipe);
   if (name) {
     jsonLd['author'] = {'@type': 'Person', name};
   }

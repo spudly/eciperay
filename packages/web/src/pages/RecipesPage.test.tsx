@@ -1982,6 +1982,48 @@ describe('RecipesPage (signed-out public browse)', () => {
     expect(screen.queryByText(/^By /)).not.toBeInTheDocument();
   });
 
+  test('credits the provenance author, never the importer, on an imported recipe tile (#1132)', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes', () =>
+        HttpResponse.json([
+          makeDiscoveryItem({
+            authorDisplayName: 'Stephen Sorensen',
+            provenance: {
+              source: 'import_url',
+              detail: 'https://www.lilsipper.com/whipped-greek-yogurt',
+              author: 'Lilsipper',
+            },
+          }),
+        ]),
+      ),
+    );
+    await renderWithProviders(<RecipesPage />, {withAuth: false});
+    await waitFor(() => {
+      expect(screen.getByText('Shared Pasta')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/By Lilsipper/)).toBeInTheDocument();
+    expect(screen.queryByText(/Stephen Sorensen/)).not.toBeInTheDocument();
+  });
+
+  test('shows no byline on an imported recipe with no provenance author (#1132)', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes', () =>
+        HttpResponse.json([
+          makeDiscoveryItem({
+            authorDisplayName: 'Stephen Sorensen',
+            provenance: {source: 'import_url', detail: null, author: null},
+          }),
+        ]),
+      ),
+    );
+    await renderWithProviders(<RecipesPage />, {withAuth: false});
+    await waitFor(() => {
+      expect(screen.getByText('Shared Pasta')).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/^By /)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Stephen Sorensen/)).not.toBeInTheDocument();
+  });
+
   test('shows the empty-feed state when the feed is empty and no search was entered (#616)', async () => {
     server.use(
       http.get('http://localhost:8080/api/public/recipes', () =>

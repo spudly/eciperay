@@ -257,6 +257,32 @@ describe('recipeSeo', () => {
     expect(jsonLd['datePublished']).toBe(recipe.createdAt);
   });
 
+  test('credits the provenance author, never the importer, in JSON-LD for an imported recipe (#1132)', () => {
+    const imported = buildRecipeJsonLd(
+      {
+        ...recipe,
+        provenance: {
+          source: 'import_url',
+          detail: 'https://www.lilsipper.com/whipped-greek-yogurt',
+          author: 'Lilsipper',
+        },
+      },
+      'https://www.eciperay.com/recipe/r1/pasta',
+    );
+    expect(imported['author']).toEqual({
+      '@type': 'Person',
+      'name': 'Lilsipper',
+    });
+    const noAuthor = buildRecipeJsonLd(
+      {
+        ...recipe,
+        provenance: {source: 'import_url', detail: null, author: null},
+      },
+      'https://www.eciperay.com/recipe/r1/pasta',
+    );
+    expect(noAuthor['author']).toBeUndefined();
+  });
+
   test('omits author when the owner hides their name or recipe is not public', () => {
     const hidden = buildRecipeJsonLd(
       {...recipe, authorDisplayName: null},

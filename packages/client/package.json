@@ -12,6 +12,8 @@
     "./pageHead": "./src/pageHead.ts",
     "./recipeScaling": "./src/recipeScaling.ts",
     "./recipeEngagement": "./src/recipeEngagement.ts",
+    "./recipeAttribution": "./src/recipeAttribution.ts",
+    "./recipeBylineAuthor": "./src/recipeBylineAuthor.ts",
     "./recipeListDisplay": "./src/recipeListDisplay.ts",
     "./recipeWarnings": "./src/recipeWarnings.ts",
     "./resizedImageUrl": "./src/resizedImageUrl.ts",

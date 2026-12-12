@@ -224,7 +224,10 @@ export type RecipeSharedVia = 'individual' | 'family';
 /**
  * Recipe detail safe for anonymous viewers (no owner identifiers).
  * `authorDisplayName` is the owner's display name when they allow it to be
- * shown on public recipes, otherwise null.
+ * shown on public recipes, otherwise null. It is the recipe's byline only
+ * when the provenance is `original` (or unrecorded); imported recipes
+ * credit their provenance author or no one (#1132 — resolve the byline
+ * with resolveRecipeBylineAuthor, never from this field alone).
  */
 export type PublicRecipeDetail = Omit<RecipeDetail, 'userId'> & {
   authorDisplayName: string | null;
@@ -245,7 +248,15 @@ export type PublicRecipeDiscoveryItem = {
   totalTimeMin: number | null;
   imageUrl: string | null;
   visibility: 'public';
+  /**
+   * The OWNER's display name (gated on their show-author preference).
+   * This is NOT by itself the byline: an imported recipe must never
+   * credit the owner/importer — hosts resolve the displayed byline
+   * from `provenance` via resolveRecipeBylineAuthor (#1132).
+   */
   authorDisplayName: string | null;
+  /** Recipe-level provenance (#609); absent on payloads whose query does not select the provenance columns. List/feed payloads carry it so hosts can apply the #1132 byline rule. */
+  provenance?: RecipeProvenance | null;
   updatedAt: string;
   tags: Tag[];
   communityRating: RecipeCommunityRating | null;

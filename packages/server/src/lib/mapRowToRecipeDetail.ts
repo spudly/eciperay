@@ -183,6 +183,10 @@ export type PublicRecipeDiscoveryRow = {
   image_url: string | null;
   updated_at: string;
   author_display_name: string | null;
+  /** Provenance columns (#1132); absent on rows from queries that do not select them. */
+  provenance_source?: RecipeProvenanceSource | null;
+  provenance_detail?: string | null;
+  provenance_author?: string | null;
   tags: RecipeDetail['tags'];
 } & NutritionColumns &
   CommunityRatingColumns;
@@ -202,6 +206,18 @@ export const mapRowToPublicRecipeDiscoveryItem = (
   imageUrl: row.image_url,
   visibility: 'public' as const,
   authorDisplayName: row.author_display_name,
+  // Provenance rides the list/feed payloads so hosts can apply the
+  // #1132 byline rule (imported recipes never credit the importer);
+  // mapped exactly as in mapRowToRecipeDetail.
+  ...(row.provenance_source
+    ? {
+        provenance: {
+          source: row.provenance_source,
+          detail: row.provenance_detail ?? null,
+          author: row.provenance_author ?? null,
+        },
+      }
+    : {}),
   updatedAt: row.updated_at,
   tags: row.tags,
   ...mapNutritionSummary(row),

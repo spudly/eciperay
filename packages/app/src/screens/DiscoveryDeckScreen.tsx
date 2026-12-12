@@ -4,6 +4,7 @@ import {
   deckSignalInput,
   discoveryFeedInfiniteQueryOptions,
   formatDiscoveryListMeta,
+  resolveRecipeBylineAuthor,
   queryKeys,
   removeDeckItem,
   useAuth,
@@ -199,11 +200,15 @@ export const DiscoveryDeckScreen = ({navigation}: Props) => {
     });
   }, [current, navigation]);
 
+  // Byline follows Stephen's provenance rule (#1132): an imported
+  // recipe credits its provenance author or no one, never the importer.
+  const bylineAuthor = current ? resolveRecipeBylineAuthor(current) : null;
+
   const deckItem: DiscoveryDeckItem | null = current
     ? {
         id: current.id,
         title: current.title,
-        subtitle: `${current.authorDisplayName ? i18n._({id: 'recipes.authorByline', message: 'By {authorName} · ', values: {authorName: current.authorDisplayName}}) : ''}${formatDiscoveryListMeta(current)}`,
+        subtitle: `${bylineAuthor ? i18n._({id: 'recipes.authorByline', message: 'By {authorName} · ', values: {authorName: bylineAuthor}}) : ''}${formatDiscoveryListMeta(current)}`,
         imageUrl: current.imageUrl,
         href: buildRecipePermalink(WEB_APP_BASE_URL, current),
       }

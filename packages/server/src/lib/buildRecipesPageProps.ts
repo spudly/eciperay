@@ -1,3 +1,4 @@
+import {resolveRecipeBylineAuthor} from '@eciperay/client/recipeBylineAuthor';
 import {
   formatCondensedNutritionParts,
   formatDiscoveryListMeta,
@@ -34,10 +35,11 @@ const noop = () => {
   // HTML; the hydrated web host re-renders with the live callbacks.
 };
 
-const formatAuthorName = (authorDisplayName: string | null): string | null => {
-  const trimmed = authorDisplayName?.trim();
-  return trimmed || null;
-};
+// The byline name follows Stephen's provenance rule (#1132): an
+// imported recipe credits its provenance author or no one — never the
+// importer/owner named by authorDisplayName alone. That resolution is
+// resolveRecipeBylineAuthor (imported above), applied to the whole
+// discovery item at each call site below.
 
 // Version-skew bridge (#806): these builders emit the @spudly/ui
 // 16.2 RecipesPage shape — no filter props, only the search pair —
@@ -57,7 +59,7 @@ export const buildRecipesPageProps = (
     'No public recipes yet — new dishes show up here as cooks share them.',
   errorMessage: null,
   recipes: recipes.map(recipe => {
-    const authorName = formatAuthorName(recipe.authorDisplayName);
+    const authorName = resolveRecipeBylineAuthor(recipe);
     return {
       id: recipe.id,
       title: recipe.title,
@@ -103,7 +105,7 @@ const formatOwnSubtitle = (recipe: RecipeDetail): string =>
   ].join(' · ')}`;
 
 const toDiscoveryItem = (recipe: PublicRecipeDiscoveryItem) => {
-  const authorName = formatAuthorName(recipe.authorDisplayName);
+  const authorName = resolveRecipeBylineAuthor(recipe);
   return {
     id: recipe.id,
     title: recipe.title,

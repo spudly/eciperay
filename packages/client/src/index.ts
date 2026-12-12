@@ -484,7 +484,10 @@ export {
   STALE_COMMUNITY_RATING_HINT,
   STALE_VIEWER_RATING_HINT,
 } from './recipeEngagement.js';
-export {recipeAttribution} from './recipeAttribution.js';
+export {
+  recipeAttribution,
+  resolveRecipeBylineAuthor,
+} from './recipeAttribution.js';
 export {
   GENERATED_RECIPE_IMAGE_ASPECT_RATIO,
   GENERATED_RECIPE_IMAGE_HEIGHT,
