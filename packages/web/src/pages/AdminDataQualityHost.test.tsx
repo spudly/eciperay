@@ -221,6 +221,38 @@ describe('AdminDataQualityHost (#842)', () => {
     ).toBeInTheDocument();
   });
 
+  test('run linking lists the step texts it reworded (#1081 final tranche)', async () => {
+    mockQueue();
+    mockAction(
+      'recipe-1/link-ingredients',
+      undefined,
+      {
+        recipeId: 'recipe-1',
+        outcome: 'linked',
+        resolvedCollectives: [
+          {term: 'vegetables', stepNumber: 2, ingredientNames: ['Carrots', 'Onions']},
+        ],
+        rewordedSteps: [
+          {stepNumber: 2, text: 'Add the carrots and onions to the pot.'},
+        ],
+      },
+    );
+    await renderWithProviders(<AdminDataQualityHost />);
+    const linkButtons = await screen.findAllByRole('button', {
+      name: 'Run linking for Soup One',
+    });
+    await userEvent.click(linkButtons[0]!);
+    expect(
+      await screen.findByText('Step 2: "vegetables" → Carrots, Onions'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/These step texts were reworded/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Step 2: Add the carrots and onions to the pot.'),
+    ).toBeInTheDocument();
+  });
+
   test('run linking falls back to a generic title when the run settles the row out of the queue (#1081 tranche 2b)', async () => {
     server.use(
       http.get(`${API}/api/admin/data-quality`, () =>
