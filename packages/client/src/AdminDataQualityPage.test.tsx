@@ -653,6 +653,81 @@ describe('AdminDataQualityPage (#993)', () => {
     expect(await screen.findByText('AI estimate kept.')).toBeTruthy();
   });
 
+  test('renders no nutrition section when handlers are not supplied (#1051)', async () => {
+    await renderWithProviders(
+      <AdminDataQualityPage
+        rows={[]}
+        {...noopHandlers}
+        nutritionMatches={[
+          {
+            nutritionId: 'nutrition-3',
+            ingredientName: 'tahini',
+            usageCount: 1,
+            candidates: [
+              {
+                candidateId: 'candidate-3',
+                provenance: 'usda_fdc',
+                sourceRef: '172000',
+                sourceDataset: 'sr_legacy',
+                sourceBrand: null,
+                matchedName: 'Tahini paste',
+                score: 0.55,
+                caloriesKcal: null,
+                proteinG: null,
+                carbsG: null,
+                fiberG: null,
+                fatG: null,
+                sodiumMg: null,
+              },
+            ],
+          },
+        ]}
+      />,
+    );
+    expect(screen.queryByText('Nutrition matches to confirm')).toBeNull();
+  });
+
+  test('renders a candidate with no stored values without a values line (#1051)', async () => {
+    await renderWithProviders(
+      <AdminDataQualityPage
+        rows={[]}
+        {...noopHandlers}
+        nutritionMatches={[
+          {
+            nutritionId: 'nutrition-3',
+            ingredientName: 'tahini',
+            usageCount: 1,
+            candidates: [
+              {
+                candidateId: 'candidate-3',
+                provenance: 'usda_fdc',
+                sourceRef: '172000',
+                sourceDataset: 'sr_legacy',
+                sourceBrand: null,
+                matchedName: 'Tahini paste',
+                score: 0.55,
+                caloriesKcal: null,
+                proteinG: null,
+                carbsG: null,
+                fiberG: null,
+                fatG: null,
+                sodiumMg: null,
+              },
+            ],
+          },
+        ]}
+        onConfirmNutritionMatch={() => true}
+        onRejectNutritionMatch={() => true}
+        initialPendingOperation={{
+          recipeId: 'nutrition-3',
+          operation: 'confirmNutritionMatch',
+        }}
+      />,
+    );
+    expect(screen.getByText('Tahini paste')).toBeTruthy();
+    expect(screen.queryByText(/per 100g/)).toBeNull();
+  });
+
   test('an async handler settles through the pending state', async () => {
     const onGenerateImage = jest.fn(
       () =>

@@ -102,13 +102,14 @@ describe('getDataQuality', () => {
     const manyRes = makeRes();
     await getDataQuality(manyRes.res, manyMock);
 
-    // One candidate query + one batched detail query at both scales.
-    expect(oneMock.mock.calls).toHaveLength(2);
+    // One candidate query + one batched detail query at both scales,
+    // plus the one constant nutrition-matches query (#1051).
+    expect(oneMock.mock.calls).toHaveLength(3);
     expect(manyMock.mock.calls).toHaveLength(oneMock.mock.calls.length);
 
     for (const mock of [oneMock, manyMock]) {
       const detailCalls = mock.mock.calls.filter(
-        ([sql]) => sql !== mock.mock.calls[0]?.[0],
+        ([sql]) => sql === GET_RECIPE_DETAILS_BATCH_SQL,
       );
       // The only detail query is the batched any-id variant, called
       // once with the full id list — never the per-recipe query.
@@ -179,8 +180,10 @@ describe('getDataQuality', () => {
     const {res, json} = makeRes();
     await getDataQuality(res, mockQuery);
 
-    // Only the candidate query ran; no detail query was issued.
-    expect(mockQuery.mock.calls).toHaveLength(1);
+    // Only the candidate query ran for the queue; no detail query
+    // was issued. (The second call is the constant #1051
+    // nutrition-matches query, which is not a detail load.)
+    expect(mockQuery.mock.calls).toHaveLength(2);
     expect(json.mock.calls[0]?.[0].items).toEqual([]);
   });
 
@@ -203,7 +206,9 @@ describe('getDataQuality', () => {
     const {res, json} = makeRes();
     await getDataQuality(res, mockQuery);
 
-    expect(mockQuery.mock.calls).toHaveLength(2);
+    // Candidate query + one batched detail query + the constant
+    // #1051 nutrition-matches query.
+    expect(mockQuery.mock.calls).toHaveLength(3);
     expect(mockQuery.mock.calls[1]?.[1]).toEqual([[dirtyId]]);
     const items = json.mock.calls[0]?.[0].items as {recipeId: string}[];
     expect(items.map(item => item.recipeId)).toEqual([dirtyId]);

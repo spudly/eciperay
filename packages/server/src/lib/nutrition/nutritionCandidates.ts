@@ -99,7 +99,7 @@ const REJECT_CANDIDATES_SQL = `
   returning id
 `;
 
-export const mapCandidateDbRow = (
+const mapCandidateDbRow = (
   row: CandidateDbRow,
 ): StoredNutritionCandidate => ({
   id: row.id,

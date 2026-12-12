@@ -22,6 +22,11 @@ import {
   Toast,
 } from '@spudly/ui';
 
+import {
+  AdminDataQualityNutritionMatchesSection,
+  type AdminDataQualityNutritionMatch,
+} from './AdminDataQualityNutritionMatches.js';
+
 /**
  * AdminDataQualityPage (#993, DS #1137 migration; inlined #1119): the admin
  * data-quality queue, hosted in @eciperay/client (#1033, the shared package
@@ -185,43 +190,6 @@ export type AdminDataQualityRow = {
   issues: AdminDataQualityIssueKind[];
 };
 
-/**
- * One proposed source entry for an ingredient whose stored nutrition
- * is an unconfirmed AI estimate (#1051), mirroring the host's
- * AdminDataQualityNutritionCandidate: per-100g values included so the
- * confirmation is an informed choice.
- */
-export type AdminDataQualityNutritionCandidate = {
-  candidateId: string;
-  provenance: 'usda_fdc' | 'open_food_facts';
-  sourceRef: string;
-  sourceDataset: 'foundation' | 'sr_legacy' | 'branded' | null;
-  sourceBrand: string | null;
-  matchedName: string;
-  score: number;
-  caloriesKcal: number | null;
-  proteinG: number | null;
-  carbsG: number | null;
-  fiberG: number | null;
-  fatG: number | null;
-  sodiumMg: number | null;
-};
-
-/**
- * One ingredient awaiting a nutrition-matching decision (#1051): the
- * DQ page's matching-confirmation section, coordinated with the
- * recipe queue above rather than a parallel flow. Confirming a
- * candidate replaces the AI estimate with real-source values for
- * every recipe and meal that uses the ingredient; keeping the
- * estimate settles the row until a better match appears.
- */
-export type AdminDataQualityNutritionMatch = {
-  nutritionId: string;
-  ingredientName: string;
-  usageCount: number;
-  candidates: AdminDataQualityNutritionCandidate[];
-};
-
 type AdminDataQualityFailedOperation =
   | 'generateImage'
   | 'runLinking'
@@ -361,58 +329,6 @@ function warningLabel(warning: AdminDataQualityWarning): string {
       return `Collective mention: ${warning.term} (step ${warning.stepNumber})`;
     }
   }
-}
-
-const nutritionDatasetLabels: Record<string, string> = {
-  foundation: 'Foundation Foods',
-  sr_legacy: 'SR Legacy',
-  branded: 'Branded Foods',
-};
-
-function nutritionCandidateSourceLabel(
-  candidate: AdminDataQualityNutritionCandidate,
-): string {
-  const parts = [
-    candidate.provenance === 'usda_fdc'
-      ? 'USDA FoodData Central'
-      : 'Open Food Facts',
-  ];
-  if (candidate.sourceDataset) {
-    parts.push(
-      nutritionDatasetLabels[candidate.sourceDataset] ??
-        candidate.sourceDataset,
-    );
-  }
-  if (candidate.sourceBrand) {
-    parts.push(candidate.sourceBrand);
-  }
-  parts.push(`match ${Math.round(candidate.score * 100)}%`);
-  return parts.join(' · ');
-}
-
-function nutritionCandidateValuesLabel(
-  candidate: AdminDataQualityNutritionCandidate,
-): string {
-  const parts: string[] = [];
-  if (candidate.caloriesKcal !== null) {
-    parts.push(`${candidate.caloriesKcal} cal`);
-  }
-  if (candidate.proteinG !== null) {
-    parts.push(`${candidate.proteinG}g protein`);
-  }
-  if (candidate.carbsG !== null) {
-    parts.push(`${candidate.carbsG}g carbs`);
-  }
-  if (candidate.fiberG !== null) {
-    parts.push(`${candidate.fiberG}g fiber`);
-  }
-  if (candidate.fatG !== null) {
-    parts.push(`${candidate.fatG}g fat`);
-  }
-  if (candidate.sodiumMg !== null) {
-    parts.push(`${candidate.sodiumMg}mg sodium`);
-  }
-  return parts.length > 0 ? `${parts.join(' · ')} per 100g` : '';
 }
 
 const LOADING_ROW_KEYS = ['loading-1', 'loading-2', 'loading-3'] as const;
@@ -944,125 +860,6 @@ export function AdminDataQualityPage({
     </Card>
   );
 
-  const renderNutritionMatchCandidate = (
-    match: AdminDataQualityNutritionMatch,
-    candidate: AdminDataQualityNutritionCandidate,
-  ) => (
-    <Row
-      key={candidate.candidateId}
-      gap="s"
-      wrap
-    >
-      <Col
-        gap="xs"
-        grow
-        shrink
-        flexBasis={0}
-        minWidth={0}
-      >
-        <Text
-          variant="strong"
-          numberOfLines={1}
-          ellipsizeMode="tail"
-        >
-          {candidate.matchedName}
-        </Text>
-        <Text variant="hint">{nutritionCandidateSourceLabel(candidate)}</Text>
-        {nutritionCandidateValuesLabel(candidate) ? (
-          <Text variant="hint">
-            {nutritionCandidateValuesLabel(candidate)}
-          </Text>
-        ) : null}
-        {candidate.provenance === 'open_food_facts' ? (
-          <Text variant="hint">
-            Data from Open Food Facts contributors, available under the Open
-            Database License (ODbL).
-          </Text>
-        ) : null}
-      </Col>
-      <Button
-        size="sm"
-        variant="primary"
-        loading={
-          pendingOperation?.recipeId === match.nutritionId &&
-          pendingOperation.operation === 'confirmNutritionMatch'
-        }
-        accessibilityLabel={`Confirm match ${candidate.matchedName} for ${match.ingredientName}`}
-        onPress={() => {
-          if (!onConfirmNutritionMatch) return;
-          void runOperation('confirmNutritionMatch', match.nutritionId, () =>
-            onConfirmNutritionMatch(match.nutritionId, candidate.candidateId),
-          );
-        }}
-      >
-        Confirm match
-      </Button>
-    </Row>
-  );
-
-  const renderNutritionMatches = () =>
-    nutritionMatches.length === 0 ||
-    !onConfirmNutritionMatch ||
-    !onRejectNutritionMatch ? null : (
-      <Col gap="s">
-        <Text variant="subheading">Nutrition matches to confirm</Text>
-        <Text variant="hint">
-          These ingredients currently use AI-estimated nutrition values.
-          Confirm a source entry to replace the estimate with real values
-          everywhere the ingredient is used, or keep the estimate.
-        </Text>
-        {nutritionMatches.map(match => (
-          <Card
-            key={match.nutritionId}
-            variant="compact"
-          >
-            <Col gap="m">
-              <Col gap="xs">
-                <Text
-                  variant="strong"
-                  numberOfLines={1}
-                  ellipsizeMode="tail"
-                >
-                  {match.ingredientName}
-                </Text>
-                <Text variant="hint">
-                  {match.usageCount === 1
-                    ? 'AI-estimated values · used by 1 recipe or meal ingredient'
-                    : `AI-estimated values · used by ${match.usageCount} recipe or meal ingredients`}
-                </Text>
-              </Col>
-              {match.candidates.map(candidate =>
-                renderNutritionMatchCandidate(match, candidate),
-              )}
-              <Row
-                gap="s"
-                wrap
-              >
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  loading={
-                    pendingOperation?.recipeId === match.nutritionId &&
-                    pendingOperation.operation === 'rejectNutritionMatch'
-                  }
-                  accessibilityLabel={`Keep AI estimate for ${match.ingredientName}`}
-                  onPress={() => {
-                    void runOperation(
-                      'rejectNutritionMatch',
-                      match.nutritionId,
-                      () => onRejectNutritionMatch(match.nutritionId),
-                    );
-                  }}
-                >
-                  Keep AI estimate
-                </Button>
-              </Row>
-            </Col>
-          </Card>
-        ))}
-      </Col>
-    );
-
   return (
     <BigFooterShell footer={footer}>
       <ScreenContainer>
@@ -1132,7 +929,34 @@ export function AdminDataQualityPage({
               </Col>
             ))
           )}
-          {loading ? null : renderNutritionMatches()}
+          {!loading &&
+          nutritionMatches.length > 0 &&
+          onConfirmNutritionMatch &&
+          onRejectNutritionMatch ? (
+            <AdminDataQualityNutritionMatchesSection
+              matches={nutritionMatches}
+              confirmingId={
+                pendingOperation?.operation === 'confirmNutritionMatch'
+                  ? pendingOperation.recipeId
+                  : null
+              }
+              rejectingId={
+                pendingOperation?.operation === 'rejectNutritionMatch'
+                  ? pendingOperation.recipeId
+                  : null
+              }
+              onConfirm={(nutritionId, candidateId) => {
+                void runOperation('confirmNutritionMatch', nutritionId, () =>
+                  onConfirmNutritionMatch(nutritionId, candidateId),
+                );
+              }}
+              onReject={nutritionId => {
+                void runOperation('rejectNutritionMatch', nutritionId, () =>
+                  onRejectNutritionMatch(nutritionId),
+                );
+              }}
+            />
+          ) : null}
         </Col>
         {failedOperation ? (
           <Toast

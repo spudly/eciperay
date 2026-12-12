@@ -283,13 +283,16 @@ export {
 } from './AddRecipeMenuPage.js';
 export {
   AdminDataQualityPage,
-  type AdminDataQualityNutritionCandidate,
-  type AdminDataQualityNutritionMatch,
   type AdminDataQualityPageProps,
   type AdminDataQualityProvenance,
   type AdminDataQualityRow,
   type AdminDataQualityWarning,
 } from './AdminDataQualityPage.js';
+export {
+  AdminDataQualityNutritionMatchesSection,
+  type AdminDataQualityNutritionCandidate,
+  type AdminDataQualityNutritionMatch,
+} from './AdminDataQualityNutritionMatches.js';
 export {
   AdminUsersPage,
   type AdminUsersPageProps,

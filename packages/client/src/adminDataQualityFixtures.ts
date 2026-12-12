@@ -1,9 +1,7 @@
 import type {AdminSectionNavData, BigFooterData} from '@spudly/ui';
 
-import type {
-  AdminDataQualityNutritionMatch,
-  AdminDataQualityRow,
-} from './AdminDataQualityPage.js';
+import type {AdminDataQualityRow} from './AdminDataQualityPage.js';
+import type {AdminDataQualityNutritionMatch} from './AdminDataQualityNutritionMatches.js';
 
 /**
  * Story fixtures for the migrated AdminDataQualityPage (#993),

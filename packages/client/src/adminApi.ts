@@ -46,6 +46,9 @@ const createAdminRecipeApi = (client: ApiClient) => ({
       `/admin/data-quality/${recipeId}/make-public`,
       {method: 'POST'},
     ),
+});
+
+const createAdminNutritionMatchApi = (client: ApiClient) => ({
   /**
    * Confirm one proposed USDA/OFF entry for an unconfirmed AI
    * estimate (#1051): the stored values upgrade to the entry's
@@ -124,5 +127,6 @@ const createAdminUsersApi = (client: ApiClient) => ({
 export const createAdminApi = (client: ApiClient) => ({
   ...createAdminQueueApi(client),
   ...createAdminRecipeApi(client),
+  ...createAdminNutritionMatchApi(client),
   ...createAdminUsersApi(client),
 });

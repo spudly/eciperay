@@ -155,6 +155,9 @@ type MealIngredientRow = {
   prepared_weight_g: number | null;
   satiety_score: number | null;
   nutrition_status: string | null;
+  // #1051 provenance flags (migration 039); optional for older test doubles.
+  nutrition_has_ai_estimate?: boolean | null;
+  nutrition_has_off?: boolean | null;
 };
 
 const dateOnly = (value: string | Date | null): string | null => {

@@ -27,8 +27,11 @@ describe('migration 041: ingredient nutrition candidates (#1051)', () => {
   });
 
   test('provenance accepts only the two real-source tiers', () => {
-    expect(sql).toContain("provenance in ('usda_fdc', 'open_food_facts')");
-    expect(sql).not.toContain('ai-estimate');
+    const match = sql.match(/provenance[^;]*?in \(([^)]*)\)/);
+    const values = [...(match?.[1] ?? '').matchAll(/'([^']+)'/g)].map(
+      m => m[1],
+    );
+    expect(values).toEqual(['usda_fdc', 'open_food_facts']);
   });
 
   test('per-100g values mirror the cache table, fiber and sugar nullable', () => {
