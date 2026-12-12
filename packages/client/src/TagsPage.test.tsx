@@ -13,10 +13,10 @@ const baseProps = {
   name: 'Baking',
   color: 'purple' as const,
   colorOptions: tagsFixture.colorOptions,
-  onNameChange: () => {},
-  onColorChange: () => {},
-  onCreate: () => {},
-  onDelete: () => {},
+  onNameChange: () => { /* noop */ },
+  onColorChange: () => { /* noop */ },
+  onCreate: () => { /* noop */ },
+  onDelete: () => { /* noop */ },
 };
 
 // Dedicated tests for the migrated TagsPage host module
@@ -87,9 +87,9 @@ describe('TagsPage', () => {
         editingTagId="tag-1"
         editName="Weeknight"
         editColor="green"
-        onStartEdit={() => {}}
-        onEditNameChange={() => {}}
-        onEditColorChange={() => {}}
+        onStartEdit={() => { /* noop */ }}
+        onEditNameChange={() => { /* noop */ }}
+        onEditColorChange={() => { /* noop */ }}
         onSaveEdit={onSaveEdit}
         onCancelEdit={onCancelEdit}
       />,
@@ -114,7 +114,7 @@ describe('TagsPage', () => {
             canDelete: false,
           },
         ]}
-        onStartEdit={() => {}}
+        onStartEdit={() => { /* noop */ }}
       />,
     );
     expect(screen.getByText('Preset')).toBeInTheDocument();
