@@ -205,12 +205,11 @@ const successMessages: Record<AdminDataQualityFailedOperation, string> = {
 };
 
 /**
- * How long an outcome toast stays on screen before the page
- * dismisses it (#1085) — the same 4000ms the DS `ToastProvider`
- * gives toasts fired through `toast()`. The page owns the timer,
- * like the DS AdminUsersPage does (#1185): the `Toast` card is
- * presentational and runs no timer of its own, so without this
- * the toast state below would persist until the next operation.
+ * How long an outcome toast stays on screen before the page dismisses it
+ * (#1085) — the same 4000ms the DS `ToastProvider` gives toasts fired through
+ * `toast()`. The page owns the timer, like the DS AdminUsersPage does (#1185):
+ * the `Toast` card is presentational and runs no timer of its own, so without
+ * this the toast state below would persist until the next operation.
  */
 const TOAST_AUTO_DISMISS_MS = 4000;
 
@@ -241,16 +240,12 @@ const ISSUE_KINDS = Object.keys(
 type ProvenanceDetailKind = 'url' | 'free-text' | 'none';
 
 /**
- * One provenance source's editor shape: a source whose detail kind is
- * not 'none' always carries the label for its detail field, so the
- * editor never needs a fallback label.
+ * One provenance source's editor shape: a source whose detail kind is not
+ * 'none' always carries the label for its detail field, so the editor never
+ * needs a fallback label.
  */
 type AdminDataQualityProvenanceOption =
-  | {
-      value: AdminDataQualityProvenanceSource;
-      label: string;
-      detail: 'none';
-    }
+  | {value: AdminDataQualityProvenanceSource; label: string; detail: 'none'}
   | {
       value: AdminDataQualityProvenanceSource;
       label: string;
@@ -258,33 +253,32 @@ type AdminDataQualityProvenanceOption =
       detailLabel: string;
     };
 
-const adminDataQualityProvenanceOptions: AdminDataQualityProvenanceOption[] =
-  [
-    {value: 'original', label: 'Original', detail: 'none'},
-    {value: 'ai_generated', label: 'AI generated', detail: 'none'},
-    {
-      value: 'import_url',
-      label: 'Imported from a URL',
-      detail: 'url',
-      detailLabel: 'Source URL',
-    },
-    {
-      value: 'import_cookbook_photo',
-      label: 'Imported from a cookbook photo',
-      detail: 'free-text',
-      detailLabel: 'Cookbook',
-    },
-    {value: 'import_text', label: 'Imported from text', detail: 'none'},
-    {value: 'import_bulk', label: 'Bulk import', detail: 'none'},
-    {value: 'shared_clone', label: 'Shared copy', detail: 'none'},
-    {
-      value: 'other',
-      label: 'Other',
-      detail: 'free-text',
-      detailLabel: 'Source detail',
-    },
-    {value: 'unknown', label: 'Unknown', detail: 'none'},
-  ];
+const adminDataQualityProvenanceOptions: AdminDataQualityProvenanceOption[] = [
+  {value: 'original', label: 'Original', detail: 'none'},
+  {value: 'ai_generated', label: 'AI generated', detail: 'none'},
+  {
+    value: 'import_url',
+    label: 'Imported from a URL',
+    detail: 'url',
+    detailLabel: 'Source URL',
+  },
+  {
+    value: 'import_cookbook_photo',
+    label: 'Imported from a cookbook photo',
+    detail: 'free-text',
+    detailLabel: 'Cookbook',
+  },
+  {value: 'import_text', label: 'Imported from text', detail: 'none'},
+  {value: 'import_bulk', label: 'Bulk import', detail: 'none'},
+  {value: 'shared_clone', label: 'Shared copy', detail: 'none'},
+  {
+    value: 'other',
+    label: 'Other',
+    detail: 'free-text',
+    detailLabel: 'Source detail',
+  },
+  {value: 'unknown', label: 'Unknown', detail: 'none'},
+];
 
 function provenanceOption(source: AdminDataQualityProvenanceSource) {
   return adminDataQualityProvenanceOptions.find(
@@ -488,9 +482,9 @@ function AdminDataQualityImageAndLinkingActions({
           loading={generateImagePending}
           accessibilityLabel={`Generate image for ${row.title}`}
           onPress={() => {
-            void runOperation('generateImage', row.recipeId, () =>
+            runOperation('generateImage', row.recipeId, () =>
               onGenerateImage(row.recipeId),
-            );
+            ).catch(() => null);
           }}
         >
           {actionLabels.generateImage}
@@ -503,9 +497,9 @@ function AdminDataQualityImageAndLinkingActions({
           loading={runLinkingPending}
           accessibilityLabel={`Run linking for ${row.title}`}
           onPress={() => {
-            void runOperation('runLinking', row.recipeId, () =>
+            runOperation('runLinking', row.recipeId, () =>
               onRunLinking(row.recipeId),
-            );
+            ).catch(() => null);
           }}
         >
           {actionLabels.runLinking}
@@ -604,9 +598,7 @@ export function AdminDataQualityPage({
   // the field renders with no fallback label. Null when the selected
   // source has no detail field (or is not a known source).
   const detailFieldOption =
-    selectedOption && selectedOption.detail !== 'none'
-      ? selectedOption
-      : null;
+    selectedOption && selectedOption.detail !== 'none' ? selectedOption : null;
   const urlDetailInvalid =
     detailKind === 'url' && !isValidHttpUrl(provenanceDetail);
 
@@ -619,11 +611,13 @@ export function AdminDataQualityPage({
         : provenanceDetail.trim() === ''
           ? null
           : provenanceDetail.trim();
-    void runOperation('setProvenance', row.recipeId, () =>
+    runOperation('setProvenance', row.recipeId, () =>
       onSetProvenance(row.recipeId, {source: provenanceSource, detail}),
-    ).then(ok => {
-      if (ok) setEditingRecipeId(null);
-    });
+    )
+      .then(ok => {
+        if (ok) setEditingRecipeId(null);
+      })
+      .catch(() => null);
   };
 
   const visibleKinds = ISSUE_KINDS.filter(
@@ -751,9 +745,9 @@ export function AdminDataQualityPage({
         loading={isOperationPending(row, 'reword')}
         accessibilityLabel={`Reword ${row.title}`}
         onPress={() => {
-          void runOperation('reword', row.recipeId, () =>
+          runOperation('reword', row.recipeId, () =>
             onReword(row.recipeId),
-          );
+          ).catch(() => null);
         }}
       >
         {actionLabels.reword}
@@ -769,9 +763,9 @@ export function AdminDataQualityPage({
         loading={isOperationPending(row, 'makePublic')}
         accessibilityLabel={`Make ${row.title} public`}
         onPress={() => {
-          void runOperation('makePublic', row.recipeId, () =>
+          runOperation('makePublic', row.recipeId, () =>
             onMakePublic(row.recipeId),
-          );
+          ).catch(() => null);
         }}
       >
         {actionLabels.makePublic}
