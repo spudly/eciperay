@@ -17,7 +17,11 @@ export type ReleaseFs = {
   existsSync: typeof existsSync;
 };
 
-export type ReleaseExec = (command: string, args: string[]) => string;
+export type ReleaseExec = (
+  command: string,
+  args: string[],
+  env?: NodeJS.ProcessEnv,
+) => string;
 
 export type PublishResult = {
   status: 'published' | 'already-released';
@@ -62,6 +66,37 @@ export const readRootVersion = (
 
 export const remoteTagExists = (exec: ReleaseExec, tag: string): boolean =>
   exec('git', ['ls-remote', '--tags', 'origin', `refs/tags/${tag}`]).length > 0;
+
+// The changesets/action runs this publish script with CHANGESETS_OUTPUT
+// set to a temp file it reads back afterwards for the git-tag events the
+// Changesets CLI writes there; when the file is missing it warns that
+// GitHub releases and git tags cannot be created without the output
+// (issue #1138). This script replaces `changeset publish` — the workspace
+// packages are private and are never published to npm — so no CLI run
+// would ever produce that file. Hand the variable to the CLI's git-tag
+// command instead: every workspace package is private and the changesets
+// config sets privatePackages.tag=false, so the command tags nothing and
+// its only effect is creating the output file the action then reads.
+export const reportChangesetsOutput = (
+  exec: ReleaseExec,
+  changesetsOutput: string | undefined,
+): void => {
+  if (!changesetsOutput) {
+    return;
+  }
+  try {
+    exec('npx', ['changeset', 'git-tag'], {
+      CHANGESETS_OUTPUT: changesetsOutput,
+    });
+  } catch {
+    // The release itself has already been published by this script; a
+    // failed report only brings back the action's warning, so it must
+    // not fail the release.
+    console.log(
+      'Failed to pass CHANGESETS_OUTPUT to the Changesets CLI; the changesets action will warn that it cannot read its output.',
+    );
+  }
+};
 
 export const extractReleaseNotes = (
   changelog: string,
@@ -111,12 +146,14 @@ export const publishChangesetRelease = (
   root: string,
   fs: ReleaseFs,
   exec: ReleaseExec,
+  changesetsOutput: string | undefined = process.env.CHANGESETS_OUTPUT,
 ): PublishResult => {
   const version = readGroupVersion(root, fs);
   const tag = `v${version}`;
 
   if (remoteTagExists(exec, tag)) {
     console.log(`Tag ${tag} already exists; nothing to publish.`);
+    reportChangesetsOutput(exec, changesetsOutput);
     return {status: 'already-released', version, tag};
   }
 
@@ -134,13 +171,15 @@ export const publishChangesetRelease = (
   exec('gh', ['release', 'create', tag, '--title', tag, '--notes', notes]);
 
   console.log(`Published ${tag}.`);
+  reportChangesetsOutput(exec, changesetsOutput);
   return {status: 'published', version, tag};
 };
 
-export const execFileSyncExec: ReleaseExec = (command, args) =>
+export const execFileSyncExec: ReleaseExec = (command, args, env) =>
   execFileSync(command, args, {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'inherit'],
+    ...(env ? {env: {...process.env, ...env}} : {}),
   }).trim();
 
 export const isDirectRun = (

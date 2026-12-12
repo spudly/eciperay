@@ -12,6 +12,7 @@ import {
   readRootVersion,
   readReleaseNotes,
   remoteTagExists,
+  reportChangesetsOutput,
   runChangesetReleaseCli,
   syncRootVersion,
   type ReleaseExec,
@@ -283,6 +284,30 @@ describe('publishChangesetRelease', () => {
     log.mockRestore();
   });
 
+  test('reports the changesets output after publishing', () => {
+    const files = releaseFiles();
+    files['/repo/package.json'] = JSON.stringify({
+      name: 'eciperay',
+      version: '1.34.0',
+    });
+    const fs = makeFs(files);
+    const {calls, exec} = makeExec(() => '');
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    publishChangesetRelease('/repo', fs, exec, '/tmp/changesets-output.ndjson');
+    expect(calls).toContainEqual(['npx', 'changeset', 'git-tag']);
+    log.mockRestore();
+  });
+
+  test('reports the changesets output when the tag already exists', () => {
+    const files = releaseFiles();
+    const fs = makeFs(files);
+    const {calls, exec} = makeExec(() => 'abc123\trefs/tags/v1.34.0');
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    publishChangesetRelease('/repo', fs, exec, '/tmp/changesets-output.ndjson');
+    expect(calls).toContainEqual(['npx', 'changeset', 'git-tag']);
+    log.mockRestore();
+  });
+
   test('throws when the root version was not synced by the version step', () => {
     const files = releaseFiles();
     const fs = makeFs(files);
@@ -291,6 +316,40 @@ describe('publishChangesetRelease', () => {
       'Root package.json version 1.33.0 does not match the release version 1.34.0',
     );
     expect(calls.some(call => call[1] === 'tag')).toBe(false);
+  });
+});
+
+describe('reportChangesetsOutput', () => {
+  test('passes CHANGESETS_OUTPUT to the Changesets CLI git-tag command', () => {
+    const seen: {command: string; args: string[]; env?: NodeJS.ProcessEnv}[] =
+      [];
+    const exec: ReleaseExec = (command, args, env) => {
+      seen.push({command, args, env});
+      return '';
+    };
+    reportChangesetsOutput(exec, '/tmp/changesets-output.ndjson');
+    expect(seen).toEqual([
+      {
+        command: 'npx',
+        args: ['changeset', 'git-tag'],
+        env: {CHANGESETS_OUTPUT: '/tmp/changesets-output.ndjson'},
+      },
+    ]);
+  });
+
+  test('does nothing when the action set no output path', () => {
+    const {calls, exec} = makeExec(() => '');
+    reportChangesetsOutput(exec, undefined);
+    expect(calls).toHaveLength(0);
+  });
+
+  test('does not throw when the CLI run fails', () => {
+    const exec: ReleaseExec = () => {
+      throw new Error('cli failed');
+    };
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    expect(() => reportChangesetsOutput(exec, '/tmp/out.ndjson')).not.toThrow();
+    log.mockRestore();
   });
 });
 
