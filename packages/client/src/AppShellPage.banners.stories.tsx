@@ -1,6 +1,6 @@
 /* eslint-disable test-colocation/exact-base-name -- split from AppShellPage.stories.tsx for the file line limit; same component and Storybook title, so there is no AppShellPage.banners source module for this companion to colocate with (#858 tranche 13) */
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {useState, type ReactNode} from 'react';
+import {useState, type FC, type ReactNode} from 'react';
 import {Text} from 'tamagui';
 
 import {
@@ -32,14 +32,16 @@ const noop = () => {
   /* noop */
 };
 
-function RecipesContent() {
+type RecipesContentProps = Record<string, never>;
+
+const RecipesContent: FC<RecipesContentProps> = () => {
   return (
     <>
       <Text>Weeknight chicken</Text>
       <Text>Vegetable beef soup</Text>
     </>
   );
-}
+};
 
 const eciperayNav: AppShellPageNavItem[] = [
   {id: 'home', label: 'Home', href: '/', kind: 'home'},
@@ -124,7 +126,9 @@ export const WithTabBar: Story = {
   render: () => renderShell({tabBar: shellTabBar}),
 };
 
-function ContextualHeaderDemo() {
+type ContextualHeaderDemoProps = Record<string, never>;
+
+const ContextualHeaderDemo: FC<ContextualHeaderDemoProps> = () => {
   const [isFavorite, setIsFavorite] = useState(false);
   return (
     <AppShellPage
@@ -144,7 +148,7 @@ function ContextualHeaderDemo() {
       <RecipesContent />
     </AppShellPage>
   );
-}
+};
 
 /**
  * The contextual header: the slim bar for detail routes — back link + page
@@ -152,7 +156,9 @@ function ContextualHeaderDemo() {
  */
 export const ContextualHeader: Story = {render: () => <ContextualHeaderDemo />};
 
-function ShellWithFeedbackBubble() {
+type ShellWithFeedbackBubbleProps = Record<string, never>;
+
+const ShellWithFeedbackBubble: FC<ShellWithFeedbackBubbleProps> = () => {
   const [open, setOpen] = useState(false);
   return renderShell({
     feedbackBubble: {
@@ -163,7 +169,7 @@ function ShellWithFeedbackBubble() {
       children: <Text>The host's feedback form renders here.</Text>,
     },
   });
-}
+};
 
 /**
  * Feedback bubble closed: the shell renders the floating bubble itself; the
