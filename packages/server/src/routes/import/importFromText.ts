@@ -288,7 +288,7 @@ export const importFromText = async (
         return;
       }
     }
-    const {recipeId, versionId, recipe} = saved;
+    const {recipeId, versionId, recipe, warnings} = saved;
     logDroppedSourceTagNames(recipeId, droppedSourceTagNames);
     if (imageCandidate) {
       // resolveImportedImageUrl bounds itself and resolves null on a
@@ -320,12 +320,14 @@ export const importFromText = async (
           const detail = mapRowToRecipeDetail(
             row as Parameters<typeof mapRowToRecipeDetail>[0],
           );
-          res.status(201).json({...detail, recipeId, versionId});
+          // #1068: pre-save warnings (post repair) ride the response.
+          res.status(201).json({...detail, recipeId, versionId, warnings});
           return;
         }
       }
     }
-    res.status(201).json({...recipe, recipeId, versionId});
+    // #1068: pre-save warnings (post repair) ride the import response.
+    res.status(201).json({...recipe, recipeId, versionId, warnings});
   } catch (error) {
     if (error instanceof RecipeImportError) {
       res.status(422).json({error: error.message});

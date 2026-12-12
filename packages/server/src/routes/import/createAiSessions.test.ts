@@ -732,6 +732,7 @@ describe('POST /recipes/import/ai/sessions/:sessionId/create-recipe (mocked save
       recipeId: 'recipe-uuid-1',
       versionId: 'version-uuid-1',
       recipe: makeRecipeDetail(),
+      warnings: [],
     })));
     mockSaveRecipeFromInput.mockImplementation(() => {
       return Promise.reject( new Error('not used'));

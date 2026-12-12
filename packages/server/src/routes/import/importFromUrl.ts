@@ -585,8 +585,10 @@ export const importFromUrl = async (
       res.status(409).json(duplicateRecipeBody(result.value.duplicate));
       return;
     }
-    const {recipeId, versionId, recipe} = result.value.saved;
-    res.status(201).json({...recipe, recipeId, versionId});
+    const {recipeId, versionId, recipe, warnings} = result.value.saved;
+    // #1068: warnings computed (and collectives repaired) pre-save ride
+    // the response so the importer sees them at import time.
+    res.status(201).json({...recipe, recipeId, versionId, warnings});
   } catch (error) {
     if (aiConsumed) {
       await refundAiCall(req.userId, queryFn, aiPeriodStart);

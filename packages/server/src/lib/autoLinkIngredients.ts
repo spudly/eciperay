@@ -20,7 +20,10 @@
  *    fails the import: the function itself already falls back to the
  *    matcher-only proposal on AI-layer failures (#1077), and any other
  *    failure here is logged and swallowed, leaving the matcher links
- *    from layer 1 in place. In the editor, AI linking stays the manual
+ *    from layer 1 in place. When the #1068 finalize pass already ran
+ *    the AI pass pre-save, its proposal is persisted through
+ *    `applyAiIngredientLinkProposal` instead — still one AI call per
+ *    import total. In the editor, AI linking stays the manual
  *    "Run linking" enhancement on top of the always-present matcher
  *    links.
  */
@@ -36,7 +39,10 @@ import type {
 
 import {query as defaultQuery} from '../db/query.js';
 
-import {linkIngredientsWithAi} from './linkIngredientsWithAi.js';
+import {
+  linkIngredientsWithAi,
+  type IngredientLinkProposal,
+} from './linkIngredientsWithAi.js';
 import {matchInstructionIngredients} from './matchInstructionIngredients.js';
 import {serverLog} from './posthogLogs.js';
 
@@ -95,29 +101,41 @@ const UPDATE_INSTRUCTION_REFERENCES_SQL = `
 `;
 
 /**
- * Run the AI linking pass for a freshly imported recipe's saved detail
- * and persist the proposal as the version's stored links (the import
- * itself is the acceptance step, exactly like the admin DQ action).
- * Returns true when the proposal was persisted. NEVER throws: an AI
- * pass must not fail an import that has already committed — on any
- * failure the matcher links written by the save remain in place.
+ * Persist an already-computed AI linking proposal as the saved
+ * version's stored links. NEVER throws (same contract as
+ * `applyImportAiIngredientLinks` below): on any failure the matcher
+ * links written by the save remain in place.
+ *
+ * Instruction IDs in the proposal are resolved against the saved
+ * detail: a direct ID match wins; otherwise a numeric ID is treated
+ * as the instruction's list index — the form the pre-save finalize
+ * pass (#1068) uses, since input instructions carry no IDs yet. This
+ * is what lets the save layer reuse finalize's single AI pass
+ * (#1078: one pass per import) instead of calling the AI again
+ * post-save.
  */
-export const applyImportAiIngredientLinks = async (
+export const applyAiIngredientLinkProposal = async (
   detail: RecipeDetail,
+  proposal: IngredientLinkProposal,
   queryFn: QueryFn,
 ): Promise<boolean> => {
   try {
-    const proposal = await linkIngredientsWithAi(
-      detail.ingredients.map(({id, name, kind}) => ({id, name, kind})),
-      detail.instructions.map(({id, body, kind}) => ({id, body, kind})),
-      // #1081: an `original` recipe never receives rewordedSteps.
-      // (Import linking persists links only — rewordings from this
-      // pass are propose-only and are never applied at import.)
-      {provenanceSource: detail.provenance?.source ?? null},
+    const instructionIds = new Set(
+      detail.instructions.map(instruction => instruction.id),
     );
     for (const link of proposal.links) {
+      let instructionId = link.instructionId;
+      if (!instructionIds.has(instructionId)) {
+        const index = /^\d+$/.test(instructionId)
+          ? Number(instructionId)
+          : -1;
+        const byIndex =
+          index >= 0 ? detail.instructions[index]?.id : undefined;
+        if (!byIndex) continue;
+        instructionId = byIndex;
+      }
       await queryFn(UPDATE_INSTRUCTION_REFERENCES_SQL, [
-        link.instructionId,
+        instructionId,
         JSON.stringify(link.ingredientIds),
         detail.versionId,
       ]);
@@ -131,4 +149,37 @@ export const applyImportAiIngredientLinks = async (
     });
     return false;
   }
+};
+
+/**
+ * Run the AI linking pass for a freshly imported recipe's saved detail
+ * and persist the proposal as the version's stored links (the import
+ * itself is the acceptance step, exactly like the admin DQ action).
+ * Returns true when the proposal was persisted. NEVER throws: an AI
+ * pass must not fail an import that has already committed — on any
+ * failure the matcher links written by the save remain in place.
+ */
+export const applyImportAiIngredientLinks = async (
+  detail: RecipeDetail,
+  queryFn: QueryFn,
+): Promise<boolean> => {
+  let proposal: IngredientLinkProposal;
+  try {
+    proposal = await linkIngredientsWithAi(
+      detail.ingredients.map(({id, name, kind}) => ({id, name, kind})),
+      detail.instructions.map(({id, body, kind}) => ({id, body, kind})),
+      // #1081: an `original` recipe never receives rewordedSteps.
+      // (Import linking persists links only — rewordings from this
+      // pass are propose-only and are never applied at import.)
+      {provenanceSource: detail.provenance?.source ?? null},
+    );
+  } catch (error) {
+    serverLog('warn', 'Import AI ingredient linking failed; matcher links kept', {
+      recipeId: detail.id,
+      versionId: detail.versionId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return false;
+  }
+  return applyAiIngredientLinkProposal(detail, proposal, queryFn);
 };

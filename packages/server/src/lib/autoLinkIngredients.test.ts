@@ -26,6 +26,7 @@ jest.unstable_mockModule('./linkIngredientsWithAi.js', () => ({
 }));
 
 const {
+  applyAiIngredientLinkProposal,
   applyImportAiIngredientLinks,
   isImportCreatedVia,
   withDeterministicIngredientLinks,
@@ -162,5 +163,77 @@ describe('applyImportAiIngredientLinks (#1078)', () => {
       applyImportAiIngredientLinks(makeRecipeDetail(), mockQuery),
     ).resolves.toBe(false);
     expect(mockQuery).not.toHaveBeenCalled();
+  });
+});
+
+describe('applyAiIngredientLinkProposal (#1068 single-pass reuse)', () => {
+  const proposalWith = (
+    links: IngredientLinkProposal['links'],
+  ): IngredientLinkProposal => ({
+    resolvedCollectives: [],
+    rewordedSteps: [],
+    links,
+    unreferencedIngredientIds: [],
+    source: 'ai',
+  });
+
+  test('resolves a finalize-style index instruction ID to the saved instruction', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(makeQueryResult([]));
+    const applied = await applyAiIngredientLinkProposal(
+      makeRecipeDetail(),
+      proposalWith([
+        {instructionId: '0', ingredientIds: ['ingredient-uuid-1']},
+      ]),
+      mockQuery,
+    );
+    expect(applied).toBe(true);
+    expect(mockQuery).toHaveBeenCalledWith(
+      expect.stringContaining('update instructions set ingredient_references'),
+      ['instruction-uuid-1', JSON.stringify(['ingredient-uuid-1']), 'version-uuid-1'],
+    );
+  });
+
+  test('skips links whose instruction ID matches nothing saved', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(makeQueryResult([]));
+    const applied = await applyAiIngredientLinkProposal(
+      makeRecipeDetail(),
+      proposalWith([
+        {instructionId: 'no-such-instruction', ingredientIds: ['ingredient-uuid-1']},
+        {instructionId: '9', ingredientIds: ['ingredient-uuid-1']},
+      ]),
+      mockQuery,
+    );
+    expect(applied).toBe(true);
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  test('never throws when persisting fails — the import keeps its matcher links', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockRejectedValue(new Error('db down'));
+    await expect(
+      applyAiIngredientLinkProposal(
+        makeRecipeDetail(),
+        proposalWith([
+          {instructionId: 'instruction-uuid-1', ingredientIds: ['ingredient-uuid-1']},
+        ]),
+        mockQuery,
+      ),
+    ).resolves.toBe(false);
+  });
+
+  test('never throws when persisting fails with a non-Error rejection', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockRejectedValue('db down');
+    await expect(
+      applyAiIngredientLinkProposal(
+        makeRecipeDetail(),
+        proposalWith([
+          {instructionId: 'instruction-uuid-1', ingredientIds: ['ingredient-uuid-1']},
+        ]),
+        mockQuery,
+      ),
+    ).resolves.toBe(false);
   });
 });

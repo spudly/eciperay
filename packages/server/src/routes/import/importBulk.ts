@@ -54,7 +54,8 @@ export const importBulk = async (
         queryFn,
       );
       const input = recipeExportRecordToInput(record, tagIds);
-      const {recipeId, versionId, recipe} = await saveNewRecipeFromInput(
+      const {recipeId, versionId, recipe, warnings} =
+        await saveNewRecipeFromInput(
         {userId: req.userId, supabaseUid: req.supabaseUid, input, createdVia: 'import_bulk'},
         queryFn,
       );
@@ -80,7 +81,9 @@ export const importBulk = async (
         }
       }
 
-      created.push({id: detail.id, title: detail.title});
+      // #1068: each created entry carries the warnings computed (and
+      // repaired, where repairable) pre-save for that recipe.
+      created.push({id: detail.id, title: detail.title, warnings});
     } catch (error) {
       errors.push({
         index,
