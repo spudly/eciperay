@@ -1,5 +1,75 @@
 # @eciperay/web
 
+## 1.37.2
+
+### Patch Changes
+
+- f5d5c09: Migrate LegalDocumentPage from @spudly/ui into eciperay (#1007, DS
+  #1137 program): the page's single host copy — page, fixtures, stories, and a
+  dedicated per-page test — now lives in `packages/client/src`, exported from
+  `@eciperay/client`'s public entry, following the #1033 pattern. Web's
+  PrivacyPolicyPage and TermsOfServicePage now import the page from
+  `@eciperay/client`; no host import of the page from `@spudly/ui` remains. The
+  client module delegates to the DS-exported page view (the DS page's widgets
+  are not package exports), so behavior is preserved exactly.
+- eae7ba3: Migrate TagsPage from @spudly/ui into eciperay (#1021, DS #1137
+  program): the page's single host copy — page, fixtures, stories, and a
+  dedicated per-page test — now lives in `packages/client/src`, exported from
+  `@eciperay/client`'s public entry, following the #1033 pattern. Web's TagsPage
+  host wrapper and native's TagsScreen now import the page from
+  `@eciperay/client`; no host import of the page from `@spudly/ui` remains. The
+  client module delegates to the DS-exported page view (the DS page's widgets
+  are not package exports), so behavior is preserved exactly.
+- dd2c758: Fix intermittent "AI service error" (502) failures when running
+  ingredient linking (#1077). The AI linking pass now requests up to 8192 output
+  tokens instead of 2048, so long recipes no longer truncate mid-JSON, and a
+  `max_tokens` stop is treated as the truncation it is. When the AI layer still
+  fails — an upstream Anthropic error after retries, a connection failure, or an
+  unparseable/truncated response — the endpoint now returns the deterministic
+  text-matching proposal instead of a bare 502: the proposal is flagged
+  `source: "matcher-only"` and carries a visible notice. The admin data-quality
+  Run linking action persists a fallback proposal with outcome
+  `linked-matcher-only` and surfaces the notice on the page, and the recipe
+  editor applies a fallback proposal while showing its notice. Genuine non-AI
+  errors still propagate as errors.
+- 55756dd: Show resolved collective references on the linking display surfaces
+  (#1081, tranche 2b). When an AI linking suggestion resolves a collective
+  reference ("the vegetables"), the recipe editor (web and app) now lists each
+  resolution — term, step, and the ingredients it expanded to — below the form,
+  computed by the new shared `resolvedCollectiveDisplays` helper in
+  `@eciperay/client`. The admin data-quality Run linking action returns its
+  resolutions expanded for display (`resolvedCollectives` on the action result,
+  with step numbers and ingredient names), and the data-quality page shows them
+  after a run, replacing the list on every run so a run that resolved none
+  clears the previous one.
+- 12d9db4: Unlock recipe content in the plain Edit flow (#1106): EditRecipePage
+  and EditRecipeScreen no longer pass `contentLocked` to the recipe form, and
+  the `contentLocked` plumbing is removed from RecipeFormHost and RecipeForm, so
+  ingredients, instructions, and tips edit like any other field and the "locked
+  on the active version / create a draft" banner never renders there. On the
+  server, `PUT /recipes/:id` no longer returns 409 for a content change on the
+  active version — a content change (ingredients, instructions, or tips) on a
+  non-editable version now versions transparently: the submitted content is
+  written to a new version derived from the active one and becomes current in
+  the same transaction, leaving the old version restorable from history.
+  Metadata-only saves and editable-version saves keep writing in place.
+- Updated dependencies [74598ce]
+- Updated dependencies [f5d5c09]
+- Updated dependencies [eae7ba3]
+- Updated dependencies [a01931c]
+- Updated dependencies [09c81a3]
+- Updated dependencies [dd2c758]
+- Updated dependencies [a1a1ec8]
+- Updated dependencies [55756dd]
+- Updated dependencies [6cb8493]
+- Updated dependencies [357b853]
+- Updated dependencies [d703947]
+- Updated dependencies [91a0322]
+- Updated dependencies [347974e]
+- Updated dependencies [829eb21]
+  - @eciperay/client@1.37.2
+  - @eciperay/types@1.37.2
+
 ## 1.37.0
 
 ### Patch Changes

@@ -1,5 +1,67 @@
 # @eciperay/types
 
+## 1.37.2
+
+### Patch Changes
+
+- a01931c: Rewire nutrition calculation onto the per-ingredient cache (#1051,
+  calc tranche). Recipe nutrition is now a deterministic sum of per-ingredient
+  cached values — each ingredient resolved through the USDA → Open Food Facts →
+  AI-estimate chain (stored AI estimates are re-checked against the real sources
+  on every refresh, per the self-upgrade rule), converted from its quantity to
+  grams, and scaled by its per-100g values — replacing the whole-recipe AI
+  estimate, which is removed. Direct meal ingredients resolve through the same
+  chain, and meal/plan aggregate totals propagate the provenance flags
+  (`containsAiEstimate` / `containsOffValues` on `NutritionInfo` and
+  `AggregatedNutrition`; `nutrition_has_ai_estimate` / `nutrition_has_off` and
+  the `nutrition_id` link are now written on refresh and meal save). Ingredients
+  whose quantity cannot be converted to grams (count units such as cloves) do
+  not contribute, rather than receiving an invented weight; a recipe or meal
+  entry with no contributing ingredient stores failed nutrition instead of
+  fabricated numbers. No backfill: existing recipes and meals keep their stored
+  values until their next edit or refresh. The Data Quality
+  matching-confirmation flow and the UI flagging/attribution surfaces remain
+  later tranches of #1051.
+- 09c81a3: Admin user deletion (#1052, tranche 1): new admin-only
+  `DELETE /admin/users/:userId` endpoint behind `requireAuth` + `requireAdmin`.
+  The endpoint loads the target, refuses self-deletion and deletion of another
+  admin (the admin role must be removed first) with 400, and inventories the
+  target's owned data (recipes, meals, meal plans, share grants given/received,
+  family grants given/received). An account that is not flagged
+  `is_internal_test` and owns content is flagged as holding real content:
+  without `{confirmRealContent: true}` in the request body it returns 409 with
+  the full inventory and deletes nothing; with confirmation (or for
+  QA-flagged/empty accounts) it deletes the `users` row — cascading all owned
+  data — then removes the Supabase auth identity via
+  `deleteAuthUser(target supabase_uid)`, returning 502 if the auth delete fails,
+  and emits a `serverLog` audit event on success (warn on the 409 path).
+  `@eciperay/types` adds `AdminUserOwnedData` and `AdminUserDeleteResult`;
+  `@eciperay/client` adds `deleteUser(userId, {confirmRealContent?})` to
+  `createAdminUsersApi`. Host wiring of the design-system delete UI is a later
+  tranche, gated on the @spudly/ui release containing design-system#1177.
+- dd2c758: Fix intermittent "AI service error" (502) failures when running
+  ingredient linking (#1077). The AI linking pass now requests up to 8192 output
+  tokens instead of 2048, so long recipes no longer truncate mid-JSON, and a
+  `max_tokens` stop is treated as the truncation it is. When the AI layer still
+  fails — an upstream Anthropic error after retries, a connection failure, or an
+  unparseable/truncated response — the endpoint now returns the deterministic
+  text-matching proposal instead of a bare 502: the proposal is flagged
+  `source: "matcher-only"` and carries a visible notice. The admin data-quality
+  Run linking action persists a fallback proposal with outcome
+  `linked-matcher-only` and surfaces the notice on the page, and the recipe
+  editor applies a fallback proposal while showing its notice. Genuine non-AI
+  errors still propagate as errors.
+- 55756dd: Show resolved collective references on the linking display surfaces
+  (#1081, tranche 2b). When an AI linking suggestion resolves a collective
+  reference ("the vegetables"), the recipe editor (web and app) now lists each
+  resolution — term, step, and the ingredients it expanded to — below the form,
+  computed by the new shared `resolvedCollectiveDisplays` helper in
+  `@eciperay/client`. The admin data-quality Run linking action returns its
+  resolutions expanded for display (`resolvedCollectives` on the action result,
+  with step numbers and ingredient names), and the data-quality page shows them
+  after a run, replacing the list on every run so a run that resolved none
+  clears the previous one.
+
 ## 1.37.0
 
 ### Patch Changes

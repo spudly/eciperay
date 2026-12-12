@@ -1,5 +1,176 @@
 # @eciperay/server
 
+## 1.37.2
+
+### Patch Changes
+
+- a01931c: Rewire nutrition calculation onto the per-ingredient cache (#1051,
+  calc tranche). Recipe nutrition is now a deterministic sum of per-ingredient
+  cached values — each ingredient resolved through the USDA → Open Food Facts →
+  AI-estimate chain (stored AI estimates are re-checked against the real sources
+  on every refresh, per the self-upgrade rule), converted from its quantity to
+  grams, and scaled by its per-100g values — replacing the whole-recipe AI
+  estimate, which is removed. Direct meal ingredients resolve through the same
+  chain, and meal/plan aggregate totals propagate the provenance flags
+  (`containsAiEstimate` / `containsOffValues` on `NutritionInfo` and
+  `AggregatedNutrition`; `nutrition_has_ai_estimate` / `nutrition_has_off` and
+  the `nutrition_id` link are now written on refresh and meal save). Ingredients
+  whose quantity cannot be converted to grams (count units such as cloves) do
+  not contribute, rather than receiving an invented weight; a recipe or meal
+  entry with no contributing ingredient stores failed nutrition instead of
+  fabricated numbers. No backfill: existing recipes and meals keep their stored
+  values until their next edit or refresh. The Data Quality
+  matching-confirmation flow and the UI flagging/attribution surfaces remain
+  later tranches of #1051.
+- 5a95b53: Add the per-ingredient nutrition cache storage (#1051, tranche 1).
+  Migration 039 creates the shared `ingredient_nutrition` table — one row per
+  normalized ingredient name, reused across recipes and meals — with per-100g
+  values (fiber and sugar nullable, since Open Food Facts sometimes lacks them),
+  full provenance on every value (`usda_fdc` / `open_food_facts` /
+  `ai-estimate`, plus the FDC id or OFF code, USDA dataset, and brand), and
+  match bookkeeping for the Data Quality confirmation flow. `ingredients` and
+  `meal_ingredients` gain a nullable `nutrition_id` link, and `recipe_versions`
+  / `meal_ingredients` gain denormalized `nutrition_has_ai_estimate` /
+  `nutrition_has_off` flags whose defaults describe legacy rows accurately. No
+  backfill: existing values are untouched until their next refresh. The
+  USDA/OFF/AI lookup chain that fills the cache lands in later tranches.
+- 09c81a3: Admin user deletion (#1052, tranche 1): new admin-only
+  `DELETE /admin/users/:userId` endpoint behind `requireAuth` + `requireAdmin`.
+  The endpoint loads the target, refuses self-deletion and deletion of another
+  admin (the admin role must be removed first) with 400, and inventories the
+  target's owned data (recipes, meals, meal plans, share grants given/received,
+  family grants given/received). An account that is not flagged
+  `is_internal_test` and owns content is flagged as holding real content:
+  without `{confirmRealContent: true}` in the request body it returns 409 with
+  the full inventory and deletes nothing; with confirmation (or for
+  QA-flagged/empty accounts) it deletes the `users` row — cascading all owned
+  data — then removes the Supabase auth identity via
+  `deleteAuthUser(target supabase_uid)`, returning 502 if the auth delete fails,
+  and emits a `serverLog` audit event on success (warn on the 409 path).
+  `@eciperay/types` adds `AdminUserOwnedData` and `AdminUserDeleteResult`;
+  `@eciperay/client` adds `deleteUser(userId, {confirmRealContent?})` to
+  `createAdminUsersApi`. Host wiring of the design-system delete UI is a later
+  tranche, gated on the @spudly/ui release containing design-system#1177.
+- dd2c758: Fix intermittent "AI service error" (502) failures when running
+  ingredient linking (#1077). The AI linking pass now requests up to 8192 output
+  tokens instead of 2048, so long recipes no longer truncate mid-JSON, and a
+  `max_tokens` stop is treated as the truncation it is. When the AI layer still
+  fails — an upstream Anthropic error after retries, a connection failure, or an
+  unparseable/truncated response — the endpoint now returns the deterministic
+  text-matching proposal instead of a bare 502: the proposal is flagged
+  `source: "matcher-only"` and carries a visible notice. The admin data-quality
+  Run linking action persists a fallback proposal with outcome
+  `linked-matcher-only` and surfaces the notice on the page, and the recipe
+  editor applies a fallback proposal while showing its notice. Genuine non-AI
+  errors still propagate as errors.
+- 8316ef1: Link ingredients automatically on create, import, and edit (#1078).
+  The deterministic ingredient matcher now runs on every recipe write through
+  the shared save layer — manual create, edit/version save (including
+  version-content edits) — unioned with any references the caller already sent,
+  so recipes no longer arrive unlinked unless the author hand-assigns links or
+  clicks "Run linking". Imports (URL, text, image, bulk) additionally get one
+  automatic AI linking pass after the save commits: it persists the AI-completed
+  proposal (falling back to the matcher-only proposal when the AI layer fails,
+  per #1077) and never fails the import. In the editor, AI linking remains the
+  manual "Run linking" enhancement on top of the always-present matcher links.
+- 667e8d5: Let the admin data-quality Run linking action run on partially-linked
+  recipes (#1079). Previously any stored link made the action return
+  `skipped-already-linked`, so a collective mention on a partially-linked recipe
+  could not be fixed from the data-quality page. The linking proposal is now
+  union-merged with the version's stored links — an existing stored link is
+  never dropped — and a pass over an already-linked recipe reports outcome
+  `expanded-links` instead of a silent skip.
+- 55756dd: Show resolved collective references on the linking display surfaces
+  (#1081, tranche 2b). When an AI linking suggestion resolves a collective
+  reference ("the vegetables"), the recipe editor (web and app) now lists each
+  resolution — term, step, and the ingredients it expanded to — below the form,
+  computed by the new shared `resolvedCollectiveDisplays` helper in
+  `@eciperay/client`. The admin data-quality Run linking action returns its
+  resolutions expanded for display (`resolvedCollectives` on the action result,
+  with step numbers and ingredient names), and the data-quality page shows them
+  after a run, replacing the list on every run so a run that resolved none
+  clears the previous one.
+- 6cb8493: Report resolved collective references from the AI ingredient-linking
+  pass (#1081, tranche 2). The linking prompt now asks the model to report each
+  collective reference it expands ("the vegetables" → its member ingredients),
+  the response schema carries the new `resolvedCollectives` field, and the
+  merged proposal validates every reported resolution against the merged links —
+  unknown steps or ingredients, empty terms, duplicates, and expansions with
+  fewer than two linked members are dropped. Matcher-only fallback proposals
+  report no resolutions. `@eciperay/client`'s `IngredientLinkProposal` gains the
+  optional `resolvedCollectives` field (with the new `ResolvedCollectiveLink`
+  type) so editor and data-quality surfaces can show what was resolved in a
+  later tranche.
+- e55671e: Fix the By-ingredient browse picker 500ing in production (#1090):
+  LIST_INGREDIENT_NAMES_SQL paired SELECT DISTINCT with ORDER BY lower(name),
+  which Postgres rejects (42P10). The query now dedupes with GROUP BY, keeping
+  the same case-insensitive alphabetical picker results.
+- 12d9db4: Unlock recipe content in the plain Edit flow (#1106): EditRecipePage
+  and EditRecipeScreen no longer pass `contentLocked` to the recipe form, and
+  the `contentLocked` plumbing is removed from RecipeFormHost and RecipeForm, so
+  ingredients, instructions, and tips edit like any other field and the "locked
+  on the active version / create a draft" banner never renders there. On the
+  server, `PUT /recipes/:id` no longer returns 409 for a content change on the
+  active version — a content change (ingredients, instructions, or tips) on a
+  non-editable version now versions transparently: the submitted content is
+  written to a new version derived from the active one and becomes current in
+  the same transaction, leaving the old version restorable from history.
+  Metadata-only saves and editable-version saves keep writing in place.
+- ff99257: Resolve users read-first on the auth path (#736 / #982 recurrence):
+  `upsertUserRecord` now looks the user up by `supabase_uid` first and returns
+  the stored row without writing when the email and display name already match,
+  running the insert/update only for a first login or an actual change —
+  previously every authenticated request led with a row-rewriting upsert, and
+  the pool-saturation fallback only engaged after that write had already failed
+  against the saturated session-mode pooler, so a burst (the 2026-12-10 admin
+  link-ingredients run) kept the 15-client pool exhausted past the fallback's
+  retry window. The saturation fallback (with its bounded retries) still guards
+  the remaining writes, and first-login creation is unchanged. The
+  personal-access-token path gets the same treatment: `last_used_at` is now
+  touched at most once per hour per token, with a plain existence select
+  distinguishing a recently-touched live token from an unknown or revoked one,
+  so revocation is still checked on every request without a write per request.
+- 347974e: Rewire the server SSR shell off @spudly/ui's AppShellPage onto the
+  host copy in @eciperay/client (#995, DS #1137 program): renderPublicRecipe,
+  renderRecipes, and buildAppShellProps now take the shell page and its props
+  type from @eciperay/client (new ./AppShellPage subpath export), clearing the
+  last eciperay consumer blocking design-system#1162's deletion of the DS
+  original. The server still pins @spudly/ui ^11 for its remaining DS pages
+  (PublicRecipePage, RecipesPage); the shell's props data is unchanged, so the
+  SSR HTML's content is unchanged. Fix round: the server typechecks the shell
+  through a local type boundary
+  (packages/server/src/types/eciperayClientAppShellPage.d.ts, mapped only in
+  tsconfig.typecheck.json) because the client module's @spudly/ui v17 type graph
+  pulls react-native's global fetch declarations into the server's Node/undici
+  program; runtime resolution (Jest, the SSR bundle) still uses the real client
+  source.
+- 829eb21: Text imports can record a source URL (#1056): `ImportTextSchema`
+  accepts an optional `sourceUrl` (validated as a URL, like the URL-import
+  path), `importFromText` threads it through the parse and
+  `prepareImportedRecipeInput` so the saved recipe carries `sourceUrl`, and a
+  text import with a source URL records provenance exactly as a URL import does
+  (`import_url` with the URL as detail) while bare text imports keep
+  `import_text`. `@eciperay/client`'s `importText` accepts a `sourceUrl` option
+  and the web and app paste-text forms collect an optional Source URL and pass
+  it through.
+- Updated dependencies [74598ce]
+- Updated dependencies [f5d5c09]
+- Updated dependencies [eae7ba3]
+- Updated dependencies [a01931c]
+- Updated dependencies [09c81a3]
+- Updated dependencies [dd2c758]
+- Updated dependencies [a1a1ec8]
+- Updated dependencies [55756dd]
+- Updated dependencies [6cb8493]
+- Updated dependencies [357b853]
+- Updated dependencies [d703947]
+- Updated dependencies [91a0322]
+- Updated dependencies [347974e]
+- Updated dependencies [829eb21]
+  - @eciperay/client@1.37.2
+  - @eciperay/types@1.37.2
+  - @eciperay/mcp-server@1.37.2
+
 ## 1.37.0
 
 ### Minor Changes
