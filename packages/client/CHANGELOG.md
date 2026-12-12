@@ -1,5 +1,149 @@
 # @eciperay/client
 
+## 1.37.2
+
+### Patch Changes
+
+- 74598ce: Migrate LandingPage from @spudly/ui into eciperay (#1006, DS #1137
+  program): the page's single host copy — page, fixtures, stories, and a
+  dedicated per-page test — now lives in `packages/client/src`, exported from
+  `@eciperay/client`'s public entry, following the #1033 pattern. No host route
+  renders the page yet (web's `/` route renders the unified landing page since
+  #832, and native never had a LandingPage consumer), so no host rewiring
+  applies. The client module delegates to the DS-exported page view (the DS
+  page's widgets and banner views are not package exports), so behavior is
+  preserved exactly.
+- f5d5c09: Migrate LegalDocumentPage from @spudly/ui into eciperay (#1007, DS
+  #1137 program): the page's single host copy — page, fixtures, stories, and a
+  dedicated per-page test — now lives in `packages/client/src`, exported from
+  `@eciperay/client`'s public entry, following the #1033 pattern. Web's
+  PrivacyPolicyPage and TermsOfServicePage now import the page from
+  `@eciperay/client`; no host import of the page from `@spudly/ui` remains. The
+  client module delegates to the DS-exported page view (the DS page's widgets
+  are not package exports), so behavior is preserved exactly.
+- eae7ba3: Migrate TagsPage from @spudly/ui into eciperay (#1021, DS #1137
+  program): the page's single host copy — page, fixtures, stories, and a
+  dedicated per-page test — now lives in `packages/client/src`, exported from
+  `@eciperay/client`'s public entry, following the #1033 pattern. Web's TagsPage
+  host wrapper and native's TagsScreen now import the page from
+  `@eciperay/client`; no host import of the page from `@spudly/ui` remains. The
+  client module delegates to the DS-exported page view (the DS page's widgets
+  are not package exports), so behavior is preserved exactly.
+- 09c81a3: Admin user deletion (#1052, tranche 1): new admin-only
+  `DELETE /admin/users/:userId` endpoint behind `requireAuth` + `requireAdmin`.
+  The endpoint loads the target, refuses self-deletion and deletion of another
+  admin (the admin role must be removed first) with 400, and inventories the
+  target's owned data (recipes, meals, meal plans, share grants given/received,
+  family grants given/received). An account that is not flagged
+  `is_internal_test` and owns content is flagged as holding real content:
+  without `{confirmRealContent: true}` in the request body it returns 409 with
+  the full inventory and deletes nothing; with confirmation (or for
+  QA-flagged/empty accounts) it deletes the `users` row — cascading all owned
+  data — then removes the Supabase auth identity via
+  `deleteAuthUser(target supabase_uid)`, returning 502 if the auth delete fails,
+  and emits a `serverLog` audit event on success (warn on the 409 path).
+  `@eciperay/types` adds `AdminUserOwnedData` and `AdminUserDeleteResult`;
+  `@eciperay/client` adds `deleteUser(userId, {confirmRealContent?})` to
+  `createAdminUsersApi`. Host wiring of the design-system delete UI is a later
+  tranche, gated on the @spudly/ui release containing design-system#1177.
+- dd2c758: Fix intermittent "AI service error" (502) failures when running
+  ingredient linking (#1077). The AI linking pass now requests up to 8192 output
+  tokens instead of 2048, so long recipes no longer truncate mid-JSON, and a
+  `max_tokens` stop is treated as the truncation it is. When the AI layer still
+  fails — an upstream Anthropic error after retries, a connection failure, or an
+  unparseable/truncated response — the endpoint now returns the deterministic
+  text-matching proposal instead of a bare 502: the proposal is flagged
+  `source: "matcher-only"` and carries a visible notice. The admin data-quality
+  Run linking action persists a fallback proposal with outcome
+  `linked-matcher-only` and surfaces the notice on the page, and the recipe
+  editor applies a fallback proposal while showing its notice. Genuine non-AI
+  errors still propagate as errors.
+- a1a1ec8: Collective-mention recipe warnings are now link-aware (#1081, tranche
+  1): a step whose stored ingredient links resolve the collective it names (two
+  or more linked ingredients the step text does not name — the signature of a
+  resolved collective) no longer warns, so running linking actually clears the
+  warning it fixes. Steps whose links do not cover the collective still warn, at
+  the first uncovered step.
+- 55756dd: Show resolved collective references on the linking display surfaces
+  (#1081, tranche 2b). When an AI linking suggestion resolves a collective
+  reference ("the vegetables"), the recipe editor (web and app) now lists each
+  resolution — term, step, and the ingredients it expanded to — below the form,
+  computed by the new shared `resolvedCollectiveDisplays` helper in
+  `@eciperay/client`. The admin data-quality Run linking action returns its
+  resolutions expanded for display (`resolvedCollectives` on the action result,
+  with step numbers and ingredient names), and the data-quality page shows them
+  after a run, replacing the list on every run so a run that resolved none
+  clears the previous one.
+- 6cb8493: Report resolved collective references from the AI ingredient-linking
+  pass (#1081, tranche 2). The linking prompt now asks the model to report each
+  collective reference it expands ("the vegetables" → its member ingredients),
+  the response schema carries the new `resolvedCollectives` field, and the
+  merged proposal validates every reported resolution against the merged links —
+  unknown steps or ingredients, empty terms, duplicates, and expansions with
+  fewer than two linked members are dropped. Matcher-only fallback proposals
+  report no resolutions. `@eciperay/client`'s `IngredientLinkProposal` gains the
+  optional `resolvedCollectives` field (with the new `ResolvedCollectiveLink`
+  type) so editor and data-quality surfaces can show what was resolved in a
+  later tranche.
+- 357b853: Fix shares into Eciperay silently landing on Home (#1097):
+  ShareIntentRouter's held-share delivery gave up after 5 retries (~1.25s), so a
+  share received before the Main branch mounted on a cold start was dropped with
+  no trace. Delivery now retries while the share is held, and each stage
+  (received, held, delivered) records shape-only analytics so a failed share can
+  be traced from PostHog.
+- d703947: Guard the post-import review against malformed recipe payloads
+  (#1098): `recipeDetailToInput` and `recipePreviewViewData` now tolerate null
+  or omitted ingredient, instruction, and tag arrays (and a null instruction
+  body) instead of throwing, and `ImportReviewScreen` computes its preview
+  guarded — a mapping failure is captured to analytics with its stage and recipe
+  id while the review still renders, and a successful render tracks the new
+  `import_review_opened` stage event so a future post-import death is bracketed
+  in the event stream.
+- 91a0322: Native discovery swipe deck (#794, tranche 5): the native app gains a
+  full-screen swipe deck over the signed-in ranked discovery feed, entered from
+  a "Swipe deck" affordance in the Recipes list header. Swiping up (or Skip)
+  advances past a card and posts one soft interest signal — interest when the
+  dwell reached 4s or the recipe detail was opened from the card, disinterest
+  when the card was passed in under 1.5s, no signal in between — while the
+  explicit Save button saves the recipe (`PUT /discovery/saved/:id`) and Not
+  interested hard-hides it (`PUT /discovery/hidden/:id`), both advancing with no
+  soft signal; saved and hidden cards drop out of the deck's local queue and
+  never re-enter it, and an exhausted deck lands on an empty state naming saving
+  and following as how more recipes surface. `@eciperay/client` gains the pure
+  deck logic (`deckSignalKind` / `deckSignalInput` thresholds, `appendDeckItems`
+  / `removeDeckItem` queue helpers). The deck's presentation is an app host view
+  composed from React Native primitives (the #888 header-search pattern): the DS
+  deck page the #794 plan sequenced first has not shipped in @spudly/ui, so no
+  @spudly/ui bump is taken in this tranche.
+- 347974e: Rewire the server SSR shell off @spudly/ui's AppShellPage onto the
+  host copy in @eciperay/client (#995, DS #1137 program): renderPublicRecipe,
+  renderRecipes, and buildAppShellProps now take the shell page and its props
+  type from @eciperay/client (new ./AppShellPage subpath export), clearing the
+  last eciperay consumer blocking design-system#1162's deletion of the DS
+  original. The server still pins @spudly/ui ^11 for its remaining DS pages
+  (PublicRecipePage, RecipesPage); the shell's props data is unchanged, so the
+  SSR HTML's content is unchanged. Fix round: the server typechecks the shell
+  through a local type boundary
+  (packages/server/src/types/eciperayClientAppShellPage.d.ts, mapped only in
+  tsconfig.typecheck.json) because the client module's @spudly/ui v17 type graph
+  pulls react-native's global fetch declarations into the server's Node/undici
+  program; runtime resolution (Jest, the SSR bundle) still uses the real client
+  source.
+- 829eb21: Text imports can record a source URL (#1056): `ImportTextSchema`
+  accepts an optional `sourceUrl` (validated as a URL, like the URL-import
+  path), `importFromText` threads it through the parse and
+  `prepareImportedRecipeInput` so the saved recipe carries `sourceUrl`, and a
+  text import with a source URL records provenance exactly as a URL import does
+  (`import_url` with the URL as detail) while bare text imports keep
+  `import_text`. `@eciperay/client`'s `importText` accepts a `sourceUrl` option
+  and the web and app paste-text forms collect an optional Source URL and pass
+  it through.
+- Updated dependencies [a01931c]
+- Updated dependencies [09c81a3]
+- Updated dependencies [dd2c758]
+- Updated dependencies [55756dd]
+  - @eciperay/types@1.37.2
+
 ## 1.37.0
 
 ### Patch Changes

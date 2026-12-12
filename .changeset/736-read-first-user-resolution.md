@@ -1,5 +1,0 @@
----
-"@eciperay/server": patch
----
-
-Resolve users read-first on the auth path (#736 / #982 recurrence): `upsertUserRecord` now looks the user up by `supabase_uid` first and returns the stored row without writing when the email and display name already match, running the insert/update only for a first login or an actual change — previously every authenticated request led with a row-rewriting upsert, and the pool-saturation fallback only engaged after that write had already failed against the saturated session-mode pooler, so a burst (the 2026-12-10 admin link-ingredients run) kept the 15-client pool exhausted past the fallback's retry window. The saturation fallback (with its bounded retries) still guards the remaining writes, and first-login creation is unchanged. The personal-access-token path gets the same treatment: `last_used_at` is now touched at most once per hour per token, with a plain existence select distinguishing a recently-touched live token from an unknown or revoked one, so revocation is still checked on every request without a write per request.

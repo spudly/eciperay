@@ -1,5 +1,85 @@
 # @eciperay/app
 
+## 1.37.2
+
+### Patch Changes
+
+- eae7ba3: Migrate TagsPage from @spudly/ui into eciperay (#1021, DS #1137
+  program): the page's single host copy — page, fixtures, stories, and a
+  dedicated per-page test — now lives in `packages/client/src`, exported from
+  `@eciperay/client`'s public entry, following the #1033 pattern. Web's TagsPage
+  host wrapper and native's TagsScreen now import the page from
+  `@eciperay/client`; no host import of the page from `@spudly/ui` remains. The
+  client module delegates to the DS-exported page view (the DS page's widgets
+  are not package exports), so behavior is preserved exactly.
+- 55756dd: Show resolved collective references on the linking display surfaces
+  (#1081, tranche 2b). When an AI linking suggestion resolves a collective
+  reference ("the vegetables"), the recipe editor (web and app) now lists each
+  resolution — term, step, and the ingredients it expanded to — below the form,
+  computed by the new shared `resolvedCollectiveDisplays` helper in
+  `@eciperay/client`. The admin data-quality Run linking action returns its
+  resolutions expanded for display (`resolvedCollectives` on the action result,
+  with step numbers and ingredient names), and the data-quality page shows them
+  after a run, replacing the list on every run so a run that resolved none
+  clears the previous one.
+- 357b853: Fix shares into Eciperay silently landing on Home (#1097):
+  ShareIntentRouter's held-share delivery gave up after 5 retries (~1.25s), so a
+  share received before the Main branch mounted on a cold start was dropped with
+  no trace. Delivery now retries while the share is held, and each stage
+  (received, held, delivered) records shape-only analytics so a failed share can
+  be traced from PostHog.
+- d703947: Guard the post-import review against malformed recipe payloads
+  (#1098): `recipeDetailToInput` and `recipePreviewViewData` now tolerate null
+  or omitted ingredient, instruction, and tag arrays (and a null instruction
+  body) instead of throwing, and `ImportReviewScreen` computes its preview
+  guarded — a mapping failure is captured to analytics with its stage and recipe
+  id while the review still renders, and a successful render tracks the new
+  `import_review_opened` stage event so a future post-import death is bracketed
+  in the event stream.
+- 12d9db4: Unlock recipe content in the plain Edit flow (#1106): EditRecipePage
+  and EditRecipeScreen no longer pass `contentLocked` to the recipe form, and
+  the `contentLocked` plumbing is removed from RecipeFormHost and RecipeForm, so
+  ingredients, instructions, and tips edit like any other field and the "locked
+  on the active version / create a draft" banner never renders there. On the
+  server, `PUT /recipes/:id` no longer returns 409 for a content change on the
+  active version — a content change (ingredients, instructions, or tips) on a
+  non-editable version now versions transparently: the submitted content is
+  written to a new version derived from the active one and becomes current in
+  the same transaction, leaving the old version restorable from history.
+  Metadata-only saves and editable-version saves keep writing in place.
+- 91a0322: Native discovery swipe deck (#794, tranche 5): the native app gains a
+  full-screen swipe deck over the signed-in ranked discovery feed, entered from
+  a "Swipe deck" affordance in the Recipes list header. Swiping up (or Skip)
+  advances past a card and posts one soft interest signal — interest when the
+  dwell reached 4s or the recipe detail was opened from the card, disinterest
+  when the card was passed in under 1.5s, no signal in between — while the
+  explicit Save button saves the recipe (`PUT /discovery/saved/:id`) and Not
+  interested hard-hides it (`PUT /discovery/hidden/:id`), both advancing with no
+  soft signal; saved and hidden cards drop out of the deck's local queue and
+  never re-enter it, and an exhausted deck lands on an empty state naming saving
+  and following as how more recipes surface. `@eciperay/client` gains the pure
+  deck logic (`deckSignalKind` / `deckSignalInput` thresholds, `appendDeckItems`
+  / `removeDeckItem` queue helpers). The deck's presentation is an app host view
+  composed from React Native primitives (the #888 header-search pattern): the DS
+  deck page the #794 plan sequenced first has not shipped in @spudly/ui, so no
+  @spudly/ui bump is taken in this tranche.
+- Updated dependencies [74598ce]
+- Updated dependencies [f5d5c09]
+- Updated dependencies [eae7ba3]
+- Updated dependencies [a01931c]
+- Updated dependencies [09c81a3]
+- Updated dependencies [dd2c758]
+- Updated dependencies [a1a1ec8]
+- Updated dependencies [55756dd]
+- Updated dependencies [6cb8493]
+- Updated dependencies [357b853]
+- Updated dependencies [d703947]
+- Updated dependencies [91a0322]
+- Updated dependencies [347974e]
+- Updated dependencies [829eb21]
+  - @eciperay/client@1.37.2
+  - @eciperay/types@1.37.2
+
 ## 1.37.0
 
 ### Patch Changes
