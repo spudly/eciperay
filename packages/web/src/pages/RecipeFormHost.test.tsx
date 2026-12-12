@@ -1237,6 +1237,146 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       }
     });
 
+    test('shows the repair summary when a proposal carries repairs (#1083)', async () => {
+      const spy = vi
+        .spyOn(eciperay.ai, 'linkIngredients')
+        .mockImplementation(async (_id, input) => ({
+          links: [
+            {
+              instructionId: input.instructions[0]!.id,
+              ingredientIds: [input.ingredients[0]!.id],
+            },
+          ],
+          unreferencedIngredientIds: [],
+          repairs: {
+            addedIngredients: [
+              {id: 'repair-garlic', name: 'Garlic', aiAdded: true},
+            ],
+            addedSteps: [
+              {id: 'repair-step', body: 'Mince the garlic.', aiAdded: true},
+            ],
+            source: 'ai' as const,
+          },
+        }));
+      try {
+        await renderForm({recipeId: 'recipe-uuid-1'});
+        await userEvent.click(
+          screen.getByRole('button', {name: 'Suggest links'}),
+        );
+        expect(
+          await screen.findByText(
+            'Repair proposed: added 1 ingredient(s) and 1 step(s) — review them before saving.',
+          ),
+        ).toBeInTheDocument();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    test('sends repair signals when a step mentions an unlisted ingredient (#1083)', async () => {
+      const spy = vi
+        .spyOn(eciperay.ai, 'linkIngredients')
+        .mockResolvedValue({links: [], unreferencedIngredientIds: []});
+      try {
+        const base = makeRecipeDetail();
+        await renderForm({
+          recipeId: 'recipe-uuid-1',
+          initial: recipeDetailToInput(
+            makeRecipeDetail({
+              instructions: [
+                {
+                  ...base.instructions[0]!,
+                  body: 'Fold in the vanilla extract.',
+                  ingredientReferences: [],
+                },
+                base.instructions[1]!,
+              ],
+            }),
+          ),
+        });
+        await userEvent.click(
+          screen.getByRole('button', {name: 'Suggest links'}),
+        );
+        await waitFor(() => {
+          expect(spy).toHaveBeenCalledWith(
+            'recipe-uuid-1',
+            expect.objectContaining({
+              repairSignals: [
+                expect.objectContaining({kind: 'missing-ingredient'}),
+              ],
+            }),
+          );
+        });
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    test('shows the repair summary for a steps-only repair (#1083)', async () => {
+      const spy = vi
+        .spyOn(eciperay.ai, 'linkIngredients')
+        .mockImplementation(async (_id, input) => ({
+          links: [
+            {
+              instructionId: input.instructions[0]!.id,
+              ingredientIds: [input.ingredients[0]!.id],
+            },
+          ],
+          unreferencedIngredientIds: [],
+          repairs: {
+            addedIngredients: [],
+            addedSteps: [
+              {id: 'repair-step', body: 'Mince the garlic.', aiAdded: true},
+            ],
+            source: 'ai' as const,
+          },
+        }));
+      try {
+        await renderForm({recipeId: 'recipe-uuid-1'});
+        await userEvent.click(
+          screen.getByRole('button', {name: 'Suggest links'}),
+        );
+        expect(
+          await screen.findByText(
+            'Repair proposed: added 0 ingredient(s) and 1 step(s) — review them before saving.',
+          ),
+        ).toBeInTheDocument();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    test('shows no repair summary when a proposal carries empty repairs (#1083)', async () => {
+      const spy = vi
+        .spyOn(eciperay.ai, 'linkIngredients')
+        .mockImplementation(async (_id, input) => ({
+          links: [
+            {
+              instructionId: input.instructions[0]!.id,
+              ingredientIds: [input.ingredients[0]!.id],
+            },
+          ],
+          unreferencedIngredientIds: [],
+          repairs: {
+            addedIngredients: [],
+            addedSteps: [],
+            source: 'none' as const,
+          },
+        }));
+      try {
+        await renderForm({recipeId: 'recipe-uuid-1'});
+        await userEvent.click(
+          screen.getByRole('button', {name: 'Suggest links'}),
+        );
+        expect(
+          await screen.findByText('Step 1: Flour'),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/Repair proposed:/)).not.toBeInTheDocument();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
     test('shows the AI linking error', async () => {
       const spy = vi
         .spyOn(eciperay.ai, 'linkIngredients')
