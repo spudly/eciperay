@@ -37,6 +37,7 @@ import {
   scheduleAutoGenerateRecipeImage,
 } from './autoGenerateRecipeImage.js';
 import {
+  applyAiIngredientLinkProposal,
   applyImportAiIngredientLinks,
   isImportCreatedVia,
   withDeterministicIngredientLinks,
@@ -432,8 +433,20 @@ export const saveNewRecipeFromInput = async (
   // swallows failures, and linkIngredientsWithAi itself falls back to
   // a matcher-only proposal on AI-layer failures, #1077). On success
   // the detail is re-read so the response carries the persisted links.
+  // #1068: when the finalize pass already ran that one AI pass
+  // pre-save (collective repair), its proposal is persisted here
+  // instead of calling the AI a second time; when finalize's pass
+  // failed, the matcher links stay — no second call either way.
   if (isImportCreatedVia(opts.createdVia)) {
-    const applied = await applyImportAiIngredientLinks(recipe, queryFn);
+    const applied = finalized?.aiLinkPassRan
+      ? finalized.proposal
+        ? await applyAiIngredientLinkProposal(
+            recipe,
+            finalized.proposal,
+            queryFn,
+          )
+        : false
+      : await applyImportAiIngredientLinks(recipe, queryFn);
     if (applied) {
       const refreshed = await queryFn(GET_RECIPE_DETAIL_SQL, [
         ids.recipeId,

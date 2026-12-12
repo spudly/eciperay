@@ -515,6 +515,28 @@ describe('saveNewRecipeFromInput', () => {
     ]);
   });
 
+  // #1068/#1078: an import with no collective mention skips the
+  // finalize repair pass, so the post-save pass is the one AI call.
+  test('runs the post-save AI linking pass once when finalize did not (#1068)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-1'}]))
+      .mockResolvedValue(makeQueryResult([makeRecipeDetailRow()]));
+    await saveNewRecipeFromInput(
+      {
+        userId: 'user-uuid-1',
+        input: makeRecipeInput({
+          sourceUrl: 'https://example.com/recipe',
+          instructions: [{stepNumber: 1, body: 'Preheat the oven to 350 degrees.'}],
+        }),
+        createdVia: 'import_url',
+      },
+      mockQuery,
+    );
+    expect(mockLinkIngredientsWithAi).toHaveBeenCalledTimes(1);
+  });
+
   // #1078: an AI-pass failure never fails the import — the save still
   // returns its (matcher-linked) recipe.
   test('import save survives an AI linking failure (#1078)', async () => {

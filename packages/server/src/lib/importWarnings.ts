@@ -16,7 +16,10 @@
  *    the #1081 machinery): its validated `rewordedSteps` expand a
  *    collective ("chop all salad ingredients") to the named
  *    ingredients, and its links are merged in. The repaired input is
- *    re-checked and only the repaired version is saved.
+ *    re-checked and only the repaired version is saved. This pass IS
+ *    the import's one AI linking pass (#1078): the proposal is
+ *    returned so the save layer can persist it post-save instead of
+ *    calling the AI a second time.
  * 3. Surface — whatever warnings remain after repair are returned to
  *    the caller and ride the import response, so the importer sees
  *    them at import time. Non-repairable findings (missing-ingredient
@@ -84,6 +87,15 @@ export type FinalizedImportInput = {
   warnings: RecipeWarning[];
   /** True when at least one collective mention was expanded pre-save. */
   repaired: boolean;
+  /**
+   * True when the AI linking pass ran inside finalize (whether it
+   * succeeded or failed). #1078 allows ONE AI linking pass per import
+   * save total: when this is set, the caller must NOT run the post-save
+   * pass again — it reuses `proposal` below instead.
+   */
+  aiLinkPassRan: boolean;
+  /** The proposal the finalize pass produced, or null when it did not run or failed. */
+  proposal: IngredientLinkProposal | null;
 };
 
 /**
@@ -103,12 +115,12 @@ export const finalizeImportedRecipeInput = async (
     warning => warning.kind === 'collective-mention',
   );
   if (!hasCollective) {
-    return {input: linked, warnings, repaired: false};
+    return {input: linked, warnings, repaired: false, aiLinkPassRan: false, proposal: null};
   }
   try {
     // Synthetic instruction IDs (list index) — input instructions
     // carry no IDs yet; the linking pass only needs stable keys.
-    const proposal = await linkFn(
+    const rawProposal = await linkFn(
       linked.ingredients.map(({id, name, kind}) => ({
         id: id ?? '',
         name,
@@ -121,6 +133,18 @@ export const finalizeImportedRecipeInput = async (
       })),
       {provenanceSource: linked.provenance?.source ?? null},
     );
+    // Normalize defensively: a partial proposal (e.g. a test double
+    // that omits the collective/rewording arrays) must degrade to
+    // "links only", never throw and lose the whole repair.
+    const proposal: IngredientLinkProposal = {
+      ...rawProposal,
+      resolvedCollectives: Array.isArray(rawProposal.resolvedCollectives)
+        ? rawProposal.resolvedCollectives
+        : [],
+      rewordedSteps: Array.isArray(rawProposal.rewordedSteps)
+        ? rawProposal.rewordedSteps
+        : [],
+    };
     const ingredientOrder = new Map(
       linked.ingredients.map((ingredient, index) => [ingredient.id, index]),
     );
@@ -157,11 +181,13 @@ export const finalizeImportedRecipeInput = async (
       input: repairedInput,
       warnings: warningsForInput(repairedInput),
       repaired,
+      aiLinkPassRan: true,
+      proposal,
     };
   } catch (error) {
     serverLog('warn', 'Import warning repair failed; warnings surfaced unrepaired', {
       error: error instanceof Error ? error.message : String(error),
     });
-    return {input: linked, warnings, repaired: false};
+    return {input: linked, warnings, repaired: false, aiLinkPassRan: true, proposal: null};
   }
 };

@@ -1,3 +1,4 @@
+import {jest} from '@jest/globals';
 import type {RecipeInput} from '@eciperay/types';
 
 import {
@@ -44,7 +45,7 @@ const proposal = (
 
 describe('finalizeImportedRecipeInput (#1068)', () => {
   it('surfaces a collective-mention warning in the import result', async () => {
-    const linkFn = vi.fn(async () =>
+    const linkFn = jest.fn(async () =>
       proposal({source: 'matcher-only', notice: 'no AI'}),
     );
     const result = await finalizeImportedRecipeInput(
@@ -67,7 +68,7 @@ describe('finalizeImportedRecipeInput (#1068)', () => {
   });
 
   it('repairs a collective mention before save via the linking pass rewording', async () => {
-    const linkFn = vi.fn(
+    const linkFn = jest.fn(
       async (
         ingredients: {id: string; name: string}[],
         instructions: {id: string; body: string}[],
@@ -110,7 +111,7 @@ describe('finalizeImportedRecipeInput (#1068)', () => {
   });
 
   it('surfaces a missing-ingredient warning without rewriting the step', async () => {
-    const linkFn = vi.fn(async () => proposal({}));
+    const linkFn = jest.fn(async () => proposal({}));
     const result = await finalizeImportedRecipeInput(
       baseInput(
         [{name: 'Edamame'}, {name: 'Cucumber'}],
@@ -136,7 +137,7 @@ describe('finalizeImportedRecipeInput (#1068)', () => {
   });
 
   it('generates ingredient references so unmentioned ingredients warn (Option A)', async () => {
-    const linkFn = vi.fn(async () => proposal({}));
+    const linkFn = jest.fn(async () => proposal({}));
     const result = await finalizeImportedRecipeInput(
       baseInput(
         [{name: 'Yellow onion'}, {name: 'Fresh parsley'}],
@@ -157,7 +158,7 @@ describe('finalizeImportedRecipeInput (#1068)', () => {
   });
 
   it('returns no warnings for a clean import and does not call the AI pass', async () => {
-    const linkFn = vi.fn(async () => proposal({}));
+    const linkFn = jest.fn(async () => proposal({}));
     const result = await finalizeImportedRecipeInput(
       baseInput(
         [{name: 'Yellow onion'}, {name: 'Garlic'}],
@@ -171,7 +172,7 @@ describe('finalizeImportedRecipeInput (#1068)', () => {
   });
 
   it('never fails the import when the repair pass throws', async () => {
-    const linkFn = vi.fn(async () => {
+    const linkFn = jest.fn(async () => {
       throw new Error('AI unavailable');
     });
     const result = await finalizeImportedRecipeInput(
