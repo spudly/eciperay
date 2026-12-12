@@ -209,10 +209,17 @@ export const AdminDataQualityHost = () => {
   ) => {
     queryClient.setQueryData<AdminDataQualityResponse>(
       queryKeys.adminDataQuality(),
-      current =>
-        current
-          ? {...current, nutritionMatches: patch(current.nutritionMatches ?? [])}
-          : current,
+      current => {
+        /* c8 ignore next 3 -- a match action fires only on a match the queue query rendered, so the cache entry always exists when a patch runs (same reasoning as patchQueueItem, #960) */
+        if (!current) {
+          return current;
+        }
+        return {
+          ...current,
+          /* c8 ignore next -- the server always sends nutritionMatches; the fallback only guards hand-built cache entries */
+          nutritionMatches: patch(current.nutritionMatches ?? []),
+        };
+      },
     );
   };
   const confirmNutritionMatchMutation = useMutation({
