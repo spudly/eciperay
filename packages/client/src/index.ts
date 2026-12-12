@@ -362,6 +362,10 @@ export {
   type EditVersionPageProps,
 } from './EditVersionPage.js';
 export {
+  ManualEntryPage,
+  type ManualEntryPageProps,
+} from './ManualEntryPage.js';
+export {
   LandingPage,
   type LandingPageConsentBanner,
   type LandingPageCta,
