@@ -1,18 +1,29 @@
 import type {Voice} from '@spudly/ui';
 
-export const voicePages: Pick<Voice, 'consentPreferencesPage' | 'routeErrorPage' | 'payPage' | 'addRecipeMenuPage' | 'manualEntryPage' | 'legalDocumentPage' | 'autocompletePicker' | 'alert' | 'fixedActionBanner' | 'checkboxSelectList' | 'selectField' | 'colorPickerField' | 'starRatingInput' | 'stepOverlay' | 'secretRevealPanel' | 'recipeOverviewPanel' | 'recipeIngredientsPanel' | 'nutritionPanel'> = {
-  consentPreferencesPage: {
-    title: 'Privacy choices',
-    description:
-      'We use privacy-respecting analytics to understand which features are used and where the app can improve. You can accept or decline at any time, and change your mind whenever you like.',
-    hint: 'Withdrawing consent removes your previous choice; you will be asked again the next time a feature needs it.',
-    currentChoiceLabel: 'Your current choice: ',
-    acceptedLabel: 'Accepted',
-    declinedLabel: 'Declined',
-    notSetLabel: 'Not set',
-    acceptLabel: 'Accept',
-    declineLabel: 'Decline',
-    withdrawLabel: 'Withdraw',
+export const voicePages: Pick<
+  Voice,
+  | 'routeErrorPage'
+  | 'payPage'
+  | 'manualEntryPage'
+  | 'legalDocumentPage'
+  | 'candidateList'
+  | 'autocompletePicker'
+  | 'alert'
+  | 'fixedActionBanner'
+  | 'checkboxSelectList'
+  | 'selectField'
+  | 'colorPickerField'
+  | 'starRatingInput'
+  | 'stepOverlay'
+  | 'secretRevealPanel'
+  | 'recipeOverviewPanel'
+  | 'recipeIngredientsPanel'
+  | 'nutritionPanel'
+> = {
+  candidateList: {
+    activateLabel: 'Activate',
+    activateAccessibilityLabel: (candidateLabel: string) =>
+      `Activate ${candidateLabel}`,
   },
   routeErrorPage: {
     notFoundTitle: 'Page not found',
@@ -39,7 +50,6 @@ export const voicePages: Pick<Voice, 'consentPreferencesPage' | 'routeErrorPage'
     reopenLabel: 'Reopen checkout',
     retryLabel: 'Try again',
   },
-  addRecipeMenuPage: {title: 'Add Recipe'},
   manualEntryPage: {heading: 'Manual Entry'},
   legalDocumentPage: {
     lastUpdatedLabel: (lastUpdated: string) => `Last updated: ${lastUpdated}`,
