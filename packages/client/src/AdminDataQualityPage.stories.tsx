@@ -11,15 +11,15 @@ import {
 } from './AdminDataQualityPage.js';
 
 /**
- * Stories for the migrated AdminDataQualityPage (#993, DS #1137),
- * copied from spudly/design-system `main`
- * (src/pages/eciperay/AdminDataQualityPage.stories.tsx) beside
- * the page copy; they run in the web host's Storybook (#991),
- * which globs @eciperay/client stories since #1033. The DS `InFlight` and `Succeeded` stories are NOT
- * copied: they seed the page through `initialPendingOperation`
- * / `initialToastOperation` props that the published @spudly/ui
- * (17.0.0) AdminDataQualityPageProps does not carry yet — they
- * return when a DS release ships those props.
+ * Stories for the migrated AdminDataQualityPage (#993, DS #1137), copied from
+ * spudly/design-system `main`
+ * (src/pages/eciperay/AdminDataQualityPage.stories.tsx) beside the page copy;
+ * they run in the web host's Storybook (#991), which globs @eciperay/client
+ * stories since #1033. The DS `InFlight` and `Succeeded` stories are NOT
+ * copied: they seed the page through `initialPendingOperation` /
+ * `initialToastOperation` props that the published @spudly/ui (17.0.0)
+ * AdminDataQualityPageProps did not carry. The inlined host copy (#1119)
+ * carries those props now, so the two stories can return in a follow-up.
  */
 const meta: Meta<typeof AdminDataQualityPage> = {
   title: 'Pages/AdminDataQualityPage',
@@ -85,13 +85,11 @@ const longProvenanceRows: AdminDataQualityRow[] = [
 ];
 
 /**
- * The queue grouped by issue kind: the first row has no image
- * and no provenance (Generate image offered, Make public
- * disabled with the "Set provenance first" note, Reword offered
- * because the recipe is private), the second offers Run linking
- * and an editorial deep link, and the third is unlisted with
- * provenance set, so Make public is enabled and Reword is not
- * offered.
+ * The queue grouped by issue kind: the first row has no image and no provenance
+ * (Generate image offered, Make public disabled with the "Set provenance first"
+ * note, Reword offered because the recipe is private), the second offers Run
+ * linking and an editorial deep link, and the third is unlisted with provenance
+ * set, so Make public is enabled and Reword is not offered.
  */
 export const WithRows: Story = {
   render: () => (
@@ -117,7 +115,10 @@ export const EditingProvenance: Story = {
   ),
 };
 
-/** Every handler reports failure; the generate-image failure is seeded so the failure toast renders from the first frame. */
+/**
+ * Every handler reports failure; the generate-image failure is seeded so the
+ * failure toast renders from the first frame.
+ */
 export const FailingActions: Story = {
   render: () => (
     <AdminDataQualityPage
@@ -130,7 +131,11 @@ export const FailingActions: Story = {
   ),
 };
 
-/** A row whose provenance is a long imported URL beside a short-provenance row: both headers keep the same layout, with the long provenance line truncated to one line. */
+/**
+ * A row whose provenance is a long imported URL beside a short-provenance row:
+ * both headers keep the same layout, with the long provenance line truncated to
+ * one line.
+ */
 export const LongProvenanceUrl: Story = {
   render: () => (
     <AdminDataQualityPage

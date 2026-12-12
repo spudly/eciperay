@@ -8,10 +8,7 @@ import {
   cookingModeSectionedStepsFixture,
   cookingModeStepsFixture,
 } from './cookingModeFixtures.js';
-import {
-  CookingModePage,
-  type CookingModePageProps,
-} from './CookingModePage.js';
+import {CookingModePage, type CookingModePageProps} from './CookingModePage.js';
 
 const baseProps: CookingModePageProps = {
   recipeTitle: 'Skillet Chicken',
@@ -61,7 +58,11 @@ describe('CookingModePage', () => {
 
   test('renders the loading skeleton with no step content', async () => {
     await renderWithProviders(
-      <CookingModePage {...baseProps} steps={[]} loading />,
+      <CookingModePage
+        {...baseProps}
+        steps={[]}
+        loading
+      />,
     );
     expect(
       screen.queryByText('Heat the oil in a large skillet over medium heat.'),
@@ -118,6 +119,29 @@ describe('CookingModePage', () => {
     expect(screen.getByText('Simmer the sauce')).toBeInTheDocument();
   });
 
+  test('renders nothing for an out-of-range step index', async () => {
+    await renderWithProviders(
+      <CookingModePage
+        {...baseProps}
+        stepIndex={99}
+      />,
+    );
+    expect(screen.queryByText('Done')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Heat the oil in a large skillet over medium heat.'),
+    ).not.toBeInTheDocument();
+  });
+
+  test('renders nothing for a negative step index', async () => {
+    await renderWithProviders(
+      <CookingModePage
+        {...baseProps}
+        stepIndex={-1}
+      />,
+    );
+    expect(screen.queryByText('Done')).not.toBeInTheDocument();
+  });
+
   test('renders the cook-log form in place of the step view', async () => {
     await renderWithProviders(
       <CookingModePage
@@ -169,9 +193,7 @@ describe('CookingModePage', () => {
         }}
       />,
     );
-    fireEvent.click(
-      screen.getByRole('radio', {name: 'Rate 5 out of 5 stars'}),
-    );
+    fireEvent.click(screen.getByRole('radio', {name: 'Rate 5 out of 5 stars'}));
     fireEvent.click(screen.getByText('Save'));
     // The fixture submit handler is a host-side no-op: the form
     // stays rendered (the host owns cook-log state).

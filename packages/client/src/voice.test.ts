@@ -61,6 +61,13 @@ describe('eciperayVoice', () => {
     );
   });
 
+  it('formats the candidate list activation label (#1119)', () => {
+    expect(eciperayVoice.candidateList.activateLabel).toBe('Activate');
+    expect(
+      eciperayVoice.candidateList.activateAccessibilityLabel('Tomato Soup'),
+    ).toBe('Activate Tomato Soup');
+  });
+
   it('formats the show-less undo label for a recipe title', () => {
     expect(voiceForms.showLessView.undoLabelFor('Tomato Soup')).toBe(
       'Undo show less for Tomato Soup',

@@ -1,44 +1,74 @@
 /* eslint-disable test-colocation/exact-base-name -- this file is the directory's first source file, so the rule reports the AppShellPage.banners.stories.tsx companion here; that split stories file carries its own disable with the rationale (#858 tranche 13) */
 import {
-  AddRecipeMenuPage as AddRecipeMenuPageView,
-  type AddRecipeMenuPageProps,
+  BigFooterShell,
+  type BigFooterData,
+  OptionCard,
+  ScreenContainer,
+  Text,
 } from '@spudly/ui';
 
-export type {AddRecipeMenuPageOption, AddRecipeMenuPageProps} from '@spudly/ui';
-
 /**
- * AddRecipeMenuPage (#992, DS #1137 migration): the add-recipe menu.
- * This is the page's ONLY host module (Stephen, 2026-12-09: one host
- * copy per migrated page) — it lives in @eciperay/client (#1033, the
- * shared package both hosts already depend on), with its fixtures,
- * stories, and test beside it, once. There is no second copy in
- * either host package: web's AddPage and native's AddScreen both
- * import this module from @eciperay/client instead of importing the
- * page from @spudly/ui directly.
+ * AddRecipeMenuPage (#992, DS #1137 migration; inlined #1119): the add-recipe
+ * menu. This is the page's ONLY host module (Stephen, 2026-12-09: one host copy
+ * per migrated page) — it lives in @eciperay/client (#1033, the shared package
+ * both hosts already depend on), with its fixtures, stories, and test beside
+ * it, once. There is no second copy in either host package: web's AddPage and
+ * native's AddScreen both import this module from @eciperay/client instead of
+ * importing the page from @spudly/ui directly.
  *
- * Fix round (CI on 99e30842): the first host copy inlined the DS
- * page's source and imported its widgets — BigFooterShell,
- * OptionCard, ScreenContainer, and Text — from '@spudly/ui'. Those
- * widgets are NOT package exports: @spudly/ui (17.0.0, and DS
- * `main` alike) exports pages only from its root; the widgets live
- * at internal DS paths (src/widgets/content/BigFooter.tsx,
- * src/widgets/content/OptionCard.tsx,
- * src/widgets/layout/ScreenContainer.tsx, src/widgets/data/Text.tsx)
- * and only the DS page itself may compose them. Typecheck failed
- * with TS2305 on all four names, and the page tests failed with
- * them.
+ * Until #1119 this module delegated to the DS-exported page view, because
+ * @spudly/ui exported pages only and the widgets this page composes lived at
+ * internal DS paths. @spudly/ui v18 removes the page (DS #1158) and exports the
+ * widgets from the package root (DS #1150 + the #1162/#1164 host-inlining
+ * tranche), so this module now carries the full implementation — inlined from
+ * the DS v17.2 page source (DS #126, B3c: the split view half of Eciperay's
+ * `AddRecipeMenuView`), composed from the v18 root exports — in this same
+ * single host module. The options are app data (labels, descriptions, and
+ * destinations are the app's route table), so they cross as view-models; each
+ * option navigates, so its destination crosses as an href (#248's navigation
+ * rule) and the option card renders as a link. Behavior is exactly the DS
+ * page's.
  *
- * So this host page follows the repo's established host pattern for
- * every other DS page (TagsPage, ConsentPreferencesPage, …): it
- * delegates to the DS-exported AddRecipeMenuPage view, passing the
- * host-composed options and footer straight through. Behavior is
- * exactly the DS page's — the title renders from the voice object
- * and each option renders as a link carrying its href (#248). The
- * interim delegation stays until @spudly/ui 17.1.0 ships the widget
- * exports (DS #1150); the full inlined copy can then replace this
- * delegation unchanged, in this same single host module, once this
- * host bumps @spudly/ui.
+ * The title is host-owned copy now: it was the voice object's
+ * `addRecipeMenuPage.title` slot, which @spudly/ui v18 removes from the Voice
+ * type along with the page, so the string lives here with the page it titles.
  */
-export function AddRecipeMenuPage(props: AddRecipeMenuPageProps) {
-  return <AddRecipeMenuPageView {...props} />;
+const pageTitle = 'Add Recipe';
+
+export type AddRecipeMenuPageOption = {
+  label: string;
+  description: string;
+  /** The option's destination, composed by the host from its route table (#248). */
+  href: string;
+};
+
+export type AddRecipeMenuPageProps = {
+  /**
+   * The page footer data (#410): one footer object supplied by the host; see
+   * BigFooter.
+   */
+  footer?: BigFooterData;
+  /**
+   * The menu's options, in display order: each entry carries the label,
+   * description, and destination href for one add-recipe path the page offers.
+   */
+  options: AddRecipeMenuPageOption[];
+};
+
+export function AddRecipeMenuPage({options, footer}: AddRecipeMenuPageProps) {
+  return (
+    <BigFooterShell footer={footer}>
+      <ScreenContainer variant="padded">
+        <Text variant="title">{pageTitle}</Text>
+        {options.map(option => (
+          <OptionCard
+            key={option.href}
+            title={option.label}
+            description={option.description}
+            href={option.href}
+          />
+        ))}
+      </ScreenContainer>
+    </BigFooterShell>
+  );
 }

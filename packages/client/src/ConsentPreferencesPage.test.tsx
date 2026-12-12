@@ -19,16 +19,20 @@ const noopHandlers = {
 // module (#996, DS #1137; per DS #1103 the page has its own test
 // file and its own story file, no aggregate files), adapted from
 // the DS page's voice test: the page renders its copy and defaults
-// from the voice object (the host voice's consentPreferencesPage
-// title is "Privacy choices"), the current-choice line follows the
-// recorded choice, a caller description/hint wins over the voice
-// defaults, and the three actions report their intents. The
-// consent record and its side effects stay covered by
-// ConsentPreferencesHost's tests.
+// from its host-owned page copy (the former voice object's
+// consentPreferencesPage slot, which @spudly/ui v18 removed along
+// with the page; #1119 — its title is "Privacy choices"), the
+// current-choice line follows the recorded choice, a caller
+// description/hint wins over the page defaults, and the three
+// actions report their intents. The consent record and its side
+// effects stay covered by ConsentPreferencesHost's tests.
 describe('ConsentPreferencesPage', () => {
-  test('renders its title and defaults from the voice object', async () => {
+  test('renders its title and defaults from the page copy', async () => {
     await renderWithProviders(
-      <ConsentPreferencesPage currentChoice={null} {...noopHandlers} />,
+      <ConsentPreferencesPage
+        currentChoice={null}
+        {...noopHandlers}
+      />,
     );
     expect(screen.getByText('Privacy choices')).toBeTruthy();
     expect(
@@ -37,21 +41,20 @@ describe('ConsentPreferencesPage', () => {
     expect(
       screen.getByText(/Withdrawing consent removes your previous choice/),
     ).toBeTruthy();
-    expect(
-      screen.getByText(/Your current choice: Not set/),
-    ).toBeTruthy();
+    expect(screen.getByText(/Your current choice: Not set/)).toBeTruthy();
   });
 
   test('renders the accepted and declined choice labels', async () => {
     await renderWithProviders(
-      <ConsentPreferencesPage currentChoice="accepted" {...noopHandlers} />,
+      <ConsentPreferencesPage
+        currentChoice="accepted"
+        {...noopHandlers}
+      />,
     );
-    expect(
-      screen.getByText(/Your current choice: Accepted/),
-    ).toBeTruthy();
+    expect(screen.getByText(/Your current choice: Accepted/)).toBeTruthy();
   });
 
-  test('a caller description and hint win over the voice defaults', async () => {
+  test('a caller description and hint win over the page defaults', async () => {
     await renderWithProviders(
       <ConsentPreferencesPage
         currentChoice="declined"
@@ -60,14 +63,32 @@ describe('ConsentPreferencesPage', () => {
         {...noopHandlers}
       />,
     );
-    expect(
-      screen.getByText(/Your current choice: Declined/),
-    ).toBeTruthy();
+    expect(screen.getByText(/Your current choice: Declined/)).toBeTruthy();
     expect(screen.getByText('Caller description')).toBeTruthy();
     expect(screen.getByText('Caller hint')).toBeTruthy();
     expect(
       screen.queryByText(/We use privacy-respecting analytics/),
     ).toBeNull();
+  });
+
+  test('renders the loading skeleton with inert actions', async () => {
+    const {container} = await renderWithProviders(
+      <ConsentPreferencesPage
+        currentChoice="accepted"
+        loading
+        {...noopHandlers}
+      />,
+    );
+    expect(screen.queryByText(/Your current choice/)).toBeNull();
+    // The skeleton actions are inert no-ops (#874): pressing them
+    // must not report any intent. They render aria-hidden inside
+    // the loading scope, so press the DOM buttons directly.
+    const buttons = container.querySelectorAll('button');
+    expect(buttons.length).toBe(3);
+    for (const button of buttons) {
+      fireEvent.click(button);
+    }
+    expect(screen.queryByText(/Your current choice/)).toBeNull();
   });
 
   test('the three actions report their intents', async () => {
