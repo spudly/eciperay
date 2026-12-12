@@ -4,7 +4,7 @@ import type {
   RecipeCommunityRating,
 } from '@eciperay/types';
 
-import {resolveRecipeBylineAuthor} from './recipeAttribution.js';
+import {resolveRecipeBylineAuthor} from './recipeBylineAuthor.js';
 import {formatScaledIngredientLine} from './recipeScaling.js';
 import {buildSchemaInstructions} from './recipeSchemaInstructions.js';
 import {

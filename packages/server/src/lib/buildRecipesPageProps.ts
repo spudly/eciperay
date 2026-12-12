@@ -1,4 +1,4 @@
-import {resolveRecipeBylineAuthor} from '@eciperay/client/recipeAttribution';
+import {resolveRecipeBylineAuthor} from '@eciperay/client/recipeBylineAuthor';
 import {
   formatCondensedNutritionParts,
   formatDiscoveryListMeta,
