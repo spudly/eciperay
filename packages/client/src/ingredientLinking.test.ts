@@ -1,15 +1,17 @@
 import {
   applyIngredientLinkProposal,
-  applyLinkProposalWithRepairs,
   formIngredientLinkId,
   ingredientRowIdForKey,
   sortFormIngredientsByInstructionUse,
-  repairSignalsFromFormRows,
   toggleIngredientReference,
   unreferencedFormIngredients,
   withInstructionReferences,
   withoutIngredientReference,
 } from './ingredientLinking.js';
+import {
+  applyLinkProposalWithRepairs,
+  repairSignalsFromFormRows,
+} from './ingredientLinkingRepairs.js';
 import {
   formatResolvedCollectiveDisplay,
   formatRewordedStepDisplay,

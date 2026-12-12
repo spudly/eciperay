@@ -9,7 +9,10 @@ import {
   autoImageContextFromDetail,
 } from '../../lib/autoGenerateRecipeImage.js';
 import {linkIngredientsWithAi} from '../../lib/linkIngredientsWithAi.js';
-import {missingStepSignalsForRecipe} from '../../lib/repairRecipe.js';
+import {
+  EMPTY_REPAIRS,
+  missingStepSignalsForRecipe,
+} from '../../lib/repairRecipe.js';
 import {reparseRecipeSource} from '../../lib/reparseRecipeSource.js';
 import {saveRecipeContentAsNewVersion} from '../../lib/saveRecipeFromInput.js';
 import {
@@ -169,7 +172,7 @@ export const adminRunLinking = async (
         : {}),
     },
   );
-  const repairs = proposal.repairs;
+  const repairs = proposal.repairs ?? EMPTY_REPAIRS;
   const hasRepairs =
     repairs.addedIngredients.length > 0 || repairs.addedSteps.length > 0;
   // #1081 final tranche + Stephen's approval condition (2026-12-11):

@@ -53,9 +53,7 @@ export {
 } from './recipeDetailViewModels.js';
 export {
   applyIngredientLinkProposal,
-  applyLinkProposalWithRepairs,
   formIngredientLinkId,
-  repairSignalsFromFormRows,
   ingredientRowIdForKey,
   orderedIngredientReferences,
   sortFormIngredientsByInstructionUse,
@@ -66,6 +64,10 @@ export {
   type IngredientLinkProposal,
   type ResolvedCollectiveLink,
 } from './ingredientLinking.js';
+export {
+  applyLinkProposalWithRepairs,
+  repairSignalsFromFormRows,
+} from './ingredientLinkingRepairs.js';
 export {
   formatResolvedCollectiveDisplay,
   formatRewordedStepDisplay,

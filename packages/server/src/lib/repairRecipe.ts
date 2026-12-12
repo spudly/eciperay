@@ -46,7 +46,7 @@ export type RepairSignal =
       instructionId?: string;
     };
 
-export type ProposedIngredientRepair = {
+type ProposedIngredientRepair = {
   /** Caller-assigned ID for the proposed ingredient row. */
   id: string;
   name: string;
@@ -56,7 +56,7 @@ export type ProposedIngredientRepair = {
   aiAdded: boolean;
 };
 
-export type ProposedStepRepair = {
+type ProposedStepRepair = {
   /** Caller-assigned ID for the proposed instruction row. */
   id: string;
   body: string;
@@ -78,7 +78,7 @@ export type RecipeRepairs = {
  * recipeWarningMissingStep.ts): nouns for things a cook makes in a
  * step of their own before using them.
  */
-export const PREPARATION_TERMS: readonly string[] = [
+const PREPARATION_TERMS: readonly string[] = [
   'batter',
   'dough',
   'dressing',
@@ -98,9 +98,34 @@ const PREPARATION_VERBS = new Set([
   'make',
   'mix',
   'prepare',
-  'stir',
   'whisk',
 ]);
+
+const USE_VERBS = new Set([
+  'add',
+  'brush',
+  'coat',
+  'drizzle',
+  'fold',
+  'ladle',
+  'pour',
+  'serve',
+  'spoon',
+  'spread',
+  'top',
+  'toss',
+]);
+
+const stepUsesPreparation = (body: string, term: string): boolean => {
+  const tokens = body.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  if (!tokens.includes(term)) return false;
+  return tokens.some((token, index) => {
+    if (USE_VERBS.has(token)) return true;
+    return (
+      (token === 'stir' || token === 'fold') && tokens[index + 1] === 'in'
+    );
+  });
+};
 
 const tokenSetOf = (text: string): Set<string> =>
   new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
@@ -144,9 +169,9 @@ export const missingStepSignalsForRecipe = (
     }
   }
   for (const instruction of instructions) {
-    const tokens = tokenSetOf(instruction.body);
     for (const term of PREPARATION_TERMS) {
-      if (!tokens.has(term) || warnedTerms.has(term)) continue;
+      if (warnedTerms.has(term)) continue;
+      if (!stepUsesPreparation(instruction.body, term)) continue;
       const performed = instructions.some(candidate => {
         const candidateTokens = tokenSetOf(candidate.body);
         return (

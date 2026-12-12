@@ -121,7 +121,7 @@ export type IngredientLinkProposal = {
    * the working recipe the links/rewordings above were computed on.
    * A proposal only — AI-authored additions are flagged `aiAdded`.
    */
-  repairs: RecipeRepairs;
+  repairs?: RecipeRepairs;
   /**
    * True when repair signals fired but could not be fully repaired.
    * When a `missing-ingredient` signal was among them, linking stays

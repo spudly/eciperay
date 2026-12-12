@@ -36,7 +36,7 @@ export type MissingStepWarning = {
  * this class, or a step referencing one of these with no performing
  * step, implies the making step is missing.
  */
-export const PREPARATION_TERMS: readonly string[] = [
+const PREPARATION_TERMS: readonly string[] = [
   'batter',
   'dough',
   'dressing',
@@ -57,9 +57,42 @@ const PREPARATION_VERBS = new Set([
   'make',
   'mix',
   'prepare',
-  'stir',
   'whisk',
 ]);
+
+/**
+ * Verbs that USE a finished preparation in a step ("pour the sauce",
+ * "coat in the marinade"). Signal (b) requires one: a step that merely
+ * handles the preparation as its workpiece ("shaping the dough",
+ * "rolling out the dough") does not imply a missing making step.
+ */
+const USE_VERBS = new Set([
+  'add',
+  'brush',
+  'coat',
+  'drizzle',
+  'fold',
+  'ladle',
+  'pour',
+  'serve',
+  'spoon',
+  'spread',
+  'top',
+  'toss',
+]);
+
+const stepUsesPreparation = (body: string, term: string): boolean => {
+  const tokens = tokenize(body);
+  if (!tokens.includes(term)) return false;
+  return tokens.some((token, index) => {
+    if (USE_VERBS.has(token)) return true;
+    // "stir in the sauce" / "fold in the batter" use a preparation;
+    // plain "stir the sauce" performs it.
+    return (
+      (token === 'stir' || token === 'fold') && tokens[index + 1] === 'in'
+    );
+  });
+};
 
 type IngredientLike = {id: string; name: string};
 type InstructionLike = {
@@ -87,44 +120,43 @@ const preparationIsPerformed = (
     );
   });
 
-export const collectMissingStepWarnings = (
+const collectUnmentionedPreparationWarnings = (
   ingredients: IngredientLike[],
   instructions: InstructionLike[],
-): MissingStepWarning[] => {
-  const warnings: MissingStepWarning[] = [];
-  const warnedTerms = new Set<string>();
-
-  // Signal (a): an unmentioned preparation-class ingredient. Mirrors
-  // the unmentioned-ingredient rule: a version with no references at
-  // all never warns (legacy link-less data).
+  warnedTerms: Set<string>,
+  warnings: MissingStepWarning[],
+): void => {
   const listedIds = new Set(ingredients.map(ingredient => ingredient.id));
   const referencedIds = new Set(
     instructions.flatMap(instruction =>
       (instruction.ingredientReferences ?? []).filter(id => listedIds.has(id)),
     ),
   );
-  if (referencedIds.size > 0) {
-    for (const ingredient of ingredients) {
-      const term = preparationTermOfName(ingredient.name);
-      if (!term || referencedIds.has(ingredient.id)) continue;
-      if (warnedTerms.has(term)) continue;
-      warnedTerms.add(term);
-      warnings.push({
-        kind: 'missing-step',
-        preparationTerm: term,
-        ingredientId: ingredient.id,
-        ingredientName: ingredient.name,
-      });
-    }
+  if (referencedIds.size === 0) return;
+  for (const ingredient of ingredients) {
+    const term = preparationTermOfName(ingredient.name);
+    if (!term || referencedIds.has(ingredient.id)) continue;
+    if (warnedTerms.has(term)) continue;
+    warnedTerms.add(term);
+    warnings.push({
+      kind: 'missing-step',
+      preparationTerm: term,
+      ingredientId: ingredient.id,
+      ingredientName: ingredient.name,
+    });
   }
+};
 
-  // Signal (b): a step references a preparation ("the sauce") that no
-  // step performs. The performing check runs over ALL steps, so a
-  // recipe that does make its sauce never warns.
+const collectUnperformedPreparationWarnings = (
+  ingredients: IngredientLike[],
+  instructions: InstructionLike[],
+  warnedTerms: Set<string>,
+  warnings: MissingStepWarning[],
+): void => {
   for (const instruction of instructions) {
-    const tokens = new Set(tokenize(instruction.body));
     for (const term of PREPARATION_TERMS) {
-      if (!tokens.has(term) || warnedTerms.has(term)) continue;
+      if (warnedTerms.has(term)) continue;
+      if (!stepUsesPreparation(instruction.body, term)) continue;
       if (preparationIsPerformed(instructions, term)) continue;
       warnedTerms.add(term);
       const ingredient = ingredients.find(
@@ -141,5 +173,25 @@ export const collectMissingStepWarnings = (
       });
     }
   }
+};
+
+export const collectMissingStepWarnings = (
+  ingredients: IngredientLike[],
+  instructions: InstructionLike[],
+): MissingStepWarning[] => {
+  const warnings: MissingStepWarning[] = [];
+  const warnedTerms = new Set<string>();
+  collectUnmentionedPreparationWarnings(
+    ingredients,
+    instructions,
+    warnedTerms,
+    warnings,
+  );
+  collectUnperformedPreparationWarnings(
+    ingredients,
+    instructions,
+    warnedTerms,
+    warnings,
+  );
   return warnings;
 };
