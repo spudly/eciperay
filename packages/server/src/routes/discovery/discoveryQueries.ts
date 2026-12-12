@@ -47,6 +47,7 @@ const UNSAVE_RECIPE_SQL = `
 export const LIST_SAVED_RECIPES_SQL = `
   select sr.user_id, sr.recipe_id, sr.created_at,
          r.id, r.slug, r.visibility,
+         r.provenance_source, r.provenance_detail, r.provenance_author,
          rv.title, rv.description, rv.servings, rv.yield_text,
          rv.prep_time_min, rv.cook_time_min, rv.image_url, rv.updated_at,
          case when u.show_author_on_public_recipes
@@ -463,6 +464,7 @@ export const recordInterestSignal = async (
  */
 export const DISCOVERY_FEED_SQL = `
   select r.id, r.slug, r.visibility, r.user_id as author_id,
+         r.provenance_source, r.provenance_detail, r.provenance_author,
          rv.title, rv.description, rv.servings, rv.prep_time_min,
          rv.cook_time_min, rv.total_time_min, rv.image_url, rv.updated_at,
          case when u.show_author_on_public_recipes

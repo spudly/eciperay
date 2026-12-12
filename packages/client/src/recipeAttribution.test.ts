@@ -1,4 +1,7 @@
-import {recipeAttribution} from './recipeAttribution.js';
+import {
+  recipeAttribution,
+  resolveRecipeBylineAuthor,
+} from './recipeAttribution.js';
 
 describe('recipeAttribution (#609)', () => {
   test('maps a URL import to a linked source-name attribution', () => {
@@ -84,5 +87,60 @@ describe('recipeAttribution URL with no usable host (#779 coverage)', () => {
     expect(
       recipeAttribution({source: 'import_url', detail: 'https://www./x'}),
     ).toBeUndefined();
+  });
+});
+
+describe('resolveRecipeBylineAuthor (#1132)', () => {
+  // Regression fixture: an IMPORTED recipe whose owner/importer has a
+  // display name set — the importer's name must appear nowhere.
+  const imported = {
+    authorDisplayName: 'Stephen Sorensen',
+    provenance: {
+      source: 'import_url' as const,
+      detail: 'https://www.lilsipper.com/whipped-greek-yogurt',
+      author: 'Lilsipper',
+    },
+  };
+
+  test('credits the provenance author, never the importer, for an imported recipe', () => {
+    expect(resolveRecipeBylineAuthor(imported)).toBe('Lilsipper');
+  });
+
+  test('returns no byline for an imported recipe with no recorded provenance author', () => {
+    expect(
+      resolveRecipeBylineAuthor({
+        ...imported,
+        provenance: {...imported.provenance, author: null},
+      }),
+    ).toBeNull();
+    expect(
+      resolveRecipeBylineAuthor({
+        authorDisplayName: 'Stephen Sorensen',
+        provenance: {source: 'ai_generated', detail: null, author: '  '},
+      }),
+    ).toBeNull();
+  });
+
+  test('credits the owner for an original recipe', () => {
+    expect(
+      resolveRecipeBylineAuthor({
+        authorDisplayName: 'Stephen Sorensen',
+        provenance: {source: 'original', detail: null, author: null},
+      }),
+    ).toBe('Stephen Sorensen');
+  });
+
+  test('credits the owner when no provenance is recorded (legacy rows)', () => {
+    expect(
+      resolveRecipeBylineAuthor({authorDisplayName: 'Ada Cook'}),
+    ).toBe('Ada Cook');
+    expect(
+      resolveRecipeBylineAuthor({authorDisplayName: 'Ada Cook', provenance: null}),
+    ).toBe('Ada Cook');
+  });
+
+  test('returns null when the owner name is missing or blank', () => {
+    expect(resolveRecipeBylineAuthor({authorDisplayName: null})).toBeNull();
+    expect(resolveRecipeBylineAuthor({authorDisplayName: '   '})).toBeNull();
   });
 });

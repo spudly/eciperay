@@ -55,6 +55,32 @@ const identifiedSourceAttribution = (
  * Original, AI, text/bulk, shared-clone, missing-provenance, and
  * unusable-detail cases return undefined (no line renders).
  */
+/**
+ * The author name a byline may credit for a recipe (#1132, Stephen's
+ * 2026-12-12 rule): the importer/owner is NEVER credited unless the
+ * recipe's provenance is `original`. An imported recipe (import_url /
+ * import_text / AI / cookbook / any other non-original source) credits
+ * the provenance author captured at import when one is recorded, and
+ * otherwise gets NO byline (null). A recipe with no provenance record
+ * (legacy rows) or `original` provenance credits the owner's display
+ * name — the server already gates that name on the owner's
+ * show-author-on-public-recipes preference. Every surface that renders
+ * a "By {name}" byline or a schema.org author (list/feed tiles, the
+ * swipe deck, the landing rail, JSON-LD) resolves the name through
+ * here so the rule cannot drift between hosts.
+ */
+export const resolveRecipeBylineAuthor = (recipe: {
+  authorDisplayName?: string | null;
+  provenance?: RecipeProvenance | null;
+}): string | null => {
+  if (recipe.provenance && recipe.provenance.source !== 'original') {
+    const author = recipe.provenance.author?.trim();
+    return author ? author : null;
+  }
+  const ownerName = recipe.authorDisplayName?.trim();
+  return ownerName ? ownerName : null;
+};
+
 export const recipeAttribution = (
   provenance: RecipeProvenance | null | undefined,
 ): RecipeDetailPageAttribution | undefined => {
