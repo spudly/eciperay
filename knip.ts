@@ -41,6 +41,7 @@ const config: KnipConfig = {
         '@env', // virtual module resolved by metro.config.js extraNodeModules
         'dotenv', // required in scripts/envShim.cjs (not statically detectable)
         'expo-updates', // native module linked at build time by expo autolinking
+        '@react-native-picker/picker', // native module rendered by @spudly/ui's SelectField; declared directly so RN autolinking registers its ViewManager — never imported by app source (#1152)
         'metro-resolver', // required in metro.config.js (knip doesn't scan CJS configs)
         '@tamagui/native', // resolved by Metro for @tamagui/create-menu's native code; not imported directly (#457)
         '@posthog/cli', // invoked by the native source-map upload build scripts, not imported (#792)
