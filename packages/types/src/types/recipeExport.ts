@@ -1,3 +1,4 @@
+import type {AdminDataQualityWarning} from './adminDataQuality.js';
 import type {IngredientInput} from './ingredient.js';
 import type {InstructionInput} from './instruction.js';
 
@@ -34,6 +35,11 @@ export type RecipeExportBundle = {
 export type BulkImportError = {index: number; title: string; message: string};
 
 export type BulkImportResult = {
-  created: {id: string; title: string}[];
+  created: {
+    id: string;
+    title: string;
+    /** Warnings computed (and repaired, where repairable) at import time (#1068); same shape the data-quality queue uses. */
+    warnings: AdminDataQualityWarning[];
+  }[];
   errors: BulkImportError[];
 };

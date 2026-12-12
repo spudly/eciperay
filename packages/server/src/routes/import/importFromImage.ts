@@ -158,7 +158,8 @@ export const importFromImage = async (
     ) {
       return;
     }
-    const {recipeId, versionId, recipe} = await saveNewRecipeFromInput(
+    const {recipeId, versionId, recipe, warnings} =
+      await saveNewRecipeFromInput(
       {
         userId: req.userId,
         supabaseUid: req.supabaseUid,
@@ -174,7 +175,8 @@ export const importFromImage = async (
       queryFn,
     );
     logDroppedSourceTagNames(recipeId, droppedSourceTagNames);
-    res.status(201).json({...recipe, recipeId, versionId});
+    // #1068: pre-save warnings (post repair) ride the import response.
+    res.status(201).json({...recipe, recipeId, versionId, warnings});
   } catch (error) {
     if (error instanceof RecipeImportError) {
       res.status(422).json({error: error.message});

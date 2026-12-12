@@ -6,6 +6,16 @@ import type {
 } from '@eciperay/types';
 
 import type {ApiClient, ApiError} from './createApiClient.js';
+import type {RecipeWarning} from './recipeWarnings.js';
+
+/**
+ * A single-recipe import result (#1068): the saved recipe detail plus
+ * the warnings computed (and repaired, where repairable) at import
+ * time, so hosts can show them to the importer immediately with the
+ * existing recipe-warning presentation.
+ */
+export type ImportResult = RecipeDetail &
+  CreateRecipeResult & {warnings: RecipeWarning[]};
 
 /**
  * Machine-readable error code the import endpoints return (HTTP 409) when
@@ -40,12 +50,12 @@ const importBulkRequest = (client: ApiClient, bundle: ImportBundle) =>
 
 export const createImportApi = (client: ApiClient) => ({
   importUrl: (url: string, options?: ImportOptions) =>
-    client.fetch<RecipeDetail & CreateRecipeResult>('/recipes/import/url', {
+    client.fetch<ImportResult>('/recipes/import/url', {
       method: 'POST',
       body: JSON.stringify({url, allowDuplicate: options?.allowDuplicate}),
     }),
   importImage: (imageBase64: string, options?: ImportOptions) =>
-    client.fetch<RecipeDetail & CreateRecipeResult>('/recipes/import/image', {
+    client.fetch<ImportResult>('/recipes/import/image', {
       method: 'POST',
       body: JSON.stringify({
         imageBase64,
@@ -53,7 +63,7 @@ export const createImportApi = (client: ApiClient) => ({
       }),
     }),
   importText: (text: string, options?: ImportOptions) =>
-    client.fetch<RecipeDetail & CreateRecipeResult>('/recipes/import/text', {
+    client.fetch<ImportResult>('/recipes/import/text', {
       method: 'POST',
       body: JSON.stringify({
         text,

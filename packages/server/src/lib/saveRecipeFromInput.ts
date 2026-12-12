@@ -41,6 +41,11 @@ import {
   isImportCreatedVia,
   withDeterministicIngredientLinks,
 } from './autoLinkIngredients.js';
+import {
+  finalizeImportedRecipeInput,
+  warningsForDetail,
+  type RecipeWarning,
+} from './importWarnings.js';
 import {mapRowToRecipeDetail} from './mapRowToRecipeDetail.js';
 import {scheduleNutritionRefresh} from './refreshRecipeNutrition.js';
 import {slugifyRecipeTitle} from './slugifyRecipeTitle.js';
@@ -384,10 +389,22 @@ export const saveNewRecipeFromInput = async (
     createdVia: VersionCreatedVia;
   },
   queryFn: QueryFn,
-): Promise<CreateRecipeResult & {recipe: RecipeDetail}> => {
+): Promise<
+  CreateRecipeResult & {recipe: RecipeDetail; warnings: RecipeWarning[]}
+> => {
+  // #1068: imports run the warning computation on the candidate
+  // recipe BEFORE save — collective mentions are repaired pre-save
+  // inside finalize, and the warnings that remain are returned so the
+  // import routes can surface them in the response. Non-import
+  // creation paths skip this entirely.
+  const isImport = isImportCreatedVia(opts.createdVia);
+  const finalized = isImport
+    ? await finalizeImportedRecipeInput(opts.input)
+    : null;
+  const effectiveInput = finalized ? finalized.input : opts.input;
   const ids = await runTransactional(queryFn, q =>
     createLineageWithVersion({
-      input: opts.input,
+      input: effectiveInput,
       userId: opts.userId,
       createdVia: opts.createdVia,
       queryFn: q,
@@ -447,5 +464,9 @@ export const saveNewRecipeFromInput = async (
       queryFn,
     );
   }
-  return {...ids, recipe};
+  // #1068: surface the warnings of the recipe AS SAVED (post repair,
+  // post linking) — exactly the set view time will compute — so the
+  // import response can show them at import time.
+  const warnings = isImport ? warningsForDetail(recipe) : [];
+  return {...ids, recipe, warnings};
 };
