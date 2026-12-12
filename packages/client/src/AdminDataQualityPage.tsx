@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- single cohesive page component (queue list, filter/grouping, provenance editor, and action state in one definition); splitting it would scatter one page across files (#902 T4) */
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {
   AdminSectionNav,
   type AdminSectionNavData,
@@ -203,6 +203,16 @@ const successMessages: Record<AdminDataQualityFailedOperation, string> = {
   reword: 'Recipe reworded.',
   makePublic: 'Recipe made public.',
 };
+
+/**
+ * How long an outcome toast stays on screen before the page
+ * dismisses it (#1085) — the same 4000ms the DS `ToastProvider`
+ * gives toasts fired through `toast()`. The page owns the timer,
+ * like the DS AdminUsersPage does (#1185): the `Toast` card is
+ * presentational and runs no timer of its own, so without this
+ * the toast state below would persist until the next operation.
+ */
+const TOAST_AUTO_DISMISS_MS = 4000;
 
 /** The operation currently running for a row, if any (#1112). */
 export type AdminDataQualityPendingOperation = {
@@ -533,6 +543,20 @@ export function AdminDataQualityPage({
   const [provenanceSource, setProvenanceSource] =
     useState<AdminDataQualityProvenanceSource>('unknown');
   const [provenanceDetail, setProvenanceDetail] = useState('');
+
+  // Whichever toast is on screen (failure wins the render below);
+  // a new toast restarts the auto-dismiss timer (#1085).
+  const visibleToastOperation = failedOperation ?? toastOperation;
+  useEffect(() => {
+    if (!visibleToastOperation) return;
+    const timer = setTimeout(() => {
+      setFailedOperation(null);
+      setToastOperation(null);
+    }, TOAST_AUTO_DISMISS_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [visibleToastOperation]);
 
   const runOperation = async (
     operation: AdminDataQualityFailedOperation,

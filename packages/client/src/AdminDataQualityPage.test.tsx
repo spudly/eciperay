@@ -1,4 +1,4 @@
-import {fireEvent, screen} from '@testing-library/react';
+import {act, fireEvent, screen} from '@testing-library/react';
 
 import {renderWithProviders} from './test/pageTestUtils.js';
 import {
@@ -153,6 +153,57 @@ describe('AdminDataQualityPage (#993)', () => {
       />,
     );
     expect(screen.getByText('Recipe reworded.')).toBeTruthy();
+  });
+
+  // #1085: the Toast card is presentational and runs no timer, so
+  // the page must clear its toast state itself — before this test
+  // existed, a toast stayed on screen until the next operation.
+  test('auto-dismisses a success toast after 4 seconds (#1085)', async () => {
+    jest.useFakeTimers();
+    try {
+      await renderWithProviders(
+        <AdminDataQualityPage
+          rows={adminDataQualityRowsFixture}
+          initialToastOperation="reword"
+          {...noopHandlers}
+        />,
+      );
+      expect(screen.getByText('Recipe reworded.')).toBeTruthy();
+      act(() => {
+        jest.advanceTimersByTime(3999);
+      });
+      expect(screen.getByText('Recipe reworded.')).toBeTruthy();
+      act(() => {
+        jest.advanceTimersByTime(1);
+      });
+      expect(screen.queryByText('Recipe reworded.')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('auto-dismisses a failure toast after 4 seconds (#1085)', async () => {
+    jest.useFakeTimers();
+    try {
+      await renderWithProviders(
+        <AdminDataQualityPage
+          rows={adminDataQualityRowsFixture}
+          initialFailedOperation="generateImage"
+          {...noopHandlers}
+        />,
+      );
+      expect(
+        screen.getByText("Couldn't generate the image. Please try again."),
+      ).toBeTruthy();
+      act(() => {
+        jest.advanceTimersByTime(4000);
+      });
+      expect(
+        screen.queryByText("Couldn't generate the image. Please try again."),
+      ).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('renders the seeded pending operation state', async () => {
