@@ -57,7 +57,8 @@ const MEAL_RECIPES_ANY_SQL = `
 const MEAL_INGREDIENTS_ANY_SQL = `
   select meal_id, name, quantity, unit, servings, servings_to_eat, sort_order,
          calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg,
-         prepared_weight_g, satiety_score, nutrition_status
+         prepared_weight_g, satiety_score, nutrition_status,
+         nutrition_has_ai_estimate, nutrition_has_off
   from meal_ingredients
   where meal_id = any($1)
   order by meal_id asc, sort_order asc, name asc
@@ -153,6 +154,12 @@ const recipeEntryNutrition = (
             preparedWeightG: recipe.prepared_weight_g,
             nutritionStatus: recipe.nutrition_status,
             accessLost,
+            containsAiEstimate: accessLost
+              ? false
+              : (recipe.nutrition_has_ai_estimate ?? true),
+            containsOffValues: accessLost
+              ? false
+              : (recipe.nutrition_has_off ?? false),
           },
         ],
       },

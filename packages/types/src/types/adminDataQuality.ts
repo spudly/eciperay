@@ -50,8 +50,55 @@ export type AdminDataQualityItem = {
   canMakePublic: boolean;
 };
 
+/**
+ * One proposed source entry for an ingredient whose stored nutrition
+ * is an unconfirmed AI estimate (#1051 DQ matching tranche): a USDA
+ * FoodData Central or Open Food Facts entry the lookup found below
+ * the auto-accept threshold. Confirming it upgrades the stored
+ * values to this entry's real-source values; the per-100g values are
+ * shown so the confirmation is an informed choice, and OFF entries
+ * carry their provenance so the ODbL attribution follows the data.
+ */
+export type AdminDataQualityNutritionCandidate = {
+  candidateId: string;
+  provenance: 'usda_fdc' | 'open_food_facts';
+  /** FDC fdcId for USDA, product code for OFF. */
+  sourceRef: string;
+  /** USDA dataset; null for OFF. */
+  sourceDataset: 'foundation' | 'sr_legacy' | 'branded' | null;
+  sourceBrand: string | null;
+  /** The source entry's own name. */
+  matchedName: string;
+  /** Name-match score in [0, 1]; always below the auto-accept threshold. */
+  score: number;
+  caloriesKcal: number | null;
+  proteinG: number | null;
+  carbsG: number | null;
+  fiberG: number | null;
+  fatG: number | null;
+  sodiumMg: number | null;
+};
+
+/**
+ * One ingredient awaiting a matching decision in the DQ queue
+ * (#1051): its stored values are an AI estimate, and these source
+ * entries were proposed for it. The match is on the shared
+ * per-ingredient cache, so one confirmation heals every recipe and
+ * meal that uses the ingredient.
+ */
+export type AdminDataQualityNutritionMatch = {
+  nutritionId: string;
+  /** The ingredient name as stored (the source entry it was matched from). */
+  ingredientName: string;
+  /** How many recipe/meal ingredient rows currently use this estimate. */
+  usageCount: number;
+  candidates: AdminDataQualityNutritionCandidate[];
+};
+
 export type AdminDataQualityResponse = {
   items: AdminDataQualityItem[];
+  /** Pending nutrition-match confirmations (#1051); may be empty. */
+  nutritionMatches: AdminDataQualityNutritionMatch[];
 };
 
 /** Result of one admin action on one recipe. */

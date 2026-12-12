@@ -163,6 +163,40 @@ const routeQueries = (
           : makeQueryResult([{id: 'version-uuid-2'}]),
       );
     }
+    if (text.includes('from ingredient_nutrition_candidates')) {
+      // Single-candidate lookup for the confirm action (#1051): the
+      // two-param form returns the fixture candidate; the list form
+      // (one param) resolves empty.
+      if ((params?.length ?? 0) >= 2) {
+        return Promise.resolve(
+          makeQueryResult([
+            {
+              id: 'candidate-uuid-1',
+              provenance: 'usda_fdc',
+              source_ref: '172000',
+              source_dataset: 'sr_legacy',
+              source_brand: null,
+              matched_name: 'Tahini paste',
+              score: 0.55,
+              calories_kcal: 595,
+              protein_g: 17,
+              carbs_g: 21,
+              fiber_g: 9,
+              fat_g: 54,
+              sodium_mg: 35,
+              sugar_g: 0,
+            },
+          ]),
+        );
+      }
+      return Promise.resolve(makeQueryResult([]));
+    }
+    if (
+      text.includes("match_status = 'confirmed'") ||
+      text.includes("match_status = 'auto'")
+    ) {
+      return Promise.resolve(makeQueryResult([{id: 'nutrition-uuid-1'}]));
+    }
     return Promise.resolve(makeQueryResult([]));
   }) as never);
 };
@@ -951,5 +985,52 @@ describe('POST /admin/data-quality/:recipeId/reword', () => {
     // in place, and the reworded version becomes the active one.
     expect(findCall('insert into recipe_versions')).toBeDefined();
     expect(findCall('update recipes set active_version_id')).toBeDefined();
+  });
+});
+
+describe('POST /admin/data-quality/nutrition-matches (#1051)', () => {
+  const NUTRITION_ID = '22222222-2222-4222-8222-222222222222';
+  const CANDIDATE_ID = '33333333-3333-4333-8333-333333333333';
+
+  test('confirm upgrades the estimate and reports the outcome', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow());
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/nutrition-matches/${NUTRITION_ID}/confirm`)
+      .set('Authorization', AUTH)
+      .send({candidateId: CANDIDATE_ID});
+    expect(res.status).toBe(200);
+    expect(responseBody(res).outcome).toBe('nutrition-match-confirmed');
+    expect(findCall("match_status = 'confirmed'")).toBeDefined();
+  });
+
+  test('confirm without a candidateId is a 400', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow());
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/nutrition-matches/${NUTRITION_ID}/confirm`)
+      .set('Authorization', AUTH)
+      .send({});
+    expect(res.status).toBe(400);
+  });
+
+  test('reject keeps the estimate and reports the outcome', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow());
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/nutrition-matches/${NUTRITION_ID}/reject`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(200);
+    expect(responseBody(res).outcome).toBe('nutrition-match-rejected');
+    expect(findCall("match_status = 'auto'")).toBeDefined();
+  });
+
+  test('returns 403 for a non-admin caller', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    routeQueries(makeRecipeDetailRow(), false);
+    const res = await request(getApp())
+      .post(`/api/admin/data-quality/nutrition-matches/${NUTRITION_ID}/reject`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(403);
   });
 });

@@ -5,6 +5,8 @@ export type {
   AdminDataQualityImageBackfillResult,
   AdminDataQualityItem,
   AdminDataQualityIssueKind,
+  AdminDataQualityNutritionCandidate,
+  AdminDataQualityNutritionMatch,
   AdminDataQualityResponse,
   AdminDataQualityWarning,
 } from './adminDataQuality.js';

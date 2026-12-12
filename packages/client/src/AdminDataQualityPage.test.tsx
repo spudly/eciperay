@@ -556,6 +556,103 @@ describe('AdminDataQualityPage (#993)', () => {
     expect(screen.queryByLabelText('Source URL')).toBeNull();
   });
 
+  test('renders nutrition matches to confirm and confirms one (#1051)', async () => {
+    const onConfirmNutritionMatch = jest.fn(() => true);
+    const onRejectNutritionMatch = jest.fn(() => true);
+    await renderWithProviders(
+      <AdminDataQualityPage
+        rows={adminDataQualityRowsFixture}
+        {...noopHandlers}
+        nutritionMatches={[
+          {
+            nutritionId: 'nutrition-1',
+            ingredientName: 'hazelnut spread',
+            usageCount: 3,
+            candidates: [
+              {
+                candidateId: 'candidate-1',
+                provenance: 'open_food_facts',
+                sourceRef: '3017620422003',
+                sourceDataset: null,
+                sourceBrand: 'Nutella',
+                matchedName: 'Hazelnut spread',
+                score: 0.5,
+                caloriesKcal: 539,
+                proteinG: 6.3,
+                carbsG: 57.5,
+                fiberG: 3.4,
+                fatG: 30.9,
+                sodiumMg: 42,
+              },
+            ],
+          },
+        ]}
+        onConfirmNutritionMatch={onConfirmNutritionMatch}
+        onRejectNutritionMatch={onRejectNutritionMatch}
+      />,
+    );
+    expect(screen.getByText('Nutrition matches to confirm')).toBeTruthy();
+    expect(screen.getByText('hazelnut spread')).toBeTruthy();
+    // The OFF candidate carries its ODbL attribution in the section.
+    expect(
+      screen.getByText(/Open Food Facts contributors/),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Confirm match Hazelnut spread for hazelnut spread',
+      }),
+    );
+    expect(onConfirmNutritionMatch).toHaveBeenCalledWith(
+      'nutrition-1',
+      'candidate-1',
+    );
+    expect(
+      await screen.findByText('Nutrition match confirmed.'),
+    ).toBeTruthy();
+  });
+
+  test('keeps the AI estimate from the nutrition match section (#1051)', async () => {
+    const onConfirmNutritionMatch = jest.fn(() => true);
+    const onRejectNutritionMatch = jest.fn(() => true);
+    await renderWithProviders(
+      <AdminDataQualityPage
+        rows={[]}
+        {...noopHandlers}
+        nutritionMatches={[
+          {
+            nutritionId: 'nutrition-2',
+            ingredientName: 'tahini',
+            usageCount: 1,
+            candidates: [
+              {
+                candidateId: 'candidate-2',
+                provenance: 'usda_fdc',
+                sourceRef: '172000',
+                sourceDataset: 'sr_legacy',
+                sourceBrand: null,
+                matchedName: 'Tahini paste',
+                score: 0.55,
+                caloriesKcal: 595,
+                proteinG: 17,
+                carbsG: 21,
+                fiberG: 9,
+                fatG: 54,
+                sodiumMg: 35,
+              },
+            ],
+          },
+        ]}
+        onConfirmNutritionMatch={onConfirmNutritionMatch}
+        onRejectNutritionMatch={onRejectNutritionMatch}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', {name: 'Keep AI estimate for tahini'}),
+    );
+    expect(onRejectNutritionMatch).toHaveBeenCalledWith('nutrition-2');
+    expect(await screen.findByText('AI estimate kept.')).toBeTruthy();
+  });
+
   test('an async handler settles through the pending state', async () => {
     const onGenerateImage = jest.fn(
       () =>

@@ -84,4 +84,23 @@ describe('buildNutritionDisclaimer', () => {
       'Open Food Facts',
     );
   });
+
+  test('flags AI-estimated values as estimates, never measured data (#1051)', () => {
+    expect(buildNutritionDisclaimer(true, false)).toContain(
+      'Some values are AI estimates, not measured data',
+    );
+    expect(buildNutritionDisclaimer(false, false)).not.toContain(
+      'AI estimates',
+    );
+  });
+
+  test('carries the ODbL attribution when OFF values contributed (#1051)', () => {
+    expect(buildNutritionDisclaimer(false, true)).toContain(
+      'Open Food Facts contributors',
+    );
+    expect(buildNutritionDisclaimer(false, true)).toContain(
+      'Open Database License (ODbL)',
+    );
+    expect(buildNutritionDisclaimer(false, false)).not.toContain('ODbL');
+  });
 });

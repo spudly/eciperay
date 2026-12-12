@@ -283,6 +283,8 @@ export {
 } from './AddRecipeMenuPage.js';
 export {
   AdminDataQualityPage,
+  type AdminDataQualityNutritionCandidate,
+  type AdminDataQualityNutritionMatch,
   type AdminDataQualityPageProps,
   type AdminDataQualityProvenance,
   type AdminDataQualityRow,
@@ -523,6 +525,7 @@ export {
 export {
   netCarbsG,
   nutritionFacts,
+  nutritionProvenanceNote,
   nutritionTabRows,
   type NutritionFact,
   type NutritionFactKind,

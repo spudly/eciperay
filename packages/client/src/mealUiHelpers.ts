@@ -5,7 +5,7 @@ import type {
   NutritionGoals,
 } from '@eciperay/types';
 
-import {netCarbsG} from './nutritionTabRows.js';
+import {netCarbsG, nutritionProvenanceNote} from './nutritionTabRows.js';
 
 /**
  * One direct-ingredient row of the meal form (#362 tranche 2), mirroring the DS
@@ -57,6 +57,14 @@ export const formatSimpleNutrition = (
   }
   if (nutrition.satietyScore !== null) {
     parts.push(`satiety ${Math.round(nutrition.satietyScore)}`);
+  }
+  // #1051: a total that includes AI-estimated values is flagged as
+  // estimated, and OFF-sourced values carry their attribution, on
+  // every surface this line renders (meal detail, plan detail,
+  // plan entry subtitles).
+  const provenanceNote = nutritionProvenanceNote(nutrition);
+  if (provenanceNote) {
+    parts.push(provenanceNote);
   }
   return parts.join(' · ');
 };

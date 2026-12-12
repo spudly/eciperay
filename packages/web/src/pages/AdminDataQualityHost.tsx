@@ -1,6 +1,7 @@
 import {
   AdminDataQualityPage,
   queryKeys,
+  type AdminDataQualityNutritionMatch,
   type AdminDataQualityProvenance,
   type AdminDataQualityRow,
   type AdminDataQualityWarning,
@@ -195,6 +196,49 @@ export const AdminDataQualityHost = () => {
     },
   });
 
+  /**
+   * Nutrition matching (#1051): a confirm or reject settles the
+   * ingredient's pending match, so the match leaves the cached
+   * response in place — the same patch-in-place pattern as the
+   * per-row recipe actions (#960), no queue refetch.
+   */
+  const patchNutritionMatches = (
+    patch: (
+      matches: AdminDataQualityResponse['nutritionMatches'],
+    ) => AdminDataQualityResponse['nutritionMatches'],
+  ) => {
+    queryClient.setQueryData<AdminDataQualityResponse>(
+      queryKeys.adminDataQuality(),
+      current =>
+        current
+          ? {...current, nutritionMatches: patch(current.nutritionMatches ?? [])}
+          : current,
+    );
+  };
+  const confirmNutritionMatchMutation = useMutation({
+    mutationFn: ({
+      nutritionId,
+      candidateId,
+    }: {
+      nutritionId: string;
+      candidateId: string;
+    }) => eciperay.admin.confirmNutritionMatch(nutritionId, candidateId),
+    onSuccess: (_result, {nutritionId}) => {
+      patchNutritionMatches(matches =>
+        matches.filter(match => match.nutritionId !== nutritionId),
+      );
+    },
+  });
+  const rejectNutritionMatchMutation = useMutation({
+    mutationFn: (nutritionId: string) =>
+      eciperay.admin.rejectNutritionMatch(nutritionId),
+    onSuccess: (_result, nutritionId) => {
+      patchNutritionMatches(matches =>
+        matches.filter(match => match.nutritionId !== nutritionId),
+      );
+    },
+  });
+
   const [backfillResults, setBackfillResults] = useState<
     AdminDataQualityImageBackfillResult[] | null
   >(null);
@@ -252,6 +296,29 @@ export const AdminDataQualityHost = () => {
         editorHref: `/recipes/${item.recipeId}/versions/${item.versionId}/edit`,
       }),
     ),
+  }));
+
+  const nutritionMatchRows: AdminDataQualityNutritionMatch[] = (
+    data?.nutritionMatches ?? []
+  ).map(match => ({
+    nutritionId: match.nutritionId,
+    ingredientName: match.ingredientName,
+    usageCount: match.usageCount,
+    candidates: match.candidates.map(candidate => ({
+      candidateId: candidate.candidateId,
+      provenance: candidate.provenance,
+      sourceRef: candidate.sourceRef,
+      sourceDataset: candidate.sourceDataset,
+      sourceBrand: candidate.sourceBrand,
+      matchedName: candidate.matchedName,
+      score: candidate.score,
+      caloriesKcal: candidate.caloriesKcal,
+      proteinG: candidate.proteinG,
+      carbsG: candidate.carbsG,
+      fiberG: candidate.fiberG,
+      fatG: candidate.fatG,
+      sodiumMg: candidate.sodiumMg,
+    })),
   }));
 
   const noImageCount = (data?.items ?? []).filter(item =>
@@ -364,6 +431,18 @@ export const AdminDataQualityHost = () => {
       }
       onMakePublic={recipeId =>
         runAction(() => makePublicMutation.mutateAsync(recipeId))
+      }
+      nutritionMatches={nutritionMatchRows}
+      onConfirmNutritionMatch={(nutritionId, candidateId) =>
+        runAction(() =>
+          confirmNutritionMatchMutation.mutateAsync({
+            nutritionId,
+            candidateId,
+          }),
+        )
+      }
+      onRejectNutritionMatch={nutritionId =>
+        runAction(() => rejectNutritionMatchMutation.mutateAsync(nutritionId))
       }
       />
     </>

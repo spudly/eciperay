@@ -355,7 +355,32 @@ describe('resolveIngredientNutrition', () => {
     expect(result.row.provenance).toBe('ai-estimate');
     expect(result.row.caloriesKcal).toBe(118);
     expect(estimateAi).not.toHaveBeenCalled();
-    expect(calls.some(c => c.sql.includes('insert'))).toBe(false);
+    // The estimate row itself is never rewritten from a weak
+    // candidate — but the candidate IS persisted to the candidates
+    // table (#1051 DQ tranche) for the confirmation flow.
+    expect(
+      calls.some(c => c.sql.includes('insert into ingredient_nutrition (')),
+    ).toBe(false);
     expect(calls.some(c => c.sql.includes('set display_name'))).toBe(false);
+    const candidateInsert = calls.find(c =>
+      c.sql.includes('insert into ingredient_nutrition_candidates'),
+    );
+    expect(candidateInsert?.params[1]).toBe('usda_fdc');
+    expect(candidateInsert?.params[2]).toBe('171077');
+  });
+
+  test('fresh unconfirmed estimate persists its candidates for the DQ flow (#1051)', async () => {
+    const {mockQuery, calls} = makeCacheQuery([]);
+    await resolveIngredientNutrition('Chicken Breast', mockQuery, {
+      lookup: lookupFn(unconfirmed),
+      estimateAi: estimateFn(),
+      now,
+    });
+    const candidateInsert = calls.find(c =>
+      c.sql.includes('insert into ingredient_nutrition_candidates'),
+    );
+    expect(candidateInsert?.params[0]).toBe('new-row');
+    expect(candidateInsert?.params[1]).toBe('usda_fdc');
+    expect(candidateInsert?.params[6]).toBe(0.5);
   });
 });
