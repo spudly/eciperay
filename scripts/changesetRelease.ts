@@ -146,7 +146,7 @@ export const publishChangesetRelease = (
   root: string,
   fs: ReleaseFs,
   exec: ReleaseExec,
-  changesetsOutput: string | undefined = process.env.CHANGESETS_OUTPUT,
+  changesetsOutput: string | undefined = process.env['CHANGESETS_OUTPUT'],
 ): PublishResult => {
   const version = readGroupVersion(root, fs);
   const tag = `v${version}`;

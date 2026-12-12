@@ -362,6 +362,19 @@ describe('execFileSyncExec', () => {
       ]),
     ).toBe('hi');
   });
+
+  test('passes env vars to the child process', () => {
+    expect(
+      execFileSyncExec(
+        process.execPath,
+        [
+          '-e',
+          'process.stdout.write(process.env["CHANGESETS_OUTPUT"] ?? "")',
+        ],
+        {CHANGESETS_OUTPUT: '/tmp/changesets-output.ndjson'},
+      ),
+    ).toBe('/tmp/changesets-output.ndjson');
+  });
 });
 
 describe('isDirectRun', () => {
