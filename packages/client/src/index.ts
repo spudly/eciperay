@@ -53,7 +53,9 @@ export {
 } from './recipeDetailViewModels.js';
 export {
   applyIngredientLinkProposal,
+  applyLinkProposalWithRepairs,
   formIngredientLinkId,
+  repairSignalsFromFormRows,
   ingredientRowIdForKey,
   orderedIngredientReferences,
   sortFormIngredientsByInstructionUse,
@@ -692,6 +694,8 @@ export {
   createAiApi,
   type LinkIngredientsInput,
   type LinkIngredientsResult,
+  type LinkRepairs,
+  type LinkRepairSignal,
 } from './aiApi.js';
 export {createVersionsApi, type TweakWithAiResult} from './versionsApi.js';
 export {createCookLogsApi} from './cookLogsApi.js';

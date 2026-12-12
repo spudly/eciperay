@@ -60,9 +60,40 @@ const createSubstitutions =
     );
   };
 
+/** A repairable gap detected by the client's warnings (#1083). */
+export type LinkRepairSignal =
+  | {kind: 'missing-ingredient'; ingredientName: string; instructionId?: string}
+  | {
+      kind: 'missing-step';
+      preparationTerm: string;
+      ingredientId?: string;
+      ingredientName?: string;
+      instructionId?: string;
+    };
+
 export type LinkIngredientsInput = {
   ingredients: {id: string; name: string}[];
   instructions: {id: string; body: string}[];
+  /**
+   * Repair signals (#1083): when present, the server pass repairs
+   * first (reparse via `sourceUrl`, then AI completion) and links the
+   * completed recipe.
+   */
+  repairSignals?: LinkRepairSignal[];
+  /** The recipe's source URL (imports), for the reparse-first step. */
+  sourceUrl?: string;
+};
+
+/** Repairs proposed by the linking pass (#1083), in pass order. */
+export type LinkRepairs = {
+  addedIngredients: {
+    id: string;
+    name: string;
+    quantityText?: string;
+    aiAdded: boolean;
+  }[];
+  addedSteps: {id: string; body: string; afterInstructionId?: string; aiAdded: boolean}[];
+  source: 'reparse' | 'ai' | 'mixed' | 'none';
 };
 
 export type LinkIngredientsResult = {
@@ -96,6 +127,14 @@ export type LinkIngredientsResult = {
     instructionId: string;
     text: string;
   }[];
+  /**
+   * Repairs proposed first in the pass (#1083): missing ingredients /
+   * steps recovered by reparse or completed by AI (flagged `aiAdded`).
+   * Proposal only — the editor applies them on author acceptance.
+   */
+  repairs?: LinkRepairs;
+  /** True when repair failed; on a missing ingredient, linking stayed disabled (#1075). */
+  repairFailed?: boolean;
 };
 
 export const createAiApi = (client: ApiClient) => ({

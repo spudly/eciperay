@@ -747,6 +747,14 @@ msgid "recipeWarnings.collectiveMention"
 msgstr "Step {stepNumber} refers to {term} collectively — name each ingredient in the step instead."
 
 #. js-lingui-explicit-id
+msgid "recipeForm.repairProposed"
+msgstr "Repair proposed: added {ingredients} ingredient(s) and {steps} step(s) — review them before saving."
+
+#. js-lingui-explicit-id
+msgid "recipeWarnings.missingStep"
+msgstr "No step makes the {term} — the step that prepares it may be missing."
+
+#. js-lingui-explicit-id
 #: src/pages/RecipeFormHost.tsx:1291
 msgid "recipeForm.suggestLinksWithAi"
 msgstr "Suggest links"

@@ -349,6 +349,31 @@ export const AiIngredientLinksResponseSchema = z.object({
 });
 
 /**
+ * AI repair completion (#1083): the missing side only — ingredients a
+ * step mentions but the list lacks (with a sensible quantity), and
+ * instruction steps for preparations no step performs. Validated
+ * server-side before surfacing (see repairRecipe.ts).
+ */
+export const AiRecipeRepairsResponseSchema = z.object({
+  addedIngredients: z
+    .array(
+      z.object({
+        name: z.string(),
+        quantityText: z.string().optional(),
+      }),
+    )
+    .default([]),
+  addedSteps: z
+    .array(
+      z.object({
+        body: z.string(),
+        afterInstructionId: z.string().optional(),
+      }),
+    )
+    .default([]),
+});
+
+/**
  * Per-100g values for ONE ingredient — the #1051 AI-estimate tier.
  * Same nutrient fields as the whole-recipe schema, minus the
  * recipe-level prepared weight: an estimate row stores per-100g

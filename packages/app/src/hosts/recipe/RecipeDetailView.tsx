@@ -476,8 +476,15 @@ export const RecipeDetailView = ({
               name: warning.ingredientName,
             },
           })
-        : i18n._({
-            id: 'recipeWarnings.collectiveMention',
+        : warning.kind === 'missing-step'
+          ? i18n._({
+              id: 'recipeWarnings.missingStep',
+              message:
+                'No step makes the {term} — the step that prepares it may be missing.',
+              values: {term: warning.preparationTerm},
+            })
+          : i18n._({
+              id: 'recipeWarnings.collectiveMention',
             message:
               'Step {stepNumber} refers to {term} collectively — name each ingredient in the step instead.',
             values: {

@@ -50,6 +50,35 @@ describe('POST /recipes/:id/ai/link-ingredients', () => {
     expect(responseBody(res).unreferencedIngredientIds).toEqual([]);
   });
 
+  test('repairs a missing ingredient before linking when repair signals ride along (#1083)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    // First call: AI repair completion. Second call: linking.
+    nockAnthropicMessage(
+      JSON.stringify({
+        addedIngredients: [{name: 'garlic', quantityText: '2 cloves'}],
+        addedSteps: [],
+      }),
+    );
+    nockAnthropicMessage(AI_RESPONSE);
+    mockBillingMetered(mockQuery, 'plus');
+    const res = await request(getApp())
+      .post('/api/recipes/recipe-uuid-1/ai/link-ingredients')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({
+        ...BODY,
+        repairSignals: [{kind: 'missing-ingredient', ingredientName: 'garlic'}],
+      });
+    expect(res.status).toBe(200);
+    expect(responseBody(res).repairs.source).toBe('ai');
+    expect(responseBody(res).repairs.addedIngredients).toHaveLength(1);
+    expect(responseBody(res).repairs.addedIngredients[0]).toMatchObject({
+      name: 'garlic',
+      quantityText: '2 cloves',
+      aiAdded: true,
+    });
+    expect(responseBody(res).links).toHaveLength(2);
+  });
+
   test('returns 400 when ingredients or instructions are empty', async () => {
     nockSupabaseGetUser('user-uuid-1');
     mockBillingPlan(mockQuery, 'plus');

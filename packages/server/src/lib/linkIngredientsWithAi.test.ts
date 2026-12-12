@@ -8,6 +8,7 @@ import {
 import {
   LINK_INGREDIENTS_MAX_TOKENS,
   MATCHER_ONLY_LINKING_NOTICE,
+  REPAIR_FAILED_NOTICE,
   linkIngredientsWithAi,
   mergeAiIngredientLinks,
 } from './linkIngredientsWithAi.js';
@@ -422,5 +423,110 @@ describe('rewordedSteps (#1081 final tranche)', () => {
     const proposal = await linkIngredientsWithAi(ingredients, instructions);
     expect(proposal.source).toBe('matcher-only');
     expect(proposal.rewordedSteps).toEqual([]);
+  });
+});
+
+describe('linkIngredientsWithAi repair pass (#1083)', () => {
+  const repairIngredients = [
+    {id: 'ing-onion', name: 'yellow onion'},
+    {id: 'ing-tomato', name: 'tomatoes'},
+  ];
+  const repairInstructions = [
+    {id: 'step-1', body: 'Chop the onion.'},
+    {id: 'step-2', body: 'Stir in the garlic and pour the sauce over.'},
+  ];
+
+  it('reparses first: recovered data wins and linking runs on the completed recipe', async () => {
+    // Only ONE AI call is armed — the linking call. If repair had
+    // fallen through to AI completion it would consume it and the
+    // linking parse would fail.
+    nockAnthropicMessage(
+      JSON.stringify({
+        links: [
+          {instructionId: 'step-1', ingredientIds: ['ing-onion']},
+          {instructionId: 'step-2', ingredientIds: ['repair-1']},
+        ],
+      }),
+    );
+    let counter = 0;
+    const proposal = await linkIngredientsWithAi(
+      repairIngredients,
+      repairInstructions,
+      {
+        repairSignals: [{kind: 'missing-ingredient', ingredientName: 'garlic'}],
+        reparseSource: async () => ({
+          ingredients: ['yellow onion', 'tomatoes', 'garlic'],
+          instructions: ['Chop the onion.', 'Stir in the garlic.'],
+        }),
+        makeRepairId: () => `repair-${++counter}`,
+      },
+    );
+    expect(proposal.repairs).toEqual({
+      addedIngredients: [{id: 'repair-1', name: 'garlic', aiAdded: false}],
+      addedSteps: [],
+      source: 'reparse',
+    });
+    expect(proposal.repairFailed).toBeUndefined();
+    expect(proposal.links[1]).toEqual({
+      instructionId: 'step-2',
+      ingredientIds: ['repair-1'],
+    });
+    expect(anthropicCreateSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('AI completion second: a missing step is proposed, flagged AI-added, and linked', async () => {
+    nockAnthropicMessage(
+      JSON.stringify({
+        addedIngredients: [],
+        addedSteps: [
+          {body: 'Simmer the onion into a sauce.', afterInstructionId: 'step-1'},
+        ],
+      }),
+    );
+    nockAnthropicMessage(
+      JSON.stringify({
+        links: [
+          {instructionId: 'step-1', ingredientIds: ['ing-onion']},
+          {instructionId: 'repair-1', ingredientIds: ['ing-onion']},
+          {instructionId: 'step-2', ingredientIds: []},
+        ],
+      }),
+    );
+    let counter = 0;
+    const proposal = await linkIngredientsWithAi(
+      repairIngredients,
+      repairInstructions,
+      {
+        repairSignals: [{kind: 'missing-step', preparationTerm: 'sauce'}],
+        reparseSource: async () => null,
+        makeRepairId: () => `repair-${++counter}`,
+      },
+    );
+    expect(proposal.repairs.source).toBe('ai');
+    expect(proposal.repairs.addedSteps).toEqual([
+      {
+        id: 'repair-1',
+        body: 'Simmer the onion into a sauce.',
+        afterInstructionId: 'step-1',
+        aiAdded: true,
+      },
+    ]);
+    // Ordering: the repaired step is part of the linked recipe.
+    expect(proposal.links.map(link => link.instructionId)).toContain('repair-1');
+    expect(anthropicCreateSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('repair failure on a missing ingredient disables linking (#1075)', async () => {
+    nockAnthropicMessage(
+      JSON.stringify({addedIngredients: [], addedSteps: []}),
+    );
+    const proposal = await linkIngredientsWithAi(ingredients, instructions, {
+      repairSignals: [{kind: 'missing-ingredient', ingredientName: 'saffron'}],
+    });
+    expect(proposal.repairFailed).toBe(true);
+    expect(proposal.links).toEqual([]);
+    expect(proposal.notice).toBe(REPAIR_FAILED_NOTICE);
+    // No linking call was made after the failed repair.
+    expect(anthropicCreateSpy).toHaveBeenCalledTimes(1);
   });
 });

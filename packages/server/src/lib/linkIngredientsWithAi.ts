@@ -18,6 +18,8 @@
  * (the editor correction UI is a later tranche-2 slice).
  */
 
+import {randomUUID} from 'node:crypto';
+
 import Anthropic from '@anthropic-ai/sdk';
 
 import {anthropic, HAIKU} from './anthropic.js';
@@ -26,7 +28,23 @@ import {
   type MatchableIngredient,
   type MatchableInstruction,
 } from './matchInstructionIngredients.js';
-import {AiIngredientLinksResponseSchema, parseAiJson} from './schemas.js';
+import {
+  EMPTY_REPAIRS,
+  applyRepairsToRecipe,
+  combineRepairs,
+  repairsCoverSignals,
+  repairsFromReparse,
+  validateAiRepairs,
+  type AiRepairOutput,
+  type RecipeRepairs,
+  type RepairSignal,
+  type ReparsedRecipe,
+} from './repairRecipe.js';
+import {
+  AiIngredientLinksResponseSchema,
+  AiRecipeRepairsResponseSchema,
+  parseAiJson,
+} from './schemas.js';
 import {AiResponseParseError} from './validate.js';
 
 /**
@@ -44,6 +62,10 @@ export const LINK_INGREDIENTS_MAX_TOKENS = 8192;
 /** Notice carried by a matcher-only fallback proposal (#1077). */
 export const MATCHER_ONLY_LINKING_NOTICE =
   'AI linking was unavailable, so this proposal uses text matching only. Links from collective or pronoun references may be missing.';
+
+/** Notice carried when repair failed and linking stays disabled (#1083/#1075). */
+export const REPAIR_FAILED_NOTICE =
+  'Repair of the missing ingredient or step failed, so linking stays disabled until the recipe data is complete.';
 
 /** A collective reference the linking pass resolved (#1081 tranche 2). */
 export type ResolvedCollective = {
@@ -93,6 +115,19 @@ export type IngredientLinkProposal = {
   source: 'ai' | 'matcher-only';
   /** Human-readable fallback notice; present only on `matcher-only`. */
   notice?: string;
+  /**
+   * Repairs proposed FIRST in this pass (#1083): missing ingredients /
+   * steps recovered by reparse or completed by AI, already merged into
+   * the working recipe the links/rewordings above were computed on.
+   * A proposal only — AI-authored additions are flagged `aiAdded`.
+   */
+  repairs: RecipeRepairs;
+  /**
+   * True when repair signals fired but could not be fully repaired.
+   * When a `missing-ingredient` signal was among them, linking stays
+   * disabled (#1075): `links` is empty and `notice` explains why.
+   */
+  repairFailed?: boolean;
 };
 
 type AiLink = {instructionId: string; ingredientIds: string[]};
@@ -193,6 +228,7 @@ export function mergeAiIngredientLinks(
       .map((ingredient) => ingredient.id)
       .filter((id) => !referenced.has(id)),
     source: 'ai',
+    repairs: EMPTY_REPAIRS,
   };
 }
 
@@ -242,6 +278,86 @@ export type LinkIngredientsOptions = {
    * Linking itself is unaffected.
    */
   provenanceSource?: string | null;
+  /**
+   * Repairable gaps detected by the caller (#1083): missing
+   * ingredients and/or missing steps. When present, the REPAIR step
+   * runs first in the pass — reparse (via `reparseSource`), then AI
+   * completion — and linking/rewording run on the completed data.
+   */
+  repairSignals?: RepairSignal[];
+  /**
+   * Reparse the recipe's source (imports only, #1083 step 1):
+   * returns the re-extracted ingredient/step text, or null when the
+   * source cannot be reparsed. Recovered data wins over AI completion.
+   */
+  reparseSource?: () => Promise<ReparsedRecipe | null>;
+  /** ID factory for repaired rows (tests inject a deterministic one). */
+  makeRepairId?: () => string;
+};
+
+const buildRepairPrompt = (
+  ingredients: MatchableIngredient[],
+  instructions: MatchableInstruction[],
+  signals: RepairSignal[],
+): string => {
+  const ingredientLines = ingredients
+    .map((ingredient) => `- ${ingredient.name}`)
+    .join('\n');
+  const stepLines = instructions
+    .map(
+      (instruction, index) =>
+        `Step ${index + 1} id=${instruction.id}: ${instruction.body}`,
+    )
+    .join('\n');
+  const missingLines = signals
+    .map((signal) =>
+      signal.kind === 'missing-ingredient'
+        ? `- A step mentions "${signal.ingredientName}", which is not on the ingredient list.`
+        : `- No step makes the ${signal.preparationTerm}${
+            signal.ingredientName ? ` ("${signal.ingredientName}")` : ''
+          }, but a step uses it.`,
+    )
+    .join('\n');
+  return `Repair a recipe that is missing data.
+
+Ingredients already listed:
+${ingredientLines}
+
+Steps already present:
+${stepLines}
+
+Missing data:
+${missingLines}
+
+Rules:
+- Propose ONLY the missing side: for a missing ingredient, add it in "addedIngredients" with its name and a sensible quantityText (e.g. "3 cloves"); do NOT re-list ingredients already listed.
+- For a missing step, add it in "addedSteps": the full text of the step that performs the missing preparation, referencing the listed ingredients it uses, with "afterInstructionId" set to the step it should follow (omit to append at the end).
+- Do not change, repeat, or summarize any existing ingredient or step.
+- Return ONLY JSON, no markdown: {"addedIngredients": [{"name": string, "quantityText": string}], "addedSteps": [{"body": string, "afterInstructionId": string}]}`;
+};
+
+const requestAiRepairs = async (
+  ingredients: MatchableIngredient[],
+  instructions: MatchableInstruction[],
+  signals: RepairSignal[],
+): Promise<AiRepairOutput> => {
+  const response = await anthropic.messages.create({
+    model: HAIKU,
+    max_tokens: LINK_INGREDIENTS_MAX_TOKENS,
+    messages: [
+      {role: 'user', content: buildRepairPrompt(ingredients, instructions, signals)},
+    ],
+  });
+  const content = response.content[0];
+  if (content?.type !== 'text') {
+    throw new Error('Unexpected Claude response');
+  }
+  if (response.stop_reason === 'max_tokens') {
+    throw new AiResponseParseError(
+      new Error('AI repair response truncated at max_tokens'),
+    );
+  }
+  return parseAiJson(AiRecipeRepairsResponseSchema, content.text);
 };
 
 export const linkIngredientsWithAi = async (
@@ -252,12 +368,93 @@ export const linkIngredientsWithAi = async (
   const allowRewording = options.provenanceSource !== 'original';
   // Heading rows (#896) are not linkable: filter them out before the
   // matcher seed, the prompt, and the merged proposal.
-  const ingredients = allIngredients.filter(
+  const baseIngredients = allIngredients.filter(
     ingredient => ingredient.kind !== 'heading',
   );
-  const instructions = allInstructions.filter(
+  const baseInstructions = allInstructions.filter(
     instruction => instruction.kind !== 'heading',
   );
+
+  // REPAIR FIRST (#1083): when the caller detected missing ingredients
+  // or missing steps, repair runs before linking/rewording so both
+  // operate on completed data — reparse first (true source data wins),
+  // then AI completion for whatever the reparse did not recover.
+  let repairs: RecipeRepairs = EMPTY_REPAIRS;
+  let repairFailed = false;
+  let ingredients = baseIngredients;
+  let instructions = baseInstructions;
+  const signals = options.repairSignals ?? [];
+  if (signals.length > 0) {
+    const makeRepairId = options.makeRepairId ?? randomUUID;
+    let remaining = signals;
+    if (options.reparseSource) {
+      const reparsed = await options.reparseSource().catch(() => null);
+      if (reparsed) {
+        const fromReparse = repairsFromReparse(
+          remaining,
+          reparsed,
+          baseIngredients,
+          baseInstructions,
+          makeRepairId,
+        );
+        repairs = combineRepairs(repairs, fromReparse.repairs);
+        remaining = fromReparse.remaining;
+      }
+    }
+    if (remaining.length > 0) {
+      const aiOutput = await requestAiRepairs(
+        baseIngredients,
+        baseInstructions,
+        remaining,
+      ).catch(() => null);
+      if (aiOutput) {
+        repairs = combineRepairs(
+          repairs,
+          validateAiRepairs(
+            aiOutput,
+            // AI repairs must not duplicate reparsed additions either.
+            [
+              ...baseIngredients,
+              ...repairs.addedIngredients.map(ingredient => ({
+                id: ingredient.id,
+                name: ingredient.name,
+              })),
+            ],
+            baseInstructions,
+            makeRepairId,
+          ),
+        );
+      }
+    }
+    if (!repairsCoverSignals(signals, repairs)) {
+      repairFailed = true;
+      if (signals.some(signal => signal.kind === 'missing-ingredient')) {
+        // #1075 stands: linking broken data is wrong. The pass reports
+        // the repair failure and linking stays disabled — no links.
+        return {
+          links: [],
+          resolvedCollectives: [],
+          rewordedSteps: [],
+          unreferencedIngredientIds: baseIngredients.map(
+            ingredient => ingredient.id,
+          ),
+          source: 'matcher-only',
+          notice: REPAIR_FAILED_NOTICE,
+          repairs,
+          repairFailed: true,
+        };
+      }
+      // Missing-step-only failure: proceed on the (partially repaired)
+      // data, flagged — the #1075 disable covers missing ingredients.
+    }
+    const applied = applyRepairsToRecipe(
+      baseIngredients,
+      baseInstructions,
+      repairs,
+    );
+    ingredients = applied.ingredients;
+    instructions = applied.instructions;
+  }
   const seed = matchInstructionIngredients(ingredients, instructions);
   try {
     const response = await anthropic.messages.create({
@@ -288,16 +485,20 @@ export const linkIngredientsWithAi = async (
       );
     }
     const parsed = parseAiJson(AiIngredientLinksResponseSchema, content.text);
-    return mergeAiIngredientLinks(
-      ingredients,
-      instructions,
-      seed.referencesByInstructionId,
-      parsed.links,
-      parsed.resolvedCollectives ?? [],
-      // Provenance guard (#1081): an `original` recipe's rewordings
-      // are dropped here even if the model returned them anyway.
-      allowRewording ? (parsed.rewordedSteps ?? []) : [],
-    );
+    return {
+      ...mergeAiIngredientLinks(
+        ingredients,
+        instructions,
+        seed.referencesByInstructionId,
+        parsed.links,
+        parsed.resolvedCollectives ?? [],
+        // Provenance guard (#1081): an `original` recipe's rewordings
+        // are dropped here even if the model returned them anyway.
+        allowRewording ? (parsed.rewordedSteps ?? []) : [],
+      ),
+      repairs,
+      ...(repairFailed ? {repairFailed: true} : {}),
+    };
   } catch (error) {
     // AI-layer failures only (#1077): an upstream Anthropic error
     // (429/529/5xx/connection, after the SDK's retries), an
@@ -323,6 +524,8 @@ export const linkIngredientsWithAi = async (
       ),
       source: 'matcher-only',
       notice: MATCHER_ONLY_LINKING_NOTICE,
+      repairs,
+      ...(repairFailed ? {repairFailed: true} : {}),
     };
   }
 };

@@ -5,6 +5,10 @@ import {
   collectMissingIngredientWarnings,
   type MissingIngredientWarning,
 } from './recipeWarningMissing.js';
+import {
+  collectMissingStepWarnings,
+  type MissingStepWarning,
+} from './recipeWarningMissingStep.js';
 import {ingredientNameTokens, tokenize} from './recipeWarningTokens.js';
 
 /**
@@ -15,7 +19,9 @@ import {ingredientNameTokens, tokenize} from './recipeWarningTokens.js';
  * a lexicon term in a step's text that no listed ingredient covers;
  * (3) `collective-mention` - a collective term ("add the spices") used
  * instead of naming ingredients (#768), one warning per term, unless
- * the step's stored links already resolve the collective (#1081). Pure and
+ * the step's stored links already resolve the collective (#1081). (4)
+ * `missing-step` — a preparation (sauce/dough/marinade class) no step
+ * makes (#1083): the repairable signal the repair pass consumes. Pure and
  * host-shared so web and app cannot drift.
  */
 
@@ -26,6 +32,7 @@ export type RecipeWarning =
       ingredientName: string;
     }
   | MissingIngredientWarning
+  | MissingStepWarning
   | {
       kind: 'collective-mention';
       /** The collective term as written, e.g. "spices". */
@@ -191,6 +198,9 @@ export const computeRecipeWarnings = (
     // term it contains ("ingredients") in the same step — one warning
     // per collective reference, not two.
     ...collectCollectiveMentionWarnings(instructions, ingredients),
+    // Kind 4: a preparation no step makes (#1083) — the missing-step
+    // signal the repair pass (reparse, then AI completion) consumes.
+    ...collectMissingStepWarnings(ingredients, instructions),
   ];
 };
 

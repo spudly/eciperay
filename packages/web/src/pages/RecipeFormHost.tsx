@@ -1,6 +1,7 @@
 /* eslint-disable max-lines -- shared recipe form host with dynamic ingredient/instruction lists */
 import {
   applyIngredientLinkProposal,
+  applyLinkProposalWithRepairs,
   compareVersionToParent,
   createFormRowKey,
   ensureIngredientRowKeys,
@@ -9,6 +10,7 @@ import {
   formatResolvedCollectiveDisplay,
   formatRewordedStepDisplay,
   ingredientRowIdForKey,
+  repairSignalsFromFormRows,
   resolvedCollectiveDisplays,
   sortFormIngredientsByInstructionUse,
   toggleIngredientReference,
@@ -826,10 +828,27 @@ export const RecipeFormHost = ({
           id: instruction.key,
           body: instruction.body.trim(),
         })),
+        // #1083: repair runs first in the pass — the editor's
+        // deterministic missing-ingredient / missing-step signals
+        // ride along, and the server repairs before linking.
+        ...(() => {
+          const repairSignals = repairSignalsFromFormRows(
+            linkableIngredients,
+            linkableInstructions,
+          );
+          return repairSignals.length > 0 ? {repairSignals} : {};
+        })(),
       });
-      setInstructions(
-        applyIngredientLinkProposal(ingredients, instructions, proposal),
+      // #1083: accepting the proposal also accepts its repairs —
+      // repaired ingredient/step rows land in form state (AI-added
+      // ones flagged in the message below) and persist on save.
+      const appliedProposal = applyLinkProposalWithRepairs(
+        ingredients,
+        instructions,
+        proposal,
       );
+      setIngredients(appliedProposal.ingredients);
+      setInstructions(appliedProposal.instructions);
       // #1081 tranche 2b: show what the pass resolved — the step
       // rows (headings excluded) give each collective its displayed
       // step number, matching the linking section's numbering.
@@ -847,6 +866,22 @@ export const RecipeFormHost = ({
       // author knows the AI pass did not run.
       if (proposal.notice) {
         setAiLinkError(proposal.notice);
+      } else if (
+        proposal.repairs &&
+        (proposal.repairs.addedIngredients.length > 0 ||
+          proposal.repairs.addedSteps.length > 0)
+      ) {
+        setAiLinkError(
+          i18n._({
+            id: 'recipeForm.repairProposed',
+            message:
+              'Repair proposed: added {ingredients} ingredient(s) and {steps} step(s) — review them before saving.',
+            values: {
+              ingredients: proposal.repairs.addedIngredients.length,
+              steps: proposal.repairs.addedSteps.length,
+            },
+          }),
+        );
       }
     } catch (error_) {
       setAiLinkError(
