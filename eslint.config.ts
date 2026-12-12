@@ -267,6 +267,11 @@ export default [
       '**/*.spec.{ts,tsx,js,jsx}',
       '**/__tests__/**/*.{ts,tsx,js,jsx}',
     ],
+    // App/web TypeScript keeps the pending boundary (see sections 9/9a):
+    // without this, a story/test file matching only this off-only block
+    // would be parsed with the default parser and fail on TypeScript
+    // syntax (CI lint on head 9221ebf5: 68 parsing errors).
+    ignores: [...appWebTypeScriptIgnores],
     rules: {'jsx-no-literals/no-literals': 'off'},
   },
 
