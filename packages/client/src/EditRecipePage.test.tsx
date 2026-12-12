@@ -5,6 +5,8 @@ import {renderWithProviders} from './test/pageTestUtils.js';
 import {eciperayFooterFixture} from './editRecipeFixtures.js';
 import {EditRecipePage} from './EditRecipePage.js';
 
+const RECIPE_FORM_LABEL = 'Recipe form';
+
 // Dedicated tests for the migrated EditRecipePage host module
 // (#998, DS #1137; per DS #1103 the page has its own test file):
 // the host module renders the DS page view with the props
@@ -17,7 +19,7 @@ describe('EditRecipePage', () => {
   test('renders the heading and its children', async () => {
     await renderWithProviders(
       <EditRecipePage>
-        <Text>Recipe form</Text>
+        <Text>{RECIPE_FORM_LABEL}</Text>
       </EditRecipePage>,
     );
     expect(screen.getByText('Edit Recipe')).toBeInTheDocument();
@@ -27,7 +29,7 @@ describe('EditRecipePage', () => {
   test('renders the footer when the host supplies footer data', async () => {
     await renderWithProviders(
       <EditRecipePage footer={eciperayFooterFixture}>
-        <Text>Recipe form</Text>
+        <Text>{RECIPE_FORM_LABEL}</Text>
       </EditRecipePage>,
     );
     expect(screen.getByText('Edit Recipe')).toBeInTheDocument();

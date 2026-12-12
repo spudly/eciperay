@@ -9,6 +9,8 @@ import {
 } from './appShellFixtures.js';
 import {AppShellPage, type AppShellPageNavItem} from './AppShellPage.js';
 
+const PAGE_SURFACE_LABEL = 'Page surface';
+
 const navItems: AppShellPageNavItem[] = [
   {id: 'home', label: 'Home', href: '/', kind: 'home'},
   {id: 'recipes', label: 'Recipes', href: '/recipes', kind: 'recipes'},
@@ -35,7 +37,7 @@ describe('AppShellPage', () => {
         navLabel="Eciperay sections"
         activeItemId="recipes"
       >
-        <Text>Page surface</Text>
+        <Text>{PAGE_SURFACE_LABEL}</Text>
       </AppShellPage>,
     );
     expect(screen.getByRole('link', {name: 'Eciperay'})).toHaveAttribute(
@@ -69,7 +71,7 @@ describe('AppShellPage', () => {
           }},
         ]}
       >
-        <Text>Page surface</Text>
+        <Text>{PAGE_SURFACE_LABEL}</Text>
       </AppShellPage>,
     );
     expect(screen.getByRole('link', {name: 'Sign in'})).toHaveAttribute(
@@ -97,7 +99,7 @@ describe('AppShellPage', () => {
           },
         }}
       >
-        <Text>Page surface</Text>
+        <Text>{PAGE_SURFACE_LABEL}</Text>
       </AppShellPage>,
     );
     expect(screen.getByRole('search')).toBeInTheDocument();
@@ -112,7 +114,7 @@ describe('AppShellPage', () => {
         activeItemId="home"
         footer={eciperayFooterFixture}
       >
-        <Text>Page surface</Text>
+        <Text>{PAGE_SURFACE_LABEL}</Text>
       </AppShellPage>,
     );
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
@@ -124,7 +126,7 @@ describe('AppShellPage', () => {
         navItems={navItems}
         activeItemId="home"
       >
-        <Text>Page surface</Text>
+        <Text>{PAGE_SURFACE_LABEL}</Text>
       </AppShellPage>,
     );
     expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();
@@ -142,7 +144,7 @@ describe('AppShellPage', () => {
           action: {label: 'Try again', onPress},
         }}
       >
-        <Text>Page surface</Text>
+        <Text>{PAGE_SURFACE_LABEL}</Text>
       </AppShellPage>,
     );
     expect(
@@ -161,7 +163,7 @@ describe('AppShellPage', () => {
         activeItemId="recipes"
         consentBanner={shellConsentBannerFixture}
       >
-        <Text>Page surface</Text>
+        <Text>{PAGE_SURFACE_LABEL}</Text>
       </AppShellPage>,
     );
     expect(
@@ -181,7 +183,7 @@ describe('AppShellPage', () => {
         activeItemId="recipes"
         consentBanner={shellConsentBannerFixture}
       >
-        <Text>Page surface</Text>
+        <Text>{PAGE_SURFACE_LABEL}</Text>
       </AppShellPage>,
     );
     fireEvent.click(screen.getByRole('button', {name: 'Accept'}));
@@ -202,7 +204,7 @@ describe('AppShellPage', () => {
         activeItemId="recipes"
         installBanner={eciperayInstallBannerFixture}
       >
-        <Text>Page surface</Text>
+        <Text>{PAGE_SURFACE_LABEL}</Text>
       </AppShellPage>,
     );
     expect(

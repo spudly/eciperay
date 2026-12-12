@@ -5,6 +5,8 @@ import {renderWithProviders} from './test/pageTestUtils.js';
 import {eciperayFooterFixture} from './editVersionFixtures.js';
 import {EditVersionPage} from './EditVersionPage.js';
 
+const RECIPE_FORM_LABEL = 'Recipe form';
+
 // Dedicated tests for the migrated EditVersionPage host module
 // (#999, DS #1137; per DS #1103 the page has its own test file):
 // the host module renders the DS page view with the props
@@ -26,7 +28,7 @@ describe('EditVersionPage', () => {
         showImportBanner
         parentVersionNumber={1}
       >
-        <Text>Recipe form</Text>
+        <Text>{RECIPE_FORM_LABEL}</Text>
       </EditVersionPage>,
     );
     expect(screen.getByText('Edit Draft (v2)')).toBeInTheDocument();
@@ -42,7 +44,7 @@ describe('EditVersionPage', () => {
   test('renders the footer when the host supplies footer data', async () => {
     await renderWithProviders(
       <EditVersionPage versionNumber={2} footer={eciperayFooterFixture}>
-        <Text>Recipe form</Text>
+        <Text>{RECIPE_FORM_LABEL}</Text>
       </EditVersionPage>,
     );
     expect(screen.getByText('Edit Draft (v2)')).toBeInTheDocument();
@@ -52,7 +54,7 @@ describe('EditVersionPage', () => {
   test('renders the edit-name field only when the host supplies its callback', async () => {
     await renderWithProviders(
       <EditVersionPage versionNumber={2} editName="Ignored name">
-        <Text>Recipe form</Text>
+        <Text>{RECIPE_FORM_LABEL}</Text>
       </EditVersionPage>,
     );
     expect(
@@ -65,7 +67,7 @@ describe('EditVersionPage', () => {
         editName="Less sugar"
         onEditNameChange={() => { /* noop */ }}
       >
-        <Text>Recipe form</Text>
+        <Text>{RECIPE_FORM_LABEL}</Text>
       </EditVersionPage>,
     );
     expect(screen.getByLabelText('Edit name (optional)')).toHaveValue(
@@ -81,7 +83,7 @@ describe('EditVersionPage', () => {
   test('renders the not-editable state instead of its children', async () => {
     await renderWithProviders(
       <EditVersionPage versionNumber={1} notEditable backHref="/recipes/1">
-        <Text>Recipe form</Text>
+        <Text>{RECIPE_FORM_LABEL}</Text>
       </EditVersionPage>,
     );
     expect(
