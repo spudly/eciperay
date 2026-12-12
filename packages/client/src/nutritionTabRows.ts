@@ -17,6 +17,30 @@ export const netCarbsG = (nutrition: {
     ? nutrition.carbsG - nutrition.fiberG
     : null;
 
+/**
+ * The rendered provenance note for a nutrition total (#1051 UI
+ * tranche): AI-estimated values are flagged as estimated wherever
+ * they appear, and Open Food Facts values carry their attribution
+ * (ODbL) wherever they are shown. Returns null when neither tier
+ * contributed, so USDA-only totals render no note. Shared by the
+ * meal / meal-plan summary lines and any host that renders totals
+ * outside the recipe nutrition panel (whose server-built disclaimer
+ * carries the full sentences).
+ */
+export const nutritionProvenanceNote = (nutrition: {
+  containsAiEstimate?: boolean;
+  containsOffValues?: boolean;
+}): string | null => {
+  const notes: string[] = [];
+  if (nutrition.containsAiEstimate) {
+    notes.push('includes AI-estimated values');
+  }
+  if (nutrition.containsOffValues) {
+    notes.push('includes Open Food Facts data (ODbL)');
+  }
+  return notes.length > 0 ? notes.join(' · ') : null;
+};
+
 const optionalNutritionRows = (data: NutritionInfo): NutritionTabRow[] => {
   const candidates: {label: string; value: number | null; unit: string}[] = [
     {label: 'Fiber', value: data.fiberG, unit: 'g'},

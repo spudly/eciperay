@@ -29,7 +29,8 @@ const MEAL_RECIPES_SQL = `
 const MEAL_INGREDIENTS_SQL = `
   select meal_id, name, quantity, unit, servings, servings_to_eat, sort_order,
          calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg,
-         prepared_weight_g, satiety_score, nutrition_status
+         prepared_weight_g, satiety_score, nutrition_status,
+         nutrition_has_ai_estimate, nutrition_has_off
   from meal_ingredients
   where meal_id = $1
   order by sort_order asc, name asc
@@ -52,7 +53,8 @@ const MEAL_RECIPES_ANY_SQL = `
 const MEAL_INGREDIENTS_ANY_SQL = `
   select meal_id, name, quantity, unit, servings, servings_to_eat, sort_order,
          calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg,
-         prepared_weight_g, satiety_score, nutrition_status
+         prepared_weight_g, satiety_score, nutrition_status,
+         nutrition_has_ai_estimate, nutrition_has_off
   from meal_ingredients
   where meal_id = any($1)
   order by meal_id asc, sort_order asc, name asc
@@ -65,7 +67,8 @@ const RECIPES_ANY_SQL = `
          rv.id as version_id, rv.servings, rv.title, rv.image_url,
          rv.calories, rv.protein_g, rv.carbs_g, rv.fat_g,
          rv.fiber_g, rv.sugar_g, rv.sodium_mg, rv.prepared_weight_g,
-         rv.satiety_score, rv.nutrition_status, rv.step_timing_status
+         rv.satiety_score, rv.nutrition_status, rv.step_timing_status,
+         rv.nutrition_has_ai_estimate, rv.nutrition_has_off
   from recipes r
   join recipe_versions rv on rv.id = r.active_version_id
   where r.id = any($1)
@@ -138,6 +141,9 @@ export type MealIngredientRow = {
   prepared_weight_g: number | null;
   satiety_score: number | null;
   nutrition_status: string | null;
+  // #1051 provenance flags (migration 039); optional for older test doubles.
+  nutrition_has_ai_estimate?: boolean | null;
+  nutrition_has_off?: boolean | null;
 };
 
 /**
@@ -172,6 +178,8 @@ const toIngredientMember = (row: MealIngredientRow): MealIngredientMember => ({
   sugarG: row.sugar_g,
   sodiumMg: row.sodium_mg,
   preparedWeightG: row.prepared_weight_g,
+  containsAiEstimate: row.nutrition_has_ai_estimate ?? true,
+  containsOffValues: row.nutrition_has_off ?? false,
 });
 
 const toMember = (
@@ -197,6 +205,12 @@ const toMember = (
   carbsG: accessLost ? null : (recipe?.carbs_g ?? null),
   fatG: accessLost ? null : (recipe?.fat_g ?? null),
   fiberG: accessLost ? null : (recipe?.fiber_g ?? null),
+  containsAiEstimate: accessLost
+    ? false
+    : (recipe?.nutrition_has_ai_estimate ?? true),
+  containsOffValues: accessLost
+    ? false
+    : (recipe?.nutrition_has_off ?? false),
 });
 
 export const nutritionFromMembers = (
@@ -222,6 +236,12 @@ export const nutritionFromMembers = (
         preparedWeightG: recipe?.prepared_weight_g ?? null,
         nutritionStatus: recipe?.nutrition_status ?? null,
         accessLost: member.accessLost,
+        containsAiEstimate: member.accessLost
+          ? false
+          : (recipe?.nutrition_has_ai_estimate ?? true),
+        containsOffValues: member.accessLost
+          ? false
+          : (recipe?.nutrition_has_off ?? false),
       };
     }),
     // Direct ingredients (#362): stored macros are per serving (the
@@ -251,6 +271,8 @@ export const nutritionFromMembers = (
       sodiumMg: ingredient.sodiumMg,
       preparedWeightG: ingredient.preparedWeightG,
       nutritionStatus: ingredient.nutritionStatus,
+      containsAiEstimate: ingredient.containsAiEstimate ?? true,
+      containsOffValues: ingredient.containsOffValues ?? false,
     })),
   ]);
 

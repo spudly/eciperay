@@ -34,6 +34,20 @@ describe('createAdminApi', () => {
     });
   });
 
+  test('nutrition match actions post to the matching endpoints (#1051)', async () => {
+    const {fetch, admin} = makeApi();
+    await admin.confirmNutritionMatch('n1', 'c1');
+    expect(fetch).toHaveBeenCalledWith(
+      '/admin/data-quality/nutrition-matches/n1/confirm',
+      {method: 'POST', body: JSON.stringify({candidateId: 'c1'})},
+    );
+    await admin.rejectNutritionMatch('n1');
+    expect(fetch).toHaveBeenCalledWith(
+      '/admin/data-quality/nutrition-matches/n1/reject',
+      {method: 'POST'},
+    );
+  });
+
   test('generateAllImages posts to the backfill-all endpoint (#903)', async () => {
     const {fetch, admin} = makeApi();
     await admin.generateAllImages();

@@ -2,6 +2,7 @@ import type {Meta, StoryObj} from '@storybook/react-vite';
 
 import {
   adminDataQualityNavFixture,
+  adminDataQualityNutritionMatchesFixture,
   adminDataQualityRowsFixture,
   eciperayFooterFixture,
 } from './adminDataQualityFixtures.js';
@@ -142,6 +143,30 @@ export const LongProvenanceUrl: Story = {
       footer={eciperayFooterFixture}
       adminNav={adminDataQualityNavFixture}
       rows={longProvenanceRows}
+      {...noopHandlers}
+    />
+  ),
+};
+
+/**
+ * The nutrition matching section (#1051): an ingredient on AI-estimated
+ * values with a USDA and an Open Food Facts candidate to confirm (the
+ * OFF candidate shows its ODbL attribution), plus the keep-estimate
+ * action.
+ */
+export const NutritionMatches: Story = {
+  render: () => (
+    <AdminDataQualityPage
+      footer={eciperayFooterFixture}
+      adminNav={adminDataQualityNavFixture}
+      rows={adminDataQualityRowsFixture}
+      nutritionMatches={adminDataQualityNutritionMatchesFixture}
+      onConfirmNutritionMatch={() => {
+        /* noop */
+      }}
+      onRejectNutritionMatch={() => {
+        /* noop */
+      }}
       {...noopHandlers}
     />
   ),

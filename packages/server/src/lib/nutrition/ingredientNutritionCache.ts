@@ -40,6 +40,7 @@ import {
   type IngredientNutritionLookupResult,
 } from './ingredientNutritionLookup.js';
 import {normalizeIngredientName} from './matching.js';
+import {replaceNutritionCandidates} from './nutritionCandidates.js';
 import type {
   IngredientNutritionProvenance,
   IngredientNutritionRow,
@@ -268,6 +269,14 @@ export const resolveIngredientNutrition = async (
       stored.id,
       now().toISOString(),
     ]);
+    // Refresh the pending DQ confirmation proposals with this
+    // re-check's below-threshold candidates — unless a user already
+    // rejected a proposed set for this row (match_status moved off
+    // 'unconfirmed' by the rejection), in which case the settled
+    // estimate is not re-proposed.
+    if (result.kind === 'unconfirmed' && stored.matchStatus === 'unconfirmed') {
+      await replaceNutritionCandidates(stored.id, result.candidates, queryFn);
+    }
     return {row: stored, origin: 'cache', sourceErrors: result.sourceErrors};
   }
 
@@ -283,6 +292,12 @@ export const resolveIngredientNutrition = async (
     now(),
   );
   const inserted = await insertRow(queryFn, estimateRow);
+  // Persist the below-threshold candidates alongside the estimate so
+  // the DQ matching-confirmation flow has a proposal to present —
+  // they used to be discarded here, leaving nothing to confirm.
+  if (result.kind === 'unconfirmed') {
+    await replaceNutritionCandidates(inserted.id, result.candidates, queryFn);
+  }
   return {
     row: inserted,
     origin: 'ai-estimate',

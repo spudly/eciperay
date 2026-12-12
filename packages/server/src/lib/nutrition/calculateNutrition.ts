@@ -112,7 +112,14 @@ export const sumIngredientNutrition = (
   return totals;
 };
 
-/** Deterministic disclaimer naming the tiers that actually contributed. */
+/**
+ * Deterministic disclaimer naming the tiers that actually contributed.
+ * This string is the rendered flagging/attribution surface for recipe
+ * nutrition (#1051 UI tranche): AI-estimated values are flagged as
+ * estimated in words — never presented as measured data — and
+ * OFF-sourced values carry the Open Food Facts attribution the ODbL
+ * requires wherever those values are shown.
+ */
 export const buildNutritionDisclaimer = (
   hasAiEstimate: boolean,
   hasOff: boolean,
@@ -124,5 +131,18 @@ export const buildNutritionDisclaimer = (
   if (hasAiEstimate) {
     sources.push('AI estimates for ingredients no source covers');
   }
-  return `Nutrition calculated per ingredient from ${sources.join(', ')}.`;
+  const sentences = [
+    `Nutrition calculated per ingredient from ${sources.join(', ')}.`,
+  ];
+  if (hasAiEstimate) {
+    sentences.push(
+      'Some values are AI estimates, not measured data — treat them as estimates.',
+    );
+  }
+  if (hasOff) {
+    sentences.push(
+      'Contains data from Open Food Facts contributors, available under the Open Database License (ODbL).',
+    );
+  }
+  return sentences.join(' ');
 };

@@ -65,6 +65,29 @@ describe('mealUiHelpers', () => {
     ).toBe('500 cal · 20g protein · 40g carbs · 40g net carbs · 10g fat · satiety 55');
   });
 
+  test('flags AI-estimated totals and attributes OFF data (#1051)', () => {
+    const base = {
+      calories: 500,
+      proteinG: 20,
+      carbsG: 40,
+      fatG: 10,
+      fiberG: 0,
+      sugarG: 0,
+      sodiumMg: 0,
+      preparedWeightG: 400,
+      satietyScore: null,
+      status: 'ready' as const,
+    };
+    expect(formatSimpleNutrition({...base, containsAiEstimate: true})).toContain(
+      'includes AI-estimated values',
+    );
+    expect(formatSimpleNutrition({...base, containsOffValues: true})).toContain(
+      'includes Open Food Facts data (ODbL)',
+    );
+    expect(formatSimpleNutrition(base)).not.toContain('AI-estimated');
+    expect(formatSimpleNutrition(base)).not.toContain('Open Food Facts');
+  });
+
   test('builds meal and plan inputs', () => {
     expect(
       buildMealInputFromForm({

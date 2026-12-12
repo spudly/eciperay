@@ -22,6 +22,11 @@ import {
   Toast,
 } from '@spudly/ui';
 
+import {
+  AdminDataQualityNutritionMatchesSection,
+  type AdminDataQualityNutritionMatch,
+} from './AdminDataQualityNutritionMatches.js';
+
 /**
  * AdminDataQualityPage (#993, DS #1137 migration; inlined #1119): the admin
  * data-quality queue, hosted in @eciperay/client (#1033, the shared package
@@ -186,7 +191,13 @@ export type AdminDataQualityRow = {
 };
 
 type AdminDataQualityFailedOperation =
-  'generateImage' | 'runLinking' | 'setProvenance' | 'reword' | 'makePublic';
+  | 'generateImage'
+  | 'runLinking'
+  | 'setProvenance'
+  | 'reword'
+  | 'makePublic'
+  | 'confirmNutritionMatch'
+  | 'rejectNutritionMatch';
 
 const failureMessages: Record<AdminDataQualityFailedOperation, string> = {
   generateImage: "Couldn't generate the image. Please try again.",
@@ -194,6 +205,9 @@ const failureMessages: Record<AdminDataQualityFailedOperation, string> = {
   setProvenance: "Couldn't save the provenance. Please try again.",
   reword: "Couldn't reword the recipe. Please try again.",
   makePublic: "Couldn't make the recipe public. Please try again.",
+  confirmNutritionMatch:
+    "Couldn't confirm the nutrition match. Please try again.",
+  rejectNutritionMatch: "Couldn't keep the AI estimate. Please try again.",
 };
 
 const successMessages: Record<AdminDataQualityFailedOperation, string> = {
@@ -202,6 +216,8 @@ const successMessages: Record<AdminDataQualityFailedOperation, string> = {
   setProvenance: 'Provenance saved.',
   reword: 'Recipe reworded.',
   makePublic: 'Recipe made public.',
+  confirmNutritionMatch: 'Nutrition match confirmed.',
+  rejectNutritionMatch: 'AI estimate kept.',
 };
 
 /**
@@ -372,6 +388,28 @@ export type AdminDataQualityPageProps = {
   /** Makes the recipe public; returning `false` (or rejecting) reports failure. */
   onMakePublic: (recipeId: string) => AdminDataQualityOperationResult;
   /**
+   * Pending nutrition-match confirmations (#1051): ingredients whose
+   * stored values are unconfirmed AI estimates with proposed USDA /
+   * Open Food Facts entries. Absent or empty, the section renders
+   * nothing.
+   */
+  nutritionMatches?: AdminDataQualityNutritionMatch[];
+  /**
+   * Confirms one proposed entry for an ingredient; returning `false`
+   * (or rejecting) reports failure.
+   */
+  onConfirmNutritionMatch?: (
+    nutritionId: string,
+    candidateId: string,
+  ) => AdminDataQualityOperationResult;
+  /**
+   * Rejects every proposed entry for an ingredient (the AI estimate
+   * stands); returning `false` (or rejecting) reports failure.
+   */
+  onRejectNutritionMatch?: (
+    nutritionId: string,
+  ) => AdminDataQualityOperationResult;
+  /**
    * Seeds the failed-operation state: the failure toast for the named operation
    * renders from the first frame (for static captures, which never press a
    * control — the TagsPage `initialFailedOperation` pattern).
@@ -523,6 +561,9 @@ export function AdminDataQualityPage({
   onSetProvenance,
   onReword,
   onMakePublic,
+  nutritionMatches = [],
+  onConfirmNutritionMatch,
+  onRejectNutritionMatch,
   initialFailedOperation = null,
   initialToastOperation = null,
   initialPendingOperation = null,
@@ -888,6 +929,34 @@ export function AdminDataQualityPage({
               </Col>
             ))
           )}
+          {!loading &&
+          nutritionMatches.length > 0 &&
+          onConfirmNutritionMatch &&
+          onRejectNutritionMatch ? (
+            <AdminDataQualityNutritionMatchesSection
+              matches={nutritionMatches}
+              confirmingId={
+                pendingOperation?.operation === 'confirmNutritionMatch'
+                  ? pendingOperation.recipeId
+                  : null
+              }
+              rejectingId={
+                pendingOperation?.operation === 'rejectNutritionMatch'
+                  ? pendingOperation.recipeId
+                  : null
+              }
+              onConfirm={(nutritionId, candidateId) => {
+                void runOperation('confirmNutritionMatch', nutritionId, () =>
+                  onConfirmNutritionMatch(nutritionId, candidateId),
+                );
+              }}
+              onReject={nutritionId => {
+                void runOperation('rejectNutritionMatch', nutritionId, () =>
+                  onRejectNutritionMatch(nutritionId),
+                );
+              }}
+            />
+          ) : null}
         </Col>
         {failedOperation ? (
           <Toast

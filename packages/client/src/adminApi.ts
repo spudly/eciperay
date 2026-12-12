@@ -48,6 +48,25 @@ const createAdminRecipeApi = (client: ApiClient) => ({
     ),
 });
 
+const createAdminNutritionMatchApi = (client: ApiClient) => ({
+  /**
+   * Confirm one proposed USDA/OFF entry for an unconfirmed AI
+   * estimate (#1051): the stored values upgrade to the entry's
+   * real-source values for every recipe/meal using the ingredient.
+   */
+  confirmNutritionMatch: (nutritionId: string, candidateId: string) =>
+    client.fetch<AdminDataQualityActionResult>(
+      `/admin/data-quality/nutrition-matches/${nutritionId}/confirm`,
+      {method: 'POST', body: JSON.stringify({candidateId})},
+    ),
+  /** Reject every proposed entry for an estimate; the estimate stands (#1051). */
+  rejectNutritionMatch: (nutritionId: string) =>
+    client.fetch<AdminDataQualityActionResult>(
+      `/admin/data-quality/nutrition-matches/${nutritionId}/reject`,
+      {method: 'POST'},
+    ),
+});
+
 /**
  * Admin data-quality API (#831): the aggregate backfill queue across
  * all users plus the in-page mechanical fixes. Every endpoint is
@@ -108,5 +127,6 @@ const createAdminUsersApi = (client: ApiClient) => ({
 export const createAdminApi = (client: ApiClient) => ({
   ...createAdminQueueApi(client),
   ...createAdminRecipeApi(client),
+  ...createAdminNutritionMatchApi(client),
   ...createAdminUsersApi(client),
 });

@@ -10,7 +10,8 @@ const RECIPE_ACCESS_SQL = `
          rv.id as version_id, rv.servings, rv.title, rv.image_url,
          rv.calories, rv.protein_g, rv.carbs_g, rv.fat_g,
          rv.fiber_g, rv.sugar_g, rv.sodium_mg, rv.prepared_weight_g,
-         rv.satiety_score, rv.nutrition_status, rv.step_timing_status
+         rv.satiety_score, rv.nutrition_status, rv.step_timing_status,
+         rv.nutrition_has_ai_estimate, rv.nutrition_has_off
   from recipes r
   join recipe_versions rv on rv.id = r.active_version_id
   where r.id = $1
@@ -36,6 +37,11 @@ export type AccessibleRecipeRow = {
   satiety_score: number | null;
   nutrition_status: string | null;
   step_timing_status: string | null;
+  // #1051 provenance flags (migration 039): optional because older
+  // test doubles may not project them; absence reads as the legacy
+  // default (AI-estimated, not OFF) in the aggregation inputs.
+  nutrition_has_ai_estimate?: boolean | null;
+  nutrition_has_off?: boolean | null;
 };
 
 export const loadAccessibleRecipe = async (

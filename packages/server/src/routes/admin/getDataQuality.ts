@@ -6,6 +6,7 @@ import {mapRowToRecipeDetail} from '../../lib/mapRowToRecipeDetail.js';
 import {IMPORT_REWORD_FAILED_CHANGE_SUMMARY} from '../../lib/rewordRecipe.js';
 import {GET_RECIPE_DETAILS_BATCH_SQL} from '../recipes/queries.js';
 
+import {listNutritionMatches} from './nutritionMatches.js';
 import {toDataQualityItem} from './shared.js';
 
 type QueryFn = typeof defaultQuery;
@@ -136,5 +137,9 @@ export const getDataQuality = async (
       items.push(item);
     }
   }
-  res.json({items});
+  // #1051: the matching-confirmation queue rides the same payload —
+  // the DQ page is the one surface for both, per the issue's
+  // coordination requirement (no parallel flow).
+  const nutritionMatches = await listNutritionMatches(queryFn);
+  res.json({items, nutritionMatches});
 };

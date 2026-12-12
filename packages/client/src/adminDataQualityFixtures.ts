@@ -1,6 +1,7 @@
 import type {AdminSectionNavData, BigFooterData} from '@spudly/ui';
 
 import type {AdminDataQualityRow} from './AdminDataQualityPage.js';
+import type {AdminDataQualityNutritionMatch} from './AdminDataQualityNutritionMatches.js';
 
 /**
  * Story fixtures for the migrated AdminDataQualityPage (#993),
@@ -65,6 +66,52 @@ export const adminDataQualityRowsFixture: AdminDataQualityRow[] = [
     issues: ['collective-mention'],
   },
 ];
+
+/**
+ * Nutrition matches awaiting confirmation (#1051): one ingredient on
+ * an AI estimate with a USDA candidate and an OFF candidate (the OFF
+ * row renders its ODbL attribution in the section).
+ */
+export const adminDataQualityNutritionMatchesFixture: AdminDataQualityNutritionMatch[] =
+  [
+    {
+      nutritionId: 'nutrition-1',
+      ingredientName: 'hazelnut spread',
+      usageCount: 3,
+      candidates: [
+        {
+          candidateId: 'candidate-1',
+          provenance: 'usda_fdc',
+          sourceRef: '172000',
+          sourceDataset: 'sr_legacy',
+          sourceBrand: null,
+          matchedName: 'Hazelnut spread, ready-to-eat',
+          score: 0.55,
+          caloriesKcal: 541,
+          proteinG: 6,
+          carbsG: 58,
+          fiberG: 3,
+          fatG: 31,
+          sodiumMg: 40,
+        },
+        {
+          candidateId: 'candidate-2',
+          provenance: 'open_food_facts',
+          sourceRef: '3017620422003',
+          sourceDataset: null,
+          sourceBrand: 'Nutella',
+          matchedName: 'Hazelnut spread',
+          score: 0.5,
+          caloriesKcal: 539,
+          proteinG: 6.3,
+          carbsG: 57.5,
+          fiberG: 3.4,
+          fatG: 30.9,
+          sodiumMg: 42,
+        },
+      ],
+    },
+  ];
 
 export const adminDataQualityNavFixture: AdminSectionNavData = {
   items: [

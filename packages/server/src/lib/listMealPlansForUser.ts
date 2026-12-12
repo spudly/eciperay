@@ -76,7 +76,8 @@ const RECIPES_SQL = `
          rv.id as version_id, rv.servings, rv.title, rv.image_url,
          rv.calories, rv.protein_g, rv.carbs_g, rv.fat_g,
          rv.fiber_g, rv.sugar_g, rv.sodium_mg, rv.prepared_weight_g,
-         rv.satiety_score, rv.nutrition_status, rv.step_timing_status
+         rv.satiety_score, rv.nutrition_status, rv.step_timing_status,
+         rv.nutrition_has_ai_estimate, rv.nutrition_has_off
   from recipes r
   join recipe_versions rv on rv.id = r.active_version_id
   where r.id = any($1)
@@ -154,6 +155,9 @@ type MealIngredientRow = {
   prepared_weight_g: number | null;
   satiety_score: number | null;
   nutrition_status: string | null;
+  // #1051 provenance flags (migration 039); optional for older test doubles.
+  nutrition_has_ai_estimate?: boolean | null;
+  nutrition_has_off?: boolean | null;
 };
 
 const dateOnly = (value: string | Date | null): string | null => {
@@ -199,6 +203,8 @@ const toIngredientMember = (row: MealIngredientRow): MealIngredientMember => ({
   sugarG: row.sugar_g,
   sodiumMg: row.sodium_mg,
   preparedWeightG: row.prepared_weight_g,
+  containsAiEstimate: row.nutrition_has_ai_estimate ?? true,
+  containsOffValues: row.nutrition_has_off ?? false,
 });
 
 // Mirrors loadMealDetail's toMember.
@@ -225,6 +231,12 @@ const toMember = (
   carbsG: accessLost ? null : (recipe?.carbs_g ?? null),
   fatG: accessLost ? null : (recipe?.fat_g ?? null),
   fiberG: accessLost ? null : (recipe?.fiber_g ?? null),
+  containsAiEstimate: accessLost
+    ? false
+    : (recipe?.nutrition_has_ai_estimate ?? true),
+  containsOffValues: accessLost
+    ? false
+    : (recipe?.nutrition_has_off ?? false),
 });
 
 // Mirrors loadMealPlanDetail's recipeEntryNutrition: the eaten nutrition
@@ -253,6 +265,12 @@ const recipeEntryNutrition = (
             preparedWeightG: recipe.prepared_weight_g,
             nutritionStatus: recipe.nutrition_status,
             accessLost,
+            containsAiEstimate: accessLost
+              ? false
+              : (recipe.nutrition_has_ai_estimate ?? true),
+            containsOffValues: accessLost
+              ? false
+              : (recipe.nutrition_has_off ?? false),
           },
         ],
       },

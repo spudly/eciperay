@@ -289,6 +289,11 @@ export {
   type AdminDataQualityWarning,
 } from './AdminDataQualityPage.js';
 export {
+  AdminDataQualityNutritionMatchesSection,
+  type AdminDataQualityNutritionCandidate,
+  type AdminDataQualityNutritionMatch,
+} from './AdminDataQualityNutritionMatches.js';
+export {
   AdminUsersPage,
   type AdminUsersPageProps,
   type AdminUsersRole,
@@ -523,6 +528,7 @@ export {
 export {
   netCarbsG,
   nutritionFacts,
+  nutritionProvenanceNote,
   nutritionTabRows,
   type NutritionFact,
   type NutritionFactKind,

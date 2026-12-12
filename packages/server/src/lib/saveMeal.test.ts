@@ -595,7 +595,7 @@ describe('direct ingredients (#362)', () => {
       480,
       expect.any(Number) as number,
       'ready',
-      'Nutrition calculated per ingredient from USDA FoodData Central, AI estimates for ingredients no source covers.',
+      'Nutrition calculated per ingredient from USDA FoodData Central, AI estimates for ingredients no source covers. Some values are AI estimates, not measured data — treat them as estimates.',
       'nutrition-rice',
       true,
       false,

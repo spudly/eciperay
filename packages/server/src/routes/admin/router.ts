@@ -15,6 +15,10 @@ import {adminGenerateAllImages} from './backfillImages.js';
 import {deleteAdminUser} from './deleteUser.js';
 import {getDataQuality} from './getDataQuality.js';
 import {getAdminUsers} from './getUsers.js';
+import {
+  adminConfirmNutritionMatch,
+  adminRejectNutritionMatch,
+} from './nutritionMatches.js';
 import {adminRewordRecipe} from './rewordRecipe.js';
 import {
   setUserAdminRole,
@@ -94,6 +98,22 @@ export const createAdminRouter = (queryFn: QueryFn) => {
     requireAuth,
     requireAdmin(queryFn),
     (req, res) => adminMakePublic(a(req), res, queryFn),
+  );
+  // Nutrition matching confirmation (#1051): confirm one proposed
+  // USDA/OFF entry for an unconfirmed AI estimate, or reject the
+  // whole proposed set. Keyed by the shared cache row id, not a
+  // recipe id — one decision heals every consumer of the ingredient.
+  router.post(
+    '/data-quality/nutrition-matches/:nutritionId/confirm',
+    requireAuth,
+    requireAdmin(queryFn),
+    (req, res) => adminConfirmNutritionMatch(a(req), res, queryFn),
+  );
+  router.post(
+    '/data-quality/nutrition-matches/:nutritionId/reject',
+    requireAuth,
+    requireAdmin(queryFn),
+    (req, res) => adminRejectNutritionMatch(a(req), res, queryFn),
   );
   return router;
 };
