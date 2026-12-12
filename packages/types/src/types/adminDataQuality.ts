@@ -79,6 +79,16 @@ export type AdminDataQualityActionResult = {
     stepNumber: number;
     ingredientNames: string[];
   }[];
+  /**
+   * Step texts the run-linking action applied as a NEW VERSION
+   * (#1081 final tranche): the DQ action is the one surface that
+   * applies rewordings directly. Present (possibly empty) on
+   * run-linking results only.
+   */
+  rewordedSteps?: {
+    stepNumber: number;
+    text: string;
+  }[];
 };
 
 /**

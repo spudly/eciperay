@@ -6,6 +6,7 @@ import {
   ensureInstructionRowKeys,
   formIngredientLinkId,
   formatResolvedCollectiveDisplay,
+  formatRewordedStepDisplay,
   resolvedCollectiveDisplays,
   sortFormIngredientsByInstructionUse,
   toggleIngredientReference,
@@ -831,6 +832,10 @@ export const RecipeForm = ({
           ingredients,
           instructions.filter(instruction => instruction.kind !== 'heading'),
           proposal.resolvedCollectives,
+          // #1081 final tranche: the proposed reworded text per
+          // step, shown alongside each resolution. Accepting the
+          // proposal (above) is what applies it to the form.
+          proposal.rewordedSteps,
         ),
       );
     } catch (error_) {
@@ -1390,9 +1395,12 @@ export const RecipeForm = ({
           })}
         </Text>
         {aiResolvedCollectives.map(display => (
-          <Text key={`${display.instructionId}-${display.term}`}>
-            {formatResolvedCollectiveDisplay(display)}
-          </Text>
+          <React.Fragment key={`${display.instructionId}-${display.term}`}>
+            <Text>{formatResolvedCollectiveDisplay(display)}</Text>
+            {formatRewordedStepDisplay(display) && (
+              <Text>{formatRewordedStepDisplay(display)}</Text>
+            )}
+          </React.Fragment>
         ))}
       </View>
     )}

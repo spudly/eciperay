@@ -172,6 +172,13 @@ export type IngredientLinkProposal = {
    * shapes omit it. Display-only — applying a proposal uses `links`.
    */
   resolvedCollectives?: ResolvedCollectiveLink[];
+  /**
+   * Proposed rewritten step texts (#1081 final tranche), keyed by
+   * the same instruction IDs as `links`. Applying the proposal is
+   * the author's acceptance step: an accepted rewording replaces
+   * the step's body in form state and persists on the normal save.
+   */
+  rewordedSteps?: {instructionId: string; text: string}[];
 };
 
 /**
@@ -182,6 +189,24 @@ export type IngredientLinkProposal = {
  * and each step's references are re-ordered to ingredient-list order;
  * steps the proposal omits keep their current references.
  */
+const applyProposalToInstruction = (
+  ingredients: FormIngredientRow[],
+  instruction: FormInstructionRow,
+  proposed: string[] | undefined,
+  reworded: string | undefined,
+): FormInstructionRow => {
+  if (!proposed && reworded === undefined) return instruction;
+  return {
+    ...instruction,
+    ...(proposed
+      ? {ingredientReferences: orderedIngredientReferences(ingredients, proposed)}
+      : {}),
+    // #1081: accepting the proposal also accepts its rewordings (never
+    // silently — only on the author's explicit acceptance in the editor).
+    ...(reworded === undefined ? {} : {body: reworded}),
+  };
+};
+
 export const applyIngredientLinkProposal = (
   ingredients: FormIngredientRow[],
   instructions: FormInstructionRow[],
@@ -190,14 +215,14 @@ export const applyIngredientLinkProposal = (
   const byInstructionKey = new Map(
     proposal.links.map(link => [link.instructionId, link.ingredientIds]),
   );
-  return instructions.map(instruction => {
-    const proposed = byInstructionKey.get(instruction.key);
-    if (!proposed) {
-      return instruction;
-    }
-    return {
-      ...instruction,
-      ingredientReferences: orderedIngredientReferences(ingredients, proposed),
-    };
-  });
+  const rewordedByInstructionKey = new Map(
+    (proposal.rewordedSteps ?? []).map(step => [step.instructionId, step.text]));
+  return instructions.map(instruction =>
+    applyProposalToInstruction(
+      ingredients,
+      instruction,
+      byInstructionKey.get(instruction.key),
+      rewordedByInstructionKey.get(instruction.key),
+    ),
+  );
 };

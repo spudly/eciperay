@@ -110,6 +110,10 @@ export const applyImportAiIngredientLinks = async (
     const proposal = await linkIngredientsWithAi(
       detail.ingredients.map(({id, name, kind}) => ({id, name, kind})),
       detail.instructions.map(({id, body, kind}) => ({id, body, kind})),
+      // #1081: an `original` recipe never receives rewordedSteps.
+      // (Import linking persists links only — rewordings from this
+      // pass are propose-only and are never applied at import.)
+      {provenanceSource: detail.provenance?.source ?? null},
     );
     for (const link of proposal.links) {
       await queryFn(UPDATE_INSTRUCTION_REFERENCES_SQL, [

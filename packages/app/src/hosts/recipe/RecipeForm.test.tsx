@@ -1941,6 +1941,59 @@ describe('RecipeForm (#787 tranche B)', () => {
     expect(utils.getByText('Resolved collective references')).toBeTruthy();
   });
 
+  test('shows a reworded line only for resolved collectives that have one (#1081 final tranche)', async () => {
+    mockLinkIngredients.mockImplementation(
+      async (_recipeId: string, input: {instructions: {id: string}[]; ingredients: {id: string}[]}) => ({
+        links: input.instructions.map(instruction => ({
+          instructionId: instruction.id,
+          ingredientIds: [
+            input.ingredients[0].id,
+            input.ingredients[1].id,
+          ],
+        })),
+        resolvedCollectives: [
+          {
+            instructionId: input.instructions[0].id,
+            term: 'dry goods',
+            ingredientIds: [input.ingredients[0].id, input.ingredients[1].id],
+          },
+          {
+            instructionId: input.instructions[1].id,
+            term: 'seasonings',
+            ingredientIds: [input.ingredients[0].id, input.ingredients[1].id],
+          },
+        ],
+        // Only the first step carries a proposed rewording; the
+        // second resolved collective renders without a reworded line.
+        rewordedSteps: [
+          {
+            instructionId: input.instructions[0].id,
+            text: 'Add the flour and salt.',
+          },
+        ],
+      }),
+    );
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Suggest links'));
+    expect(
+      await utils.findByText('Step 1: "dry goods" → Flour, Salt'),
+    ).toBeTruthy();
+    expect(
+      utils.getByText('Step 1 reworded: Add the flour and salt.'),
+    ).toBeTruthy();
+    expect(
+      await utils.findByText('Step 2: "seasonings" → Flour, Salt'),
+    ).toBeTruthy();
+    expect(utils.queryByText(/Step 2 reworded:/)).toBeNull();
+  });
+
   test('shows the suggesting label while the AI proposal is in flight', async () => {
     let resolveProposal: (value: unknown) => void = () => {};
     mockLinkIngredients.mockImplementation(

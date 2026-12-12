@@ -333,6 +333,19 @@ export const AiIngredientLinksResponseSchema = z.object({
       }),
     )
     .optional(),
+  // #1081 final tranche: for each step whose collective was resolved,
+  // the step text rewritten naming the ingredients explicitly.
+  // Optional — matcher-only and older shapes omit it. Entries are
+  // validated against the resolved collectives server-side before
+  // they are ever surfaced or applied.
+  rewordedSteps: z
+    .array(
+      z.object({
+        instructionId: z.string(),
+        text: z.string(),
+      }),
+    )
+    .optional(),
 });
 
 /**

@@ -85,6 +85,17 @@ export type LinkIngredientsResult = {
     term: string;
     ingredientIds: string[];
   }[];
+  /**
+   * Proposed rewritten step texts (#1081 final tranche): for each
+   * step whose collective was resolved, the text naming the
+   * ingredients explicitly. Proposal only — the editor applies it
+   * to form state when the author accepts the linking proposal.
+   * Absent on matcher-only proposals and for `original` recipes.
+   */
+  rewordedSteps?: {
+    instructionId: string;
+    text: string;
+  }[];
 };
 
 export const createAiApi = (client: ApiClient) => ({

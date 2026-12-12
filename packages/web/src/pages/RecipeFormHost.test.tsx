@@ -1152,6 +1152,58 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       }
     });
 
+    test('shows the reworded step text the AI proposal carries (#1081 final tranche)', async () => {
+      const spy = vi
+        .spyOn(eciperay.ai, 'linkIngredients')
+        .mockImplementation(async (_id, input) => ({
+          links: [
+            {
+              instructionId: input.instructions[0]!.id,
+              ingredientIds: [
+                input.ingredients[0]!.id,
+                input.ingredients[1]!.id,
+              ],
+            },
+          ],
+          unreferencedIngredientIds: [],
+          resolvedCollectives: [
+            {
+              instructionId: input.instructions[0]!.id,
+              term: 'dry goods',
+              ingredientIds: [
+                input.ingredients[0]!.id,
+                input.ingredients[1]!.id,
+              ],
+            },
+          ],
+          rewordedSteps: [
+            {
+              instructionId: input.instructions[0]!.id,
+              text: 'Mix the flour and salt together.',
+            },
+          ],
+        }));
+      try {
+        await renderForm({recipeId: 'recipe-uuid-1'});
+        await userEvent.click(
+          screen.getByRole('button', {name: 'Suggest links'}),
+        );
+        // The row's <li> carries both lines (the resolution and,
+        // after a <br/>, the reworded text), so match each line as
+        // a substring of the item's combined text.
+        expect(
+          await screen.findByText(/Step 1: "dry goods" → Flour, Salt/),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByText(
+            /Step 1 reworded: Mix the flour and salt together\./,
+          ),
+        ).toBeInTheDocument();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
     test('applies a matcher-only proposal and shows its notice (#1077)', async () => {
       const spy = vi
         .spyOn(eciperay.ai, 'linkIngredients')
