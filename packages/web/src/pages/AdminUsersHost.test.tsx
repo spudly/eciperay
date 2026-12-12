@@ -157,6 +157,128 @@ describe('AdminUsersHost (#978)', () => {
     expect(after[1]).not.toBeChecked();
   });
 
+  test('renders a delete action for other users but not for the signed-in admin (#1052)', async () => {
+    mockMe();
+    mockUsers();
+    await renderWithProviders(<AdminUsersHost />);
+    await screen.findByText('Melody Sorensen');
+    expect(
+      screen.getByRole('button', {name: 'Delete account for Melody Sorensen'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', {name: 'Delete account for Admin One'}),
+    ).not.toBeInTheDocument();
+  });
+
+  // Drives the DS page's delete confirmation (#1177): type the
+  // target's email, then press-and-hold the confirm button until
+  // the hold completes (1800 ms in the DS tracker).
+  const confirmDeletion = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.type(
+      screen.getByPlaceholderText('melody@example.com'),
+      'melody@example.com',
+    );
+    await user.pointer({
+      keys: '[MouseLeft>]',
+      target: screen.getByRole('button', {name: 'Delete account'}),
+    });
+  };
+
+  test('deleting a user calls the delete endpoint and removes the row without refetching', async () => {
+    mockMe();
+    let fetchCount = 0;
+    mockUsers(() => {
+      fetchCount += 1;
+    });
+    let deleteCount = 0;
+    server.use(
+      http.delete(`${API}/api/admin/users/user-2`, () => {
+        deleteCount += 1;
+        return HttpResponse.json({
+          user: users[1],
+          ownedData: {
+            recipes: 0,
+            meals: 0,
+            mealPlans: 0,
+            shareGrantsGiven: 0,
+            shareGrantsReceived: 0,
+            familyGrantsGiven: 0,
+            familyGrantsReceived: 0,
+          },
+          flaggedRealContent: false,
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    await renderWithProviders(<AdminUsersHost />);
+    await screen.findByText('Melody Sorensen');
+    await user.click(
+      screen.getByRole('button', {name: 'Delete account for Melody Sorensen'}),
+    );
+    expect(
+      await screen.findByText("Delete Melody Sorensen's account?"),
+    ).toBeInTheDocument();
+    await confirmDeletion(user);
+    expect(
+      await screen.findByText(
+        'Account deleted for Melody Sorensen.',
+        {},
+        {timeout: 5000},
+      ),
+    ).toBeInTheDocument();
+    expect(deleteCount).toBe(1);
+    expect(screen.queryByText('Melody Sorensen')).not.toBeInTheDocument();
+    expect(fetchCount).toBe(1);
+  });
+
+  test('a 409 real-content refusal shows the failure toast, keeps the row, and does not retry with confirmation', async () => {
+    mockMe();
+    mockUsers();
+    let deleteCount = 0;
+    let deleteBody: unknown;
+    server.use(
+      http.delete(`${API}/api/admin/users/user-2`, async ({request}) => {
+        deleteCount += 1;
+        deleteBody = await request.text();
+        return HttpResponse.json(
+          {
+            user: users[1],
+            ownedData: {
+              recipes: 3,
+              meals: 0,
+              mealPlans: 1,
+              shareGrantsGiven: 0,
+              shareGrantsReceived: 0,
+              familyGrantsGiven: 0,
+              familyGrantsReceived: 0,
+            },
+            flaggedRealContent: true,
+          },
+          {status: 409},
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    await renderWithProviders(<AdminUsersHost />);
+    await screen.findByText('Melody Sorensen');
+    await user.click(
+      screen.getByRole('button', {name: 'Delete account for Melody Sorensen'}),
+    );
+    await confirmDeletion(user);
+    expect(
+      await screen.findByText(
+        "Couldn't delete the account for Melody Sorensen. Please try again.",
+        {},
+        {timeout: 5000},
+      ),
+    ).toBeInTheDocument();
+    // Exactly one unconfirmed call: the host never retries with
+    // confirmRealContent, so the flagged account is not deleted.
+    expect(deleteCount).toBe(1);
+    expect(deleteBody ?? '').not.toContain('confirmRealContent');
+    expect(screen.getByText('Melody Sorensen')).toBeInTheDocument();
+  });
+
   test('a failed list load renders the load-failed state with retry', async () => {
     mockMe();
     let calls = 0;

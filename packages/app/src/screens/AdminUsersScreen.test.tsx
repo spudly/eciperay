@@ -11,6 +11,7 @@ jest.mock('../lib/api');
 const mockUsers = eciperay.admin.users as jest.Mock;
 const mockSetAdminRole = eciperay.admin.setAdminRole as jest.Mock;
 const mockSetQaRole = eciperay.admin.setQaRole as jest.Mock;
+const mockDeleteUser = eciperay.admin.deleteUser as jest.Mock;
 
 const users = [
   {
@@ -65,6 +66,19 @@ describe('AdminUsersScreen (#978)', () => {
         user: {...users[1], isInternalTest: value},
       }),
     );
+    mockDeleteUser.mockImplementation(async () => ({
+      user: users[1],
+      ownedData: {
+        recipes: 0,
+        meals: 0,
+        mealPlans: 0,
+        shareGrantsGiven: 0,
+        shareGrantsReceived: 0,
+        familyGrantsGiven: 0,
+        familyGrantsReceived: 0,
+      },
+      flaggedRealContent: false,
+    }));
   });
 
   test('renders the users from the admin endpoint', async () => {
@@ -108,6 +122,81 @@ describe('AdminUsersScreen (#978)', () => {
         "Couldn't add the QA role to Melody Sorensen. Please try again.",
       ),
     ).toBeTruthy();
+  });
+
+  test('renders a delete action for other users but not for the signed-in admin (#1052)', async () => {
+    const utils = await renderWithProviders(<AdminUsersScreen />);
+    await utils.findByText('Melody Sorensen');
+    expect(
+      utils.getByRole('button', {name: 'Delete account for Melody Sorensen'}),
+    ).toBeTruthy();
+    expect(
+      utils.queryByRole('button', {name: 'Delete account for Test User'}),
+    ).toBeNull();
+  });
+
+  // Drives the DS page's delete confirmation (#1177): type the
+  // target's email, then press-and-hold the dialog's confirm
+  // button (the last 'Delete account' text in the tree) until the
+  // hold completes (1800 ms in the DS tracker).
+  const confirmDeletion = async (
+    utils: Awaited<ReturnType<typeof renderWithProviders>>,
+  ) => {
+    await fireEvent.changeText(
+      utils.getByPlaceholderText('melody@example.com'),
+      'melody@example.com',
+    );
+    const confirmButtons = utils.getAllByText('Delete account');
+    await fireEvent(confirmButtons[confirmButtons.length - 1]!, 'pressIn');
+  };
+
+  test('deleting a user calls the delete endpoint and removes the row', async () => {
+    const utils = await renderWithProviders(<AdminUsersScreen />);
+    await utils.findByText('Melody Sorensen');
+    await fireEvent.press(
+      utils.getByRole('button', {name: 'Delete account for Melody Sorensen'}),
+    );
+    expect(
+      await utils.findByText("Delete Melody Sorensen's account?"),
+    ).toBeTruthy();
+    await confirmDeletion(utils);
+    await waitFor(
+      () => {
+        expect(mockDeleteUser).toHaveBeenCalledWith('user-2');
+      },
+      {timeout: 5000},
+    );
+    expect(
+      await utils.findByText('Account deleted for Melody Sorensen.'),
+    ).toBeTruthy();
+    expect(utils.queryByText('Melody Sorensen')).toBeNull();
+  });
+
+  test('a 409 real-content refusal shows the failure toast, keeps the row, and does not retry with confirmation', async () => {
+    mockDeleteUser.mockRejectedValue(
+      Object.assign(new Error('API error 409'), {status: 409}),
+    );
+    const utils = await renderWithProviders(<AdminUsersScreen />);
+    await utils.findByText('Melody Sorensen');
+    await fireEvent.press(
+      utils.getByRole('button', {name: 'Delete account for Melody Sorensen'}),
+    );
+    await confirmDeletion(utils);
+    await waitFor(
+      () => {
+        expect(
+          utils.getByText(
+            "Couldn't delete the account for Melody Sorensen. Please try again.",
+          ),
+        ).toBeTruthy();
+      },
+      {timeout: 5000},
+    );
+    // Exactly one call, with no confirmRealContent argument: the
+    // flagged account is not deleted.
+    expect(mockDeleteUser).toHaveBeenCalledTimes(1);
+    expect(mockDeleteUser).toHaveBeenCalledWith('user-2');
+    expect(utils.getByText('Melody Sorensen')).toBeTruthy();
   });
 
   test('a failed list load renders the load-failed state', async () => {

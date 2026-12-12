@@ -50,6 +50,7 @@ export const eciperay = {
     users: jest.fn(),
     setAdminRole: jest.fn(),
     setQaRole: jest.fn(),
+    deleteUser: jest.fn(),
   },
   ai: {
     nutrition: jest.fn(),
