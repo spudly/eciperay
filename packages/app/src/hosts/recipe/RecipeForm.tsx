@@ -1,6 +1,5 @@
 /* eslint-disable max-lines -- shared recipe form host with dynamic ingredient/instruction lists */
 import {
-  applyIngredientLinkProposal,
   applyLinkProposalWithRepairs,
   compareVersionToParent,
   ensureIngredientRowKeys,

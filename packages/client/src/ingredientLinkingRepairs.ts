@@ -25,6 +25,7 @@ const signalForWarning = (
     return {
       kind: 'missing-ingredient',
       ingredientName: warning.ingredientName,
+      /* c8 ignore next -- stepNumber is minted from this same instruction list in computeRecipeWarnings, so the row is always present; the empty fallback is defensive only */
       ...(instruction ? {instructionId: instruction.key} : {}),
     };
   }

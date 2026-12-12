@@ -60,6 +60,26 @@ describe('collectMissingStepWarnings (#1083)', () => {
     ]);
   });
 
+  test('signal (b): a listed sauce ingredient is implicated when a step uses a sauce no step makes', () => {
+    const warnings = collectMissingStepWarnings(
+      [ing('i-1', 'pasta'), ing('i-2', 'tomato sauce')],
+      [
+        step('s-1', 'Boil the pasta.', 1, ['i-1']),
+        step('s-2', 'Pour the sauce over the pasta.', 2, ['i-1', 'i-2']),
+      ],
+    );
+    expect(warnings).toEqual([
+      {
+        kind: 'missing-step',
+        preparationTerm: 'sauce',
+        ingredientId: 'i-2',
+        ingredientName: 'tomato sauce',
+        instructionId: 's-2',
+        stepNumber: 2,
+      },
+    ]);
+  });
+
   test('signal (b): a recipe that makes its sauce never warns', () => {
     expect(
       collectMissingStepWarnings(
@@ -68,6 +88,46 @@ describe('collectMissingStepWarnings (#1083)', () => {
           step('s-1', 'Whisk the tomatoes into a sauce.', 1, ['i-1']),
           step('s-2', 'Pour the sauce over the pasta.', 2, ['i-2']),
         ],
+      ),
+    ).toEqual([]);
+  });
+
+  test('signal (a): two unmentioned ingredients sharing a preparation term warn once', () => {
+    const warnings = collectMissingStepWarnings(
+      [
+        ing('i-1', 'flour'),
+        ing('i-2', 'tomato sauce'),
+        ing('i-3', 'cheese sauce'),
+      ],
+      [step('s-1', 'Knead the flour into a dough.', 1, ['i-1'])],
+    );
+    expect(warnings).toEqual([
+      {
+        kind: 'missing-step',
+        preparationTerm: 'sauce',
+        ingredientId: 'i-2',
+        ingredientName: 'tomato sauce',
+      },
+    ]);
+  });
+
+  test('signal (b): stirring the sauce as a workpiece does not count as using a finished preparation', () => {
+    expect(
+      collectMissingStepWarnings(
+        [ing('i-1', 'pasta')],
+        [
+          step('s-1', 'Boil the pasta.', 1, ['i-1']),
+          step('s-2', 'Stir the sauce until it thickens.', 2, ['i-1']),
+        ],
+      ),
+    ).toEqual([]);
+  });
+
+  test('signal (a): instructions without stored references are treated as referencing nothing', () => {
+    expect(
+      collectMissingStepWarnings(
+        [ing('i-1', 'pizza dough')],
+        [{id: 's-1', body: 'Bake for 10 minutes.', stepNumber: 1}],
       ),
     ).toEqual([]);
   });

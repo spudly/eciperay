@@ -502,8 +502,8 @@ describe('linkIngredientsWithAi repair pass (#1083)', () => {
         makeRepairId: () => `repair-${++counter}`,
       },
     );
-    expect(proposal.repairs.source).toBe('ai');
-    expect(proposal.repairs.addedSteps).toEqual([
+    expect(proposal.repairs?.source).toBe('ai');
+    expect(proposal.repairs?.addedSteps).toEqual([
       {
         id: 'repair-1',
         body: 'Simmer the onion into a sauce.',
