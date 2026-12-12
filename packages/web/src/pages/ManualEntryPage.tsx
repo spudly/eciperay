@@ -4,9 +4,9 @@ import {
   uploadRecipeImage,
   useAnalytics,
   useAuth,
+  ManualEntryPage as ManualEntryShell,
 } from '@eciperay/client';
 import {useLingui} from '@lingui/react';
-import {ManualEntryPage as ManualEntryShell} from '@spudly/ui';
 import {useQueryClient} from '@tanstack/react-query';
 import {useNavigate} from 'react-router-dom';
 import type {RecipeInput} from '@eciperay/types';

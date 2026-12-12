@@ -3,11 +3,11 @@ import {
   uploadRecipeImageFromBase64,
   useAnalytics,
   useAuth,
+  ManualEntryPage,
 } from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import {CommonActions} from '@react-navigation/native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {ManualEntryPage} from '@spudly/ui';
 import {useQueryClient} from '@tanstack/react-query';
 import type {RecipeInput} from '@eciperay/types';
 
