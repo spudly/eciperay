@@ -75,10 +75,10 @@ export const resolveRecipeBylineAuthor = (recipe: {
 }): string | null => {
   if (recipe.provenance && recipe.provenance.source !== 'original') {
     const author = recipe.provenance.author?.trim();
-    return author ? author : null;
+    return author || null;
   }
   const ownerName = recipe.authorDisplayName?.trim();
-  return ownerName ? ownerName : null;
+  return ownerName || null;
 };
 
 export const recipeAttribution = (
