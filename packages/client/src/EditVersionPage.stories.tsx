@@ -32,6 +32,8 @@ const meta: Meta<typeof EditVersionPage> = {
 export default meta;
 type Story = StoryObj<typeof EditVersionPage>;
 
+const RECIPE_FORM_LABEL = 'Recipe form (host-composed)';
+
 function ShellWithEditName() {
   const [editName, setEditName] = useState('');
   return (
@@ -42,7 +44,7 @@ function ShellWithEditName() {
       editName={editName}
       onEditNameChange={setEditName}
     >
-      <Text>Recipe form (host-composed)</Text>
+      <Text>{RECIPE_FORM_LABEL}</Text>
     </EditVersionPage>
   );
 }
@@ -65,7 +67,7 @@ export const Default: Story = {
         showImportBanner
         parentVersionNumber={1}
       >
-        <Text>Recipe form (host-composed)</Text>
+        <Text>{RECIPE_FORM_LABEL}</Text>
       </EditVersionPage>
     </>
   ),
