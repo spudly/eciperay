@@ -1,5 +1,18 @@
 # @eciperay/app
 
+## 1.37.3
+
+### Patch Changes
+
+- c4a6dd6: Fix Android share delivery (#1097): MainActivity now wraps its
+  delegate in Expo's ReactActivityDelegateWrapper, the only dispatcher of
+  expo-share-intent's activity-lifecycle listener. Without it the launch intent
+  from a cold-start share (e.g. a URL shared from Chrome) was never captured
+  natively, so shares opened the app on Home instead of routing to the matching
+  import screen.
+- @eciperay/client@1.37.3
+  - @eciperay/types@1.37.3
+
 ## 1.37.2
 
 ### Patch Changes
