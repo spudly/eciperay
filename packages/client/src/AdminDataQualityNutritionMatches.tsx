@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- one cohesive section (candidate rows, match cards, and the section shell) in one module, mirroring the AdminDataQualityPage file convention */
 import {Button, Card, Col, Row, Text} from '@spudly/ui';
 
 /**

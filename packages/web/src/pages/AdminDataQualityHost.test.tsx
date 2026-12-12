@@ -558,6 +558,106 @@ describe('AdminDataQualityHost (#842)', () => {
     );
   });
 
+  test('confirming a nutrition match posts the candidate and drops the match (#1051)', async () => {
+    const nutritionMatch = {
+      nutritionId: 'nutrition-1',
+      ingredientName: 'hazelnut spread',
+      usageCount: 3,
+      candidates: [
+        {
+          candidateId: 'candidate-1',
+          provenance: 'usda_fdc',
+          sourceRef: '172000',
+          sourceDataset: 'sr_legacy',
+          sourceBrand: null,
+          matchedName: 'Hazelnut spread, ready-to-eat',
+          score: 0.55,
+          caloriesKcal: 541,
+          proteinG: 6,
+          carbsG: 58,
+          fiberG: 3,
+          fatG: 31,
+          sodiumMg: 40,
+        },
+      ],
+    };
+    server.use(
+      http.get(`${API}/api/admin/data-quality`, () =>
+        HttpResponse.json({
+          items: [queueItem],
+          nutritionMatches: [nutritionMatch],
+        }),
+      ),
+    );
+    let confirmBody: unknown;
+    mockAction('nutrition-matches/nutrition-1/confirm', body => {
+      confirmBody = body;
+    });
+    await renderWithProviders(<AdminDataQualityHost />);
+    const confirmButton = await screen.findByRole('button', {
+      name: 'Confirm match Hazelnut spread, ready-to-eat for hazelnut spread',
+    });
+    await userEvent.click(confirmButton);
+    await waitFor(() => {
+      expect(confirmBody).toEqual({candidateId: 'candidate-1'});
+    });
+    await waitFor(() => {
+      expect(
+        screen.queryByText('Nutrition matches to confirm'),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  test('keeping the AI estimate posts the reject and drops the match (#1051)', async () => {
+    const nutritionMatch = {
+      nutritionId: 'nutrition-2',
+      ingredientName: 'tahini',
+      usageCount: 1,
+      candidates: [
+        {
+          candidateId: 'candidate-2',
+          provenance: 'open_food_facts',
+          sourceRef: '0048151626516',
+          sourceDataset: null,
+          sourceBrand: 'Seed Co',
+          matchedName: 'Tahini paste',
+          score: 0.5,
+          caloriesKcal: 595,
+          proteinG: 17,
+          carbsG: 21,
+          fiberG: 9,
+          fatG: 54,
+          sodiumMg: 35,
+        },
+      ],
+    };
+    server.use(
+      http.get(`${API}/api/admin/data-quality`, () =>
+        HttpResponse.json({
+          items: [queueItem],
+          nutritionMatches: [nutritionMatch],
+        }),
+      ),
+    );
+    let rejectCalls = 0;
+    mockAction('nutrition-matches/nutrition-2/reject', () => {
+      rejectCalls += 1;
+    });
+    await renderWithProviders(<AdminDataQualityHost />);
+    const keepButton = await screen.findByRole('button', {
+      name: 'Keep AI estimate for tahini',
+    });
+    await userEvent.click(keepButton);
+    await waitFor(() => {
+      expect(rejectCalls).toBe(1);
+    });
+    await waitFor(() => {
+      expect(
+        screen.queryByText('Nutrition matches to confirm'),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   test('an empty queue renders the DS empty state', async () => {
     server.use(
       http.get(`${API}/api/admin/data-quality`, () =>
