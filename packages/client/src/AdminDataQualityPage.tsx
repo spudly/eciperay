@@ -230,37 +230,51 @@ const ISSUE_KINDS = Object.keys(
 /** How a source's detail field behaves in the provenance editor. */
 type ProvenanceDetailKind = 'url' | 'free-text' | 'none';
 
-const adminDataQualityProvenanceOptions: {
-  value: AdminDataQualityProvenanceSource;
-  label: string;
-  detail: ProvenanceDetailKind;
-  detailLabel?: string;
-}[] = [
-  {value: 'original', label: 'Original', detail: 'none'},
-  {value: 'ai_generated', label: 'AI generated', detail: 'none'},
-  {
-    value: 'import_url',
-    label: 'Imported from a URL',
-    detail: 'url',
-    detailLabel: 'Source URL',
-  },
-  {
-    value: 'import_cookbook_photo',
-    label: 'Imported from a cookbook photo',
-    detail: 'free-text',
-    detailLabel: 'Cookbook',
-  },
-  {value: 'import_text', label: 'Imported from text', detail: 'none'},
-  {value: 'import_bulk', label: 'Bulk import', detail: 'none'},
-  {value: 'shared_clone', label: 'Shared copy', detail: 'none'},
-  {
-    value: 'other',
-    label: 'Other',
-    detail: 'free-text',
-    detailLabel: 'Source detail',
-  },
-  {value: 'unknown', label: 'Unknown', detail: 'none'},
-];
+/**
+ * One provenance source's editor shape: a source whose detail kind is
+ * not 'none' always carries the label for its detail field, so the
+ * editor never needs a fallback label.
+ */
+type AdminDataQualityProvenanceOption =
+  | {
+      value: AdminDataQualityProvenanceSource;
+      label: string;
+      detail: 'none';
+    }
+  | {
+      value: AdminDataQualityProvenanceSource;
+      label: string;
+      detail: Exclude<ProvenanceDetailKind, 'none'>;
+      detailLabel: string;
+    };
+
+const adminDataQualityProvenanceOptions: AdminDataQualityProvenanceOption[] =
+  [
+    {value: 'original', label: 'Original', detail: 'none'},
+    {value: 'ai_generated', label: 'AI generated', detail: 'none'},
+    {
+      value: 'import_url',
+      label: 'Imported from a URL',
+      detail: 'url',
+      detailLabel: 'Source URL',
+    },
+    {
+      value: 'import_cookbook_photo',
+      label: 'Imported from a cookbook photo',
+      detail: 'free-text',
+      detailLabel: 'Cookbook',
+    },
+    {value: 'import_text', label: 'Imported from text', detail: 'none'},
+    {value: 'import_bulk', label: 'Bulk import', detail: 'none'},
+    {value: 'shared_clone', label: 'Shared copy', detail: 'none'},
+    {
+      value: 'other',
+      label: 'Other',
+      detail: 'free-text',
+      detailLabel: 'Source detail',
+    },
+    {value: 'unknown', label: 'Unknown', detail: 'none'},
+  ];
 
 function provenanceOption(source: AdminDataQualityProvenanceSource) {
   return adminDataQualityProvenanceOptions.find(
@@ -528,6 +542,7 @@ export function AdminDataQualityPage({
     setPendingOperation({recipeId, operation});
     setFailedOperation(null);
     setToastOperation(null);
+    let succeeded: boolean;
     try {
       const result = await action();
       if (result === false) {
@@ -536,13 +551,13 @@ export function AdminDataQualityPage({
         setFailedOperation(null);
         setToastOperation(operation);
       }
-      return result !== false;
+      succeeded = result !== false;
     } catch {
       setFailedOperation(operation);
-      return false;
-    } finally {
-      setPendingOperation(null);
+      succeeded = false;
     }
+    setPendingOperation(null);
+    return succeeded;
   };
 
   const isOperationPending = (
@@ -560,11 +575,20 @@ export function AdminDataQualityPage({
 
   const selectedOption = provenanceOption(provenanceSource);
   const detailKind = selectedOption?.detail ?? 'none';
+  // The option carrying the detail field, when the selected source
+  // has one: the union above guarantees its `detailLabel` exists, so
+  // the field renders with no fallback label. Null when the selected
+  // source has no detail field (or is not a known source).
+  const detailFieldOption =
+    selectedOption && selectedOption.detail !== 'none'
+      ? selectedOption
+      : null;
   const urlDetailInvalid =
     detailKind === 'url' && !isValidHttpUrl(provenanceDetail);
 
+  // The Save button is disabled while `urlDetailInvalid`, so this
+  // handler only ever runs with a valid (or non-URL) detail.
   const handleSaveProvenance = (row: AdminDataQualityRow) => {
-    if (urlDetailInvalid) return;
     const detail =
       detailKind === 'none'
         ? null
@@ -611,15 +635,15 @@ export function AdminDataQualityPage({
     ) : null;
 
   const renderProvenanceDetailField = () =>
-    detailKind === 'none' ? null : (
+    detailFieldOption === null ? null : (
       <TextField
-        label={selectedOption?.detailLabel ?? 'Source detail'}
+        label={detailFieldOption.detailLabel}
         placeholder={
           detailKind === 'url' ? 'https://example.com/recipe' : undefined
         }
         value={provenanceDetail}
         onChangeText={setProvenanceDetail}
-        accessibilityLabel={selectedOption?.detailLabel ?? 'Source detail'}
+        accessibilityLabel={detailFieldOption.detailLabel}
       />
     );
 

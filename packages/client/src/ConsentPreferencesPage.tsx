@@ -142,25 +142,19 @@ export function ConsentPreferencesPage({
               <ButtonRow>
                 <Button
                   variant="primary"
-                  onPress={() => {
-                    /* noop */
-                  }}
+                  disabled
                 >
                   {pageCopy.acceptLabel}
                 </Button>
                 <Button
                   variant="secondary"
-                  onPress={() => {
-                    /* noop */
-                  }}
+                  disabled
                 >
                   {pageCopy.declineLabel}
                 </Button>
                 <Button
                   variant="secondary"
-                  onPress={() => {
-                    /* noop */
-                  }}
+                  disabled
                 >
                   {pageCopy.withdrawLabel}
                 </Button>
