@@ -1,6 +1,5 @@
 /* eslint-disable max-lines -- single cohesive page component (queue list, filter/grouping, provenance editor, and action state in one definition); splitting it would scatter one page across files (#902 T4) */
 import {useState} from 'react';
-
 import {
   AdminSectionNav,
   type AdminSectionNavData,
@@ -117,7 +116,7 @@ import {
  */
 export type AdminDataQualityOperationResult = unknown;
 
-export type AdminDataQualityIssueKind =
+type AdminDataQualityIssueKind =
   | 'no-image'
   | 'no-provenance'
   | 'never-linked'
@@ -211,7 +210,7 @@ export type AdminDataQualityPendingOperation = {
   operation: AdminDataQualityFailedOperation;
 };
 
-export const adminDataQualityIssueKindLabels: Record<
+const adminDataQualityIssueKindLabels: Record<
   AdminDataQualityIssueKind,
   string
 > = {
@@ -231,7 +230,7 @@ const ISSUE_KINDS = Object.keys(
 /** How a source's detail field behaves in the provenance editor. */
 type ProvenanceDetailKind = 'url' | 'free-text' | 'none';
 
-export const adminDataQualityProvenanceOptions: {
+const adminDataQualityProvenanceOptions: {
   value: AdminDataQualityProvenanceSource;
   label: string;
   detail: ProvenanceDetailKind;
@@ -293,6 +292,15 @@ function warningLabel(warning: AdminDataQualityWarning): string {
 }
 
 const LOADING_ROW_KEYS = ['loading-1', 'loading-2', 'loading-3'] as const;
+
+const actionLabels = {
+  cancel: 'Cancel',
+  saveProvenance: 'Save provenance',
+  generateImage: 'Generate image',
+  runLinking: 'Run linking',
+  reword: 'Reword',
+  makePublic: 'Make public',
+} as const;
 
 export type AdminDataQualityPageProps = {
   /**
@@ -362,6 +370,126 @@ export type AdminDataQualityPageProps = {
    */
   initialEditingProvenanceRecipeId?: string | null;
 };
+
+function AdminDataQualityRowHeader({row}: {row: AdminDataQualityRow}) {
+  return (
+    <>
+      <Row
+        gap="m"
+        wrap
+      >
+        {row.imageUrl ? (
+          <Thumbnail
+            variant="row"
+            src={row.imageUrl}
+            accessibilityLabel={row.title}
+          />
+        ) : null}
+        <Col
+          gap="xs"
+          grow
+          shrink
+          flexBasis={0}
+          minWidth={0}
+        >
+          <Text
+            variant="strong"
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
+            {row.title}
+          </Text>
+          <Text
+            variant="hint"
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
+            {row.ownerEmail}
+          </Text>
+          <Text
+            variant="hint"
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
+            {row.visibility}
+            {' · '}
+            {row.provenance
+              ? `Provenance: ${provenanceOption(row.provenance.source)?.label ?? row.provenance.source}${row.provenance.detail ? ` — ${row.provenance.detail}` : ''}`
+              : 'Provenance: Not set'}
+          </Text>
+        </Col>
+      </Row>
+      <Row
+        gap="s"
+        wrap
+      >
+        {row.issues.map(kind => (
+          <Badge
+            key={kind}
+            tone="warning"
+          >
+            {adminDataQualityIssueKindLabels[kind]}
+          </Badge>
+        ))}
+      </Row>
+    </>
+  );
+}
+
+function AdminDataQualityImageAndLinkingActions({
+  row,
+  generateImagePending,
+  runLinkingPending,
+  runOperation,
+  onGenerateImage,
+  onRunLinking,
+}: {
+  row: AdminDataQualityRow;
+  generateImagePending: boolean;
+  runLinkingPending: boolean;
+  runOperation: (
+    operation: AdminDataQualityFailedOperation,
+    recipeId: string,
+    action: () => AdminDataQualityOperationResult,
+  ) => Promise<boolean>;
+  onGenerateImage: (recipeId: string) => AdminDataQualityOperationResult;
+  onRunLinking: (recipeId: string) => AdminDataQualityOperationResult;
+}) {
+  return (
+    <>
+      {row.issues.includes('no-image') ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          loading={generateImagePending}
+          accessibilityLabel={`Generate image for ${row.title}`}
+          onPress={() => {
+            void runOperation('generateImage', row.recipeId, () =>
+              onGenerateImage(row.recipeId),
+            );
+          }}
+        >
+          {actionLabels.generateImage}
+        </Button>
+      ) : null}
+      {row.issues.includes('never-linked') ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          loading={runLinkingPending}
+          accessibilityLabel={`Run linking for ${row.title}`}
+          onPress={() => {
+            void runOperation('runLinking', row.recipeId, () =>
+              onRunLinking(row.recipeId),
+            );
+          }}
+        >
+          {actionLabels.runLinking}
+        </Button>
+      ) : null}
+    </>
+  );
+}
 
 export function AdminDataQualityPage({
   rows,
@@ -457,68 +585,8 @@ export function AdminDataQualityPage({
   );
 
   const renderRowHeader = (row: AdminDataQualityRow) => (
-    <>
-      <Row
-        gap="m"
-        wrap
-      >
-        {row.imageUrl ? (
-          <Thumbnail
-            variant="row"
-            src={row.imageUrl}
-            accessibilityLabel={row.title}
-          />
-        ) : null}
-        <Col
-          gap="xs"
-          grow
-          shrink
-          flexBasis={0}
-          minWidth={0}
-        >
-          <Text
-            variant="strong"
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            {row.title}
-          </Text>
-          <Text
-            variant="hint"
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            {row.ownerEmail}
-          </Text>
-          <Text
-            variant="hint"
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            {row.visibility}
-            {' · '}
-            {row.provenance
-              ? `Provenance: ${provenanceOption(row.provenance.source)?.label ?? row.provenance.source}${row.provenance.detail ? ` — ${row.provenance.detail}` : ''}`
-              : 'Provenance: Not set'}
-          </Text>
-        </Col>
-      </Row>
-      <Row
-        gap="s"
-        wrap
-      >
-        {row.issues.map(kind => (
-          <Badge
-            key={kind}
-            tone="warning"
-          >
-            {adminDataQualityIssueKindLabels[kind]}
-          </Badge>
-        ))}
-      </Row>
-    </>
+    <AdminDataQualityRowHeader row={row} />
   );
-
   const renderRowWarnings = (row: AdminDataQualityRow) =>
     row.warnings.length > 0 ? (
       <Col gap="xs">
@@ -567,7 +635,7 @@ export function AdminDataQualityPage({
         }}
         accessibilityLabel="Cancel provenance edit"
       >
-        Cancel
+        {actionLabels.cancel}
       </Button>
       <Button
         variant="primary"
@@ -578,7 +646,7 @@ export function AdminDataQualityPage({
         }}
         accessibilityLabel={`Save provenance for ${row.title}`}
       >
-        Save provenance
+        {actionLabels.saveProvenance}
       </Button>
     </Row>
   );
@@ -605,40 +673,15 @@ export function AdminDataQualityPage({
   );
 
   const renderImageAndLinkingActions = (row: AdminDataQualityRow) => (
-    <>
-      {row.issues.includes('no-image') ? (
-        <Button
-          size="sm"
-          variant="secondary"
-          loading={isOperationPending(row, 'generateImage')}
-          accessibilityLabel={`Generate image for ${row.title}`}
-          onPress={() => {
-            void runOperation('generateImage', row.recipeId, () =>
-              onGenerateImage(row.recipeId),
-            );
-          }}
-        >
-          Generate image
-        </Button>
-      ) : null}
-      {row.issues.includes('never-linked') ? (
-        <Button
-          size="sm"
-          variant="secondary"
-          loading={isOperationPending(row, 'runLinking')}
-          accessibilityLabel={`Run linking for ${row.title}`}
-          onPress={() => {
-            void runOperation('runLinking', row.recipeId, () =>
-              onRunLinking(row.recipeId),
-            );
-          }}
-        >
-          Run linking
-        </Button>
-      ) : null}
-    </>
+    <AdminDataQualityImageAndLinkingActions
+      row={row}
+      generateImagePending={isOperationPending(row, 'generateImage')}
+      runLinkingPending={isOperationPending(row, 'runLinking')}
+      runOperation={runOperation}
+      onGenerateImage={onGenerateImage}
+      onRunLinking={onRunLinking}
+    />
   );
-
   const renderProvenanceButton = (row: AdminDataQualityRow) => (
     <Button
       size="sm"
@@ -665,7 +708,7 @@ export function AdminDataQualityPage({
           );
         }}
       >
-        Reword
+        {actionLabels.reword}
       </Button>
     ) : null;
 
@@ -683,7 +726,7 @@ export function AdminDataQualityPage({
           );
         }}
       >
-        Make public
+        {actionLabels.makePublic}
       </Button>
     );
 

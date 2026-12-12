@@ -1,6 +1,5 @@
 /* eslint-disable max-lines -- single cohesive page component (step state, section derivation, and render in one definition); splitting it would scatter one page across files (#902 T4) */
 import type {GestureResponderEvent} from 'react-native';
-
 import {
   Col,
   FullScreenShell,

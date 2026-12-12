@@ -62,7 +62,7 @@ const pageCopy = {
   withdrawLabel: 'Withdraw',
 };
 
-export type ConsentPreferencesPageChoice = 'accepted' | 'declined' | null;
+type ConsentPreferencesPageChoice = 'accepted' | 'declined' | null;
 
 export type ConsentPreferencesPageProps = {
   /**

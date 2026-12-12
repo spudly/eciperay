@@ -95,6 +95,12 @@ import {
  * on a spinner.
  */
 
+const sessionActionLabels = {
+  cancel: 'Cancel',
+  refinePlan: 'Refine plan',
+  cancelSession: 'Cancel session',
+} as const;
+
 export type AiSessionPageConfig = {
   title: string;
   intro: string;
@@ -106,10 +112,7 @@ export type AiSessionPageConfig = {
   finalizePendingLabel: string;
 };
 
-export type AiSessionPageMessage = {
-  role: 'user' | 'assistant';
-  content: string;
-};
+type AiSessionPageMessage = {role: 'user' | 'assistant'; content: string};
 
 export type AiSessionPageSession = {
   /** The host-resolved phase label ("Planning", "Preview ready", …). */
@@ -266,7 +269,7 @@ export function AiSessionPage({
               ghost
               onPress={onEmptyCancel}
             >
-              Cancel
+              {sessionActionLabels.cancel}
             </Button>
             <Button
               variant="primary"
@@ -315,7 +318,7 @@ export function AiSessionPage({
                   onSendMessage(followUp);
                 }}
               >
-                Refine plan
+                {sessionActionLabels.refinePlan}
               </Button>
               <Button
                 variant="primary"
@@ -360,7 +363,7 @@ export function AiSessionPage({
             disabled={busy}
             accessibilityLabel="Cancel session"
           >
-            Cancel session
+            {sessionActionLabels.cancelSession}
           </Button>
         ) : null}
       </SessionShell>
