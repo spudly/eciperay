@@ -180,7 +180,9 @@ describe('AdminUsersHost (#978)', () => {
     );
     await user.pointer({
       keys: '[MouseLeft>]',
-      target: screen.getByRole('button', {name: 'Delete account'}),
+      // The hold button's accessible name carries its live hold
+      // progress ("0 Delete account", rising as the hold runs).
+      target: screen.getByRole('button', {name: /Delete account$/}),
     });
   };
 
