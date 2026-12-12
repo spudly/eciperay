@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- single cohesive page component (step state, section derivation, and render in one definition); splitting it would scatter one page across files (#902 T4) */
+import type {FC} from 'react';
 import type {GestureResponderEvent} from 'react-native';
 import {
   Col,
@@ -14,99 +15,23 @@ import {
 } from '@spudly/ui';
 
 /**
- * CookingModePage (#997, DS #1137 migration; inlined #1119): the single-recipe
- * cooking mode page.
- *
- * This is the page's ONLY host module (Stephen, 2026-12-09: one host copy per
- * migrated page) — it lives in @eciperay/client (#1033, the shared package both
- * hosts already depend on), with its fixtures, stories, and test beside it,
- * once. There is no second copy in either host package: web's CookingModeHost
- * and native's CookingModeScreen both render this module imported from
- * @eciperay/client.
- *
- * Until #1119 this module delegated to the DS-exported page view, because
- * @spudly/ui exported pages only and the widgets/views this page composes lived
- * at internal DS paths. @spudly/ui v18 removes the page (DS #1163) and exports
- * the widgets and views from the package root (DS #1150 + the #1162/#1164
- * host-inlining tranche), so this module now carries the full implementation —
- * inlined from the DS v17.2 page source, composed from the v18 root exports —
- * in this same single host module. The one piece v18 does not export is the DS
- * pages-shared StepNavControls composition; it is inlined below from its DS
- * source (PrevNextNav
- *
- * - StepDots, both v18 root exports). Behavior is exactly the DS page's.
+ * CookingModePage (#997, DS #1137 migration; inlined #1119): the
+ * single-recipe cooking mode page and its ONLY host module (Stephen,
+ * 2026-12-09: one host copy per migrated page) — it lives in
+ * @eciperay/client (#1033) with its fixtures, stories, and test beside
+ * it; both hosts render this module. Until #1119 it delegated to the
+ * DS-exported page view; @spudly/ui v18 removes the page (DS #1163) and
+ * exports the widgets/views from the package root (DS #1150), so the
+ * implementation is inlined here from the DS v17.2 page source.
  */
 /**
- * CookingModePage (#438 Part 3): the single-recipe cooking mode — the
- * page-level sibling of MealCookingModePage for one recipe's steps, with the
- * recipe's scaled-ingredients panel riding the overlay between the step label
- * and the body.
- *
- * Why this page exists: the Part 0 audit dispositioned the recipe cooking
- * view's widget imports (StepDots, PrevNextNav, Text) as COVERAGE — the host
- * composed them itself because the design system had a meal cooking page but no
- * recipe cooking page. That supersedes the older G9 note (recorded on
- * MealCookingModePage) that the recipe mode's parts family stays app-side: the
- * step shell, the ingredients panel, and the navigation now compose here. What
- * stays app-side is the swipe shell the host wraps around the mode and the step
- * / scaling computations — gestures and business logic, not presentation.
- *
- * The contract mirrors MealCookingModePage's: step progression is controlled —
- * steps cross as view-models, `stepIndex` as a prop, prev / next / done as bare
- * callbacks; the screen keeps the index and its clamping. Differences from the
- * meal page, both inherited from the recipe view this ports:
- *
- * - The step label reads the step's position among step rows ("Step 2 of 5"): one
- *   recipe's steps never restart numbering, so there is no combined-sequence
- *   position to reconcile (the meal page's eciperay#324 concern does not
- *   arise). For flat recipes this equals the step's own stepNumber; with
- *   heading rows (#1081) it counts step rows only, so headings never consume a
- *   number.
- * - The scaled-ingredients panel renders between the step label and the body
- *   through StepOverlay's accessory slot: heading and lines cross pre-composed
- *   (the host scales and formats), rendered by ScaledIngredientsView.
- * - Recipe sections (#1081, eciperay #896 tranche 2): `steps` may carry heading
- *   rows (kind "heading", text in `body`). Headings are never a stoppable step
- *   and never count in progress: `stepIndex` indexes step rows only. The
- *   current section's heading renders as a banner on ALL steps of the section,
- *   and a step's `title` renders as its step title.
- * - Per-step ingredients (#919): a step may carry its own panel, which wins over
- *   the page-level panel for that step — an explicit null on a step hides the
- *   panel for that step, and a step without the field falls back to the
- *   page-level panel, so a recipe with no per-step panels renders the full list
- *   on every step exactly as before. A host-supplied "mise en place" group for
- *   the unreferenced ingredients of a partially linked recipe is just the first
- *   step's own panel — nothing here swallows a panel supplied for a step's
- *   position.
- * - Bounds follow the same page convention as the meal page: the back control is
- *   omitted on the first step, Next disables on the last, and an out-of-range
- *   index renders nothing.
- * - Swipe navigation (#982): the page accepts the host's responder handlers
- *   (`onResponderGrant` / `onResponderRelease`) and renders every state inside
- *   SwipeShellView — the DS flex-fill shell — within the full-screen frame, so
- *   the host's own swipe shell (a host View with an inline flex style
- *   forwarding the same handlers) is deleted. The swipe interpretation stays
- *   host-side, as before: the host's hook records the grant's position and
- *   settles next/prev on release; the page owns the frame and the forwarding
- *   only.
- * - Loading (#874, following the #278 pattern): while `loading`, the page renders
- *   a skeleton in the full-screen shell — a title bone, a step-label bone, and
- *   body-line bones inside a LoadingScope — so the host can mount the page
- *   before the recipe's steps resolve instead of gating on a spinner. The
- *   loading state is checked before the out-of-range rule: a host in this state
- *   may legitimately hold no steps yet.
- *
- * The cook-log form (#871, following the #687 pattern on
- * RecipeDetailPage/RecipesPage): the form is rendered by the page itself — the
- * DS RatingForm in its dark variant (the variant built for this dark overlay),
- * driven by the top-level `cookLogForm` data prop. While the form data is
- * present, the form replaces the step view entirely — the same
- * replacement-state semantics both hosts used for their local forms. The form's
- * rating/notes state stays inside the form; only the submit view-model, the
- * skip intent, and the pending flag cross the boundary. The open/closed state,
- * the mutation, and navigation stay host-side: the host opens the form from its
- * Done handling by passing the prop, and exits cooking mode from its own onSkip
- * / submit-success handling.
+ * CookingModePage (#438 Part 3): controlled step progression — steps cross
+ * as view-models, `stepIndex` as a prop, prev/next/done as bare callbacks;
+ * the host keeps the index and its clamping, plus the swipe interpretation
+ * and scaling computations (gestures and business logic stay app-side).
+ * Heading rows, per-step panels, swipe, loading, and the cook-log form are
+ * contracted on the props below (#1081, #919, #982, #874, #871); the step
+ * label counts step rows only, so headings never consume a number.
  */
 
 export type CookingModePageStep = {
@@ -235,7 +160,7 @@ export type CookingModePageProps = {
  * host copy lives here, composed from the exported PrevNextNav and StepDots
  * widgets.
  */
-function StepNavControls(props: {
+type StepNavControlsProps = {
   /** The total number of steps; the progress dots render one per step. */
   count: number;
   /**
@@ -247,7 +172,9 @@ function StepNavControls(props: {
   onPrev: () => void;
   /** Moves to the next step; the control is disabled on the last step. */
   onNext: () => void;
-}) {
+};
+
+const StepNavControls: FC<StepNavControlsProps> = props => {
   return (
     <>
       <StepDots
@@ -263,9 +190,9 @@ function StepNavControls(props: {
       />
     </>
   );
-}
+};
 
-export function CookingModePage(props: CookingModePageProps) {
+export const CookingModePage: FC<CookingModePageProps> = props => {
   const {
     recipeTitle,
     steps,
@@ -410,4 +337,4 @@ export function CookingModePage(props: CookingModePageProps) {
       </SwipeShellView>
     </FullScreenShell>
   );
-}
+};
