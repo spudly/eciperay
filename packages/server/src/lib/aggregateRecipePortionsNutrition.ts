@@ -19,9 +19,13 @@ export type RecipePortionNutritionInput = {
   preparedWeightG: number | null;
   nutritionStatus: string | null;
   accessLost?: boolean;
+  containsAiEstimate?: boolean;
+  containsOffValues?: boolean;
 };
 
 type MacroTotals = {
+  containsAiEstimate: boolean;
+  containsOffValues: boolean;
   calories: number;
   proteinG: number;
   carbsG: number;
@@ -38,6 +42,8 @@ type MacroTotals = {
 };
 
 const emptyTotals = (): MacroTotals => ({
+  containsAiEstimate: false,
+  containsOffValues: false,
   calories: 0,
   proteinG: 0,
   carbsG: 0,
@@ -73,6 +79,8 @@ export const scalePortion = (
   const weightScale =
     portion.recipeServings > 0 ? portion.servings / portion.recipeServings : 0;
   return {
+    containsAiEstimate: portion.containsAiEstimate ?? false,
+    containsOffValues: portion.containsOffValues ?? false,
     calories: (portion.calories ?? 0) * portion.servings,
     proteinG: (portion.proteinG ?? 0) * portion.servings,
     carbsG: (portion.carbsG ?? 0) * portion.servings,
@@ -93,6 +101,8 @@ export const scalePortion = (
 };
 
 const addTotals = (a: MacroTotals, b: MacroTotals): MacroTotals => ({
+  containsAiEstimate: a.containsAiEstimate || b.containsAiEstimate,
+  containsOffValues: a.containsOffValues || b.containsOffValues,
   calories: a.calories + b.calories,
   proteinG: a.proteinG + b.proteinG,
   carbsG: a.carbsG + b.carbsG,
@@ -109,6 +119,8 @@ const multiplyTotals = (
   totals: MacroTotals,
   quantity: number,
 ): MacroTotals => ({
+  containsAiEstimate: totals.containsAiEstimate,
+  containsOffValues: totals.containsOffValues,
   calories: totals.calories * quantity,
   proteinG: totals.proteinG * quantity,
   carbsG: totals.carbsG * quantity,
@@ -169,6 +181,8 @@ const toAggregatedNutrition = (
 };
 
 const totalsFromAggregated = (nutrition: AggregatedNutrition): MacroTotals => ({
+  containsAiEstimate: nutrition.containsAiEstimate ?? false,
+  containsOffValues: nutrition.containsOffValues ?? false,
   calories: nutrition.calories,
   proteinG: nutrition.proteinG,
   carbsG: nutrition.carbsG,

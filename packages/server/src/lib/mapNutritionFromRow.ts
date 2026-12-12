@@ -24,7 +24,11 @@ export type NutritionColumns = Pick<
   | 'nutrition_status'
   | 'nutrition_disclaimer'
   | 'nutrition_updated_at'
-> & {servings: number};
+> & {
+  servings: number;
+  nutrition_has_ai_estimate?: boolean | null;
+  nutrition_has_off?: boolean | null;
+};
 
 export type CommunityRatingColumns = {
   community_rating_average: number | null;
@@ -72,6 +76,8 @@ export const mapNutritionInfoFromDetailRow = (
     nutrition_status: row.nutrition_status,
     nutrition_disclaimer: row.nutrition_disclaimer,
     nutrition_updated_at: row.nutrition_updated_at,
+    nutrition_has_ai_estimate: row.nutrition_has_ai_estimate,
+    nutrition_has_off: row.nutrition_has_off,
   });
 
 export const mapCommunityRatingFromRow = (

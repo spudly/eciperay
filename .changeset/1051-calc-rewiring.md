@@ -1,0 +1,6 @@
+---
+"@eciperay/server": patch
+"@eciperay/types": patch
+---
+
+Rewire nutrition calculation onto the per-ingredient cache (#1051, calc tranche). Recipe nutrition is now a deterministic sum of per-ingredient cached values — each ingredient resolved through the USDA → Open Food Facts → AI-estimate chain (stored AI estimates are re-checked against the real sources on every refresh, per the self-upgrade rule), converted from its quantity to grams, and scaled by its per-100g values — replacing the whole-recipe AI estimate, which is removed. Direct meal ingredients resolve through the same chain, and meal/plan aggregate totals propagate the provenance flags (`containsAiEstimate` / `containsOffValues` on `NutritionInfo` and `AggregatedNutrition`; `nutrition_has_ai_estimate` / `nutrition_has_off` and the `nutrition_id` link are now written on refresh and meal save). Ingredients whose quantity cannot be converted to grams (count units such as cloves) do not contribute, rather than receiving an invented weight; a recipe or meal entry with no contributing ingredient stores failed nutrition instead of fabricated numbers. No backfill: existing recipes and meals keep their stored values until their next edit or refresh. The Data Quality matching-confirmation flow and the UI flagging/attribution surfaces remain later tranches of #1051.
