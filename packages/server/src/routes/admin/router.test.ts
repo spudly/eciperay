@@ -147,6 +147,15 @@ const routeQueries = (
     if (text.includes('max(version_number)')) {
       return Promise.resolve(makeQueryResult([{max: 1}]));
     }
+    if (text.includes('select id from ingredients where recipe_version_id')) {
+      // The new-version save validates instruction references against
+      // the version's ingredients (#643); the fixture ingredients are
+      // inserted with their ids preserved, so every requested id rows.
+      const requested = (params?.[1] ?? []) as string[];
+      return Promise.resolve(
+        makeQueryResult(requested.map(id => ({id}))),
+      );
+    }
     if (text.includes('insert into recipe_versions')) {
       return Promise.resolve(
         opts.versionEmpty

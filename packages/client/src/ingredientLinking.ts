@@ -189,6 +189,24 @@ export type IngredientLinkProposal = {
  * and each step's references are re-ordered to ingredient-list order;
  * steps the proposal omits keep their current references.
  */
+const applyProposalToInstruction = (
+  ingredients: FormIngredientRow[],
+  instruction: FormInstructionRow,
+  proposed: string[] | undefined,
+  reworded: string | undefined,
+): FormInstructionRow => {
+  if (!proposed && reworded === undefined) return instruction;
+  return {
+    ...instruction,
+    ...(proposed
+      ? {ingredientReferences: orderedIngredientReferences(ingredients, proposed)}
+      : {}),
+    // #1081: accepting the proposal also accepts its rewordings (never
+    // silently — only on the author's explicit acceptance in the editor).
+    ...(reworded === undefined ? {} : {body: reworded}),
+  };
+};
+
 export const applyIngredientLinkProposal = (
   ingredients: FormIngredientRow[],
   instructions: FormInstructionRow[],
@@ -198,29 +216,13 @@ export const applyIngredientLinkProposal = (
     proposal.links.map(link => [link.instructionId, link.ingredientIds]),
   );
   const rewordedByInstructionKey = new Map(
-    (proposal.rewordedSteps ?? []).map(step => [step.instructionId, step.text]),
+    (proposal.rewordedSteps ?? []).map(step => [step.instructionId, step.text]));
+  return instructions.map(instruction =>
+    applyProposalToInstruction(
+      ingredients,
+      instruction,
+      byInstructionKey.get(instruction.key),
+      rewordedByInstructionKey.get(instruction.key),
+    ),
   );
-  return instructions.map(instruction => {
-    const proposed = byInstructionKey.get(instruction.key);
-    const reworded = rewordedByInstructionKey.get(instruction.key);
-    if (!proposed && reworded === undefined) {
-      return instruction;
-    }
-    return {
-      ...instruction,
-      ...(proposed
-        ? {
-            ingredientReferences: orderedIngredientReferences(
-              ingredients,
-              proposed,
-            ),
-          }
-        : {}),
-      // #1081: accepting the proposal also accepts its rewordings —
-      // the step body in form state becomes the proposed text. It is
-      // never applied silently: this runs only on the author's
-      // explicit "suggest links" acceptance in the editor.
-      ...(reworded !== undefined ? {body: reworded} : {}),
-    };
-  });
 };

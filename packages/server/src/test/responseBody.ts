@@ -92,6 +92,7 @@ export type ResponseBody = {
   reply: ResponseBody;
   requiredPlan: ResponseBody;
   resolvedCollectives: ResponseBody;
+  rewordedSteps: ResponseBody;
   results: ResponseBody;
   satietyScoreMin: ResponseBody;
   savedByFollowee: ResponseBody;
