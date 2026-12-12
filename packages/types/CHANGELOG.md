@@ -1,5 +1,9 @@
 # @eciperay/types
 
+## 1.37.3
+
+No changes in this release.
+
 ## 1.37.2
 
 ### Patch Changes
