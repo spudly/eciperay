@@ -1,6 +1,0 @@
----
-"@eciperay/client": patch
-"@eciperay/app": patch
----
-
-Native discovery swipe deck (#794, tranche 5): the native app gains a full-screen swipe deck over the signed-in ranked discovery feed, entered from a "Swipe deck" affordance in the Recipes list header. Swiping up (or Skip) advances past a card and posts one soft interest signal — interest when the dwell reached 4s or the recipe detail was opened from the card, disinterest when the card was passed in under 1.5s, no signal in between — while the explicit Save button saves the recipe (`PUT /discovery/saved/:id`) and Not interested hard-hides it (`PUT /discovery/hidden/:id`), both advancing with no soft signal; saved and hidden cards drop out of the deck's local queue and never re-enter it, and an exhausted deck lands on an empty state naming saving and following as how more recipes surface. `@eciperay/client` gains the pure deck logic (`deckSignalKind` / `deckSignalInput` thresholds, `appendDeckItems` / `removeDeckItem` queue helpers). The deck's presentation is an app host view composed from React Native primitives (the #888 header-search pattern): the DS deck page the #794 plan sequenced first has not shipped in @spudly/ui, so no @spudly/ui bump is taken in this tranche.

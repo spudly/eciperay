@@ -1,5 +1,116 @@
 # @eciperay/web
 
+## 1.37.2
+
+### Patch Changes
+
+- f5d5c09: Migrate LegalDocumentPage from @spudly/ui into eciperay (#1007, DS
+  #1137 program): the page's single host copy — page, fixtures, stories, and a
+  dedicated per-page test — now lives in `packages/client/src`, exported from
+  `@eciperay/client`'s public entry, following the #1033 pattern. Web's
+  PrivacyPolicyPage and TermsOfServicePage now import the page from
+  `@eciperay/client`; no host import of the page from `@spudly/ui` remains. The
+  client module delegates to the DS-exported page view (the DS page's widgets
+  are not package exports), so behavior is preserved exactly.
+- 45e134d: Migrate ManualEntryPage from @spudly/ui into eciperay (#1008, DS
+  #1137 program): the page's single host copy — page, fixtures, stories, and a
+  dedicated per-page test — now lives in `packages/client/src`, exported from
+  `@eciperay/client`'s public entry, following the #1033 pattern. Web's
+  ManualEntryPage wrapper and native's ManualEntryScreen now import the page
+  from `@eciperay/client`; no host import of the page from `@spudly/ui` remains.
+  The client module delegates to the DS-exported page view (the DS page's
+  widgets are not package exports), so behavior is preserved exactly.
+- eae7ba3: Migrate TagsPage from @spudly/ui into eciperay (#1021, DS #1137
+  program): the page's single host copy — page, fixtures, stories, and a
+  dedicated per-page test — now lives in `packages/client/src`, exported from
+  `@eciperay/client`'s public entry, following the #1033 pattern. Web's TagsPage
+  host wrapper and native's TagsScreen now import the page from
+  `@eciperay/client`; no host import of the page from `@spudly/ui` remains. The
+  client module delegates to the DS-exported page view (the DS page's widgets
+  are not package exports), so behavior is preserved exactly.
+- 116208b: Admin user deletion host wiring (#1052, tranche 2): both hosts of the
+  design-system AdminUsersPage (design-system #1177, shipped in @spudly/ui v18)
+  now pass its `onDeleteUser` callback — web's AdminUsersHost and the app's
+  AdminUsersScreen wire it to `eciperay.admin.deleteUser(userId)` through a
+  react-query mutation in the existing toggle-mutation pattern, resolving
+  `true`/`false` per the DS page's toast contract and removing the deleted user
+  from the cached `queryKeys.adminUsers()` list on success. The signed-in
+  admin's own row now carries `canDelete: false` alongside `isCurrentUser`, so
+  no delete action renders for it (the server refuses self-delete regardless).
+  The hosts call the endpoint WITHOUT `confirmRealContent`: the DS confirmation
+  (type-the-email + press-and-hold) is a single generic confirmation and cannot
+  express a second, inventory-informed one, so the endpoint's real-content
+  semantics stand — an unflagged account holding real content answers 409,
+  nothing is deleted, and the page shows its delete failure toast instead of the
+  host silently retrying with confirmation.
+- dd2c758: Fix intermittent "AI service error" (502) failures when running
+  ingredient linking (#1077). The AI linking pass now requests up to 8192 output
+  tokens instead of 2048, so long recipes no longer truncate mid-JSON, and a
+  `max_tokens` stop is treated as the truncation it is. When the AI layer still
+  fails — an upstream Anthropic error after retries, a connection failure, or an
+  unparseable/truncated response — the endpoint now returns the deterministic
+  text-matching proposal instead of a bare 502: the proposal is flagged
+  `source: "matcher-only"` and carries a visible notice. The admin data-quality
+  Run linking action persists a fallback proposal with outcome
+  `linked-matcher-only` and surfaces the notice on the page, and the recipe
+  editor applies a fallback proposal while showing its notice. Genuine non-AI
+  errors still propagate as errors.
+- 55756dd: Show resolved collective references on the linking display surfaces
+  (#1081, tranche 2b). When an AI linking suggestion resolves a collective
+  reference ("the vegetables"), the recipe editor (web and app) now lists each
+  resolution — term, step, and the ingredients it expanded to — below the form,
+  computed by the new shared `resolvedCollectiveDisplays` helper in
+  `@eciperay/client`. The admin data-quality Run linking action returns its
+  resolutions expanded for display (`resolvedCollectives` on the action result,
+  with step numbers and ingredient names), and the data-quality page shows them
+  after a run, replacing the list on every run so a run that resolved none
+  clears the previous one.
+- 12d9db4: Unlock recipe content in the plain Edit flow (#1106): EditRecipePage
+  and EditRecipeScreen no longer pass `contentLocked` to the recipe form, and
+  the `contentLocked` plumbing is removed from RecipeFormHost and RecipeForm, so
+  ingredients, instructions, and tips edit like any other field and the "locked
+  on the active version / create a draft" banner never renders there. On the
+  server, `PUT /recipes/:id` no longer returns 409 for a content change on the
+  active version — a content change (ingredients, instructions, or tips) on a
+  non-editable version now versions transparently: the submitted content is
+  written to a new version derived from the active one and becomes current in
+  the same transaction, leaving the old version restorable from history.
+  Metadata-only saves and editable-version saves keep writing in place.
+- 38686a5: Upgrade @spudly/ui to v18 (#1119): bump @spudly/ui ^17.2.0 -> ^18.0.0
+  in packages/app, packages/client, and packages/web (packages/server keeps its
+  deliberate ^11 pin). @spudly/ui v18 removes five pages @eciperay/client still
+  delegated to (DS #1158–#1161, #1163), so AddRecipeMenuPage,
+  AdminDataQualityPage, AiSessionPage, ConsentPreferencesPage, and
+  CookingModePage are now fully inlined into @eciperay/client — implementations
+  recovered from the DS v17.2 page sources and composed from v18's widget/view
+  package-root exports (DS #1150 + the #1162/#1164 host-inlining tranche),
+  including the DS pages-shared StepNavControls composition inlined into
+  CookingModePage. The two voice slots v18 removes (addRecipeMenuPage,
+  consentPreferencesPage) leave the host Voice object; those pages' copy is
+  host-owned in their modules now, with the same strings. The new required
+  candidateList voice slot (DS #1041) is added to the host voice (activateLabel
+  / activateAccessibilityLabel).
+- Updated dependencies [74598ce]
+- Updated dependencies [f5d5c09]
+- Updated dependencies [45e134d]
+- Updated dependencies [eae7ba3]
+- Updated dependencies [a01931c]
+- Updated dependencies [09c81a3]
+- Updated dependencies [dd2c758]
+- Updated dependencies [a1a1ec8]
+- Updated dependencies [55756dd]
+- Updated dependencies [6cb8493]
+- Updated dependencies [6bf4ff2]
+- Updated dependencies [dab7405]
+- Updated dependencies [357b853]
+- Updated dependencies [d703947]
+- Updated dependencies [38686a5]
+- Updated dependencies [91a0322]
+- Updated dependencies [347974e]
+- Updated dependencies [829eb21]
+  - @eciperay/client@1.37.2
+  - @eciperay/types@1.37.2
+
 ## 1.37.0
 
 ### Patch Changes
