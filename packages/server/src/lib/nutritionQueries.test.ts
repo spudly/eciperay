@@ -49,6 +49,8 @@ describe('mapRowToNutritionInfo', () => {
       disclaimer: '',
       satietyScore: 55,
       status: 'ready',
+      containsAiEstimate: true,
+      containsOffValues: false,
     });
     expect(
       mapRowToNutritionInfo({...readyRow(), nutrition_status: 'failed'}),
@@ -65,7 +67,16 @@ describe('nutrition query helpers', () => {
       .mockResolvedValueOnce(makeQueryResult([nutrition]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(
-        makeQueryResult([{name: 'salt', quantity: 1, unit: 'tsp'}]),
+        makeQueryResult([
+          {
+            id: 'i1',
+            kind: 'ingredient',
+            nutrition_id: null,
+            name: 'salt',
+            quantity: 1,
+            unit: 'tsp',
+          },
+        ]),
       )
       .mockResolvedValue(makeQueryResult([]));
 
@@ -74,7 +85,14 @@ describe('nutrition query helpers', () => {
     );
     await expect(fetchVersionNutrition('missing', queryFn)).resolves.toBeNull();
     await expect(fetchVersionIngredients('v1', queryFn)).resolves.toEqual([
-      {name: 'salt', quantity: 1, unit: 'tsp'},
+      {
+        id: 'i1',
+        kind: 'ingredient',
+        nutrition_id: null,
+        name: 'salt',
+        quantity: 1,
+        unit: 'tsp',
+      },
     ]);
     await markNutritionPending('v1', queryFn);
     await markNutritionFailed('v1', queryFn);

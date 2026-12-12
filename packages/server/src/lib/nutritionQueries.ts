@@ -21,9 +21,14 @@ export type VersionNutritionRow = {
   nutrition_status: NutritionStatus | null;
   nutrition_disclaimer: string | null;
   nutrition_updated_at: string | null;
+  nutrition_has_ai_estimate?: boolean | null;
+  nutrition_has_off?: boolean | null;
 };
 
 export type VersionIngredientRow = {
+  id?: string;
+  kind?: string;
+  nutrition_id?: string | null;
   name: string;
   quantity: number | null;
   unit: string | null;
@@ -33,16 +38,23 @@ export const GET_VERSION_NUTRITION_SQL = `
   select rv.id as version_id, rv.recipe_id, rv.servings, rv.title,
          rv.calories, rv.protein_g, rv.carbs_g, rv.fat_g, rv.fiber_g,
          rv.sugar_g, rv.sodium_mg, rv.prepared_weight_g, rv.satiety_score,
-         rv.nutrition_status, rv.nutrition_disclaimer, rv.nutrition_updated_at
+         rv.nutrition_status, rv.nutrition_disclaimer, rv.nutrition_updated_at,
+         rv.nutrition_has_ai_estimate, rv.nutrition_has_off
   from recipe_versions rv
   where rv.id = $1
 `;
 
 export const GET_VERSION_INGREDIENTS_SQL = `
-  select i.name, i.quantity, i.unit
+  select i.id, i.kind, i.nutrition_id, i.name, i.quantity, i.unit
   from ingredients i
   where i.recipe_version_id = $1
   order by i.sort_order
+`;
+
+const LINK_INGREDIENT_NUTRITION_SQL = `
+  update ingredients
+  set nutrition_id = $2
+  where id = $1
 `;
 
 export const SET_NUTRITION_PENDING_SQL = `
@@ -72,6 +84,8 @@ export const UPDATE_VERSION_NUTRITION_SQL = `
       satiety_score = $10,
       nutrition_status = 'ready',
       nutrition_disclaimer = $11,
+      nutrition_has_ai_estimate = $12,
+      nutrition_has_off = $13,
       nutrition_updated_at = now()
   where id = $1
 `;
@@ -103,6 +117,8 @@ export const mapRowToNutritionInfo = (
     disclaimer: row.nutrition_disclaimer ?? '',
     satietyScore: row.satiety_score,
     status: 'ready',
+    containsAiEstimate: row.nutrition_has_ai_estimate ?? true,
+    containsOffValues: row.nutrition_has_off ?? false,
   };
 };
 
@@ -121,6 +137,14 @@ export const fetchVersionIngredients = async (
 ): Promise<VersionIngredientRow[]> => {
   const result = await queryFn(GET_VERSION_INGREDIENTS_SQL, [versionId]);
   return result.rows as VersionIngredientRow[];
+};
+
+export const linkIngredientNutrition = async (
+  ingredientId: string,
+  nutritionId: string,
+  queryFn: QueryFn,
+) => {
+  await queryFn(LINK_INGREDIENT_NUTRITION_SQL, [ingredientId, nutritionId]);
 };
 
 export const markNutritionPending = async (

@@ -42,6 +42,48 @@ jest.unstable_mockModule('../db/pool.js', () => ({
   default: {connect: mockConnect, query: mockPoolQuery},
 }));
 
+// #1051 calc rewiring: direct-ingredient nutrition resolves through
+// the per-ingredient cache chain, not a whole-recipe AI call. The
+// resolver is mocked with one fixed per-100g row (provenance
+// ai-estimate); the failure test overrides it to throw.
+const mockResolveIngredientNutrition =
+  jest.fn<
+    (
+      name: string,
+    ) => Promise<{row: Record<string, unknown>; origin: string; sourceErrors: string[]}>
+  >();
+const riceCacheRow = {
+  id: 'nutrition-rice',
+  normalizedName: 'rice',
+  displayName: 'Rice',
+  caloriesKcal: 100,
+  proteinG: 10,
+  carbsG: 25,
+  fiberG: 2,
+  fatG: 5,
+  sodiumMg: 20,
+  sugarG: 1,
+  provenance: 'ai-estimate',
+  sourceRef: null,
+  sourceDataset: null,
+  sourceBrand: null,
+  matchStatus: 'auto',
+  matchedName: null,
+  lastCheckedAt: '2026-12-10T00:00:00.000Z',
+};
+jest.unstable_mockModule('./nutrition/ingredientNutritionCache.js', () => ({
+  resolveIngredientNutrition: mockResolveIngredientNutrition,
+}));
+
+beforeEach(() => {
+  mockResolveIngredientNutrition.mockReset();
+  mockResolveIngredientNutrition.mockResolvedValue({
+    row: riceCacheRow,
+    origin: 'ai-estimate',
+    sourceErrors: [],
+  });
+});
+
 const {deleteMeal, replaceMeal, saveNewMeal} = await import('./saveMeal.js');
 
 describe('saveNewMeal', () => {
@@ -529,8 +571,9 @@ describe('direct ingredients (#362)', () => {
     expect(result.meal.memberCount).toBe(1);
     expect(result.meal.nutrition?.calories).toBe(400);
 
-    // The stored row carries the AI-estimated per-serving macros —
-    // never user-entered values.
+    // The stored row carries the deterministic per-serving macros
+    // from the mocked cache row (2 cups = 480 g at the row's
+    // per-100g values, over 2 servings) — never user-entered values.
     const insert = findCall(mockQuery, 'insert into meal_ingredients');
     expect(insert).toBeDefined();
     expect(insert?.[1]).toEqual([
@@ -542,17 +585,20 @@ describe('direct ingredients (#362)', () => {
       // servings_to_eat persists distinctly from servings-to-cook (#363).
       1,
       0,
-      200,
-      4,
-      44,
-      1,
-      1,
-      0,
-      5,
-      300,
+      240,
+      24,
+      60,
+      12,
+      4.8,
+      2.4,
+      48,
+      480,
       expect.any(Number) as number,
       'ready',
-      'Estimated.',
+      'Nutrition calculated per ingredient from USDA FoodData Central, AI estimates for ingredients no source covers.',
+      'nutrition-rice',
+      true,
+      false,
     ]);
   });
 
@@ -654,7 +700,9 @@ describe('direct ingredients (#362)', () => {
   });
 
   test('saveNewMeal stores failed nutrition when estimation fails, without failing the save', async () => {
-    nockAnthropicMessage('not json');
+    mockResolveIngredientNutrition.mockRejectedValueOnce(
+      new Error('lookup down'),
+    );
     const mockQuery = createMockQuery();
     mockQuery
       .mockResolvedValueOnce(makeQueryResult([{id: MEAL_ID}]))

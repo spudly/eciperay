@@ -1,6 +1,6 @@
 /* eslint-disable max-lines -- privacy policy sections are naturally long */
 import type {I18n} from '@lingui/core';
-import type {LegalDocumentSection} from '@spudly/ui';
+import type {LegalDocumentSection} from '@eciperay/client';
 
 import {
   codeSpan,

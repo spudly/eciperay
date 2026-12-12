@@ -39,8 +39,9 @@ const INSERT_MEAL_INGREDIENT_SQL = `
     (meal_id, name, quantity, unit, servings, servings_to_eat, sort_order,
      calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg,
      prepared_weight_g, satiety_score, nutrition_status,
-     nutrition_disclaimer, nutrition_updated_at)
-  values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, now())
+     nutrition_disclaimer, nutrition_updated_at,
+     nutrition_id, nutrition_has_ai_estimate, nutrition_has_off)
+  values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, now(), $19, $20, $21)
 `;
 
 const insertMealIngredient = async (
@@ -68,6 +69,9 @@ const insertMealIngredient = async (
     nutrition.satietyScore,
     nutrition.nutritionStatus,
     nutrition.nutritionDisclaimer,
+    nutrition.nutritionId,
+    nutrition.hasAiEstimate,
+    nutrition.hasOff,
   ]);
 };
 
@@ -79,6 +83,7 @@ const insertMealIngredient = async (
  */
 const resolveMealIngredients = async (
   input: MealInput,
+  queryFn: QueryFn = defaultQuery,
 ): Promise<ResolvedMealIngredient[]> => {
   const resolved: ResolvedMealIngredient[] = [];
   for (const [index, ingredient] of (input.ingredients ?? []).entries()) {
@@ -98,12 +103,15 @@ const resolveMealIngredients = async (
     // positive, and aggregation uses that same basis (loadMealDetail).
     const nutritionServings =
       servingsToCook > 0 ? servingsToCook : servingsToEat;
-    const nutrition = await estimateMealIngredientNutrition({
-      name: ingredient.name,
-      quantity: ingredient.quantity ?? null,
-      unit: ingredient.unit ?? null,
-      servings: nutritionServings,
-    });
+    const nutrition = await estimateMealIngredientNutrition(
+      {
+        name: ingredient.name,
+        quantity: ingredient.quantity ?? null,
+        unit: ingredient.unit ?? null,
+        servings: nutritionServings,
+      },
+      queryFn,
+    );
     resolved.push({
       name: ingredient.name,
       quantity: ingredient.quantity ?? null,
@@ -158,7 +166,7 @@ export const saveNewMeal = async (
       sortOrder: index,
     });
   }
-  const resolvedIngredients = await resolveMealIngredients(input);
+  const resolvedIngredients = await resolveMealIngredients(input, queryFn);
 
   const mealResult = await queryFn(
     `insert into meals (user_id, title, notes)
@@ -268,7 +276,7 @@ export const replaceMeal = async (
   // nothing resolves and no estimation is spent.
   const resolvedIngredients = preserveIngredients
     ? []
-    : await resolveMealIngredients(input);
+    : await resolveMealIngredients(input, queryFn);
 
   // The token is bound into the UPDATE itself, so the check above is only
   // a fast path: if a concurrent write lands between it and this update,
