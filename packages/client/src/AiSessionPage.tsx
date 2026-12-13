@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- single cohesive page component (session state, plan preview, and render in one definition); splitting it would scatter one page across files (#902 T4) */
+import type {FC} from 'react';
 import {
   Alert,
   BigFooterShell,
@@ -20,84 +21,27 @@ import {
 
 /**
  * AiSessionPage (#994, DS #1137 migration; inlined #1119): the AI session page,
- * hosted in @eciperay/client (#1033, the shared package both hosts already
- * depend on) so web's AiSessionHost and native's AiSessionFlow render this host
- * module — imported from @eciperay/client — instead of importing the page from
- * @spudly/ui directly.
- *
- * Until #1119 this module delegated to the DS-exported page view, because
- * @spudly/ui exported pages only and the widgets/views this page composes lived
- * at internal DS paths. @spudly/ui v18 removes the page (DS #1160) and exports
- * the widgets and views from the package root (DS #1150 + the #1162/#1164
- * host-inlining tranche), so this module now carries the full implementation —
- * inlined from the DS v17.2 page source, composed from the v18 root exports —
- * in this same single host module. Behavior is exactly the DS page's.
+ * hosted in @eciperay/client (#1033) so web's AiSessionHost and native's
+ * AiSessionFlow render this host module instead of importing the page from
+ * @spudly/ui. Until #1119 it delegated to the DS-exported page view; @spudly/ui
+ * v18 removes the page (DS #1160) and exports its widgets and views from the
+ * package root, so this module now carries the full implementation, inlined
+ * from the DS v17.2 page source. Behavior is exactly the DS page's.
  */
 /**
- * AiSessionPage (#126, B3c): the AI session view — the split view half of
- * Eciperay's `AiSessionFlow` (the B2 audit's mixed disposition: "view layer →
- * DS; session state machine, mutations, and error mapping stay app-side as the
- * host").
- *
- * The split (proposals on #126, shipped as the batch's interim): the host keeps
- * the session state and the five session mutations (start, message, approve,
- * finalize, cancel) and maps the app's phase type to display state — what
- * crosses is a session view-model (the host-resolved phase label, the
- * transcript, and the stage booleans `canRefine` / `canCancel`), the pending
- * flags, the host's error string, and bare intents back (`onStart(text)`,
- * `onSendMessage(text)`, `onApprovePlan`, `onFinalize`, `onCancel`,
- * `onEmptyCancel`). There is no streaming in the app today — the session API is
- * request/response — so no token-stream contract is needed; a future streaming
- * API would extend the view-model, not this page's shape.
- *
- * The recipe preview crosses as data (#684): the host parses the proposed
- * recipe and supplies its preview content, and this page renders the shared
- * RecipePreviewView inside the card it frames (see ImportReviewPage, the same
- * pattern).
- *
- * The config strings are app content: both AI flows (generate and tweak) render
- * this page with their own titles, labels, and copy, passed in via `config` —
- * no app phase type or flow identity enters the DS. The prompt and follow-up
- * texts are controlled (the host reads them at submit); the transcript and
- * stage rendering mirrors the app view, including the planning stage's refine
- * row and the preview stage's card.
- *
- * The secondary actions (the start view's Cancel, the planning stage's Refine
- * plan) are ghost buttons (#184): Button has no "outlined" variant, so the old
- * `variant="outlined"` fell back to the primary fill and the gray label clashed
- * with it — dark text on the terracotta fill was hard to read next to the real
- * primary button. Ghost's label color is Button's dark-aware $link role,
- * readable on the page background.
- *
- * De-styled for #119: the shared pieces are the library's — SessionShell owns
- * the two states' frames (the recessed background, content padding, and the
- * section rhythm) and the running state's scrolling; FormHeading owns the title
- * block; the prompt and follow-up fields take TextAreaField's `xl` / `lg`
- * height steps instead of a raw minHeight; the start action grows through
- * Button's `grow` prop. The preview stage's frame is the library's PreviewCard
- * — the bordered surface card extracted in #331 from this page's and
- * ImportReviewPage's identical hand-styled frames — titled by the config's
- * preview title, with the finalize action as its actions row. The pieces only
- * this page needs — the transcript bubbles and the cancel control — are
- * composed inline below from library primitives rather than added as new
- * library components: the bubbles are the ChatTranscript widget (#119 tranche
- * 1), and the cancel control is a ghost Button (#464, retiring TextAction): a
- * real button's keyboard and disabled semantics — disabled while a request is
- * in flight, which dims it and refuses activation, held-key repeats included —
- * replacing the hand-built pressable stack this page used to carry, including
- * its own keyboard handler.
- *
- * Loading (#874, following the #278 pattern): while `loading`, the page renders
- * bones in the start view's at-rest shape — the heading's title and intro
- * lines, the prompt area as one tall box (its `xl` TextAreaField), and the
- * action row's button box — and no controls render, so a host can mount the
- * page before the session it will start resolves instead of gating the screen
- * on a spinner.
+ * AiSessionPage (#126, B3c): the split view half of `AiSessionFlow` — the host
+ * keeps the session state, the five session mutations (start, message, approve,
+ * finalize, cancel), and error mapping, and maps its phase type to this page's
+ * view-model (phase label, transcript, `canRefine` / `canCancel`, pending
+ * flags, error string) plus bare intents back. The recipe preview crosses as
+ * data (#684), rendered as RecipePreviewView in the PreviewCard frame; all copy
+ * is host-supplied via `config`. While `loading`, only bones render, no
+ * controls (#874).
  */
-
 const sessionActionLabels = {
   cancel: 'Cancel',
   refinePlan: 'Refine plan',
+  refinePlaceholder: 'Ask for changes to the plan…',
   cancelSession: 'Cancel session',
 } as const;
 
@@ -197,7 +141,7 @@ export type AiSessionPageProps = {
   onEmptyCancel: () => void;
 };
 
-export function AiSessionPage({
+export const AiSessionPage: FC<AiSessionPageProps> = ({
   config,
   session,
   preview,
@@ -218,7 +162,7 @@ export function AiSessionPage({
   onCancel,
   onEmptyCancel,
   footer,
-}: AiSessionPageProps) {
+}) => {
   const showSkeleton = useLoadingScope(loading);
   if (showSkeleton) {
     return (
@@ -306,7 +250,7 @@ export function AiSessionPage({
             <TextAreaField
               value={followUp}
               onChangeText={onFollowUpChange}
-              placeholder="Ask for changes to the plan…"
+              placeholder={sessionActionLabels.refinePlaceholder}
               size="lg"
             />
             <ButtonRow>
@@ -369,4 +313,4 @@ export function AiSessionPage({
       </SessionShell>
     </BigFooterShell>
   );
-}
+};
