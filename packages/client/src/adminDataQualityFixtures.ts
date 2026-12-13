@@ -4,16 +4,12 @@ import type {AdminDataQualityRow} from './AdminDataQualityPage.js';
 import type {AdminDataQualityNutritionMatch} from './AdminDataQualityNutritionMatches.js';
 
 /**
- * Story fixtures for the migrated AdminDataQualityPage (#993),
- * copied from spudly/design-system `main`
- * (src/pages/eciperay/AdminDataQualityPage.stories.tsx and
- * src/pages/shared/fixtures/): the queue rows are app data —
- * titles, owners, provenance, warnings, and issue kinds — the
- * admin nav carries the host's section destinations, and the
- * footer fixture carries the Legal column convention (Privacy,
- * Terms, and "Do Not Sell or Share My Personal Information",
- * #408) as caller data. Hrefs are root-relative story
- * destinations.
+ * Story fixtures for the migrated AdminDataQualityPage (#993), copied
+ * from design-system `main`: the queue rows are app data (titles,
+ * owners, provenance, warnings, issue kinds), the admin nav carries
+ * the host's section destinations, and the footer carries the Legal
+ * column convention (Privacy, Terms, and "Do Not Sell or Share My
+ * Personal Information", #408) as caller data. Hrefs are root-relative.
  */
 export const adminDataQualityRowsFixture: AdminDataQualityRow[] = [
   {
