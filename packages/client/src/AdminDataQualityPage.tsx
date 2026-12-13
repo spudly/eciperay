@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- single cohesive page component (queue list, filter/grouping, provenance editor, and action state in one definition); splitting it would scatter one page across files (#902 T4) */
-import {useEffect, useState} from 'react';
+import {useEffect, useState, type FC} from 'react';
 import {
   AdminSectionNav,
   type AdminSectionNavData,
@@ -29,88 +29,59 @@ import {
 
 /**
  * AdminDataQualityPage (#993, DS #1137 migration; inlined #1119): the admin
- * data-quality queue, hosted in @eciperay/client (#1033, the shared package
- * both hosts already depend on) so web's AdminDataQualityHost renders this host
- * module — imported from @eciperay/client — instead of importing the page from
- * @spudly/ui directly.
- *
- * Until #1119 this module delegated to the DS-exported page view, because
- * @spudly/ui exported pages only and the widgets/views this page composes lived
- * at internal DS paths. @spudly/ui v18 removes the page (DS #1159) and exports
- * the widgets and views from the package root (DS #1150 + the #1162/#1164
- * host-inlining tranche), so this module now carries the full implementation —
- * inlined from the DS v17.2 page source, composed from the v18 root exports —
- * in this same single host module. The full published-surface types are defined
- * here, including the per-row pending/toast seeding props
- * (initialPendingOperation / initialToastOperation) the stories' static
- * captures use. Behavior is exactly the DS page's.
+ * data-quality queue, hosted in @eciperay/client (#1033) so web's host renders
+ * this module instead of importing the page from @spudly/ui. Until #1119 it
+ * delegated to the DS-exported page view (DS exported pages only; its
+ * widgets/views were internal), but @spudly/ui v18 removes the page (DS #1159)
+ * and exports the widgets/views from the root (DS #1150, #1162/#1164), so this
+ * module carries the full implementation, inlined from the DS v17.2 source and
+ * composed from the v18 root exports. Behavior is exactly the DS page's.
  */
 /**
- * AdminDataQualityPage (#1001, companion to eciperay #831): the admin
- * data-quality queue — recipes across ALL users that have warnings or missing
- * data, with the mechanical fixes in-page and editor deep links for editorial
- * warnings. The eciperay host wires the aggregate endpoint's rows and the five
- * action endpoints to this composition; the DS owns the rendering, following
- * the TagsPage (#374) pattern:
- *
- * - While an operation runs for a row (#1118, revising #1112), exactly that
- *   operation's button disables and shows a `Spinner` in its icon slot, to the
- *   left of its unchanged label; other buttons are unaffected. A successful
- *   operation restores the button and renders an in-page `Toast` naming it,
- *   because its effect is not always obvious from the row — and a resolved row
- *   drops out only when the host's data says so: the page holds no local state
- *   that keeps a resolved warning or row on screen.
- * - Mutating handlers report failure by returning `false` (synchronously or from
- *   a promise) or by rejecting; any other result is success. A failure renders
- *   an in-page `Toast` naming the failed operation, exactly like the success
- *   toast — there is no page-level error alert and no error-string prop; the
- *   copy is the page's own. On failure the row's warnings stay and its data is
- *   unchanged.
- * - While `loading`, the list renders exactly 3 skeleton rows and no real
- *   content; the title and filter stay rendered.
- * - An empty queue renders the DS EmptyState; a filter that matches nothing
- *   renders it with the filter's own copy.
- *
- * Filter/group: the filter control selects one issue kind (or all); with "all"
- * selected the rows are GROUPED under one section heading per issue kind they
- * carry (a row with two issues appears under both headings), and with a kind
- * selected only that kind's section renders.
- *
- * Action eligibility is derived from the row data, the way the host's endpoints
- * enforce it (eciperay #831, Stephen's 2026-12-03 answers):
- *
- * - Generate image is offered only on a `no-image` row and Run linking only on a
- *   `never-linked` row — the mechanical fix for the issue the row actually
- *   has.
- * - Reword is offered only on PRIVATE recipes.
- * - Make public is offered only on non-public recipes, and is DISABLED while
- *   provenance is null, with a "Set provenance first" note on the row:
- *   provenance is required before a recipe can be made public, and an explicit
- *   `unknown` source satisfies the requirement.
- *
+ * AdminDataQualityPage (#1001, companion to #831): the admin data-quality queue
+ * — recipes across ALL users with warnings or missing data, mechanical fixes
+ * in-page and editor deep links for editorial warnings; the host wires the
+ * aggregate rows and five action endpoints here. While an operation runs for a
+ * row (#1118, revising #1112), exactly that operation's button disables with a
+ * Spinner in its icon slot (label unchanged); success or failure renders an
+ * in-page Toast naming the operation — no page-level error alert — and a
+ * resolved row drops out only when the host's data says so.
+ */
+/**
+ * Loading, empty, and grouping: while loading, exactly 3 skeleton rows render
+ * and no real content (title and filter stay rendered); an empty queue renders
+ * the DS EmptyState, and a filter matching nothing renders it with the filter's
+ * own copy. The filter selects one issue kind (or all); with "all" the rows are
+ * grouped under one section heading per issue kind they carry (a row with two
+ * issues appears under both headings), and with a kind selected only that
+ * kind's section renders.
+ */
+/**
+ * Action eligibility follows the row data, as the host's endpoints enforce it
+ * (#831, Stephen's 2026-12-03 answers): Generate image only on a no-image row,
+ * Run linking only on a never-linked row, Reword only on private recipes, and
+ * Make public only on non-public recipes — disabled while provenance is null,
+ * with a "Set provenance first" note on the row: provenance is required before
+ * a recipe can be made public, and an explicit unknown source satisfies it.
+ */
+/**
  * Provenance editor: the row's Set/Edit provenance action opens an inline
- * editor — a source select carrying every provenance source (including
- * `unknown` and `import_cookbook_photo`) and a detail field whose meaning
- * follows the source: `import_url` requires a valid http(s) URL detail (Save
- * stays disabled and an error line shows until the detail parses as one),
- * `import_cookbook_photo` and `other` take free-text detail, and the remaining
+ * editor — a source select carrying every provenance source (including unknown
+ * and import_cookbook_photo) and a detail field whose meaning follows the
+ * source: import_url requires a valid http(s) URL detail (Save stays disabled
+ * and an error line shows until the detail parses as one),
+ * import_cookbook_photo and other take free-text detail, and the remaining
  * sources carry no detail (saved as null).
- *
+ */
+/**
  * Editorial warnings (unmentioned-ingredient, missing-ingredient,
- * collective-mention) render as deep links into the recipe editor when the host
- * supplies the warning's `editorHref`; without one the warning renders as plain
- * text — the page never invents a destination.
- *
- * Row headers (#1127): the title, owner email, and provenance lines each
- * truncate to one line with an ellipsis, and the header text column can shrink
- * (min-width 0) — a long imported-URL provenance must never overflow the card
- * or push the title below the thumbnail.
- *
- * Admin section navigation (#1018): when the host supplies `adminNav`, the page
- * renders the shared AdminSectionNav under its title — the admin sections
- * (Tags, Data Quality) as real links with this page's section marked current,
- * so the admin pages are reachable from each other. The host supplies the
- * destinations; the DS owns the composition.
+ * collective-mention) deep-link into the recipe editor via the host's
+ * editorHref, or render as plain text without one — the page never invents a
+ * destination. Row headers (#1127): title, owner email, and provenance truncate
+ * to one line and the header column can shrink (min-width 0), so a long
+ * provenance never overflows the card. Admin nav (#1018): with adminNav
+ * supplied, AdminSectionNav renders under the title with this section current;
+ * the host supplies the destinations.
  */
 
 /**
@@ -231,12 +202,11 @@ const successMessages: Record<AdminDataQualityFailedOperation, string> = {
 };
 
 /**
- * How long an outcome toast stays on screen before the page
- * dismisses it (#1085) — the same 4000ms the DS `ToastProvider`
- * gives toasts fired through `toast()`. The page owns the timer,
- * like the DS AdminUsersPage does (#1185): the `Toast` card is
- * presentational and runs no timer of its own, so without this
- * the toast state below would persist until the next operation.
+ * How long an outcome toast stays on screen before the page dismisses it
+ * (#1085) — the same 4000ms the DS `ToastProvider` gives toasts fired through
+ * `toast()`. The page owns the timer, like the DS AdminUsersPage does (#1185):
+ * the `Toast` card is presentational and runs no timer of its own, so without
+ * this the toast state below would persist until the next operation.
  */
 const TOAST_AUTO_DISMISS_MS = 4000;
 
@@ -268,16 +238,12 @@ const ISSUE_KINDS = Object.keys(
 type ProvenanceDetailKind = 'url' | 'free-text' | 'none';
 
 /**
- * One provenance source's editor shape: a source whose detail kind is
- * not 'none' always carries the label for its detail field, so the
- * editor never needs a fallback label.
+ * One provenance source's editor shape: a source whose detail kind is not
+ * 'none' always carries the label for its detail field, so the editor never
+ * needs a fallback label.
  */
 type AdminDataQualityProvenanceOption =
-  | {
-      value: AdminDataQualityProvenanceSource;
-      label: string;
-      detail: 'none';
-    }
+  | {value: AdminDataQualityProvenanceSource; label: string; detail: 'none'}
   | {
       value: AdminDataQualityProvenanceSource;
       label: string;
@@ -285,33 +251,32 @@ type AdminDataQualityProvenanceOption =
       detailLabel: string;
     };
 
-const adminDataQualityProvenanceOptions: AdminDataQualityProvenanceOption[] =
-  [
-    {value: 'original', label: 'Original', detail: 'none'},
-    {value: 'ai_generated', label: 'AI generated', detail: 'none'},
-    {
-      value: 'import_url',
-      label: 'Imported from a URL',
-      detail: 'url',
-      detailLabel: 'Source URL',
-    },
-    {
-      value: 'import_cookbook_photo',
-      label: 'Imported from a cookbook photo',
-      detail: 'free-text',
-      detailLabel: 'Cookbook',
-    },
-    {value: 'import_text', label: 'Imported from text', detail: 'none'},
-    {value: 'import_bulk', label: 'Bulk import', detail: 'none'},
-    {value: 'shared_clone', label: 'Shared copy', detail: 'none'},
-    {
-      value: 'other',
-      label: 'Other',
-      detail: 'free-text',
-      detailLabel: 'Source detail',
-    },
-    {value: 'unknown', label: 'Unknown', detail: 'none'},
-  ];
+const adminDataQualityProvenanceOptions: AdminDataQualityProvenanceOption[] = [
+  {value: 'original', label: 'Original', detail: 'none'},
+  {value: 'ai_generated', label: 'AI generated', detail: 'none'},
+  {
+    value: 'import_url',
+    label: 'Imported from a URL',
+    detail: 'url',
+    detailLabel: 'Source URL',
+  },
+  {
+    value: 'import_cookbook_photo',
+    label: 'Imported from a cookbook photo',
+    detail: 'free-text',
+    detailLabel: 'Cookbook',
+  },
+  {value: 'import_text', label: 'Imported from text', detail: 'none'},
+  {value: 'import_bulk', label: 'Bulk import', detail: 'none'},
+  {value: 'shared_clone', label: 'Shared copy', detail: 'none'},
+  {
+    value: 'other',
+    label: 'Other',
+    detail: 'free-text',
+    detailLabel: 'Source detail',
+  },
+  {value: 'unknown', label: 'Unknown', detail: 'none'},
+];
 
 function provenanceOption(source: AdminDataQualityProvenanceSource) {
   return adminDataQualityProvenanceOptions.find(
@@ -356,6 +321,15 @@ const actionLabels = {
   runLinking: 'Run linking',
   reword: 'Reword',
   makePublic: 'Make public',
+} as const;
+
+const pageCopy = {
+  title: 'Data quality',
+  provenanceUrlError: 'Enter a valid http(s) URL for the source.',
+  setProvenanceFirst:
+    'Set provenance first — a recipe needs provenance before it can be made public.',
+  emptyQueueTitle: 'No recipes need attention.',
+  emptyFilterTitle: 'No recipes match this filter.',
 } as const;
 
 export type AdminDataQualityPageProps = {
@@ -404,23 +378,22 @@ export type AdminDataQualityPageProps = {
   /** Makes the recipe public; returning `false` (or rejecting) reports failure. */
   onMakePublic: (recipeId: string) => AdminDataQualityOperationResult;
   /**
-   * Pending nutrition-match confirmations (#1051): ingredients whose
-   * stored values are unconfirmed AI estimates with proposed USDA /
-   * Open Food Facts entries. Absent or empty, the section renders
-   * nothing.
+   * Pending nutrition-match confirmations (#1051): ingredients whose stored
+   * values are unconfirmed AI estimates with proposed USDA / Open Food Facts
+   * entries. Absent or empty, the section renders nothing.
    */
   nutritionMatches?: AdminDataQualityNutritionMatch[];
   /**
-   * Confirms one proposed entry for an ingredient; returning `false`
-   * (or rejecting) reports failure.
+   * Confirms one proposed entry for an ingredient; returning `false` (or
+   * rejecting) reports failure.
    */
   onConfirmNutritionMatch?: (
     nutritionId: string,
     candidateId: string,
   ) => AdminDataQualityOperationResult;
   /**
-   * Rejects every proposed entry for an ingredient (the AI estimate
-   * stands); returning `false` (or rejecting) reports failure.
+   * Rejects every proposed entry for an ingredient (the AI estimate stands);
+   * returning `false` (or rejecting) reports failure.
    */
   onRejectNutritionMatch?: (
     nutritionId: string,
@@ -449,7 +422,11 @@ export type AdminDataQualityPageProps = {
   initialEditingProvenanceRecipeId?: string | null;
 };
 
-function AdminDataQualityRowHeader({row}: {row: AdminDataQualityRow}) {
+type AdminDataQualityRowHeaderProps = {row: AdminDataQualityRow};
+
+const AdminDataQualityRowHeader: FC<AdminDataQualityRowHeaderProps> = ({
+  row,
+}) => {
   return (
     <>
       <Row
@@ -512,16 +489,9 @@ function AdminDataQualityRowHeader({row}: {row: AdminDataQualityRow}) {
       </Row>
     </>
   );
-}
+};
 
-function AdminDataQualityImageAndLinkingActions({
-  row,
-  generateImagePending,
-  runLinkingPending,
-  runOperation,
-  onGenerateImage,
-  onRunLinking,
-}: {
+type AdminDataQualityImageAndLinkingActionsProps = {
   row: AdminDataQualityRow;
   generateImagePending: boolean;
   runLinkingPending: boolean;
@@ -532,7 +502,18 @@ function AdminDataQualityImageAndLinkingActions({
   ) => Promise<boolean>;
   onGenerateImage: (recipeId: string) => AdminDataQualityOperationResult;
   onRunLinking: (recipeId: string) => AdminDataQualityOperationResult;
-}) {
+};
+
+const AdminDataQualityImageAndLinkingActions: FC<
+  AdminDataQualityImageAndLinkingActionsProps
+> = ({
+  row,
+  generateImagePending,
+  runLinkingPending,
+  runOperation,
+  onGenerateImage,
+  onRunLinking,
+}) => {
   return (
     <>
       {row.issues.includes('no-image') ? (
@@ -542,9 +523,9 @@ function AdminDataQualityImageAndLinkingActions({
           loading={generateImagePending}
           accessibilityLabel={`Generate image for ${row.title}`}
           onPress={() => {
-            void runOperation('generateImage', row.recipeId, () =>
+            runOperation('generateImage', row.recipeId, () =>
               onGenerateImage(row.recipeId),
-            );
+            ).catch(() => null);
           }}
         >
           {actionLabels.generateImage}
@@ -557,9 +538,9 @@ function AdminDataQualityImageAndLinkingActions({
           loading={runLinkingPending}
           accessibilityLabel={`Run linking for ${row.title}`}
           onPress={() => {
-            void runOperation('runLinking', row.recipeId, () =>
+            runOperation('runLinking', row.recipeId, () =>
               onRunLinking(row.recipeId),
-            );
+            ).catch(() => null);
           }}
         >
           {actionLabels.runLinking}
@@ -567,9 +548,9 @@ function AdminDataQualityImageAndLinkingActions({
       ) : null}
     </>
   );
-}
+};
 
-export function AdminDataQualityPage({
+export const AdminDataQualityPage: FC<AdminDataQualityPageProps> = ({
   rows,
   loading = false,
   onGenerateImage,
@@ -586,7 +567,7 @@ export function AdminDataQualityPage({
   initialEditingProvenanceRecipeId = null,
   footer,
   adminNav,
-}: AdminDataQualityPageProps) {
+}) => {
   const [failedOperation, setFailedOperation] =
     useState<AdminDataQualityFailedOperation | null>(initialFailedOperation);
   const [toastOperation, setToastOperation] =
@@ -661,9 +642,7 @@ export function AdminDataQualityPage({
   // the field renders with no fallback label. Null when the selected
   // source has no detail field (or is not a known source).
   const detailFieldOption =
-    selectedOption && selectedOption.detail !== 'none'
-      ? selectedOption
-      : null;
+    selectedOption && selectedOption.detail !== 'none' ? selectedOption : null;
   const urlDetailInvalid =
     detailKind === 'url' && !isValidHttpUrl(provenanceDetail);
 
@@ -676,11 +655,13 @@ export function AdminDataQualityPage({
         : provenanceDetail.trim() === ''
           ? null
           : provenanceDetail.trim();
-    void runOperation('setProvenance', row.recipeId, () =>
+    runOperation('setProvenance', row.recipeId, () =>
       onSetProvenance(row.recipeId, {source: provenanceSource, detail}),
-    ).then(ok => {
-      if (ok) setEditingRecipeId(null);
-    });
+    )
+      .then(ok => {
+        if (ok) setEditingRecipeId(null);
+      })
+      .catch(() => null);
   };
 
   const visibleKinds = ISSUE_KINDS.filter(
@@ -771,7 +752,7 @@ export function AdminDataQualityPage({
       />
       {renderProvenanceDetailField()}
       {urlDetailInvalid ? (
-        <Text variant="error">Enter a valid http(s) URL for the source.</Text>
+        <Text variant="error">{pageCopy.provenanceUrlError}</Text>
       ) : null}
       {renderProvenanceEditorActions(row)}
     </Col>
@@ -808,9 +789,9 @@ export function AdminDataQualityPage({
         loading={isOperationPending(row, 'reword')}
         accessibilityLabel={`Reword ${row.title}`}
         onPress={() => {
-          void runOperation('reword', row.recipeId, () =>
+          runOperation('reword', row.recipeId, () =>
             onReword(row.recipeId),
-          );
+          ).catch(() => null);
         }}
       >
         {actionLabels.reword}
@@ -826,9 +807,9 @@ export function AdminDataQualityPage({
         loading={isOperationPending(row, 'makePublic')}
         accessibilityLabel={`Make ${row.title} public`}
         onPress={() => {
-          void runOperation('makePublic', row.recipeId, () =>
+          runOperation('makePublic', row.recipeId, () =>
             onMakePublic(row.recipeId),
-          );
+          ).catch(() => null);
         }}
       >
         {actionLabels.makePublic}
@@ -853,10 +834,7 @@ export function AdminDataQualityPage({
         {renderRewordAndPublicActions(row)}
       </Row>
       {row.visibility !== 'public' && row.provenance === null ? (
-        <Text variant="hint">
-          Set provenance first — a recipe needs provenance before it can be made
-          public.
-        </Text>
+        <Text variant="hint">{pageCopy.setProvenanceFirst}</Text>
       ) : null}
     </Col>
   );
@@ -876,11 +854,75 @@ export function AdminDataQualityPage({
     </Card>
   );
 
+  const renderLoadingRows = () => (
+    <LoadingScope active>
+      <Col gap="s">
+        {LOADING_ROW_KEYS.map(key => (
+          <Card
+            key={key}
+            variant="compact"
+          >
+            <Col gap="s">
+              <BoxSkeleton
+                width={220}
+                height={20}
+              />
+              <BoxSkeleton
+                width={160}
+                height={16}
+              />
+              <BoxSkeleton
+                width={120}
+                height={16}
+              />
+            </Col>
+          </Card>
+        ))}
+      </Col>
+    </LoadingScope>
+  );
+
+  const renderListContent = () => {
+    if (loading) return renderLoadingRows();
+    if (rows.length === 0) {
+      return (
+        <EmptyState
+          title={pageCopy.emptyQueueTitle}
+          body="Every recipe has an image, provenance, linking, and no warnings."
+        />
+      );
+    }
+    if (visibleKinds.length === 0) {
+      return (
+        <EmptyState
+          title={pageCopy.emptyFilterTitle}
+          body="Try a different issue kind."
+        />
+      );
+    }
+    return renderGroupedRows();
+  };
+
+  const renderGroupedRows = () =>
+    visibleKinds.map(kind => (
+      <Col
+        key={kind}
+        gap="s"
+      >
+        <Text variant="subheading">
+          {adminDataQualityIssueKindLabels[kind]}
+        </Text>
+        {rows
+          .filter(row => row.issues.includes(kind))
+          .map(row => renderRow(row))}
+      </Col>
+    ));
+
   return (
     <BigFooterShell footer={footer}>
       <ScreenContainer>
         <Col gap="xxl">
-          <Text variant="title">Data quality</Text>
+          <Text variant="title">{pageCopy.title}</Text>
           {adminNav ? <AdminSectionNav nav={adminNav} /> : null}
           <SelectField
             label="Filter by issue"
@@ -894,57 +936,7 @@ export function AdminDataQualityPage({
             value={filter}
             onValueChange={setFilter}
           />
-          {loading ? (
-            <LoadingScope active>
-              <Col gap="s">
-                {LOADING_ROW_KEYS.map(key => (
-                  <Card
-                    key={key}
-                    variant="compact"
-                  >
-                    <Col gap="s">
-                      <BoxSkeleton
-                        width={220}
-                        height={20}
-                      />
-                      <BoxSkeleton
-                        width={160}
-                        height={16}
-                      />
-                      <BoxSkeleton
-                        width={120}
-                        height={16}
-                      />
-                    </Col>
-                  </Card>
-                ))}
-              </Col>
-            </LoadingScope>
-          ) : rows.length === 0 ? (
-            <EmptyState
-              title="No recipes need attention."
-              body="Every recipe has an image, provenance, linking, and no warnings."
-            />
-          ) : visibleKinds.length === 0 ? (
-            <EmptyState
-              title="No recipes match this filter."
-              body="Try a different issue kind."
-            />
-          ) : (
-            visibleKinds.map(kind => (
-              <Col
-                key={kind}
-                gap="s"
-              >
-                <Text variant="subheading">
-                  {adminDataQualityIssueKindLabels[kind]}
-                </Text>
-                {rows
-                  .filter(row => row.issues.includes(kind))
-                  .map(row => renderRow(row))}
-              </Col>
-            ))
-          )}
+          {renderListContent()}
           {!loading &&
           nutritionMatches.length > 0 &&
           onConfirmNutritionMatch &&
@@ -962,14 +954,14 @@ export function AdminDataQualityPage({
                   : null
               }
               onConfirm={(nutritionId, candidateId) => {
-                void runOperation('confirmNutritionMatch', nutritionId, () =>
+                runOperation('confirmNutritionMatch', nutritionId, () =>
                   onConfirmNutritionMatch(nutritionId, candidateId),
-                );
+                ).catch(() => null);
               }}
               onReject={nutritionId => {
-                void runOperation('rejectNutritionMatch', nutritionId, () =>
+                runOperation('rejectNutritionMatch', nutritionId, () =>
                   onRejectNutritionMatch(nutritionId),
-                );
+                ).catch(() => null);
               }}
             />
           ) : null}
@@ -988,4 +980,4 @@ export function AdminDataQualityPage({
       </ScreenContainer>
     </BigFooterShell>
   );
-}
+};
