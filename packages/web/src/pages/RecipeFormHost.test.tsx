@@ -316,6 +316,52 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       ).toHaveLength(2);
     });
 
+    test('renders a component recipe row as a plain ingredient row and preserves its reference on submit (#1063)', async () => {
+      const base = makeRecipeDetail();
+      const {onSubmit} = await renderForm({
+        initial: recipeDetailToInput({
+          ...base,
+          ingredients: [
+            {
+              id: 'i-comp',
+              recipeVersionId: base.versionId,
+              sortOrder: 0,
+              kind: 'recipe',
+              name: 'Pizza dough',
+              quantity: 1,
+              unit: null,
+              notes: null,
+              isOptional: false,
+              componentRecipeId: 'recipe-dough',
+            },
+          ],
+        }),
+      });
+      // The DS-boundary mapping crosses a 'recipe' row as an
+      // 'ingredient' row, so it renders the editable quantity/name
+      // fields a plain ingredient row gets (a heading row renders
+      // its name only).
+      expect(screen.getByLabelText('Ingredient 1 name')).toHaveValue(
+        'Pizza dough',
+      );
+      expect(screen.getByLabelText('Ingredient 1 quantity')).toHaveValue(
+        '1',
+      );
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Save Recipe'}),
+      );
+      await waitFor(() => {
+        expect(onSubmit).toHaveBeenCalledTimes(1);
+      });
+      // The host's own form state keeps the original kind and the
+      // component reference, so an unrelated edit never drops them.
+      const input = vi.mocked(onSubmit).mock.calls[0]![0];
+      expect(input.ingredients[0]).toMatchObject({
+        kind: 'recipe',
+        componentRecipeId: 'recipe-dough',
+      });
+    });
+
     test('toggles tag selection', async () => {
       const {onSubmit} = await renderForm();
       await userEvent.click(screen.getByRole('button', {name: 'Dinner'}));

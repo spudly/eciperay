@@ -404,6 +404,52 @@ describe('RecipeForm', () => {
     ).toHaveLength(2);
   });
 
+  test('renders a component recipe row as a plain ingredient row and preserves its reference on submit (#1063)', async () => {
+    const onSubmit = mockOnSubmit();
+    const base = makeRecipeDetail();
+    const {getAllByPlaceholderText, getByDisplayValue, getByText} =
+      await renderForm(
+        <RecipeForm
+          initial={recipeDetailToInput({
+            ...base,
+            ingredients: [
+              {
+                id: 'i-comp',
+                recipeVersionId: base.versionId,
+                sortOrder: 0,
+                kind: 'recipe',
+                name: 'Pizza dough',
+                quantity: 1,
+                unit: null,
+                notes: null,
+                isOptional: false,
+                componentRecipeId: 'recipe-dough',
+              },
+            ],
+          })}
+          submitLabel="Save"
+          onSubmit={onSubmit}
+        />,
+      );
+    expect(getByDisplayValue('Pizza dough')).toBeTruthy();
+    // The DS-boundary mapping crosses a 'recipe' row as an
+    // 'ingredient' row, so it renders the editable quantity field a
+    // plain ingredient row gets (a heading row renders its name only).
+    const qtyFields = getAllByPlaceholderText('Qty');
+    expect(qtyFields).toHaveLength(1);
+    expect(qtyFields[0]!.props.value).toBe('1');
+    await fireEvent.press(getByText('Save'));
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalled();
+    });
+    // The host's own form state keeps the original kind and the
+    // component reference, so an unrelated edit never drops them.
+    expect(onSubmit.mock.calls[0]![0].ingredients[0]).toMatchObject({
+      kind: 'recipe',
+      componentRecipeId: 'recipe-dough',
+    });
+  });
+
   test('submits string quantity as a number', async () => {
     const onSubmit = mockOnSubmit();
     const {getByText, getAllByPlaceholderText} = await renderForm(
