@@ -62,7 +62,7 @@ const readField = (block: string, field: string): string | null => {
   if (!match?.[1]) return null;
   // STRING_RE's capture group always participates in a match, so part[1] is set.
   return [...match[1].matchAll(STRING_RE)]
-    .map((part) => decodePoString(part[1] as string))
+    .map((part) => decodePoString(part[1] ?? ''))
     .join('');
 };
 
@@ -133,7 +133,7 @@ export const dedupeCatalogs = ({
   const nextCore = [...core.entries];
   for (const entry of app.entries) {
     const webEntry = webById.get(entry.msgid);
-    if (webEntry && webEntry.msgstr === entry.msgstr && !coreById.has(entry.msgid)) {
+    if (webEntry?.msgstr === entry.msgstr && !coreById.has(entry.msgid)) {
       nextCore.push(webEntry);
       moved.push(entry.msgid);
     }
@@ -143,7 +143,7 @@ export const dedupeCatalogs = ({
     header: host.header,
     entries: host.entries.filter((entry) => {
       const coreEntry = coreById.get(entry.msgid);
-      if (coreEntry && coreEntry.msgstr === entry.msgstr) return false;
+      if (coreEntry?.msgstr === entry.msgstr) return false;
       return !movedIds.has(entry.msgid);
     }),
   });

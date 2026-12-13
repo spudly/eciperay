@@ -33,7 +33,10 @@ export const extractSourceIds = (text: string): string[] => {
   const ids = new Set<string>();
   for (const pattern of ID_PATTERNS) {
     for (const match of text.matchAll(pattern)) {
-      ids.add(match[1] as string);
+      const id = match[1];
+      if (id) {
+        ids.add(id);
+      }
     }
   }
   return [...ids];

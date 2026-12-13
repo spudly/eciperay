@@ -39,7 +39,7 @@ export const maybeRunBuildLogosCli = (
   run: () => Promise<void> = runBuildLogosCli,
 ): void => {
   if (directRun) {
-    void run().catch((error: unknown) => {
+    run().catch((error: unknown) => {
       console.error(error instanceof Error ? error.message : String(error));
       process.exit(1);
     });
