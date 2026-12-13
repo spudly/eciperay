@@ -90,7 +90,7 @@ import {
  * `unknown` on purpose, so handlers returning an action result stay
  * assignable.
  */
-export type AdminDataQualityOperationResult = unknown;
+type AdminDataQualityOperationResult = unknown;
 
 type AdminDataQualityIssueKind =
   | 'no-image'
@@ -106,7 +106,7 @@ type AdminDataQualityIssueKind =
  * Every provenance source the host's model carries (eciperay #609 + the #831
  * `unknown`).
  */
-export type AdminDataQualityProvenanceSource =
+type AdminDataQualityProvenanceSource =
   | 'original'
   | 'ai_generated'
   | 'import_url'
@@ -211,7 +211,7 @@ const successMessages: Record<AdminDataQualityFailedOperation, string> = {
 const TOAST_AUTO_DISMISS_MS = 4000;
 
 /** The operation currently running for a row, if any (#1112). */
-export type AdminDataQualityPendingOperation = {
+type AdminDataQualityPendingOperation = {
   recipeId: string;
   operation: AdminDataQualityFailedOperation;
 };
