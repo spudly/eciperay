@@ -7,6 +7,7 @@ import type {AuthedRequest} from '../../middleware/requireAuth.js';
 import {
   withDeterministicIngredientLinks,
 } from '../../lib/autoLinkIngredients.js';
+import {assertComponentReferencesValid} from '../../lib/componentRecipeReferences.js';
 import {fetchVersionDetail} from '../../lib/fetchVersionDetail.js';
 import {getParam} from '../../lib/getParam.js';
 import {
@@ -251,6 +252,7 @@ export const editVersionContent = async (
         if (!newVersionId) {
           throw new Error('Failed to create version');
         }
+        await assertComponentReferencesValid(recipeId, input.ingredients, q);
         await insertIngredients(newVersionId, input.ingredients, q);
         await insertInstructions(newVersionId, input.instructions, q);
         await linkTags(newVersionId, input.tagIds, q);
@@ -280,6 +282,7 @@ export const editVersionContent = async (
       if (!updated.rows[0]) {
         throw new Error('Failed to update version');
       }
+      await assertComponentReferencesValid(recipeId, input.ingredients, q);
       await replaceChildren(versionId, input, q);
       await touchMealsForRecipe(recipeId, q);
       if (activate) {

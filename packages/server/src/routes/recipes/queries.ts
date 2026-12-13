@@ -19,11 +19,12 @@ type IngredientData = {
   notes: string | null;
   isOptional: boolean;
   id: string | null;
+  componentRecipeId: string | null;
 };
 
 const INGREDIENT_SQL = `insert into ingredients
-     (id, recipe_version_id, sort_order, kind, name, quantity, unit, notes, is_optional)
-   values (coalesce($8, gen_random_uuid()), $1,$2,$9,$3,$4,$5,$6,$7)`;
+     (id, recipe_version_id, sort_order, kind, name, quantity, unit, notes, is_optional, component_recipe_id)
+   values (coalesce($8, gen_random_uuid()), $1,$2,$9,$3,$4,$5,$6,$7,$10)`;
 
 const ingredientParams = (
   versionId: string,
@@ -39,6 +40,7 @@ const ingredientParams = (
   data.isOptional,
   data.id,
   data.kind,
+  data.componentRecipeId,
 ];
 
 const toIngredientData = (
@@ -51,6 +53,12 @@ const toIngredientData = (
   notes: ing.notes ?? null,
   isOptional: ing.isOptional,
   id: ing.id ?? null,
+  // #1063: only 'recipe' rows carry a component reference; a stray
+  // reference on a plain/heading row is dropped rather than stored.
+  componentRecipeId:
+    (ing.kind ?? 'ingredient') === 'recipe'
+      ? (ing.componentRecipeId ?? null)
+      : null,
 });
 
 const insertIngredient = (
@@ -66,6 +74,7 @@ export const insertIngredients = (
   queryFn: QueryFn,
 ) => {
   assertHeadingRowsHaveText([], ingredients);
+  assertRecipeRowsHaveComponent(ingredients);
   return Promise.all(
     ingredients.map(ing =>
       insertIngredient(
@@ -132,6 +141,24 @@ const assertHeadingRowsHaveText = (
       ing.name.trim().length === 0
     ) {
       throw new Error('ingredient heading rows must have non-empty name text');
+    }
+  }
+};
+
+/**
+ * #1063 tranche 1: a 'recipe' row must name its component at save time.
+ * A null component_recipe_id is meaningful only as a stored state (the
+ * component was deleted after the row was written — the FK sets it
+ * null and readers render a placeholder); it is never valid input.
+ * Cycle rejection needs the parent recipe id and lives in the save
+ * paths (lib/componentRecipeReferences.assertComponentReferencesValid).
+ */
+const assertRecipeRowsHaveComponent = (
+  ingredients: RecipeInput['ingredients'],
+) => {
+  for (const ing of ingredients) {
+    if ((ing.kind ?? 'ingredient') === 'recipe' && !ing.componentRecipeId) {
+      throw new Error('recipe ingredient rows must name a component recipe');
     }
   }
 };

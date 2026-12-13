@@ -8,7 +8,7 @@ const mapIngredients = (
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- a freshly imported recipe's payload may omit or null these arrays, whatever the current type says; the import review must not throw on them (#1098)
   [...(ingredients ?? [])]
     .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map(({id, sortOrder, kind, name, quantity, unit, notes, isOptional}) => ({
+    .map(({id, sortOrder, kind, name, quantity, unit, notes, isOptional, componentRecipeId}) => ({
       key: id,
       // The persisted ID rides along (#643): instruction
       // ingredientReferences point at these IDs, and the server
@@ -22,6 +22,11 @@ const mapIngredients = (
       unit,
       notes,
       isOptional,
+      // #1063: a recipe row's component reference round-trips through
+      // the form model so an unrelated edit never drops it. Only
+      // present when the stored row carries the field, so pre-#1063
+      // payloads keep their exact shape.
+      ...(componentRecipeId !== undefined ? {componentRecipeId} : {}),
     }));
 
 const mapInstructions = (

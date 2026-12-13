@@ -47,6 +47,7 @@ import {
   warningsForDetail,
   type RecipeWarning,
 } from './importWarnings.js';
+import {assertComponentReferencesValid} from './componentRecipeReferences.js';
 import {mapRowToRecipeDetail} from './mapRowToRecipeDetail.js';
 import {scheduleNutritionRefresh} from './refreshRecipeNutrition.js';
 import {slugifyRecipeTitle} from './slugifyRecipeTitle.js';
@@ -196,6 +197,7 @@ const createLineageWithVersion = async (opts: {
   if (instructionsReworded) {
     await queryFn(SET_INSTRUCTIONS_REWORDED_AT_SQL, [recipeId]);
   }
+  await assertComponentReferencesValid(recipeId, input.ingredients, queryFn);
   await insertIngredients(versionId, input.ingredients, queryFn);
   await insertInstructions(versionId, input.instructions, queryFn);
   await linkTags(versionId, input.tagIds, queryFn);
@@ -232,6 +234,7 @@ const updateExistingVersion = async (
   if (!preserveInstructionsReworded) {
     await queryFn(CLEAR_INSTRUCTIONS_REWORDED_AT_SQL, [recipeId]);
   }
+  await assertComponentReferencesValid(recipeId, input.ingredients, queryFn);
   await replaceVersionChildren(versionId, input, queryFn);
   // An editable-version save changes what meal detail reads for each
   // member meal, so advance those meals' updated_at (their ETag token,
@@ -349,6 +352,7 @@ export const saveRecipeContentAsNewVersion = async (
     if (!createdId) {
       throw new Error('Failed to create version');
     }
+    await assertComponentReferencesValid(opts.recipeId, input.ingredients, q);
     await insertIngredients(createdId, input.ingredients, q);
     await insertInstructions(createdId, input.instructions, q);
     await linkTags(createdId, input.tagIds, q);
