@@ -1,5 +1,7 @@
-import {queryKeys} from '@eciperay/client';
-import {MealCookingModePage as MealCookingModePageView} from '@spudly/ui';
+import {
+  MealCookingModePage as MealCookingModePageView,
+  queryKeys,
+} from '@eciperay/client';
 import {useQuery} from '@tanstack/react-query';
 import {useState} from 'react';
 import {useNavigate, useParams} from 'react-router-dom';
