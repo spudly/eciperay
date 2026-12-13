@@ -452,7 +452,7 @@ describe('diffedResult', () => {
   });
 
   it('falls back to the full matrix when the diff fails', () => {
-    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     const exec = jest.fn().mockImplementation(() => {
       throw new Error('no git');
     });
