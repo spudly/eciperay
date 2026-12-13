@@ -1,13 +1,13 @@
 import {
   buildRecipePath,
   formatSimpleNutrition,
+  MealDetailPage as MealDetailPageView,
   netCarbsG,
   queryKeys,
 } from '@eciperay/client';
 import type {RecipeNutritionSummary} from '@eciperay/types';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
-import {MealDetailPage as MealDetailPageView} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
 import {useParams} from 'react-router-dom';
 

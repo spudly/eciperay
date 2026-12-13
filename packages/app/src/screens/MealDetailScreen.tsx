@@ -1,5 +1,6 @@
 import {
   formatSimpleNutrition,
+  MealDetailPage,
   netCarbsG,
   queryKeys,
 } from '@eciperay/client';
@@ -7,7 +8,6 @@ import type {RecipeNutritionSummary} from '@eciperay/types';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {MealDetailPage} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
 
 import {eciperay} from '../lib/api';
