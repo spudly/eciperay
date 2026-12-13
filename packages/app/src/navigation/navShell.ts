@@ -37,7 +37,7 @@ export const shellTabs = (
 // named adopters; DiscoveryDeck already models itself the same way
 // (full-screen, self-closing), so it joins them rather than sitting
 // over a selected tab.
-export const IMMERSIVE_ROUTE_NAMES: ReadonlySet<string> = new Set([
+const IMMERSIVE_ROUTE_NAMES: ReadonlySet<string> = new Set([
   'CookingMode',
   'MealCookingMode',
   'DiscoveryDeck',
@@ -51,7 +51,7 @@ export const IMMERSIVE_ROUTE_NAMES: ReadonlySet<string> = new Set([
 // contextual-header contract carries share/favorite actions only —
 // drill surfaces whose actions are neither keep them in-page, as
 // RecipeDetail already does through its DS page.
-export const DRILL_TITLES: Readonly<Record<string, string>> = {
+const DRILL_TITLES: Readonly<Record<string, string>> = {
   SharedWithMe: 'Shared with me',
   RecipeDetail: 'Recipe',
   EditRecipe: 'Edit Recipe',
@@ -75,7 +75,7 @@ export const DRILL_TITLES: Readonly<Record<string, string>> = {
 // Each tab stack's root route: the surface the tab opens on. A
 // stack showing its root is a tab surface (standard presentation,
 // no contextual header); anything pushed above it is a drill.
-export const STACK_ROOT_ROUTE_NAMES: ReadonlySet<string> = new Set([
+const STACK_ROOT_ROUTE_NAMES: ReadonlySet<string> = new Set([
   'RecipesList',
   'MealsHub',
   'AddScreen',
@@ -85,17 +85,15 @@ export const STACK_ROOT_ROUTE_NAMES: ReadonlySet<string> = new Set([
 // The minimal navigation-state shape the shell derivation reads —
 // the tab navigator's state as react-navigation carries it on the
 // root route, with each tab route's nested stack state attached.
-export type ShellTabRouteState = {
-  name: string;
-  state?: {
-    index?: number;
-    routes: {name: string}[];
-  };
-};
-
 export type ShellTabState = {
   index?: number;
-  routes: ShellTabRouteState[];
+  routes: {
+    name: string;
+    state?: {
+      index?: number;
+      routes: {name: string}[];
+    };
+  }[];
 };
 
 export type ShellSurface = {
@@ -133,6 +131,7 @@ export const deriveShellSurface = (
   }
   const activeTab =
     tabState.routes[tabState.index ?? 0] ?? tabState.routes[0];
+  /* istanbul ignore next -- the empty-routes guard above returns first, so routes[0] always exists here */
   if (!activeTab) {
     return standard;
   }

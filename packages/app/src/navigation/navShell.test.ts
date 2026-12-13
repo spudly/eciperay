@@ -62,6 +62,99 @@ describe('deriveShellSurface', () => {
       drillTitle: null,
       backRouteName: null,
     });
+    expect(deriveShellSurface({routes: []})).toEqual({
+      activeTabId: null,
+      presentation: 'standard',
+      drillTitle: null,
+      backRouteName: null,
+    });
+  });
+
+  it('defaults to the first tab when the state carries no index', () => {
+    expect(
+      deriveShellSurface({routes: [{name: 'Home'}, {name: 'Recipes'}]}),
+    ).toEqual({
+      activeTabId: 'Home',
+      presentation: 'standard',
+      drillTitle: null,
+      backRouteName: null,
+    });
+  });
+
+  it('falls back to the first tab when the index is out of range', () => {
+    expect(
+      deriveShellSurface({index: 9, routes: [{name: 'Home'}]}),
+    ).toEqual({
+      activeTabId: 'Home',
+      presentation: 'standard',
+      drillTitle: null,
+      backRouteName: null,
+    });
+  });
+
+  it('treats a tab whose stack state is empty as a single-screen tab', () => {
+    expect(
+      deriveShellSurface({
+        index: 0,
+        routes: [{name: 'Recipes', state: {routes: []}}],
+      }),
+    ).toEqual({
+      activeTabId: 'Recipes',
+      presentation: 'standard',
+      drillTitle: null,
+      backRouteName: null,
+    });
+  });
+
+  it('defaults a stack to its top route when it carries no index', () => {
+    expect(
+      deriveShellSurface({
+        index: 0,
+        routes: [
+          {
+            name: 'Recipes',
+            state: {routes: [{name: 'RecipesList'}, {name: 'RecipeDetail'}]},
+          },
+        ],
+      }),
+    ).toEqual({
+      activeTabId: 'Recipes',
+      presentation: 'standard',
+      drillTitle: 'Recipe',
+      backRouteName: 'RecipesList',
+    });
+  });
+
+  it('stays on the tab when the stack index points past its routes', () => {
+    expect(
+      deriveShellSurface({
+        index: 0,
+        routes: [
+          {
+            name: 'Recipes',
+            state: {index: 5, routes: [{name: 'RecipesList'}]},
+          },
+        ],
+      }),
+    ).toEqual({
+      activeTabId: 'Recipes',
+      presentation: 'standard',
+      drillTitle: null,
+      backRouteName: null,
+    });
+  });
+
+  it('gives an unlisted drill surface no title but keeps its back route', () => {
+    expect(
+      deriveShellSurface(
+        tabState('Recipes', ['RecipesList', 'FutureSurface']),
+      ),
+    ).toEqual({
+      activeTabId: 'Recipes',
+      presentation: 'standard',
+      drillTitle: null,
+      backRouteName: 'RecipesList',
+    });
   });
 
   it('selects a single-screen tab with no contextual header', () => {
