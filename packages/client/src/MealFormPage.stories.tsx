@@ -1,3 +1,4 @@
+/* eslint-disable max-lines, max-lines-per-function -- single component's story catalog is one cohesive demo unit with its form-state harness inlined (as in the DS original, #902 T4); splitting it across files would scatter the stories reviewers browse together */
 import type {Meta, StoryObj} from '@storybook/react-vite';
 import {useRef, useState} from 'react';
 
@@ -117,7 +118,6 @@ function useFormState(initial: FormInitial) {
   };
 }
 
-type FormState = ReturnType<typeof useFormState>;
 
 function buildSearchResults(searchText: string) {
   const query = searchText.trim().toLowerCase();
