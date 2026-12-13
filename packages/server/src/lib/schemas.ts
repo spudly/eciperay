@@ -12,7 +12,9 @@ const IngredientInputSchema = z.object({
   id: z.string().min(1).optional(),
   sortOrder: z.number().int().nonnegative(),
   // #896: group heading rows carry their text in name and null the rest.
-  kind: z.enum(['ingredient', 'heading']).optional(),
+  // #1063: 'recipe' rows reference a component recipe (componentRecipeId).
+  kind: z.enum(['ingredient', 'heading', 'recipe']).optional(),
+  componentRecipeId: z.string().min(1).nullable().optional(),
   name: z.string().min(1),
   quantity: z.number().nullable(),
   unit: z.string().nullable(),

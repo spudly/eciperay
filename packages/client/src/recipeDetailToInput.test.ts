@@ -9,6 +9,31 @@ import {
 } from './recipeDetailToInput.js';
 
 describe('recipeDetailToInput', () => {
+  test('carries a component recipe reference through (#1063)', () => {
+    const input = recipeDetailToInput(
+      makeRecipeDetail({
+        ingredients: [
+          {
+            id: 'i-r',
+            recipeVersionId: VERSION_ID,
+            sortOrder: 0,
+            kind: 'recipe',
+            name: 'Ranch dressing',
+            quantity: 1,
+            unit: 'batch',
+            notes: null,
+            isOptional: false,
+            componentRecipeId: 'dressing-1',
+          },
+        ],
+      }),
+    );
+    expect(input.ingredients[0]).toMatchObject({
+      kind: 'recipe',
+      componentRecipeId: 'dressing-1',
+    });
+  });
+
   test('maps detail to input, carrying ingredient ids and instruction links', () => {
     const input = recipeDetailToInput(makeRecipeDetail());
     expect(input.title).toBe('Test Recipe');

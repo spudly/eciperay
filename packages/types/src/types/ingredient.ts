@@ -1,14 +1,16 @@
-export type IngredientKind = 'ingredient' | 'heading';
+export type IngredientKind = 'ingredient' | 'heading' | 'recipe';
 
 export type Ingredient = {
   id: string;
   recipeVersionId: string;
   sortOrder: number;
   /**
-   * Row discriminator (#896 tranche 1): 'ingredient' rows are ordinary
-   * ingredients; 'heading' rows are group headings (e.g. from a WPRM
-   * ingredient group) whose text lives in `name`, with quantity/unit/
-   * notes null and isOptional false. Heading rows occupy a sortOrder
+   * Row discriminator (#896 tranche 1, extended #1063 tranche 1):
+   * 'ingredient' rows are ordinary ingredients; 'heading' rows are group
+   * headings (e.g. from a WPRM ingredient group) whose text lives in
+   * `name`, with quantity/unit/notes null and isOptional false; 'recipe'
+   * rows reference another recipe as a component (#1063) — see
+   * `componentRecipeId`. Heading and recipe rows occupy a sortOrder
    * slot in storage.
    */
   kind: IngredientKind;
@@ -17,6 +19,21 @@ export type Ingredient = {
   unit: string | null;
   notes: string | null;
   isOptional: boolean;
+  /**
+   * Component reference (#1063 tranche 1): for kind 'recipe' rows, the
+   * id of the referenced component recipe. The row's quantity/unit
+   * express how much of the component is needed as a batch multiplier
+   * anchored on the component's own servings/yield: a quantity of 1
+   * with a batch/recipe unit (or no unit) is one full component batch
+   * (the component as written, yielding its own servings); a quantity
+   * expressed in servings is converted to batches through the
+   * component's servings anchor (quantity ÷ component servings).
+   * Null for non-recipe rows, and null on a recipe row whose component
+   * was deleted (the storage foreign key sets it null) — readers must
+   * render that as a graceful placeholder, never an error. Absent on
+   * payloads from before #1063.
+   */
+  componentRecipeId?: string | null;
 };
 
 export type IngredientInput = Omit<Ingredient, 'id' | 'recipeVersionId' | 'kind'> & {

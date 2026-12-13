@@ -257,12 +257,13 @@ export const cloneVersionChildren = async (
   await queryFn(
     `with mapping as (
        select id as old_id, gen_random_uuid() as new_id,
-              sort_order, kind, name, quantity, unit, notes, is_optional
+              sort_order, kind, name, quantity, unit, notes, is_optional,
+              component_recipe_id
        from ingredients where recipe_version_id = $1
      ),
      cloned_ingredients as (
-       insert into ingredients (id, recipe_version_id, sort_order, kind, name, quantity, unit, notes, is_optional)
-       select new_id, $2, sort_order, kind, name, quantity, unit, notes, is_optional
+       insert into ingredients (id, recipe_version_id, sort_order, kind, name, quantity, unit, notes, is_optional, component_recipe_id)
+       select new_id, $2, sort_order, kind, name, quantity, unit, notes, is_optional, component_recipe_id
        from mapping
        returning id
      )

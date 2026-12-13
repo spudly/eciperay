@@ -66,7 +66,11 @@ export const refreshRecipeNutrition = async (
     // self-upgrade re-check per calculation.
     const resolvedByName = new Map<string, ResolvedIngredientNutrition>();
     for (const ingredient of ingredients) {
-      if (ingredient.kind === 'heading') {
+      // #1063 tranche 1: 'recipe' rows are component references, not
+      // plain ingredients — their nutrition contribution arrives via
+      // component expansion (tranche 2), never by resolving the
+      // component's name as if it were a food.
+      if (ingredient.kind === 'heading' || ingredient.kind === 'recipe') {
         continue;
       }
       let resolved = resolvedByName.get(ingredient.name);

@@ -125,3 +125,17 @@ export const formatScaledIngredientLine = (
   );
   return scaled ? `${scaled} ${ingredient.name}` : ingredient.name;
 };
+// Component-recipe expansion (#1063 tranche 1) lives in
+// expandComponentReferences.ts and is re-exported here so existing
+// recipeScaling import paths keep working.
+export {
+  componentBatchMultiplier,
+  expandComponentReferences,
+  MAX_COMPONENT_EXPANSION_DEPTH,
+  type ComponentIngredientLike,
+  type ComponentRecipeLike,
+  type ComponentRecipeResolver,
+  type ComponentUnavailableLine,
+  type ExpandedComponentLine,
+  type ExpandedIngredientLine,
+} from './expandComponentReferences.js';

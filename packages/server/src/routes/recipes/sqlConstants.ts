@@ -199,7 +199,7 @@ export const GET_RECIPE_DETAIL_SQL = `
           'id', i.id, 'recipeVersionId', i.recipe_version_id,
           'sortOrder', i.sort_order, 'kind', i.kind, 'name', i.name,
           'quantity', i.quantity, 'unit', i.unit, 'notes', i.notes,
-          'isOptional', i.is_optional
+          'isOptional', i.is_optional, 'componentRecipeId', i.component_recipe_id
         ) order by i.sort_order
       )
       from ingredients i
@@ -262,7 +262,7 @@ export const GET_PUBLIC_RECIPE_DETAIL_SQL = `
           'id', i.id, 'recipeVersionId', i.recipe_version_id,
           'sortOrder', i.sort_order, 'kind', i.kind, 'name', i.name,
           'quantity', i.quantity, 'unit', i.unit, 'notes', i.notes,
-          'isOptional', i.is_optional
+          'isOptional', i.is_optional, 'componentRecipeId', i.component_recipe_id
         ) order by i.sort_order
       )
       from ingredients i
