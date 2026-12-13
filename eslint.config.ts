@@ -58,18 +58,13 @@ for (const block of [...typescript, ...base, ...react]) {
   }
 }
 
-// Eciperay's ESLint config. The rule sets live in @spudly/eslint-config,
-// extracted from this file's previous 1,237-line version; this file only
-// composes the shared exports and keeps the pieces specific to this
-// repo's layout:
-//   - repo-local ignores (build output, native projects, generated files)
-//   - the `node` export's server paths (the package ships rules only, so
-//     each consuming repo attaches its own `files:` globs)
-//   - the Jest paths the shared export's naming conventions don't cover
-//   - sections 1a / 8b / 9 / 9a — path-scoped relaxations
-//   - section 10a — the local no-classname-outside-components rule, which
-//     stays here until the design-system rule tracked in
-//     spudly/design-system#119 exists
+// Eciperay's ESLint config. Rule sets live in @spudly/eslint-config,
+// extracted from this file's previous 1,237-line version; this file
+// only composes the shared exports and keeps repo-specific pieces:
+// repo-local ignores, the `node` export's server paths (rules-only,
+// so each repo attaches its own `files:` globs), Jest paths the
+// shared conventions don't cover, sections 1a/8b/9/9a relaxations,
+// and section 10a's local rule (until design-system#119 exists).
 export default [
   {
     ignores: [
@@ -88,27 +83,14 @@ export default [
     ],
   },
 
-  // Restored TypeScript linting is scoped, for now, to the packages this
-  // change cleaned up: packages/types and packages/client lint clean
-  // under the restored rules. The other packages carry large pre-existing
-  // lint debt that was invisible while TypeScript files were ignored
-  // (measured on this change's head: server 995 errors, mcp-server 293,
-  // web 502, app 431) — none of their sources are touched by this change,
-  // and Stephen decided 2026-11-30 that the debt is follow-on burn-down
-  // under #201, not part of this change. So for those four packages only,
-  // keep the pre-existing coverage boundary: the same TypeScript ignores
-  // master had (typescriptPendingIgnores), narrowed to their paths.
-  // Their JS/CJS files are still linted exactly as on master, and
-  // each package's ignores come out when its burn-down tranche lands.
-  //
-  // #803 wrinkle: server/mcp-server keep the GLOBAL ignores below, but
-  // app/web can no longer sit in a global-ignores block — a globally
-  // ignored file is invisible to every rule, so the no-page-styling
-  // ban adopted in section 10b could never fire there. Instead, every
-  // shared block below is composed through
-  // withAppWebTypeScriptIgnores, which keeps the identical boundary
-  // per-block, and only the repo-local styling-boundary blocks (10a
-  // and 10b) lint app/web TypeScript files.
+  // Restored TypeScript linting is scoped to packages/types and
+  // packages/client (lint clean); other packages carry pre-existing
+  // debt invisible while TS was ignored (server 995, mcp-server 293,
+  // web 502, app 431) — Stephen decided 2026-11-30 it is follow-on
+  // burn-down under #201, so those four keep the prior boundary
+  // (JS/CJS still lint as on master). #803: app/web cannot sit in
+  // global ignores (invisible to 10b's ban), so shared blocks use
+  // withAppWebTypeScriptIgnores per-block; only 10a/10b lint them.
   {
     ignores: [
       'packages/server/**/*.{ts,tsx,mts,cts}',
@@ -372,17 +354,12 @@ export default [
   },
 
   // ─── 10h. UI — no margin spacing in app/web source (#855) ───────────────
-  // Spacing discipline: inter-item spacing is expressed by the parent
-  // — gap on the parent stack or padding on the parent container —
-  // never by margin props or margin keys on individual elements. The
-  // shared `noMarginSpacing` export is rules-only, so this repo
-  // attaches its app/web source paths the same way sections 10b/10d
-  // do, and keeps the severity the package prescribes ('warn' — the
-  // shared severity policy starts a newly enabled rule at 'warn' and
-  // promotes it to 'error' after one month, on/after 2027-01-05).
-  // #855 names no directive to raise it early, so the prescribed
-  // severity stands; the shared block's rules are spread through
-  // unchanged.
+  // Spacing is expressed by the parent (gap/padding), never margin
+  // props/keys on individual elements. The shared `noMarginSpacing`
+  // export is rules-only, so this repo attaches its app/web paths as
+  // in 10b/10d and keeps the prescribed 'warn' severity (new rules
+  // start at 'warn', promote to 'error' after one month, on/after
+  // 2027-01-05); #855 names no directive to raise it early.
   ...noMarginSpacing.map(block => ({
     ...block,
     files: ['packages/app/src/**/*.{ts,tsx}', 'packages/web/src/**/*.{ts,tsx}'],
