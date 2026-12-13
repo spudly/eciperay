@@ -1,0 +1,167 @@
+import type {
+  AppShellPageTabBarTab,
+  AppShellPageTabBarTabType,
+} from '@eciperay/client';
+
+// The shared native nav model (#1057, design-system #1178 split 2):
+// sections cross to the DS shell as DATA — identity (`id`, the tab
+// route name the host's selection callback reports), the DS-owned
+// section `type` (the icon contract — the shell picks the glyph and
+// the theme ink; the host never supplies an icon or a tint), and the
+// label. Conditional sections (Feedback, gated on the feedback
+// shortcut + a PostHog key) are simply present/absent in the array;
+// visibility logic stays host-side. The DS tab contract carries no
+// badge member in @spudly/ui 18, so no badge crosses here — a tab
+// that needs one waits on a DS contract addition, never a host-side
+// badge render (the boundary rule).
+export const shellTabs = (
+  showFeedbackTab: boolean,
+): AppShellPageTabBarTab[] => {
+  const tabs: {id: string; type: AppShellPageTabBarTabType; label: string}[] = [
+    {id: 'Home', type: 'home', label: 'Home'},
+    {id: 'Recipes', type: 'recipes', label: 'Recipes'},
+    {id: 'Meals', type: 'meals', label: 'Meals'},
+    {id: 'Add', type: 'add', label: 'Add'},
+  ];
+  if (showFeedbackTab) {
+    tabs.push({id: 'Feedback', type: 'feedback', label: 'Feedback'});
+  }
+  tabs.push({id: 'Profile', type: 'profile', label: 'Profile'});
+  return tabs;
+};
+
+// Immersive surfaces (#1181 presentation): a full-screen deep flow
+// with NO tab selected and NO tab bar, exited through the surface's
+// own host callbacks (cook mode's Done / cook-log flow, the deck's
+// close control). CookingMode and MealCookingMode are the issue's
+// named adopters; DiscoveryDeck already models itself the same way
+// (full-screen, self-closing), so it joins them rather than sitting
+// over a selected tab.
+export const IMMERSIVE_ROUTE_NAMES: ReadonlySet<string> = new Set([
+  'CookingMode',
+  'MealCookingMode',
+  'DiscoveryDeck',
+]);
+
+// Drill surfaces: a pushed surface inside a section takes the DS
+// contextual header (back + title as data) instead of a per-screen
+// library title. The titles are the ones the native-stack headers
+// carried before this adoption (RecipeDetail's blank library title
+// becomes the web shell's contextual title, "Recipe"). The DS
+// contextual-header contract carries share/favorite actions only —
+// drill surfaces whose actions are neither keep them in-page, as
+// RecipeDetail already does through its DS page.
+export const DRILL_TITLES: Readonly<Record<string, string>> = {
+  SharedWithMe: 'Shared with me',
+  RecipeDetail: 'Recipe',
+  EditRecipe: 'Edit Recipe',
+  TweakAi: 'Tweak',
+  EditVersion: 'Edit Draft',
+  MealDetail: 'Meal',
+  MealEdit: 'Edit meal',
+  MealPlanDetail: 'Meal plan',
+  MealPlanEdit: 'Edit plan',
+  ShoppingList: 'Shopping list',
+  ManualEntry: 'Manual Entry',
+  ImportUrl: 'Import from URL',
+  ImportImage: 'Import from Image',
+  ImportText: 'Import from Text',
+  GenerateAi: 'Generate',
+  ImportReview: 'Review Import',
+  Tags: 'Tags',
+  AdminUsers: 'Users',
+};
+
+// Each tab stack's root route: the surface the tab opens on. A
+// stack showing its root is a tab surface (standard presentation,
+// no contextual header); anything pushed above it is a drill.
+export const STACK_ROOT_ROUTE_NAMES: ReadonlySet<string> = new Set([
+  'RecipesList',
+  'MealsHub',
+  'AddScreen',
+  'ProfileHome',
+]);
+
+// The minimal navigation-state shape the shell derivation reads —
+// the tab navigator's state as react-navigation carries it on the
+// root route, with each tab route's nested stack state attached.
+export type ShellTabRouteState = {
+  name: string;
+  state?: {
+    index?: number;
+    routes: {name: string}[];
+  };
+};
+
+export type ShellTabState = {
+  index?: number;
+  routes: ShellTabRouteState[];
+};
+
+export type ShellSurface = {
+  // The active tab's route name — the value `activeTabId` names in
+  // the standard presentation; null while immersive (no tab is
+  // selected) or before the tab state exists.
+  activeTabId: string | null;
+  presentation: 'standard' | 'immersive';
+  // The contextual header's title for a drill surface, or null when
+  // the shell shows no contextual header (tab roots, single-screen
+  // tabs, immersive surfaces).
+  drillTitle: string | null;
+  // The route the contextual header's back control returns to: the
+  // route below the drill surface in its stack. Null when there is
+  // no drill surface to go back from.
+  backRouteName: string | null;
+};
+
+// Derive the shell's presentation from the tab navigation state:
+// which tab is active, whether its surface is a tab root, a drill,
+// or an immersive flow, and where its back control lands. Pure —
+// the navigator feeds it the live state and renders the result as
+// AppShellPage data.
+export const deriveShellSurface = (
+  tabState: ShellTabState | undefined,
+): ShellSurface => {
+  const standard: ShellSurface = {
+    activeTabId: null,
+    presentation: 'standard',
+    drillTitle: null,
+    backRouteName: null,
+  };
+  if (!tabState || tabState.routes.length === 0) {
+    return standard;
+  }
+  const activeTab =
+    tabState.routes[tabState.index ?? 0] ?? tabState.routes[0];
+  if (!activeTab) {
+    return standard;
+  }
+  const nested = activeTab.state;
+  if (!nested || nested.routes.length === 0) {
+    // A single-screen tab (Home, Feedback): the tab itself is the
+    // surface — standard presentation, no contextual header.
+    return {...standard, activeTabId: activeTab.name};
+  }
+  const nestedIndex = nested.index ?? nested.routes.length - 1;
+  const surface = nested.routes[nestedIndex];
+  if (!surface) {
+    return {...standard, activeTabId: activeTab.name};
+  }
+  if (IMMERSIVE_ROUTE_NAMES.has(surface.name)) {
+    return {
+      activeTabId: null,
+      presentation: 'immersive',
+      drillTitle: null,
+      backRouteName: null,
+    };
+  }
+  if (STACK_ROOT_ROUTE_NAMES.has(surface.name) || nestedIndex === 0) {
+    return {...standard, activeTabId: activeTab.name};
+  }
+  return {
+    activeTabId: activeTab.name,
+    presentation: 'standard',
+    drillTitle: DRILL_TITLES[surface.name] ?? null,
+    backRouteName: nested.routes[nestedIndex - 1]?.name ?? null,
+  };
+};

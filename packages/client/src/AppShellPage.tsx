@@ -25,6 +25,7 @@ export type {
   AppShellPageProps,
   AppShellPageSearch,
   AppShellPageTabBar,
+  AppShellPageTabBarPresentation,
   AppShellPageTabBarTab,
   AppShellPageTabBarTabType,
 } from '@spudly/ui';
