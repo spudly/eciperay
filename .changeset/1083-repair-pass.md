@@ -1,6 +1,7 @@
 ---
 "@eciperay/client": patch
 "@eciperay/server": patch
+"@eciperay/types": patch
 "@eciperay/web": patch
 "@eciperay/app": patch
 ---

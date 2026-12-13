@@ -16,13 +16,23 @@ export type AdminDataQualityIssueKind =
   | 'needs-reword'
   | 'unmentioned-ingredient'
   | 'missing-ingredient'
-  | 'collective-mention';
+  | 'collective-mention'
+  | 'missing-step';
 
 /** One warning on a queued recipe, mirroring the client's RecipeWarning. */
 export type AdminDataQualityWarning =
   | {kind: 'unmentioned-ingredient'; ingredientName: string}
   | {kind: 'missing-ingredient'; ingredientName: string; stepNumber: number}
-  | {kind: 'collective-mention'; term: string; stepNumber: number};
+  | {kind: 'collective-mention'; term: string; stepNumber: number}
+  | {
+      kind: 'missing-step';
+      /** The preparation term as written, e.g. "sauce" (#1083). */
+      preparationTerm: string;
+      ingredientId?: string;
+      ingredientName?: string;
+      instructionId?: string;
+      stepNumber?: number;
+    };
 
 export type AdminDataQualityItem = {
   recipeId: string;
