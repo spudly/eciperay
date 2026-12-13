@@ -65,6 +65,10 @@ export {
   type ResolvedCollectiveLink,
 } from './ingredientLinking.js';
 export {
+  applyLinkProposalWithRepairs,
+  repairSignalsFromFormRows,
+} from './ingredientLinkingRepairs.js';
+export {
   formatResolvedCollectiveDisplay,
   formatRewordedStepDisplay,
   resolvedCollectiveDisplays,
@@ -692,6 +696,8 @@ export {
   createAiApi,
   type LinkIngredientsInput,
   type LinkIngredientsResult,
+  type LinkRepairs,
+  type LinkRepairSignal,
 } from './aiApi.js';
 export {createVersionsApi, type TweakWithAiResult} from './versionsApi.js';
 export {createCookLogsApi} from './cookLogsApi.js';

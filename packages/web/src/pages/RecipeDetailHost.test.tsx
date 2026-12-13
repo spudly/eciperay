@@ -1120,6 +1120,47 @@ describe('RecipeDetailHost (#798 tranche A)', () => {
         'Step 1 refers to dry ingredients collectively — name each ingredient in the step instead.',
       );
     });
+
+    test('shows a missing-step warning to the owner (#1083)', async () => {
+      server.use(
+        http.get('http://localhost:8080/api/auth/me', () =>
+          HttpResponse.json({
+            id: 'app-user-1',
+            supabaseUid: 'user-1',
+            email: 'test@example.com',
+            displayName: 'Test User',
+            isAdmin: true,
+            createdAt: '2024-01-01T00:00:00.000Z',
+          }),
+        ),
+      );
+      const base = makeRecipeDetail();
+      const recipe = makeRecipeDetail({
+        userId: 'app-user-1',
+        instructions: [
+          {...base.instructions[0]!, ingredientReferences: ['i-1']},
+          {
+            id: 'ins-2',
+            recipeVersionId: 'version-uuid-1',
+            stepNumber: 2,
+            kind: 'step',
+            title: null,
+            body: 'Pour the sauce over the flour.',
+            estimatedDurationMin: null,
+            ingredientReferences: ['i-1'],
+          },
+        ],
+      });
+      await renderDirect(recipe, recipe);
+      expect(await screen.findByText('Recipe warnings')).toBeInTheDocument();
+      const alertText =
+        [...document.querySelectorAll('*')]
+          .map(element => element.textContent ?? '')
+          .find(text => text.includes('No step makes the sauce')) ?? '';
+      expect(alertText).toContain(
+        'No step makes the sauce — the step that prepares it may be missing.',
+      );
+    });
   });
 
   describe('share and print', () => {

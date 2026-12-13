@@ -128,6 +128,7 @@ type AdminDataQualityIssueKind =
   | 'unmentioned-ingredient'
   | 'missing-ingredient'
   | 'collective-mention'
+  | 'missing-step'
   | 'needs-reword';
 
 /**
@@ -175,6 +176,15 @@ export type AdminDataQualityWarning =
       kind: 'collective-mention';
       term: string;
       stepNumber: number;
+      editorHref?: string;
+    }
+  | {
+      kind: 'missing-step';
+      preparationTerm: string;
+      ingredientId?: string;
+      ingredientName?: string;
+      instructionId?: string;
+      stepNumber?: number;
       editorHref?: string;
     };
 
@@ -246,6 +256,7 @@ const adminDataQualityIssueKindLabels: Record<
   'unmentioned-ingredient': 'Unmentioned ingredient',
   'missing-ingredient': 'Missing ingredient',
   'collective-mention': 'Collective mention',
+  'missing-step': 'Missing step',
   'needs-reword': 'Needs reword',
 };
 
@@ -327,6 +338,11 @@ function warningLabel(warning: AdminDataQualityWarning): string {
     }
     case 'collective-mention': {
       return `Collective mention: ${warning.term} (step ${warning.stepNumber})`;
+    }
+    case 'missing-step': {
+      return warning.stepNumber
+        ? `Missing step: ${warning.preparationTerm} (step ${warning.stepNumber})`
+        : `Missing step: ${warning.preparationTerm}`;
     }
   }
 }

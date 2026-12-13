@@ -20,6 +20,15 @@
  *    the import's one AI linking pass (#1078): the proposal is
  *    returned so the save layer can persist it post-save instead of
  *    calling the AI a second time.
+ *    #1083 hooks in here too: missing-step signals derivable from
+ *    the linked input (`missingStepSignalsForRecipe`) are fed into
+ *    the same pass, which runs its repair step FIRST (reparse of the
+ *    source URL, then AI completion) and links the completed data.
+ *    #1083 repairs stay propose-only at import — they ride the
+ *    proposal, but the merge below only writes links/rewordings for
+ *    the recipe's own rows (repaired rows carry proposal IDs, which
+ *    the index/ingredient guards skip), so no repaired row is
+ *    persisted here.
  * 3. Surface — whatever warnings remain after repair are returned to
  *    the caller and ride the import response, so the importer sees
  *    them at import time. Non-repairable findings (missing-ingredient
@@ -44,13 +53,23 @@ import {
   type IngredientLinkProposal,
 } from './linkIngredientsWithAi.js';
 import {serverLog} from './posthogLogs.js';
+import {
+  missingStepSignalsForRecipe,
+  type RepairSignal,
+  type ReparsedRecipe,
+} from './repairRecipe.js';
+import {reparseRecipeSource} from './reparseRecipeSource.js';
 
 export type {RecipeWarning};
 
 type LinkFn = (
   ingredients: {id: string; name: string; kind?: string}[],
   instructions: {id: string; body: string; kind?: string}[],
-  options?: {provenanceSource?: string | null},
+  options?: {
+    provenanceSource?: string | null;
+    repairSignals?: RepairSignal[];
+    reparseSource?: () => Promise<ReparsedRecipe | null>;
+  },
 ) => Promise<IngredientLinkProposal>;
 
 /**
@@ -114,9 +133,33 @@ export const finalizeImportedRecipeInput = async (
   const hasCollective = warnings.some(
     warning => warning.kind === 'collective-mention',
   );
-  if (!hasCollective) {
+  // #1083: missing-step signals derivable from the linked input feed
+  // the same pass — repair runs first inside it, before linking.
+  // Synthetic instruction IDs (list index), matching the keys the
+  // pass is called with below.
+  const repairSignals = missingStepSignalsForRecipe(
+    linked.ingredients.map(({id, name}) => ({id: id ?? '', name})),
+    linked.instructions.map((instruction, index) => ({
+      id: String(index),
+      body: instruction.body,
+      ingredientReferences: instruction.ingredientReferences ?? [],
+    })),
+  );
+  if (!hasCollective && repairSignals.length === 0) {
     return {input: linked, warnings, repaired: false, aiLinkPassRan: false, proposal: null};
   }
+  // #1083 repair step 1 reparses the source URL (import_url imports):
+  // the provenance detail carries it when recorded; the input's own
+  // sourceUrl is the fallback (the form the save layer derives
+  // provenance from).
+  const sourceUrl =
+    linked.provenance?.source === 'import_url' &&
+    linked.provenance.detail &&
+    /^https?:\/\//.test(linked.provenance.detail)
+      ? linked.provenance.detail
+      : linked.sourceUrl && /^https?:\/\//.test(linked.sourceUrl)
+        ? linked.sourceUrl
+        : null;
   try {
     // Synthetic instruction IDs (list index) — input instructions
     // carry no IDs yet; the linking pass only needs stable keys.
@@ -131,7 +174,13 @@ export const finalizeImportedRecipeInput = async (
         body: instruction.body,
         kind: instruction.kind,
       })),
-      {provenanceSource: linked.provenance?.source ?? null},
+      {
+        provenanceSource: linked.provenance?.source ?? null,
+        ...(repairSignals.length > 0 ? {repairSignals} : {}),
+        ...(repairSignals.length > 0 && sourceUrl
+          ? {reparseSource: () => reparseRecipeSource(sourceUrl)}
+          : {}),
+      },
     );
     // Normalize defensively: a partial proposal (e.g. a test double
     // that omits the collective/rewording arrays) must degrade to

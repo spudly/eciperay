@@ -171,6 +171,70 @@ describe('finalizeImportedRecipeInput (#1068)', () => {
     expect(result.warnings).toEqual([]);
   });
 
+  it('feeds missing-step repair signals into the pass and keeps repairs propose-only (#1083)', async () => {
+    let seenOptions:
+      | {repairSignals?: {kind: string; preparationTerm?: string}[]}
+      | undefined;
+    const linkFn = jest.fn(
+      async (
+        ingredients: {id: string; name: string}[],
+        instructions: {id: string; body: string}[],
+        options?: {
+          repairSignals?: {kind: string; preparationTerm?: string}[];
+        },
+      ) => {
+        seenOptions = options;
+        const sauce = ingredients.find(
+          ingredient => ingredient.name === 'Tomato sauce',
+        );
+        return proposal({
+          links: [
+            // A link from the repaired step and a link naming the
+            // repaired ingredient: neither may reach the saved input.
+            {instructionId: 'repair-step-id', ingredientIds: [sauce?.id ?? '']},
+            {
+              instructionId: instructions[0]?.id ?? '',
+              ingredientIds: ['repair-ingredient-id'],
+            },
+          ],
+          repairs: {
+            addedIngredients: [
+              {id: 'repair-ingredient-id', name: 'Basil', aiAdded: true},
+            ],
+            addedSteps: [
+              {id: 'repair-step-id', body: 'Warm the sauce.', aiAdded: true},
+            ],
+            source: 'ai',
+          },
+          unreferencedIngredientIds: [],
+        });
+      },
+    );
+    const result = await finalizeImportedRecipeInput(
+      baseInput(
+        [{name: 'Tomato sauce'}, {name: 'Pasta'}],
+        [{body: 'Boil the pasta in salted water.'}],
+      ),
+      linkFn,
+    );
+    expect(linkFn).toHaveBeenCalledTimes(1);
+    expect(seenOptions?.repairSignals).toEqual([
+      expect.objectContaining({
+        kind: 'missing-step',
+        preparationTerm: 'sauce',
+        ingredientName: 'Tomato sauce',
+      }),
+    ]);
+    // Repairs ride the proposal for the caller, but no repaired row
+    // is persisted into the saved input and no link references one.
+    expect(result.proposal?.repairs?.addedSteps).toHaveLength(1);
+    expect(result.input.ingredients).toHaveLength(2);
+    expect(result.input.instructions).toHaveLength(1);
+    expect(result.input.instructions[0]?.ingredientReferences).not.toContain(
+      'repair-ingredient-id',
+    );
+  });
+
   it('never fails the import when the repair pass throws', async () => {
     const linkFn = jest.fn(async () => {
       throw new Error('AI unavailable');

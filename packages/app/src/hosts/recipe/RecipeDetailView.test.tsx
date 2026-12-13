@@ -1088,4 +1088,38 @@ describe('RecipeDetailView remaining arms (#787 tranche C residuals)', () => {
       ),
     ).toBeTruthy();
   });
+
+  test('warns the owner about a preparation no step makes (#1083)', async () => {
+    const {findByText} = await renderView({
+      instructions: [
+        {
+          id: 'ins-1',
+          recipeVersionId: VERSION_ID,
+          stepNumber: 1,
+          kind: 'step',
+          title: null,
+          body: 'Mix dry ingredients',
+          estimatedDurationMin: null,
+          ingredientReferences: ['i-1'],
+        },
+        {
+          id: 'ins-2',
+          recipeVersionId: VERSION_ID,
+          stepNumber: 2,
+          kind: 'step',
+          title: null,
+          body: 'Pour the sauce over the flour.',
+          estimatedDurationMin: null,
+          ingredientReferences: ['i-1'],
+        },
+      ],
+    });
+    expect(
+      await findByText(
+        /No step makes the sauce — the step that prepares it may be missing\./,
+        {},
+        {timeout: 5000},
+      ),
+    ).toBeTruthy();
+  });
 });

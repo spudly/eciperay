@@ -9,6 +9,10 @@ import {
   withoutIngredientReference,
 } from './ingredientLinking.js';
 import {
+  applyLinkProposalWithRepairs,
+  repairSignalsFromFormRows,
+} from './ingredientLinkingRepairs.js';
+import {
   formatResolvedCollectiveDisplay,
   formatRewordedStepDisplay,
   resolvedCollectiveDisplays,
@@ -364,5 +368,236 @@ describe('sortFormIngredientsByInstructionUse', () => {
       instruction({key: 's-2', ingredientReferences: ['i-flour']}),
     ]);
     expect(rows).toBe(grouped);
+  });
+});
+
+describe('repair pass (#1083)', () => {
+  const repairIngredients: FormIngredientRow[] = [
+    ingredient({key: 'k-pasta', id: 'i-pasta', name: 'Pasta', sortOrder: 0}),
+    ingredient({key: 'k-tomato', id: 'i-tomato', name: 'Tomatoes', sortOrder: 1}),
+  ];
+  const repairInstructions: FormInstructionRow[] = [
+    instruction({
+      key: 's-1',
+      stepNumber: 1,
+      body: 'Boil the pasta.',
+      ingredientReferences: ['i-pasta'],
+    }),
+    instruction({
+      key: 's-2',
+      stepNumber: 2,
+      body: 'Pour the sauce over the pasta.',
+      ingredientReferences: ['i-pasta'],
+    }),
+  ];
+
+  test('repairSignalsFromFormRows maps the missing-step warning to a signal', () => {
+    expect(
+      repairSignalsFromFormRows(repairIngredients, repairInstructions),
+    ).toEqual([
+      {
+        kind: 'missing-step',
+        preparationTerm: 'sauce',
+        instructionId: 's-2',
+      },
+    ]);
+  });
+
+  test('applyLinkProposalWithRepairs adds the repaired rows, then applies links', () => {
+    const repairId = '123e4567-e89b-12d3-a456-426614174000';
+    const applied = applyLinkProposalWithRepairs(
+      repairIngredients,
+      repairInstructions,
+      {
+        links: [
+          {instructionId: 's-1', ingredientIds: ['i-pasta']},
+          {instructionId: repairId, ingredientIds: ['i-tomato']},
+          {instructionId: 's-2', ingredientIds: ['i-pasta']},
+        ],
+        unreferencedIngredientIds: [],
+        repairs: {
+          addedIngredients: [],
+          addedSteps: [
+            {id: repairId, body: 'Simmer the tomatoes into a sauce.', afterInstructionId: 's-1', aiAdded: true},
+          ],
+          source: 'ai',
+        },
+      },
+    );
+    expect(applied.instructions.map(row => row.key)).toEqual([
+      's-1',
+      repairId,
+      's-2',
+    ]);
+    expect(applied.instructions[1]?.body).toBe(
+      'Simmer the tomatoes into a sauce.',
+    );
+    expect(applied.instructions[1]?.ingredientReferences).toEqual(['i-tomato']);
+  });
+
+  test('repairSignalsFromFormRows maps a missing-ingredient warning to a signal', () => {
+    const flourOnly: FormIngredientRow[] = [
+      ingredient({key: 'k-flour', id: 'i-flour', name: 'Flour', sortOrder: 0}),
+    ];
+    const mentioningButter: FormInstructionRow[] = [
+      instruction({
+        key: 's-1',
+        stepNumber: 1,
+        body: 'Whisk the flour, then fold in the butter.',
+        ingredientReferences: ['i-flour'],
+      }),
+    ];
+    expect(repairSignalsFromFormRows(flourOnly, mentioningButter)).toEqual([
+      {
+        kind: 'missing-ingredient',
+        ingredientName: 'butter',
+        instructionId: 's-1',
+      },
+    ]);
+  });
+
+  test('repairSignalsFromFormRows maps warnings from a row without stored references', () => {
+    const flourOnly: FormIngredientRow[] = [
+      ingredient({key: 'k-flour', id: 'i-flour', name: 'Flour', sortOrder: 0}),
+    ];
+    const noReferences: FormInstructionRow[] = [
+      instruction({
+        key: 's-1',
+        stepNumber: 1,
+        body: 'Whisk the flour, then fold in the butter.',
+        ingredientReferences: undefined,
+      }),
+    ];
+    expect(repairSignalsFromFormRows(flourOnly, noReferences)).toEqual([
+      {
+        kind: 'missing-ingredient',
+        ingredientName: 'butter',
+        instructionId: 's-1',
+      },
+    ]);
+  });
+
+  test('repairSignalsFromFormRows carries the implicated ingredient for an unmentioned preparation', () => {
+    const withSauce: FormIngredientRow[] = [
+      ...repairIngredients,
+      ingredient({
+        key: 'k-sauce',
+        id: 'i-sauce',
+        name: 'Tomato sauce',
+        sortOrder: 2,
+      }),
+    ];
+    expect(repairSignalsFromFormRows(withSauce, repairInstructions)).toEqual([
+      {
+        kind: 'missing-step',
+        preparationTerm: 'sauce',
+        ingredientId: 'i-sauce',
+        ingredientName: 'Tomato sauce',
+      },
+    ]);
+  });
+
+  test('applyLinkProposalWithRepairs without repairs applies the links alone', () => {
+    const applied = applyLinkProposalWithRepairs(
+      repairIngredients,
+      repairInstructions,
+      {
+        links: [{instructionId: 's-2', ingredientIds: ['i-tomato']}],
+        unreferencedIngredientIds: [],
+      },
+    );
+    expect(applied.ingredients).toBe(repairIngredients);
+    expect(applied.instructions[1]?.ingredientReferences).toEqual([
+      'i-tomato',
+    ]);
+  });
+
+  test('applyLinkProposalWithRepairs with empty repairs applies the links alone', () => {
+    const applied = applyLinkProposalWithRepairs(
+      repairIngredients,
+      repairInstructions,
+      {
+        links: [{instructionId: 's-1', ingredientIds: ['i-tomato']}],
+        unreferencedIngredientIds: [],
+        repairs: {addedIngredients: [], addedSteps: [], source: 'ai'},
+      },
+    );
+    expect(applied.ingredients).toBe(repairIngredients);
+    expect(applied.instructions[0]?.ingredientReferences).toEqual([
+      'i-tomato',
+    ]);
+  });
+
+  test('applyLinkProposalWithRepairs appends a repaired step with no known anchor at the end', () => {
+    const applied = applyLinkProposalWithRepairs(
+      repairIngredients,
+      repairInstructions,
+      {
+        links: [],
+        unreferencedIngredientIds: [],
+        repairs: {
+          addedIngredients: [],
+          addedSteps: [
+            {id: 'repair-end', body: 'Rest the pasta.', aiAdded: true},
+            {
+              id: 'repair-unknown-anchor',
+              body: 'Serve warm.',
+              afterInstructionId: 's-missing',
+              aiAdded: true,
+            },
+          ],
+          source: 'ai',
+        },
+      },
+    );
+    expect(applied.instructions.map(row => row.key)).toEqual([
+      's-1',
+      's-2',
+      'repair-end',
+      'repair-unknown-anchor',
+    ]);
+  });
+
+  test('applyLinkProposalWithRepairs adds a repaired ingredient row whose ID is not a UUID without stamping an id', () => {
+    const applied = applyLinkProposalWithRepairs(
+      repairIngredients,
+      repairInstructions,
+      {
+        links: [],
+        unreferencedIngredientIds: [],
+        repairs: {
+          addedIngredients: [
+            {id: 'repair-garlic', name: 'Garlic', aiAdded: true},
+          ],
+          addedSteps: [],
+          source: 'ai',
+        },
+      },
+    );
+    const added = applied.ingredients.find(row => row.key === 'repair-garlic');
+    expect(added).toMatchObject({name: 'Garlic', notes: null});
+    expect(added && 'id' in added).toBe(false);
+  });
+
+  test('applyLinkProposalWithRepairs adds a repaired ingredient row with its quantity in notes', () => {
+    const repairId = '123e4567-e89b-12d3-a456-426614174001';
+    const applied = applyLinkProposalWithRepairs(
+      repairIngredients,
+      repairInstructions,
+      {
+        links: [{instructionId: 's-2', ingredientIds: [repairId]}],
+        unreferencedIngredientIds: [],
+        repairs: {
+          addedIngredients: [
+            {id: repairId, name: 'Garlic', quantityText: '2 cloves', aiAdded: true},
+          ],
+          addedSteps: [],
+          source: 'ai',
+        },
+      },
+    );
+    const added = applied.ingredients.find(row => row.key === repairId);
+    expect(added).toMatchObject({name: 'Garlic', notes: '2 cloves', id: repairId});
+    expect(applied.instructions[1]?.ingredientReferences).toEqual([repairId]);
   });
 });

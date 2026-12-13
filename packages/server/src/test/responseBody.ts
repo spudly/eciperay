@@ -91,6 +91,9 @@ export type ResponseBody = {
   recipientUserId: ResponseBody;
   reply: ResponseBody;
   requiredPlan: ResponseBody;
+  addedIngredients: ResponseBody;
+  addedSteps: ResponseBody;
+  repairs: ResponseBody;
   resolvedCollectives: ResponseBody;
   rewordedSteps: ResponseBody;
   results: ResponseBody;

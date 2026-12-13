@@ -8,6 +8,8 @@ import {
 } from '../../lib/aiMetering.js';
 import {getParam} from '../../lib/getParam.js';
 import {linkIngredientsWithAi} from '../../lib/linkIngredientsWithAi.js';
+import type {RepairSignal} from '../../lib/repairRecipe.js';
+import {reparseRecipeSource} from '../../lib/reparseRecipeSource.js';
 import type {EntitledRequest} from '../../middleware/loadEntitlement.js';
 
 const LOAD_PROVENANCE_SQL = `
@@ -33,6 +35,56 @@ const isLinkableList = (
   );
 
 /**
+ * Repair signals supplied by the client (#1083): the editor's
+ * deterministic warnings (missing-ingredient / missing-step) ride
+ * along so the pass can repair first. Malformed entries are dropped,
+ * never fatal — an absent signal list is the pre-#1083 behavior.
+ */
+const parseRepairSignals = (value: unknown): RepairSignal[] => {
+  if (!Array.isArray(value)) return [];
+  const signals: RepairSignal[] = [];
+  for (const item of value) {
+    if (typeof item !== 'object' || item === null) continue;
+    const record = item as Record<string, unknown>;
+    if (
+      record['kind'] === 'missing-ingredient' &&
+      typeof record['ingredientName'] === 'string' &&
+      record['ingredientName']
+    ) {
+      signals.push({
+        kind: 'missing-ingredient',
+        ingredientName: record['ingredientName'],
+        ...(typeof record['instructionId'] === 'string'
+          ? {instructionId: record['instructionId']}
+          : {}),
+      });
+    } else if (
+      record['kind'] === 'missing-step' &&
+      typeof record['preparationTerm'] === 'string' &&
+      record['preparationTerm']
+    ) {
+      signals.push({
+        kind: 'missing-step',
+        preparationTerm: record['preparationTerm'],
+        ...(typeof record['ingredientId'] === 'string'
+          ? {ingredientId: record['ingredientId']}
+          : {}),
+        ...(typeof record['ingredientName'] === 'string'
+          ? {ingredientName: record['ingredientName']}
+          : {}),
+        ...(typeof record['instructionId'] === 'string'
+          ? {instructionId: record['instructionId']}
+          : {}),
+      });
+    }
+  }
+  return signals;
+};
+
+const parseSourceUrl = (value: unknown): string | undefined =>
+  typeof value === 'string' && /^https?:\/\//.test(value) ? value : undefined;
+
+/**
  * POST /recipes/:id/ai/link-ingredients (#643 tranche 2b).
  *
  * Body: {ingredients: [{id, name}], instructions: [{id, body}]} — the
@@ -49,6 +101,8 @@ export const postLinkIngredients = async (
   const body = (req.body ?? {}) as {
     ingredients?: unknown;
     instructions?: unknown;
+    repairSignals?: unknown;
+    sourceUrl?: unknown;
   };
   if (
     !isLinkableList(body.ingredients, 'name') ||
@@ -81,10 +135,22 @@ export const postLinkIngredients = async (
     const provenanceSource =
       (provenanceRows?.rows[0] as {provenance_source?: string | null} | undefined)
         ?.provenance_source ?? null;
+    // #1083: repair runs first in the pass when the client detected
+    // missing data — reparse the source URL when one is supplied
+    // (imports), then AI completion — and linking/rewording run on
+    // the completed recipe.
+    const repairSignals = parseRepairSignals(body.repairSignals);
+    const sourceUrl = parseSourceUrl(body.sourceUrl);
     const proposal = await linkIngredientsWithAi(
       body.ingredients as LinkableIngredient[],
       body.instructions as LinkableInstruction[],
-      {provenanceSource},
+      {
+        provenanceSource,
+        ...(repairSignals.length > 0 ? {repairSignals} : {}),
+        ...(repairSignals.length > 0 && sourceUrl
+          ? {reparseSource: () => reparseRecipeSource(sourceUrl)}
+          : {}),
+      },
     );
     res.json(proposal);
   } catch (error) {

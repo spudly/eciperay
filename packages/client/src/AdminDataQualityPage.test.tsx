@@ -80,6 +80,40 @@ describe('AdminDataQualityPage (#993)', () => {
     expect(screen.getAllByText('cook@example.com').length).toBeGreaterThan(0);
   });
 
+  test('renders missing-step warning labels with and without a step number (#1083)', async () => {
+    const rows: AdminDataQualityRow[] = [
+      {
+        recipeId: 'recipe-missing-step-1',
+        versionId: 'version-missing-step-1',
+        title: 'Sauce-Less Pasta',
+        ownerEmail: 'sauce@example.com',
+        visibility: 'private',
+        imageUrl: 'https://example.com/pasta.jpg',
+        provenance: {source: 'import_url', detail: 'https://example.com/pasta'},
+        warnings: [
+          {kind: 'missing-step', preparationTerm: 'sauce', stepNumber: 4},
+        ],
+        issues: ['missing-step'],
+      },
+      {
+        recipeId: 'recipe-missing-step-2',
+        versionId: 'version-missing-step-2',
+        title: 'Dough-Less Pizza',
+        ownerEmail: 'dough@example.com',
+        visibility: 'private',
+        imageUrl: 'https://example.com/pizza.jpg',
+        provenance: {source: 'import_url', detail: 'https://example.com/pizza'},
+        warnings: [{kind: 'missing-step', preparationTerm: 'dough'}],
+        issues: ['missing-step'],
+      },
+    ];
+    await renderWithProviders(
+      <AdminDataQualityPage rows={rows} {...noopHandlers} />,
+    );
+    expect(screen.getByText('Missing step: sauce (step 4)')).toBeTruthy();
+    expect(screen.getByText('Missing step: dough')).toBeTruthy();
+  });
+
   test('offers generate image only on a no-image row', async () => {
     await renderWithProviders(
       <AdminDataQualityPage

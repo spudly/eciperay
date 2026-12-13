@@ -9,6 +9,11 @@ import {
   autoImageContextFromDetail,
 } from '../../lib/autoGenerateRecipeImage.js';
 import {linkIngredientsWithAi} from '../../lib/linkIngredientsWithAi.js';
+import {
+  EMPTY_REPAIRS,
+  missingStepSignalsForRecipe,
+} from '../../lib/repairRecipe.js';
+import {reparseRecipeSource} from '../../lib/reparseRecipeSource.js';
 import {saveRecipeContentAsNewVersion} from '../../lib/saveRecipeFromInput.js';
 import {
   RecipeProvenanceError,
@@ -141,12 +146,35 @@ export const adminRunLinking = async (
       instruction.ingredientReferences ?? [],
     ]),
   );
+  // #1083: repair runs first in the pass — missing-step signals from
+  // the stored detail, reparse of the source URL before AI completion.
+  const repairSignals = missingStepSignalsForRecipe(
+    context.detail.ingredients,
+    context.detail.instructions,
+  );
+  const repairSourceUrl =
+    context.detail.provenance?.source === 'import_url' &&
+    context.detail.provenance.detail &&
+    /^https?:\/\//.test(context.detail.provenance.detail)
+      ? context.detail.provenance.detail
+      : context.detail.sourceUrl && /^https?:\/\//.test(context.detail.sourceUrl)
+        ? context.detail.sourceUrl
+        : null;
   const proposal = await linkIngredientsWithAi(
     context.detail.ingredients.map(({id, name}) => ({id, name})),
     context.detail.instructions.map(({id, body}) => ({id, body})),
     // #1081 provenance guard: `original` recipes are never reworded.
-    {provenanceSource: context.detail.provenance?.source ?? null},
+    {
+      provenanceSource: context.detail.provenance?.source ?? null,
+      ...(repairSignals.length > 0 ? {repairSignals} : {}),
+      ...(repairSignals.length > 0 && repairSourceUrl
+        ? {reparseSource: () => reparseRecipeSource(repairSourceUrl)}
+        : {}),
+    },
   );
+  const repairs = proposal.repairs ?? EMPTY_REPAIRS;
+  const hasRepairs =
+    repairs.addedIngredients.length > 0 || repairs.addedSteps.length > 0;
   // #1081 final tranche + Stephen's approval condition (2026-12-11):
   // the DQ admin action is the ONE surface that applies rewordings
   // directly — and applying them creates a NEW VERSION of the recipe
@@ -155,7 +183,10 @@ export const adminRunLinking = async (
   // The new version carries the merged links AND the reworded step
   // texts together, and stamps the persisted reworded state.
   const rewordedSteps = proposal.rewordedSteps ?? [];
-  if (rewordedSteps.length > 0) {
+  // #1083: repairs, like rewordings, are applied by the DQ admin action
+  // through a NEW VERSION (revertible) carrying the repaired rows and
+  // the merged links together.
+  if (rewordedSteps.length > 0 || hasRepairs) {
     const rewordedByInstruction = new Map(
       rewordedSteps.map(step => [step.instructionId, step.text]),
     );
@@ -169,8 +200,11 @@ export const adminRunLinking = async (
         recipeId,
         versionId: detail.versionId,
         fallbackTips: detail.tips,
-        changeSummary: 'AI collective reword (admin data quality, #1081)',
-        markInstructionsReworded: true,
+        changeSummary:
+          rewordedSteps.length > 0
+            ? 'AI collective reword (admin data quality, #1081)'
+            : 'AI repair of missing ingredients/steps (admin data quality, #1083)',
+        markInstructionsReworded: rewordedSteps.length > 0,
         input: {
           title: detail.title,
           description: detail.description,
@@ -183,27 +217,67 @@ export const adminRunLinking = async (
           sourceUrl: detail.sourceUrl,
           tips: detail.tips ?? [],
           tagIds: detail.tags.map(tag => tag.id),
-          ingredients: detail.ingredients.map(ingredient => ({
-            id: ingredient.id,
-            kind: ingredient.kind,
-            sortOrder: ingredient.sortOrder,
-            name: ingredient.name,
-            quantity: ingredient.quantity,
-            unit: ingredient.unit,
-            notes: ingredient.notes,
-            isOptional: ingredient.isOptional,
-          })),
-          instructions: detail.instructions.map(instruction => ({
-            stepNumber: instruction.stepNumber,
-            kind: instruction.kind,
-            title: instruction.title,
-            body:
-              rewordedByInstruction.get(instruction.id) ?? instruction.body,
-            ingredientReferences:
-              linksByInstruction.get(instruction.id) ??
-              instruction.ingredientReferences ??
-              [],
-          })),
+          ingredients: [
+            ...detail.ingredients.map(ingredient => ({
+              id: ingredient.id,
+              kind: ingredient.kind,
+              sortOrder: ingredient.sortOrder,
+              name: ingredient.name,
+              quantity: ingredient.quantity,
+              unit: ingredient.unit,
+              notes: ingredient.notes,
+              isOptional: ingredient.isOptional,
+            })),
+            // #1083 repaired ingredients append to the list.
+            ...repairs.addedIngredients.map((repair, index) => ({
+              id: repair.id,
+              kind: 'ingredient' as const,
+              sortOrder: detail.ingredients.length + index,
+              name: repair.name,
+              quantity: null,
+              unit: null,
+              notes: repair.quantityText ?? null,
+              isOptional: false,
+            })),
+          ],
+          instructions: (() => {
+            const rows = detail.instructions.map(instruction => ({
+              stepNumber: instruction.stepNumber,
+              kind: instruction.kind,
+              title: instruction.title,
+              body:
+                rewordedByInstruction.get(instruction.id) ?? instruction.body,
+              ingredientReferences:
+                linksByInstruction.get(instruction.id) ??
+                instruction.ingredientReferences ??
+                [],
+            }));
+            // #1083 repaired steps insert after their anchor (or append).
+            for (const repair of repairs.addedSteps) {
+              const row = {
+                stepNumber: 0,
+                kind: 'step' as const,
+                title: null,
+                body: repair.body,
+                ingredientReferences:
+                  linksByInstruction.get(repair.id) ?? [],
+              };
+              const anchorIndex = repair.afterInstructionId
+                ? detail.instructions.findIndex(
+                    instruction => instruction.id === repair.afterInstructionId,
+                  )
+                : -1;
+              if (anchorIndex >= 0) {
+                rows.splice(anchorIndex + 1, 0, row);
+              } else {
+                rows.push(row);
+              }
+            }
+            return rows.map((row, index) => ({
+              ...row,
+              stepNumber: index + 1,
+            }));
+          })(),
         },
       },
       queryFn,
@@ -216,7 +290,9 @@ export const adminRunLinking = async (
     );
     res.status(201).json({
       recipeId,
-      outcome: 'linked-and-reworded',
+      outcome:
+        rewordedSteps.length > 0 ? 'linked-and-reworded' : 'linked-and-repaired',
+      repairs,
       versionId: newDetail.versionId,
       resolvedCollectives: proposal.resolvedCollectives.flatMap(
         collective => {
@@ -246,6 +322,9 @@ export const adminRunLinking = async (
     return;
   }
   for (const link of proposal.links) {
+    // #1083: repaired rows have no stored row in this version — their
+    // links persist only through the new-version path above.
+    if (!existingByInstruction.has(link.instructionId)) continue;
     const existing = existingByInstruction.get(link.instructionId) ?? [];
     const merged = [
       ...existing,

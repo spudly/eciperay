@@ -1994,6 +1994,166 @@ describe('RecipeForm (#787 tranche B)', () => {
     expect(utils.queryByText(/Step 2 reworded:/)).toBeNull();
   });
 
+  test('shows the notice a matcher-only proposal carries (#1083)', async () => {
+    mockLinkIngredients.mockImplementation(
+      async (_recipeId: string, input: {instructions: {id: string}[]; ingredients: {id: string}[]}) => ({
+        links: [
+          {
+            instructionId: input.instructions[0].id,
+            ingredientIds: [input.ingredients[0].id],
+          },
+        ],
+        source: 'matcher-only',
+        notice:
+          'AI linking was unavailable, so this proposal uses text matching only.',
+      }),
+    );
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Suggest links'));
+    expect(
+      await utils.findByText(
+        'AI linking was unavailable, so this proposal uses text matching only.',
+      ),
+    ).toBeTruthy();
+  });
+
+  test('shows the repair summary when a proposal carries repairs (#1083)', async () => {
+    mockLinkIngredients.mockImplementation(
+      async (_recipeId: string, input: {instructions: {id: string}[]; ingredients: {id: string}[]}) => ({
+        links: [
+          {
+            instructionId: input.instructions[0].id,
+            ingredientIds: [input.ingredients[0].id],
+          },
+        ],
+        repairs: {
+          addedIngredients: [
+            {id: 'repair-garlic', name: 'Garlic', aiAdded: true},
+          ],
+          addedSteps: [
+            {id: 'repair-step', body: 'Mince the garlic.', aiAdded: true},
+          ],
+          source: 'ai',
+        },
+      }),
+    );
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Suggest links'));
+    expect(
+      await utils.findByText(
+        'Repair proposed: added 1 ingredient(s) and 1 step(s) — review them before saving.',
+      ),
+    ).toBeTruthy();
+  });
+
+  test('sends repair signals when a step mentions an unlisted ingredient (#1083)', async () => {
+    mockLinkIngredients.mockResolvedValue({links: []});
+    const base = makeRecipeDetail();
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(
+          makeRecipeDetail({
+            instructions: [
+              {
+                ...base.instructions[0]!,
+                body: 'Fold in the vanilla extract.',
+                ingredientReferences: [],
+              },
+              base.instructions[1]!,
+            ],
+          }),
+        )}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Suggest links'));
+    await waitFor(() => {
+      expect(mockLinkIngredients).toHaveBeenCalledWith(
+        'recipe-uuid-1',
+        expect.objectContaining({
+          repairSignals: [
+            expect.objectContaining({kind: 'missing-ingredient'}),
+          ],
+        }),
+      );
+    });
+  });
+
+  test('shows the repair summary for a steps-only repair (#1083)', async () => {
+    mockLinkIngredients.mockImplementation(
+      async (_recipeId: string, input: {instructions: {id: string}[]; ingredients: {id: string}[]}) => ({
+        links: [
+          {
+            instructionId: input.instructions[0].id,
+            ingredientIds: [input.ingredients[0].id],
+          },
+        ],
+        repairs: {
+          addedIngredients: [],
+          addedSteps: [
+            {id: 'repair-step', body: 'Mince the garlic.', aiAdded: true},
+          ],
+          source: 'ai',
+        },
+      }),
+    );
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Suggest links'));
+    expect(
+      await utils.findByText(
+        'Repair proposed: added 0 ingredient(s) and 1 step(s) — review them before saving.',
+      ),
+    ).toBeTruthy();
+  });
+
+  test('shows no repair summary when a proposal carries empty repairs (#1083)', async () => {
+    mockLinkIngredients.mockImplementation(
+      async (_recipeId: string, input: {instructions: {id: string}[]; ingredients: {id: string}[]}) => ({
+        links: [
+          {
+            instructionId: input.instructions[0].id,
+            ingredientIds: [input.ingredients[0].id],
+          },
+        ],
+        repairs: {addedIngredients: [], addedSteps: [], source: 'none'},
+      }),
+    );
+    const utils = await renderForm(
+      <RecipeForm
+        initial={recipeDetailToInput(makeRecipeDetail())}
+        recipeId="recipe-uuid-1"
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    await fireEvent.press(utils.getByText('Suggest links'));
+    expect(await utils.findByText('Step 1: Flour')).toBeTruthy();
+    expect(utils.queryByText(/Repair proposed:/)).toBeNull();
+  });
+
   test('shows the suggesting label while the AI proposal is in flight', async () => {
     let resolveProposal: (value: unknown) => void = () => {};
     mockLinkIngredients.mockImplementation(
