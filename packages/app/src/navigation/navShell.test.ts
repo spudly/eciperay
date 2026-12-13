@@ -144,6 +144,24 @@ describe('deriveShellSurface', () => {
     });
   });
 
+  it('gives a drill surface no back route when the route below it is absent', () => {
+    // A sparse stack state (a hole where the previous route sat):
+    // the surface exists but nothing below it can be named.
+    const sparseRoutes: {name: string}[] = [{name: 'RecipesList'}];
+    sparseRoutes[2] = {name: 'RecipeDetail'};
+    expect(
+      deriveShellSurface({
+        index: 0,
+        routes: [{name: 'Recipes', state: {index: 2, routes: sparseRoutes}}],
+      }),
+    ).toEqual({
+      activeTabId: 'Recipes',
+      presentation: 'standard',
+      drillTitle: 'Recipe',
+      backRouteName: null,
+    });
+  });
+
   it('gives an unlisted drill surface no title but keeps its back route', () => {
     expect(
       deriveShellSurface(
