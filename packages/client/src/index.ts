@@ -325,6 +325,7 @@ export {
   type AppShellPageProps,
   type AppShellPageSearch,
   type AppShellPageTabBar,
+  type AppShellPageTabBarPresentation,
   type AppShellPageTabBarTab,
   type AppShellPageTabBarTabType,
 } from './AppShellPage.js';

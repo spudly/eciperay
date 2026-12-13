@@ -1228,6 +1228,34 @@ navigation/AppShell changes, `packages/app/src/navigation/**`.
 
 ---
 
+## Native navigation shell (app)
+
+The signed-in app renders inside the DS AppShellPage (#1057): the bottom tab
+bar is the shell's, drill surfaces take the shell's contextual header, and
+cook mode is the shell's immersive presentation. Runs on a device/emulator
+build of the app (the Fly preview is web-only).
+
+1. **Tab bar.** Sign in. **Expected:** one bottom tab bar with Home, Recipes,
+   Meals, Add, and Profile (plus Feedback only when the feedback shortcut is
+   enabled), each with its DS icon and label; the current tab is selected;
+   tapping a tab switches sections and preserves each section's stack.
+2. **Drill header.** From Recipes, open a recipe, then Edit. **Expected:** the
+   slim contextual header shows a back control and the surface's title
+   ("Recipe", then "Edit Recipe"); back returns to the previous surface; the
+   tab bar stays visible. Repeat for a meal detail, a shopping list, and one
+   import-funnel surface (e.g. Import from URL).
+3. **Immersive cook mode.** Start cooking a recipe. **Expected:** no tab is
+   selected and no tab bar is visible while cooking; exiting through the
+   cook-mode flow returns to the recipe with the Recipes tab selected again.
+   Repeat from a meal (MealCookingMode).
+4. **Signed-out tree.** Sign out. **Expected:** the auth flow renders without
+   the tab bar or shell header, exactly as before the shell adoption.
+
+**Run when:** `packages/app/src/navigation/**`, `@spudly/ui` `AppShellPage` /
+`TabBarView`.
+
+---
+
 ## MCP recipe content edits
 
 Runs against a deployed environment with the MCP server connected to the QA
