@@ -1,6 +1,6 @@
 /* eslint-disable max-lines -- single component's story catalog is one cohesive demo unit; splitting it across files would scatter the stories reviewers browse together (as in the DS original, #902 T4) */
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {useState} from 'react';
+import {useState, type FC} from 'react';
 
 import {
   cookingModeCookLogFormFixture,
@@ -107,7 +107,9 @@ export const CookLogFormOpen: Story = {
   ),
 };
 
-function PerStepCooking() {
+type PerStepCookingProps = Record<string, never>;
+
+const PerStepCooking: FC<PerStepCookingProps> = () => {
   const [stepIndex, setStepIndex] = useState(1);
   return (
     <CookingModePage
@@ -128,7 +130,7 @@ function PerStepCooking() {
       onDone={noop}
     />
   );
-}
+};
 
 /**
  * Per-step ingredients (#919): each step carries its own panel
@@ -155,7 +157,9 @@ export const StepPanelHidden: Story = {
   ),
 };
 
-function SwipeCooking() {
+type SwipeCookingProps = Record<string, never>;
+
+const SwipeCooking: FC<SwipeCookingProps> = () => {
   const [stepIndex, setStepIndex] = useState(0);
   const [startX, setStartX] = useState(0);
   return (
@@ -188,7 +192,7 @@ function SwipeCooking() {
       onDone={noop}
     />
   );
-}
+};
 
 /**
  * Swipe navigation (#982): the host passes its responder
