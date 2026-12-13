@@ -17,7 +17,7 @@ type QueryFn = typeof defaultQuery;
  * (graph loading and save-time cycle rejection), so no second scaling
  * implementation can drift.
  */
-export {expandComponentReferences, MAX_COMPONENT_EXPANSION_DEPTH};
+export {expandComponentReferences};
 export type {ComponentRecipeLike, ComponentRecipeResolver};
 
 export type ComponentReferenceRow = Pick<
@@ -25,7 +25,7 @@ export type ComponentReferenceRow = Pick<
   'kind' | 'componentRecipeId'
 >;
 
-export const componentRecipeIdsOf = (
+const componentRecipeIdsOf = (
   ingredients: readonly ComponentReferenceRow[],
 ): string[] => [
   ...new Set(
@@ -51,7 +51,7 @@ const COMPONENT_REFERENCES_SQL = `
   where r.id = $1 and i.kind = 'recipe' and i.component_recipe_id is not null
 `;
 
-export const loadComponentReferenceIds = async (
+const loadComponentReferenceIds = async (
   recipeId: string,
   queryFn: QueryFn = defaultQuery,
 ): Promise<string[] | null> => {

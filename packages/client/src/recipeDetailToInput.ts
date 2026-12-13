@@ -26,7 +26,7 @@ const mapIngredients = (
       // the form model so an unrelated edit never drops it. Only
       // present when the stored row carries the field, so pre-#1063
       // payloads keep their exact shape.
-      ...(componentRecipeId !== undefined ? {componentRecipeId} : {}),
+      ...(componentRecipeId === undefined ? {} : {componentRecipeId}),
     }));
 
 const mapInstructions = (

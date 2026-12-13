@@ -4,15 +4,23 @@ import {
   MAX_COMPONENT_EXPANSION_DEPTH,
   type ComponentIngredientLike,
   type ComponentRecipeLike,
-} from './recipeScaling.js';
+} from './expandComponentReferences.js';
 
-const ing = (
-  id: string,
-  name: string,
-  quantity: number | null,
-  unit: string | null = null,
+type IngArgs = {
+  id: string;
+  name: string;
+  quantity: number | null;
+  unit?: string | null;
+  sortOrder?: number;
+};
+
+const ing = ({
+  id,
+  name,
+  quantity,
+  unit = null,
   sortOrder = 0,
-): ComponentIngredientLike => ({
+}: IngArgs): ComponentIngredientLike => ({
   id,
   sortOrder,
   kind: 'ingredient',
@@ -24,13 +32,21 @@ const ing = (
   componentRecipeId: null,
 });
 
-const ref = (
-  id: string,
-  componentRecipeId: string | null,
-  quantity: number | null = 1,
-  unit: string | null = 'batch',
+type RefArgs = {
+  id: string;
+  componentRecipeId: string | null;
+  quantity?: number | null;
+  unit?: string | null;
+  sortOrder?: number;
+};
+
+const ref = ({
+  id,
+  componentRecipeId,
+  quantity = 1,
+  unit = 'batch',
   sortOrder = 0,
-): ComponentIngredientLike => ({
+}: RefArgs): ComponentIngredientLike => ({
   id,
   sortOrder,
   kind: 'recipe',
@@ -47,8 +63,8 @@ const dressing: ComponentRecipeLike = {
   title: 'Yogurt Ranch Dressing',
   servings: 4,
   ingredients: [
-    ing('yogurt', 'Greek yogurt', 1, 'cup', 0),
-    ing('herbs', 'Dill', 2, 'tbsp', 1),
+    ing({id: 'yogurt', name: 'Greek yogurt', quantity: 1, unit: 'cup', sortOrder: 0}),
+    ing({id: 'herbs', name: 'Dill', quantity: 2, unit: 'tbsp', sortOrder: 1}),
   ],
 };
 
@@ -86,8 +102,17 @@ describe('expandComponentReferences', () => {
         id: 'parent',
         servings: 2,
         ingredients: [
-          ing('lettuce', 'Romaine', 1, 'head', 0),
-          {...ing('heading', 'For the salad', null, null, 1), kind: 'heading'},
+          ing({id: 'lettuce', name: 'Romaine', quantity: 1, unit: 'head', sortOrder: 0}),
+          {
+            ...ing({
+              id: 'heading',
+              name: 'For the salad',
+              quantity: null,
+              unit: null,
+              sortOrder: 1,
+            }),
+            kind: 'heading',
+          },
         ],
       },
       2,
@@ -111,7 +136,7 @@ describe('expandComponentReferences', () => {
     // again downstream. Parent scale 2 × 1 batch must give 2 cups of
     // yogurt — never 4 (double) and never 1 (unscaled).
     const lines = expandComponentReferences(
-      {id: 'parent', servings: 2, ingredients: [ref('r1', 'dressing', 1)]},
+      {id: 'parent', servings: 2, ingredients: [ref({id: 'r1', componentRecipeId: 'dressing', quantity: 1})]},
       2,
       resolverFor({dressing}),
     );
@@ -126,7 +151,7 @@ describe('expandComponentReferences', () => {
 
   test('a half batch at parent scale 1 halves component quantities', () => {
     const lines = expandComponentReferences(
-      {id: 'parent', servings: 2, ingredients: [ref('r1', 'dressing', 0.5)]},
+      {id: 'parent', servings: 2, ingredients: [ref({id: 'r1', componentRecipeId: 'dressing', quantity: 0.5})]},
       1,
       resolverFor({dressing}),
     );
@@ -138,7 +163,7 @@ describe('expandComponentReferences', () => {
       {
         id: 'parent',
         servings: 2,
-        ingredients: [ref('r1', 'dressing', 2, 'servings')],
+        ingredients: [ref({id: 'r1', componentRecipeId: 'dressing', quantity: 2, unit: 'servings'})],
       },
       1,
       resolverFor({dressing}),
@@ -152,17 +177,17 @@ describe('expandComponentReferences', () => {
       id: 'spice-blend',
       title: 'Ranch Spice Blend',
       servings: 4,
-      ingredients: [ing('garlic-powder', 'Garlic powder', 1, 'tbsp', 0)],
+      ingredients: [ing({id: 'garlic-powder', name: 'Garlic powder', quantity: 1, unit: 'tbsp', sortOrder: 0})],
     };
     const nestedDressing: ComponentRecipeLike = {
       ...dressing,
       ingredients: [
-        ing('yogurt', 'Greek yogurt', 1, 'cup', 0),
-        ref('r-spice', 'spice-blend', 2, 'batch', 1),
+        ing({id: 'yogurt', name: 'Greek yogurt', quantity: 1, unit: 'cup', sortOrder: 0}),
+        ref({id: 'r-spice', componentRecipeId: 'spice-blend', quantity: 2, unit: 'batch', sortOrder: 1}),
       ],
     };
     const lines = expandComponentReferences(
-      {id: 'parent', servings: 2, ingredients: [ref('r1', 'dressing', 1)]},
+      {id: 'parent', servings: 2, ingredients: [ref({id: 'r1', componentRecipeId: 'dressing', quantity: 1})]},
       3,
       resolverFor({'dressing': nestedDressing, 'spice-blend': spiceBlend}),
     );
@@ -175,7 +200,7 @@ describe('expandComponentReferences', () => {
 
   test('a deleted or inaccessible component becomes a placeholder, never an error', () => {
     const lines = expandComponentReferences(
-      {id: 'parent', servings: 2, ingredients: [ref('r1', 'gone', 1)]},
+      {id: 'parent', servings: 2, ingredients: [ref({id: 'r1', componentRecipeId: 'gone', quantity: 1})]},
       1,
       resolverFor({}),
     );
@@ -191,7 +216,7 @@ describe('expandComponentReferences', () => {
 
   test('a recipe row with no component id (deleted component, FK nulled) is a placeholder', () => {
     const lines = expandComponentReferences(
-      {id: 'parent', servings: 2, ingredients: [ref('r1', null, 1)]},
+      {id: 'parent', servings: 2, ingredients: [ref({id: 'r1', componentRecipeId: null, quantity: 1})]},
       1,
       resolverFor({dressing}),
     );
@@ -206,16 +231,16 @@ describe('expandComponentReferences', () => {
       id: 'a',
       title: 'A',
       servings: 1,
-      ingredients: [ref('r-b', 'b', 1)],
+      ingredients: [ref({id: 'r-b', componentRecipeId: 'b', quantity: 1})],
     };
     const b: ComponentRecipeLike = {
       id: 'b',
       title: 'B',
       servings: 1,
-      ingredients: [ref('r-a', 'a', 1)],
+      ingredients: [ref({id: 'r-a', componentRecipeId: 'a', quantity: 1})],
     };
     const lines = expandComponentReferences(
-      {id: 'parent', servings: 1, ingredients: [ref('r-a', 'a', 1)]},
+      {id: 'parent', servings: 1, ingredients: [ref({id: 'r-a', componentRecipeId: 'a', quantity: 1})]},
       1,
       resolverFor({a, b}),
     );
@@ -226,7 +251,7 @@ describe('expandComponentReferences', () => {
 
   test('a self-reference is a cycle placeholder', () => {
     const lines = expandComponentReferences(
-      {id: 'parent', servings: 1, ingredients: [ref('r-self', 'parent', 1)]},
+      {id: 'parent', servings: 1, ingredients: [ref({id: 'r-self', componentRecipeId: 'parent', quantity: 1})]},
       1,
       resolverFor({parent: dressing}),
     );
@@ -243,22 +268,65 @@ describe('expandComponentReferences', () => {
         id: `c${i}`,
         title: `C${i}`,
         servings: 1,
-        ingredients: [ref(`r${i}`, `c${i + 1}`, 1)],
+        ingredients: [ref({id: `r${i}`, componentRecipeId: `c${i + 1}`, quantity: 1})],
       };
     }
     chain[`c${MAX_COMPONENT_EXPANSION_DEPTH + 3}`] = {
       id: 'leaf',
       title: 'Leaf',
       servings: 1,
-      ingredients: [ing('leaf-ing', 'Leaf ingredient', 1)],
+      ingredients: [ing({id: 'leaf-ing', name: 'Leaf ingredient', quantity: 1})],
     };
     const lines = expandComponentReferences(
-      {id: 'parent', servings: 1, ingredients: [ref('r-root', 'c0', 1)]},
+      {id: 'parent', servings: 1, ingredients: [ref({id: 'r-root', componentRecipeId: 'c0', quantity: 1})]},
       1,
       resolverFor(chain),
     );
     expect(lines).toEqual([
       expect.objectContaining({kind: 'component-unavailable', reason: 'depth'}),
+    ]);
+  });
+
+  test('a row without a kind expands as a plain ingredient', () => {
+    const kindless: ComponentIngredientLike = {
+      id: 'salt',
+      sortOrder: 0,
+      name: 'Salt',
+      quantity: 1,
+      unit: 'tsp',
+      notes: null,
+      isOptional: false,
+    };
+    const lines = expandComponentReferences(
+      {servings: 1, ingredients: [kindless]},
+      2,
+    );
+    expect(lines).toEqual([
+      expect.objectContaining({kind: 'ingredient', name: 'Salt', quantity: 2}),
+    ]);
+  });
+
+  test('a component without a title falls back to the reference row name', () => {
+    const untitled: ComponentRecipeLike = {
+      id: 'sauce',
+      servings: 2,
+      ingredients: [
+        ing({id: 'oil', name: 'Oil', quantity: 1, unit: 'tbsp'}),
+      ],
+    };
+    const lines = expandComponentReferences(
+      {
+        servings: 1,
+        ingredients: [ref({id: 'r1', componentRecipeId: 'sauce'})],
+      },
+      1,
+      resolverFor({sauce: untitled}),
+    );
+    expect(lines).toEqual([
+      expect.objectContaining({
+        name: 'Oil',
+        sourceComponentTitle: 'component reference',
+      }),
     ]);
   });
 });

@@ -106,4 +106,31 @@ describe('toRecipeDetailIngredients (#896 tranche 3)', () => {
       },
     ]);
   });
+
+  test('component recipe rows cross as plain ingredient rows (#1063)', () => {
+    const rows = toRecipeDetailIngredients(
+      [
+        ingredient({
+          id: 'i-r',
+          kind: 'recipe',
+          name: 'Ranch dressing',
+          quantity: 1,
+          unit: 'batch',
+          componentRecipeId: 'dressing-1',
+        }),
+      ],
+      [],
+      1,
+      new Set(),
+    );
+    expect(rows).toEqual([
+      {
+        id: 'i-r',
+        label: '1 batch Ranch dressing',
+        kind: 'ingredient',
+        isOptional: false,
+        isMissing: false,
+      },
+    ]);
+  });
 });

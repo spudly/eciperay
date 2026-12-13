@@ -24,7 +24,10 @@ export type RecipeDetailInstructionViewModel = {
 export type RecipeDetailIngredientViewModel = {
   id: string;
   label: string;
-  kind: Ingredient['kind'];
+  // The DS detail page renders only ingredient/heading rows (#1081);
+  // 'recipe' component rows (#1063) cross as plain ingredient rows
+  // until a later tranche gives them their own rendering.
+  kind: 'ingredient' | 'heading';
   isOptional: boolean;
   isMissing: boolean;
 };
@@ -59,7 +62,7 @@ export const toRecipeDetailIngredients = (
         : {
             id: ingredient.id,
             label: formatScaledIngredientLine(ingredient, scaleFactor),
-            kind: ingredient.kind,
+            kind: 'ingredient' as const,
             isOptional: ingredient.isOptional,
             isMissing: missingIds.has(ingredient.id),
           },

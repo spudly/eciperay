@@ -1179,7 +1179,10 @@ export const RecipeForm = ({
             name: ingredient.name,
             // Group heading rows (#896) cross with their kind; the
             // DS list renders them as group headers.
-            kind: ingredient.kind ?? 'ingredient',
+            kind:
+                  ingredient.kind === 'recipe'
+                    ? 'ingredient'
+                    : (ingredient.kind ?? 'ingredient'),
           })),
           onFieldChange: (rowKey, field, value) => {
             const index = ingredients.findIndex(row => row.key === rowKey);

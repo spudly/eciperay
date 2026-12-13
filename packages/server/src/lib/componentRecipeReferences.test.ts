@@ -57,7 +57,7 @@ describe('findComponentCycle', () => {
     for (let i = 0; i < 50; i += 1) {
       graph[`c${i}`] = [`c${i + 1}`];
     }
-    graph.c50 = [];
+    graph['c50'] = [];
     await expect(
       findComponentCycle('parent', ['c0'], graphLoader(graph), 10),
     ).resolves.toBeNull();
