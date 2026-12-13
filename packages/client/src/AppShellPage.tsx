@@ -1,19 +1,17 @@
+import type {FC} from 'react';
 import {
   AppShellPage as AppShellPageView,
   type AppShellPageProps,
 } from '@spudly/ui';
 
-// Every DS page type is re-exported here so the host modules that
-// consume them — web's AppShell, useShellBannerProps, and
-// useFeedbackBubbleProps, the app package's TabNavigator (the nav
-// item kind), this package's own searchHelpContent (the search
-// type), the story fixtures, and the server package's SSR shell
-// modules (buildAppShellProps, renderRecipes, renderPublicRecipe)
-// — take them from @eciperay/client instead of @spudly/ui
-// directly (#1033). The server still pins the @spudly/ui ^11 line
-// for its not-yet-migrated DS pages, but its shell is this host
-// copy (#995 rewire), which cleared the last eciperay consumer
-// blocking the DS original's deletion (design-system #1162).
+// Every DS page type is re-exported here so host modules (web's
+// AppShell, useShellBannerProps, useFeedbackBubbleProps, the app
+// package's TabNavigator, searchHelpContent, and the server's SSR
+// shell modules) take them from @eciperay/client instead of
+// @spudly/ui directly (#1033). The server still pins @spudly/ui
+// ^11 for not-yet-migrated pages, but its shell is this host copy
+// (#995), which cleared the last consumer blocking the DS
+// original's deletion (design-system #1162).
 export type {
   AppShellPageAction,
   AppShellPageConsentBanner,
@@ -30,33 +28,14 @@ export type {
 } from '@spudly/ui';
 
 /**
- * AppShellPage (#995, DS #1137 migration): the routed app shell.
- * This is the page's ONLY host module (Stephen, 2026-12-09: one
- * host copy per migrated page) — it lives in @eciperay/client
- * (#1033, the shared package both hosts already depend on), with
- * its fixtures, stories, and test beside it, once. Web's AppShell
- * renders this module imported from @eciperay/client, and the app
- * package's TabNavigator takes its nav-item-kind type from here;
- * there is no second copy in either host package.
- *
- * This host page follows the repo's established pattern for DS
- * pages whose widgets and views are not package exports (see
- * AddRecipeMenuPage, #992, and AiSessionPage, #994): @spudly/ui
- * exports pages only from its root, and the DS AppShellPage's
- * widgets and views (BigFooterShell, AppTopBar, ContextualTopBar,
- * ScreenContainer, Row, Button, LazySlot, StatusMessage,
- * ConsentBannerView, InstallBannerView, TabBarView, and
- * FeedbackBubbleView — design-system `main`
- * src/pages/eciperay/AppShellPage.tsx) live at internal DS paths
- * and only the DS page itself may compose them. So this host
- * copy delegates to the DS-exported AppShellPage view, passing
- * the host-composed brand, nav, search, actions, banners,
- * feedback bubble, footer, and page content straight through,
- * and re-exports the types host modules consume. Behavior is
- * exactly the DS page's. The full inlined copy can replace this
- * delegation unchanged once the DS exports the widgets from the
- * package root and this host bumps @spudly/ui.
+ * AppShellPage (#995, DS #1137 migration): the routed app shell and its
+ * ONLY host module (Stephen, 2026-12-09) — it lives in @eciperay/client
+ * (#1033) with fixtures, stories, and test beside it; web's AppShell and
+ * the app's TabNavigator consume it from there. Its DS widgets are not
+ * package exports, so per the AddRecipeMenuPage (#992) / AiSessionPage
+ * (#994) pattern it delegates to the DS-exported view, passing props
+ * straight through, and re-exports the types hosts consume.
  */
-export function AppShellPage(props: AppShellPageProps) {
+export const AppShellPage: FC<AppShellPageProps> = props => {
   return <AppShellPageView {...props} />;
-}
+};
