@@ -2,6 +2,7 @@ import {
   buildMealInputFromForm,
   errorMessage,
   mealIngredientsToForm,
+  MealFormPage,
   queryKeys,
   recipeFormSearchQueryOptions,
   useDebouncedValue,
@@ -9,7 +10,6 @@ import {
 } from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {MealFormPage} from '@spudly/ui';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useRef, useState} from 'react';
 
