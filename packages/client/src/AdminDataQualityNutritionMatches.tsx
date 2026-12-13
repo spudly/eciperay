@@ -32,7 +32,4 @@ export type AdminDataQualityNutritionMatch = {
   candidates: AdminDataQualityNutritionCandidate[];
 };
 
-export {
-  AdminDataQualityNutritionMatchesSection,
-  type AdminDataQualityNutritionMatchesSectionProps,
-} from './AdminDataQualityNutritionMatchesSection.js';
+export {AdminDataQualityNutritionMatchesSection} from './AdminDataQualityNutritionMatchesSection.js';
