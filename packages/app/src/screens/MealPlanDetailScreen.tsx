@@ -1,7 +1,6 @@
-import {queryKeys} from '@eciperay/client';
+import {MealPlanDetailPage, queryKeys} from '@eciperay/client';
 import type {MealPlanDetail} from '@eciperay/types';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {MealPlanDetailPage} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
 
 import {MealPlanDetailView} from '../hosts/meals/MealPlanDetailView';

@@ -20,14 +20,12 @@ const navItems: AppShellPageNavItem[] = [
 // Dedicated tests for the migrated AppShellPage host module
 // (#995, DS #1137; per DS #1103 the page has its own test file),
 // adapted from the web package's Vitest setup to this package's
-// Jest setup (pageTestUtils, jest.fn in place of vi.fn):
-// the host module renders the DS page view with the props passed
-// straight through — the brand and nav as real links with exactly
-// the active item current, the header search as a landmark field,
-// the footer band from footer data, and a notice's recovery
-// action firing its callback. The shell's host wiring (nav
-// derivation, banner state, favorite plumbing) stays covered by
-// AppShell's own tests.
+// Jest setup (pageTestUtils, jest.fn in place of vi.fn): the host
+// renders the DS page view with props passed straight through —
+// brand/nav as real links with exactly the active item current,
+// header search as a landmark field, footer band from footer
+// data, and a notice's recovery action firing its callback. The
+// shell's host wiring stays covered by AppShell's own tests.
 describe('AppShellPage', () => {
   test('renders brand and nav as links with exactly the active item current', async () => {
     await renderWithProviders(

@@ -178,7 +178,7 @@ describe('runSyncPackageVersionsCli', () => {
   test('uses process.exit when exit dep is omitted and --check fails', () => {
     const exitSpy = jest
       .spyOn(process, 'exit')
-      .mockImplementation((() => {}) as never);
+      .mockImplementation((() => { /* Swallow process.exit; assertions inspect the spy. */ }) as never);
     const files = makeRepoFiles();
     const {deps} = makeDeps(files);
     runSyncPackageVersionsCli('/repo', ['--check'], {
@@ -238,7 +238,7 @@ describe('maybeRunSyncPackageVersionsCli', () => {
     const originalArgv = process.argv;
     const exitSpy = jest
       .spyOn(process, 'exit')
-      .mockImplementation((() => {}) as never);
+      .mockImplementation((() => { /* Swallow process.exit; assertions inspect the spy. */ }) as never);
     process.argv = [...originalArgv.slice(0, 2), '--check'];
     try {
       expect(() => {

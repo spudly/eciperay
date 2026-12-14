@@ -1,3 +1,4 @@
+/* eslint-disable test-colocation/exact-base-name -- this file is the directory's first source file, so the rule reports the i18nCatalogs.test.cjs, releaseVersionScript.test.ts, toolingStandards.test.ts, and typecheckIncremental.test.ts companions here; each is a repo-level guard with no sibling source module to colocate with (#858 tranche 53) */
 import {execSync} from 'node:child_process';
 import {appendFileSync} from 'node:fs';
 
@@ -89,16 +90,13 @@ export const getChangedFiles = (
   exec: typeof execSync,
 ): string[] => {
   // Two-dot tree diff: needs only the two trees, so it works with shallow
-  // clones. Never under-includes: any file the PR changed differs between
-  // the two trees (unless master already contains it, in which case master
-  // CI ran the full matrix on it). --no-renames: a rename is reported as a
-  // deletion plus an addition, so consumers that map paths (package
-  // discovery, the e2e spec selector) see the source path too — with rename
-  // detection, only the destination is listed and a file moved out of a
-  // tree would escape that tree's coverage. -z: paths are NUL-delimited and
-  // never C-quoted — with newline output, git quotes non-ASCII paths
-  // (core.quotePath), and a quoted path matches no prefix or glob in the
-  // consumers, silently escaping their coverage the same way.
+  // clones. Never under-includes: any changed file differs between the
+  // trees (unless master already has it, when master CI ran the full
+  // matrix). --no-renames reports a rename as deletion + addition, so
+  // path-mapping consumers (package discovery, e2e selector) see the
+  // source too. -z: NUL-delimited, never C-quoted — newline output lets
+  // git quote non-ASCII paths (core.quotePath), which match no prefix
+  // or glob in consumers and would silently escape coverage.
   const output = exec(`git diff --no-renames --name-only -z ${baseRef}..HEAD`, {
     encoding: 'utf8',
     cwd: root,

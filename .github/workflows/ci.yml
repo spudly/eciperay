@@ -242,6 +242,38 @@ jobs:
               --cache-strategy content
           done
 
+  # Issue #1148 (eslint-config#138 tranche): no new ESLint warnings
+  # on changed lines. @spudly/tooling's check-new-warnings runs
+  # ESLint with the JSON formatter, intersects the results with the
+  # PR diff hunks against the merge base of the target branch, and
+  # fails only on warnings that fall on added/changed lines —
+  # warnings on untouched lines are ignored, and errors stay with
+  # the lint job above. Part of the common check contract that
+  # check-drift enforces (the check-new-warnings script must exist
+  # in package.json). Pull requests only: there is no PR diff on a
+  # master push, and ci-gate treats a skipped job as a pass.
+  new-warnings:
+    name: new warnings
+    needs: install
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # fetch-depth 0: check-new-warnings needs the PR's merge base
+      # against its target branch, which a shallow checkout lacks.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+
+      - name: Check for new ESLint warnings on changed lines
+        run: npm run check-new-warnings
+
   test:
     name: test (${{ matrix.package }})
     needs: [install, setup]
@@ -449,6 +481,7 @@ jobs:
       - jscpd
       - typecheck
       - lint
+      - new-warnings
       - test
       - test-scripts
       - test-server-fast

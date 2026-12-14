@@ -1,5 +1,6 @@
 import {
   queryKeys,
+  RecipeDetailPage,
   recipeImageRefetchInterval,
   recordRecipeView,
   removeRecipeView,
@@ -12,7 +13,6 @@ import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {Alert} from 'react-native';
 
-import {RecipeDetailPage} from '@spudly/ui';
 
 import {RecipeDetailView} from '../hosts/recipe/RecipeDetailView';
 import {eciperay} from '../lib/api';

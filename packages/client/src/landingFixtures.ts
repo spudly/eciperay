@@ -5,19 +5,13 @@ import type {
 } from './LandingPage.js';
 
 /**
- * Story/test fixtures for the migrated LandingPage (#1006),
- * copied from spudly/design-system `main`
- * (src/pages/shared/fixtures/): the landing fixture mirrors
- * @eciperay/client's landingCopy constants (the host's copy
- * source of truth) and the CTA shape the web host passes —
- * Discover and Sign up routes plus the mobile-app install
- * link; the consent banner fixture is the analytics-consent
- * copy as the hosts pass it, and the install banner fixture
- * is Eciperay's mobile-app prompt as the host passes it. The
- * install href is a same-shaped stand-in: the page fixtures
- * ban URL literals so screenshots stay deterministic; the
- * host passes the real install URL. Hrefs are root-relative
- * story destinations.
+ * Story/test fixtures for the migrated LandingPage (#1006), copied
+ * from design-system `main`: the landing fixture mirrors the client's
+ * landingCopy constants and the CTA shape the web host passes
+ * (Discover/Sign up routes plus the mobile-app install link); the
+ * consent and install banner fixtures are host-passed copy. The
+ * install href is a same-shaped stand-in (fixtures ban URL literals
+ * so screenshots stay deterministic); hrefs are root-relative.
  */
 export const landingFixture: Pick<
   LandingPageProps,

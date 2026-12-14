@@ -1,3 +1,4 @@
+/* eslint-disable test-colocation/exact-base-name -- this suite guards the shared i18n catalog split across the client, web, and app packages and exercises i18nDedupeCatalogs helpers; there is no single sibling source module named i18nCatalogs for it to colocate with (#858 tranche 51) */
 // Catalog-split invariant for the shared core i18n catalog (#681): the .po
 // files shipped in @eciperay/client and the two hosts must parse, and no
 // msgid may be defined in more than one place — except a host variant, a
