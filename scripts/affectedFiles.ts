@@ -1,3 +1,4 @@
+/* eslint-disable test-colocation/exact-base-name -- this file is the directory's first source file, so the rule reports the i18nCatalogs.test.cjs, releaseVersionScript.test.ts, toolingStandards.test.ts, and typecheckIncremental.test.ts companions here; each is a repo-level guard with no sibling source module to colocate with (#858 tranche 53) */
 import {execSync} from 'node:child_process';
 import {appendFileSync} from 'node:fs';
 
