@@ -9,6 +9,7 @@ import {
   classifySharePayload,
   consumeShareDelivery,
   holdPendingSharePayload,
+  noteShareChannelIdle,
   peekPendingSharePayload,
   takePendingSharePayload,
 } from '../lib/shareIntent';
@@ -78,6 +79,15 @@ export const ShareIntentRouter = ({
   const {session} = useAuth();
   const {hasShareIntent, shareIntent, resetShareIntent} = useShareIntent();
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Re-arm the duplicate guard whenever the share channel is idle: a
+  // report that arrives after an idle observation is a new delivery,
+  // even when its content matches the previous share (#1097).
+  useEffect(() => {
+    if (!hasShareIntent) {
+      noteShareChannelIdle();
+    }
+  }, [hasShareIntent]);
 
   useEffect(() => {
     if (!hasShareIntent) {

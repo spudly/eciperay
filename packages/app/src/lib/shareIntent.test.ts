@@ -4,6 +4,7 @@ import {
   clearPendingSharePayload,
   consumeShareDelivery,
   holdPendingSharePayload,
+  noteShareChannelIdle,
   peekPendingSharePayload,
   takePendingSharePayload,
 } from './shareIntent';
@@ -162,35 +163,54 @@ describe('consumeShareDelivery', () => {
 
   // A warm share is reported once per native path (direct OnNewIntent
   // delivery and the singleton refresh); whichever report arrives
-  // second, in either order, must be treated as the same share.
-  test('accepts the first delivery and rejects an identical one inside the window', () => {
+  // second, in either order, must be treated as the same share. The
+  // suppression lasts until the share channel is observed idle — a
+  // duplicate report can never be preceded by an idle observation,
+  // because it is read from the singleton the first report's handling
+  // clears.
+  test('accepts the first delivery and rejects an identical report of it', () => {
     const payload = {kind: 'url', url: 'https://example.com/recipe'} as const;
-    expect(consumeShareDelivery(payload, 1000)).toBe(true);
-    expect(consumeShareDelivery(payload, 2500)).toBe(false);
+    expect(consumeShareDelivery(payload)).toBe(true);
+    expect(consumeShareDelivery(payload)).toBe(false);
   });
 
-  test('accepts an identical payload again after the window', () => {
+  // A genuinely new share of the same content always follows a
+  // background/foreground cycle, which idles the channel first — so
+  // identical content delivered again still goes through.
+  test('accepts an identical payload again once the channel has been idle', () => {
     const payload = {kind: 'url', url: 'https://example.com/recipe'} as const;
-    expect(consumeShareDelivery(payload, 1000)).toBe(true);
-    expect(consumeShareDelivery(payload, 1000 + 6000)).toBe(true);
+    expect(consumeShareDelivery(payload)).toBe(true);
+    noteShareChannelIdle();
+    expect(consumeShareDelivery(payload)).toBe(true);
   });
 
-  test('accepts a different payload inside the window', () => {
+  test('accepts a different payload reported back to back', () => {
     expect(
-      consumeShareDelivery({kind: 'url', url: 'https://example.com/a'}, 1000),
+      consumeShareDelivery({kind: 'url', url: 'https://example.com/a'}),
     ).toBe(true);
     expect(
-      consumeShareDelivery({kind: 'url', url: 'https://example.com/b'}, 1500),
+      consumeShareDelivery({kind: 'url', url: 'https://example.com/b'}),
     ).toBe(true);
   });
 
   test('distinguishes payload kinds with the same text', () => {
     expect(
-      consumeShareDelivery({kind: 'url', url: 'https://example.com/a'}, 1000),
+      consumeShareDelivery({kind: 'url', url: 'https://example.com/a'}),
     ).toBe(true);
     expect(
-      consumeShareDelivery({kind: 'text', text: 'https://example.com/a'}, 1500),
+      consumeShareDelivery({kind: 'text', text: 'https://example.com/a'}),
     ).toBe(true);
+  });
+
+  // Only the most recent delivery is guarded: once a different share
+  // has been consumed, an older payload arriving again is a new
+  // delivery (its singleton slot was replaced by the newer share).
+  test('accepts a payload matching an older delivery once a newer one was consumed', () => {
+    const first = {kind: 'url', url: 'https://example.com/a'} as const;
+    const second = {kind: 'url', url: 'https://example.com/b'} as const;
+    expect(consumeShareDelivery(first)).toBe(true);
+    expect(consumeShareDelivery(second)).toBe(true);
+    expect(consumeShareDelivery(first)).toBe(true);
   });
 
   test('rejects a duplicate image delivery with identical files', () => {
@@ -198,8 +218,8 @@ describe('consumeShareDelivery', () => {
       kind: 'image',
       files: [{mimeType: 'image/jpeg', path: '/cache/a.jpg'}],
     };
-    expect(consumeShareDelivery(payload, 1000)).toBe(true);
-    expect(consumeShareDelivery(payload, 2000)).toBe(false);
+    expect(consumeShareDelivery(payload)).toBe(true);
+    expect(consumeShareDelivery(payload)).toBe(false);
   });
 
   test('signs image files with missing path and mime type', () => {
@@ -207,8 +227,8 @@ describe('consumeShareDelivery', () => {
       kind: 'image',
       files: [{mimeType: null, path: null}],
     };
-    expect(consumeShareDelivery(payload, 1000)).toBe(true);
-    expect(consumeShareDelivery(payload, 2000)).toBe(false);
+    expect(consumeShareDelivery(payload)).toBe(true);
+    expect(consumeShareDelivery(payload)).toBe(false);
   });
 
   // The native layer can assign the same shared image a different
@@ -241,8 +261,8 @@ describe('consumeShareDelivery', () => {
         },
       ],
     };
-    expect(consumeShareDelivery(first, 1000)).toBe(true);
-    expect(consumeShareDelivery(second, 2000)).toBe(false);
+    expect(consumeShareDelivery(first)).toBe(true);
+    expect(consumeShareDelivery(second)).toBe(false);
   });
 
   // Two different images can resolve to the same cache path when they
@@ -270,8 +290,8 @@ describe('consumeShareDelivery', () => {
         },
       ],
     };
-    expect(consumeShareDelivery(first, 1000)).toBe(true);
-    expect(consumeShareDelivery(second, 2000)).toBe(true);
+    expect(consumeShareDelivery(first)).toBe(true);
+    expect(consumeShareDelivery(second)).toBe(true);
   });
 
   test('falls back to the path when a provider reports no metadata', () => {
@@ -279,8 +299,8 @@ describe('consumeShareDelivery', () => {
       kind: 'image',
       files: [{path: '/cache/x.jpg'}],
     };
-    expect(consumeShareDelivery(payload, 1000)).toBe(true);
-    expect(consumeShareDelivery(payload, 2000)).toBe(false);
+    expect(consumeShareDelivery(payload)).toBe(true);
+    expect(consumeShareDelivery(payload)).toBe(false);
   });
 
   test('identifies an image by size alone when that is all that is reported', () => {
@@ -288,8 +308,8 @@ describe('consumeShareDelivery', () => {
       kind: 'image',
       files: [{size: 500}],
     };
-    expect(consumeShareDelivery(payload, 1000)).toBe(true);
-    expect(consumeShareDelivery(payload, 2000)).toBe(false);
+    expect(consumeShareDelivery(payload)).toBe(true);
+    expect(consumeShareDelivery(payload)).toBe(false);
   });
 
   // MIME type alone cannot tell two images apart, so a MIME-only
@@ -304,8 +324,8 @@ describe('consumeShareDelivery', () => {
       kind: 'image',
       files: [{mimeType: 'image/jpeg', path: '/cache/b.jpg'}],
     };
-    expect(consumeShareDelivery(first, 1000)).toBe(true);
-    expect(consumeShareDelivery(second, 2000)).toBe(true);
+    expect(consumeShareDelivery(first)).toBe(true);
+    expect(consumeShareDelivery(second)).toBe(true);
   });
 
   test('rejects a MIME-only image reported twice with the same path', () => {
@@ -313,8 +333,8 @@ describe('consumeShareDelivery', () => {
       kind: 'image',
       files: [{mimeType: 'image/jpeg', path: '/cache/a.jpg'}],
     };
-    expect(consumeShareDelivery(payload, 1000)).toBe(true);
-    expect(consumeShareDelivery(payload, 2000)).toBe(false);
+    expect(consumeShareDelivery(payload)).toBe(true);
+    expect(consumeShareDelivery(payload)).toBe(false);
   });
 
   test('identifies an image by name alone when no size is reported', () => {
@@ -322,17 +342,23 @@ describe('consumeShareDelivery', () => {
       kind: 'image',
       files: [{fileName: 'recipe.jpg', path: '/cache/a.jpg'}],
     };
-    expect(consumeShareDelivery(payload, 1000)).toBe(true);
-    expect(consumeShareDelivery(payload, 2000)).toBe(false);
+    expect(consumeShareDelivery(payload)).toBe(true);
+    expect(consumeShareDelivery(payload)).toBe(false);
   });
 
   test('tracks none payloads like any other delivery', () => {
-    expect(consumeShareDelivery({kind: 'none'}, 1000)).toBe(true);
-    expect(consumeShareDelivery({kind: 'none'}, 2000)).toBe(false);
+    expect(consumeShareDelivery({kind: 'none'})).toBe(true);
+    expect(consumeShareDelivery({kind: 'none'})).toBe(false);
   });
 
-  test('defaults to the current time when none is given', () => {
+  // The full lifecycle: each delivery is guarded until the channel
+  // idles, and the next delivery of the same content is guarded again
+  // in its turn.
+  test('re-guards each new delivery of the same content after an idle', () => {
     const payload = {kind: 'text', text: 'Pasta'} as const;
+    expect(consumeShareDelivery(payload)).toBe(true);
+    expect(consumeShareDelivery(payload)).toBe(false);
+    noteShareChannelIdle();
     expect(consumeShareDelivery(payload)).toBe(true);
     expect(consumeShareDelivery(payload)).toBe(false);
   });

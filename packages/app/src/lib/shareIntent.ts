@@ -115,14 +115,19 @@ export const clearPendingSharePayload = (): void => {
 // AppState-active refresh can then return the same intent a second
 // time from the singleton MainActivity stores in onNewIntent — the
 // router's clearShareIntent only wins that race if its effect commits
-// before the refresh reads the singleton. Both reports carry the
-// identical classified payload inside the same foreground burst, so an
-// identical payload inside a short window is the same share, not a new
-// one; a genuinely repeated share of the same content lands later and
-// still delivers.
-const duplicateShareWindowMs = 5000;
-
-let lastConsumedShare: {signature: string; consumedAt: number} | null = null;
+// before the refresh reads the singleton.
+//
+// Suppression is keyed on the delivery lifecycle, not the clock: the
+// last consumed payload's signature is held until the share channel is
+// observed idle (noteShareChannelIdle — the router calls it whenever
+// the hook reports no share intent). A duplicate report can only be
+// emitted by the native layer reading the singleton before the
+// router's clearShareIntent nulls it, so a duplicate can never be
+// preceded by an idle observation; a genuinely new share always
+// follows a background/foreground cycle (the hook resets on
+// background), so identical content delivered again still goes
+// through.
+let lastConsumedShareSignature: string | null = null;
 
 const shareDeliverySignature = (payload: ClassifiedSharePayload): string => {
   if (payload.kind === 'url') {
@@ -160,23 +165,27 @@ const shareFileIdentity = (file: SharePayloadFile): string => {
 };
 
 // Returns true for the first delivery of a payload and false for a
-// duplicate report of the same payload inside the window above.
+// duplicate report of that same delivery — a second report of the
+// payload most recently consumed, with no idle channel observed since
+// (see noteShareChannelIdle).
 export const consumeShareDelivery = (
   payload: ClassifiedSharePayload,
-  now: number = Date.now(),
 ): boolean => {
   const signature = shareDeliverySignature(payload);
-  if (
-    lastConsumedShare !== null &&
-    lastConsumedShare.signature === signature &&
-    now - lastConsumedShare.consumedAt < duplicateShareWindowMs
-  ) {
+  if (signature === lastConsumedShareSignature) {
     return false;
   }
-  lastConsumedShare = {signature, consumedAt: now};
+  lastConsumedShareSignature = signature;
   return true;
 };
 
+// Marks the share channel idle: the native layer currently holds no
+// share intent, so the next report — even of identical content — is a
+// new delivery, not a duplicate of the last one.
+export const noteShareChannelIdle = (): void => {
+  lastConsumedShareSignature = null;
+};
+
 export const clearLastConsumedShare = (): void => {
-  lastConsumedShare = null;
+  lastConsumedShareSignature = null;
 };
