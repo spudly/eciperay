@@ -862,7 +862,8 @@ small set of known inputs so results are comparable across runs).
 `packages/web/src/pages/{ImportText,ImportUrl,ImportImage,ImportReview}Page.tsx`,
 `packages/server` import/extraction routes, AI extraction prompts,
 `packages/app/android/app/src/main/java/com/eciperay/MainActivity.kt`
-(native OS share intake).
+(native OS share intake), `packages/app/src/navigation/ShareIntentRouter.tsx`,
+`packages/app/src/lib/shareIntent.ts`.
 
 ---
 
