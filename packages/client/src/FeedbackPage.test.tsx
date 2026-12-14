@@ -15,17 +15,14 @@ const baseProps = {
 };
 
 // Dedicated tests for the migrated FeedbackPage host module
-// (#1000, DS #1137; per DS #1103 the page has its own test file):
-// the host module renders the DS page view with the props passed
-// straight through — the title and description from the voice
-// object, the controlled field values and labels, the bug-report
-// marker, the submit action, and the footer when the host
-// supplies one; the submitted state swaps the form for the
-// thanks message; a supplied cancel handler renders the cancel
-// action beside submit; and a host error renders as the form's
-// error alert. The hosts' analytics submission, reply-email
-// prefill rules, and validation stay covered by web's and
-// native's FeedbackForm tests.
+// (#1000, DS #1137; per DS #1103 its own test file): the host
+// renders the DS page view with props passed straight through —
+// title/description from the voice object, controlled field
+// values/labels, bug-report marker, submit action, and footer
+// when supplied; the submitted state swaps the form for the
+// thanks message, a supplied cancel handler renders beside
+// submit, and a host error renders as the form's error alert.
+// Hosts' submission, prefill, and validation stay in their tests.
 describe('FeedbackPage', () => {
   test('renders the form with its controlled values and the footer', async () => {
     await renderWithProviders(<FeedbackPage {...baseProps} />);
