@@ -847,10 +847,22 @@ small set of known inputs so results are comparable across runs).
    after completing a manual entry. **Expected:** the same fresh Add screen in
    both cases.
 
+9. **OS share intake — cold and warm start (Android app, issue #1097).**
+   Signed in on the Android app. (a) With the app fully closed, share a recipe
+   URL from Chrome via the share sheet into Eciperay. (b) Repeat with the app
+   already running in the background (warm start — the share arrives via
+   `MainActivity.onNewIntent`). Repeat both for shared plain text and for a
+   shared image of a recipe. **Expected:** every share lands on the matching
+   import screen (URL / text / image) with the shared content loaded — never
+   silently on Home — and PostHog records `share_intent_received` followed by
+   `share_intent_delivered` for each share.
+
 **Run when:**
 `packages/app/src/screens/{ImportText,ImportUrl,ImportImage,ImportReview}Screen.tsx`,
 `packages/web/src/pages/{ImportText,ImportUrl,ImportImage,ImportReview}Page.tsx`,
-`packages/server` import/extraction routes, AI extraction prompts.
+`packages/server` import/extraction routes, AI extraction prompts,
+`packages/app/android/app/src/main/java/com/eciperay/MainActivity.kt`
+(native OS share intake).
 
 ---
 
