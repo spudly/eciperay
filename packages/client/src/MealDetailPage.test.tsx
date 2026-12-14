@@ -99,24 +99,26 @@ describe('MealDetailPage', () => {
     );
     const thirdTitle = screen.getByText('Arroz con Pollo (unavailable)');
     const thirdSubtitle = screen.getByText('8 servings');
-    const inOrder = [
-      firstTitle,
-      firstSubtitle,
-      secondTitle,
-      secondSubtitle,
-      thirdTitle,
-      thirdSubtitle,
-    ];
-    let previous: HTMLElement | undefined;
-    for (const element of inOrder) {
-      if (previous) {
-        expect(
-          previous.compareDocumentPosition(element) &
-            Node.DOCUMENT_POSITION_FOLLOWING,
-        ).toBeTruthy();
-      }
-      previous = element;
-    }
+    expect(
+      firstTitle.compareDocumentPosition(firstSubtitle) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      firstSubtitle.compareDocumentPosition(secondTitle) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      secondTitle.compareDocumentPosition(secondSubtitle) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      secondSubtitle.compareDocumentPosition(thirdTitle) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      thirdTitle.compareDocumentPosition(thirdSubtitle) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(
       screen.queryByRole('link', {name: /Arroz con Pollo/}),
     ).not.toBeInTheDocument();
