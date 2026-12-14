@@ -3,19 +3,14 @@ import type {BigFooterData} from '@spudly/ui';
 import type {LegalDocumentPageProps} from './LegalDocumentPage.js';
 
 /**
- * Story/test fixtures for the migrated LegalDocumentPage
- * (#1007), copied from spudly/design-system `main`
- * (src/pages/shared/fixtures/legalFooterFixture.ts,
- * legalPrivacyFixture.ts, and legalTermsFixture.ts): two short
- * documents in the real pages' shape — the privacy policy and
- * the terms are the same page driven by different content
- * props. The copy is fixture prose written for the stories (the
- * real legal text is app content and stays app-side); the
- * structure mirrors the real documents: paragraphs mixing
- * plain, strong, and code spans, bullet lists whose items lead
- * with a strong phrase, and a mailto link span mid-sentence in
- * the contact section. Dates are fixed literals. Hrefs are
- * root-relative story destinations.
+ * Story/test fixtures for the migrated LegalDocumentPage (#1007),
+ * copied from design-system `main`: two short documents in the real
+ * pages' shape — privacy and terms are the same page driven by
+ * different content props. Copy is fixture prose (real legal text
+ * stays app-side); structure mirrors the real documents: paragraphs
+ * mixing plain/strong/code spans, bullet lists leading with a strong
+ * phrase, and a mailto link mid-sentence. Dates are fixed literals;
+ * hrefs are root-relative story destinations.
  */
 const legalFooterFixture: BigFooterData = {
   brand: {label: 'Eciperay', href: '/', mark: 'eciperay'},

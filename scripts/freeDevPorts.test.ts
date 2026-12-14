@@ -17,7 +17,7 @@ describe('freePorts', () => {
 
   it('kills processes listening on a port', () => {
     const exec = jest.fn().mockReturnValueOnce('123\n').mockReturnValueOnce('');
-    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     freePorts([8080], exec);
     expect(exec).toHaveBeenCalledWith('lsof -ti tcp:8080', expect.any(Object));
     expect(exec).toHaveBeenCalledWith('kill -9 123', {stdio: 'ignore'});

@@ -9,16 +9,14 @@ import {
 import {ImportReviewPage} from './ImportReviewPage.js';
 
 // Dedicated tests for the migrated ImportReviewPage host module
-// (#1003, DS #1137; per DS #1103 the page has its own test file):
-// the host module renders the DS page view with the props passed
-// straight through — the heading and version hint, the preview
-// data in its card, both actions with their callbacks and
-// pending labels, the footer when the host supplies one, a host
-// error as the error alert, and the provenance value field only
-// for a selected type that requires one. The hosts' recipe
-// fetching, provenance saving, and accept/edit mutations stay
-// covered by web's ImportReviewPage host test and native's
-// ImportReviewScreen test.
+// (#1003, DS #1137; per DS #1103 its own test file): the host
+// renders the DS page view with props passed straight through —
+// heading and version hint, preview data in its card, both
+// actions with callbacks and pending labels, footer when
+// supplied, a host error as the error alert, and the provenance
+// value field only for a selected type that requires one. Hosts'
+// recipe fetching, provenance saving, and mutations stay covered
+// by web's host test and native's ImportReviewScreen test.
 const idleProps = {
   versionLabel: 'v1',
   preview: importReviewPreviewFixture,

@@ -490,7 +490,7 @@ describe('isDirectRun', () => {
 
 describe('runBuildLogosCli', () => {
   it('logs success', async () => {
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const log = jest.spyOn(console, 'log').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     await expect(runBuildLogosCli()).resolves.toBeUndefined();
     expect(log).toHaveBeenCalledWith('OK: logo assets built');
     log.mockRestore();
@@ -514,7 +514,7 @@ describe('maybeRunBuildLogosCli', () => {
   it('exits on cli failure with a non-error rejection', async () => {
     const exit = jest.fn();
     jest.spyOn(process, 'exit').mockImplementation(exit as typeof process.exit);
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const error = jest.spyOn(console, 'error').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     const run = jest.fn().mockRejectedValue('boom');
     maybeRunBuildLogosCli(true, run);
     await new Promise<void>(resolve => {
@@ -528,7 +528,7 @@ describe('maybeRunBuildLogosCli', () => {
   it('exits on cli failure with an error rejection', async () => {
     const exit = jest.fn();
     jest.spyOn(process, 'exit').mockImplementation(exit as typeof process.exit);
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const error = jest.spyOn(console, 'error').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     const run = jest.fn().mockRejectedValue(new Error('boom'));
     maybeRunBuildLogosCli(true, run);
     await new Promise<void>(resolve => {

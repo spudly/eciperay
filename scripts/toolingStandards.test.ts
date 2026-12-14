@@ -1,3 +1,4 @@
+/* eslint-disable test-colocation/exact-base-name -- this suite guards repo tooling wiring (.husky/pre-commit and the package.json lint-staged config); there is no sibling source module named toolingStandards for it to colocate with (#858 tranche 51) */
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 

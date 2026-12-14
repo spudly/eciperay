@@ -1,5 +1,5 @@
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import type {ReactNode} from 'react';
+import type {FC, ReactNode} from 'react';
 import {Text} from 'tamagui';
 
 import {eciperayFooterFixture} from './appShellFixtures.js';
@@ -29,14 +29,16 @@ const noop = () => {
   /* noop */
 };
 
-function RecipesContent() {
+type RecipesContentProps = Record<string, never>;
+
+const RecipesContent: FC<RecipesContentProps> = () => {
   return (
     <>
       <Text>Weeknight chicken</Text>
       <Text>Vegetable beef soup</Text>
     </>
   );
-}
+};
 
 const eciperayNav: AppShellPageNavItem[] = [
   {id: 'home', label: 'Home', href: '/', kind: 'home'},
