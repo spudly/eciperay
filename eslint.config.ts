@@ -300,9 +300,14 @@ export default [
   // bootstrap, so the ban does not apply to them. Only the web entry
   // point needs listing — packages/app/App.tsx, the native entry
   // point, sits outside the scoped src trees, so the ban never
-  // reaches it.
+  // reaches it. AppProviders.tsx is the provider stack main.tsx
+  // rendered, extracted verbatim for #984 T1 so the server entry can
+  // compose the identical tree — the bootstrap carve-out follows it.
   {
-    files: ['packages/web/src/main.tsx'],
+    files: [
+      'packages/web/src/main.tsx',
+      'packages/web/src/components/AppProviders.tsx',
+    ],
     rules: {'no-page-styling/no-page-styling': 'off'},
   },
 
