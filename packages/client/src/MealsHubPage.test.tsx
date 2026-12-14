@@ -91,11 +91,24 @@ describe('MealsHubPage', () => {
   });
 
   test('loading renders the skeleton with no real content and keeps the create action', async () => {
-    await renderWithProviders(<MealsHubPage {...baseProps} loading />);
+    const view = await renderWithProviders(
+      <MealsHubPage {...baseProps} loading />,
+    );
     expect(
       screen.queryByText('Sunday Chicken Dinner'),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Taco Night')).not.toBeInTheDocument();
     expect(screen.getByText('New meal')).toBeInTheDocument();
+    // Positive skeleton assertion, preserving the DS regression
+    // test's count (MealsHubPage.test.tsx in the DS repo): exactly
+    // 9 hidden bones — 3 dummy rows × (title + subtitle bones +
+    // the Delete ghost text bone). Bones are the elements the DS
+    // hiddenBones helper counts: name="SkeletonBone" and
+    // aria-hidden="true".
+    expect(
+      view.container.querySelectorAll(
+        '[name="SkeletonBone"][aria-hidden="true"]',
+      ).length,
+    ).toBe(9);
   });
 });
