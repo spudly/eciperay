@@ -5,22 +5,14 @@ import {homeFixture} from './homeFixtures.js';
 import {HomePage} from './HomePage.js';
 
 /**
- * Stories for the migrated HomePage (#1001, DS #1137),
- * adapted from spudly/design-system `main`
- * (src/pages/eciperay/HomePage.stories.tsx) beside the page
- * copy; they run in the web host's Storybook, which globs
- * @eciperay/client stories since the pages moved there
- * (#1033).
- *
- * Adaptations: the DS story's lead-image story uses the DS's
- * internal story-image fixture, so the host story supplies a
- * plain example image URL instead; and the DS LoadingOverlay
- * story, which composes the DS-internal SkeletonOverlayFrame
- * to verify the skeleton reproduces the loaded shape, has no
- * host equivalent and is not carried over — the Loading story
- * below covers the skeleton state. Footer ownership follows
- * the DS stories' rule: the OUTER page owns the one footer in
- * the composition.
+ * Stories for the migrated HomePage (#1001, DS #1137), adapted from
+ * design-system `main` beside the page copy; they run in the web host's
+ * Storybook, which globs @eciperay/client stories since #1033.
+ * Adaptations: the lead-image story supplies a plain example image URL
+ * instead of the DS-internal fixture; the DS LoadingOverlay story (via
+ * DS-internal SkeletonOverlayFrame) has no host equivalent and is not
+ * carried over — the Loading story covers the skeleton state. Footer
+ * ownership: the OUTER page owns the one footer in the composition.
  */
 const meta: Meta<typeof HomePage> = {
   title: 'Pages/HomePage',
