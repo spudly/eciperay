@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- single component's story catalog is one cohesive demo unit; splitting it across files would scatter the stories Chromatic and reviewers browse together (#902 T4) */
-import {useState} from 'react';
+import {useState, type FC} from 'react';
 import type {Meta, StoryObj} from '@storybook/react-vite';
 import {tagColorNameForHex} from '@spudly/ui';
 
@@ -26,40 +26,13 @@ const storyImagePanorama = 'https://example.com/recipe-panorama.jpg';
 
 /**
  * Stories for the migrated RecipeDetailPage (#1016, DS
- * #1137), adapted from spudly/design-system `main`
- * (src/pages/eciperay/RecipeDetailPage.stories.tsx) beside
- * the page copy; they run in the web host's Storybook, which
- * globs @eciperay/client stories since the pages moved there
- * (#1033). The DS stories carry over — the owner form's
- * Default, Minimal, PortraitHero, PanoramaHero,
- * PendingImageWide, PendingImageSquare, PendingImageArrived,
- * CreateDraft, Loading, Ingredients, Instructions,
- * SectionedInstructions, CookHistory, CookLogFormOpen,
- * Nutrition, VersionsHistory, RestoreConfirmationOpen,
- * VersionsHistoryReadOnly, WithWarnings,
- * AttributionWithLink, AttributionTextOnly, and
- * SharingAndComments, and the guest form's SignedOut,
- * SignedInNonOwner, SignedOutAttribution, CommentsAsData,
- * SignedOutMinimal, SignedOutIngredients, NotFound,
- * Unavailable, and GuestInSlimBarShell — because the page is
- * fully controlled: the recipe sections are story-supplied
- * data and bare intents, and the servings / missing /
- * cook-log-form state is held by the story demos, as the app
- * hosts hold it.
- *
- * Adaptations: the DS theme global is dropped (host stories
- * carry no theme global); the footer fixture is the host's
- * existing copy in feedbackFixtures (#1000); the fixtures
- * come from the host's recipeDetailFixtures copy; the hero
- * images are plain example URLs (see the note at the image
- * constants above); the guest stories' DS-internal
- * dsViewport / dsViewportHeight parameters are dropped (the
- * stories still render the guest form); and
- * GuestInSlimBarShell composes the host's migrated
- * AppShellPage copy. The DS LoadingOverlay story composes
- * the DS-internal SkeletonOverlayFrame and is not carried
- * over, per the HomePage #1001 / TagsPage #1021 precedent —
- * the Loading story covers the skeleton state.
+ * #1137), adapted from the DS stories beside the page copy:
+ * the owner and guest story sets carry over because the
+ * page is fully controlled — its sections are story-supplied
+ * data and the servings / missing / cook-log-form state is
+ * held by the demos below, as the app hosts hold it. Host
+ * adaptations: no DS theme global, host fixtures, plain
+ * example image URLs, no DS-internal viewport parameters.
  */
 const meta: Meta<typeof RecipeDetailPage> = {
   title: 'Pages/RecipeDetailPage',
@@ -236,21 +209,17 @@ function buildInstructionsSection(isFull: boolean): RecipeDetailPageInstructions
   };
 }
 
-function RecipeDetailPageDemo({
-  variant = "full",
-  initialMissing = [],
-  cookLogFormOpen = false,
-  createDraft = false,
-  withCoverageSections = false,
-  restoreConfirmationOpen = false,
-  versionHistoryReadOnly = false,
-  heroImage = "wide",
-  attribution,
-  withWarnings = false,
-  pendingImageAspectRatio,
-  heroImageAspectRatio,
-  sectioned = false,
-}: {
+const heroImageUrlFor = (heroImage: "wide" | "portrait" | "panorama"): string => {
+  if (heroImage === "portrait") {
+    return storyImagePortrait;
+  }
+  if (heroImage === "panorama") {
+    return storyImagePanorama;
+  }
+  return storyImageRecipeHero;
+};
+
+type RecipeDetailPageDemoProps = {
   variant?: "full" | "minimal";
   initialMissing?: string[];
   cookLogFormOpen?: boolean;
@@ -286,7 +255,23 @@ function RecipeDetailPageDemo({
    * continuous numbering and titled steps, plus ingredient
    * group headings. */
   sectioned?: boolean;
-}) {
+};
+
+const RecipeDetailPageDemo: FC<RecipeDetailPageDemoProps> = ({
+  variant = "full",
+  initialMissing = [],
+  cookLogFormOpen = false,
+  createDraft = false,
+  withCoverageSections = false,
+  restoreConfirmationOpen = false,
+  versionHistoryReadOnly = false,
+  heroImage = "wide",
+  attribution,
+  withWarnings = false,
+  pendingImageAspectRatio,
+  heroImageAspectRatio,
+  sectioned = false,
+}) => {
   const isFull = variant === "full";
   const baseServings = isFull ? 4 : 2;
   const demoIngredients = isFull ? fullIngredients : minimalIngredients;
@@ -362,12 +347,7 @@ function RecipeDetailPageDemo({
       ...(heroImageAspectRatio === undefined ? {} : { imageAspectRatio: heroImageAspectRatio }),
       ...(isFull && pendingImageAspectRatio === undefined
         ? {
-            imageUrl:
-              heroImage === "portrait"
-                ? storyImagePortrait
-                : heroImage === "panorama"
-                  ? storyImagePanorama
-                  : storyImageRecipeHero,
+            imageUrl: heroImageUrlFor(heroImage),
           }
         : {}),
       ...(isFull
@@ -633,7 +613,7 @@ function RecipeDetailPageDemo({
       <RecipeDetailPage footer={eciperayFooterFixture} {...readyProps} />
     </>
   );
-}
+};
 
 export const Default: Story = { render: () => <RecipeDetailPageDemo withCoverageSections /> };
 
@@ -780,13 +760,7 @@ export const SharingAndComments: Story = {
 // dropped in this host copy per the header note.)
 // ---------------------------------------------------------------------------
 
-function RecipeDetailGuestDemo({
-  variant = "full",
-  signedIn = false,
-  initialMissing = [],
-  showCommentsData = false,
-  attribution,
-}: {
+type RecipeDetailGuestDemoProps = {
   variant?: "full" | "minimal";
   signedIn?: boolean;
   initialMissing?: string[];
@@ -794,7 +768,15 @@ function RecipeDetailGuestDemo({
   /** The overview's attribution line (#945): a linked source
    * (URL import). */
   attribution?: "link";
-}) {
+};
+
+const RecipeDetailGuestDemo: FC<RecipeDetailGuestDemoProps> = ({
+  variant = "full",
+  signedIn = false,
+  initialMissing = [],
+  showCommentsData = false,
+  attribution,
+}) => {
   const isFull = variant === "full";
   const baseServings = isFull ? 4 : 2;
   const demoIngredients = isFull ? fullIngredients : minimalIngredients;
@@ -897,7 +879,7 @@ function RecipeDetailGuestDemo({
       <RecipeDetailPage footer={eciperayFooterFixture} {...readyProps} />
     </>
   );
-}
+};
 
 export const SignedOut: Story = {
   render: () => <RecipeDetailGuestDemo showCommentsData />,
@@ -957,7 +939,7 @@ export const Unavailable: Story = {
 // way a host wires its own state through the header.
 // ---------------------------------------------------------------------------
 
-function RecipeDetailSlimBarDemo() {
+const RecipeDetailSlimBarDemo: FC = () => {
   const [isFavorite, setIsFavorite] = useState(false);
   const toggleFavorite = () => {
     setIsFavorite((value) => !value);
@@ -975,7 +957,7 @@ function RecipeDetailSlimBarDemo() {
       <RecipeDetailGuestDemo showCommentsData />
     </AppShellPage>
   );
-}
+};
 
 export const GuestInSlimBarShell: Story = {
   render: () => <RecipeDetailSlimBarDemo />,

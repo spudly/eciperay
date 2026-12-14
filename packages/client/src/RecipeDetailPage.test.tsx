@@ -153,25 +153,14 @@ const guestProps: RecipeDetailPageProps = {
 };
 
 // Dedicated tests for the migrated RecipeDetailPage host
-// module (#1016, DS #1137; the DS page's coverage is its
-// manual test steps, RecipeDetailPage.test.steps.md — the
-// owner section's cases 5–6 and the guest section's cases
-// 3 and 7 among them — plus the DS contract test's rendered
-// states), written directly in the client package's Jest
-// setup (renderWithProviders from pageTestUtils, jest-dom
-// matchers): the host module renders the DS page view with
-// the props passed straight through — the owner form's
-// overview, ingredients, and instructions sections, the
-// version rows newest-first with the Current marker and
-// Restore actions on the non-current rows, the cook-history
-// entries, the guest form's shared sections with its
-// comments rendered from the data prop, the DS-owned
-// not-found and unavailable messages, and the loading
-// skeleton with no real recipe content. The hosts' data
-// fetching, mutations, and view-model mapping stay covered
-// by web's RecipeDetailPage / RecipeDetailHost /
-// RecipeGuestHost tests and native's RecipeDetailScreen /
-// RecipeDetailView tests.
+// module (#1016, DS #1137): the host module renders the DS
+// page view with props passed straight through — the owner
+// form's sections, version rows newest-first with Restore
+// on non-current rows, cook-history entries, the guest
+// form's sections and comments, the DS-owned not-found and
+// unavailable messages, and the loading skeleton. The hosts'
+// data fetching and view-model mapping stay covered by the
+// web and native host tests.
 describe('RecipeDetailPage', () => {
   test('renders the owner overview, ingredients, and instructions sections', async () => {
     await renderWithProviders(<RecipeDetailPage {...ownerProps} />);
