@@ -3,6 +3,7 @@ import type {NavigationContainerRef} from '@react-navigation/native';
 import {useShareIntent} from 'expo-share-intent';
 import {useEffect, useRef} from 'react';
 import type {RefObject} from 'react';
+import {AppState} from 'react-native';
 
 import {analytics} from '../lib/analytics';
 import {
@@ -80,14 +81,27 @@ export const ShareIntentRouter = ({
   const {hasShareIntent, shareIntent, resetShareIntent} = useShareIntent();
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Re-arm the duplicate guard whenever the share channel is idle: a
-  // report that arrives after an idle observation is a new delivery,
-  // even when its content matches the previous share (#1097).
+  // Re-arm the duplicate guard only at a genuine new-delivery
+  // boundary: the app backgrounding. The hook's own state going idle
+  // is NOT such a boundary — the router's resetShareIntent() below
+  // clears the hook state after every delivery, so re-arming on idle
+  // would clear the guard before a delayed duplicate report of the
+  // same delivery (the singleton refresh racing the router's clear)
+  // arrives, repeating navigation and telemetry. A genuinely new
+  // share of identical content always follows a background cycle —
+  // the user leaves for the source app, which is also what makes the
+  // hook reset on background — so backgrounding is the signal that
+  // the next report is a new delivery (#1097).
   useEffect(() => {
-    if (!hasShareIntent) {
-      noteShareChannelIdle();
-    }
-  }, [hasShareIntent]);
+    const subscription = AppState.addEventListener('change', nextState => {
+      if (nextState === 'background' || nextState === 'inactive') {
+        noteShareChannelIdle();
+      }
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (!hasShareIntent) {

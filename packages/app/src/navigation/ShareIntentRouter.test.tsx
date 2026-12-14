@@ -2,6 +2,8 @@ import React from 'react';
 import type {RefObject} from 'react';
 import type {NavigationContainerRef} from '@react-navigation/native';
 import {render} from '@testing-library/react-native';
+import {AppState} from 'react-native';
+import type {AppStateStatus} from 'react-native';
 
 import {
   clearLastConsumedShare,
@@ -40,6 +42,9 @@ let mockSession: {user: {id: string}} | null = null;
 let mockHasShareIntent = false;
 let mockShareIntent: MockShareIntent = emptyShareIntent;
 let mockNavigationHasMainBranch = true;
+let mockAppStateChange:
+  | ((nextState: AppStateStatus) => void)
+  | undefined;
 
 jest.mock('@eciperay/client', () => ({
   useAuth: () => ({session: mockSession}),
@@ -84,6 +89,15 @@ beforeEach(() => {
   mockHasShareIntent = false;
   mockShareIntent = emptyShareIntent;
   mockNavigationHasMainBranch = true;
+  mockAppStateChange = undefined;
+  jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((_type, handler) => {
+      mockAppStateChange = handler;
+      return {remove: jest.fn()} as unknown as ReturnType<
+        typeof AppState.addEventListener
+      >;
+    });
   // Clearing the intent is what flips the hook to hasShareIntent=false
   // on the next render in the real module.
   mockResetShareIntent.mockImplementation(() => {
@@ -95,12 +109,12 @@ describe('ShareIntentRouter', () => {
   // Regression test for #1097: if the router-level duplicate guard is
   // removed, the second report below navigates and records telemetry a
   // second time and this test fails.
-  test('routes a share once and suppresses a duplicate report of the same delivery', () => {
+  test('routes a share once and suppresses a duplicate report of the same delivery', async () => {
     mockSession = {user: {id: 'user-1'}};
     mockHasShareIntent = true;
     mockShareIntent = urlShareIntent;
     const navigationRef = makeNavigationRef();
-    const screen = render(
+    const screen = await render(
       <ShareIntentRouter navigationRef={navigationRef} isNavigationReady />,
     );
     expect(mockNavigate).toHaveBeenCalledTimes(1);
@@ -119,7 +133,7 @@ describe('ShareIntentRouter', () => {
     // object with identical content and no idle observation in between.
     mockHasShareIntent = true;
     mockShareIntent = {...urlShareIntent};
-    screen.rerender(
+    await screen.rerender(
       <ShareIntentRouter navigationRef={navigationRef} isNavigationReady />,
     );
     expect(mockNavigate).toHaveBeenCalledTimes(1);
@@ -127,27 +141,64 @@ describe('ShareIntentRouter', () => {
     expect(trackEvents('share_intent_delivered')).toHaveLength(1);
   });
 
-  test('routes identical content again when it arrives as a new delivery after the channel idles', () => {
+  // Regression test for the Copilot finding on #1197: the router's own
+  // resetShareIntent() clears the hook state, so rendering that
+  // reset-induced false state must NOT re-arm the duplicate guard —
+  // a delayed singleton report that arrives after it is still the
+  // same delivery and must stay suppressed.
+  test('suppresses a delayed duplicate that arrives after the reset-induced idle state renders', async () => {
     mockSession = {user: {id: 'user-1'}};
     mockHasShareIntent = true;
     mockShareIntent = urlShareIntent;
     const navigationRef = makeNavigationRef();
-    const screen = render(
+    const screen = await render(
       <ShareIntentRouter navigationRef={navigationRef} isNavigationReady />,
     );
     expect(mockNavigate).toHaveBeenCalledTimes(1);
 
-    // The channel idles (the hook reports no intent after the clear /
-    // background reset), then the user deliberately shares the same
-    // URL again — a new delivery that must go through.
+    // The router's reset renders: the hook now reports no intent.
+    // This false state is router-induced, not a new-delivery boundary.
     mockHasShareIntent = false;
     mockShareIntent = emptyShareIntent;
-    screen.rerender(
+    await screen.rerender(
       <ShareIntentRouter navigationRef={navigationRef} isNavigationReady />,
     );
+
+    // The singleton refresh had already read the intent before the
+    // clear landed, and its delayed report arrives now.
     mockHasShareIntent = true;
     mockShareIntent = {...urlShareIntent};
-    screen.rerender(
+    await screen.rerender(
+      <ShareIntentRouter navigationRef={navigationRef} isNavigationReady />,
+    );
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    expect(trackEvents('share_intent_received')).toHaveLength(1);
+    expect(trackEvents('share_intent_delivered')).toHaveLength(1);
+  });
+
+  test('routes identical content again when it arrives as a new delivery after the app backgrounds', async () => {
+    mockSession = {user: {id: 'user-1'}};
+    mockHasShareIntent = true;
+    mockShareIntent = urlShareIntent;
+    const navigationRef = makeNavigationRef();
+    const screen = await render(
+      <ShareIntentRouter navigationRef={navigationRef} isNavigationReady />,
+    );
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+
+    // A genuine new-delivery boundary: the user leaves the app (it
+    // backgrounds — the hook resets on background and reports no
+    // intent), then deliberately shares the same URL again.
+    mockAppStateChange?.('background');
+    mockHasShareIntent = false;
+    mockShareIntent = emptyShareIntent;
+    await screen.rerender(
+      <ShareIntentRouter navigationRef={navigationRef} isNavigationReady />,
+    );
+    mockAppStateChange?.('active');
+    mockHasShareIntent = true;
+    mockShareIntent = {...urlShareIntent};
+    await screen.rerender(
       <ShareIntentRouter navigationRef={navigationRef} isNavigationReady />,
     );
     expect(mockNavigate).toHaveBeenCalledTimes(2);
@@ -155,13 +206,13 @@ describe('ShareIntentRouter', () => {
     expect(trackEvents('share_intent_delivered')).toHaveLength(2);
   });
 
-  test('holds a share received signed out and delivers it once when the session arrives', () => {
+  test('holds a share received signed out and delivers it once when the session arrives', async () => {
     mockSession = null;
     mockNavigationHasMainBranch = false;
     mockHasShareIntent = true;
     mockShareIntent = urlShareIntent;
     const navigationRef = makeNavigationRef();
-    const screen = render(
+    const screen = await render(
       <ShareIntentRouter navigationRef={navigationRef} isNavigationReady />,
     );
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -173,20 +224,20 @@ describe('ShareIntentRouter', () => {
 
     mockSession = {user: {id: 'user-1'}};
     mockNavigationHasMainBranch = true;
-    screen.rerender(
+    await screen.rerender(
       <ShareIntentRouter navigationRef={navigationRef} isNavigationReady />,
     );
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(trackEvents('share_intent_delivered')).toHaveLength(1);
   });
 
-  test('holds a share while navigation is not ready and delivers it once when ready', () => {
+  test('holds a share while navigation is not ready and delivers it once when ready', async () => {
     mockSession = {user: {id: 'user-1'}};
     mockNavigationHasMainBranch = false;
     mockHasShareIntent = true;
     mockShareIntent = urlShareIntent;
     const navigationRef = makeNavigationRef();
-    const screen = render(
+    const screen = await render(
       <ShareIntentRouter
         navigationRef={navigationRef}
         isNavigationReady={false}
@@ -199,7 +250,7 @@ describe('ShareIntentRouter', () => {
     });
 
     mockNavigationHasMainBranch = true;
-    screen.rerender(
+    await screen.rerender(
       <ShareIntentRouter navigationRef={navigationRef} isNavigationReady />,
     );
     expect(mockNavigate).toHaveBeenCalledTimes(1);
