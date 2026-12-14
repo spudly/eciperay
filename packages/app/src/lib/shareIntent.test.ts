@@ -220,9 +220,11 @@ describe('consumeShareDelivery', () => {
       files: [
         {
           fileName: 'recipe.jpg',
+          height: 1200,
           mimeType: 'image/jpeg',
           path: '/cache/IMG_1001.jpg',
           size: 2048,
+          width: 900,
         },
       ],
     };
@@ -231,9 +233,11 @@ describe('consumeShareDelivery', () => {
       files: [
         {
           fileName: 'recipe.jpg',
+          height: 1200,
           mimeType: 'image/jpeg',
           path: '/cache/IMG_2002.jpg',
           size: 2048,
+          width: 900,
         },
       ],
     };
@@ -283,6 +287,40 @@ describe('consumeShareDelivery', () => {
     const payload: ClassifiedSharePayload = {
       kind: 'image',
       files: [{size: 500}],
+    };
+    expect(consumeShareDelivery(payload, 1000)).toBe(true);
+    expect(consumeShareDelivery(payload, 2000)).toBe(false);
+  });
+
+  // MIME type alone cannot tell two images apart, so a MIME-only
+  // entry is identified by its path: a different path is a different
+  // share, the same path is the same share reported twice.
+  test('keeps MIME-only images with different paths distinct', () => {
+    const first: ClassifiedSharePayload = {
+      kind: 'image',
+      files: [{mimeType: 'image/jpeg', path: '/cache/a.jpg'}],
+    };
+    const second: ClassifiedSharePayload = {
+      kind: 'image',
+      files: [{mimeType: 'image/jpeg', path: '/cache/b.jpg'}],
+    };
+    expect(consumeShareDelivery(first, 1000)).toBe(true);
+    expect(consumeShareDelivery(second, 2000)).toBe(true);
+  });
+
+  test('rejects a MIME-only image reported twice with the same path', () => {
+    const payload: ClassifiedSharePayload = {
+      kind: 'image',
+      files: [{mimeType: 'image/jpeg', path: '/cache/a.jpg'}],
+    };
+    expect(consumeShareDelivery(payload, 1000)).toBe(true);
+    expect(consumeShareDelivery(payload, 2000)).toBe(false);
+  });
+
+  test('identifies an image by name alone when no size is reported', () => {
+    const payload: ClassifiedSharePayload = {
+      kind: 'image',
+      files: [{fileName: 'recipe.jpg', path: '/cache/a.jpg'}],
     };
     expect(consumeShareDelivery(payload, 1000)).toBe(true);
     expect(consumeShareDelivery(payload, 2000)).toBe(false);
