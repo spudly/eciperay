@@ -7,7 +7,7 @@ globalThis.jest = jestGlobals;
 // migrated MealsHubPage renders). Minimal no-op stub so components
 // render in tests; visual behavior is unaffected in real browsers.
 // Mirrors the web package's test setup (packages/web/src/test/setup.ts).
-if (typeof globalThis.ResizeObserver === 'undefined') {
+if (globalThis.ResizeObserver === undefined) {
   class ResizeObserverStub {
     observe() {}
     unobserve() {}
