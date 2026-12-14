@@ -7,6 +7,7 @@ import type {RefObject} from 'react';
 import {analytics} from '../lib/analytics';
 import {
   classifySharePayload,
+  consumeShareDelivery,
   holdPendingSharePayload,
   peekPendingSharePayload,
   takePendingSharePayload,
@@ -87,6 +88,14 @@ export const ShareIntentRouter = ({
       webUrl: shareIntent.webUrl,
       files: shareIntent.files,
     });
+    // One warm share can be reported twice by the native layer (the
+    // module's direct OnNewIntent delivery plus the singleton refresh);
+    // a duplicate report is cleared without routing or recording it a
+    // second time (#1097).
+    if (payload.kind !== 'none' && !consumeShareDelivery(payload)) {
+      resetShareIntent();
+      return;
+    }
     // Stage telemetry for #1097 (share opens Home and nothing happens):
     // record each stage with shape only — never the shared content —
     // so a failed share can be traced to receipt, classification,

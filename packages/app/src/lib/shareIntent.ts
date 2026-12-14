@@ -104,3 +104,56 @@ export const takePendingSharePayload = (): ClassifiedSharePayload | null => {
 export const clearPendingSharePayload = (): void => {
   pendingSharePayload = null;
 };
+
+// Duplicate-delivery guard (#1097): one warm share can be reported by
+// expo-share-intent twice. The module's OnNewIntent handler emits
+// onChange directly when the activity forwards the intent, and the
+// AppState-active refresh can then return the same intent a second
+// time from the singleton MainActivity stores in onNewIntent — the
+// router's clearShareIntent only wins that race if its effect commits
+// before the refresh reads the singleton. Both reports carry the
+// identical classified payload inside the same foreground burst, so an
+// identical payload inside a short window is the same share, not a new
+// one; a genuinely repeated share of the same content lands later and
+// still delivers.
+const duplicateShareWindowMs = 5000;
+
+let lastConsumedShare: {signature: string; consumedAt: number} | null = null;
+
+const shareDeliverySignature = (payload: ClassifiedSharePayload): string => {
+  if (payload.kind === 'url') {
+    return `url:${payload.url}`;
+  }
+  if (payload.kind === 'text') {
+    return `text:${payload.text}`;
+  }
+  if (payload.kind === 'image') {
+    const files = payload.files
+      .map(file => `${file.path ?? ''}|${file.mimeType ?? ''}`)
+      .join(',');
+    return `image:${files}`;
+  }
+  return 'none';
+};
+
+// Returns true for the first delivery of a payload and false for a
+// duplicate report of the same payload inside the window above.
+export const consumeShareDelivery = (
+  payload: ClassifiedSharePayload,
+  now: number = Date.now(),
+): boolean => {
+  const signature = shareDeliverySignature(payload);
+  if (
+    lastConsumedShare !== null &&
+    lastConsumedShare.signature === signature &&
+    now - lastConsumedShare.consumedAt < duplicateShareWindowMs
+  ) {
+    return false;
+  }
+  lastConsumedShare = {signature, consumedAt: now};
+  return true;
+};
+
+export const clearLastConsumedShare = (): void => {
+  lastConsumedShare = null;
+};

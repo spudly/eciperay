@@ -1,6 +1,8 @@
 import {
   classifySharePayload,
+  clearLastConsumedShare,
   clearPendingSharePayload,
+  consumeShareDelivery,
   holdPendingSharePayload,
   peekPendingSharePayload,
   takePendingSharePayload,
@@ -149,5 +151,53 @@ describe('pending share payload store', () => {
     holdPendingSharePayload({kind: 'text', text: 'Pasta'});
     holdPendingSharePayload({kind: 'none'});
     expect(peekPendingSharePayload()).toBeNull();
+  });
+});
+
+describe('consumeShareDelivery', () => {
+  beforeEach(() => {
+    clearLastConsumedShare();
+  });
+
+  // A warm share is reported once per native path (direct OnNewIntent
+  // delivery and the singleton refresh); whichever report arrives
+  // second, in either order, must be treated as the same share.
+  test('accepts the first delivery and rejects an identical one inside the window', () => {
+    const payload = {kind: 'url', url: 'https://example.com/recipe'} as const;
+    expect(consumeShareDelivery(payload, 1000)).toBe(true);
+    expect(consumeShareDelivery(payload, 2500)).toBe(false);
+  });
+
+  test('accepts an identical payload again after the window', () => {
+    const payload = {kind: 'url', url: 'https://example.com/recipe'} as const;
+    expect(consumeShareDelivery(payload, 1000)).toBe(true);
+    expect(consumeShareDelivery(payload, 1000 + 6000)).toBe(true);
+  });
+
+  test('accepts a different payload inside the window', () => {
+    expect(
+      consumeShareDelivery({kind: 'url', url: 'https://example.com/a'}, 1000),
+    ).toBe(true);
+    expect(
+      consumeShareDelivery({kind: 'url', url: 'https://example.com/b'}, 1500),
+    ).toBe(true);
+  });
+
+  test('distinguishes payload kinds with the same text', () => {
+    expect(
+      consumeShareDelivery({kind: 'url', url: 'https://example.com/a'}, 1000),
+    ).toBe(true);
+    expect(
+      consumeShareDelivery({kind: 'text', text: 'https://example.com/a'}, 1500),
+    ).toBe(true);
+  });
+
+  test('rejects a duplicate image delivery with identical files', () => {
+    const payload = {
+      kind: 'image',
+      files: [{mimeType: 'image/jpeg', path: '/cache/a.jpg'}],
+    } as const;
+    expect(consumeShareDelivery(payload, 1000)).toBe(true);
+    expect(consumeShareDelivery(payload, 2000)).toBe(false);
   });
 });
