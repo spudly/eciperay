@@ -416,6 +416,13 @@ export {
   type MealCookingModePageReadyProps,
   type MealCookingModePageStep,
 } from './MealCookingModePage.js';
+export {
+  MealsHubPage,
+  type MealPlansPageItem,
+  type MealsHubPageMeal,
+  type MealsHubPageProps,
+  type MealsHubPageTab,
+} from './MealsHubPage.js';
 export type {AuthSessionRejectedError} from './AuthProvider.js';
 export {
   createAuthSessionLifecycle,

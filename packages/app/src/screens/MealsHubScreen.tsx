@@ -1,12 +1,13 @@
 import {
   formatSimpleNutrition,
+  MealsHubPage,
   queryKeys,
+  type MealPlansPageItem,
   type MealsHubTab,
 } from '@eciperay/client';
 import type {MealPlan} from '@eciperay/types';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
-import {MealsHubPage, type MealPlansPageItem} from '@spudly/ui';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useMemo, useState} from 'react';
 
