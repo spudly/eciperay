@@ -1,5 +1,5 @@
 import type {RecipeProvenance} from '@eciperay/types';
-import type {RecipeDetailPageAttribution} from '@spudly/ui';
+import type {RecipeDetailPageAttribution} from './RecipeDetailPage.js';
 
 const importUrlAttribution = (
   detailValue: string | null | undefined,
