@@ -2,13 +2,13 @@ import {
   buildMealInputFromForm,
   errorMessage,
   mealIngredientsToForm,
+  MealFormPage as MealFormPageView,
   queryKeys,
   recipeFormSearchQueryOptions,
   useDebouncedValue,
   type MealFormIngredient,
 } from '@eciperay/client';
 import {useLingui} from '@lingui/react';
-import {MealFormPage as MealFormPageView} from '@spudly/ui';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useRef, useState} from 'react';
 import {useNavigate, useParams} from 'react-router-dom';
