@@ -109,29 +109,31 @@ export const clearPendingSharePayload = (): void => {
   pendingSharePayload = null;
 };
 
-// Duplicate-delivery guard (#1097): one warm share can be reported by
-// expo-share-intent twice. The module's OnNewIntent handler emits
-// onChange directly when the activity forwards the intent, and the
-// AppState-active refresh can then return the same intent a second
-// time from the singleton MainActivity stores in onNewIntent — the
-// router's clearShareIntent only wins that race if its effect commits
-// before the refresh reads the singleton.
+// Duplicate-delivery guard (#1097): one warm share can reach the
+// router twice. MainActivity.onNewIntent both forwards the intent to
+// expo-share-intent's OnNewIntent handler (which emits it directly)
+// and stores it in the module's singleton; the hook's refresh —
+// getShareIntent, invoked on AppState 'active' — can then re-read the
+// stored intent and emit it a second time, if the read lands before
+// the router's clearShareIntent nulls the singleton.
 //
-// Suppression is keyed on the delivery lifecycle, not the clock: the
-// last consumed payload's signature is held until the share channel
-// reaches a genuine new-delivery boundary (noteShareChannelIdle —
-// the router calls it when the app backgrounds, NOT when the hook
-// reports no share intent: the router's own resetShareIntent clears
-// the hook state after every delivery, so an idle hook state is
-// reset-induced and a delayed duplicate report can still follow it).
-// A duplicate report can only be emitted by the native layer reading
-// the singleton before the router's clearShareIntent nulls it, so a
-// duplicate can never be preceded by the app backgrounding; a
-// genuinely new share always follows a background/foreground cycle
-// (the user leaves for the source app, and the hook resets on
-// background), so identical content delivered again still goes
-// through.
+// The two reports are distinguished by that mechanism, not by content
+// or AppState alone: a re-read is possible only when a refresh has
+// run since the last new-delivery boundary (noteShareChannelRefresh),
+// while a fresh native delivery (a new onNewIntent) needs no refresh
+// at all — in Android multi-window both apps stay resumed, no
+// background/'active' cycle occurs, and a second genuine share of
+// identical content arrives as a direct report with no refresh in
+// between. So an identical re-report is suppressed only while a
+// refresh re-read is still possible; the suppression spends that
+// possibility (getShareIntent nulls the singleton when it reads, so
+// one store yields at most one re-read). Backgrounding is a hard
+// boundary (noteShareChannelIdle): it clears the guard outright, and
+// an idle hook state is never a boundary — the router's own
+// resetShareIntent produces it after every delivery, and a delayed
+// re-read report can still follow it.
 let lastConsumedShareSignature: string | null = null;
+let refreshRereadPossible = false;
 
 const shareDeliverySignature = (payload: ClassifiedSharePayload): string => {
   if (payload.kind === 'url') {
@@ -168,19 +170,32 @@ const shareFileIdentity = (file: SharePayloadFile): string => {
   return `${file.path ?? ''}|${file.mimeType ?? ''}`;
 };
 
-// Returns true for the first delivery of a payload and false for a
-// duplicate report of that same delivery — a second report of the
-// payload most recently consumed, with no new-delivery boundary
-// observed since (see noteShareChannelIdle).
+// Returns true when a report is a delivery to route and false when
+// it is the refresh re-read of the delivery most recently consumed.
+// An identical re-report counts as the re-read only while a refresh
+// re-read is still possible (see noteShareChannelRefresh); with no
+// refresh since the last boundary it can only be a fresh native
+// delivery, so it is accepted as one.
 export const consumeShareDelivery = (
   payload: ClassifiedSharePayload,
 ): boolean => {
   const signature = shareDeliverySignature(payload);
   if (signature === lastConsumedShareSignature) {
+    if (!refreshRereadPossible) {
+      return true;
+    }
+    refreshRereadPossible = false;
     return false;
   }
   lastConsumedShareSignature = signature;
   return true;
+};
+
+// Records that the hook's refresh has run since the last new-delivery
+// boundary, so the stored intent may have been re-read: one identical
+// re-report of the last delivery is treated as that re-read.
+export const noteShareChannelRefresh = (): void => {
+  refreshRereadPossible = true;
 };
 
 // Marks a genuine new-delivery boundary: the app has backgrounded
@@ -188,8 +203,10 @@ export const consumeShareDelivery = (
 // content — is a new delivery, not a duplicate of the last one.
 export const noteShareChannelIdle = (): void => {
   lastConsumedShareSignature = null;
+  refreshRereadPossible = false;
 };
 
 export const clearLastConsumedShare = (): void => {
   lastConsumedShareSignature = null;
+  refreshRereadPossible = false;
 };

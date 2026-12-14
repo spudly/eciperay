@@ -5,6 +5,7 @@ import {
   consumeShareDelivery,
   holdPendingSharePayload,
   noteShareChannelIdle,
+  noteShareChannelRefresh,
   peekPendingSharePayload,
   takePendingSharePayload,
 } from './shareIntent';
@@ -161,26 +162,49 @@ describe('consumeShareDelivery', () => {
     clearLastConsumedShare();
   });
 
-  // A warm share is reported once per native path (direct OnNewIntent
-  // delivery and the singleton refresh); whichever report arrives
-  // second, in either order, must be treated as the same share. The
-  // suppression lasts until the share channel is observed idle — a
-  // duplicate report can never be preceded by an idle observation,
-  // because it is read from the singleton the first report's handling
-  // clears.
-  test('accepts the first delivery and rejects an identical report of it', () => {
+  // A warm share can be reported twice: the direct OnNewIntent
+  // delivery, and the hook refresh re-reading the intent the activity
+  // stored in the native singleton. The second report is the same
+  // share only when a refresh could have produced it — a duplicate
+  // is by definition a refresh re-read, so these cases note the
+  // refresh (noteShareChannelRefresh) before the second report.
+  test('accepts the first delivery and rejects its refresh re-read', () => {
     const payload = {kind: 'url', url: 'https://example.com/recipe'} as const;
     expect(consumeShareDelivery(payload)).toBe(true);
+    noteShareChannelRefresh();
     expect(consumeShareDelivery(payload)).toBe(false);
   });
 
-  // A genuinely new share of the same content always follows a
-  // background/foreground cycle, which idles the channel first — so
-  // identical content delivered again still goes through.
+  // With no refresh since the last boundary, an identical report can
+  // only be a fresh native delivery — Android multi-window keeps both
+  // apps resumed, so a second genuine share of the same content
+  // arrives with no background/'active' cycle in between.
+  test('accepts an identical payload again when no refresh intervened', () => {
+    const payload = {kind: 'url', url: 'https://example.com/recipe'} as const;
+    expect(consumeShareDelivery(payload)).toBe(true);
+    expect(consumeShareDelivery(payload)).toBe(true);
+  });
+
+  // The re-read possibility is spent by one suppression: the refresh
+  // nulls the singleton when it reads, so a third identical report
+  // after a suppressed re-read is a fresh delivery.
+  test('suppresses only one re-read per refresh', () => {
+    const payload = {kind: 'url', url: 'https://example.com/recipe'} as const;
+    expect(consumeShareDelivery(payload)).toBe(true);
+    noteShareChannelRefresh();
+    expect(consumeShareDelivery(payload)).toBe(false);
+    expect(consumeShareDelivery(payload)).toBe(true);
+  });
+
+  // Backgrounding idles the channel — identical content delivered
+  // again still goes through, and the boundary also clears any
+  // refresh possibility noted before it.
   test('accepts an identical payload again once the channel has been idle', () => {
     const payload = {kind: 'url', url: 'https://example.com/recipe'} as const;
     expect(consumeShareDelivery(payload)).toBe(true);
+    noteShareChannelRefresh();
     noteShareChannelIdle();
+    expect(consumeShareDelivery(payload)).toBe(true);
     expect(consumeShareDelivery(payload)).toBe(true);
   });
 
@@ -219,6 +243,7 @@ describe('consumeShareDelivery', () => {
       files: [{mimeType: 'image/jpeg', path: '/cache/a.jpg'}],
     };
     expect(consumeShareDelivery(payload)).toBe(true);
+    noteShareChannelRefresh();
     expect(consumeShareDelivery(payload)).toBe(false);
   });
 
@@ -228,6 +253,7 @@ describe('consumeShareDelivery', () => {
       files: [{mimeType: null, path: null}],
     };
     expect(consumeShareDelivery(payload)).toBe(true);
+    noteShareChannelRefresh();
     expect(consumeShareDelivery(payload)).toBe(false);
   });
 
@@ -262,6 +288,7 @@ describe('consumeShareDelivery', () => {
       ],
     };
     expect(consumeShareDelivery(first)).toBe(true);
+    noteShareChannelRefresh();
     expect(consumeShareDelivery(second)).toBe(false);
   });
 
@@ -300,6 +327,7 @@ describe('consumeShareDelivery', () => {
       files: [{path: '/cache/x.jpg'}],
     };
     expect(consumeShareDelivery(payload)).toBe(true);
+    noteShareChannelRefresh();
     expect(consumeShareDelivery(payload)).toBe(false);
   });
 
@@ -309,6 +337,7 @@ describe('consumeShareDelivery', () => {
       files: [{size: 500}],
     };
     expect(consumeShareDelivery(payload)).toBe(true);
+    noteShareChannelRefresh();
     expect(consumeShareDelivery(payload)).toBe(false);
   });
 
@@ -334,6 +363,7 @@ describe('consumeShareDelivery', () => {
       files: [{mimeType: 'image/jpeg', path: '/cache/a.jpg'}],
     };
     expect(consumeShareDelivery(payload)).toBe(true);
+    noteShareChannelRefresh();
     expect(consumeShareDelivery(payload)).toBe(false);
   });
 
@@ -343,23 +373,27 @@ describe('consumeShareDelivery', () => {
       files: [{fileName: 'recipe.jpg', path: '/cache/a.jpg'}],
     };
     expect(consumeShareDelivery(payload)).toBe(true);
+    noteShareChannelRefresh();
     expect(consumeShareDelivery(payload)).toBe(false);
   });
 
   test('tracks none payloads like any other delivery', () => {
     expect(consumeShareDelivery({kind: 'none'})).toBe(true);
+    noteShareChannelRefresh();
     expect(consumeShareDelivery({kind: 'none'})).toBe(false);
   });
 
-  // The full lifecycle: each delivery is guarded until the channel
-  // idles, and the next delivery of the same content is guarded again
-  // in its turn.
+  // The full lifecycle: each delivery is guarded against its refresh
+  // re-read until the channel idles, and the next delivery of the
+  // same content is guarded again in its turn.
   test('re-guards each new delivery of the same content after an idle', () => {
     const payload = {kind: 'text', text: 'Pasta'} as const;
     expect(consumeShareDelivery(payload)).toBe(true);
+    noteShareChannelRefresh();
     expect(consumeShareDelivery(payload)).toBe(false);
     noteShareChannelIdle();
     expect(consumeShareDelivery(payload)).toBe(true);
+    noteShareChannelRefresh();
     expect(consumeShareDelivery(payload)).toBe(false);
   });
 });

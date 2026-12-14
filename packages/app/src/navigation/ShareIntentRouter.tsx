@@ -11,6 +11,7 @@ import {
   consumeShareDelivery,
   holdPendingSharePayload,
   noteShareChannelIdle,
+  noteShareChannelRefresh,
   peekPendingSharePayload,
   takePendingSharePayload,
 } from '../lib/shareIntent';
@@ -81,20 +82,22 @@ export const ShareIntentRouter = ({
   const {hasShareIntent, shareIntent, resetShareIntent} = useShareIntent();
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Re-arm the duplicate guard only at a genuine new-delivery
-  // boundary: the app backgrounding. The hook's own state going idle
-  // is NOT such a boundary — the router's resetShareIntent() below
-  // clears the hook state after every delivery, so re-arming on idle
-  // would clear the guard before a delayed duplicate report of the
-  // same delivery (the singleton refresh racing the router's clear)
-  // arrives, repeating navigation and telemetry. A genuinely new
-  // share of identical content always follows a background cycle —
-  // the user leaves for the source app, which is also what makes the
-  // hook reset on background — so backgrounding is the signal that
-  // the next report is a new delivery (#1097).
+  // Feed the duplicate guard the two delivery-lifecycle signals it
+  // distinguishes reports by (#1097): backgrounding is a hard
+  // new-delivery boundary, and each return to 'active' is when the
+  // hook refreshes from the native singleton — the only moment a
+  // just-delivered intent can be re-read and reported a second time.
+  // The hook's own state going idle is neither signal: the router's
+  // resetShareIntent() below produces it after every delivery, and a
+  // delayed re-read report can still follow it. A fresh native
+  // delivery needs no refresh at all (Android multi-window shares
+  // arrive while both apps stay resumed), so an identical report
+  // with no refresh since the last boundary is routed as new.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', nextState => {
-      if (nextState === 'background' || nextState === 'inactive') {
+      if (nextState === 'active') {
+        noteShareChannelRefresh();
+      } else if (nextState === 'background' || nextState === 'inactive') {
         noteShareChannelIdle();
       }
     });

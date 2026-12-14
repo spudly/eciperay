@@ -128,9 +128,12 @@ describe('ShareIntentRouter', () => {
     expect(trackEvents('share_intent_received')).toHaveLength(1);
     expect(trackEvents('share_intent_delivered')).toHaveLength(1);
 
-    // The native layer reports the same delivery a second time — the
-    // singleton refresh racing the router's clear — as a fresh intent
-    // object with identical content and no idle observation in between.
+    // The native layer reports the same delivery a second time: the
+    // return to 'active' makes the hook refresh from the singleton
+    // MainActivity stored the intent in, and that re-read — racing
+    // the router's clear — reports a fresh intent object with
+    // identical content.
+    mockAppStateChange?.('active');
     mockHasShareIntent = true;
     mockShareIntent = {...urlShareIntent};
     await screen.rerender(
@@ -156,6 +159,10 @@ describe('ShareIntentRouter', () => {
     );
     expect(mockNavigate).toHaveBeenCalledTimes(1);
 
+    // The return to 'active' fires the hook's singleton refresh,
+    // which reads the stored intent before the router's clear lands.
+    mockAppStateChange?.('active');
+
     // The router's reset renders: the hook now reports no intent.
     // This false state is router-induced, not a new-delivery boundary.
     mockHasShareIntent = false;
@@ -164,8 +171,7 @@ describe('ShareIntentRouter', () => {
       <ShareIntentRouter navigationRef={navigationRef} isNavigationReady />,
     );
 
-    // The singleton refresh had already read the intent before the
-    // clear landed, and its delayed report arrives now.
+    // The refresh's delayed report of the same delivery arrives now.
     mockHasShareIntent = true;
     mockShareIntent = {...urlShareIntent};
     await screen.rerender(
@@ -174,6 +180,42 @@ describe('ShareIntentRouter', () => {
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(trackEvents('share_intent_received')).toHaveLength(1);
     expect(trackEvents('share_intent_delivered')).toHaveLength(1);
+  });
+
+  // Regression test for the second Copilot finding on #1197: in
+  // Android multi-window both apps stay resumed, so a user can share
+  // the same URL twice with no background/'active' cycle in between.
+  // The second share is a fresh native delivery (a new onNewIntent),
+  // not a refresh re-read — no refresh runs while the app stays
+  // active — so it must be routed, not suppressed as a duplicate.
+  test('routes two separate identical shares while the app remains active', async () => {
+    mockSession = {user: {id: 'user-1'}};
+    mockHasShareIntent = true;
+    mockShareIntent = urlShareIntent;
+    const navigationRef = makeNavigationRef();
+    const screen = await render(
+      <ShareIntentRouter navigationRef={navigationRef} isNavigationReady />,
+    );
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+
+    // The router's reset renders (the hook reports no intent), with
+    // no AppState transition at any point in this test.
+    mockHasShareIntent = false;
+    mockShareIntent = emptyShareIntent;
+    await screen.rerender(
+      <ShareIntentRouter navigationRef={navigationRef} isNavigationReady />,
+    );
+
+    // The user shares the same URL again from the still-resumed
+    // source app: a new native delivery of identical content.
+    mockHasShareIntent = true;
+    mockShareIntent = {...urlShareIntent};
+    await screen.rerender(
+      <ShareIntentRouter navigationRef={navigationRef} isNavigationReady />,
+    );
+    expect(mockNavigate).toHaveBeenCalledTimes(2);
+    expect(trackEvents('share_intent_received')).toHaveLength(2);
+    expect(trackEvents('share_intent_delivered')).toHaveLength(2);
   });
 
   test('routes identical content again when it arrives as a new delivery after the app backgrounds', async () => {
