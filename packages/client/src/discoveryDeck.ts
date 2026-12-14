@@ -5,22 +5,14 @@ import type {
 } from '@eciperay/types';
 
 /**
- * Native discovery swipe deck (#794 tranche 5): the pure deck logic
- * both the deck screen and its tests share. The deck itself is a
- * host surface (packages/app); what lives here is the behavior
- * Stephen approved on #622 (2026-11-21 amendment) and the #794 plan
- * pinned down, with no UI or gesture code:
- *
- * - Scroll/swipe up advances past a card (a skip).
- * - The like button saves; the dislike button hard-hides. Both are
- *   explicit actions, so they supersede the soft signal — advancing
- *   via a button records NO interest signal.
- * - Advancing past a card by skipping posts ONE soft signal:
- *   'interest' when the dwell reached the interest threshold or the
- *   recipe detail was opened from the card, 'disinterest' when the
- *   card was passed in under the disinterest threshold, and no
- *   signal in between. Signals feed discovery ranking only — an
- *   interest is not a save and a disinterest is not a hide.
+ * Native discovery swipe deck (#794 tranche 5): pure deck logic both
+ * the deck screen and its tests share (the deck is a host surface in
+ * packages/app), per Stephen's #622 approval (2026-11-21 amendment)
+ * and the #794 plan, with no UI/gesture code: scroll/swipe up skips;
+ * like saves and dislike hard-hides (explicit actions record NO
+ * signal); skipping posts ONE soft signal — 'interest' at/above the
+ * dwell threshold or if detail opened, 'disinterest' under its
+ * threshold, none in between. Signals feed ranking only, not saves/hides.
  */
 
 /** Dwell at or above this many milliseconds reads as interest. */

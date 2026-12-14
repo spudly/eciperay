@@ -9,25 +9,14 @@ import {
 import {LandingPage} from './LandingPage.js';
 
 /**
- * Stories for the migrated LandingPage (#1006, DS #1137),
- * adapted from spudly/design-system `main`
- * (src/pages/eciperay/LandingPage.stories.tsx) beside the page
- * copy; they run in the web host's Storybook, which globs
- * @eciperay/client stories since the pages moved there
- * (#1033). The DS stories' four states carry over — the
- * default landing, the wide rendering, the consent banner, and
- * both banners — because the page is a static view: all
- * content is story-supplied data, exactly as a host supplies
- * it.
- *
- * Adaptation: the DS Wide story's `dsViewport` parameter is a
- * DS-Storybook viewport control with no host equivalent, so it
- * is not carried over — the Wide story renders the same page
- * unconstrained, which is what checks the wide-web layout (the
- * CTA row in one row, the three feature cards sharing a row at
- * their 260px basis). The DS stories' theme global is likewise
- * a DS-Storybook control; the host Storybook supplies its own
- * theme handling.
+ * Stories for the migrated LandingPage (#1006, DS #1137), adapted from
+ * design-system `main` beside the page copy; they run in the web host's
+ * Storybook, which globs @eciperay/client stories since #1033. The four
+ * DS states carry over (default, wide, consent banner, both banners)
+ * because the page is a static view with story-supplied content.
+ * Adaptation: the DS `dsViewport` and theme globals are DS-Storybook
+ * controls with no host equivalent, so they are not carried over — Wide
+ * renders unconstrained, checking the wide-web layout.
  */
 const meta: Meta<typeof LandingPage> = {
   title: 'Pages/LandingPage',

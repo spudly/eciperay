@@ -10,18 +10,14 @@ import {
 import {LandingPage} from './LandingPage.js';
 
 // Dedicated tests for the migrated LandingPage host module
-// (#1006, DS #1137; per DS #1103 the page has its own test
-// file): the host module renders the DS page view with the
-// props passed straight through — the hero title and subtitle,
-// the three CTAs as real anchor links carrying the props'
-// hrefs (the navigation rule: a control that navigates is a
-// link, never a button), the three fixed feature slots in
-// order, and the footer when the host supplies one; no banner
-// renders without banner data, and with banner data (#879) the
-// page renders the consent and install banners itself and
-// fires the host's callbacks. The hosts' copy constants,
-// consent record, and install dismissal state stay covered by
-// the hosts' own tests.
+// (#1006, DS #1137; per DS #1103 its own test file): the host
+// renders the DS page view with props passed straight through —
+// hero title/subtitle, the three CTAs as real anchor links with
+// the props' hrefs (a navigating control is a link, never a
+// button), the three fixed feature slots in order, and footer
+// when supplied; with banner data (#879) the page renders the
+// consent/install banners itself and fires host callbacks. Hosts'
+// copy, consent record, and install state stay in hosts' tests.
 describe('LandingPage', () => {
   test('renders the hero, the CTA links, and the three feature slots', async () => {
     await renderWithProviders(<LandingPage {...landingFixture} />);

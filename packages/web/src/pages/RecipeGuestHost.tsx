@@ -4,6 +4,7 @@ import {
   GENERATED_RECIPE_IMAGE_ASPECT_RATIO,
   isActiveScaleMultiplier,
   queryKeys,
+  RecipeDetailPage,
   RECIPE_SCALE_MULTIPLIERS,
   recipeAttribution,
   resizedImageUrl,
@@ -22,7 +23,6 @@ import type {
 } from '@eciperay/types';
 import {useLingui} from '@lingui/react';
 import {tagColorNameForHex} from '@spudly/ui';
-import {RecipeDetailPage} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
 import {useState} from 'react';
 

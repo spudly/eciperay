@@ -1,23 +1,18 @@
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {useState} from 'react';
+import {useState, type FC} from 'react';
 import {Text} from 'tamagui';
 
 import {eciperayFooterFixture} from './importUrlFixtures.js';
 import {ImportUrlPage} from './ImportUrlPage.js';
 
 /**
- * Stories for the migrated ImportUrlPage (#1005, DS #1137),
- * adapted from spudly/design-system `main`
- * (src/pages/eciperay/ImportUrlPage.stories.tsx) beside the
- * page copy; they run in the web host's Storybook, which globs
- * @eciperay/client stories since the pages moved there (#1033).
- * The DS stories' two states carry over unchanged — Filled and
- * Interactive — because the page is fully controlled: the URL
- * value and its change callback are story-supplied data,
- * exactly as a host supplies them. The DS Interactive demo's
- * Col/Text counter is rendered with Tamagui's Text here (the
- * host story stand-in other client stories use), since the DS
- * widgets are not package exports.
+ * Stories for the migrated ImportUrlPage (#1005, DS #1137), adapted
+ * from design-system `main` beside the page copy; they run in the web
+ * host's Storybook (#991), which globs @eciperay/client stories since
+ * #1033. The two states carry over — Filled and Interactive — because
+ * the page is fully controlled (URL and callbacks are story-supplied).
+ * The Interactive demo's counter uses Tamagui Text (the host stand-in
+ * other stories use), since DS widgets are not package exports.
  */
 const meta: Meta<typeof ImportUrlPage> = {
   title: 'Pages/ImportUrlPage',
@@ -50,7 +45,9 @@ export const Filled: Story = {
  * page, so the Enter-to-submit wiring is observable in Storybook
  * — clearing the field first shows Enter doing nothing.
  */
-function InteractiveDemo() {
+type InteractiveDemoProps = Record<string, never>;
+
+const InteractiveDemo: FC<InteractiveDemoProps> = () => {
   const [url, setUrl] = useState(
     'https://example.com/recipes/mushroom-stroganoff',
   );
@@ -68,7 +65,7 @@ function InteractiveDemo() {
       <Text>Submitted {submitted} times</Text>
     </>
   );
-}
+};
 
 export const Interactive: Story = {
   render: () => (

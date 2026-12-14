@@ -252,7 +252,7 @@ const makeSeedFetch = (existingTitles: string[]): SeedFetch =>
 
 describe('seedQaDataset', () => {
   test('creates only the missing seeds and reports skips', async () => {
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const log = jest.spyOn(console, 'log').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     const fetchFn = makeSeedFetch([seedAt(1).title]);
     const result = await seedQaDataset(config, fetchFn);
     expect(result.created).toEqual([seedAt(0).title, seedAt(2).title]);
@@ -262,7 +262,7 @@ describe('seedQaDataset', () => {
   });
 
   test('creates nothing when every seed already exists', async () => {
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const log = jest.spyOn(console, 'log').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     const fetchFn = makeSeedFetch(QA_SEED_RECIPES.map(seed => seed.title));
     const result = await seedQaDataset(config, fetchFn);
     expect(result.created).toEqual([]);
@@ -295,7 +295,7 @@ describe('runSeedQaDatasetCli', () => {
   };
 
   test('seeds from the environment end to end', async () => {
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const log = jest.spyOn(console, 'log').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     await runSeedQaDatasetCli(env, makeSeedFetch([]));
     expect(log).toHaveBeenCalledWith(
       `QA seed complete: ${QA_SEED_RECIPES.length} created, 0 skipped.`,
@@ -304,7 +304,7 @@ describe('runSeedQaDatasetCli', () => {
   });
 
   test('reports a config error and sets the exit code', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const error = jest.spyOn(console, 'error').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     const previousExitCode = process.exitCode;
     await runSeedQaDatasetCli({}, jest.fn<SeedFetch>());
     expect(error).toHaveBeenCalledWith(
@@ -316,7 +316,7 @@ describe('runSeedQaDatasetCli', () => {
   });
 
   test('reports a non-Error failure and sets the exit code', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const error = jest.spyOn(console, 'error').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     const previousExitCode = process.exitCode;
     const fetchFn = jest.fn<SeedFetch>(() =>
       // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the test deliberately rejects with a non-Error to cover the CLI's non-Error failure path

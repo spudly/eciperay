@@ -238,7 +238,7 @@ describe('runValidateNodeVersion', () => {
   });
 
   it('returns 1 on failure', () => {
-    const stderrSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const stderrSpy = jest.spyOn(console, 'error').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     const fs = makeFs({
       readFileSync: jest.fn().mockReturnValue(JSON.stringify({})),
     });

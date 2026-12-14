@@ -23,6 +23,7 @@ import {
   parentInstructionsInput,
   parentTagIds,
   queryKeys,
+  RecipeFormPage,
   revertVersionScalar,
   stripImageCacheKey,
   withImageCacheKey,
@@ -34,6 +35,7 @@ import {
   type FormIngredientRow,
   type FormInstructionRow,
   type RecipeFormInitial,
+  type RecipeFormPageField,
   type ResolvedCollectiveDisplay,
   type VersionScalarField,
 } from '@eciperay/client';
@@ -44,7 +46,6 @@ import type {
 } from '@eciperay/types';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
-import {RecipeFormPage, type RecipeFormPageField} from '@spudly/ui';
 import {
   DndContext,
   KeyboardSensor,
