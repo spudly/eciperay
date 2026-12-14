@@ -4,6 +4,27 @@ import {renderWithProviders} from './test/pageTestUtils.js';
 import {eciperayFooterFixture} from './feedbackFixtures.js';
 import {PayPage} from './PayPage.js';
 
+// jsdom has no Web Animations API: Tamagui's Spinner (rendered by
+// the page's opening state) calls svg.animate() on mount and
+// throws without this stub (the AdminDataQualityPage test's
+// precedent for the same stub).
+Element.prototype.animate = () =>
+  ({
+    cancel: () => {
+      /* noop */
+    },
+    finish: () => {
+      /* noop */
+    },
+    pause: () => {
+      /* noop */
+    },
+    play: () => {
+      /* noop */
+    },
+    finished: Promise.resolve(),
+  }) as unknown as Animation;
+
 // Dedicated tests for the migrated PayPage host module
 // (#1015, DS #1137; per DS #1103 the page has its own test
 // file): the host module renders the DS page view with the
