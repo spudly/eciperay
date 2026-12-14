@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- one page's story/test fixture set is one cohesive unit; splitting it across files would scatter the fixtures reviewers browse together (as in the DS original, #902 T4) */
 import type {
   MealPlanDetailPageDay,
   MealPlanDetailPageEntry,

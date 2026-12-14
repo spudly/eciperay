@@ -9,6 +9,10 @@ import {
 
 const fixture = mealPlanDetailFixture;
 
+const noop = () => {
+  /* noop */
+};
+
 const baseProps: MealPlanDetailPageProps = {
   ...fixture.weekProps,
   entries: fixture.entries,
@@ -115,8 +119,8 @@ describe('MealPlanDetailPage', () => {
           dismissLabel: 'Dismiss',
           dismissAccessibilityLabel: 'Dismiss the undo message',
         }}
-        onUndo={() => undefined}
-        onDismiss={() => undefined}
+        onUndo={noop}
+        onDismiss={noop}
       />,
     );
     expect(screen.getByText('Deleted “Sunday Dinner”')).toBeInTheDocument();
