@@ -416,6 +416,11 @@ export {
   type MealCookingModePageReadyProps,
   type MealCookingModePageStep,
 } from './MealCookingModePage.js';
+export {
+  PayPage,
+  type PayPageProps,
+  type PayPageStatus,
+} from './PayPage.js';
 export type {AuthSessionRejectedError} from './AuthProvider.js';
 export {
   createAuthSessionLifecycle,
