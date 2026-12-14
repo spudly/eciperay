@@ -416,6 +416,11 @@ export {
   type MealCookingModePageReadyProps,
   type MealCookingModePageStep,
 } from './MealCookingModePage.js';
+export {
+  MealPlanFormPage,
+  type MealPlanFormPageEntryOption,
+  type MealPlanFormPageProps,
+} from './MealPlanFormPage.js';
 export type {AuthSessionRejectedError} from './AuthProvider.js';
 export {
   createAuthSessionLifecycle,

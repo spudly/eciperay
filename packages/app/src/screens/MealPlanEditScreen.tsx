@@ -1,12 +1,12 @@
 import {
   errorMessage,
+  MealPlanFormPage,
   queryKeys,
   recipeFormSearchQueryOptions,
   useDebouncedValue,
   useMealPlanEditForm,
 } from '@eciperay/client';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {MealPlanFormPage} from '@spudly/ui';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useState} from 'react';
 
