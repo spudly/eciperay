@@ -17,21 +17,13 @@ const RECORD_SEPARATOR = '\u001E';
 const RELEASE_COMMIT_PREFIX = 'chore(release):';
 
 /**
- * Collect the files changed between two release tags.
- *
- * Files are gathered per commit (not from the two trees' diff) so the automated
- * release commit can be excluded: it bumps the version field of every
- * package.json under packages/, which would otherwise mark every package as
- * changed on every release. Non-release commits that touch a package.json (e.g.
- * a dependency bump) still count.
- *
- * Two git log flags keep the per-commit lists complete:
- *
- * - --no-renames: with rename detection, a moved file is reported only at its
- *   destination, hiding that the source package lost a file.
- * - --diff-merges=first-parent: merge commits otherwise list no files, so an edit
- *   made while resolving a merge (or the changes the merge brings in) would be
- *   missed.
+ * Collect files changed between two release tags, per commit (not a
+ * tree diff) so the automated release commit can be excluded: it bumps
+ * every package.json under packages/, which would mark every package
+ * changed. Other package.json commits still count. --no-renames:
+ * a moved file is reported only at its destination without it, hiding
+ * the source package's loss. --diff-merges=first-parent: merge commits
+ * otherwise list no files, so merge-resolution edits would be missed.
  */
 export const getReleaseChangedPaths = (
   prevTag: string,

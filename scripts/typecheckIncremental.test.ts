@@ -1,3 +1,4 @@
+/* eslint-disable test-colocation/exact-base-name -- this suite guards the typecheck scripts of every workspace package.json; there is no sibling source module named typecheckIncremental for it to colocate with (#858 tranche 51) */
 import {readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 

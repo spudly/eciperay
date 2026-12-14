@@ -1,9 +1,11 @@
-import {netCarbsG, queryKeys, type MealsHubTab} from '@eciperay/client';
-import type {AggregatedNutrition, MealPlan} from '@eciperay/types';
 import {
   MealsHubPage as MealsHubPageView,
+  netCarbsG,
+  queryKeys,
   type MealPlansPageItem,
-} from '@spudly/ui';
+  type MealsHubTab,
+} from '@eciperay/client';
+import type {AggregatedNutrition, MealPlan} from '@eciperay/types';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';

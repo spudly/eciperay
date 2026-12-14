@@ -1,20 +1,14 @@
 import {tokenize} from './recipeWarningTokens.js';
 
 /**
- * Missing-step detection (#1083). A missing *step* has no dedicated
- * detector in the stored data, so it is inferred from two signals:
- *
- * (a) an `unmentioned-ingredient` whose ingredient implies a
- * preparation step — a sauce/dough/marinade-class ingredient (the
- * preparation lexicon below) that no step references was most likely
- * orphaned when its making step was dropped; and
- * (b) a step referencing a preparation no step performs — "pour the
- * sauce over the pasta" when no step makes the sauce.
- *
+ * Missing-step detection (#1083), inferred from two signals (no
+ * dedicated detector exists in stored data): (a) an
+ * `unmentioned-ingredient` implying a preparation step — a
+ * sauce/dough/marinade-class ingredient no step references, likely
+ * orphaned when its making step was dropped; and (b) a step
+ * referencing a preparation no step performs ("pour the sauce").
  * The warning is REPAIRABLE: it carries the implicated ingredient /
- * instruction IDs so the #1083 repair pass (reparse first, then AI
- * completion) knows exactly which side is missing. Pure and
- * test-covered like the other warning kinds.
+ * instruction IDs so the #1083 repair pass knows which side is missing.
  */
 export type MissingStepWarning = {
   kind: 'missing-step';
