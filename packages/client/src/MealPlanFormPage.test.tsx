@@ -44,23 +44,12 @@ const baseProps: MealPlanFormPageProps = {
 };
 
 // Dedicated tests for the migrated MealPlanFormPage host module
-// (#1013, DS #1137; the DS page's coverage is its manual test
-// steps, MealPlanFormPage.test.steps.md cases 5–6), written
-// directly in the client package's Jest setup
-// (renderWithProviders from pageTestUtils, jest-dom matchers):
-// the host module renders the DS page view with the props
-// passed straight through — the heading is the title value
-// (falling back to "Meal plan" while empty), the fields carry
-// their values, the picker's result and selected rows carry
-// the kind prefixes, the per-entry steppers render in
-// selection order (quantity for every entry, cook/eat only for
-// recipes), the day fields show the set day and blank where
-// none is set, the submit rule shows in the Save plan button's
-// disabled state, details-only mode drops the entries section
-// and its submit clause, and loading swaps the whole form for
-// its skeleton with no controls. The hosts' form state,
-// search, and save mutations stay covered by web's
-// MealPlanEditPage test and native's MealPlanEditScreen test.
+// (#1013, DS #1137): the host module renders the DS page view
+// with props passed straight through — heading/title fallback,
+// field values, kind prefixes, per-entry steppers in selection
+// order, day fields, the Save plan submit rule, details-only
+// mode, and the loading skeleton. Host form state, search, and
+// save mutations stay covered by the hosts' own screen tests.
 describe('MealPlanFormPage', () => {
   test('renders the heading as the title, with the fields carrying their values', async () => {
     await renderWithProviders(<MealPlanFormPage {...baseProps} />);

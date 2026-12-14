@@ -1,6 +1,6 @@
 /* eslint-disable max-lines, max-lines-per-function/max-lines-per-function -- single component's story catalog is one cohesive demo unit with its form-state harness inlined (as in the DS original, #902 T4); splitting it across files would scatter the stories reviewers browse together */
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {useState} from 'react';
+import {useState, type FC} from 'react';
 
 import {eciperayFooterFixture} from './feedbackFixtures.js';
 import {mealPlanFormFixture} from './mealPlanFormFixtures.js';
@@ -12,25 +12,11 @@ import {
 
 /**
  * Stories for the migrated MealPlanFormPage (#1013, DS #1137),
- * adapted from spudly/design-system `main`
- * (src/pages/eciperay/MealPlanFormPage.stories.tsx) beside the
- * page copy; they run in the web host's Storybook, which globs
- * @eciperay/client stories since the pages moved there
- * (#1034). All 4 DS stories are carried over (Default,
- * NoSelection, Loading, DetailsOnly).
- *
- * Adaptations: the DS theme global is dropped (host stories
- * carry no theme global); the footer fixture is the host's
- * existing copy in feedbackFixtures (#1000); the fixtures come
- * from the host's mealPlanFormFixtures copy; and the DS story
- * utilities (mealFormStory's formStoryOf / useServingsByRecipe)
- * are inlined here as local state, as the app screen's
- * edit-form hook holds the form state. The entry picker is a
- * search autocomplete (#383): the story stands in for the
- * host's server-side search by filtering the fixture's entry
- * library by the search text (the Default story opens
- * mid-search, with the Taco Night meal result ready to add
- * over the three selected entries).
+ * adapted from the DS original beside the page copy; all 4 DS
+ * stories are carried over (Default, NoSelection, Loading,
+ * DetailsOnly). The entry picker stands in for the host's
+ * server-side search by filtering the fixture library by the
+ * search text.
  */
 const meta: Meta<typeof MealPlanFormPage> = {
   title: 'Pages/MealPlanFormPage',
@@ -215,10 +201,10 @@ function useFormProps(
   };
 }
 
-function Form(props: Partial<MealPlanFormPageProps>) {
+const Form: FC<Partial<MealPlanFormPageProps>> = (props) => {
   const formProps = useFormProps(props);
   return <MealPlanFormPage footer={eciperayFooterFixture} {...formProps} />;
-}
+};
 
 function formStory(props: Partial<MealPlanFormPageProps> = {}): Story {
   return {
