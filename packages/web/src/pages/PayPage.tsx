@@ -1,5 +1,5 @@
+import {PayPage as PayPageView, type PayPageStatus} from '@eciperay/client';
 import {useLingui} from '@lingui/react';
-import {PayPage as PayPageView, type PayPageStatus} from '@spudly/ui';
 import {useEffect, useState} from 'react';
 import {useNavigate, useSearchParams} from 'react-router-dom';
 

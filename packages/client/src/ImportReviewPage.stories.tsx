@@ -8,22 +8,14 @@ import {
 import {ImportReviewPage} from './ImportReviewPage.js';
 
 /**
- * Stories for the migrated ImportReviewPage (#1003, DS #1137),
- * adapted from spudly/design-system `main`
- * (src/pages/eciperay/ImportReviewPage.stories.tsx) beside the
- * page copy; they run in the web host's Storybook, which globs
- * @eciperay/client stories since the pages moved there (#1033).
- * The DS stories' five states carry over unchanged — Ready,
- * WithProvenance, WithProvenanceTypeNoValue,
- * WithProvenanceCookbookValue, and WithImage — because the page
- * is fully controlled: the preview and provenance are
- * story-supplied data and the accept/edit actions are bare
- * intents, exactly as a host supplies them.
- *
- * Adaptation: the DS WithImage story passes the DS's inline
- * `storyImageWide` fixture (a DS-internal asset import); the
- * host story passes a plain example image URL instead, the
- * convention the other migrated client stories use.
+ * Stories for the migrated ImportReviewPage (#1003, DS #1137), adapted
+ * from design-system `main` beside the page copy; they run in the web
+ * host's Storybook, which globs @eciperay/client stories since #1033.
+ * The five DS states carry over unchanged — Ready, WithProvenance,
+ * WithProvenanceTypeNoValue, WithProvenanceCookbookValue, WithImage —
+ * because the page is fully controlled (preview/provenance are
+ * story-supplied, accept/edit are bare intents). Adaptation: WithImage
+ * passes a plain example image URL instead of the DS `storyImageWide`.
  */
 const meta: Meta<typeof ImportReviewPage> = {
   title: 'Pages/ImportReviewPage',

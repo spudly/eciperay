@@ -3,9 +3,13 @@ import {
   buildMealPlanWeekView,
   buildWeeklyTotalsBand,
   formatSimpleNutrition,
+  MealPlanDetailPage,
   mealPlanEntryClientKey,
   mealPlanMonthForDay,
   shiftMealPlanMonth,
+  type MealPlanDetailPageEntry,
+  type MealPlanDetailPageNutritionGoals,
+  type MealPlanDetailPagePicker,
 } from '@eciperay/client';
 import type {
   MealPlanDetail,
@@ -15,12 +19,6 @@ import type {
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
 import {useState} from 'react';
-import {
-  MealPlanDetailPage,
-  type MealPlanDetailPageEntry,
-  type MealPlanDetailPageNutritionGoals,
-  type MealPlanDetailPagePicker,
-} from '@spudly/ui';
 
 import type {MealPlanInlineEditing} from './useMealPlanInlineEditing';
 

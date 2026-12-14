@@ -154,7 +154,7 @@ describe('preCommitTests', () => {
   });
 
   it('exits when colocated tests are missing', () => {
-    const stderrSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const stderrSpy = jest.spyOn(console, 'error').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     const exit = jest.fn() as (code: number) => never;
     assertNewSourceHasColocatedTests(
       root,
@@ -167,10 +167,10 @@ describe('preCommitTests', () => {
   });
 
   it('uses process.exit by default when colocated tests are missing', () => {
-    const stderrSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const stderrSpy = jest.spyOn(console, 'error').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     const exitSpy = jest
       .spyOn(process, 'exit')
-      .mockImplementation((() => {}) as (code?: number) => never);
+      .mockImplementation((() => { /* Swallow process.exit; assertions inspect the spy. */ }) as (code?: number) => never);
     assertNewSourceHasColocatedTests(
       root,
       ['packages/app/src/screens/MissingTestScreen.tsx'],
@@ -182,7 +182,7 @@ describe('preCommitTests', () => {
   });
 
   it('skips tests when no packages are affected', () => {
-    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     runPackageTests('/repo', [], jest.fn());
     expect(logSpy).toHaveBeenCalledWith(
       'pre-commit: no src/ changes in test packages, skipping tests',
@@ -200,7 +200,7 @@ describe('preCommitTests', () => {
   it('uses process.exit by default when turbo tests fail', () => {
     const exitSpy = jest
       .spyOn(process, 'exit')
-      .mockImplementation((() => {}) as (code?: number) => never);
+      .mockImplementation((() => { /* Swallow process.exit; assertions inspect the spy. */ }) as (code?: number) => never);
     const spawnSync = jest.fn().mockReturnValue({status: null});
     runPackageTests('/repo', ['client'], spawnSync);
     expect(exitSpy).toHaveBeenCalledWith(1);
@@ -251,7 +251,7 @@ describe('preCommitTests', () => {
   });
 
   it('uses process.exit by default in main when validation fails', () => {
-    const stderrSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const stderrSpy = jest.spyOn(console, 'error').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     const exitSpy = jest.spyOn(process, 'exit').mockImplementation(() => {
       throw new Error('exit');
     });

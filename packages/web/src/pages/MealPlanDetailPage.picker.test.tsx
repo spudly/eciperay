@@ -3,7 +3,7 @@ import {http, HttpResponse} from 'msw';
 import {Route, Routes} from 'react-router-dom';
 import {vi} from 'vitest';
 
-import type {MealPlanDetailPageProps} from '@spudly/ui';
+import type {MealPlanDetailPageProps} from '@eciperay/client';
 
 import {
   makeMealPlanDetail,
@@ -25,14 +25,20 @@ import {MealPlanDetailPage} from './MealPlanDetailPage.js';
 // like the DndContext capture in MealPlanDetailPage.test.tsx,
 // this file captures the props through a pass-through DS page
 // and invokes the picker handlers directly, exactly as the
-// panel would. Everything else from @spudly/ui is the real
-// implementation.
+// panel would. Everything else from @eciperay/client is the real
+// implementation. The capture must mock @eciperay/client, not
+// @spudly/ui (#1012): since the migration the web route page
+// renders the DS page through the client's MealPlanDetailPage
+// host module, so a @spudly/ui mock no longer intercepts the
+// component the route page actually renders (the client's own
+// @spudly/ui copy resolves separately) and the capture stays
+// null while the real DS page renders.
 const capturedViewProps: {current: MealPlanDetailPageProps | null} = {
   current: null,
 };
 
-vi.mock('@spudly/ui', async importOriginal => {
-  const actual = await importOriginal<typeof import('@spudly/ui')>();
+vi.mock('@eciperay/client', async importOriginal => {
+  const actual = await importOriginal<typeof import('@eciperay/client')>();
   const React = await import('react');
   return {
     ...actual,

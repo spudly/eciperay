@@ -1,5 +1,5 @@
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {useState} from 'react';
+import {useState, type FC} from 'react';
 
 import {
   mealCookingFixture,
@@ -8,20 +8,12 @@ import {
 import {MealCookingModePage} from './MealCookingModePage.js';
 
 /**
- * Stories for the migrated MealCookingModePage (#1009, DS
- * #1137), adapted from spudly/design-system `main`
- * (src/pages/eciperay/MealCookingModePage.stories.tsx) beside
- * the page copy; they run in the web host's Storybook, which
- * globs @eciperay/client stories since the pages moved there
- * (#1033).
- *
- * Adaptations: the DS story's step-navigation helper
- * (useStepNavigation, a DS story utility) is inlined here as
- * local state with clamped prev/next, as the app screen holds
- * the index; the DS theme global is dropped (host stories carry
- * no theme global); and the DS LongBody story, whose capture
- * depends on the DS-internal shortPhone viewport parameter, is
- * not carried over.
+ * Stories for the migrated MealCookingModePage (#1009, DS #1137), adapted
+ * from spudly/design-system `main` beside the page copy; they run in the
+ * web host's Storybook, which globs @eciperay/client stories (#1033).
+ * Adaptations: useStepNavigation is inlined as local state with clamped
+ * prev/next; the DS theme global is dropped; and the DS LongBody story
+ * (DS-internal shortPhone viewport) is not carried over.
  */
 const meta: Meta<typeof MealCookingModePage> = {
   title: 'Pages/MealCookingModePage',
@@ -35,7 +27,9 @@ const noop = () => {
   /* noop */
 };
 
-function Cooking({initialStep}: {initialStep: number}) {
+type CookingProps = {initialStep: number};
+
+const Cooking: FC<CookingProps> = ({initialStep}) => {
   const steps = mealCookingFixture.steps;
   const [stepIndex, setStepIndex] = useState(initialStep);
   return (
@@ -52,7 +46,7 @@ function Cooking({initialStep}: {initialStep: number}) {
       onDone={noop}
     />
   );
-}
+};
 
 export const Default: Story = {
   render: () => <Cooking initialStep={1} />,

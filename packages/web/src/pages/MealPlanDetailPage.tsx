@@ -4,6 +4,7 @@ import {
   buildRecipePath,
   buildWeeklyTotalsBand,
   formatSimpleNutrition,
+  MealPlanDetailPage as MealPlanDetailPageView,
   mealPlanDayDropId,
   mealPlanEntryClientKey,
   mealPlanEntryDragId,
@@ -12,6 +13,9 @@ import {
   mealPlanMonthForDay,
   queryKeys,
   shiftMealPlanMonth,
+  type MealPlanDetailPageEntry,
+  type MealPlanDetailPageNutritionGoals,
+  type MealPlanDetailPagePicker,
   type MealPlanMonthRef,
 } from '@eciperay/client';
 import type {
@@ -19,12 +23,6 @@ import type {
   MealPlanEntry,
   NutritionGoalFieldProgress,
 } from '@eciperay/types';
-import {
-  MealPlanDetailPage as MealPlanDetailPageView,
-  type MealPlanDetailPageEntry,
-  type MealPlanDetailPageNutritionGoals,
-  type MealPlanDetailPagePicker,
-} from '@spudly/ui';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
 import {useQuery} from '@tanstack/react-query';
