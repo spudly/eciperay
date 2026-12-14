@@ -417,6 +417,20 @@ export {
   type MealCookingModePageStep,
 } from './MealCookingModePage.js';
 export {
+  MealPlanDetailPage,
+  type MealPlanDetailPageDay,
+  type MealPlanDetailPageEntry,
+  type MealPlanDetailPageMonthView,
+  type MealPlanDetailPageMoveTrigger,
+  type MealPlanDetailPageNutritionGoals,
+  type MealPlanDetailPagePicker,
+  type MealPlanDetailPagePickerOption,
+  type MealPlanDetailPageProps,
+  type MealPlanDetailPageUndoNotice,
+  type MealPlanDetailPageWeekView,
+  type MealPlanDetailPageWeeklyTotals,
+} from './MealPlanDetailPage.js';
+export {
   RecipeFormPage,
   type RecipeFormPageField,
   type RecipeFormPageOption,
