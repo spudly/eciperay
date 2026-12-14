@@ -10,6 +10,13 @@ const noop = () => {
   /* noop */
 };
 
+const tacoNightEntry = fixture.entryOptions.find(
+  entry => entry.key === 'meal:taco-night',
+);
+if (!tacoNightEntry) {
+  throw new Error('mealPlanFormFixture is missing the meal:taco-night entry');
+}
+
 const baseProps: MealPlanFormPageProps = {
   title: fixture.title,
   onTitleChange: noop,
@@ -21,7 +28,7 @@ const baseProps: MealPlanFormPageProps = {
   onEndsOnChange: noop,
   searchText: fixture.searchText,
   onSearchTextChange: noop,
-  searchResults: [fixture.entryOptions[1]!],
+  searchResults: [tacoNightEntry],
   selectedEntries: fixture.selectedEntries,
   quantityByKey: fixture.quantityByKey,
   servingsByRecipeId: fixture.servingsByRecipeId,
@@ -62,7 +69,7 @@ describe('MealPlanFormPage', () => {
     expect(
       screen.getByDisplayValue('School nights need the fast recipes.'),
     ).toBeInTheDocument();
-    expect(screen.getByDisplayValue('2026-10-19')).toBeInTheDocument();
+    expect(screen.getByLabelText('Starts on')).toHaveValue('2026-10-19');
     expect(screen.getByDisplayValue('2026-10-25')).toBeInTheDocument();
     expect(screen.getByText('Meals & recipes')).toBeInTheDocument();
   });

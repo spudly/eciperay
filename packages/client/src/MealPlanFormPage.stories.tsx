@@ -150,8 +150,6 @@ function useFormState(initial: FormInitial) {
   };
 }
 
-type FormState = ReturnType<typeof useFormState>;
-
 function buildSearchResults(searchText: string) {
   const query = searchText.trim().toLowerCase();
   return query
