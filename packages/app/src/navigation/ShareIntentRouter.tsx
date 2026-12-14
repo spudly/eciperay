@@ -3,11 +3,15 @@ import type {NavigationContainerRef} from '@react-navigation/native';
 import {useShareIntent} from 'expo-share-intent';
 import {useEffect, useRef} from 'react';
 import type {RefObject} from 'react';
+import {AppState} from 'react-native';
 
 import {analytics} from '../lib/analytics';
 import {
   classifySharePayload,
+  consumeShareDelivery,
   holdPendingSharePayload,
+  noteShareChannelIdle,
+  noteShareChannelRefresh,
   peekPendingSharePayload,
   takePendingSharePayload,
 } from '../lib/shareIntent';
@@ -78,6 +82,30 @@ export const ShareIntentRouter = ({
   const {hasShareIntent, shareIntent, resetShareIntent} = useShareIntent();
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Feed the duplicate guard the two delivery-lifecycle signals it
+  // distinguishes reports by (#1097): backgrounding is a hard
+  // new-delivery boundary, and each return to 'active' is when the
+  // hook refreshes from the native singleton — the only moment a
+  // just-delivered intent can be re-read and reported a second time.
+  // The hook's own state going idle is neither signal: the router's
+  // resetShareIntent() below produces it after every delivery, and a
+  // delayed re-read report can still follow it. A fresh native
+  // delivery needs no refresh at all (Android multi-window shares
+  // arrive while both apps stay resumed), so an identical report
+  // with no refresh since the last boundary is routed as new.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', nextState => {
+      if (nextState === 'active') {
+        noteShareChannelRefresh();
+      } else if (nextState === 'background' || nextState === 'inactive') {
+        noteShareChannelIdle();
+      }
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+
   useEffect(() => {
     if (!hasShareIntent) {
       return;
@@ -87,6 +115,14 @@ export const ShareIntentRouter = ({
       webUrl: shareIntent.webUrl,
       files: shareIntent.files,
     });
+    // One warm share can be reported twice by the native layer (the
+    // module's direct OnNewIntent delivery plus the singleton refresh);
+    // a duplicate report is cleared without routing or recording it a
+    // second time (#1097).
+    if (payload.kind !== 'none' && !consumeShareDelivery(payload)) {
+      resetShareIntent();
+      return;
+    }
     // Stage telemetry for #1097 (share opens Home and nothing happens):
     // record each stage with shape only — never the shared content —
     // so a failed share can be traced to receipt, classification,
