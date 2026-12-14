@@ -211,6 +211,83 @@ describe('consumeShareDelivery', () => {
     expect(consumeShareDelivery(payload, 2000)).toBe(false);
   });
 
+  // The native layer can assign the same shared image a different
+  // timestamped cache path on each report; the provider metadata is
+  // what identifies it as the same share.
+  test('rejects a duplicate image whose cache path changed between reports', () => {
+    const first: ClassifiedSharePayload = {
+      kind: 'image',
+      files: [
+        {
+          fileName: 'recipe.jpg',
+          mimeType: 'image/jpeg',
+          path: '/cache/IMG_1001.jpg',
+          size: 2048,
+        },
+      ],
+    };
+    const second: ClassifiedSharePayload = {
+      kind: 'image',
+      files: [
+        {
+          fileName: 'recipe.jpg',
+          mimeType: 'image/jpeg',
+          path: '/cache/IMG_2002.jpg',
+          size: 2048,
+        },
+      ],
+    };
+    expect(consumeShareDelivery(first, 1000)).toBe(true);
+    expect(consumeShareDelivery(second, 2000)).toBe(false);
+  });
+
+  // Two different images can resolve to the same cache path when they
+  // share a display name; differing metadata keeps the second one.
+  test('accepts a different image that resolved to the same cache path', () => {
+    const first: ClassifiedSharePayload = {
+      kind: 'image',
+      files: [
+        {
+          fileName: 'a.jpg',
+          mimeType: 'image/jpeg',
+          path: '/cache/recipe.jpg',
+          size: 1000,
+        },
+      ],
+    };
+    const second: ClassifiedSharePayload = {
+      kind: 'image',
+      files: [
+        {
+          fileName: 'b.jpg',
+          mimeType: 'image/jpeg',
+          path: '/cache/recipe.jpg',
+          size: 2000,
+        },
+      ],
+    };
+    expect(consumeShareDelivery(first, 1000)).toBe(true);
+    expect(consumeShareDelivery(second, 2000)).toBe(true);
+  });
+
+  test('falls back to the path when a provider reports no metadata', () => {
+    const payload: ClassifiedSharePayload = {
+      kind: 'image',
+      files: [{path: '/cache/x.jpg'}],
+    };
+    expect(consumeShareDelivery(payload, 1000)).toBe(true);
+    expect(consumeShareDelivery(payload, 2000)).toBe(false);
+  });
+
+  test('identifies an image by size alone when that is all that is reported', () => {
+    const payload: ClassifiedSharePayload = {
+      kind: 'image',
+      files: [{size: 500}],
+    };
+    expect(consumeShareDelivery(payload, 1000)).toBe(true);
+    expect(consumeShareDelivery(payload, 2000)).toBe(false);
+  });
+
   test('tracks none payloads like any other delivery', () => {
     expect(consumeShareDelivery({kind: 'none'}, 1000)).toBe(true);
     expect(consumeShareDelivery({kind: 'none'}, 2000)).toBe(false);

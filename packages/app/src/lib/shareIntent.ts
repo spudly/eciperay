@@ -9,8 +9,12 @@
 // the held share, which matches the approved plan).
 
 type SharePayloadFile = {
+  fileName?: string | null;
+  height?: number | null;
   mimeType?: string | null;
   path?: string | null;
+  size?: number | null;
+  width?: number | null;
 };
 
 export type SharePayload = {
@@ -128,12 +132,33 @@ const shareDeliverySignature = (payload: ClassifiedSharePayload): string => {
     return `text:${payload.text}`;
   }
   if (payload.kind === 'image') {
-    const files = payload.files
-      .map(file => `${file.path ?? ''}|${file.mimeType ?? ''}`)
-      .join(',');
+    const files = payload.files.map(shareFileIdentity).join(',');
     return `image:${files}`;
   }
   return 'none';
+};
+
+// A shared file's identity comes from the source provider's metadata
+// (name, size, dimensions, type), which is identical for both reports
+// of one share. The resolved cache path is not: the native layer can
+// hand the same image a fresh timestamped cache file per report, and
+// can hand two different same-named images the same cache path — so
+// the path only identifies a file when no metadata was reported.
+const shareFileIdentity = (file: SharePayloadFile): string => {
+  const identity = [
+    file.fileName ?? '',
+    file.size ?? '',
+    file.width ?? '',
+    file.height ?? '',
+    file.mimeType ?? '',
+  ].join('|');
+  const hasIdentity =
+    file.fileName != null ||
+    file.size != null ||
+    file.width != null ||
+    file.height != null ||
+    file.mimeType != null;
+  return hasIdentity ? identity : (file.path ?? '');
 };
 
 // Returns true for the first delivery of a payload and false for a
