@@ -112,7 +112,13 @@ export const readSeedConfig = (
     );
   }
   // The missing check above guarantees every REQUIRED_ENV entry is set.
-  const required = (name: string): string => env[name] as string;
+  const required = (name: string): string => {
+    const value = env[name];
+    if (!value) {
+      throw new Error(`Missing required environment variable: ${name}`);
+    }
+    return value;
+  };
   const baseUrl = required('QA_BASE_URL').replace(/\/+$/u, '');
   assertQaTarget(baseUrl);
   return {
@@ -164,7 +170,7 @@ export const maybeRunSeedQaDatasetCli = (
   run: () => Promise<void> = runSeedQaDatasetCli,
 ): void => {
   if (directRun) {
-    void run();
+    run().catch(() => null);
   }
 };
 
