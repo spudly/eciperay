@@ -8,13 +8,16 @@
 // The Jest pipeline applies the web substitutions and transpiles the graph
 // (see jest.config.cjs); production has no such pipeline, so the renderer is
 // bundled ahead of time with the same substitutions and the server loads the
-// resulting self-contained ESM file with bare Node (see attachSsrRoutes).
+// resulting self-contained ESM file with bare Node (see ssrRouteTable).
 //
 // Usage: tsx scripts/buildSsrBundle.ts
-// Output: packages/server/dist-ssr/renderPublicRecipe.mjs and
-// packages/server/dist-ssr/renderRecipes.mjs (the #622 /recipes
+// Output: one bundle per entry in ssrBundleEntries below, written to
+// packages/server/dist-ssr/ (renderPublicRecipe.mjs for the #304
+// public-recipe renderer, renderRecipes.mjs for the #622 /recipes
 // renderer, loaded as the recipe bundle's sibling — see
-// attachSsrRoutes).
+// ssrRouteTable). #984 tranche T1 generalised the build into this
+// entry table: a new SSR renderer is one new row here plus one row
+// in the route table.
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -69,14 +72,18 @@ const buildOptions: BuildOptions = {
   logLevel: 'info',
 };
 
-await build({
-  ...buildOptions,
-  entryPoints: [path.join(serverRoot, 'src/lib/renderPublicRecipe.tsx')],
-  outfile: path.join(serverRoot, 'dist-ssr/renderPublicRecipe.mjs'),
-});
+// The SSR bundle entries, one per renderer in the route table
+// (src/routes/ssr/ssrRouteTable.ts): `entry` is the renderer module
+// under src/lib/, `outfile` its bundle file under dist-ssr/.
+const ssrBundleEntries = [
+  {entry: 'renderPublicRecipe.tsx', outfile: 'renderPublicRecipe.mjs'},
+  {entry: 'renderRecipes.tsx', outfile: 'renderRecipes.mjs'},
+];
 
-await build({
-  ...buildOptions,
-  entryPoints: [path.join(serverRoot, 'src/lib/renderRecipes.tsx')],
-  outfile: path.join(serverRoot, 'dist-ssr/renderRecipes.mjs'),
-});
+for (const {entry, outfile} of ssrBundleEntries) {
+  await build({
+    ...buildOptions,
+    entryPoints: [path.join(serverRoot, 'src/lib', entry)],
+    outfile: path.join(serverRoot, 'dist-ssr', outfile),
+  });
+}

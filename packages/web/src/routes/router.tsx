@@ -1,4 +1,8 @@
-import {createBrowserRouter, Navigate} from 'react-router-dom';
+import {
+  createBrowserRouter,
+  Navigate,
+  type RouteObject,
+} from 'react-router-dom';
 
 import {AdminGuard} from '../components/AdminGuard.js';
 import {AppShell} from '../components/AppShell.js';
@@ -119,7 +123,11 @@ const adminRoutes = [
   },
 ];
 
-export const router = createBrowserRouter([
+// The one route tree, shared by both routers (#984 tranche T1): the
+// browser router below renders it on the client, and the static
+// route tree in staticRouter.tsx renders the same routes on the
+// server. Defining the routes once keeps the two from drifting.
+export const routes: RouteObject[] = [
   {
     element: <RootLayout />,
     errorElement: <RouteErrorPage />,
@@ -152,4 +160,6 @@ export const router = createBrowserRouter([
       },
     ],
   },
-]);
+];
+
+export const router = createBrowserRouter(routes);
