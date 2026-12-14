@@ -1,3 +1,5 @@
+import type {FC} from 'react';
+
 import {
   BigFooterShell,
   type BigFooterData,
@@ -14,42 +16,13 @@ import {
 } from '@spudly/ui';
 
 /**
- * MealDetailPage (#1010, DS #1137 migration): a meal's detail
- * view — its title, notes, and nutrition summary line, the
- * Cook meal / Edit action row, the member-recipe rows (an
- * unavailable member's row disabled with its "(unavailable)"
- * suffix), the direct-ingredients section, and the loading
- * skeleton (#874) the hosts mount before the meal query
- * resolves.
- *
- * This is the page's ONLY host module (Stephen, 2026-12-09:
- * one host copy per migrated page) — it lives in
- * @eciperay/client (the shared package both hosts already
- * depend on), with its fixtures, stories, and test beside it,
- * once. There is no second copy in either host package: web's
- * MealDetailPage route page and native's MealDetailScreen
- * both render this module imported from @eciperay/client.
- * The hosts keep their data fetching, nutrition formatting,
- * and navigation; the server does not consume it.
- *
- * The module carries the page's full implementation, copied
- * from the DS page source (spudly/design-system
- * src/pages/eciperay/MealDetailPage.tsx) and composed from
- * @spudly/ui's package-root exports — the widgets this page
- * composes (BigFooterShell, TextSkeleton, Button, ButtonRow,
- * ListItem, MarkableRow, Col, ScreenContainer, SectionCard,
- * Text, and the LoadingScope context) are root exports in
- * the pinned @spudly/ui (DS #1150; BigFooterShell and the
- * BigFooterData type ride the pages barrel). An earlier
- * round of this migration delegated to the DS-exported page
- * view instead; #1010 requires the source copy so the DS
- * original and its package export can be deleted immediately
- * after this switch-over (the migration's step 5, owned on
- * the DS side) rather than the deletion staying blocked on
- * this module's dependency — and so page changes no longer
- * wait on a DS release. Behavior is exactly the DS page's,
- * including its loading contract, which web's
- * MealCookingModePage route documents and relies on.
+ * MealDetailPage (#1010, DS #1137 migration): the meal detail
+ * view and its ONLY host module (Stephen, 2026-12-09: one host
+ * copy per migrated page) — the full implementation is copied
+ * from the DS page source into @eciperay/client so the DS
+ * original can be deleted (the migration's step 5) and page
+ * changes no longer wait on a DS release. The hosts keep data
+ * fetching, nutrition formatting, and navigation.
  */
 
 /**
@@ -71,59 +44,13 @@ const pageCopy = {
 };
 
 /**
- * MealDetailPage (#125, B3b): Eciperay's meal detail screen
- * as a controlled page — the split view half of
- * `MealDetailView` (the B2 audit's page-view disposition;
- * #125's parenthetical placed this page in #49, but no
- * MealDetailPage shipped there — the discrepancy is recorded
- * on #125, and the audit governs). The app screen keeps the
- * meal query and navigation; this view renders a meal
- * view-model and reports presses.
- *
- * The screen inventory this mirrors, in render order: the
- * meal title, its notes, a nutrition summary line, the
- * Cook meal / Edit action row, and the "Recipes" section —
- * one row per member recipe. The boundary is pre-composed
- * strings (the MealPlanDetailPage precedent): the app's
- * nutrition formatter and its servings line stay app-side,
- * and their output crosses as the page-level
- * `nutritionLabel` and each member's `subtitle`.
- *
- * A member whose access was lost renders its "(unavailable)"
- * suffix and does not press — the page renders the suffix
- * from the member's `isUnavailable` flag, mirroring the app
- * view's disabled row (and MealPlanDetailPage's entry rows).
- *
- * One deliberate treatment difference, as in
- * MealPlanDetailPage: member titles take the theme-aware
- * foreground instead of the app's fixed gray10, which is
- * unreadable on a dark theme's card surface.
- *
- * Loading (#874, following the #278 pattern): while
- * `loading`, the page renders a skeleton mirroring the ready
- * layout — a title bone, two meta-line bones, the Cook meal /
- * Edit action row as inert skeleton buttons inside a
- * LoadingScope, and the Recipes section holding exactly 3
- * dummy member rows rendered through ListItem's loading
- * state. No real meal content renders in this state, so the
- * host can mount the page before the meal query resolves
- * instead of gating on a spinner. The direct-ingredients
- * section is omitted while loading: whether the meal has any
- * is itself part of the pending data.
- *
- * De-styled for #119: the page composes DS components only —
- * the sections stack in a Col at gap xxl (wrappers that existed
- * only to space content are gone; separation is the stack's,
- * at its uniform rhythm), the title is Text's `title`
- * variant, the notes and nutrition lines are `hint` text,
- * the actions sit in ButtonRow, and each member renders
- * through ListItem's link form: the row passes its href
- * always and adds ListItem's disabled state plus the
- * "(unavailable)" title suffix only for a member whose
- * access was lost (the MealPlanDetailPage pattern), so the
- * row's link semantics — a real anchor on web, a LinkOverlay
- * carrying the composed label on native — are the generic
- * row's, not the page's.
+ * MealDetailPage (#125, B3b): a controlled page — the app screen keeps
+ * the meal query and navigation; this view renders a meal view-model
+ * whose strings are pre-composed app-side (the `nutritionLabel` and
+ * each member's `subtitle`). A member whose access was lost renders
+ * its "(unavailable)" suffix and does not press. While `loading`
+ * (#874), a skeleton mirrors the ready layout with no real content;
+ * the ingredients section is omitted — its presence is pending data.
  */
 
 export type MealDetailPageMember = {
@@ -203,7 +130,7 @@ const noopPress = () => {
 };
 /* v8 ignore stop */
 
-export function MealDetailPage({
+export const MealDetailPage: FC<MealDetailPageProps> = ({
   title,
   notes,
   nutritionLabel,
@@ -213,7 +140,7 @@ export function MealDetailPage({
   editHref,
   footer,
   loading = false,
-}: MealDetailPageProps) {
+}) => {
   if (loading) {
     return (
       <BigFooterShell footer={footer}>
@@ -292,4 +219,4 @@ export function MealDetailPage({
       </ScreenContainer>
     </BigFooterShell>
   );
-}
+};

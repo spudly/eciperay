@@ -19,23 +19,12 @@ const baseProps: MealDetailPageProps = {
 };
 
 // Dedicated tests for the migrated MealDetailPage host module
-// (#1010, DS #1137; per DS #1103 the page has its own test
-// file), written directly in the client package's Jest setup
-// (renderWithProviders from pageTestUtils, jest-dom matchers).
-// The module carries the page implementation copied from the
-// DS page source, and the pins are the DS page test's
-// (MealDetailPage.test.tsx in spudly/design-system), translated
-// to rendered-DOM assertions: the title, notes, and nutrition
-// line in order; the Cook/Edit href links; member rows in
-// host order, each carrying its pre-composed subtitle, with
-// the unavailable member disabled and suffixed; the
-// direct-ingredients section only for a non-empty list, as
-// plain rows with their subtitles; and the loading skeleton —
-// title and meta bones, the Cook/Edit actions inert, exactly
-// three dummy member rows, and no real meal content, including
-// no ingredients section even when a populated list is passed.
-// The hosts' data fetching stays covered by web's
-// MealDetailPage test and native's MealDetailScreen test.
+// (#1010, DS #1137), translated from the DS page test's pins to
+// rendered-DOM assertions: title, notes, and nutrition in order;
+// the Cook/Edit href links; member rows in order with their
+// pre-composed subtitles, the unavailable member disabled and
+// suffixed; the ingredients section only for a non-empty list;
+// and the loading skeleton with no real meal content.
 describe('MealDetailPage', () => {
   test('renders title, notes, and nutrition in order, then the Cook/Edit links', async () => {
     await renderWithProviders(<MealDetailPage {...baseProps} />);

@@ -6,17 +6,12 @@ import {MealDetailPage} from './MealDetailPage.js';
 
 /**
  * Stories for the migrated MealDetailPage (#1010, DS #1137),
- * adapted from spudly/design-system `main`
- * (src/pages/eciperay/MealDetailPage.stories.tsx) beside the
- * page copy; they run in the web host's Storybook, which globs
- * @eciperay/client stories since the pages moved there (#1034).
- * The fixture's third member carries the unavailable state
- * (access lost), so the default story pins the suffix +
- * non-pressable row alongside the pressable ones.
- *
- * Adaptations: the DS theme global is dropped (host stories
- * carry no theme global), and the footer fixture is the host's
- * existing copy in feedbackFixtures (#1000).
+ * adapted from the DS stories beside the page copy; they run
+ * in the web host's Storybook, which globs @eciperay/client
+ * stories since the pages moved there (#1034). The fixture's
+ * third member carries the unavailable state, so the default
+ * story pins the suffix + non-pressable row beside the
+ * pressable ones.
  */
 const meta: Meta<typeof MealDetailPage> = {
   title: 'Pages/MealDetailPage',
