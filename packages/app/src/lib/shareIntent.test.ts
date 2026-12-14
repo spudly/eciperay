@@ -7,6 +7,7 @@ import {
   peekPendingSharePayload,
   takePendingSharePayload,
 } from './shareIntent';
+import type {ClassifiedSharePayload} from './shareIntent';
 
 describe('classifySharePayload', () => {
   test('classifies bare URL text as a url import', () => {
@@ -193,11 +194,31 @@ describe('consumeShareDelivery', () => {
   });
 
   test('rejects a duplicate image delivery with identical files', () => {
-    const payload = {
+    const payload: ClassifiedSharePayload = {
       kind: 'image',
       files: [{mimeType: 'image/jpeg', path: '/cache/a.jpg'}],
-    } as const;
+    };
     expect(consumeShareDelivery(payload, 1000)).toBe(true);
     expect(consumeShareDelivery(payload, 2000)).toBe(false);
+  });
+
+  test('signs image files with missing path and mime type', () => {
+    const payload: ClassifiedSharePayload = {
+      kind: 'image',
+      files: [{mimeType: null, path: null}],
+    };
+    expect(consumeShareDelivery(payload, 1000)).toBe(true);
+    expect(consumeShareDelivery(payload, 2000)).toBe(false);
+  });
+
+  test('tracks none payloads like any other delivery', () => {
+    expect(consumeShareDelivery({kind: 'none'}, 1000)).toBe(true);
+    expect(consumeShareDelivery({kind: 'none'}, 2000)).toBe(false);
+  });
+
+  test('defaults to the current time when none is given', () => {
+    const payload = {kind: 'text', text: 'Pasta'} as const;
+    expect(consumeShareDelivery(payload)).toBe(true);
+    expect(consumeShareDelivery(payload)).toBe(false);
   });
 });
