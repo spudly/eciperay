@@ -1,16 +1,13 @@
 // Dedupe the Lingui .po catalogs across the web and app hosts (#681).
 //
-// The strings both hosts render identically live ONCE in the shared core
-// catalog (@eciperay/client, packages/client/src/i18n/locales). Each host's
-// own catalog holds only its host-specific strings. A msgid whose msgstr
-// DIFFERS between the hosts is a host variant, not a shared string: it stays
-// in both host catalogs on purpose (see packages/client/src/i18n/README.md).
-//
-// Run after either host's `i18n:extract` (wired into both hosts' scripts and
-// as the root `i18n:dedupe` script): any msgid that extraction (re)created in
-// both host catalogs with an identical msgstr moves into the core catalog and
-// is removed from both hosts; a copy of a core msgid reappearing in a host
-// catalog with the core's msgstr is removed from the host.
+// Strings both hosts render identically live ONCE in the shared core
+// catalog (@eciperay/client, packages/client/src/i18n/locales); each
+// host catalog holds only host-specific strings. A msgid whose msgstr
+// DIFFERS between hosts is a host variant, not shared: it stays in both
+// host catalogs on purpose (see packages/client/src/i18n/README.md).
+// Run after either host's `i18n:extract`: a msgid extraction (re)created
+// in both hosts with identical msgstr moves to core and is removed from
+// both; a core copy reappearing in a host with core's msgstr is removed.
 
 import {readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
