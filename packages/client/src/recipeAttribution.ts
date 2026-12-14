@@ -1,4 +1,5 @@
 import type {RecipeProvenance} from '@eciperay/types';
+
 import type {RecipeDetailPageAttribution} from './RecipeDetailPage.js';
 
 const importUrlAttribution = (

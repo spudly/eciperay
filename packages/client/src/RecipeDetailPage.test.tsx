@@ -195,8 +195,9 @@ describe('RecipeDetailPage', () => {
 
   test('renders the version rows with the Current marker and Restore on non-current rows', async () => {
     await renderWithProviders(<RecipeDetailPage {...ownerProps} />);
-    expect(screen.getByText('Sear the chicken harder')).toBeInTheDocument();
-    expect(screen.getByText('Initial import')).toBeInTheDocument();
+    expect(screen.getByText('v3 — Sear the chicken harder')).toBeInTheDocument();
+    expect(screen.getByText('v2 — Initial import')).toBeInTheDocument();
+    expect(screen.getByText('v1 — Sep 20, 2026')).toBeInTheDocument();
     expect(screen.getByText('Current')).toBeInTheDocument();
     // v3 is current (no Restore); v2 and v1 each carry one.
     expect(screen.getAllByText('Restore').length).toBe(2);
@@ -217,7 +218,9 @@ describe('RecipeDetailPage', () => {
     expect(
       screen.queryByText('Doubled the garlic — perfect.'),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText('Sear the chicken harder')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('v3 — Sear the chicken harder'),
+    ).not.toBeInTheDocument();
   });
 
   test('renders the DS-owned not-found message', async () => {

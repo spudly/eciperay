@@ -1,7 +1,6 @@
 /* eslint-disable max-lines -- single component's story catalog is one cohesive demo unit; splitting it across files would scatter the stories Chromatic and reviewers browse together (#902 T4) */
 import {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react-vite';
-
 import {tagColorNameForHex} from '@spudly/ui';
 
 import {AppShellPage} from './AppShellPage.js';
