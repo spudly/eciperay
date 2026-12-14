@@ -1,3 +1,4 @@
+/* eslint-disable test-colocation/exact-base-name -- this suite guards the root package.json release:version script wiring; there is no sibling source module named releaseVersionScript for it to colocate with (#858 tranche 51) */
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';

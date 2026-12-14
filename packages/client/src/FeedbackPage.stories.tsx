@@ -5,15 +5,13 @@ import {eciperayFooterFixture} from './feedbackFixtures.js';
 import {FeedbackPage} from './FeedbackPage.js';
 
 /**
- * Stories for the migrated FeedbackPage (#1000, DS #1137),
- * adapted from spudly/design-system `main`
- * (src/pages/eciperay/FeedbackPage.stories.tsx) beside the page
- * copy; they run in the web host's Storybook (#991), which globs
- * @eciperay/client stories since the pages moved there (#1033).
- * The DS stories' three states carry over unchanged — the form,
- * the submitted thanks, and the form with a cancel action —
- * because the page is fully controlled: every field value and
- * intent is story-supplied data, exactly as a host supplies it.
+ * Stories for the migrated FeedbackPage (#1000, DS #1137), adapted from
+ * design-system `main` beside the page copy; they run in the web host's
+ * Storybook (#991), which globs @eciperay/client stories since #1033.
+ * The DS stories' three states carry over unchanged — the form, the
+ * submitted thanks, and the form with a cancel action — because the
+ * page is fully controlled: every field value and intent is
+ * story-supplied data, exactly as a host supplies it.
  */
 const meta: Meta<typeof FeedbackPage> = {
   title: 'Pages/FeedbackPage',

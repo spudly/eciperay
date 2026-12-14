@@ -19,18 +19,15 @@ const baseProps = {
   onDelete: () => { /* noop */ },
 };
 
-// Dedicated tests for the migrated TagsPage host module
-// (#1021, DS #1137; per DS #1103 the page has its own test
-// file): the host module renders the DS page view with the
-// props passed straight through — the title, the controlled
-// create form, the tag rows, the admin nav and footer when
-// the host supplies them, the per-row Edit/Delete intents,
-// the inline editor for the editing tag, the eligibility
-// flags suppressing a preset row's actions, and the seeded
-// failed-operation alert. The hosts' tags query, mutations,
-// hex ↔ color-name conversion, and changed-fields-only save
-// rule stay covered by web's TagsPage host test and native's
-// TagsScreen tests.
+// Dedicated tests for the migrated TagsPage host module (#1021,
+// DS #1137; per DS #1103 its own test file): the host renders
+// the DS page view with props passed straight through — title,
+// controlled create form, tag rows, admin nav and footer when
+// supplied, per-row Edit/Delete intents, the inline editor for
+// the editing tag, eligibility flags suppressing a preset row's
+// actions, and the seeded failed-operation alert. Hosts' tags
+// query, mutations, hex ↔ color-name conversion, and
+// changed-fields-only save stay covered by web's/native's tests.
 describe('TagsPage', () => {
   test('renders the title, create form, and tag rows', async () => {
     await renderWithProviders(<TagsPage {...baseProps} />);

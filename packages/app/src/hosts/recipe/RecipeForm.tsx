@@ -21,6 +21,7 @@ import {
   parentInstructionsInput,
   parentTagIds,
   queryKeys,
+  RecipeFormPage,
   revertVersionScalar,
   stripImageCacheKey,
   withImageCacheKey,
@@ -31,6 +32,8 @@ import {
   type FormIngredientRow,
   type FormInstructionRow,
   type RecipeFormInitial,
+  type RecipeFormPageField,
+  type RecipeFormPageProps,
   type ResolvedCollectiveDisplay,
   type VersionScalarField,
 } from '@eciperay/client';
@@ -41,7 +44,6 @@ import type {
 } from '@eciperay/types';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
-import {RecipeFormPage, type RecipeFormPageField} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
 import React, {useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {PanResponder, Text, View} from 'react-native';
@@ -92,6 +94,17 @@ type Props = {
 };
 
 type FormIngredient = FormIngredientRow & {quantity: number | string | null};
+
+// The crop dialog's responder-handler bag type comes from the DS page
+// prop contract itself (through @eciperay/client): the react-native
+// GestureResponderEvent this host's PanResponder bags carry resolves to
+// a structurally different event shape than the one @spudly/ui was
+// built against (the CookingModeParts precedent), so the host's bags
+// are carried across under the page contract's own handler type — the
+// runtime handlers are the very functions PanResponder produced.
+type RecipeFormImageCropHandlers = NonNullable<
+  NonNullable<RecipeFormPageProps['imageCrop']>['movePanHandlers']
+>;
 
 const toQuantity = (value: number | string | null): number | null => {
   if (value === null) {
@@ -1315,8 +1328,8 @@ export const RecipeForm = ({
                 cropRect: effectiveCropRect,
                 error: cropError,
                 isBusy: cropBusy,
-                movePanHandlers: movePanResponder.panHandlers,
-                resizePanHandlers: resizePanResponder.panHandlers,
+                movePanHandlers: movePanResponder.panHandlers as unknown as RecipeFormImageCropHandlers,
+                resizePanHandlers: resizePanResponder.panHandlers as unknown as RecipeFormImageCropHandlers,
                 onFrameLayout: e => {
                   cropFrameSizeRef.current = {
                     width: e.nativeEvent.layout.width,

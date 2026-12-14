@@ -10,23 +10,13 @@ import {
 import {TagsPage, type TagsPageTag} from './TagsPage.js';
 
 /**
- * Stories for the migrated TagsPage (#1021, DS #1137),
- * adapted from spudly/design-system `main`
- * (src/pages/eciperay/TagsPage.stories.tsx) beside the page
- * copy; they run in the web host's Storybook, which globs
- * @eciperay/client stories since the pages moved there
- * (#1033). The DS stories' states carry over — WithTags,
- * Editing, FailingSaves, and Loading — because the page is
- * fully controlled: the tag list and both form drafts are
- * story-supplied data and the create/save/delete actions are
- * bare intents, exactly as a host supplies them.
- *
- * One adaptation: the DS LoadingOverlay story, which
- * composes the DS-internal SkeletonOverlayFrame to verify
- * the skeleton reproduces the loaded shape, has no host
- * equivalent and is not carried over — the Loading story
- * below covers the skeleton state (the HomePage #1001
- * precedent).
+ * Stories for the migrated TagsPage (#1021, DS #1137), adapted from
+ * design-system `main` beside the page copy; they run in the web
+ * host's Storybook (#1033). States carry over — WithTags, Editing,
+ * FailingSaves, Loading — because the page is fully controlled
+ * (tag list/drafts are story-supplied, actions are bare intents).
+ * The DS LoadingOverlay story has no host equivalent and is not
+ * carried over; the Loading story below covers the skeleton state.
  */
 const meta: Meta<typeof TagsPage> = {
   title: 'Pages/TagsPage',

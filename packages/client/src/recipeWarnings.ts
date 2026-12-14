@@ -12,16 +12,13 @@ import {
 import {ingredientNameTokens, tokenize} from './recipeWarningTokens.js';
 
 /**
- * Recipe warnings (#643 warnings tranche). Owners see warnings on view;
- * lists show a small indicator. Kinds: (1) `unmentioned-ingredient` -
- * a listed ingredient no instruction references, from stored data only
- * (a version with no references never warns); (2) `missing-ingredient` -
- * a lexicon term in a step's text that no listed ingredient covers;
- * (3) `collective-mention` - a collective term ("add the spices") used
- * instead of naming ingredients (#768), one warning per term, unless
- * the step's stored links already resolve the collective (#1081). (4)
- * `missing-step` — a preparation (sauce/dough/marinade class) no step
- * makes (#1083): the repairable signal the repair pass consumes. Pure and
+ * Recipe warnings (#643 warnings tranche). Owners see warnings on
+ * view; lists show a small indicator. Kinds: (1) `unmentioned-ingredient`
+ * — a listed ingredient no instruction references, from stored data
+ * only; (2) `missing-ingredient` — a lexicon term in a step no listed
+ * ingredient covers; (3) `collective-mention` — a collective term used
+ * instead of naming ingredients (#768), one per term unless stored
+ * links resolve it (#1081); (4) `missing-step` (#1083). Pure and
  * host-shared so web and app cannot drift.
  */
 
