@@ -417,6 +417,11 @@ export {
   type MealCookingModePageStep,
 } from './MealCookingModePage.js';
 export {
+  PayPage,
+  type PayPageProps,
+  type PayPageStatus,
+} from './PayPage.js';
+export {
   MealPlanDetailPage,
   type MealPlanDetailPageDay,
   type MealPlanDetailPageEntry,
