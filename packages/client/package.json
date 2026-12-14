@@ -35,7 +35,7 @@
     "@lingui/core": "^6.12.0",
     "@lingui/react": "^6.12.0",
     "@supabase/supabase-js": "^2.120.0",
-    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-query": "^5.108.7",
     "react": "^19.0.0"
   },
   "devDependencies": {
@@ -46,7 +46,7 @@
     "@swc/jest": "^0.2.39",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.2",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "jest-environment-jsdom": "^30.5.2",
     "react": "^19.3.1",
