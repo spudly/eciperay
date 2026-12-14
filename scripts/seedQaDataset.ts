@@ -114,6 +114,7 @@ export const readSeedConfig = (
   // The missing check above guarantees every REQUIRED_ENV entry is set.
   const required = (name: string): string => {
     const value = env[name];
+    /* v8 ignore next 3 -- the missing check above guarantees every REQUIRED_ENV entry is set, so this throw is unreachable */
     if (!value) {
       throw new Error(`Missing required environment variable: ${name}`);
     }
