@@ -62,7 +62,7 @@ const readField = (block: string, field: string): string | null => {
   if (!match?.[1]) return null;
   // STRING_RE's capture group always participates in a match, so part[1] is set.
   return [...match[1].matchAll(STRING_RE)]
-    .map((part) => decodePoString(part[1] as string))
+    .map((part) => decodePoString(part[1]!))
     .join('');
 };
 
