@@ -57,7 +57,7 @@ describe('selectPhone', () => {
 
 describe('setupDevice', () => {
   it('fails when only emulators are connected', () => {
-    const stderrSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const stderrSpy = jest.spyOn(console, 'error').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     const result = setupDevice([
       {id: 'emulator-5554', state: 'device', isEmulator: true},
     ]);
@@ -66,7 +66,7 @@ describe('setupDevice', () => {
   });
 
   it('fails when multiple phones are connected', () => {
-    const stderrSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const stderrSpy = jest.spyOn(console, 'error').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     const phones = [
       {id: 'A', state: 'device', isEmulator: false},
       {id: 'B', state: 'device', isEmulator: false},
@@ -82,7 +82,7 @@ describe('setupDevice', () => {
   });
 
   it('ignores emulators when a phone is selected', () => {
-    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     const phone = {id: 'ABC123', state: 'device', isEmulator: false};
     const emulator = {id: 'emulator-5554', state: 'device', isEmulator: true};
     expect(setupDevice([phone, emulator])).toEqual({ok: true, phone});
@@ -93,7 +93,7 @@ describe('setupDevice', () => {
 
 describe('printSetupHelp', () => {
   it('prints setup instructions', () => {
-    const stderrSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const stderrSpy = jest.spyOn(console, 'error').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     printSetupHelp();
     expect(stderrSpy).toHaveBeenCalled();
     stderrSpy.mockRestore();
@@ -120,14 +120,14 @@ describe('runSetupAndroidDevice', () => {
     const exec = jest
       .fn()
       .mockReturnValue(`List of devices attached\nABC123 device\n`);
-    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     expect(runSetupAndroidDevice(exec)).toBe(0);
     logSpy.mockRestore();
   });
 
   it('returns 1 when no phone is available', () => {
     const exec = jest.fn().mockReturnValue('List of devices attached\n');
-    const stderrSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const stderrSpy = jest.spyOn(console, 'error').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     expect(runSetupAndroidDevice(exec)).toBe(1);
     stderrSpy.mockRestore();
   });

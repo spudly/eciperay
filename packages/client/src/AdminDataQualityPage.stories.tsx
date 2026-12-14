@@ -12,15 +12,13 @@ import {
 } from './AdminDataQualityPage.js';
 
 /**
- * Stories for the migrated AdminDataQualityPage (#993, DS #1137), copied from
- * spudly/design-system `main`
- * (src/pages/eciperay/AdminDataQualityPage.stories.tsx) beside the page copy;
- * they run in the web host's Storybook (#991), which globs @eciperay/client
- * stories since #1033. The DS `InFlight` and `Succeeded` stories are NOT
- * copied: they seed the page through `initialPendingOperation` /
- * `initialToastOperation` props that the published @spudly/ui (17.0.0)
- * AdminDataQualityPageProps did not carry. The inlined host copy (#1119)
- * carries those props now, so the two stories can return in a follow-up.
+ * Stories for the migrated AdminDataQualityPage (#993, DS #1137), copied
+ * from design-system `main` beside the page copy; they run in the web
+ * host's Storybook (#991), which globs @eciperay/client stories since
+ * #1033. The DS `InFlight`/`Succeeded` stories are NOT copied: they seed
+ * via `initialPendingOperation`/`initialToastOperation` props the
+ * published @spudly/ui (17.0.0) props did not carry. The inlined host
+ * copy (#1119) carries them now, so they can return in a follow-up.
  */
 const meta: Meta<typeof AdminDataQualityPage> = {
   title: 'Pages/AdminDataQualityPage',

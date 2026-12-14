@@ -26,17 +26,15 @@ const baseProps: MealCookingModePageProps = {
 };
 
 // Dedicated tests for the migrated MealCookingModePage host
-// module (#1009, DS #1137; per DS #1103 the page has its own
-// test file), written directly in the client package's Jest
-// setup (renderWithProviders from pageTestUtils, jest-dom
-// matchers): the host module renders the DS page view with the
-// props passed straight through — the meal title and combined
-// step label over the active step's body, the per-step
-// ingredients panel only when the step carries one, nothing
-// for an out-of-range index, and the error state with its
-// generic copy, meal title, and Done action. The host's data
-// fetching and step state stay covered by native's
-// MealCookingModeScreen test.
+// module (#1009, DS #1137; per DS #1103 its own test file),
+// written directly in the client package's Jest setup
+// (renderWithProviders from pageTestUtils, jest-dom matchers):
+// the host renders the DS page view with props passed straight
+// through — meal title and combined step label over the active
+// step's body, per-step ingredients panel only when the step
+// carries one, nothing for an out-of-range index, and the error
+// state with generic copy, meal title, and Done action. The
+// host's data/step state stay covered by native's screen test.
 describe('MealCookingModePage', () => {
   test('renders the active step with its combined step label', async () => {
     await renderWithProviders(<MealCookingModePage {...baseProps} />);

@@ -1,21 +1,13 @@
 // Catalog-coverage gate for the Lingui catalogs (#965).
 //
-// The admin landing page shipped five strings whose ids were never
-// extracted into any catalog: Lingui fell back to the raw messages and
-// logged "Uncompiled message detected" on every load, and nothing in CI
-// noticed. A literal extract-and-diff gate cannot catch that today —
-// running `i18n:extract` in either host marks the whole shared core
-// catalog obsolete, because the core catalog's extraction include
-// deliberately covers no translatable source (its ids are defined in
-// @eciperay/client source and in both hosts; see
-// packages/client/src/i18n/README.md). So this gate checks the
-// invariant that actually failed in #965: every explicit Lingui id
-// referenced in a package's source must be present in a catalog that
-// package loads at runtime — core + web for web, core + app for app,
-// and core + either host for client (its props builders are consumed
-// per host, so an id may live in that host's catalog).
-//
-// Run via the root `check:i18n-catalogs` script and in CI.
+// The admin landing page shipped strings never extracted into any catalog:
+// Lingui fell back to raw messages and logged "Uncompiled message detected"
+// on every load, unnoticed by CI. Extract-and-diff cannot catch that —
+// extraction marks the shared core catalog obsolete (its include covers no
+// source; ids live in @eciperay/client and both hosts — see
+// packages/client/src/i18n/README.md). This gate checks every explicit
+// id in source is in a catalog it loads (core+web, core+app, or
+// core+either host for client). Run via root `check:i18n-catalogs` and CI.
 
 import {readFileSync, readdirSync} from 'node:fs';
 import {dirname, join} from 'node:path';
@@ -41,7 +33,10 @@ export const extractSourceIds = (text: string): string[] => {
   const ids = new Set<string>();
   for (const pattern of ID_PATTERNS) {
     for (const match of text.matchAll(pattern)) {
-      ids.add(match[1] as string);
+      const id = match[1];
+      if (id) {
+        ids.add(id);
+      }
     }
   }
   return [...ids];

@@ -4,16 +4,13 @@ import {eciperayFooterFixture} from './importTextFixtures.js';
 import {ImportTextPage} from './ImportTextPage.js';
 
 /**
- * Stories for the migrated ImportTextPage (#1004, DS #1137),
- * adapted from spudly/design-system `main`
- * (src/pages/eciperay/ImportTextPage.stories.tsx) beside the
- * page copy; they run in the web host's Storybook, which globs
- * @eciperay/client stories since the pages moved there (#1033).
- * The DS stories' three states carry over unchanged — Empty,
- * Preloaded, and WithError — because the page's text state is
- * local: the submit action is a bare intent and the preloaded
- * text and error are story-supplied data, exactly as a host
- * supplies them.
+ * Stories for the migrated ImportTextPage (#1004, DS #1137), adapted
+ * from design-system `main` beside the page copy; they run in the web
+ * host's Storybook, which globs @eciperay/client stories since #1033.
+ * The DS stories' three states carry over unchanged — Empty, Preloaded,
+ * and WithError — because the page's text state is local: submit is a
+ * bare intent and the preloaded text and error are story-supplied
+ * data, exactly as a host supplies them.
  */
 const meta: Meta<typeof ImportTextPage> = {
   title: 'Pages/ImportTextPage',

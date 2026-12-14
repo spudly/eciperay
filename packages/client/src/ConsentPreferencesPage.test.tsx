@@ -16,16 +16,14 @@ const noopHandlers = {
 };
 
 // Dedicated tests for the migrated ConsentPreferencesPage host
-// module (#996, DS #1137; per DS #1103 the page has its own test
-// file and its own story file, no aggregate files), adapted from
-// the DS page's voice test: the page renders its copy and defaults
-// from its host-owned page copy (the former voice object's
-// consentPreferencesPage slot, which @spudly/ui v18 removed along
-// with the page; #1119 — its title is "Privacy choices"), the
-// current-choice line follows the recorded choice, a caller
-// description/hint wins over the page defaults, and the three
-// actions report their intents. The consent record and its side
-// effects stay covered by ConsentPreferencesHost's tests.
+// module (#996, DS #1137; per DS #1103 its own test and story
+// files), adapted from the DS page's voice test: the page renders
+// its copy/defaults from host-owned page copy (the former voice
+// object's slot @spudly/ui v18 removed with the page; #1119 —
+// title "Privacy choices"), the current-choice line follows the
+// recorded choice, a caller description/hint wins over defaults,
+// and the three actions report their intents. The consent record
+// and side effects stay covered by ConsentPreferencesHost's tests.
 describe('ConsentPreferencesPage', () => {
   test('renders its title and defaults from the page copy', async () => {
     await renderWithProviders(

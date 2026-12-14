@@ -1,28 +1,18 @@
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {useState} from 'react';
+import {useState, type FC} from 'react';
 import {Text} from 'tamagui';
 
 import {eciperayFooterFixture} from './editVersionFixtures.js';
 import {EditVersionPage} from './EditVersionPage.js';
 
 /**
- * Stories for the migrated EditVersionPage (#999, DS #1137),
- * adapted from spudly/design-system `main`
- * (src/pages/eciperay/EditVersionPage.stories.tsx) beside the
- * page copy; they run in the web host's Storybook, which globs
- * @eciperay/client stories since the pages moved there (#1033).
- *
- * Adaptation: the DS stories compose the DS RecipeFormPage as
- * the shell's children, driven by DS-internal recipe-form story
- * props. In the host, the form is host-composed children by
- * design (web's RecipeFormHost / native's RecipeForm — neither
- * is a client module), so the stories render a representative
- * form placeholder in the shell's content slot instead — the
- * stories' subject is the shell: the "Edit Draft (vN)" heading,
- * the imported-draft banner, the change summary, the optional
- * edit-name field, and the not-editable state. Footer ownership
- * follows the DS stories' rule: the OUTER page owns the one
- * footer in the composition.
+ * Stories for the migrated EditVersionPage (#999, DS #1137), adapted from
+ * spudly/design-system `main` beside the page copy; they run in the web host's
+ * Storybook, which globs @eciperay/client stories (#1033). Adaptation: the DS
+ * RecipeFormPage shell children become a placeholder (the form is
+ * host-composed — web's RecipeFormHost / native's RecipeForm, neither a
+ * client module); the subject is the shell (heading, banner, change summary,
+ * edit-name field, not-editable state), and the OUTER page owns the footer.
  */
 const meta: Meta<typeof EditVersionPage> = {
   title: 'Pages/EditVersionPage',
@@ -32,7 +22,9 @@ const meta: Meta<typeof EditVersionPage> = {
 export default meta;
 type Story = StoryObj<typeof EditVersionPage>;
 
-function ShellWithEditName() {
+type ShellWithEditNameProps = Record<string, never>;
+
+const ShellWithEditName: FC<ShellWithEditNameProps> = () => {
   const [editName, setEditName] = useState('');
   return (
     <EditVersionPage
@@ -45,7 +37,7 @@ function ShellWithEditName() {
       <Text>Recipe form (host-composed)</Text>
     </EditVersionPage>
   );
-}
+};
 
 export const WithEditName: Story = {
   render: () => (

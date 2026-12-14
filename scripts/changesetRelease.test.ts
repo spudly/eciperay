@@ -234,7 +234,7 @@ describe('publishChangesetRelease', () => {
     const files = releaseFiles();
     const fs = makeFs(files);
     const {calls, exec} = makeExec(() => 'abc123\trefs/tags/v1.34.0');
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const log = jest.spyOn(console, 'log').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     const result = publishChangesetRelease('/repo', fs, exec);
     expect(result).toEqual({
       status: 'already-released',
@@ -260,7 +260,7 @@ describe('publishChangesetRelease', () => {
     });
     const fs = makeFs(files);
     const {calls, exec} = makeExec(() => '');
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const log = jest.spyOn(console, 'log').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     const result = publishChangesetRelease('/repo', fs, exec);
     expect(result).toEqual({
       status: 'published',
@@ -292,7 +292,7 @@ describe('publishChangesetRelease', () => {
     });
     const fs = makeFs(files);
     const {calls, exec} = makeExec(() => '');
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const log = jest.spyOn(console, 'log').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     publishChangesetRelease('/repo', fs, exec, '/tmp/changesets-output.ndjson');
     expect(calls).toContainEqual(['npx', 'changeset', 'git-tag']);
     log.mockRestore();
@@ -302,7 +302,7 @@ describe('publishChangesetRelease', () => {
     const files = releaseFiles();
     const fs = makeFs(files);
     const {calls, exec} = makeExec(() => 'abc123\trefs/tags/v1.34.0');
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const log = jest.spyOn(console, 'log').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     publishChangesetRelease('/repo', fs, exec, '/tmp/changesets-output.ndjson');
     expect(calls).toContainEqual(['npx', 'changeset', 'git-tag']);
     log.mockRestore();
@@ -347,7 +347,7 @@ describe('reportChangesetsOutput', () => {
     const exec: ReleaseExec = () => {
       throw new Error('cli failed');
     };
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const log = jest.spyOn(console, 'log').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     expect(() => reportChangesetsOutput(exec, '/tmp/out.ndjson')).not.toThrow();
     log.mockRestore();
   });
@@ -428,7 +428,7 @@ describe('runChangesetReleaseCli', () => {
     const {calls, exec} = makeExec((_command, args) =>
       args[0] === 'diff' ? 'package.json\npackage-lock.json' : '',
     );
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const log = jest.spyOn(console, 'log').mockImplementation(() => { /* Swallow console output; assertions inspect the spy. */ });
     runChangesetReleaseCli(root, exec);
     const rootPkg = JSON.parse(
       readFileSync(join(root, 'package.json'), 'utf8'),

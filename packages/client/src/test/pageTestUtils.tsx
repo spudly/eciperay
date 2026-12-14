@@ -2,7 +2,7 @@ import {setupI18n} from '@lingui/core';
 import {I18nProvider} from '@lingui/react';
 import {VoiceProvider} from '@spudly/ui';
 import {act, render, type RenderResult} from '@testing-library/react';
-import type {ReactElement, ReactNode} from 'react';
+import type {FC, ReactElement, ReactNode} from 'react';
 import {TamaguiProvider} from 'tamagui';
 
 import {eciperayTamaguiConfig} from '../tamaguiConfig.js';
@@ -16,11 +16,13 @@ import {eciperayVoice} from '../voice.js';
  * minus the web-only providers (router, auth, analytics,
  * react-query) the presentational pages do not consume.
  */
+type WrapperProps = {children: ReactNode};
+
 export const renderWithProviders = async (
   ui: ReactElement,
 ): Promise<RenderResult> => {
   const i18n = setupI18n({locale: 'en-US', messages: {'en-US': {}}});
-  const Wrapper = ({children}: {children: ReactNode}) => (
+  const Wrapper: FC<WrapperProps> = ({children}) => (
     <I18nProvider i18n={i18n}>
       <VoiceProvider voice={eciperayVoice}>
         <TamaguiProvider config={eciperayTamaguiConfig} defaultTheme="light">

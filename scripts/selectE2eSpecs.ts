@@ -15,28 +15,14 @@ import {
 } from './selectE2eSpecsMappings.ts';
 
 /**
- * Change-scoped spec selection for the Playwright e2e suites (issue #439).
+ * Change-scoped spec selection for Playwright e2e suites (#439).
  *
- * The e2e workflow used to run both suites in full on every PR that touched
- * packages/web, packages/client, or the lockfile. This selector maps the PR's
- * changed files to the specs that cover them, per suite:
- *
- * - A changed file inside a suite's directory selects that whole suite (specs,
- *   fixtures, and helpers are shared within a suite).
- * - A changed file matching an area mapping selects that area's specs.
- * - Shared web plumbing (entry point, router, app shell), suite-wide plumbing
- *   (Playwright configs, web package manifest, this selector), and shared root
- *   configuration (base tsconfig, turbo, dependency patches) select both suites
- *   in full.
- * - Anything else under packages/web, packages/client, or packages/server that
- *   matches no mapping selects BOTH suites in full (fail-open: a mapping gap
- *   costs time, never coverage).
- * - Files outside those trees (docs, other packages, root config that the
- *   workflow's path filter does not trigger on) select nothing.
- *
- * Full runs stay available: workflow_dispatch and the weekly schedule run with
- * --all semantics (see runSelectE2eSpecsCli), so a mapping gap also surfaces as
- * a scheduled failure instead of a silent miss.
+ * Maps changed files to specs per suite: inside a suite's directory
+ * selects that suite; an area mapping selects its specs; shared web/
+ * suite plumbing and root config select both suites in full; anything
+ * else under web/client/server with no mapping also selects both
+ * (fail-open); files outside those trees select nothing. Full runs
+ * stay available via workflow_dispatch/weekly schedule (--all).
  */
 
 export type SuiteSelection = {

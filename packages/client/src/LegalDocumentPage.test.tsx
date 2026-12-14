@@ -8,19 +8,16 @@ import {
 } from './legalDocumentFixtures.js';
 import {LegalDocumentPage} from './LegalDocumentPage.js';
 
-// Dedicated tests for the migrated LegalDocumentPage host module
-// (#1007, DS #1137; per DS #1103 the page has its own test
-// file): the host module renders the DS page view with the
-// props passed straight through — the document title as the
-// page heading, the last-updated line through the voice
-// formatter, the frame's brand and sign-in links carrying the
-// props' hrefs (the navigation rule: a control that navigates
-// is a link, never a button), the sections in order with their
-// paragraph spans (plain, strong, and code) and bullet-list
-// blocks, the inline link span as a real anchor carrying its
-// href, and the footer when the host supplies one. The hosts'
-// legal text, Lingui catalogs, routing, and document head stay
-// covered by the hosts' own tests.
+// Dedicated tests for the migrated LegalDocumentPage host
+// module (#1007, DS #1137; per DS #1103 its own test file): the
+// host renders the DS page view with props passed straight
+// through — document title as heading, last-updated line via the
+// voice formatter, frame brand/sign-in links with the props'
+// hrefs (a navigating control is a link, never a button),
+// sections in order with paragraph spans (plain, strong, code)
+// and bullet lists, the inline link span as a real anchor, and
+// footer when supplied. Hosts' legal text, catalogs, routing,
+// and document head stay covered by the hosts' own tests.
 describe('LegalDocumentPage', () => {
   test('renders the privacy document title, last-updated line, and frame links', async () => {
     await renderWithProviders(<LegalDocumentPage {...legalPrivacyFixture} footer={undefined} />);
