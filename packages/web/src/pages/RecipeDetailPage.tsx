@@ -4,6 +4,7 @@ import {
   buildRecipePermalink,
   mergeVersionIntoRecipe,
   queryKeys,
+  RecipeDetailPage as DsRecipeDetailPage,
   recipeImageRefetchInterval,
   recipeSlugFor,
   recordRecipeView,
@@ -16,7 +17,6 @@ import type {
   RecipeDetail,
   RecipeRatingSummary,
 } from '@eciperay/types';
-import {RecipeDetailPage as DsRecipeDetailPage} from '@spudly/ui';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {
   useCallback,
