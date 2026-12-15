@@ -760,9 +760,11 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
     }
   });
 
-  test('shows not found when slug param is missing', async () => {
+  test('loads by ID and canonicalizes when slug param is missing', async () => {
     await renderPublicAt('/recipe/recipe-uuid-1');
-    expect(screen.getByText('Recipe not found')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    });
   });
 
   test('shows loading state while fetching', async () => {

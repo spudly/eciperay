@@ -16,6 +16,7 @@
 // Output: packages/server/dist-ssr/renderApp.mjs — the ONE SSR
 // bundle; the server renders every page through the router's static
 // handler, so there are no per-route bundles to keep in sync.
+import {existsSync, readFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -38,8 +39,111 @@ const svgSoundModuleStub: Plugin = {
   },
 };
 
+// The web graph writes relative imports with .js specifiers for
+// .ts/.tsx files (NodeNext style); esbuild's .js → .ts substitution
+// misses .tsx targets on case-sensitive filesystems, so resolve
+// them explicitly (the Jest pipeline's mapper does the same).
+const jsSpecifierPlugin: Plugin = {
+  name: 'js-specifier',
+  setup(pluginBuild) {
+    pluginBuild.onResolve({filter: /^\.{1,2}\/.*\.js$/}, args => {
+      const base = path.resolve(args.resolveDir, args.path.slice(0, -3));
+      for (const ext of ['.tsx', '.ts']) {
+        if (existsSync(`${base}${ext}`)) {
+          return {path: `${base}${ext}`};
+        }
+      }
+      return undefined;
+    });
+  },
+};
+
+// One copy of each context-carrying package, resolved from the web
+// workspace: per-package installs would bundle duplicates and split
+// their React contexts (the web Vitest config dedupes the same list
+// for the same reason).
+const dedupePlugin: Plugin = {
+  name: 'dedupe-web-copies',
+  setup(pluginBuild) {
+    pluginBuild.onResolve(
+      {filter: /^(react|react-dom|@spudly\/ui|@tanstack\/react-query)(\/.*)?$/},
+      async args => {
+        if (
+          (args.pluginData as {dedupeDone?: boolean} | undefined)?.dedupeDone
+        ) {
+          return undefined;
+        }
+        const resolved = await pluginBuild.resolve(args.path, {
+          kind: args.kind,
+          resolveDir: path.join(serverRoot, '..', 'web'),
+          pluginData: {dedupeDone: true},
+        });
+        if (resolved.errors.length > 0) {
+          return {errors: resolved.errors};
+        }
+        return {path: resolved.path, external: resolved.external};
+      },
+    );
+  },
+};
+
+// Lingui catalogs ship as .po files the Vite build compiles with
+// the Lingui plugin; here a minimal parse exports the same
+// `messages` map (the catalogs use no plurals or contexts).
+const poMessagesPlugin: Plugin = {
+  name: 'po-messages',
+  setup(pluginBuild) {
+    pluginBuild.onLoad({filter: /\.po$/}, args => {
+      const text = readFileSync(args.path, 'utf8');
+      const messages: Record<string, string> = {};
+      const entryPattern =
+        /msgid\s+((?:"(?:[^"\\]|\\.)*"\s*)+)msgstr\s+((?:"(?:[^"\\]|\\.)*"\s*)+)/g;
+      const unquote = (block: string): string =>
+        [...block.matchAll(/"(?:[^"\\]|\\.)*"/g)]
+          .map(match => JSON.parse(match[0]) as string)
+          .join('');
+      for (const match of text.matchAll(entryPattern)) {
+        const id = unquote(match[1] ?? '');
+        if (id !== '') {
+          messages[id] = unquote(match[2] ?? '');
+        }
+      }
+      return {
+        contents: `export const messages = ${JSON.stringify(messages)};`,
+        loader: 'js',
+      };
+    });
+  },
+};
+
+// The web graph reads Vite's import.meta.env (lib/env.ts); the
+// Dockerfile exposes the VITE_* values as build-time env, so bake
+// them into the bundle the way the Vite build does.
+const viteEnvKeys = [
+  'VITE_API_BASE_URL',
+  'VITE_SUPABASE_URL',
+  'VITE_SUPABASE_ANON_KEY',
+  'VITE_POSTHOG_KEY',
+  'VITE_POSTHOG_HOST',
+  'VITE_PADDLE_CLIENT_TOKEN',
+  'VITE_PADDLE_ENVIRONMENT',
+  'VITE_APP_VERSION',
+];
+const envDefine: Record<string, string> = {
+  'import.meta.env.MODE': '"production"',
+  'import.meta.env.DEV': 'false',
+  'import.meta.env.PROD': 'true',
+  'import.meta.env.SSR': 'true',
+};
+for (const key of viteEnvKeys) {
+  envDefine[`import.meta.env.${key}`] = JSON.stringify(
+    process.env[key] ?? '',
+  );
+}
+
 const buildOptions: BuildOptions = {
   bundle: true,
+  define: envDefine,
   platform: 'node',
   format: 'esm',
   target: 'node22',
@@ -61,11 +165,25 @@ const buildOptions: BuildOptions = {
     'react-native': 'react-native-web',
     'react-native-svg': 'react-native-svg/lib/module/index.js',
   },
-  plugins: [svgSoundModuleStub],
+  plugins: [
+    svgSoundModuleStub,
+    jsSpecifierPlugin,
+    poMessagesPlugin,
+    dedupePlugin,
+  ],
   // Some bundled CommonJS dependencies call require() for Node builtins;
-  // give the ESM output a real require.
+  // give the ESM output a real require. The web graph also reads Web
+  // Storage at module load (lib/supabase.ts builds its storage adapter
+  // from localStorage): the server has no session to store, so install
+  // an inert empty storage when the global is absent.
   banner: {
-    js: "import {createRequire as __ssrCreateRequire} from 'node:module'; const require = __ssrCreateRequire(import.meta.url);",
+    js: [
+      "import {createRequire as __ssrCreateRequire} from 'node:module'; const require = __ssrCreateRequire(import.meta.url);",
+      "if (typeof globalThis.localStorage === 'undefined') { const __ssrEmptyStorage = {getItem: () => null, setItem: () => {}, removeItem: () => {}, clear: () => {}, key: () => null, length: 0}; globalThis.localStorage = __ssrEmptyStorage; globalThis.sessionStorage = __ssrEmptyStorage; }",
+      "if (typeof globalThis.window === 'undefined') { globalThis.window = globalThis; }",
+      "if (typeof globalThis.addEventListener !== 'function') { globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {}; }",
+      "if (typeof globalThis.location === 'undefined') { globalThis.location = {origin: '', protocol: 'http:', host: 'localhost', hostname: 'localhost', port: '', pathname: '/', search: '', hash: '', href: 'http://localhost/'}; }",
+    ].join('\n'),
   },
   logLevel: 'info',
 };

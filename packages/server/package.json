@@ -25,7 +25,6 @@
     "@opentelemetry/sdk-logs": "^3.1.2",
     "@spudly/ui": "^11.0.0",
     "@supabase/supabase-js": "^2.120.0",
-    "@tamagui/core": "^3.1.9",
     "cheerio": "^1.2.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",

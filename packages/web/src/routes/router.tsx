@@ -193,8 +193,10 @@ export const StaticAppRouter = ({
 // browser router in the browser, the static handler on the server
 // (a static router is created per request from a handler context —
 // see createAppStaticRouter). The client entry uses `router` as the
-// browser router it always runs with.
+// browser router it always runs with. `document` is the tell: the
+// SSR bundle shims `window` for module-load side effects, but no
+// server has a document.
 export const router =
-  typeof window === 'undefined'
+  typeof document === 'undefined'
     ? staticHandler
     : createBrowserRouter(routes);

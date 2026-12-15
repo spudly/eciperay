@@ -126,7 +126,7 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
     ],
     queryFn: () =>
       eciperay.recipes.getPublic(recipeId, {slug, shareToken}),
-    enabled: publicRoute && recipeId.length > 0 && Boolean(slug),
+    enabled: publicRoute && recipeId.length > 0,
     retry: false,
     // #879: while the recipe's auto-generated image may still be in
     // flight, re-check on the poll interval; the helper returns false
@@ -318,10 +318,11 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   const dsState = (state: 'loading' | 'notFound' | 'unavailable') =>
     wrapPublic(<DsRecipeDetailPage state={state} />);
 
-  // No recipe id (or, on the public route, no slug): nothing can load,
-  // so it reads as not found rather than a disabled query's endless
-  // pending state.
-  if (!recipeId || (publicRoute && !slug)) {
+  // No recipe id: nothing can load, so it reads as not found rather
+  // than a disabled query's endless pending state. A bare-ID public
+  // URL (no slug) loads by ID and canonicalizes to the slugged URL
+  // below once the recipe resolves.
+  if (!recipeId) {
     return publicRoute ? dsState('notFound') : <RouteErrorView isNotFound />;
   }
 

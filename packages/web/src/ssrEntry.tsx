@@ -1,4 +1,8 @@
-import {createAnalytics, createNoopAnalyticsAdapter} from '@eciperay/client';
+import {
+  createAnalytics,
+  createNoopAnalyticsAdapter,
+  createSupabaseClient,
+} from '@eciperay/client';
 import {QueryClient} from '@tanstack/react-query';
 import {
   renderToPipeableStream,
@@ -8,7 +12,7 @@ import {
 
 import {AppProviders} from './components/AppProviders.js';
 import {createI18n} from './i18n/i18n.js';
-import {supabase} from './lib/supabase.js';
+import {SUPABASE_ANON_KEY, SUPABASE_URL} from './lib/env.js';
 import {StaticRouterProvider} from 'react-router-dom';
 
 import {
@@ -32,7 +36,15 @@ export type AppSsrRenderer = {
 // The server entry for the one route tree (#984 fix round): the
 // Express server renders every page through this renderer's static
 // handler instead of per-route renderers. It is bundled for
-// production by packages/server/scripts/buildSsrBundle.ts.
+// production by packages/server/scripts/buildSsrBundle.ts. The
+// Supabase client here is a server instance (no browser storage):
+// the browser singleton in lib/supabase.ts reads localStorage at
+// module load, which the server does not have.
+const serverSupabase = createSupabaseClient({
+  url: SUPABASE_URL,
+  anonKey: SUPABASE_ANON_KEY,
+  persistSession: false,
+});
 const queryAppRoute = async (url: string) => {
   const context = await staticHandler.query(new Request(url));
   if (context instanceof Response) {
@@ -53,6 +65,12 @@ export const appSsrRenderer: AppSsrRenderer = {
     return {statusCode: context.statusCode};
   },
   render: async (url, options) => {
+    // Components read window.location while rendering (page-head
+    // canonical URLs); on the server, point the location shim at
+    // this request so those reads resolve against its origin.
+    (globalThis as {location: Location}).location = new URL(
+      url,
+    ) as unknown as Location;
     const {context, response} = await queryAppRoute(url);
     if (response) {
       throw new Error(
@@ -67,7 +85,7 @@ export const appSsrRenderer: AppSsrRenderer = {
         analytics={createAnalytics(createNoopAnalyticsAdapter(), 'web')}
         i18n={createI18n('en-US')}
         queryClient={queryClient}
-        supabase={supabase}
+        supabase={serverSupabase}
       >
         <StaticRouterProvider
           router={createAppStaticRouter(context)}

@@ -13,7 +13,7 @@ import {
 
 import {streamSsrDocument} from './streamSsrDocument.js';
 
-export type AppSsrQueryResult = {
+type AppSsrQueryResult = {
   redirectLocation?: string;
   statusCode: number;
 };
