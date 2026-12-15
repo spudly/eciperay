@@ -1,17 +1,29 @@
+import {Writable} from 'node:stream';
 import {pathToFileURL} from 'node:url';
 
-import type {Express, Request} from 'express';
+import type {Express, Request, Response} from 'express';
 import type {
   PipeableStream,
   RenderToPipeableStreamOptions,
 } from 'react-dom/server';
 
+import {logger} from '../../lib/logger.js';
 import {
-  loadSsrDocumentTemplate,
-  type SsrDocumentTemplateLoader,
-} from '../../lib/ssrDocumentTemplate.js';
+  loadSsrDocumentAssets,
+  type SsrDocumentAssets,
+  type SsrDocumentAssetsLoader,
+} from '../../lib/ssrDocumentAssets.js';
 
-import {streamSsrDocument} from './streamSsrDocument.js';
+/**
+ * The request the SSR renderer answers (the web package's
+ * ssrEntry.tsx declares the same shape — the renderer is loaded as
+ * a built bundle, so the contract is structural).
+ */
+export type AppSsrRequest = {
+  assets: SsrDocumentAssets;
+  cookieHeader?: string;
+  url: string;
+};
 
 type AppSsrQueryResult = {
   redirectLocation?: string;
@@ -19,53 +31,111 @@ type AppSsrQueryResult = {
 };
 
 export type AppSsrRenderer = {
-  query: (url: string) => Promise<AppSsrQueryResult>;
+  query: (request: AppSsrRequest) => Promise<AppSsrQueryResult>;
   render: (
-    url: string,
+    request: AppSsrRequest,
     options: RenderToPipeableStreamOptions,
   ) => Promise<PipeableStream>;
 };
 
-// Load the app renderer: the bundled SSR entry in production
-// (SSR_RENDERER_BUNDLE_PATH, built by scripts/buildSsrBundle.ts),
-// the web package's source entry everywhere else.
-const loadAppRenderer = async (): Promise<AppSsrRenderer> => {
-  const bundlePath = process.env['SSR_RENDERER_BUNDLE_PATH'];
-  if (bundlePath !== undefined) {
-    const bundle = (await import(pathToFileURL(bundlePath).href)) as {
-      appSsrRenderer: AppSsrRenderer;
-    };
-    return bundle.appSsrRenderer;
-  }
-  const sourceEntry = new URL(
-    '../../../../web/src/ssrEntry.tsx',
-    import.meta.url,
-  ).href;
-  const source = (await import(sourceEntry)) as {
-    appSsrRenderer: AppSsrRenderer;
+/**
+ * Stream one SSR render to the response. The render IS the whole
+ * document (the web renderer renders the document from the React
+ * tree, #984), so the stream pipes straight to the response — no
+ * template is spliced around it. HEAD responses run the same
+ * render and discard the body: the status and headers must match
+ * GET exactly, and only the payload differs. A shell error before
+ * anything was sent becomes a plain non-cacheable 500.
+ */
+const pipeSsrStream = async (
+  res: Response,
+  startRender: (
+    options: RenderToPipeableStreamOptions,
+  ) => Promise<PipeableStream>,
+  discardBody: boolean,
+): Promise<void> => {
+  // The renderer is async (its preparation completes before the
+  // served stream exists), so onShellReady can fire before the
+  // stream has been assigned here — pipe from whichever arrives
+  // second.
+  let shellReady = false;
+  let stream: PipeableStream | undefined;
+  const pipeWhenReady = (): void => {
+    if (!shellReady || stream === undefined) {
+      return;
+    }
+    if (discardBody) {
+      const sink = new Writable({
+        write(_chunk, _encoding, callback) {
+          callback();
+        },
+        final(callback) {
+          res.end();
+          callback();
+        },
+      });
+      stream.pipe(sink);
+      return;
+    }
+    stream.pipe(res);
   };
-  return source.appSsrRenderer;
+  try {
+    stream = await startRender({
+      onShellReady() {
+        shellReady = true;
+        pipeWhenReady();
+      },
+      onShellError() {
+        if (!res.headersSent) {
+          res.set('Cache-Control', 'no-store');
+          res.status(500).type('text/html');
+          res.send('<h1>Something went wrong</h1>');
+        }
+      },
+      onError() {
+        if (!res.headersSent) {
+          res.set('Cache-Control', 'no-store');
+          res.status(500);
+        }
+      },
+    });
+  } catch (error) {
+    if (!res.headersSent) {
+      res.set('Cache-Control', 'no-store');
+      res.status(500);
+    }
+    throw error;
+  }
+  pipeWhenReady();
 };
 
 const requestUrl = (req: Request): string =>
   `http://${req.get('host') ?? 'localhost'}${req.originalUrl}`;
 
 /**
- * Attach the ONE SSR handler (#984 fix round): every GET that
- * reaches here is rendered on the server through the web router's
- * static handler (packages/web/src/ssrEntry.tsx) — there is no
- * per-route table and no page is excluded. Gated on
- * SSR_PUBLIC_RECIPE=1 (the existing deployment flag; default off)
- * so the handler stays dark until the deployment enables it. The
- * renderer loads lazily inside the handler: a static import would
- * load the web/DS graph on every server start. Tests inject a
- * renderer directly. When the document template is unavailable the
- * request falls through to the SPA — a bare fragment is never
- * served.
+ * Attach the ONE SSR handler (#984): every GET or HEAD that reaches
+ * here is rendered on the server through the web router's static
+ * handler (packages/web/src/ssrEntry.tsx) — there is no per-route
+ * table and no page is excluded. Gated on SSR_PUBLIC_RECIPE=1 (the
+ * existing deployment flag; default off) so the handler stays dark
+ * until the deployment enables it. Static assets are served before
+ * this handler (server.ts) and the SPA fallback after it, so asset
+ * requests never reach the renderer and an SSR miss still lands on
+ * the SPA.
+ *
+ * The renderer loads lazily from the built bundle named by
+ * SSR_RENDERER_BUNDLE_PATH (scripts/buildSsrBundle.ts): a static
+ * import would load the web/DS graph on every server start, and the
+ * source entry is NOT loadable under the server runtime (it needs
+ * the bundle's transforms and shims — .po catalogs, import.meta.env,
+ * browser globals), so there is deliberately no source fallback.
+ * A bundle that fails to load, or a missing built document, falls
+ * through to the SPA rather than failing the request. Tests inject
+ * a renderer directly.
  */
 export const attachSsrRoutes = (
   app: Express,
-  loadTemplate: SsrDocumentTemplateLoader = loadSsrDocumentTemplate,
+  loadAssets: SsrDocumentAssetsLoader = loadSsrDocumentAssets,
   injectedRenderer?: AppSsrRenderer,
 ): void => {
   if (
@@ -75,22 +145,55 @@ export const attachSsrRoutes = (
     return;
   }
 
+  let rendererPromise: Promise<AppSsrRenderer> | undefined;
+  const loadRenderer = (): Promise<AppSsrRenderer> => {
+    rendererPromise ??= (async () => {
+      const bundlePath = process.env['SSR_RENDERER_BUNDLE_PATH'];
+      if (bundlePath === undefined) {
+        throw new Error(
+          'SSR_RENDERER_BUNDLE_PATH is not set: the SSR renderer ships only as a built bundle (packages/server/scripts/buildSsrBundle.ts)',
+        );
+      }
+      const bundle = (await import(pathToFileURL(bundlePath).href)) as {
+        appSsrRenderer: AppSsrRenderer;
+      };
+      return bundle.appSsrRenderer;
+    })();
+    return rendererPromise;
+  };
+
   app.use((req, res, next) => {
-    if (req.method !== 'GET') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
       next();
       return;
     }
     const run = async (): Promise<void> => {
-      const renderer = injectedRenderer ?? (await loadAppRenderer());
-      const url = requestUrl(req);
-      const {redirectLocation, statusCode} = await renderer.query(url);
-      if (redirectLocation !== undefined) {
-        res.redirect(statusCode, redirectLocation);
+      let renderer = injectedRenderer;
+      if (renderer === undefined) {
+        try {
+          renderer = await loadRenderer();
+        } catch (error) {
+          logger.error(
+            {err: error},
+            'SSR renderer bundle failed to load; falling through to the SPA',
+          );
+          next();
+          return;
+        }
+      }
+      const assets = await loadAssets();
+      if (!assets) {
+        next();
         return;
       }
-      const template = await loadTemplate();
-      if (!template) {
-        next();
+      const request: AppSsrRequest = {
+        assets,
+        cookieHeader: req.headers.cookie,
+        url: requestUrl(req),
+      };
+      const {redirectLocation, statusCode} = await renderer.query(request);
+      if (redirectLocation !== undefined) {
+        res.redirect(statusCode, redirectLocation);
         return;
       }
       res.status(statusCode).type('text/html');
@@ -106,8 +209,10 @@ export const attachSsrRoutes = (
       } else {
         res.set('Cache-Control', 'public, max-age=60');
       }
-      await streamSsrDocument(res, template, options =>
-        renderer.render(url, options),
+      await pipeSsrStream(
+        res,
+        options => renderer.render(request, options),
+        req.method === 'HEAD',
       );
     };
     run().catch(next);

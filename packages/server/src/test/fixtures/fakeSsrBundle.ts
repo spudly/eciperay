@@ -8,13 +8,13 @@ import {renderToPipeableStream} from 'react-dom/server';
 import type {AppSsrRenderer} from '../../routes/ssr/attachSsrRoutes.js';
 
 export const appSsrRenderer: AppSsrRenderer = {
-  query: url =>
+  query: request =>
     Promise.resolve(
-      url.includes('/recipes/')
+      request.url.includes('/recipes/')
         ? {redirectLocation: '/recipe/from-bundle', statusCode: 302}
         : {statusCode: 200},
     ),
-  render: (_url, options) =>
+  render: (_request, options) =>
     Promise.resolve(
       renderToPipeableStream(
         createElement('h1', null, 'Bundled app page'),

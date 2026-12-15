@@ -17,8 +17,22 @@ export const WEB_DIST_DIR = path.resolve(serverSrcDir, '../../web/dist');
 
 export const isWebDistAvailable = (): boolean => existsSync(WEB_DIST_DIR);
 
-export const attachWebStatic = (app: Express, distDir = WEB_DIST_DIR): void => {
+/**
+ * Serve the built document's static assets (JS/CSS) only. The SSR
+ * wiring attaches this BEFORE the SSR handler (#984): an asset
+ * request must be answered by the file server, never rendered as a
+ * page. attachWebStatic below remains the combined form (assets +
+ * SPA fallback) for callers that do not interleave the SSR handler.
+ */
+export const attachWebStaticAssets = (
+  app: Express,
+  distDir = WEB_DIST_DIR,
+): void => {
   app.use(express.static(distDir, {fallthrough: true, index: false}));
+};
+
+export const attachWebStatic = (app: Express, distDir = WEB_DIST_DIR): void => {
+  attachWebStaticAssets(app, distDir);
 
   app.use((req: Request, res: Response, next) => {
     if (req.path.startsWith(API_PREFIX)) {

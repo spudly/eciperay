@@ -1,54 +1,53 @@
 import {fileURLToPath} from 'node:url';
 
-import {createElement} from 'react';
+import {createElement, Suspense} from 'react';
 import {renderToPipeableStream} from 'react-dom/server';
 import express from 'express';
 import request from 'supertest';
 
 import {
-  resetSsrDocumentTemplateCache,
-  type SsrDocumentTemplate,
-  type SsrDocumentTemplateLoader,
-} from '../../lib/ssrDocumentTemplate.js';
+  resetSsrDocumentAssetsCache,
+  type SsrDocumentAssets,
+  type SsrDocumentAssetsLoader,
+} from '../../lib/ssrDocumentAssets.js';
 
 import {attachSsrRoutes, type AppSsrRenderer} from './attachSsrRoutes.js';
 
-// #793: SSR streams inside the built SPA document; the fixture stands
-// in for packages/web/dist/index.html.
+// The assets loader reads the built document at
+// SSR_DOCUMENT_TEMPLATE_PATH when set; the fixture stands in for
+// packages/web/dist/index.html.
 process.env['SSR_DOCUMENT_TEMPLATE_PATH'] = fileURLToPath(
   new URL('../../test/fixtures/index.html', import.meta.url),
 );
-resetSsrDocumentTemplateCache();
+resetSsrDocumentAssetsCache();
 
-const template: SsrDocumentTemplate = {
-  head: '<html><body><div id="root">',
-  tail: '</div></body></html>',
+const assets: SsrDocumentAssets = {
+  scripts: ['/assets/index-test.js'],
+  styles: [],
 };
-const loadTemplate: SsrDocumentTemplateLoader = () =>
-  Promise.resolve(template);
-const loadNoTemplate: SsrDocumentTemplateLoader = () =>
-  Promise.resolve(null);
+const loadAssets: SsrDocumentAssetsLoader = () => Promise.resolve(assets);
+const loadNoAssets: SsrDocumentAssetsLoader = () => Promise.resolve(null);
 
 const fakeRenderer: AppSsrRenderer = {
-  query: url => {
-    if (url.includes('/recipes/')) {
+  query: request => {
+    if (request.url.includes('/recipes/')) {
       return Promise.resolve({
         redirectLocation: '/recipe/abc-123/some-slug',
         statusCode: 302,
       });
     }
-    if (url.includes('/missing')) {
+    if (request.url.includes('/missing')) {
       return Promise.resolve({statusCode: 404});
     }
     return Promise.resolve({statusCode: 200});
   },
-  render: (_url, options) =>
+  render: (_request, options) =>
     Promise.resolve(
       renderToPipeableStream(createElement('h1', null, 'App page'), options),
     ),
 };
 
-const buildApp = (renderer?: AppSsrRenderer, loader = loadTemplate) => {
+const buildApp = (renderer?: AppSsrRenderer, loader = loadAssets) => {
   const app = express();
   attachSsrRoutes(app, loader, renderer);
   app.use((_req, res) => {
@@ -77,9 +76,28 @@ describe('attachSsrRoutes unified handler', () => {
     const res = await request(buildApp(fakeRenderer)).get('/privacy');
 
     expect(res.status).toBe(200);
-    expect(res.text).toContain('<div id="root">');
     expect(res.text).toContain('App page');
     expect(res.headers['cache-control']).toBe('public, max-age=60');
+  });
+
+  test('hands the renderer the request URL, cookie header, and document assets', async () => {
+    const seen: Parameters<AppSsrRenderer['query']>[0][] = [];
+    const spying: AppSsrRenderer = {
+      query: request => {
+        seen.push(request);
+        return Promise.resolve({statusCode: 200});
+      },
+      render: fakeRenderer.render,
+    };
+
+    await request(buildApp(spying))
+      .get('/privacy')
+      .set('Cookie', 'session=abc');
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.url).toContain('/privacy');
+    expect(seen[0]?.cookieHeader).toBe('session=abc');
+    expect(seen[0]?.assets).toEqual(assets);
   });
 
   test('serves personalized requests as private, never shared-cached', async () => {
@@ -99,6 +117,13 @@ describe('attachSsrRoutes unified handler', () => {
     expect(res.text).toContain('App page');
   });
 
+  test('answers HEAD through the same handler, with the GET status and no body', async () => {
+    const res = await request(buildApp(fakeRenderer)).head('/missing');
+
+    expect(res.status).toBe(404);
+    expect(res.text).toBe('');
+  });
+
   test('answers redirect results from the handler without rendering', async () => {
     const res = await request(buildApp(fakeRenderer)).get(
       '/recipes/abc-123/some-slug',
@@ -108,8 +133,8 @@ describe('attachSsrRoutes unified handler', () => {
     expect(res.headers['location']).toBe('/recipe/abc-123/some-slug');
   });
 
-  test('falls through to the SPA when the document template is unavailable', async () => {
-    const res = await request(buildApp(fakeRenderer, loadNoTemplate)).get(
+  test('falls through to the SPA when the built document is unavailable', async () => {
+    const res = await request(buildApp(fakeRenderer, loadNoAssets)).get(
       '/privacy',
     );
 
@@ -117,7 +142,7 @@ describe('attachSsrRoutes unified handler', () => {
     expect(res.text).toContain('SPA fallback');
   });
 
-  test('ignores non-GET requests', async () => {
+  test('ignores non-GET/HEAD requests', async () => {
     const res = await request(buildApp(fakeRenderer)).post('/privacy');
 
     expect(res.status).toBe(200);
@@ -134,6 +159,72 @@ describe('attachSsrRoutes unified handler', () => {
 
     expect(res.status).toBe(500);
   });
+
+  test('answers a shell render error with a plain 500', async () => {
+    const Throwing = (): never => {
+      throw new Error('render boom');
+    };
+    const shellFailing: AppSsrRenderer = {
+      query: () => Promise.resolve({statusCode: 200}),
+      render: (_request, options) =>
+        Promise.resolve(renderToPipeableStream(createElement(Throwing), options)),
+    };
+
+    const res = await request(buildApp(shellFailing)).get('/privacy');
+
+    expect(res.status).toBe(500);
+    expect(res.text).toContain('Something went wrong');
+  });
+
+  test('surfaces a rejected render to the error handler', async () => {
+    const renderFailing: AppSsrRenderer = {
+      query: () => Promise.resolve({statusCode: 200}),
+      render: () => Promise.reject(new Error('render unavailable')),
+    };
+
+    const res = await request(buildApp(renderFailing)).get('/privacy');
+
+    expect(res.status).toBe(500);
+  });
+
+  test('completes the response when a suspended boundary fails after the shell', async () => {
+    let rejectSuspended: ((error: Error) => void) | undefined;
+    const suspended = new Promise<never>((_resolve, reject) => {
+      rejectSuspended = reject;
+    });
+    const Lazy = (): never => {
+      throw suspended;
+    };
+    const lateFailing: AppSsrRenderer = {
+      query: () => Promise.resolve({statusCode: 200}),
+      render: (_request, options) =>
+        Promise.resolve(
+          renderToPipeableStream(
+            createElement(
+              Suspense,
+              {fallback: createElement('p', null, 'Loading')},
+              createElement(Lazy),
+            ),
+            {
+              ...options,
+              onShellReady() {
+                options.onShellReady();
+                // Fail the boundary only once the shell is out, so
+                // the error lands after headers were sent.
+                setTimeout(() => {
+                  rejectSuspended?.(new Error('late failure'));
+                }, 5);
+              },
+            },
+          ),
+        ),
+    };
+
+    const res = await request(buildApp(lateFailing)).get('/privacy');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('Loading');
+  });
 });
 
 describe('attachSsrRoutes renderer loading', () => {
@@ -143,18 +234,22 @@ describe('attachSsrRoutes renderer loading', () => {
     process.env = {...originalEnv};
   });
 
+  const buildBundleApp = () => {
+    const app = express();
+    attachSsrRoutes(app, loadAssets);
+    app.use((_req, res) => {
+      res.status(200).type('text/html').send('<html>SPA fallback</html>');
+    });
+    return app;
+  };
+
   test('loads the bundled app renderer named by SSR_RENDERER_BUNDLE_PATH', async () => {
     process.env['SSR_PUBLIC_RECIPE'] = '1';
     process.env['SSR_RENDERER_BUNDLE_PATH'] = fileURLToPath(
       new URL('../../test/fixtures/fakeSsrBundle.ts', import.meta.url),
     );
-    const app = express();
-    attachSsrRoutes(app);
-    app.use((_req, res) => {
-      res.status(200).type('text/html').send('<html>SPA fallback</html>');
-    });
 
-    const res = await request(app).get('/privacy');
+    const res = await request(buildBundleApp()).get('/privacy');
 
     expect(res.status).toBe(200);
     expect(res.text).toContain('Bundled app page');
@@ -165,15 +260,32 @@ describe('attachSsrRoutes renderer loading', () => {
     process.env['SSR_RENDERER_BUNDLE_PATH'] = fileURLToPath(
       new URL('../../test/fixtures/fakeSsrBundle.ts', import.meta.url),
     );
-    const app = express();
-    attachSsrRoutes(app);
-    app.use((_req, res) => {
-      res.status(200).type('text/html').send('<html>SPA fallback</html>');
-    });
 
-    const res = await request(app).get('/recipes/abc-123/some-slug');
+    const res = await request(buildBundleApp()).get('/recipes/abc-123/some-slug');
 
     expect(res.status).toBe(302);
     expect(res.headers['location']).toBe('/recipe/from-bundle');
+  });
+
+  test('falls through to the SPA when the bundle cannot be loaded', async () => {
+    process.env['SSR_PUBLIC_RECIPE'] = '1';
+    process.env['SSR_RENDERER_BUNDLE_PATH'] = fileURLToPath(
+      new URL('../../test/fixtures/no-such-bundle.mjs', import.meta.url),
+    );
+
+    const res = await request(buildBundleApp()).get('/privacy');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('SPA fallback');
+  });
+
+  test('falls through to the SPA when no bundle is configured', async () => {
+    process.env['SSR_PUBLIC_RECIPE'] = '1';
+    delete process.env['SSR_RENDERER_BUNDLE_PATH'];
+
+    const res = await request(buildBundleApp()).get('/privacy');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('SPA fallback');
   });
 });
