@@ -19,7 +19,7 @@ import {
  * ssrEntry.tsx declares the same shape — the renderer is loaded as
  * a built bundle, so the contract is structural).
  */
-export type AppSsrRequest = {
+type AppSsrRequest = {
   assets: SsrDocumentAssets;
   cookieHeader?: string;
   url: string;
@@ -93,7 +93,14 @@ const pipeSsrStream = async (
         }
       },
       onError() {
-        if (!res.headersSent) {
+        // Before the shell, an error still owns the response: it
+        // becomes a plain 500. Once the shell is ready the status
+        // is committed — a late boundary error is handled in-stream
+        // by React (the boundary switches to client rendering), so
+        // the status the handler decided stands. (React may not
+        // have flushed a byte yet at that point, so headersSent
+        // alone cannot tell the two apart.)
+        if (!shellReady && !res.headersSent) {
           res.set('Cache-Control', 'no-store');
           res.status(500);
         }
