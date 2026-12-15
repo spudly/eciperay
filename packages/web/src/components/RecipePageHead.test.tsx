@@ -42,7 +42,7 @@ describe('RecipePageHead', () => {
     expect(
       document.head.querySelector('link[rel="canonical"]'),
     ).toHaveAttribute('href', 'https://www.eciperay.com/recipe/r1/seo-pasta');
-    const jsonLd = document.head.querySelector(
+    const jsonLd = document.querySelector(
       'script[type="application/ld+json"]',
     );
     expect(jsonLd?.textContent).toContain('"@type":"Recipe"');
@@ -93,11 +93,11 @@ describe('RecipePageHead', () => {
 
     await waitFor(() => {
       expect(
-        document.head.querySelector('script[type="application/ld+json"]'),
+        document.querySelector('script[type="application/ld+json"]'),
       ).toBeTruthy();
     });
     expect(
-      document.head.querySelector('script[type="application/ld+json"]')
+      document.querySelector('script[type="application/ld+json"]')
         ?.textContent,
     ).toContain('AggregateRating');
   });

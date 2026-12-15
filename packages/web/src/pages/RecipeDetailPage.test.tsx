@@ -679,7 +679,7 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
       'http://localhost:3000/recipe/recipe-uuid-1/test-recipe',
     );
     expect(
-      document.head.querySelector('script[type="application/ld+json"]')
+      document.querySelector('script[type="application/ld+json"]')
         ?.textContent,
     ).toContain('"@type":"Recipe"');
   });
@@ -761,10 +761,33 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
   });
 
   test('loads by ID and canonicalizes when slug param is missing', async () => {
-    await renderPublicAt('/recipe/recipe-uuid-1');
+    // The bare-ID form must end on the canonical slugged URL (#984):
+    // the public response's slugMismatch flag is only set for a
+    // supplied-but-wrong slug, so this asserts the final location,
+    // not just that the recipe rendered somewhere.
+    await renderWithProviders(
+      <>
+        <Routes>
+          <Route
+            path="/recipe/:id/:slug"
+            element={<RecipeDetailPage />}
+          />
+          <Route
+            path="/recipe/:id"
+            element={<RecipeDetailPage />}
+          />
+        </Routes>
+        <LocationProbe />
+      </>,
+      {route: '/recipe/recipe-uuid-1', withAuth: false},
+    );
+
     await waitFor(() => {
-      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/recipe/recipe-uuid-1/test-recipe',
+      );
     });
+    expect(screen.getByText('Test Recipe')).toBeInTheDocument();
   });
 
   test('shows loading state while fetching', async () => {

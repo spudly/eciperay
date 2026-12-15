@@ -37,6 +37,7 @@ import {AppShell} from '../components/AppShell.js';
 import {RecipePageHead} from '../components/RecipePageHead.js';
 import {RouteErrorView} from '../components/RouteErrorView.js';
 import {eciperay} from '../lib/api.js';
+import {useDocumentOrigin} from '../lib/documentOrigin.js';
 import {recipeViewHistoryStorage} from '../lib/recipeViewHistoryStorage.js';
 
 import {RecipeDetailHost} from './RecipeDetailHost.js';
@@ -83,6 +84,7 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const shareToken = searchParams.get('t') ?? undefined;
+  const origin = useDocumentOrigin();
   const {session} = useAuth();
   const logger = useAnalyticsLogger();
   const [servings, setServings] = useState<number | null>(null);
@@ -328,9 +330,14 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
 
   if (publicRoute) {
     // Slug-canonical redirect (from the retired public host): the
-    // public response names the canonical slug; a stale slug replaces
-    // to it, preserving the share token and any other query params.
-    if (publicQuery.data?.slugMismatch && publicQuery.data.canonicalSlug !== slug) {
+    // public response names the canonical slug; any URL whose slug
+    // differs replaces to it — a stale slug AND the bare-ID form
+    // (no slug at all: the response's slugMismatch flag only covers
+    // a supplied-but-wrong slug, so comparing the canonical slug
+    // against the route slug directly is what canonicalizes bare
+    // IDs, #984) — preserving the share token and any other query
+    // params.
+    if (publicQuery.data && publicQuery.data.canonicalSlug !== slug) {
       const nextParams = new URLSearchParams(searchParams);
       const query = nextParams.toString();
       return (
@@ -377,7 +384,7 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   const head = publicRoute && headRecipe && headSlug ? (
     <RecipePageHead
       recipe={headRecipe}
-      canonicalUrl={buildRecipePermalink(window.location.origin, {
+      canonicalUrl={buildRecipePermalink(origin, {
         id: headRecipe.id,
         slug: headSlug,
       })}
