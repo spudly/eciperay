@@ -36,7 +36,7 @@ const makeContext = (
   ...overrides,
 });
 
-const callLoader = (
+const callLoader = async (
   context: SsrLoaderContext | undefined,
   url: string,
   params: Record<string, string | undefined>,
@@ -164,7 +164,7 @@ describe('recipeSsrLoader', () => {
       access_token: 'token-1',
       user: {id: 'user-1'},
     } as unknown as Session;
-    const fetchMock = vi.fn((url: string) => {
+    const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
       if (url.includes('/public/recipes/')) {
         return Promise.resolve(jsonResponse(publicRecipeBody));
       }
@@ -195,12 +195,10 @@ describe('recipeSsrLoader', () => {
       ]),
     ).toEqual(publicRecipeBody);
     const publicCall = fetchMock.mock.calls.find(([url]) =>
-      String(url).includes('/public/recipes/'),
+      url.includes('/public/recipes/'),
     );
     expect(
-      (publicCall?.[1] as {headers: Record<string, string>}).headers[
-        'Authorization'
-      ],
+      new Headers(publicCall?.[1]?.headers).get('Authorization'),
     ).toBe('Bearer token-1');
     expect(context.statusCodeOverride).toBeUndefined();
   });
