@@ -121,7 +121,9 @@ describe('attachSsrRoutes unified handler', () => {
     const res = await request(buildApp(fakeRenderer)).head('/missing');
 
     expect(res.status).toBe(404);
-    expect(res.text).toBe('');
+    // supertest leaves `text` unset for HEAD responses — there is
+    // no body to parse — so an absent body is the empty-body proof.
+    expect(res.text ?? '').toBe('');
   });
 
   test('answers redirect results from the handler without rendering', async () => {
@@ -192,7 +194,15 @@ describe('attachSsrRoutes unified handler', () => {
     const suspended = new Promise<never>((_resolve, reject) => {
       rejectSuspended = reject;
     });
+    // A well-behaved suspender: it throws the promise while it is
+    // pending and the error itself once it has rejected. (Throwing
+    // the rejected promise again on React's retry makes React loop
+    // on it and the response never completes.)
+    let failure: Error | undefined;
     const Lazy = (): never => {
+      if (failure) {
+        throw failure;
+      }
       throw suspended;
     };
     const lateFailing: AppSsrRenderer = {
@@ -208,11 +218,12 @@ describe('attachSsrRoutes unified handler', () => {
             {
               ...options,
               onShellReady() {
-                options.onShellReady();
+                options.onShellReady?.();
                 // Fail the boundary only once the shell is out, so
                 // the error lands after headers were sent.
                 setTimeout(() => {
-                  rejectSuspended?.(new Error('late failure'));
+                  failure = new Error('late failure');
+                  rejectSuspended?.(failure);
                 }, 5);
               },
             },
