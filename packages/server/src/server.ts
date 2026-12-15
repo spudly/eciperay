@@ -107,9 +107,9 @@ export const createApp = ({
   });
   app.use(API_PREFIX, api);
   attachSeoRoutes(app, queryFn);
-  // SSR routes attach before the web static/SPA fallback so an enabled
-  // SSR route wins over the SPA catch-all for its path (#304).
-  attachSsrRoutes(app, queryFn);
+  // The SSR handler attaches before the web static/SPA fallback so
+  // an enabled SSR render wins over the SPA catch-all (#984).
+  attachSsrRoutes(app);
   app.use(handleUnexpectedError);
 
   if (serveWeb) {

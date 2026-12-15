@@ -10,18 +10,14 @@ import type {SsrDocumentTemplate} from '../../lib/ssrDocumentTemplate.js';
 
 /**
  * Stream one SSR render inside the built SPA document (#793): the
- * shared document streamer for every row of the SSR route table
- * (ssrRouteTable.ts, #984 tranche T1) — each route's serve function
- * supplies its own `startRender`, and this function owns the
- * streaming discipline for all of them. The template head goes out
- * first, the rendered page stream pipes into `#root`, and the
- * template tail (carrying the client bundle's module script tag)
- * closes the document. Status and cache headers are the
- * caller's — set before calling. Render error callbacks keep the
- * routes' existing discipline: a shell error before anything was sent
- * becomes a plain non-cacheable 500; the caller must have set a
- * `no-store` cache header path for that case (the callbacks here reset
- * Cache-Control to no-store before sending).
+ * shared document streamer for the one SSR handler
+ * (attachSsrRoutes.ts, #984) — the caller supplies `startRender`,
+ * and this function owns the streaming discipline. The template
+ * head goes out first, the rendered page stream pipes into `#root`,
+ * and the template tail (carrying the client bundle's module script
+ * tag) closes the document. Status and cache headers are the
+ * caller's — set before calling. A shell error before anything was
+ * sent becomes a plain non-cacheable 500.
  */
 export const streamSsrDocument = async (
   res: Response,

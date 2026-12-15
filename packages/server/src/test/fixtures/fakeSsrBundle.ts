@@ -1,17 +1,24 @@
-// Test stand-in for the bundled SSR runtime entry (dist-ssr/
-// renderPublicRecipe.mjs, built by scripts/buildSsrBundle.ts): same export
-// shape, minimal render so attachSsrRoutes tests can prove the bundle path
-// is loaded when SSR_RENDERER_BUNDLE_PATH names it.
+// Test stand-in for the bundled SSR entry (dist-ssr/renderApp.mjs,
+// built by scripts/buildSsrBundle.ts): same export shape, minimal
+// render so attachSsrRoutes tests can prove the bundle path is
+// loaded when SSR_RENDERER_BUNDLE_PATH names it.
 import {createElement} from 'react';
 import {renderToPipeableStream} from 'react-dom/server';
 
-import type {PublicRecipeStreamRenderer} from '../../routes/ssr/servePublicRecipePage.js';
+import type {AppSsrRenderer} from '../../routes/ssr/attachSsrRoutes.js';
 
-export const renderPublicRecipeStreamDeterministic: PublicRecipeStreamRenderer =
-  (body, options) =>
+export const appSsrRenderer: AppSsrRenderer = {
+  query: url =>
+    Promise.resolve(
+      url.includes('/recipes/')
+        ? {redirectLocation: '/recipe/from-bundle', statusCode: 302}
+        : {statusCode: 200},
+    ),
+  render: (_url, options) =>
     Promise.resolve(
       renderToPipeableStream(
-        createElement('h1', null, `Bundled: ${body.recipe.title}`),
+        createElement('h1', null, 'Bundled app page'),
         options,
       ),
-    );
+    ),
+};

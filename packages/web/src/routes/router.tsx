@@ -1,7 +1,14 @@
+import type {ReactElement} from 'react';
 import {
   createBrowserRouter,
+  createStaticHandler,
+  createStaticRouter,
   Navigate,
+  redirect,
+  StaticRouterProvider,
+  type LoaderFunction,
   type RouteObject,
+  type StaticHandlerContext,
 } from 'react-router-dom';
 
 import {AdminGuard} from '../components/AdminGuard.js';
@@ -73,15 +80,6 @@ const authenticatedAppRoutes = [
       />
     ),
   },
-  {path: '/recipes/:recipeId', element: <RecipeDetailPage />},
-  // The canonical slugged detail route (#419): the bare route above
-  // stays so existing links resolve, and the page canonicalizes it to
-  // this form once the recipe loads. Static subroutes (edit, cook,
-  // tweak-ai) outrank the :slug segment in route matching, so
-  // buildRecipePath disambiguates a slug equal to one of them
-  // (cook → cook-recipe) — canonical detail paths never collide with
-  // the action routes below.
-  {path: '/recipes/:recipeId/:slug', element: <RecipeDetailPage />},
   {path: '/recipes/:recipeId/edit', element: <EditRecipePage />},
   {
     path: '/recipes/:recipeId/versions/:versionId/edit',
@@ -123,10 +121,20 @@ const adminRoutes = [
   },
 ];
 
-// The one route tree, shared by both routers (#984 tranche T1): the
-// browser router below renders it on the client, and the static
-// route tree in staticRouter.tsx renders the same routes on the
-// server. Defining the routes once keeps the two from drifting.
+// Redirect for the app recipe path: sends /recipes/:id[/:slug] to
+// the one canonical recipe route, keeping the query string. A
+// loader redirect (not a rendered <Navigate>) so the static
+// handler answers it with a real redirect response on the server.
+const redirectAppRecipe: LoaderFunction = ({params, request}) => {
+  const {search} = new URL(request.url);
+  const target = params['slug']
+    ? `/recipe/${params['recipeId'] ?? ''}/${params['slug']}`
+    : `/recipe/${params['recipeId'] ?? ''}`;
+  return redirect(`${target}${search}`);
+};
+
+// The one route tree (#984): every page lives here once, and the
+// router exported below renders it on the client and the server.
 export const routes: RouteObject[] = [
   {
     element: <RootLayout />,
@@ -140,12 +148,13 @@ export const routes: RouteObject[] = [
       {path: '/privacy', element: <PrivacyPolicyPage />},
       {path: '/privacy/consent', element: <ConsentPreferencesHost />},
       {path: '/terms', element: <TermsOfServicePage />},
-      // The public permalink and the app detail routes below render
-      // the ONE unified recipe page host (#649): viewer treatment is
-      // decided inside it from auth + access, so a signed-in viewer
-      // following a public link gets the signed-in treatment of the
-      // same page instead of a separate public page.
-      {path: '/recipe/:id/:slug', element: <RecipeDetailPage />},
+      // The ONE recipe route (#984 fix round): the canonical
+      // permalink renders the unified recipe page host (#649) for
+      // every viewer; the slug is optional so the bare-ID form is
+      // the same route, not a second one. The app path below only
+      // redirects here — it never renders the page.
+      {path: '/recipe/:id/:slug?', element: <RecipeDetailPage />},
+      {path: '/recipes/:recipeId/:slug?', loader: redirectAppRecipe},
       {path: '/recipes', element: <RecipesRoute />},
       {path: '/', element: <HomeEntry />},
       {
@@ -162,4 +171,30 @@ export const routes: RouteObject[] = [
   },
 ];
 
-export const router = createBrowserRouter(routes);
+export const staticHandler = createStaticHandler(routes);
+
+export const createAppStaticRouter = (
+  context: StaticHandlerContext,
+): ReturnType<typeof createStaticRouter> =>
+  createStaticRouter(routes, context);
+
+export const StaticAppRouter = ({
+  context,
+}: {
+  context: StaticHandlerContext;
+}): ReactElement => (
+  <StaticRouterProvider
+    router={createAppStaticRouter(context)}
+    context={context}
+  />
+);
+
+// The router for how this module was loaded (#984 fix round): a
+// browser router in the browser, the static handler on the server
+// (a static router is created per request from a handler context —
+// see createAppStaticRouter). The client entry uses `router` as the
+// browser router it always runs with.
+export const router =
+  typeof window === 'undefined'
+    ? staticHandler
+    : createBrowserRouter(routes);

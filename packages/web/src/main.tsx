@@ -2,14 +2,13 @@ import {resolveLocale} from '@eciperay/client';
 import {QueryClient} from '@tanstack/react-query';
 import {StrictMode} from 'react';
 import {createRoot, hydrateRoot} from 'react-dom/client';
-import {RouterProvider} from 'react-router-dom';
+import {createBrowserRouter, RouterProvider} from 'react-router-dom';
 
 import {AppProviders} from './components/AppProviders.js';
 import {createI18n} from './i18n/i18n.js';
 import {analytics} from './lib/analytics.js';
 import {onAuthenticated, onSignedOut} from './lib/authSessionLifecycle.js';
 import {feedbackShortcutStorage} from './lib/feedbackShortcutStorage.js';
-import {isSsrPreRenderedRoot} from './lib/isSsrPreRenderedRoot.js';
 import {supabase} from './lib/supabase.js';
 import {router} from './routes/router.js';
 
@@ -34,15 +33,16 @@ if (root) {
         queryClient={queryClient}
         supabase={supabase}
       >
-        <RouterProvider router={router} />
+        <RouterProvider
+          router={router as ReturnType<typeof createBrowserRouter>}
+        />
       </AppProviders>
     </StrictMode>
   );
-  // #984 tranche T1: hydrate when the full-app SSR document
-  // pre-rendered this root (it marks the root — see
-  // isSsrPreRenderedRoot); every other root, including the bespoke
-  // SSR routes' fragments, keeps the client render it has today.
-  if (isSsrPreRenderedRoot(root)) {
+  // Every page is server-rendered (#984): a document the server
+  // rendered arrives with content inside #root and is hydrated; an
+  // empty root is a client-only document and renders fresh.
+  if (root.hasChildNodes()) {
     hydrateRoot(root, app);
   } else {
     createRoot(root).render(app);

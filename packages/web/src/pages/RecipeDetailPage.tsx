@@ -43,10 +43,12 @@ import {RecipeDetailHost} from './RecipeDetailHost.js';
 import {RecipeGuestHost} from './RecipeGuestHost.js';
 
 /**
- * The ONE recipe page host (#649 tranche 2): both recipe routes — the
- * public permalink `/recipe/:id/:slug` and the app route
- * `/recipes/:recipeId[/:slug]` — render this component, and it renders
- * the design system's single RecipeDetailPage for every viewer. What
+ * The ONE recipe page host (#649 tranche 2): the single recipe
+ * route — the canonical permalink `/recipe/:id/:slug?` — renders
+ * this component, and it renders the design system's single
+ * RecipeDetailPage for every viewer. (The app path
+ * `/recipes/:recipeId[/:slug]` only redirects to the canonical
+ * route; it is not a second rendering route, #984.) What
  * changes with auth and access is only the form and the actions:
  *
  * - Owner → the owner form (RecipeDetailHost: edit, versions, sharing,
@@ -536,11 +538,9 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
 };
 
 /**
- * Route entry for both recipe routes: the public permalink route
- * (`/recipe/:id/:slug`, outside the app layout, so the unified page
- * supplies its own shell) and the app route
- * (`/recipes/:recipeId[/:slug]`, inside the layout's shell). Both
- * render the one unified host above.
+ * Route entry for the one recipe route: the canonical permalink
+ * (`/recipe/:id/:slug?`, outside the app layout, so the unified
+ * page supplies its own shell) renders the one unified host above.
  */
 export const RecipeDetailPage = () => {
   const params = useParams();

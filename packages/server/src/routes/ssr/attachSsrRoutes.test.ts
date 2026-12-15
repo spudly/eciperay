@@ -1,58 +1,17 @@
 import {fileURLToPath} from 'node:url';
 
-import {jest} from '@jest/globals';
-import type {PipeableStream} from 'react-dom/server';
+import {createElement} from 'react';
+import {renderToPipeableStream} from 'react-dom/server';
 import express from 'express';
 import request from 'supertest';
 
-import {makeQueryResult} from '../../test/fixtures/queryResult.js';
-import {makeRecipeDetailRow} from '../../test/fixtures/recipeRow.js';
-import {createMockQuery} from '../../test/mockQuery.js';
+import {
+  resetSsrDocumentTemplateCache,
+  type SsrDocumentTemplate,
+  type SsrDocumentTemplateLoader,
+} from '../../lib/ssrDocumentTemplate.js';
 
-import type {PublicRecipeStreamRenderer} from './servePublicRecipePage.js';
-import type {RecipesStreamRenderer} from './serveRecipesPage.js';
-
-const mockQuery = createMockQuery();
-
-// Stand-in for the source renderer so the loader's source branch can be
-// exercised without rendering the DS graph (the real source render is
-// covered by renderPublicRecipe.test.ts).
-const fakeSourceRender: PublicRecipeStreamRenderer = (body, options) => {
-  queueMicrotask(() => options.onShellReady?.());
-  return Promise.resolve({
-    pipe(dest: NodeJS.WritableStream) {
-      dest.end(`<html><body>Source: ${body.recipe.title}</body></html>`);
-      return dest;
-    },
-  } as unknown as PipeableStream);
-};
-
-jest.unstable_mockModule('../../lib/renderPublicRecipe.js', () => ({
-  renderPublicRecipeStream: fakeSourceRender,
-  renderPublicRecipeStreamDeterministic: fakeSourceRender,
-}));
-
-const fakeSourceRecipesRender: RecipesStreamRenderer = (data, options) => {
-  queueMicrotask(() => options.onShellReady?.());
-  return Promise.resolve({
-    pipe(dest: NodeJS.WritableStream) {
-      dest.end(
-        `<html><body>Source recipes: ${data.discovery.map(recipe => recipe.title).join(', ')}</body></html>`,
-      );
-      return dest;
-    },
-  } as unknown as PipeableStream);
-};
-
-jest.unstable_mockModule('../../lib/renderRecipes.js', () => ({
-  renderRecipesStream: fakeSourceRecipesRender,
-  renderRecipesStreamDeterministic: fakeSourceRecipesRender,
-}));
-
-const {attachSsrRoutes} = await import('./attachSsrRoutes.js');
-const {resetSsrDocumentTemplateCache} = await import(
-  '../../lib/ssrDocumentTemplate.js'
-);
+import {attachSsrRoutes, type AppSsrRenderer} from './attachSsrRoutes.js';
 
 // #793: SSR streams inside the built SPA document; the fixture stands
 // in for packages/web/dist/index.html.
@@ -61,23 +20,37 @@ process.env['SSR_DOCUMENT_TEMPLATE_PATH'] = fileURLToPath(
 );
 resetSsrDocumentTemplateCache();
 
-const mockPublicRecipeQueries = () => {
-  const row = makeRecipeDetailRow({
-    visibility: 'public',
-    slug: 'pasta',
-    user_id: 'owner-uuid',
-  });
-  mockQuery.mockImplementation(((sql: string) => {
-    if (sql.includes('recipe_ratings rr')) {
-      return Promise.resolve(makeQueryResult([]));
+const template: SsrDocumentTemplate = {
+  head: '<html><body><div id="root">',
+  tail: '</div></body></html>',
+};
+const loadTemplate: SsrDocumentTemplateLoader = () =>
+  Promise.resolve(template);
+const loadNoTemplate: SsrDocumentTemplateLoader = () =>
+  Promise.resolve(null);
+
+const fakeRenderer: AppSsrRenderer = {
+  query: url => {
+    if (url.includes('/recipes/')) {
+      return Promise.resolve({
+        redirectLocation: '/recipe/abc-123/some-slug',
+        statusCode: 302,
+      });
     }
-    return Promise.resolve(makeQueryResult([row]));
-  }) as typeof mockQuery);
+    if (url.includes('/missing')) {
+      return Promise.resolve({statusCode: 404});
+    }
+    return Promise.resolve({statusCode: 200});
+  },
+  render: (_url, options) =>
+    Promise.resolve(
+      renderToPipeableStream(createElement('h1', null, 'App page'), options),
+    ),
 };
 
-const buildGateApp = () => {
+const buildApp = (renderer?: AppSsrRenderer, loader = loadTemplate) => {
   const app = express();
-  attachSsrRoutes(app, mockQuery);
+  attachSsrRoutes(app, loader, renderer);
   app.use((_req, res) => {
     res.status(200).type('text/html').send('<html>SPA fallback</html>');
   });
@@ -87,15 +60,79 @@ const buildGateApp = () => {
 describe('attachSsrRoutes gate', () => {
   test('attaches nothing when SSR_PUBLIC_RECIPE is unset and no renderer is injected', async () => {
     const app = express();
-    attachSsrRoutes(app, mockQuery);
+    attachSsrRoutes(app);
     app.use((_req, res) => {
       res.status(200).type('text/html').send('<html>SPA fallback</html>');
     });
 
-    const res = await request(app).get('/recipe/11111111-1111-4111-8111-111111111111/pasta');
+    const res = await request(app).get('/privacy');
 
     expect(res.status).toBe(200);
     expect(res.text).toContain('SPA fallback');
+  });
+});
+
+describe('attachSsrRoutes unified handler', () => {
+  test('renders any page through the injected app renderer', async () => {
+    const res = await request(buildApp(fakeRenderer)).get('/privacy');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('<div id="root">');
+    expect(res.text).toContain('App page');
+    expect(res.headers['cache-control']).toBe('public, max-age=60');
+  });
+
+  test('serves personalized requests as private, never shared-cached', async () => {
+    const res = await request(buildApp(fakeRenderer))
+      .get('/profile')
+      .set('Cookie', 'session=abc');
+
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('private, no-store');
+    expect(res.headers['vary']).toBe('Cookie');
+  });
+
+  test('passes the handler status through for unknown pages', async () => {
+    const res = await request(buildApp(fakeRenderer)).get('/missing');
+
+    expect(res.status).toBe(404);
+    expect(res.text).toContain('App page');
+  });
+
+  test('answers redirect results from the handler without rendering', async () => {
+    const res = await request(buildApp(fakeRenderer)).get(
+      '/recipes/abc-123/some-slug',
+    );
+
+    expect(res.status).toBe(302);
+    expect(res.headers['location']).toBe('/recipe/abc-123/some-slug');
+  });
+
+  test('falls through to the SPA when the document template is unavailable', async () => {
+    const res = await request(buildApp(fakeRenderer, loadNoTemplate)).get(
+      '/privacy',
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('SPA fallback');
+  });
+
+  test('ignores non-GET requests', async () => {
+    const res = await request(buildApp(fakeRenderer)).post('/privacy');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('SPA fallback');
+  });
+
+  test('surfaces renderer failures to the error handler', async () => {
+    const failing: AppSsrRenderer = {
+      query: () => Promise.reject(new Error('boom')),
+      render: fakeRenderer.render,
+    };
+
+    const res = await request(buildApp(failing)).get('/privacy');
+
+    expect(res.status).toBe(500);
   });
 });
 
@@ -106,79 +143,37 @@ describe('attachSsrRoutes renderer loading', () => {
     process.env = {...originalEnv};
   });
 
-  test('loads the bundled renderer named by SSR_RENDERER_BUNDLE_PATH', async () => {
+  test('loads the bundled app renderer named by SSR_RENDERER_BUNDLE_PATH', async () => {
     process.env['SSR_PUBLIC_RECIPE'] = '1';
     process.env['SSR_RENDERER_BUNDLE_PATH'] = fileURLToPath(
       new URL('../../test/fixtures/fakeSsrBundle.ts', import.meta.url),
     );
-    mockPublicRecipeQueries();
+    const app = express();
+    attachSsrRoutes(app);
+    app.use((_req, res) => {
+      res.status(200).type('text/html').send('<html>SPA fallback</html>');
+    });
 
-    const res = await request(buildGateApp()).get(
-      '/recipe/11111111-1111-4111-8111-111111111111/pasta',
-    );
-
-    expect(res.status).toBe(200);
-    expect(res.text).toContain('Bundled: Test Recipe');
-  });
-
-  test('loads the source renderer when no bundle path is configured', async () => {
-    process.env['SSR_PUBLIC_RECIPE'] = '1';
-    delete process.env['SSR_RENDERER_BUNDLE_PATH'];
-    mockPublicRecipeQueries();
-
-    const res = await request(buildGateApp()).get(
-      '/recipe/11111111-1111-4111-8111-111111111111/pasta',
-    );
+    const res = await request(app).get('/privacy');
 
     expect(res.status).toBe(200);
-    expect(res.text).toContain('Source: Test Recipe');
-  });
-});
-
-describe('attachSsrRoutes recipes renderer loading', () => {
-  const originalEnv = {...process.env};
-
-  afterEach(() => {
-    process.env = {...originalEnv};
+    expect(res.text).toContain('Bundled app page');
   });
 
-  test('loads the bundled recipes renderer sibling to SSR_RENDERER_BUNDLE_PATH', async () => {
+  test('the bundled renderer redirect result is answered as a redirect', async () => {
     process.env['SSR_PUBLIC_RECIPE'] = '1';
     process.env['SSR_RENDERER_BUNDLE_PATH'] = fileURLToPath(
       new URL('../../test/fixtures/fakeSsrBundle.ts', import.meta.url),
     );
-    mockQuery.mockResolvedValue(
-      makeQueryResult([
-        makeRecipeDetailRow({
-          visibility: 'public',
-          slug: 'pasta',
-          user_id: 'owner-uuid',
-        }),
-      ]),
-    );
+    const app = express();
+    attachSsrRoutes(app);
+    app.use((_req, res) => {
+      res.status(200).type('text/html').send('<html>SPA fallback</html>');
+    });
 
-    const res = await request(buildGateApp()).get('/recipes');
+    const res = await request(app).get('/recipes/abc-123/some-slug');
 
-    expect(res.status).toBe(200);
-    expect(res.text).toContain('Bundled recipes: Test Recipe');
-  });
-
-  test('loads the source recipes renderer when no bundle path is configured', async () => {
-    process.env['SSR_PUBLIC_RECIPE'] = '1';
-    delete process.env['SSR_RENDERER_BUNDLE_PATH'];
-    mockQuery.mockResolvedValue(
-      makeQueryResult([
-        makeRecipeDetailRow({
-          visibility: 'public',
-          slug: 'pasta',
-          user_id: 'owner-uuid',
-        }),
-      ]),
-    );
-
-    const res = await request(buildGateApp()).get('/recipes');
-
-    expect(res.status).toBe(200);
-    expect(res.text).toContain('Source recipes: Test Recipe');
+    expect(res.status).toBe(302);
+    expect(res.headers['location']).toBe('/recipe/from-bundle');
   });
 });
