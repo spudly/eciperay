@@ -34,6 +34,19 @@ type AuthProviderProps = {
   onAuthenticated?: (session: Session) => Promise<void>;
   /** Called when the user signs out. */
   onSignedOut?: () => Promise<void> | void;
+  /**
+   * The session already resolved before first render, when the host
+   * knows it up front (#984: the SSR layer resolves the session from
+   * the request cookie and the client entry rehydrates it from the
+   * rendered document). When provided — including null for a known
+   * signed-out request — the provider starts settled instead of
+   * loading, so server-rendered auth-dependent branches match the
+   * client's first render. When omitted, the provider starts in the
+   * loading state and settles from the Supabase subscription, as
+   * before. The subscription still runs either way and corrects the
+   * state if the session has moved on since it was resolved.
+   */
+  initialSession?: Session | null;
 };
 
 type AuthLog = (
@@ -46,11 +59,13 @@ const useSupabaseAuth = (
   supabase: SupabaseClient,
   onAuthenticated?: (session: Session) => Promise<void>,
   onSignedOut?: () => Promise<void> | void,
+  initialSession?: Session | null,
 ): AuthContextValue => {
-  const [auth, setAuth] = useState<AuthContextValue>({
-    session: null,
-    isLoading: true,
-  });
+  const [auth, setAuth] = useState<AuthContextValue>(() =>
+    initialSession === undefined
+      ? {session: null, isLoading: true}
+      : {session: initialSession, isLoading: false},
+  );
   const analytics = useAnalytics();
   // The subscription is installed once per supabase client; route its
   // logging through a ref so a swapped analytics client (or the noop
@@ -80,7 +95,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
   children,
   onAuthenticated,
   onSignedOut,
+  initialSession,
 }) => {
-  const auth = useSupabaseAuth(supabase, onAuthenticated, onSignedOut);
+  const auth = useSupabaseAuth(
+    supabase,
+    onAuthenticated,
+    onSignedOut,
+    initialSession,
+  );
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
 };

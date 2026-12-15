@@ -30,6 +30,14 @@ type AppProvidersProps = {
   feedbackStorage?: FeedbackShortcutStorage;
   /** Lingui i18n instance for the tree. */
   i18n: I18n;
+  /**
+   * The session resolved before first render, when the host knows
+   * it (#984: the server resolves it from the request cookie; the
+   * client entry rehydrates it from the rendered document). Passed
+   * through to AuthProvider; omitted on a plain client load, where
+   * the provider settles from the Supabase subscription as before.
+   */
+  initialSession?: Session | null;
   /** Called with the new session when the user becomes authenticated. */
   onAuthenticated?: (session: Session) => Promise<void>;
   /** Called when the user signs out. */
@@ -55,6 +63,7 @@ export const AppProviders = ({
   children,
   feedbackStorage,
   i18n,
+  initialSession,
   onAuthenticated,
   onSignedOut,
   queryClient,
@@ -70,6 +79,7 @@ export const AppProviders = ({
           <AnalyticsProvider analytics={analytics}>
             <AuthProvider
               supabase={supabase}
+              initialSession={initialSession}
               onAuthenticated={onAuthenticated}
               onSignedOut={onSignedOut}
             >
