@@ -30,7 +30,7 @@ import {
 import {createAppStaticRouter, staticHandler} from './routes/router.js';
 
 export type AppSsrQueryResult = {
-  redirectLocation?: string;
+  redirectLocation: string | null;
   statusCode: number;
 };
 
@@ -125,11 +125,11 @@ export const appSsrRenderer: AppSsrRenderer = {
     const result = await prepare(request);
     if ('response' in result) {
       return {
-        redirectLocation: result.response.headers.get('Location') ?? undefined,
+        redirectLocation: result.response.headers.get('Location'),
         statusCode: result.response.status,
       };
     }
-    return {statusCode: result.statusCode};
+    return {redirectLocation: null, statusCode: result.statusCode};
   },
   render: async (request, options) => {
     const result = await prepare(request);

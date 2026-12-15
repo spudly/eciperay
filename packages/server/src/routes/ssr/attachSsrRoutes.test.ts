@@ -37,9 +37,9 @@ const fakeRenderer: AppSsrRenderer = {
       });
     }
     if (request.url.includes('/missing')) {
-      return Promise.resolve({statusCode: 404});
+      return Promise.resolve({redirectLocation: null, statusCode: 404});
     }
-    return Promise.resolve({statusCode: 200});
+    return Promise.resolve({redirectLocation: null, statusCode: 200});
   },
   render: (_request, options) =>
     Promise.resolve(
@@ -85,7 +85,7 @@ describe('attachSsrRoutes unified handler', () => {
     const spying: AppSsrRenderer = {
       query: request => {
         seen.push(request);
-        return Promise.resolve({statusCode: 200});
+        return Promise.resolve({redirectLocation: null, statusCode: 200});
       },
       render: fakeRenderer.render,
     };
@@ -165,7 +165,7 @@ describe('attachSsrRoutes unified handler', () => {
       throw new Error('render boom');
     };
     const shellFailing: AppSsrRenderer = {
-      query: () => Promise.resolve({statusCode: 200}),
+      query: () => Promise.resolve({redirectLocation: null, statusCode: 200}),
       render: (_request, options) =>
         Promise.resolve(renderToPipeableStream(createElement(Throwing), options)),
     };
@@ -178,7 +178,7 @@ describe('attachSsrRoutes unified handler', () => {
 
   test('surfaces a rejected render to the error handler', async () => {
     const renderFailing: AppSsrRenderer = {
-      query: () => Promise.resolve({statusCode: 200}),
+      query: () => Promise.resolve({redirectLocation: null, statusCode: 200}),
       render: () => Promise.reject(new Error('render unavailable')),
     };
 
@@ -196,7 +196,7 @@ describe('attachSsrRoutes unified handler', () => {
       throw suspended;
     };
     const lateFailing: AppSsrRenderer = {
-      query: () => Promise.resolve({statusCode: 200}),
+      query: () => Promise.resolve({redirectLocation: null, statusCode: 200}),
       render: (_request, options) =>
         Promise.resolve(
           renderToPipeableStream(

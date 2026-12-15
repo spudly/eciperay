@@ -12,7 +12,7 @@ export const appSsrRenderer: AppSsrRenderer = {
     Promise.resolve(
       request.url.includes('/recipes/')
         ? {redirectLocation: '/recipe/from-bundle', statusCode: 302}
-        : {statusCode: 200},
+        : {redirectLocation: null, statusCode: 200},
     ),
   render: (_request, options) =>
     Promise.resolve(

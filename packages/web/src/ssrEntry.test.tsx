@@ -51,7 +51,7 @@ describe('appSsrRenderer (#984)', () => {
   test('query reports 200 for a page in the route tree', async () => {
     await expect(
       appSsrRenderer.query(makeRequest('http://localhost/privacy')),
-    ).resolves.toEqual({statusCode: 200});
+    ).resolves.toEqual({redirectLocation: null, statusCode: 200});
   });
 
   test('query reports the redirect for the app recipe path', async () => {
@@ -85,7 +85,7 @@ describe('appSsrRenderer (#984)', () => {
       appSsrRenderer.query(
         makeRequest('http://localhost/recipe/missing-id/any-slug'),
       ),
-    ).resolves.toEqual({statusCode: 404});
+    ).resolves.toEqual({redirectLocation: null, statusCode: 404});
   });
 
   test('render streams the full document for the matched page', async () => {

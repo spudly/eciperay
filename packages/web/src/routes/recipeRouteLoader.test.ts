@@ -82,6 +82,21 @@ describe('recipeSsrLoader', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  test('tolerates a match without an id param', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(publicRecipeBody));
+    vi.stubGlobal('fetch', fetchMock);
+    const context = makeContext();
+
+    const thrown: unknown = await callLoader(
+      context,
+      'http://localhost/recipe/',
+      {},
+    ).catch((error: unknown) => error);
+
+    expect(thrown).toBeInstanceOf(Response);
+    expect(fetchCalls(fetchMock)).toEqual([`${API_BASE}/public/recipes/`]);
+  });
+
   test('prefetches the public recipe under the exact key the page reads', async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(publicRecipeBody));
     vi.stubGlobal('fetch', fetchMock);

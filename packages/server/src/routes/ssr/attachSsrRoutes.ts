@@ -26,7 +26,7 @@ export type AppSsrRequest = {
 };
 
 type AppSsrQueryResult = {
-  redirectLocation?: string;
+  redirectLocation: string | null;
   statusCode: number;
 };
 
@@ -192,7 +192,7 @@ export const attachSsrRoutes = (
         url: requestUrl(req),
       };
       const {redirectLocation, statusCode} = await renderer.query(request);
-      if (redirectLocation !== undefined) {
+      if (redirectLocation !== null) {
         res.redirect(statusCode, redirectLocation);
         return;
       }

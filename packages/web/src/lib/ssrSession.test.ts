@@ -45,6 +45,11 @@ describe('readSessionFromCookieHeader', () => {
     ).toBeNull();
   });
 
+  test('returns null for JSON that is not a session object', () => {
+    expect(readSessionFromCookieHeader(sessionCookie('null'))).toBeNull();
+    expect(readSessionFromCookieHeader(sessionCookie('42'))).toBeNull();
+  });
+
   test('returns null for JSON without an access token', () => {
     expect(
       readSessionFromCookieHeader(sessionCookie(JSON.stringify({user: {}}))),
