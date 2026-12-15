@@ -106,6 +106,7 @@ describe('appSsrRenderer (#984)', () => {
     );
 
     await expect(appSsrRenderer.query(request)).resolves.toEqual({
+      redirectLocation: null,
       statusCode: 200,
     });
     const html = await renderHtml(request);
@@ -130,6 +131,13 @@ describe('appSsrRenderer (#984)', () => {
   });
 
   test('a session cookie the auth server cannot validate still renders signed-out', async () => {
+    // The auth server rejects the stale token: the SSR session
+    // resolution treats the request as signed-out, not an error.
+    server.use(
+      http.get('https://test.supabase.co/auth/v1/user', () =>
+        HttpResponse.json({message: 'invalid token'}, {status: 401}),
+      ),
+    );
     const sessionCookie = `sb-testproject-auth-token=${encodeURIComponent(
       JSON.stringify({access_token: 'stale-token', user: {id: 'user-1'}}),
     )}`;
@@ -138,6 +146,7 @@ describe('appSsrRenderer (#984)', () => {
     });
 
     await expect(appSsrRenderer.query(request)).resolves.toEqual({
+      redirectLocation: null,
       statusCode: 200,
     });
     const html = await renderHtml(request);

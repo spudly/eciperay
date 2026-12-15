@@ -10,14 +10,23 @@ describe('AppDocument', () => {
           styles: ['/assets/index-abc.css'],
           scripts: ['/assets/index-abc.js'],
         }}
-        ssrState={{session: null, dehydratedState: {mutations: [], queries: []}}}
+        ssrState={{
+          assets: {
+            scripts: ['/assets/index-abc.js'],
+            styles: ['/assets/index-abc.css'],
+          },
+          session: null,
+          dehydratedState: {mutations: [], queries: []},
+        }}
       >
         <p>Page body</p>
       </AppDocument>,
     );
 
     expect(html).toContain('<html lang="en">');
-    expect(html).toContain('<meta charset="UTF-8"/>');
+    // React 19 serializes the charSet prop with its camelCase name;
+    // browsers parse the attribute name case-insensitively.
+    expect(html).toContain('<meta charSet="UTF-8"/>');
     expect(html).toContain('name="viewport"');
     expect(html).toContain('rel="icon"');
     expect(html).toContain('href="/assets/index-abc.css"');
@@ -31,7 +40,11 @@ describe('AppDocument', () => {
     const html = renderToString(
       <AppDocument
         assets={{styles: [], scripts: []}}
-        ssrState={{session: null, dehydratedState: {mutations: [], queries: []}}}
+        ssrState={{
+          assets: {scripts: [], styles: []},
+          session: null,
+          dehydratedState: {mutations: [], queries: []},
+        }}
       >
         <p>Page body</p>
       </AppDocument>,
