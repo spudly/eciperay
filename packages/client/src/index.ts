@@ -484,6 +484,11 @@ export {
   type MealFormPageProps,
   type MealFormPageRecipeOption,
 } from './MealFormPage.js';
+export {
+  MealDetailPage,
+  type MealDetailPageMember,
+  type MealDetailPageProps,
+} from './MealDetailPage.js';
 export type {AuthSessionRejectedError} from './AuthProvider.js';
 export {
   createAuthSessionLifecycle,
