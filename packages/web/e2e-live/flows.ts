@@ -63,8 +63,9 @@ export const createRecipeViaUi = async (
   const created: CreatedRecipe = {id: recipeId, title};
   onCreated?.(created);
 
-  // Saving lands on the new recipe's detail page.
-  await expect(page).toHaveURL(/\/recipes\/[^/]+\/[^/]+$/, {timeout: 15_000});
+  // Saving lands on the new recipe's detail page — the ONE
+  // canonical recipe route, /recipe/:id/:slug (#984).
+  await expect(page).toHaveURL(/\/recipe\/[^/]+\/[^/]+$/, {timeout: 15_000});
   await expect(page.getByRole('heading', {name: title})).toBeVisible();
   return created;
 };
