@@ -51,6 +51,8 @@ import {AdminPage} from '../pages/AdminPage.js';
 import {TagsPage} from '../pages/TagsPage.js';
 import {TermsOfServicePage} from '../pages/TermsOfServicePage.js';
 
+import {recipeSsrLoader} from './recipeRouteLoader.js';
+
 const authenticatedAppRoutes = [
   {path: '/meals', element: <MealsHubPage />},
   {path: '/meals/new', element: <MealEditPage />},
@@ -153,7 +155,14 @@ export const routes: RouteObject[] = [
       // every viewer; the slug is optional so the bare-ID form is
       // the same route, not a second one. The app path below only
       // redirects here — it never renders the page.
-      {path: '/recipe/:id/:slug?', element: <RecipeDetailPage />},
+      {
+        path: '/recipe/:id/:slug?',
+        element: <RecipeDetailPage />,
+        // The loader supplies the server render's data and its
+        // canonical redirect/status (#984); in the browser it is a
+        // no-op and the page fetches as before.
+        loader: recipeSsrLoader,
+      },
       {path: '/recipes/:recipeId/:slug?', loader: redirectAppRecipe},
       {path: '/recipes', element: <RecipesRoute />},
       {path: '/', element: <HomeEntry />},

@@ -1,4 +1,8 @@
-import {createAnalytics, createNoopAnalyticsAdapter} from '@eciperay/client';
+import {
+  createAnalytics,
+  createNoopAnalyticsAdapter,
+  queryKeys,
+} from '@eciperay/client';
 import {isValidElement} from 'react';
 import {renderToString} from 'react-dom/server';
 import type {RouteObject, StaticHandlerContext} from 'react-router-dom';
@@ -97,5 +101,55 @@ describe('unified route tree (#984)', () => {
         '/recipe/abc-123/some-slug?x=1',
       );
     }
+  });
+
+  // The bare-ID regression (Copilot review, PR #1221): the loader on
+  // the production route tree resolves the slug from the ID, so
+  // /recipe/:id answers with a redirect to the canonical slugged
+  // URL instead of the page's not-found state.
+  test('the bare-ID recipe URL redirects to the canonical slugged URL', async () => {
+    const result = await staticHandler.query(
+      new Request('http://localhost/recipe/recipe-uuid-1'),
+      {
+        requestContext: {
+          apiBaseUrl: 'http://localhost:8080/api',
+          queryClient: makeQueryClient(),
+          session: null,
+        },
+      },
+    );
+
+    expect(result).toBeInstanceOf(Response);
+    if (result instanceof Response) {
+      expect(result.status).toBe(302);
+      expect(result.headers.get('Location')).toBe(
+        '/recipe/recipe-uuid-1/test-recipe',
+      );
+    }
+  });
+
+  test('the slugged recipe URL matches with the loader data in the cache', async () => {
+    const queryClient = makeQueryClient();
+    const context = await staticHandler.query(
+      new Request('http://localhost/recipe/recipe-uuid-1/test-recipe'),
+      {
+        requestContext: {
+          apiBaseUrl: 'http://localhost:8080/api',
+          queryClient,
+          session: null,
+        },
+      },
+    );
+
+    if (context instanceof Response) {
+      throw new Error('expected a handler context for the slugged URL');
+    }
+    expect(context.statusCode).toBe(200);
+    expect(
+      queryClient.getQueryData([
+        ...queryKeys.publicRecipe('recipe-uuid-1', 'test-recipe', undefined),
+        'anonymous',
+      ]),
+    ).toMatchObject({canonicalSlug: 'test-recipe'});
   });
 });

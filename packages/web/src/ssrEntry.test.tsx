@@ -1,8 +1,11 @@
 import {Writable} from 'node:stream';
 
+import {http, HttpResponse} from 'msw';
 import type {PipeableStream} from 'react-dom/server';
 
+import type {AppSsrRequest} from './lib/ssrContract.js';
 import {appSsrRenderer} from './ssrEntry.js';
+import {server} from './test/msw/server.js';
 
 const collectStream = (stream: PipeableStream): Promise<string> =>
   new Promise(resolve => {
@@ -20,9 +23,17 @@ const collectStream = (stream: PipeableStream): Promise<string> =>
     stream.pipe(sink);
   });
 
-const renderHtml = async (url: string): Promise<string> => {
-  let html = '';
-  const stream = await appSsrRenderer.render(url, {
+const makeRequest = (
+  url: string,
+  overrides: Partial<AppSsrRequest> = {},
+): AppSsrRequest => ({
+  assets: {scripts: ['/assets/index-test.js'], styles: ['/assets/index-test.css']},
+  url,
+  ...overrides,
+});
+
+const renderHtml = async (request: AppSsrRequest): Promise<string> => {
+  const stream = await appSsrRenderer.render(request, {
     onShellReady() {
       // The stream is collected by the caller below.
     },
@@ -33,35 +44,103 @@ const renderHtml = async (url: string): Promise<string> => {
       throw error;
     },
   });
-  html = await collectStream(stream);
-  return html;
+  return collectStream(stream);
 };
 
 describe('appSsrRenderer (#984)', () => {
   test('query reports 200 for a page in the route tree', async () => {
     await expect(
-      appSsrRenderer.query('http://localhost/privacy'),
+      appSsrRenderer.query(makeRequest('http://localhost/privacy')),
     ).resolves.toEqual({statusCode: 200});
   });
 
   test('query reports the redirect for the app recipe path', async () => {
     await expect(
-      appSsrRenderer.query('http://localhost/recipes/abc-123/some-slug'),
+      appSsrRenderer.query(
+        makeRequest('http://localhost/recipes/abc-123/some-slug'),
+      ),
     ).resolves.toEqual({
       redirectLocation: '/recipe/abc-123/some-slug',
       statusCode: 302,
     });
   });
 
-  test('render streams the matched page', async () => {
-    const html = await renderHtml('http://localhost/privacy');
+  test('query redirects the bare-ID recipe URL to the canonical slug', async () => {
+    await expect(
+      appSsrRenderer.query(makeRequest('http://localhost/recipe/recipe-uuid-1')),
+    ).resolves.toEqual({
+      redirectLocation: '/recipe/recipe-uuid-1/test-recipe',
+      statusCode: 302,
+    });
+  });
 
+  test('query reports 404 for a missing recipe', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes/:id/:slug', () =>
+        HttpResponse.json({error: 'Recipe not found'}, {status: 404}),
+      ),
+    );
+
+    await expect(
+      appSsrRenderer.query(
+        makeRequest('http://localhost/recipe/missing-id/any-slug'),
+      ),
+    ).resolves.toEqual({statusCode: 404});
+  });
+
+  test('render streams the full document for the matched page', async () => {
+    const html = await renderHtml(makeRequest('http://localhost/privacy'));
+
+    expect(html.startsWith('<!DOCTYPE html>')).toBe(true);
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain('<title>Privacy Policy | Eciperay</title>');
     expect(html).toContain('Privacy Policy');
+    expect(html).toContain('href="/assets/index-test.css"');
+    expect(html).toContain('id="__ssr_state"');
+    expect(html).toContain('src="/assets/index-test.js"');
+  });
+
+  test('render serves the recipe page with its data and head in the document', async () => {
+    const request = makeRequest(
+      'http://localhost/recipe/recipe-uuid-1/test-recipe',
+    );
+
+    await expect(appSsrRenderer.query(request)).resolves.toEqual({
+      statusCode: 200,
+    });
+    const html = await renderHtml(request);
+
+    expect(html).toContain('Test Recipe');
+    expect(html).toContain(
+      '<link rel="canonical" href="http://localhost/recipe/recipe-uuid-1/test-recipe"/>',
+    );
+    expect(html).toContain('"@type":"Recipe"');
+    // The loader's prefetch is in the dehydrated state the client
+    // hydrates with — the recipe is not fetched twice.
+    expect(html).toContain('publicRecipe');
   });
 
   test('render rejects for a redirecting request', async () => {
     await expect(
-      appSsrRenderer.render('http://localhost/recipes/abc-123/some-slug', {}),
+      appSsrRenderer.render(
+        makeRequest('http://localhost/recipes/abc-123/some-slug'),
+        {},
+      ),
     ).rejects.toThrow('redirecting request');
+  });
+
+  test('a session cookie the auth server cannot validate still renders signed-out', async () => {
+    const sessionCookie = `sb-testproject-auth-token=${encodeURIComponent(
+      JSON.stringify({access_token: 'stale-token', user: {id: 'user-1'}}),
+    )}`;
+    const request = makeRequest('http://localhost/privacy', {
+      cookieHeader: sessionCookie,
+    });
+
+    await expect(appSsrRenderer.query(request)).resolves.toEqual({
+      statusCode: 200,
+    });
+    const html = await renderHtml(request);
+    expect(html).toContain('"session":null');
   });
 });
