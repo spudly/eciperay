@@ -262,6 +262,9 @@ describe('RecipeDetailPage', () => {
       </Routes>,
       {route: '/recipes'},
     );
+    // With no recipe id nothing can load: the page reads as not
+    // found instead of sitting on a disabled query's pending state.
+    expect(screen.getByText('Page not found')).toBeInTheDocument();
     expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
   });
 

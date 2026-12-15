@@ -321,11 +321,14 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
     wrapPublic(<DsRecipeDetailPage state={state} />);
 
   // No recipe id: nothing can load, so it reads as not found rather
-  // than a disabled query's endless pending state. A bare-ID public
-  // URL (no slug) loads by ID and canonicalizes to the slugged URL
-  // below once the recipe resolves.
+  // than a disabled query's endless pending state. Only the app
+  // route can land here — the entry sets publicRoute only when the
+  // `id` param is present (and router params are never empty), so
+  // the public arm always has an id. A bare-ID public URL (no slug)
+  // loads by ID and canonicalizes to the slugged URL below once
+  // the recipe resolves.
   if (!recipeId) {
-    return publicRoute ? dsState('notFound') : <RouteErrorView isNotFound />;
+    return <RouteErrorView isNotFound />;
   }
 
   if (publicRoute) {
