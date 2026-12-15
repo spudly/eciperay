@@ -4,10 +4,12 @@ import {StrictMode} from 'react';
 import {createRoot, hydrateRoot} from 'react-dom/client';
 import {createBrowserRouter, RouterProvider} from 'react-router-dom';
 
+import {AppDocument} from './components/AppDocument.js';
 import {AppProviders} from './components/AppProviders.js';
 import {createI18n} from './i18n/i18n.js';
 import {analytics} from './lib/analytics.js';
 import {onAuthenticated, onSignedOut} from './lib/authSessionLifecycle.js';
+import {DocumentOriginProvider} from './lib/documentOrigin.js';
 import {feedbackShortcutStorage} from './lib/feedbackShortcutStorage.js';
 import {parseSsrState, SSR_STATE_ELEMENT_ID} from './lib/ssrState.js';
 import {supabase} from './lib/supabase.js';
@@ -55,10 +57,25 @@ if (root) {
       </AppProviders>
     </StrictMode>
   );
-  // Every page is server-rendered (#984): a document the server
-  // rendered arrives with content inside #root and is hydrated; an
-  // empty root is a client-only document and renders fresh.
-  if (root.hasChildNodes()) {
+  // Every page is server-rendered (#984) as a full document, so a
+  // server-rendered page is hydrated as a document: the client's
+  // tree is the tree the server rendered — head, state script, and
+  // bundle tags included — not just the root element's contents.
+  // A client-only document (the SPA fallback) carries no SSR state;
+  // it hydrates or renders into the root element, as before.
+  if (ssrState && root.hasChildNodes()) {
+    hydrateRoot(
+      document,
+      <AppDocument
+        assets={ssrState.assets}
+        ssrState={ssrState}
+      >
+        <DocumentOriginProvider origin={window.location.origin}>
+          {app}
+        </DocumentOriginProvider>
+      </AppDocument>,
+    );
+  } else if (root.hasChildNodes()) {
     hydrateRoot(root, app);
   } else {
     createRoot(root).render(app);

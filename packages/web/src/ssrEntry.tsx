@@ -29,7 +29,7 @@ import {
 } from './routes/recipeRouteLoader.js';
 import {createAppStaticRouter, staticHandler} from './routes/router.js';
 
-export type AppSsrQueryResult = {
+type AppSsrQueryResult = {
   redirectLocation: string | null;
   statusCode: number;
 };
@@ -140,6 +140,7 @@ export const appSsrRenderer: AppSsrRenderer = {
     }
     const {context, queryClient, session} = result;
     const ssrState: SsrState = {
+      assets: request.assets,
       dehydratedState: dehydrate(queryClient),
       session,
     };

@@ -22,8 +22,9 @@ type AppDocumentProps = {
  * React. The body carries the root element, the SSR state the
  * client hydrates with, and the built bundle's module scripts —
  * the same assets the built index.html names, extracted from it by
- * the server so the two never fork. Server-only: the client entry
- * hydrates the root element's contents and never renders this.
+ * the server so the two never fork. The client entry renders this
+ * too when it hydrates the document itself (#984), so the tree it
+ * hydrates with is the tree the server rendered.
  */
 export const AppDocument = ({assets, children, ssrState}: AppDocumentProps) => (
   <html lang="en">

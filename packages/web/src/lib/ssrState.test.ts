@@ -5,6 +5,7 @@ import {parseSsrState, serializeSsrState, type SsrState} from './ssrState.js';
 describe('SSR state serialization', () => {
   test('round-trips the session and the dehydrated cache', () => {
     const state: SsrState = {
+      assets: {scripts: [], styles: []},
       session: null,
       dehydratedState: {mutations: [], queries: []},
     };
@@ -16,6 +17,7 @@ describe('SSR state serialization', () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(['recipe'], {title: 'Evil </script> soup'});
     const state: SsrState = {
+      assets: {scripts: [], styles: []},
       session: null,
       dehydratedState: dehydrate(queryClient),
     };
