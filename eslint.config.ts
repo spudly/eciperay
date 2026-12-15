@@ -295,22 +295,6 @@ export default [
     },
   })),
 
-  // Entry-point carve-out (the documented exception in the shared
-  // config): the app entry points own the Tamagui provider/theme
-  // bootstrap, so the ban does not apply to them. Only the web entry
-  // point needs listing — packages/app/App.tsx, the native entry
-  // point, sits outside the scoped src trees, so the ban never
-  // reaches it. AppProviders.tsx is the provider stack main.tsx
-  // rendered, extracted verbatim for #984 T1 so the server entry can
-  // compose the identical tree — the bootstrap carve-out follows it.
-  {
-    files: [
-      'packages/web/src/main.tsx',
-      'packages/web/src/components/AppProviders.tsx',
-    ],
-    rules: {'no-page-styling/no-page-styling': 'off'},
-  },
-
   // ─── 10d. UI — no direct stacks in app/web source (#854) ────────────────
   // Layout composes through the @spudly/ui Row/Col/Spacer primitives,
   // never XStack/YStack directly. The shared `noDirectStacks` export

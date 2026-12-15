@@ -1,3 +1,8 @@
+/* eslint-disable no-page-styling/no-page-styling -- this file IS the
+   provider bootstrap: it owns the Tamagui provider/theme setup the
+   ban exists to keep out of pages, so the exception lives here as a
+   per-file disable (PR #1221 review) instead of a file-pattern
+   carve-out in eslint.config.ts. */
 import {
   AnalyticsErrorBoundaryProvider,
   AnalyticsProvider,
