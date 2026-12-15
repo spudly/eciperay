@@ -20,6 +20,7 @@ import {existsSync, readFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+import {compileMessage} from '@lingui/message-utils/compileMessage';
 import {build, type BuildOptions, type Plugin} from 'esbuild';
 
 const serverRoot = path.resolve(
@@ -88,14 +89,20 @@ const dedupePlugin: Plugin = {
 };
 
 // Lingui catalogs ship as .po files the Vite build compiles with
-// the Lingui plugin; here a minimal parse exports the same
-// `messages` map (the catalogs use no plurals or contexts).
+// the Lingui plugin; here the same compilation happens at bundle
+// time: each entry's message is run through Lingui's ICU compiler,
+// so the bundle's catalogs are the compiled token arrays the client
+// build produces — NOT the raw .po strings. Raw strings would break
+// every parameterized message (interpolation, plurals) in the SSR
+// render, because @lingui/core activates compiled catalogs and only
+// falls back to treating a string as a message id. An untranslated
+// entry (empty msgstr) falls back to the msgid, as Lingui does.
 const poMessagesPlugin: Plugin = {
   name: 'po-messages',
   setup(pluginBuild) {
     pluginBuild.onLoad({filter: /\.po$/}, args => {
       const text = readFileSync(args.path, 'utf8');
-      const messages: Record<string, string> = {};
+      const messages: Record<string, ReturnType<typeof compileMessage>> = {};
       const entryPattern =
         /msgid\s+((?:"(?:[^"\\]|\\.)*"\s*)+)msgstr\s+((?:"(?:[^"\\]|\\.)*"\s*)+)/g;
       const unquote = (block: string): string =>
@@ -105,7 +112,8 @@ const poMessagesPlugin: Plugin = {
       for (const match of text.matchAll(entryPattern)) {
         const id = unquote(match[1] ?? '');
         if (id !== '') {
-          messages[id] = unquote(match[2] ?? '');
+          const message = unquote(match[2] ?? '');
+          messages[id] = compileMessage(message === '' ? id : message);
         }
       }
       return {
