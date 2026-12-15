@@ -35,16 +35,14 @@ type AuthProviderProps = {
   /** Called when the user signs out. */
   onSignedOut?: () => Promise<void> | void;
   /**
-   * The session already resolved before first render, when the host
-   * knows it up front (#984: the SSR layer resolves the session from
-   * the request cookie and the client entry rehydrates it from the
-   * rendered document). When provided — including null for a known
-   * signed-out request — the provider starts settled instead of
-   * loading, so server-rendered auth-dependent branches match the
-   * client's first render. When omitted, the provider starts in the
-   * loading state and settles from the Supabase subscription, as
-   * before. The subscription still runs either way and corrects the
-   * state if the session has moved on since it was resolved.
+   * The session resolved before first render, when the host knows
+   * it up front (#984: SSR resolves it from the request cookie and
+   * the client rehydrates it from the document). When provided —
+   * including null for a known signed-out request — the provider
+   * starts settled instead of loading, so server-rendered
+   * auth-dependent branches match the client's first render. When
+   * omitted it starts loading and settles from the subscription,
+   * which runs either way and corrects a stale session.
    */
   initialSession?: Session | null;
 };
