@@ -120,6 +120,60 @@ describe('UnifiedLandingPage', () => {
     expect(screen.queryByText('No public recipes yet — check back soon.')).toBeNull();
   });
 
+  test('renders the empty rail message when one is supplied', async () => {
+    await renderWithProviders(
+      <UnifiedLandingPageRecipeRailSection
+        recipeRailTitle="Rail"
+        recipeRail={[]}
+        recipeRailEmptyMessage="No public recipes yet — check back soon."
+      />,
+    );
+    expect(
+      screen.getByText('No public recipes yet — check back soon.'),
+    ).toBeInTheDocument();
+  });
+
+  test('renders recent rows without a cook-log form for them', async () => {
+    const recentRecipes = [
+      {
+        id: 'tuscan-chicken',
+        href: '/recipes/tuscan-chicken',
+        title: 'Tuscan Chicken',
+        subtitle: '4 servings · 45 min',
+        rating: 4,
+      },
+    ];
+    await renderWithProviders(
+      <UnifiedLandingPageSignedInLead
+        title="Welcome"
+        recentTitle="Recently viewed"
+        recentRecipes={recentRecipes}
+      />,
+    );
+    expect(screen.getByText('Tuscan Chicken')).toBeInTheDocument();
+    await renderWithProviders(
+      <UnifiedLandingPageSignedInLead
+        title="Welcome"
+        recentTitle="Recently viewed"
+        recentRecipes={recentRecipes}
+        cookLogForm={{
+          recipeId: 'some-other-recipe',
+          onSubmit: () => {
+            /* noop */
+          },
+          onSkip: () => {
+            /* noop */
+          },
+          isPending: false,
+          title: 'How did it go?',
+          notesPlaceholder: 'Notes',
+          secondaryLabel: 'Skip',
+        }}
+      />,
+    );
+    expect(screen.queryByText('How did it go?')).toBeNull();
+  });
+
   test('toggles the showcase comparison through the page', async () => {
     await renderWithProviders(
       <UnifiedLandingPage
