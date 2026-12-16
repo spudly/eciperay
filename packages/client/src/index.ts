@@ -12,14 +12,16 @@ export {
   toRecipeInputInstructions,
 } from './recipeFormRows.js';
 export {
-  componentBatchMultiplier,
-  expandComponentReferences,
+  componentScaleFactor,
+  expandRecipeIngredients,
+  expansionIsPartial,
   formatScaleMultiplierLabel,
   formatScaledIngredientLine,
   isActiveScaleMultiplier,
   MAX_COMPONENT_EXPANSION_DEPTH,
   RECIPE_SCALE_MULTIPLIERS,
   type ComponentIngredientLike,
+  type ComponentProvenance,
   type ComponentRecipeLike,
   type ComponentRecipeResolver,
   type ComponentUnavailableLine,

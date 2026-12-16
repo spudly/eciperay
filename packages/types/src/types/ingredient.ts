@@ -20,12 +20,15 @@ export type Ingredient = {
   notes: string | null;
   isOptional: boolean;
   /**
-   * Component reference (#1063 tranche 1): for kind 'recipe' rows, the
-   * referenced component recipe's id. Quantity/unit are a batch
-   * multiplier anchored on the component's servings/yield: 1 with a
-   * batch/recipe or no unit is one full batch; a servings quantity
-   * converts via quantity ÷ component servings. Null for non-recipe
-   * rows or a deleted component (FK sets null) — render a graceful
+   * Component reference (#1063 tranche 1, revised plan): for kind
+   * 'recipe' rows, the referenced component recipe's id — the reference
+   * points at the recipe, never a pinned version, so it always resolves
+   * to the component's current active version. The row's `quantity` is
+   * its reference servings (how many servings of the component this
+   * recipe uses), `unit` is null, and `name` is a denormalized snapshot
+   * of the component's title taken at save time, so a deleted or renamed
+   * component still renders a sensible line. Null for non-recipe rows
+   * or a deleted component (FK sets null) — render a graceful
    * placeholder, never an error. Absent before #1063.
    */
   componentRecipeId?: string | null;
