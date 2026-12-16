@@ -7,7 +7,7 @@ import {createBrowserRouter, RouterProvider} from 'react-router-dom';
 import {AppDocument} from './components/AppDocument.js';
 import {AppProviders} from './components/AppProviders.js';
 import {createI18n} from './i18n/i18n.js';
-import {analytics} from './lib/analytics.js';
+import {analytics, startWebAnalytics} from './lib/analytics.js';
 import {onAuthenticated, onSignedOut} from './lib/authSessionLifecycle.js';
 import {DocumentOriginProvider} from './lib/documentOrigin.js';
 import {feedbackShortcutStorage} from './lib/feedbackShortcutStorage.js';
@@ -18,6 +18,11 @@ import {router} from './routes/router.js';
 import './index.css';
 
 const i18n = createI18n(resolveLocale(null, navigator.languages));
+
+// Browser bootstrap (#984): the analytics module is shared with the
+// SSR bundle's graph, so its consent application and storage
+// listener live behind this explicit start, called only here.
+startWebAnalytics();
 
 const queryClient = new QueryClient({
   defaultOptions: {queries: {staleTime: 30_000, retry: 1}},
