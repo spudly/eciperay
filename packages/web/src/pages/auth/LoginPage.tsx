@@ -9,6 +9,7 @@ import {Navigate} from 'react-router-dom';
 
 import {SignInPage as SignInPageView} from '@spudly/ui';
 
+import {AuthenticatedPageHead} from '../../components/AuthenticatedPageHead.js';
 import {eciperay} from '../../lib/api.js';
 
 export const LoginPage = () => {
@@ -55,22 +56,25 @@ export const LoginPage = () => {
   };
 
   return (
-    <SignInPageView
-      email={email}
-      password={password}
-      onEmailChange={value => {
-        setEmail(value);
-        setEmailError(null);
-      }}
-      onPasswordChange={setPassword}
-      loading={loading}
-      error={error}
-      emailError={emailError}
-      onSubmit={() => {
-        void handleSignIn();
-      }}
-      signUpHref="/signup"
-      forgotPasswordHref="/forgot-password"
-    />
+    <>
+      <AuthenticatedPageHead pageTitle="Sign in" />
+      <SignInPageView
+        email={email}
+        password={password}
+        onEmailChange={value => {
+          setEmail(value);
+          setEmailError(null);
+        }}
+        onPasswordChange={setPassword}
+        loading={loading}
+        error={error}
+        emailError={emailError}
+        onSubmit={() => {
+          void handleSignIn();
+        }}
+        signUpHref="/signup"
+        forgotPasswordHref="/forgot-password"
+      />
+    </>
   );
 };

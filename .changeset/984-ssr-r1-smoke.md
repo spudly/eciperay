@@ -1,0 +1,5 @@
+---
+"@eciperay/web": patch
+---
+
+Route-by-route SSR smoke coverage (#984, tranche R1): a new suite renders every route in the shared route tree through the SSR renderer — anonymous and signed-in variants — asserting the served document's status, that no route falls through to React Router's raw error screen, and that the page's head is present in the document; a coverage case fails if a route is added to the tree without a smoke case. The sweep found the pages that render outside the app shell served documents with no <title> at all (the SPA fallback's default title never made it into the SSR document): the sign-in, sign-up, forgot-password, reset-password, and pay pages and the route error page (including the 404 page) now render an authenticated head with their own page title, via a new optional page title on the shared authenticated head component. Two degradations the sweep documented but did not fix, by the approved plan's tranche boundaries: an anonymous request to an authenticated route still serves the guard's empty document rather than a handler-level redirect to /login (tranche R3), and the cook routes still render without a head (tranche R4).
