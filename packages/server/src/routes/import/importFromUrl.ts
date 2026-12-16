@@ -11,6 +11,7 @@ import {
   withRecipeCap,
 } from '../../lib/aiMetering.js';
 import type {EntitledRequest} from '../../middleware/loadEntitlement.js';
+import {extractPageBodyText} from '../../lib/extractPageBodyText.js';
 import {
   extractPageDescription,
   isUsableDescriptionText,
@@ -355,9 +356,18 @@ const parseFromHtml = async (html: string, url: string) => {
   // of those pages is script noise or an empty shell), so the
   // description is extracted explicitly and placed FIRST: the parser
   // reads a bounded slice of the text, and the recipe must be inside
-  // it. The sourceUrl stays the original page URL either way.
+  // it. When neither source carries the recipe, the extracted body
+  // text (#1222) is the remaining candidate. The sourceUrl stays the
+  // original page URL either way, so a fallback import records the
+  // same import_url provenance as a structured-data import.
   const description = extractPageDescription($);
-  const bodyText = $('body').text().replaceAll(/\s+/g, ' ').trim();
+  // #1222: pages with neither structured data nor a usable description
+  // (smaller blogs that publish the recipe as ordinary post text) fall
+  // back to the page body — but the extracted main content, with
+  // boilerplate/nav stripped, not the raw body text: the raw text
+  // buries the recipe under site chrome and script payloads, outside
+  // the bounded slice the parser reads.
+  const bodyText = extractPageBodyText($) ?? '';
   const pageTitle =
     $('meta[property="og:title"]').first().attr('content')?.trim() ??
     $('title').first().text().trim();
