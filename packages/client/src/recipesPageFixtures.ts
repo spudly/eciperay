@@ -13,17 +13,12 @@ import type {
  * in the page's view-model shapes.
  */
 
-// Ratings ride the view model separately (`rating`), the way
-// the app passes its display rating; the subtitle stays
-// rating-free. The mix is deliberate: rated rows render their
-// stars as the log-cook control, unrated rows (Arroz con
-// Pollo, Beef Chili) render the icon-only button. Two rows
-// (Arroz con Pollo, Fudgy Brownies) carry the caller-supplied
-// shared-with-me badge — they are the recipes someone shared
-// with the user; the rest are the user's own creations and
-// carry no badge. The shared rows also set `canLogCook` to
-// false (cook logs are owner-only), so they render no
-// log-cook control — link-only rows.
+// Ratings ride the view model separately (`rating`); the
+// subtitle stays rating-free. Rated rows render their stars
+// as the log-cook control, unrated rows the icon-only button.
+// Two rows (Arroz con Pollo, Fudgy Brownies) carry the
+// shared-with-me badge and set `canLogCook` false (cook logs
+// are owner-only), so they render no log-cook control.
 export const recipesPageOwnItems: RecipesPageItem[] = [
   {
     id: 'tuscan-chicken',

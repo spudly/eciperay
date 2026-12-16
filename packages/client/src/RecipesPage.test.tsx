@@ -25,34 +25,38 @@ const baseProps: RecipesPageProps = {
 // Dedicated tests for the migrated RecipesPage host module
 // (#1018, DS #1137): the host module renders the DS page view
 // with props passed straight through — pinning the DS coverage
-// (its manual test steps and the DS contract test's rendered
-// states) through the delegation: the own section before the
-// discovery section, the shared-with-me badge, the log-cook
-// control names and their suppression, section independence,
-// the empty-state defaults, the host-optional discovery
-// section, no search or filter UI on the page, the page-title
-// heading, grouped own sections, and the public variant. Host
-// queries, filtering, and mutations stay covered by the hosts'
-// own screen tests (web's RecipesPage, native's RecipesScreen).
+// (its manual test steps and contract test's rendered states)
+// through the delegation. Host queries, filtering, and
+// mutations stay covered by the hosts' own screen tests.
 describe('RecipesPage', () => {
   test('renders the own section before the discovery section, rows linking by href', async () => {
-    await renderWithProviders(<RecipesPage {...baseProps} />);
+    const view = await renderWithProviders(<RecipesPage {...baseProps} />);
     const ownHeading = screen.getByText('Your recipes');
     const discoveryHeading = screen.getByText('Discover');
     expect(
       ownHeading.compareDocumentPosition(discoveryHeading) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(screen.getByText('Creamy Tuscan Garlic Chicken')).toBeInTheDocument();
+    // The title renders in both sections (own row + discovery card).
     expect(
-      screen.getByRole('link', {name: /Creamy Tuscan Garlic Chicken/}),
-    ).toHaveAttribute('href', '/recipes/tuscan-chicken');
+      screen.getAllByText('Creamy Tuscan Garlic Chicken').length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(
+      view.container.querySelector('a[href="/recipes/tuscan-chicken"]'),
+    ).not.toBeNull();
+    expect(
+      view.container.querySelector(
+        'a[href="/recipe/tuscan-chicken/creamy-tuscan-garlic-chicken"]',
+      ),
+    ).not.toBeNull();
   });
 
   test('shared items carry their caller-supplied badge; created rows carry none', async () => {
     await renderWithProviders(<RecipesPage {...baseProps} />);
     expect(screen.getAllByText('Shared with you')).toHaveLength(2);
-    expect(screen.getByText('Arroz con Pollo')).toBeInTheDocument();
+    expect(
+      screen.getAllByText('Arroz con Pollo').length,
+    ).toBeGreaterThanOrEqual(1);
   });
 
   test('the log-cook control names carry the rating; canLogCook false suppresses the control', async () => {

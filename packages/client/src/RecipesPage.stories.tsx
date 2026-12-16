@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- single component's story catalog is one cohesive demo unit; splitting it across files would scatter the stories reviewers browse together (#902 T4) */
-import {useState} from 'react';
+import {useState, type FC} from 'react';
 import type {Meta, StoryObj} from '@storybook/react-vite';
 
 import {eciperayFooterFixture} from './feedbackFixtures.js';
@@ -29,21 +29,12 @@ const noop = () => {
 
 /**
  * Stories for the migrated RecipesPage (#1018, DS #1137),
- * adapted from the DS original beside the page copy: 22 of
- * the DS stories are carried over — every story except
- * LoadingOverlay, which composes the DS-internal
- * SkeletonOverlayFrame and is not carried over, per the
- * RecipeDetailPage #1016 / HomePage #1001 precedent (the
- * Loading story covers the skeleton state). The page renders
- * the user's own material (created + shared-with-me, shared
- * items carrying their caller-supplied badge) first, then
- * public discovery content. The page renders no search or
- * filter UI of its own: search lives in the header, and
- * filtering is expressed through the search query's syntax
- * qualifiers. Host adaptations: no DS theme global, footer
- * fixture from the host's existing `feedbackFixtures` copy,
- * fixtures from the host's `recipesPageFixtures` copy, and
- * the lead image as a plain example URL.
+ * adapted from the DS original: 22 of the DS stories carry
+ * over — all but LoadingOverlay, which composes the
+ * DS-internal SkeletonOverlayFrame (RecipeDetailPage #1016
+ * precedent; Loading covers the skeleton state). Host
+ * adaptations: no DS theme global, host fixtures, plain
+ * example lead-image URL.
  */
 const meta: Meta<typeof RecipesPage> = {
   title: 'Pages/RecipesPage',
@@ -53,23 +44,7 @@ const meta: Meta<typeof RecipesPage> = {
 export default meta;
 type Story = StoryObj<typeof RecipesPage>;
 
-function RecipesPageDemo({
-  initialSearch = '',
-  ownRecipes = recipesPageOwnItems,
-  discoveryRecipes = recipesPageDiscoveryItems,
-  loadingOwn = false,
-  loadingDiscovery = false,
-  ownErrorMessage = null,
-  discoveryErrorMessage = null,
-  discoveryLoadMoreErrorMessage = null,
-  onDiscoveryLoadMoreRetry,
-  paginateOwn = false,
-  isFetchingNextPage = false,
-  omitDiscovery = false,
-  expandedRecipeId,
-  withLeadImage = false,
-  withPageTitle = false,
-}: {
+type RecipesPageDemoProps = {
   initialSearch?: string;
   ownRecipes?: RecipesPageItem[];
   discoveryRecipes?: RecipesPageDiscoveryItem[];
@@ -85,7 +60,25 @@ function RecipesPageDemo({
   expandedRecipeId?: string;
   withLeadImage?: boolean;
   withPageTitle?: boolean;
-}) {
+};
+
+const RecipesPageDemo: FC<RecipesPageDemoProps> = ({
+  initialSearch = '',
+  ownRecipes = recipesPageOwnItems,
+  discoveryRecipes = recipesPageDiscoveryItems,
+  loadingOwn = false,
+  loadingDiscovery = false,
+  ownErrorMessage = null,
+  discoveryErrorMessage = null,
+  discoveryLoadMoreErrorMessage = null,
+  onDiscoveryLoadMoreRetry,
+  paginateOwn = false,
+  isFetchingNextPage = false,
+  omitDiscovery = false,
+  expandedRecipeId,
+  withLeadImage = false,
+  withPageTitle = false,
+}) => {
   const [search, setSearch] = useState(initialSearch);
 
   // The app filters server-side; the demo filters BOTH sections'
@@ -148,7 +141,7 @@ function RecipesPageDemo({
       onSearchChange={setSearch}
     />
   );
-}
+};
 
 export const Default: Story = {
   // The populated unified page: own + shared (badged) recipes
@@ -279,11 +272,11 @@ export const OwnLoadMoreWhileDiscoveryError: Story = {
  * ingredient picker its options for the current search text —
  * the page only renders and reports.
  */
-function BrowseModesDemo({
+type BrowseModesDemoProps = {initialMode?: RecipeBrowseModeValue};
+
+const BrowseModesDemo: FC<BrowseModesDemoProps> = ({
   initialMode = 'categories',
-}: {
-  initialMode?: RecipeBrowseModeValue;
-}) {
+}) => {
   const [search, setSearch] = useState('');
   const [mode, setMode] = useState<RecipeBrowseModeValue>(initialMode);
   const [ingredientSearch, setIngredientSearch] = useState('ch');
@@ -339,7 +332,7 @@ function BrowseModesDemo({
       onSearchChange={setSearch}
     />
   );
-}
+};
 
 export const GroupedOwnSections: Story = {
   // Grouped own sections: the own area renders the host's
@@ -381,17 +374,19 @@ export const DiscoveryMasonry: Story = {
 // The public variant's catalog: the signed-out catalog gets
 // the same web masonry treatment as the signed-in discovery
 // section.
-function PublicCatalogDemo({
-  recipes = recipesPageDiscoveryItems,
-  loading = false,
-  errorMessage = null,
-  emptyMessage,
-}: {
+type PublicCatalogDemoProps = {
   recipes?: RecipesPageDiscoveryItem[];
   loading?: boolean;
   errorMessage?: string | null;
   emptyMessage?: string;
-}) {
+};
+
+const PublicCatalogDemo: FC<PublicCatalogDemoProps> = ({
+  recipes = recipesPageDiscoveryItems,
+  loading = false,
+  errorMessage = null,
+  emptyMessage,
+}) => {
   const [search, setSearch] = useState('');
   return (
     <RecipesPage
@@ -406,7 +401,7 @@ function PublicCatalogDemo({
       onSearchChange={setSearch}
     />
   );
-}
+};
 
 export const PublicCatalog: Story = {
   // Public catalog, populated: the guest catalog renders
