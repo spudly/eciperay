@@ -37,16 +37,19 @@ import {AppShell} from '../components/AppShell.js';
 import {RecipePageHead} from '../components/RecipePageHead.js';
 import {RouteErrorView} from '../components/RouteErrorView.js';
 import {eciperay} from '../lib/api.js';
+import {useDocumentOrigin} from '../lib/documentOrigin.js';
 import {recipeViewHistoryStorage} from '../lib/recipeViewHistoryStorage.js';
 
 import {RecipeDetailHost} from './RecipeDetailHost.js';
 import {RecipeGuestHost} from './RecipeGuestHost.js';
 
 /**
- * The ONE recipe page host (#649 tranche 2): both recipe routes — the
- * public permalink `/recipe/:id/:slug` and the app route
- * `/recipes/:recipeId[/:slug]` — render this component, and it renders
- * the design system's single RecipeDetailPage for every viewer. What
+ * The ONE recipe page host (#649 tranche 2): the single recipe
+ * route — the canonical permalink `/recipe/:id/:slug?` — renders
+ * this component, and it renders the design system's single
+ * RecipeDetailPage for every viewer. (The app path
+ * `/recipes/:recipeId[/:slug]` only redirects to the canonical
+ * route; it is not a second rendering route, #984.) What
  * changes with auth and access is only the form and the actions:
  *
  * - Owner → the owner form (RecipeDetailHost: edit, versions, sharing,
@@ -81,6 +84,7 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const shareToken = searchParams.get('t') ?? undefined;
+  const origin = useDocumentOrigin();
   const {session} = useAuth();
   const logger = useAnalyticsLogger();
   const [servings, setServings] = useState<number | null>(null);
@@ -124,7 +128,7 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
     ],
     queryFn: () =>
       eciperay.recipes.getPublic(recipeId, {slug, shareToken}),
-    enabled: publicRoute && recipeId.length > 0 && Boolean(slug),
+    enabled: publicRoute && recipeId.length > 0,
     retry: false,
     // #879: while the recipe's auto-generated image may still be in
     // flight, re-check on the poll interval; the helper returns false
@@ -316,18 +320,27 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   const dsState = (state: 'loading' | 'notFound' | 'unavailable') =>
     wrapPublic(<DsRecipeDetailPage state={state} />);
 
-  // No recipe id (or, on the public route, no slug): nothing can load,
-  // so it reads as not found rather than a disabled query's endless
-  // pending state.
-  if (!recipeId || (publicRoute && !slug)) {
-    return publicRoute ? dsState('notFound') : <RouteErrorView isNotFound />;
+  // No recipe id: nothing can load, so it reads as not found rather
+  // than a disabled query's endless pending state. Only the app
+  // route can land here — the entry sets publicRoute only when the
+  // `id` param is present (and router params are never empty), so
+  // the public arm always has an id. A bare-ID public URL (no slug)
+  // loads by ID and canonicalizes to the slugged URL below once
+  // the recipe resolves.
+  if (!recipeId) {
+    return <RouteErrorView isNotFound />;
   }
 
   if (publicRoute) {
     // Slug-canonical redirect (from the retired public host): the
-    // public response names the canonical slug; a stale slug replaces
-    // to it, preserving the share token and any other query params.
-    if (publicQuery.data?.slugMismatch && publicQuery.data.canonicalSlug !== slug) {
+    // public response names the canonical slug; any URL whose slug
+    // differs replaces to it — a stale slug AND the bare-ID form
+    // (no slug at all: the response's slugMismatch flag only covers
+    // a supplied-but-wrong slug, so comparing the canonical slug
+    // against the route slug directly is what canonicalizes bare
+    // IDs, #984) — preserving the share token and any other query
+    // params.
+    if (publicQuery.data && publicQuery.data.canonicalSlug !== slug) {
       const nextParams = new URLSearchParams(searchParams);
       const query = nextParams.toString();
       return (
@@ -374,7 +387,7 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   const head = publicRoute && headRecipe && headSlug ? (
     <RecipePageHead
       recipe={headRecipe}
-      canonicalUrl={buildRecipePermalink(window.location.origin, {
+      canonicalUrl={buildRecipePermalink(origin, {
         id: headRecipe.id,
         slug: headSlug,
       })}
@@ -536,11 +549,9 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
 };
 
 /**
- * Route entry for both recipe routes: the public permalink route
- * (`/recipe/:id/:slug`, outside the app layout, so the unified page
- * supplies its own shell) and the app route
- * (`/recipes/:recipeId[/:slug]`, inside the layout's shell). Both
- * render the one unified host above.
+ * Route entry for the one recipe route: the canonical permalink
+ * (`/recipe/:id/:slug?`, outside the app layout, so the unified
+ * page supplies its own shell) renders the one unified host above.
  */
 export const RecipeDetailPage = () => {
   const params = useParams();

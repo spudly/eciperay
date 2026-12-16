@@ -1,4 +1,9 @@
-import {errorMessage, useAuth, validateAuthEmail} from '@eciperay/client';
+import {
+  errorMessage,
+  useAuth,
+  useSupabaseClient,
+  validateAuthEmail,
+} from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import {useState} from 'react';
 import {Navigate, useNavigate} from 'react-router-dom';
@@ -6,7 +11,6 @@ import {Navigate, useNavigate} from 'react-router-dom';
 import {SignUpPage as SignUpPageView} from '@spudly/ui';
 
 import {eciperay} from '../../lib/api.js';
-import {supabase} from '../../lib/supabase.js';
 
 import {AuthConfirmation} from './AuthConfirmation.js';
 
@@ -18,6 +22,7 @@ import {AuthConfirmation} from './AuthConfirmation.js';
 export const SignupPage = () => {
   const {i18n} = useLingui();
   const {session, isLoading} = useAuth();
+  const supabase = useSupabaseClient();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

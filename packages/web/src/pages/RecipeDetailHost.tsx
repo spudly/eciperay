@@ -42,6 +42,7 @@ import {useNavigate} from 'react-router-dom';
 
 import {PrintRecipeSheet} from '../components/PrintRecipeSheet.js';
 import {eciperay} from '../lib/api.js';
+import {useDocumentOrigin} from '../lib/documentOrigin.js';
 import {printRecipe} from '../lib/printRecipe.js';
 import {recipeViewHistoryStorage} from '../lib/recipeViewHistoryStorage.js';
 import {shareRecipe} from '../lib/shareRecipe.js';
@@ -134,6 +135,7 @@ export const RecipeDetailHost = ({
     i18n._({id: 'recipeDetail.pleaseTryAgain', message: 'Please try again.'});
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const origin = useDocumentOrigin();
   const {session} = useAuth();
   // The app user id from /auth/me: a recipe's `userId` is a
   // `users.id`, not the session's Supabase auth uid (#877), so
@@ -189,7 +191,7 @@ export const RecipeDetailHost = ({
     displayRecipe,
     showActionMessage,
     {
-      baseUrl: window.location.origin,
+      baseUrl: origin,
       // The web share actions write to the clipboard; the hook
       // confirms through the action message ("Share link copied" /
       // "Permalink copied") and surfaces rejected mutations the same

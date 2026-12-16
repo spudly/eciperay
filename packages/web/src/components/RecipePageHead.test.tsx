@@ -42,7 +42,7 @@ describe('RecipePageHead', () => {
     expect(
       document.head.querySelector('link[rel="canonical"]'),
     ).toHaveAttribute('href', 'https://www.eciperay.com/recipe/r1/seo-pasta');
-    const jsonLd = document.head.querySelector(
+    const jsonLd = document.querySelector(
       'script[type="application/ld+json"]',
     );
     expect(jsonLd?.textContent).toContain('"@type":"Recipe"');
@@ -93,26 +93,23 @@ describe('RecipePageHead', () => {
 
     await waitFor(() => {
       expect(
-        document.head.querySelector('script[type="application/ld+json"]'),
+        document.querySelector('script[type="application/ld+json"]'),
       ).toBeTruthy();
     });
     expect(
-      document.head.querySelector('script[type="application/ld+json"]')
+      document.querySelector('script[type="application/ld+json"]')
         ?.textContent,
     ).toContain('AggregateRating');
   });
 
-  test('reuses existing meta and canonical nodes in the document head', async () => {
-    const description = document.createElement('meta');
-    description.setAttribute('name', 'description');
-    description.content = 'Old description';
-    document.head.appendChild(description);
-
-    const canonical = document.createElement('link');
-    canonical.rel = 'canonical';
-    canonical.href = 'https://old.example/recipe';
-    document.head.appendChild(canonical);
-
+  test('renders the only description and canonical in the document head', async () => {
+    // The head contract under #984: neither served document (the
+    // SSR document nor the SPA shell) carries page-metadata
+    // defaults, so the tree-rendered head is the only head there
+    // is — exactly one description and one canonical, carrying
+    // this page's values. (React hoists and dedupes the elements
+    // it renders; it does not adopt foreign head nodes, which is
+    // why the shell no longer ships generic ones to collide.)
     const {userId: _userId, ...detail} = makeRecipeDetail({
       title: 'Reused Tags',
       visibility: 'public',
@@ -128,13 +125,23 @@ describe('RecipePageHead', () => {
     );
 
     await waitFor(() => {
-      expect(description.content).toContain('test recipe');
+      expect(
+        document.head
+          .querySelector('meta[name="description"]')
+          ?.getAttribute('content'),
+      ).toContain('test recipe');
     });
-    expect(canonical.href).toBe(
+    expect(
+      document.head.querySelector('link[rel="canonical"]'),
+    ).toHaveAttribute(
+      'href',
       'https://www.eciperay.com/recipe/r5/reused-tags',
     );
     expect(
       document.head.querySelectorAll('meta[name="description"]'),
+    ).toHaveLength(1);
+    expect(
+      document.head.querySelectorAll('link[rel="canonical"]'),
     ).toHaveLength(1);
   });
 

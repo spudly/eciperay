@@ -16,7 +16,7 @@ import {AppShell} from './AppShell.js';
 // matching variant (public, or signed-in when the session cookie
 // authenticates) including the shell header, streamed inside the
 // built SPA document (see packages/server/src/routes/ssr/
-// serveRecipesPage.ts) — and the client takes over at the same URL
+// attachSsrRoutes.ts) — and the client takes over at the same URL
 // once it loads, re-rendering with live callbacks.
 export const RecipesRoute = () => {
   const {isLoading} = useAuth();

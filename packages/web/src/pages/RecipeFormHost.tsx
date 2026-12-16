@@ -31,6 +31,7 @@ import {
   toRecipeInputInstructions,
   uploadRecipeImage,
   useAuth,
+  useSupabaseClient,
   validateRecipeImageFile,
   type FormIngredientRow,
   type FormInstructionRow,
@@ -77,7 +78,6 @@ import {
   getImageFileFromDataTransfer,
   shouldIgnoreImagePaste,
 } from '../lib/recipeImageInput.js';
-import {supabase} from '../lib/supabase.js';
 
 import {SortableDragHandle} from '../components/recipe/SortableDragHandle.js';
 import {handleKeyedDragEnd} from '../components/recipe/sortableDrag.js';
@@ -228,6 +228,7 @@ export const RecipeFormHost = ({
 }: Props) => {
   const {i18n} = useLingui();
   const {session} = useAuth();
+  const supabase = useSupabaseClient();
   const [title, setTitle] = useState(initial.title);
   const [description, setDescription] = useState(initial.description ?? '');
   const [servings, setServings] = useState(String(initial.servings));

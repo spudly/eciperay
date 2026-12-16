@@ -1,111 +1,82 @@
 import type {PageHeadConfig} from '@eciperay/client';
-import {useEffect} from 'react';
 
 type PageHeadProps = {config: PageHeadConfig};
 
-type RestoreHeadValue = () => void;
-
-const upsertMeta = (
-  attribute: 'name' | 'property',
-  key: string,
-  content: string,
-): RestoreHeadValue => {
-  const selector = `meta[${attribute}="${key}"]`;
-  const existing = document.head.querySelector(selector);
-  if (existing instanceof HTMLMetaElement) {
-    const previous = existing.getAttribute('content');
-    existing.content = content;
-    return () => {
-      if (previous === null) {
-        existing.removeAttribute('content');
-      } else {
-        existing.setAttribute('content', previous);
-      }
-    };
-  }
-  const meta = document.createElement('meta');
-  meta.setAttribute(attribute, key);
-  meta.content = content;
-  document.head.appendChild(meta);
-  return () => {
-    meta.remove();
-  };
-};
-
-const upsertCanonicalLink = (href: string): RestoreHeadValue => {
-  const existing = document.head.querySelector('link[rel="canonical"]');
-  if (existing instanceof HTMLLinkElement) {
-    const previous = existing.getAttribute('href');
-    existing.href = href;
-    return () => {
-      if (previous === null) {
-        existing.removeAttribute('href');
-      } else {
-        existing.setAttribute('href', previous);
-      }
-    };
-  }
-  const link = document.createElement('link');
-  link.rel = 'canonical';
-  link.href = href;
-  document.head.appendChild(link);
-  return () => {
-    link.remove();
-  };
-};
-
-// Applies a shared PageHeadConfig (#414, @eciperay/client pageHead) to
-// the document head. The config is the single source for the page's
-// tags; the #304 server-rendering layer will render the same config
-// into the initial HTML when it lands.
-export const PageHead = ({config}: PageHeadProps) => {
-  useEffect(() => {
-    const previousTitle = document.title;
-    document.title = config.title;
-
-    const managedNodes: RestoreHeadValue[] = [
-      upsertMeta('name', 'robots', config.robots),
-    ];
-
-    if (config.description) {
-      managedNodes.push(upsertMeta('name', 'description', config.description));
-    }
-    if (config.canonicalUrl) {
-      managedNodes.push(upsertCanonicalLink(config.canonicalUrl));
-    }
-    if (config.openGraph) {
-      const og = config.openGraph;
-      managedNodes.push(
-        upsertMeta('property', 'og:title', og.title),
-        upsertMeta('property', 'og:description', og.description),
-        upsertMeta('property', 'og:url', og.url),
-        upsertMeta('property', 'og:type', og.type),
-      );
-      if (og.imageUrl) {
-        managedNodes.push(upsertMeta('property', 'og:image', og.imageUrl));
-      }
-    }
-    if (config.twitter) {
-      const twitter = config.twitter;
-      managedNodes.push(
-        upsertMeta('name', 'twitter:card', twitter.card),
-        upsertMeta('name', 'twitter:title', twitter.title),
-        upsertMeta('name', 'twitter:description', twitter.description),
-      );
-      if (twitter.imageUrl) {
-        managedNodes.push(
-          upsertMeta('name', 'twitter:image', twitter.imageUrl),
-        );
-      }
-    }
-
-    return () => {
-      document.title = previousTitle;
-      for (const restore of managedNodes) {
-        restore();
-      }
-    };
-  }, [config]);
-
-  return null;
-};
+// Renders a shared PageHeadConfig (#414, @eciperay/client pageHead)
+// as document head elements. React hoists <title>, <meta>, and
+// <link> into the document head wherever they render — including
+// during server rendering (#984) — so the same component produces
+// the page's head in the SSR document and keeps it current across
+// client navigations, with no DOM effects. The config is the single
+// source for the page's tags: a field the config omits renders no
+// element at all (no fabricated share image, no canonical for pages
+// that do not declare one).
+export const PageHead = ({config}: PageHeadProps) => (
+  <>
+    <title>{config.title}</title>
+    <meta
+      name="robots"
+      content={config.robots}
+    />
+    {config.description ? (
+      <meta
+        name="description"
+        content={config.description}
+      />
+    ) : null}
+    {config.canonicalUrl ? (
+      <link
+        rel="canonical"
+        href={config.canonicalUrl}
+      />
+    ) : null}
+    {config.openGraph ? (
+      <>
+        <meta
+          property="og:title"
+          content={config.openGraph.title}
+        />
+        <meta
+          property="og:description"
+          content={config.openGraph.description}
+        />
+        <meta
+          property="og:url"
+          content={config.openGraph.url}
+        />
+        <meta
+          property="og:type"
+          content={config.openGraph.type}
+        />
+        {config.openGraph.imageUrl ? (
+          <meta
+            property="og:image"
+            content={config.openGraph.imageUrl}
+          />
+        ) : null}
+      </>
+    ) : null}
+    {config.twitter ? (
+      <>
+        <meta
+          name="twitter:card"
+          content={config.twitter.card}
+        />
+        <meta
+          name="twitter:title"
+          content={config.twitter.title}
+        />
+        <meta
+          name="twitter:description"
+          content={config.twitter.description}
+        />
+        {config.twitter.imageUrl ? (
+          <meta
+            name="twitter:image"
+            content={config.twitter.imageUrl}
+          />
+        ) : null}
+      </>
+    ) : null}
+  </>
+);

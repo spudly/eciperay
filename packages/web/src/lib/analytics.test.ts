@@ -41,15 +41,31 @@ describe('analytics', () => {
     expect(analytics.platform).toBe('web');
   });
 
-  test('enables PostHog when consent was previously accepted', async () => {
+  test('importing the module applies no consent and registers no listeners', async () => {
     vi.mocked(readAnalyticsConsent).mockReturnValue('accepted');
     await import('./analytics.js');
+
+    expect(mockEnablePostHog).not.toHaveBeenCalled();
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: ANALYTICS_CONSENT_STORAGE_KEY,
+        newValue: 'declined',
+      }),
+    );
+    expect(mockDisablePostHog).not.toHaveBeenCalled();
+  });
+
+  test('enables PostHog on start when consent was previously accepted', async () => {
+    vi.mocked(readAnalyticsConsent).mockReturnValue('accepted');
+    const {startWebAnalytics} = await import('./analytics.js');
+    startWebAnalytics();
     expect(mockEnablePostHog).toHaveBeenCalled();
   });
 
   test('disables PostHog when consent is declined in another tab', async () => {
     vi.mocked(readAnalyticsConsent).mockReturnValue('accepted');
-    await import('./analytics.js');
+    const {startWebAnalytics} = await import('./analytics.js');
+    startWebAnalytics();
     mockDisablePostHog.mockClear();
 
     window.dispatchEvent(
@@ -64,7 +80,8 @@ describe('analytics', () => {
 
   test('disables PostHog when consent is withdrawn in another tab', async () => {
     vi.mocked(readAnalyticsConsent).mockReturnValue('accepted');
-    await import('./analytics.js');
+    const {startWebAnalytics} = await import('./analytics.js');
+    startWebAnalytics();
     mockDisablePostHog.mockClear();
 
     window.dispatchEvent(
@@ -78,7 +95,8 @@ describe('analytics', () => {
   });
 
   test('notifies consent subscribers when another tab changes consent', async () => {
-    await import('./analytics.js');
+    const {startWebAnalytics} = await import('./analytics.js');
+    startWebAnalytics();
     const listener = vi.fn();
     const unsubscribe = subscribeAnalyticsConsent(listener);
 
@@ -109,7 +127,8 @@ describe('analytics', () => {
 
   test('enables PostHog when consent is accepted in another tab', async () => {
     vi.mocked(readAnalyticsConsent).mockReturnValue('declined');
-    await import('./analytics.js');
+    const {startWebAnalytics} = await import('./analytics.js');
+    startWebAnalytics();
     mockEnablePostHog.mockClear();
 
     window.dispatchEvent(
@@ -124,7 +143,8 @@ describe('analytics', () => {
 
   test('ignores storage events for other keys', async () => {
     vi.mocked(readAnalyticsConsent).mockReturnValue('accepted');
-    await import('./analytics.js');
+    const {startWebAnalytics} = await import('./analytics.js');
+    startWebAnalytics();
     mockDisablePostHog.mockClear();
 
     window.dispatchEvent(

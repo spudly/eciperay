@@ -37,9 +37,16 @@ export const ConsentPreferencesHost = () => {
   const {i18n} = useLingui();
   const {session} = useAuth();
   const {setEnabled: setFeedbackShortcutEnabled} = useFeedbackShortcutEnabled();
-  const [consent, setConsent] = useState<AnalyticsConsentStatus | null>(
-    readAnalyticsConsent,
-  );
+  // The stored choice is browser state, so the first render — on the
+  // server and on the client alike — starts undecided and the stored
+  // value is read in after mount (#984): initializing from storage
+  // made the client's first render disagree with the SSR HTML
+  // ("Not set") for every returning visitor, a hydration mismatch.
+  const [consent, setConsent] = useState<AnalyticsConsentStatus | null>(null);
+
+  useEffect(() => {
+    setConsent(readAnalyticsConsent());
+  }, []);
 
   // Keep the displayed state in sync with changes from other surfaces
   // or tabs handled in this session (banner, Profile preferences).

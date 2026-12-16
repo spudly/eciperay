@@ -4,6 +4,7 @@ import {
   uploadRecipeImage,
   useAnalytics,
   useAuth,
+  useSupabaseClient,
   ManualEntryPage as ManualEntryShell,
 } from '@eciperay/client';
 import {useLingui} from '@lingui/react';
@@ -12,7 +13,6 @@ import {useNavigate} from 'react-router-dom';
 import type {RecipeInput} from '@eciperay/types';
 
 import {eciperay} from '../lib/api.js';
-import {supabase} from '../lib/supabase.js';
 
 import {RecipeFormHost} from './RecipeFormHost.js';
 
@@ -29,6 +29,7 @@ export const ManualEntryPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const {session} = useAuth();
+  const supabase = useSupabaseClient();
   const analytics = useAnalytics();
 
   const handleSubmit = async (input: RecipeInput, pendingImage?: File) => {

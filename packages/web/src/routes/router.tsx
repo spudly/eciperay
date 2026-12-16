@@ -1,4 +1,15 @@
-import {createBrowserRouter, Navigate} from 'react-router-dom';
+import type {ReactElement} from 'react';
+import {
+  createBrowserRouter,
+  createStaticHandler,
+  createStaticRouter,
+  Navigate,
+  redirect,
+  StaticRouterProvider,
+  type LoaderFunction,
+  type RouteObject,
+  type StaticHandlerContext,
+} from 'react-router-dom';
 
 import {AdminGuard} from '../components/AdminGuard.js';
 import {AppShell} from '../components/AppShell.js';
@@ -40,6 +51,8 @@ import {AdminPage} from '../pages/AdminPage.js';
 import {TagsPage} from '../pages/TagsPage.js';
 import {TermsOfServicePage} from '../pages/TermsOfServicePage.js';
 
+import {recipeSsrLoader} from './recipeRouteLoader.js';
+
 const authenticatedAppRoutes = [
   {path: '/meals', element: <MealsHubPage />},
   {path: '/meals/new', element: <MealEditPage />},
@@ -69,15 +82,6 @@ const authenticatedAppRoutes = [
       />
     ),
   },
-  {path: '/recipes/:recipeId', element: <RecipeDetailPage />},
-  // The canonical slugged detail route (#419): the bare route above
-  // stays so existing links resolve, and the page canonicalizes it to
-  // this form once the recipe loads. Static subroutes (edit, cook,
-  // tweak-ai) outrank the :slug segment in route matching, so
-  // buildRecipePath disambiguates a slug equal to one of them
-  // (cook → cook-recipe) — canonical detail paths never collide with
-  // the action routes below.
-  {path: '/recipes/:recipeId/:slug', element: <RecipeDetailPage />},
   {path: '/recipes/:recipeId/edit', element: <EditRecipePage />},
   {
     path: '/recipes/:recipeId/versions/:versionId/edit',
@@ -119,7 +123,21 @@ const adminRoutes = [
   },
 ];
 
-export const router = createBrowserRouter([
+// Redirect for the app recipe path: sends /recipes/:id[/:slug] to
+// the one canonical recipe route, keeping the query string. A
+// loader redirect (not a rendered <Navigate>) so the static
+// handler answers it with a real redirect response on the server.
+const redirectAppRecipe: LoaderFunction = ({params, request}) => {
+  const {search} = new URL(request.url);
+  const target = params['slug']
+    ? `/recipe/${params['recipeId'] ?? ''}/${params['slug']}`
+    : `/recipe/${params['recipeId'] ?? ''}`;
+  return redirect(`${target}${search}`);
+};
+
+// The one route tree (#984): every page lives here once, and the
+// router exported below renders it on the client and the server.
+export const routes: RouteObject[] = [
   {
     element: <RootLayout />,
     errorElement: <RouteErrorPage />,
@@ -132,12 +150,20 @@ export const router = createBrowserRouter([
       {path: '/privacy', element: <PrivacyPolicyPage />},
       {path: '/privacy/consent', element: <ConsentPreferencesHost />},
       {path: '/terms', element: <TermsOfServicePage />},
-      // The public permalink and the app detail routes below render
-      // the ONE unified recipe page host (#649): viewer treatment is
-      // decided inside it from auth + access, so a signed-in viewer
-      // following a public link gets the signed-in treatment of the
-      // same page instead of a separate public page.
-      {path: '/recipe/:id/:slug', element: <RecipeDetailPage />},
+      // The ONE recipe route (#984 fix round): the canonical
+      // permalink renders the unified recipe page host (#649) for
+      // every viewer; the slug is optional so the bare-ID form is
+      // the same route, not a second one. The app path below only
+      // redirects here — it never renders the page.
+      {
+        path: '/recipe/:id/:slug?',
+        element: <RecipeDetailPage />,
+        // The loader supplies the server render's data and its
+        // canonical redirect/status (#984); in the browser it is a
+        // no-op and the page fetches as before.
+        loader: recipeSsrLoader,
+      },
+      {path: '/recipes/:recipeId/:slug?', loader: redirectAppRecipe},
       {path: '/recipes', element: <RecipesRoute />},
       {path: '/', element: <HomeEntry />},
       {
@@ -152,4 +178,34 @@ export const router = createBrowserRouter([
       },
     ],
   },
-]);
+];
+
+export const staticHandler = createStaticHandler(routes);
+
+export const createAppStaticRouter = (
+  context: StaticHandlerContext,
+): ReturnType<typeof createStaticRouter> =>
+  createStaticRouter(routes, context);
+
+export const StaticAppRouter = ({
+  context,
+}: {
+  context: StaticHandlerContext;
+}): ReactElement => (
+  <StaticRouterProvider
+    router={createAppStaticRouter(context)}
+    context={context}
+  />
+);
+
+// The router for how this module was loaded (#984 fix round): a
+// browser router in the browser, the static handler on the server
+// (a static router is created per request from a handler context —
+// see createAppStaticRouter). The client entry uses `router` as the
+// browser router it always runs with. `document` is the tell: the
+// SSR bundle shims `window` for module-load side effects, but no
+// server has a document.
+export const router =
+  typeof document === 'undefined'
+    ? staticHandler
+    : createBrowserRouter(routes);

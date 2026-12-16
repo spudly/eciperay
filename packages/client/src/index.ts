@@ -290,6 +290,10 @@ export {
   useAuth,
 } from './AuthProvider.js';
 export {
+  SupabaseClientProvider,
+  useSupabaseClient,
+} from './SupabaseClientProvider.js';
+export {
   AddRecipeMenuPage,
   type AddRecipeMenuPageOption,
   type AddRecipeMenuPageProps,

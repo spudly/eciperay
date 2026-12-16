@@ -1,11 +1,14 @@
-import {errorMessage, validateAuthEmail} from '@eciperay/client';
+import {
+  errorMessage,
+  useSupabaseClient,
+  validateAuthEmail,
+} from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import {useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 
 import {ForgotPasswordPage as ForgotPasswordPageView} from '@spudly/ui';
 
-import {supabase} from '../../lib/supabase.js';
 
 import {AuthConfirmation} from './AuthConfirmation.js';
 
@@ -17,6 +20,7 @@ import {AuthConfirmation} from './AuthConfirmation.js';
 export const ForgotPasswordPage = () => {
   const {i18n} = useLingui();
   const navigate = useNavigate();
+  const supabase = useSupabaseClient();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

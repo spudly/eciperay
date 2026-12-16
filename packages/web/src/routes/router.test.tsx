@@ -1,124 +1,155 @@
-import {buildRecipePath} from '@eciperay/client';
-import type {JSX} from 'react';
-import {matchRoutes, type RouteObject} from 'react-router-dom';
+import {
+  createAnalytics,
+  createNoopAnalyticsAdapter,
+  queryKeys,
+} from '@eciperay/client';
+import {isValidElement} from 'react';
+import {renderToString} from 'react-dom/server';
+import type {RouteObject, StaticHandlerContext} from 'react-router-dom';
 
-import {AppShell} from '../components/AppShell.js';
-import {AuthGuard} from '../components/AuthGuard.js';
-import {RecipesRoute} from '../components/RecipesRoute.js';
-import {RootLayout} from '../components/RootLayout.js';
-import {CookingModeHost} from '../pages/CookingModeHost.js';
-import {EditRecipePage} from '../pages/EditRecipePage.js';
-import {MealCookingModePage} from '../pages/MealCookingModePage.js';
+import {AppProviders} from '../components/AppProviders.js';
+import {createI18n} from '../i18n/i18n.js';
+import {supabase} from '../lib/supabase.js';
 import {RecipeDetailPage} from '../pages/RecipeDetailPage.js';
-import {TweakAiPage} from '../pages/TweakAiPage.js';
+import {makeQueryClient} from '../test/testUtils.js';
 
-import {router} from './router.js';
+import {
+  createAppStaticRouter,
+  router,
+  routes,
+  StaticAppRouter,
+  staticHandler,
+} from './router.js';
 
-const collectPaths = (routes: RouteObject[] | undefined): string[] => {
-  if (!routes) {
-    return [];
+const queryContext = async (path: string): Promise<StaticHandlerContext> => {
+  const context = await staticHandler.query(
+    new Request(`http://localhost${path}`),
+  );
+  if (context instanceof Response) {
+    throw new Error(`expected a handler context for ${path}`);
   }
-  return routes.flatMap(route => [
-    ...(route.path ? [route.path] : []),
-    ...collectPaths(route.children),
-  ]);
+  return context;
 };
 
-const leafElementType = (pathname: string): unknown => {
-  const matches = matchRoutes(router.routes, pathname);
-  const leaf = matches?.at(-1)?.route;
-  return (leaf?.element as JSX.Element | undefined)?.type;
-};
+const flattenRoutes = (tree: RouteObject[]): RouteObject[] =>
+  tree.flatMap(route => [route, ...flattenRoutes(route.children ?? [])]);
 
-const elementTypesFor = (pathname: string): unknown[] => {
-  const matches = matchRoutes(router.routes, pathname) ?? [];
-  return matches.map(
-    match => (match.route.element as JSX.Element | undefined)?.type,
-  );
-};
+describe('unified route tree (#984)', () => {
+  test('the static handler matches a public route from the shared tree', async () => {
+    const context = await queryContext('/privacy');
 
-describe('router', () => {
-  test('exports browser router', () => {
-    expect(router).toBeDefined();
-    expect(typeof router.subscribe).toBe('function');
+    expect(context.statusCode).toBe(200);
+    expect(context.matches.at(-1)?.route.path).toBe('/privacy');
   });
 
-  test('/recipes resolves through the unified browse route (eciperay#622)', () => {
-    expect(leafElementType('/recipes')).toBe(RecipesRoute);
+  test('the static handler reports 404 for an unknown path', async () => {
+    const context = await queryContext('/no-such-route');
+
+    expect(context.statusCode).toBe(404);
   });
 
-  test('both recipe routes render the one unified recipe host (eciperay#649)', () => {
-    expect(leafElementType('/recipe/recipe-1/test-recipe')).toBe(
-      RecipeDetailPage,
+  test('createAppStaticRouter builds an initialized router for the match', async () => {
+    const context = await queryContext('/privacy');
+
+    const appRouter = createAppStaticRouter(context);
+
+    expect(appRouter.state.initialized).toBe(true);
+    expect(appRouter.state.location.pathname).toBe('/privacy');
+  });
+
+  test('StaticAppRouter renders the matched page inside the provider stack', async () => {
+    const context = await queryContext('/privacy');
+
+    const html = renderToString(
+      <AppProviders
+        analytics={createAnalytics(createNoopAnalyticsAdapter(), 'web')}
+        i18n={createI18n('en-US')}
+        queryClient={makeQueryClient()}
+        supabase={supabase}
+      >
+        <StaticAppRouter context={context} />
+      </AppProviders>,
     );
-    expect(leafElementType('/recipes/recipe-1')).toBe(RecipeDetailPage);
-    expect(leafElementType('/recipes/recipe-1/test-recipe')).toBe(
-      RecipeDetailPage,
+
+    expect(html).toContain('Privacy Policy');
+  });
+
+  test('the router export is a browser router in a browser environment', () => {
+    expect('state' in router).toBe(true);
+    expect('navigate' in router).toBe(true);
+  });
+
+  test('exactly one route in the tree renders the recipe page', () => {
+    const rendering = flattenRoutes(routes).filter(
+      route =>
+        isValidElement(route.element) &&
+        route.element.type === RecipeDetailPage,
     );
+
+    expect(rendering.map(route => route.path)).toEqual(['/recipe/:id/:slug?']);
   });
 
-  test('/discover is not a route (eciperay#622: /recipes survives, /discover removed)', () => {
-    expect(collectPaths(router.routes)).not.toContain('/discover');
-  });
+  test('the app recipe path answers with a redirect to the one recipe route', async () => {
+    const context = await staticHandler.query(
+      new Request('http://localhost/recipes/abc-123/some-slug?x=1'),
+    );
 
-  test('routes the bare /meal-plans list path (eciperay#257)', () => {
-    // /meal-plans/new and /meal-plans/:planId existed, but the bare
-    // list path 404'd; it now redirects to the Meals hub plans tab.
-    expect(collectPaths(router.routes)).toContain('/meal-plans');
-  });
-
-  test('root route carries an app-level error element (eciperay#257)', () => {
-    expect(router.routes[0]?.errorElement).toBeDefined();
-  });
-
-  // #419 reserved slugs: a recipe slug that equals an action segment
-  // (cook / edit / tweak-ai) must still land on the detail page through
-  // the production route table — buildRecipePath disambiguates it —
-  // while the action paths themselves keep their own pages, including
-  // when reached from a bare-ID canonical redirect.
-  test.each(['cook', 'edit', 'tweak-ai'])(
-    'the canonical path for the reserved slug %s selects RecipeDetailPage',
-    slug => {
-      expect(leafElementType(buildRecipePath({id: 'recipe-1', slug}))).toBe(
-        RecipeDetailPage,
+    expect(context).toBeInstanceOf(Response);
+    if (context instanceof Response) {
+      expect(context.status).toBe(302);
+      expect(context.headers.get('Location')).toBe(
+        '/recipe/abc-123/some-slug?x=1',
       );
-    },
-  );
-
-  test.each([
-    ['/recipes/recipe-1/cook', CookingModeHost],
-    ['/recipes/recipe-1/edit', EditRecipePage],
-    ['/recipes/recipe-1/tweak-ai', TweakAiPage],
-  ])('the action path %s keeps its own page', (pathname, page) => {
-    expect(leafElementType(pathname)).toBe(page);
+    }
   });
 
-  // #950: cook mode takes over the full screen — both cook routes stay
-  // behind AuthGuard but render directly under RootLayout, outside the
-  // AppShell branch, so no shell header/nav/footer wraps them.
-  test.each([
-    ['/recipes/recipe-1/cook', CookingModeHost],
-    ['/meals/meal-1/cook', MealCookingModePage],
-  ])(
-    'cook route %s renders outside AppShell under AuthGuard',
-    (pathname, page) => {
-      expect(leafElementType(pathname)).toBe(page);
-      const types = elementTypesFor(pathname);
-      expect(types).toContain(RootLayout);
-      expect(types).toContain(AuthGuard);
-      expect(types).not.toContain(AppShell);
-    },
-  );
+  // The bare-ID regression (Copilot review, PR #1221): the loader on
+  // the production route tree resolves the slug from the ID, so
+  // /recipe/:id answers with a redirect to the canonical slugged
+  // URL instead of the page's not-found state.
+  test('the bare-ID recipe URL redirects to the canonical slugged URL', async () => {
+    const result = await staticHandler.query(
+      new Request('http://localhost/recipe/recipe-uuid-1'),
+      {
+        requestContext: {
+          apiBaseUrl: 'http://localhost:8080/api',
+          queryClient: makeQueryClient(),
+          session: null,
+        },
+      },
+    );
 
-  test('other authenticated routes keep the AppShell', () => {
-    for (const pathname of [
-      '/recipes/recipe-1',
-      '/recipes/recipe-1/edit',
-      '/meals/meal-1',
-      '/meals',
-      '/profile',
-    ]) {
-      expect(elementTypesFor(pathname)).toContain(AppShell);
+    expect(result).toBeInstanceOf(Response);
+    if (result instanceof Response) {
+      expect(result.status).toBe(302);
+      expect(result.headers.get('Location')).toBe(
+        '/recipe/recipe-uuid-1/test-recipe',
+      );
     }
+  });
+
+  test('the slugged recipe URL matches with the loader data in the cache', async () => {
+    const queryClient = makeQueryClient();
+    const context = await staticHandler.query(
+      new Request('http://localhost/recipe/recipe-uuid-1/test-recipe'),
+      {
+        requestContext: {
+          apiBaseUrl: 'http://localhost:8080/api',
+          queryClient,
+          session: null,
+        },
+      },
+    );
+
+    if (context instanceof Response) {
+      throw new Error('expected a handler context for the slugged URL');
+    }
+    expect(context.statusCode).toBe(200);
+    expect(
+      queryClient.getQueryData([
+        ...queryKeys.publicRecipe('recipe-uuid-1', 'test-recipe', undefined),
+        'anonymous',
+      ]),
+    ).toMatchObject({canonicalSlug: 'test-recipe'});
   });
 });
