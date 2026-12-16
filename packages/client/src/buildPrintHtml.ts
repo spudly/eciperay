@@ -1,6 +1,9 @@
 import type {RecipeDetail} from '@eciperay/types';
 
-import {sortIngredientsByInstructionUse} from './recipeScaling.js';
+import {
+  formatComponentReferenceLine,
+  sortIngredientsByInstructionUse,
+} from './recipeScaling.js';
 
 const CSS = `body{font-family:Georgia,serif;max-width:600px;margin:40px auto;padding:0 20px}
 h1{font-size:28px;margin-bottom:4px}.meta{color:#666;font-size:14px;margin-bottom:24px}
@@ -16,6 +19,12 @@ const escapeHtml = (value: string): string =>
     .replaceAll("'", '&#39;');
 
 const ingredientLine = (i: RecipeDetail['ingredients'][number]): string => {
+  // Component rows (#1063 tranche 2) print as their snapshot line in
+  // plain text — print has no links or expansion, so the servings
+  // amount and title are all a cook gets on paper.
+  if (i.kind === 'recipe') {
+    return `<li>${escapeHtml(formatComponentReferenceLine(i, 1))}${i.notes ? ` (${escapeHtml(i.notes)})` : ''}</li>`;
+  }
   const qty = i.quantity ? `${i.quantity} ${escapeHtml(i.unit ?? '')}` : '';
   return `<li>${qty.trim()} ${escapeHtml(i.name)}${i.notes ? ` (${escapeHtml(i.notes)})` : ''}</li>`;
 };

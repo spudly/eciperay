@@ -5,7 +5,10 @@ import type {
 } from '@eciperay/types';
 
 import {resolveRecipeBylineAuthor} from './recipeBylineAuthor.js';
-import {formatScaledIngredientLine} from './recipeScaling.js';
+import {
+  formatComponentReferenceLine,
+  formatScaledIngredientLine,
+} from './recipeScaling.js';
 import {buildSchemaInstructions} from './recipeSchemaInstructions.js';
 import {
   applyCategoryCuisineKeywords,
@@ -33,14 +36,18 @@ export const formatSchemaDuration = (
 
 
 const formatIngredientForSchema = (ingredient: Ingredient): string =>
-  formatScaledIngredientLine(
-    {
-      name: ingredient.name,
-      quantity: ingredient.quantity,
-      unit: ingredient.unit,
-    },
-    1,
-  );
+  // schema.org has no sub-recipe property (#1063), so a component row
+  // crosses as its servings-anchored text line — the cookbook pattern.
+  ingredient.kind === 'recipe'
+    ? formatComponentReferenceLine(ingredient, 1)
+    : formatScaledIngredientLine(
+        {
+          name: ingredient.name,
+          quantity: ingredient.quantity,
+          unit: ingredient.unit,
+        },
+        1,
+      );
 
 const buildRecipeDescription = (recipe: PublicRecipeDetail): string => {
   const trimmed = recipe.description?.trim();

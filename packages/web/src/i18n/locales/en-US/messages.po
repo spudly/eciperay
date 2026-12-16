@@ -479,6 +479,11 @@ msgstr "Data retention and security"
 
 #. js-lingui-explicit-id
 #: src/pages/RecipeDetailHost.tsx:898
+msgid "recipeDetail.deleteRecipeComponentDescription"
+msgstr "Delete \"{title}\"? It is used as a component in {count} recipe(s): {parents}. Those recipes will show it as unavailable."
+
+#. js-lingui-explicit-id
+#: src/pages/RecipeDetailHost.tsx:898
 msgid "recipeDetail.deleteRecipeDescription"
 msgstr "Delete \"{title}\"?"
 

@@ -32,6 +32,10 @@ export type VersionIngredientRow = {
   name: string;
   quantity: number | null;
   unit: string | null;
+  // #1063 tranche 2: component rows carry their reference so the
+  // nutrition pass can expand them into the component's ingredients.
+  component_recipe_id?: string | null;
+  sort_order?: number | null;
 };
 
 export const GET_VERSION_NUTRITION_SQL = `
@@ -45,7 +49,8 @@ export const GET_VERSION_NUTRITION_SQL = `
 `;
 
 export const GET_VERSION_INGREDIENTS_SQL = `
-  select i.id, i.kind, i.nutrition_id, i.name, i.quantity, i.unit
+  select i.id, i.kind, i.nutrition_id, i.name, i.quantity, i.unit,
+         i.component_recipe_id, i.sort_order
   from ingredients i
   where i.recipe_version_id = $1
   order by i.sort_order

@@ -7,7 +7,10 @@ import type {AuthedRequest} from '../../middleware/requireAuth.js';
 import {
   withDeterministicIngredientLinks,
 } from '../../lib/autoLinkIngredients.js';
-import {prepareComponentReferenceRows} from '../../lib/expandComponentIngredients.js';
+import {
+  prepareComponentReferenceRows,
+  scheduleReferencingParentsNutritionPending,
+} from '../../lib/expandComponentIngredients.js';
 import {fetchVersionDetail} from '../../lib/fetchVersionDetail.js';
 import {getParam} from '../../lib/getParam.js';
 import {
@@ -312,6 +315,7 @@ export const editVersionContent = async (
   }
 
   scheduleNutritionRefresh(editedVersionId, queryFn);
+  scheduleReferencingParentsNutritionPending(recipeId, queryFn);
   const detail = await fetchVersionDetail(
     editedVersionId,
     recipeId,

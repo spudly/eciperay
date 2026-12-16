@@ -47,7 +47,10 @@ import {
   warningsForDetail,
   type RecipeWarning,
 } from './importWarnings.js';
-import {prepareComponentReferenceRows} from './expandComponentIngredients.js';
+import {
+  prepareComponentReferenceRows,
+  scheduleReferencingParentsNutritionPending,
+} from './expandComponentIngredients.js';
 import {mapRowToRecipeDetail} from './mapRowToRecipeDetail.js';
 import {scheduleNutritionRefresh} from './refreshRecipeNutrition.js';
 import {slugifyRecipeTitle} from './slugifyRecipeTitle.js';
@@ -295,6 +298,9 @@ export const saveRecipeFromInput = async (
 ): Promise<RecipeDetail> => {
   const ids = await runTransactional(queryFn, q => saveRecipe(opts, q));
   scheduleNutritionRefresh(ids.versionId, queryFn);
+  // A saved recipe may itself be a component (#1063): its parents'
+  // nutrition was computed from the old version and must not go stale.
+  scheduleReferencingParentsNutritionPending(ids.recipeId, queryFn);
   const detail = await queryFn(GET_RECIPE_DETAIL_SQL, [
     ids.recipeId,
     opts.userId,
@@ -393,6 +399,7 @@ export const saveRecipeContentAsNewVersion = async (
     return createdId;
   });
   scheduleNutritionRefresh(newVersionId, queryFn);
+  scheduleReferencingParentsNutritionPending(opts.recipeId, queryFn);
   const detail = await queryFn(GET_RECIPE_DETAIL_SQL, [
     opts.recipeId,
     opts.userId,

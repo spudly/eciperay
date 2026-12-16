@@ -5,6 +5,7 @@ import {query as defaultQuery} from '../../db/query.js';
 import type {AuthedRequest} from '../../middleware/requireAuth.js';
 import {getParam} from '../../lib/getParam.js';
 import {buildRecipeDetailWithRatings} from '../../lib/buildRecipeDetailWithRatings.js';
+import {loadComponentParents} from '../../lib/expandComponentIngredients.js';
 import {loadIssuedShareTokenHashes} from '../../lib/issuedShareTokens.js';
 import {
   canReadRecipe,
@@ -83,5 +84,12 @@ export const getRecipe = async (
     await recordShareGrant(id, req.userId, 'link', queryFn);
   }
 
-  res.json(await buildRecipeDetailWithRatings(row, req.userId, queryFn));
+  const detail = await buildRecipeDetailWithRatings(row, req.userId, queryFn);
+  // "Used in" (#1063 tranche 2): parents referencing this recipe as a
+  // component, filtered to what this viewer may read — a private
+  // parent's existence never leaks through its component.
+  res.json({
+    ...detail,
+    usedIn: await loadComponentParents(id, req.userId, queryFn),
+  });
 };
