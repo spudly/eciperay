@@ -62,8 +62,12 @@ describe('UnifiedLandingPage', () => {
         onLogCookPress={onLogCookPress}
         cookLogForm={{
           recipeId: 'tuscan-chicken',
-          onSubmit: () => undefined,
-          onSkip: () => undefined,
+          onSubmit: () => {
+            /* noop */
+          },
+          onSkip: () => {
+            /* noop */
+          },
           isPending: false,
           title: 'How did it go?',
           notesPlaceholder: 'Notes',

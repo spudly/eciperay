@@ -5,6 +5,10 @@ import {eciperayFooterFixture} from './tagsFixtures.js';
 import {renderWithProviders} from './test/pageTestUtils.js';
 import {shoppingListFixture} from './tranche2PageFixtures.js';
 
+const noop = () => {
+  /* noop */
+};
+
 // Dedicated tests for the migrated ShoppingListPage host module (#1020,
 // DS #1137): lines render with their quantity/optional detail, toggles
 // report the line key, loading renders skeleton rows under the title,
@@ -28,7 +32,7 @@ describe('ShoppingListPage', () => {
 
   test('renders skeleton rows while loading', async () => {
     await renderWithProviders(
-      <ShoppingListPage lines={[]} loading onToggleLine={() => undefined} />,
+      <ShoppingListPage lines={[]} loading onToggleLine={noop} />,
     );
     expect(screen.getByText('Shopping list')).toBeInTheDocument();
     expect(screen.queryByText('No items on this list.')).toBeNull();
@@ -36,7 +40,7 @@ describe('ShoppingListPage', () => {
 
   test('renders the empty state for an empty list', async () => {
     await renderWithProviders(
-      <ShoppingListPage lines={[]} onToggleLine={() => undefined} />,
+      <ShoppingListPage lines={[]} onToggleLine={noop} />,
     );
     expect(screen.getByText('No items on this list.')).toBeInTheDocument();
   });

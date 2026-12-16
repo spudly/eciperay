@@ -123,6 +123,7 @@ export const UnifiedLandingPageExamplesCarousel: FC<
     if (delta <= -SWIPE_THRESHOLD_PX) goTo(activeIndex + 1);
     else if (delta >= SWIPE_THRESHOLD_PX) goTo(activeIndex - 1);
   };
+  const positionLabel = `Example ${activeIndex + 1} of ${count}`;
   const pause = () => {
     setInteracting(true);
   };
@@ -207,7 +208,7 @@ export const UnifiedLandingPageExamplesCarousel: FC<
           </Button>
         </Row>
       ) : null}
-      <Text color="$textMuted">{`Example ${activeIndex + 1} of ${count}`}</Text>
+      <Text color="$textMuted">{positionLabel}</Text>
     </Col>
   );
 };

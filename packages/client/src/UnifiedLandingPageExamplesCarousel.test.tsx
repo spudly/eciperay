@@ -59,7 +59,7 @@ describe('UnifiedLandingPageExamplesCarousel', () => {
       const region = screen.getByText('Make it lighter').closest('div');
       expect(region).not.toBeNull();
       fireEvent.mouseEnter(screen.getByText('Example 1 of 3'));
-      await act(async () => {
+      act(() => {
         jest.advanceTimersByTime(6000);
       });
       fireEvent.mouseLeave(screen.getByText('Example 1 of 3'));
@@ -74,7 +74,7 @@ describe('UnifiedLandingPageExamplesCarousel', () => {
     await renderWithProviders(
       <UnifiedLandingPageExamplesCarousel
         label="Examples"
-        examples={[examples[0]!]}
+        examples={examples.slice(0, 1)}
       />,
     );
     expect(screen.queryByText('Next')).toBeNull();

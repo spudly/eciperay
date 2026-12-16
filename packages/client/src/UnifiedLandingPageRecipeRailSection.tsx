@@ -1,4 +1,4 @@
-import type {FC} from 'react';
+import type {FC, ReactNode} from 'react';
 import {
   CenteredText,
   Col,
@@ -32,33 +32,39 @@ export const UnifiedLandingPageRecipeRailSection: FC<
     recipeRailEmptyMessage,
     loadingRecipeRail = false,
   } = props;
+  let body: ReactNode = null;
+  if (loadingRecipeRail) {
+    body = (
+      <LoadingScope active>
+        <Col gap="m">
+          {LOADING_ROW_KEYS.map(key => (
+            <LoadingCardRow key={key} />
+          ))}
+        </Col>
+      </LoadingScope>
+    );
+  } else if (recipeRail.length === 0) {
+    body = recipeRailEmptyMessage ? (
+      <CenteredText>{recipeRailEmptyMessage}</CenteredText>
+    ) : null;
+  } else {
+    body = (
+      <Col gap="m">
+        {recipeRail.map(item => (
+          <DiscoveryCard
+            key={item.id}
+            title={item.title}
+            imageUrl={item.imageUrl}
+            href={item.href}
+          />
+        ))}
+      </Col>
+    );
+  }
   return (
     <>
       <Text variant="subheading">{recipeRailTitle}</Text>
-      {loadingRecipeRail ? (
-        <LoadingScope active>
-          <Col gap="m">
-            {LOADING_ROW_KEYS.map(key => (
-              <LoadingCardRow key={key} />
-            ))}
-          </Col>
-        </LoadingScope>
-      ) : recipeRail.length === 0 ? (
-        recipeRailEmptyMessage ? (
-          <CenteredText>{recipeRailEmptyMessage}</CenteredText>
-        ) : null
-      ) : (
-        <Col gap="m">
-          {recipeRail.map(item => (
-            <DiscoveryCard
-              key={item.id}
-              title={item.title}
-              imageUrl={item.imageUrl}
-              href={item.href}
-            />
-          ))}
-        </Col>
-      )}
+      {body}
     </>
   );
 };

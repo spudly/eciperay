@@ -63,7 +63,7 @@ export const adminLandingNavFixture: AdminSectionNavData = {
   current: 'admin',
 };
 
-export const unifiedLandingFeaturesFixture: UnifiedLandingPageFeature[] = [
+const unifiedLandingFeaturesFixture: UnifiedLandingPageFeature[] = [
   {
     title: 'Tweak any recipe',
     description: 'Make a recipe your own and keep the original beside it.',

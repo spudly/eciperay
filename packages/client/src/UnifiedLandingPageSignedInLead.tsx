@@ -80,7 +80,7 @@ export const UnifiedLandingPageSignedInLead: FC<
         <Col gap="m">
           {props.recentRecipes.map(recipe => {
             const accessory =
-              props.cookLogForm && props.cookLogForm.recipeId === recipe.id ? (
+              props.cookLogForm?.recipeId === recipe.id ? (
                 <RatingForm
                   variant="light"
                   onSubmit={props.cookLogForm.onSubmit}

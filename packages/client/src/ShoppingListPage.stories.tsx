@@ -1,5 +1,5 @@
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {useState} from 'react';
+import {useState, type FC} from 'react';
 
 import {ShoppingListPage, type ShoppingListPageLine} from './ShoppingListPage.js';
 import {eciperayFooterFixture} from './tagsFixtures.js';
@@ -19,7 +19,7 @@ const meta: Meta<typeof ShoppingListPage> = {
 export default meta;
 type Story = StoryObj<typeof ShoppingListPage>;
 
-const List = () => {
+const List: FC = () => {
   const [lines, setLines] = useState<ShoppingListPageLine[]>(
     shoppingListFixture.lines,
   );
