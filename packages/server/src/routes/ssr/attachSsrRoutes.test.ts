@@ -149,6 +149,19 @@ describe('attachSsrRoutes unified handler', () => {
     '/meal-plans/plan-1',
     '/meal-plans/plan-1/shopping-list',
     '/profile',
+    // #984 R4: the interactive and admin routes serve per-user
+    // form/state data under the same policy.
+    '/recipes/recipe-1/edit',
+    '/recipes/recipe-1/versions/version-1/edit',
+    '/recipes/recipe-1/tweak-ai',
+    '/add',
+    '/import/review/recipe-1',
+    '/tags',
+    '/admin',
+    '/admin/data-quality',
+    '/admin/users',
+    '/recipes/recipe-1/cook',
+    '/meals/meal-1/cook',
   ])('serves credentialed %s as private, no-store', async path => {
     const res = await request(buildApp(fakeRenderer))
       .get(path)

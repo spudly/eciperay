@@ -14,6 +14,7 @@ import {
 import {AdminGuard} from '../components/AdminGuard.js';
 import {AppShell} from '../components/AppShell.js';
 import {AuthGuard} from '../components/AuthGuard.js';
+import {AuthenticatedPageHead} from '../components/AuthenticatedPageHead.js';
 import {RootLayout} from '../components/RootLayout.js';
 import {AddPage} from '../pages/AddPage.js';
 import {CookingModeHost} from '../pages/CookingModeHost.js';
@@ -53,6 +54,18 @@ import {TermsOfServicePage} from '../pages/TermsOfServicePage.js';
 
 import {landingSsrLoader, recipesSsrLoader} from './browseLandingLoaders.js';
 import {
+  adminDataQualitySsrLoader,
+  adminLandingSsrLoader,
+  adminUsersSsrLoader,
+  importReviewSsrLoader,
+  mealEditSsrLoader,
+  mealPlanEditSsrLoader,
+  recipeEditSsrLoader,
+  shellOnlySsrLoader,
+  tagsSsrLoader,
+  versionEditSsrLoader,
+} from './interactiveAdminLoaders.js';
+import {
   mealDetailSsrLoader,
   mealPlanDetailSsrLoader,
   mealsHubSsrLoader,
@@ -61,19 +74,23 @@ import {
 } from './mealsPlansProfileLoaders.js';
 import {recipeSsrLoader} from './recipeRouteLoader.js';
 
-// The R3 routes' loaders (#984) supply the server render's data
-// and answer a session-less server request with the handler's
-// login redirect; in the browser they are no-ops and the pages
-// fetch as before.
+// The signed-in routes' loaders (#984 R3/R4) supply the server
+// render's data and answer a session-less server request with the
+// handler's login redirect; in the browser they are no-ops and the
+// pages fetch as before.
 const authenticatedAppRoutes = [
   {path: '/meals', element: <MealsHubPage />, loader: mealsHubSsrLoader},
-  {path: '/meals/new', element: <MealEditPage />},
+  {path: '/meals/new', element: <MealEditPage />, loader: shellOnlySsrLoader},
   {
     path: '/meals/:mealId',
     element: <MealDetailPage />,
     loader: mealDetailSsrLoader,
   },
-  {path: '/meals/:mealId/edit', element: <MealEditPage />},
+  {
+    path: '/meals/:mealId/edit',
+    element: <MealEditPage />,
+    loader: mealEditSsrLoader,
+  },
   {
     path: '/meal-plans',
     element: (
@@ -83,13 +100,21 @@ const authenticatedAppRoutes = [
       />
     ),
   },
-  {path: '/meal-plans/new', element: <MealPlanEditPage />},
+  {
+    path: '/meal-plans/new',
+    element: <MealPlanEditPage />,
+    loader: mealPlanEditSsrLoader,
+  },
   {
     path: '/meal-plans/:planId',
     element: <MealPlanDetailPage />,
     loader: mealPlanDetailSsrLoader,
   },
-  {path: '/meal-plans/:planId/edit', element: <MealPlanEditPage />},
+  {
+    path: '/meal-plans/:planId/edit',
+    element: <MealPlanEditPage />,
+    loader: mealPlanEditSsrLoader,
+  },
   {
     path: '/meal-plans/:planId/shopping-list',
     element: <ShoppingListPage />,
@@ -106,19 +131,40 @@ const authenticatedAppRoutes = [
       />
     ),
   },
-  {path: '/recipes/:recipeId/edit', element: <EditRecipePage />},
+  {
+    path: '/recipes/:recipeId/edit',
+    element: <EditRecipePage />,
+    loader: recipeEditSsrLoader,
+  },
   {
     path: '/recipes/:recipeId/versions/:versionId/edit',
     element: <EditVersionPage />,
+    loader: versionEditSsrLoader,
   },
-  {path: '/recipes/:recipeId/tweak-ai', element: <TweakAiPage />},
-  {path: '/add', element: <AddPage />},
-  {path: '/add/manual', element: <ManualEntryPage />},
-  {path: '/add/url', element: <ImportUrlPage />},
-  {path: '/add/image', element: <ImportImagePage />},
-  {path: '/add/text', element: <ImportTextPage />},
-  {path: '/add/ai', element: <GenerateAiPage />},
-  {path: '/import/review/:recipeId', element: <ImportReviewPage />},
+  {
+    path: '/recipes/:recipeId/tweak-ai',
+    element: <TweakAiPage />,
+    loader: shellOnlySsrLoader,
+  },
+  {path: '/add', element: <AddPage />, loader: shellOnlySsrLoader},
+  {
+    path: '/add/manual',
+    element: <ManualEntryPage />,
+    loader: shellOnlySsrLoader,
+  },
+  {path: '/add/url', element: <ImportUrlPage />, loader: shellOnlySsrLoader},
+  {
+    path: '/add/image',
+    element: <ImportImagePage />,
+    loader: shellOnlySsrLoader,
+  },
+  {path: '/add/text', element: <ImportTextPage />, loader: shellOnlySsrLoader},
+  {path: '/add/ai', element: <GenerateAiPage />, loader: shellOnlySsrLoader},
+  {
+    path: '/import/review/:recipeId',
+    element: <ImportReviewPage />,
+    loader: importReviewSsrLoader,
+  },
   {path: '/profile', element: <ProfilePage />, loader: profileSsrLoader},
 ];
 
@@ -127,9 +173,32 @@ const authenticatedAppRoutes = [
 // directly under RootLayout with no app-shell header/nav/footer and
 // can fill the viewport. Their in-page Done / cook-log / back
 // navigation is self-contained and does not depend on the shell.
+// R4 (#984): cooking mode gets shell + head only — no data prefetch
+// (its queries stay client-fetched) — so each element carries the
+// authenticated head the AppShell would otherwise supply, and the
+// shell-only loader gives a session-less server request the
+// handler's login redirect.
 const cookRoutes = [
-  {path: '/recipes/:recipeId/cook', element: <CookingModeHost />},
-  {path: '/meals/:mealId/cook', element: <MealCookingModePage />},
+  {
+    path: '/recipes/:recipeId/cook',
+    element: (
+      <>
+        <AuthenticatedPageHead />
+        <CookingModeHost />
+      </>
+    ),
+    loader: shellOnlySsrLoader,
+  },
+  {
+    path: '/meals/:mealId/cook',
+    element: (
+      <>
+        <AuthenticatedPageHead />
+        <MealCookingModePage />
+      </>
+    ),
+    loader: shellOnlySsrLoader,
+  },
 ];
 
 // The admin section is admin-only (#621, #842): the landing page,
@@ -139,10 +208,18 @@ const adminRoutes = [
   {
     element: <AdminGuard />,
     children: [
-      {path: '/admin', element: <AdminPage />},
-      {path: '/tags', element: <TagsPage />},
-      {path: '/admin/data-quality', element: <AdminDataQualityHost />},
-      {path: '/admin/users', element: <AdminUsersHost />},
+      {path: '/admin', element: <AdminPage />, loader: adminLandingSsrLoader},
+      {path: '/tags', element: <TagsPage />, loader: tagsSsrLoader},
+      {
+        path: '/admin/data-quality',
+        element: <AdminDataQualityHost />,
+        loader: adminDataQualitySsrLoader,
+      },
+      {
+        path: '/admin/users',
+        element: <AdminUsersHost />,
+        loader: adminUsersSsrLoader,
+      },
     ],
   },
 ];

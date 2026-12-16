@@ -143,15 +143,13 @@ const publicCases: PageCase[] = [
   },
 ];
 
-// Authenticated pages: the signed-in variant renders the page
-// inside the app shell, whose authenticated head supplies the
-// generic title. The anonymous variant is stopped by AuthGuard,
-// whose <Navigate> to /login is a no-op in a static router, so the
-// served document carries no page and no head — only the guarantee
-// that no protected content leaks into it. (The R3 routes below are
-// the exception: their loaders answer a session-less request with
-// a handler-level redirect instead, #984 R3.)
-const authenticatedCases: PageCase[] = [
+// R4 routes (#984): the interactive and admin routes — like the
+// R3 routes below, their loaders answer a session-less request
+// with a handler-level redirect, and the signed-in variant renders
+// the page inside the app shell, whose authenticated head supplies
+// the generic title. Asserted in the R4 block below, not in the
+// generic loops.
+const r4Cases: PageCase[] = [
   '/meals/new',
   '/meals/meal-1/edit',
   '/meal-plans/new',
@@ -181,12 +179,14 @@ const shellRedirectCases: PageCase[] = [
   {path: '/shared-with-me', anonTitle: null, signedTitle: 'Eciperay'},
 ];
 
-// Cook mode renders outside the app shell and carries no head yet —
-// shell + head for these two routes is tranche R4's scope (#984) —
-// so the signed-in cases assert rendered content, not a title.
+// Cook mode renders outside the app shell; R4 (#984) gives it
+// shell + head only (the authenticated head, no data prefetch), so
+// the signed-in cases assert the generic title and rendered
+// content, and a session-less request gets the handler's login
+// redirect from the shell-only loader — asserted in the R4 block.
 const cookCases: PageCase[] = [
-  {path: '/recipes/recipe-uuid-1/cook', anonTitle: null, signedTitle: null},
-  {path: '/meals/meal-1/cook', anonTitle: null, signedTitle: null},
+  {path: '/recipes/recipe-uuid-1/cook', anonTitle: null, signedTitle: 'Eciperay'},
+  {path: '/meals/meal-1/cook', anonTitle: null, signedTitle: 'Eciperay'},
 ];
 
 // R3 routes (#984): the signed-in variant serves the settled page
@@ -203,7 +203,7 @@ const r3Cases: PageCase[] = [
 
 const allCases = [
   ...publicCases,
-  ...authenticatedCases,
+  ...r4Cases,
   ...shellRedirectCases,
   ...cookCases,
   ...r3Cases,
@@ -223,12 +223,7 @@ const expectDocument = (
 };
 
 describe('SSR route smoke coverage (#984 R1)', () => {
-  for (const pageCase of [
-    ...publicCases,
-    ...authenticatedCases,
-    ...shellRedirectCases,
-    ...cookCases,
-  ]) {
+  for (const pageCase of [...publicCases, ...shellRedirectCases]) {
     test(`anonymous ${pageCase.path} serves its document`, async () => {
       const request = makeRequest(`http://localhost${pageCase.path}`);
 
@@ -392,6 +387,54 @@ describe('SSR route smoke coverage (#984 R1)', () => {
     // The author-display settings the loader prefetched, rendered
     // into the section's form — not its loading state.
     expect(html).toContain('Test User');
+  });
+
+  // R4 (#984): the interactive and admin routes' loaders run the
+  // signed-in gate, so a session-less request to each is answered
+  // by the handler with the login redirect, and the signed-in
+  // variant serves its document with the shell's head. The cook
+  // routes join them here: their shell-only loaders give them the
+  // same redirect, and R4's head gives the signed-in document the
+  // generic title this block asserts.
+  for (const pageCase of [...r4Cases, ...cookCases]) {
+    test(`anonymous ${pageCase.path} is redirected to /login by the handler`, async () => {
+      await expect(
+        appSsrRenderer.query(makeRequest(`http://localhost${pageCase.path}`)),
+      ).resolves.toEqual({redirectLocation: '/login', statusCode: 302});
+    });
+
+    test(`signed-in ${pageCase.path} serves its document`, async () => {
+      const request = makeRequest(`http://localhost${pageCase.path}`, {
+        cookieHeader: sessionCookie,
+      });
+
+      await expect(appSsrRenderer.query(request)).resolves.toEqual({
+        redirectLocation: null,
+        statusCode: 200,
+      });
+      const html = await renderHtml(request);
+      expectDocument(html, pageCase.signedTitle);
+    });
+  }
+
+  test('signed-in /recipes/recipe-uuid-1/edit serves the settled edit form', async () => {
+    const html = await renderHtml(
+      makeRequest('http://localhost/recipes/recipe-uuid-1/edit', {
+        cookieHeader: sessionCookie,
+      }),
+    );
+
+    // The recipe the loader prefetched, rendered into the form —
+    // not the page's loading state.
+    expect(html).toContain('Test Recipe');
+  });
+
+  test('signed-in /tags serves the settled tags list', async () => {
+    const html = await renderHtml(
+      makeRequest('http://localhost/tags', {cookieHeader: sessionCookie}),
+    );
+
+    expect(html).toContain('Dinner');
   });
 
   test('the app recipe path redirects for a signed-in viewer too', async () => {

@@ -9,9 +9,9 @@ import {redirect, type LoaderFunction} from 'react-router-dom';
 
 import type {SsrLoaderContext} from './recipeRouteLoader.js';
 
-type SignedInSsrContext = SsrLoaderContext & {session: Session};
+export type SignedInSsrContext = SsrLoaderContext & {session: Session};
 
-const createSsrApi = (ssrContext: SignedInSsrContext) =>
+export const createSsrApi = (ssrContext: SignedInSsrContext) =>
   createEciperayClient(
     createApiClient({
       baseUrl: ssrContext.apiBaseUrl,
@@ -22,7 +22,8 @@ const createSsrApi = (ssrContext: SignedInSsrContext) =>
 type SsrApi = ReturnType<typeof createSsrApi>;
 
 /**
- * The shared gate for the signed-in read-mostly loaders (#984 R3).
+ * The shared gate for the signed-in loaders (#984 R3; reused by
+ * the R4 interactive/admin loaders in interactiveAdminLoaders.ts).
  * In the browser the loader is a no-op — the browser router hands
  * loaders its own context object (a RouterContextProvider), not the
  * SSR context, and the tell is the query client only the SSR entry
@@ -35,7 +36,7 @@ type SsrApi = ReturnType<typeof createSsrApi>;
  * Returns the SSR context for a signed-in server request, or null
  * when the loader has nothing to do.
  */
-const signedInSsrContext = (
+export const signedInSsrContext = (
   context: unknown,
 ): SignedInSsrContext | null => {
   const ssrContext = context as SsrLoaderContext | undefined;
@@ -53,7 +54,7 @@ const signedInSsrContext = (
  * context (the recipe loader's channel): the response carries the
  * status while the page renders its own not-found/error state.
  */
-const recordFetchStatus = (
+export const recordFetchStatus = (
   ssrContext: SsrLoaderContext,
   error: unknown,
 ): void => {
