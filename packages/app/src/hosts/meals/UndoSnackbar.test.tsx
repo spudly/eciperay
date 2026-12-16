@@ -1,7 +1,7 @@
 import {fireEvent} from '@testing-library/react-native';
 import React from 'react';
 
-import {MealPlanDetailPage} from '@spudly/ui';
+import {MealPlanDetailPage} from '@eciperay/client';
 
 import {renderWithProviders} from '../../__tests__/testUtils';
 
