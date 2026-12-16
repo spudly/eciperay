@@ -107,7 +107,7 @@ describe('toRecipeDetailIngredients (#896 tranche 3)', () => {
     ]);
   });
 
-  test('component recipe rows cross as plain ingredient rows (#1063)', () => {
+  test('component recipe rows cross with the servings-anchored line (#1063 tranche 2)', () => {
     const rows = toRecipeDetailIngredients(
       [
         ingredient({
@@ -126,11 +126,34 @@ describe('toRecipeDetailIngredients (#896 tranche 3)', () => {
     expect(rows).toEqual([
       {
         id: 'i-r',
-        label: '1 batch Ranch dressing',
+        label: '1 serving Ranch dressing',
         kind: 'ingredient',
         isOptional: false,
         isMissing: false,
+        componentRecipeId: 'dressing-1',
+        componentHref: '/recipes/dressing-1',
       },
     ]);
+  });
+
+  test('a deleted component crosses with the unavailable label and no href (#1063 tranche 2)', () => {
+    const rows = toRecipeDetailIngredients(
+      [
+        ingredient({
+          id: 'i-r',
+          kind: 'recipe',
+          name: 'Yogurt Ranch Dressing',
+          quantity: 2,
+          unit: null,
+          componentRecipeId: null,
+        }),
+      ],
+      [],
+      1,
+      new Set(['i-r']),
+    );
+    expect(rows[0]?.label).toBe('Yogurt Ranch Dressing (recipe unavailable)');
+    expect(rows[0]?.componentHref).toBeNull();
+    expect(rows[0]?.isMissing).toBe(false);
   });
 });

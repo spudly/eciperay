@@ -277,3 +277,28 @@ describe('buildPrintHtml', () => {
     expect(html).toContain('3 Eggs');
   });
 });
+
+describe('buildPrintHtml component rows (#1063 tranche 2)', () => {
+  test('prints the component snapshot line as plain text', () => {
+    const html = buildPrintHtml(
+      makeRecipeDetail({
+        ingredients: [
+          {
+            id: 'row-1',
+            recipeVersionId: VERSION_ID,
+            sortOrder: 0,
+            kind: 'recipe',
+            name: 'Yogurt Ranch Dressing',
+            quantity: 2,
+            unit: null,
+            notes: null,
+            isOptional: false,
+            componentRecipeId: 'dressing-1',
+          },
+        ],
+        instructions: [],
+      }),
+    );
+    expect(html).toContain('2 servings Yogurt Ranch Dressing');
+  });
+});

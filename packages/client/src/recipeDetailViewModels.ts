@@ -56,44 +56,56 @@ export const toRecipeDetailInstructions = (
     title: instruction.title,
   }));
 
+// A component row is never markable-missing (substitutions key off
+// plain ingredients, not a component's contents).
+const componentDetailIngredient = (
+  ingredient: Ingredient,
+  scaleFactor: number,
+): RecipeDetailIngredientViewModel => {
+  const componentRecipeId = ingredient.componentRecipeId ?? null;
+  return {
+    id: ingredient.id,
+    label: formatComponentReferenceLine(ingredient, scaleFactor),
+    kind: 'ingredient' as const,
+    isOptional: ingredient.isOptional,
+    isMissing: false,
+    componentRecipeId,
+    componentHref: componentRecipeId ? `/recipes/${componentRecipeId}` : null,
+  };
+};
+
+const toRecipeDetailIngredient = (
+  ingredient: Ingredient,
+  scaleFactor: number,
+  missingIds: ReadonlySet<string>,
+): RecipeDetailIngredientViewModel => {
+  if (ingredient.kind === 'heading') {
+    return {
+      id: ingredient.id,
+      label: ingredient.name,
+      kind: ingredient.kind,
+      isOptional: false,
+      isMissing: false,
+    };
+  }
+  if (ingredient.kind === 'recipe') {
+    return componentDetailIngredient(ingredient, scaleFactor);
+  }
+  return {
+    id: ingredient.id,
+    label: formatScaledIngredientLine(ingredient, scaleFactor),
+    kind: 'ingredient' as const,
+    isOptional: ingredient.isOptional,
+    isMissing: missingIds.has(ingredient.id),
+  };
+};
+
 export const toRecipeDetailIngredients = (
   ingredients: Ingredient[],
   instructions: Instruction[],
   scaleFactor: number,
   missingIds: ReadonlySet<string>,
 ): RecipeDetailIngredientViewModel[] =>
-  sortIngredientsByInstructionUse(ingredients, instructions).map(ingredient => {
-    if (ingredient.kind === 'heading') {
-      return {
-        id: ingredient.id,
-        label: ingredient.name,
-        kind: ingredient.kind,
-        isOptional: false,
-        isMissing: false,
-      };
-    }
-    if (ingredient.kind === 'recipe') {
-      // A component row is never markable-missing: the substitutions
-      // flow keys off plain ingredients, and a component's own
-      // ingredients are what a cook substitutes inside the component.
-      const componentRecipeId = ingredient.componentRecipeId ?? null;
-      return {
-        id: ingredient.id,
-        label: formatComponentReferenceLine(ingredient, scaleFactor),
-        kind: 'ingredient' as const,
-        isOptional: ingredient.isOptional,
-        isMissing: false,
-        componentRecipeId,
-        componentHref: componentRecipeId
-          ? `/recipes/${componentRecipeId}`
-          : null,
-      };
-    }
-    return {
-      id: ingredient.id,
-      label: formatScaledIngredientLine(ingredient, scaleFactor),
-      kind: 'ingredient' as const,
-      isOptional: ingredient.isOptional,
-      isMissing: missingIds.has(ingredient.id),
-    };
-  });
+  sortIngredientsByInstructionUse(ingredients, instructions).map(ingredient =>
+    toRecipeDetailIngredient(ingredient, scaleFactor, missingIds),
+  );

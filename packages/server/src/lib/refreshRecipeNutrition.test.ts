@@ -289,7 +289,23 @@ describe('refreshRecipeNutrition component expansion (#1063 tranche 2)', () => {
       }
       if (sql.includes('from recipe_versions rv')) {
         return Promise.resolve(
-          makeQueryResult([versionRow({servings: 4})]),
+          makeQueryResult([
+            versionRow({
+              servings: 4,
+              calories: 15,
+              protein_g: 1.25,
+              carbs_g: 0.5,
+              fat_g: 0.25,
+              fiber_g: 0,
+              sugar_g: 0.25,
+              sodium_mg: 100,
+              prepared_weight_g: 120,
+              satiety_score: 50,
+              nutrition_status: 'ready',
+              nutrition_disclaimer: 'x',
+              nutrition_updated_at: '2024-01-01T00:00:00.000Z',
+            }),
+          ]),
         );
       }
       if (sql.includes('select user_id from recipes')) {

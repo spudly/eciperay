@@ -19,6 +19,10 @@ describe('GET /recipes/:id', () => {
       if (sql.includes('recipe_ratings rr')) {
         return Promise.resolve(makeQueryResult([]));
       }
+      // "Used in" parents (#1063 tranche 2): none reference this recipe.
+      if (sql.includes("i.kind = 'recipe'")) {
+        return Promise.resolve(makeQueryResult([]));
+      }
       return Promise.resolve(
         makeQueryResult([makeRecipeDetailRow({id: recipeId})]),
       );
@@ -36,6 +40,7 @@ describe('GET /recipes/:id', () => {
       communityRating: null,
       viewerRating: null,
       viewerRatingIsStale: false,
+      usedIn: [],
     });
   });
 
