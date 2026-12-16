@@ -103,6 +103,36 @@ describe('appSsrRenderer (#984)', () => {
     expect(html).toContain('src="/assets/index-test.js"');
   });
 
+  test('render serializes only a credential-free snapshot of the session', async () => {
+    server.use(
+      http.get('https://test.supabase.co/auth/v1/user', () =>
+        HttpResponse.json({id: 'user-1', email: 'ssr@example.com'}),
+      ),
+    );
+    const cookieSession = {
+      access_token: 'ssr-access-token',
+      expires_at: 1_900_000_000,
+      expires_in: 3600,
+      refresh_token: 'ssr-refresh-token',
+      token_type: 'bearer',
+      user: {id: 'user-1', email: 'ssr@example.com'},
+    };
+    const html = await renderHtml(
+      makeRequest('http://localhost/privacy', {
+        cookieHeader: `sb-test-auth-token=${encodeURIComponent(
+          JSON.stringify(cookieSession),
+        )}`,
+      }),
+    );
+
+    // The snapshot carries who the viewer is and when the session
+    // expires — and neither token ever reaches the document (#984).
+    expect(html).toContain('"session":{"expiresAt":1900000000');
+    expect(html).toContain('ssr@example.com');
+    expect(html).not.toContain('ssr-access-token');
+    expect(html).not.toContain('ssr-refresh-token');
+  });
+
   test('render serves the recipe page with its data and head in the document', async () => {
     const request = makeRequest(
       'http://localhost/recipe/recipe-uuid-1/test-recipe',

@@ -1,3 +1,5 @@
+import {vi} from 'vitest';
+
 import {
   LOCALE_COOKIE_NAME,
   parseAcceptLanguage,
@@ -56,5 +58,29 @@ describe('the browser locale cookie', () => {
 
     expect(document.cookie).toContain(`${LOCALE_COOKIE_NAME}=en-XA`);
     expect(readLocaleCookie()).toBe('en-XA');
+  });
+
+  test('writeLocaleCookie marks the cookie Secure on https pages', () => {
+    vi.stubGlobal('location', {protocol: 'https:'});
+    // jsdom will not store a Secure cookie written from the http
+    // test origin, so capture the raw assignment instead of reading
+    // the jar back.
+    let written = '';
+    Object.defineProperty(document, 'cookie', {
+      configurable: true,
+      get: () => written,
+      set: (value: string) => {
+        written = value;
+      },
+    });
+    try {
+      writeLocaleCookie('en-US');
+
+      expect(written).toContain(`${LOCALE_COOKIE_NAME}=en-US`);
+      expect(written).toContain('; Secure');
+    } finally {
+      Reflect.deleteProperty(document, 'cookie');
+      vi.unstubAllGlobals();
+    }
   });
 });
