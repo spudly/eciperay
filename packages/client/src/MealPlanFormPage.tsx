@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- single cohesive page form whose fields share one form state; splitting it would fragment the form definition (#902 T4) */
+import type {FC} from 'react';
 import {
   Alert,
   AutocompletePicker,
@@ -34,6 +35,18 @@ import {
  * the package root.
  */
 const SIZABLE_TEXT_LINE_BOX = 27;
+
+/**
+ * The form's fixed copy, hard-coded in the DS source and carried with the copy
+ * (the MealDetailPage precedent): the field placeholders and the submit label.
+ */
+const pageCopy = {
+  datePlaceholder: 'YYYY-MM-DD',
+  titlePlaceholder: 'Plan title',
+  notesPlaceholder: 'Notes (optional)',
+  searchPlaceholder: 'Search meals & recipes…',
+  savePlanLabel: 'Save plan',
+};
 
 /**
  * MealPlanFormPage (#125, B3b): the meal plan form's view layer — the split
@@ -288,7 +301,7 @@ function entryLabel(entry: MealPlanFormPageEntryOption): string {
  * field-skeleton measurement, so the bones hold the loaded field's height
  * instead of sliding off it.
  */
-function FieldSkeleton() {
+const FieldSkeleton: FC = () => {
   return (
     <Col gap="xs">
       <Center
@@ -304,7 +317,7 @@ function FieldSkeleton() {
       <BoxSkeleton height={44} />
     </Col>
   );
-}
+};
 
 type SelectedEntryControlsProps = {
   option: MealPlanFormPageEntryOption;
@@ -320,7 +333,7 @@ type SelectedEntryControlsProps = {
   onDayChange?: ((key: string, day: string) => void) | undefined;
 };
 
-function SelectedEntryControls({
+const SelectedEntryControls: FC<SelectedEntryControlsProps> = ({
   option,
   quantityByKey,
   servingsByRecipeId,
@@ -330,7 +343,7 @@ function SelectedEntryControls({
   onRecipeServingsChange,
   onRecipeServingsToEatChange,
   onDayChange,
-}: SelectedEntryControlsProps) {
+}) => {
   const key = option.key;
   const quantityStepper = (
     <NumberStepper
@@ -351,7 +364,7 @@ function SelectedEntryControls({
       onChangeText={value => {
         onDayChange(key, value);
       }}
-      placeholder="YYYY-MM-DD"
+      placeholder={pageCopy.datePlaceholder}
     />
   ) : null;
   if (option.kind === 'meal' || !option.recipeId) {
@@ -385,9 +398,9 @@ function SelectedEntryControls({
       {dayField}
     </Col>
   );
-}
+};
 
-export function MealPlanFormPage({
+export const MealPlanFormPage: FC<MealPlanFormPageProps> = ({
   title,
   onTitleChange,
   notes,
@@ -417,7 +430,7 @@ export function MealPlanFormPage({
   error,
   onSubmit,
   footer,
-}: MealPlanFormPageProps) {
+}) => {
   const showSkeleton = useLoadingScope(loading);
   // Details-only mode (#646, tranche 1): no entry handler, no
   // entries section — and the submit rule drops its
@@ -455,12 +468,12 @@ export function MealPlanFormPage({
           label="Title"
           value={title}
           onChangeText={onTitleChange}
-          placeholder="Plan title"
+          placeholder={pageCopy.titlePlaceholder}
         />
         <TextAreaField
           value={notes}
           onChangeText={onNotesChange}
-          placeholder="Notes (optional)"
+          placeholder={pageCopy.notesPlaceholder}
           numberOfLines={4}
         />
         <TextField
@@ -469,7 +482,7 @@ export function MealPlanFormPage({
           keyboardType="numbers-and-punctuation"
           value={startsOn}
           onChangeText={onStartsOnChange}
-          placeholder="YYYY-MM-DD"
+          placeholder={pageCopy.datePlaceholder}
         />
         <TextField
           label="Ends on"
@@ -477,7 +490,7 @@ export function MealPlanFormPage({
           keyboardType="numbers-and-punctuation"
           value={endsOn}
           onChangeText={onEndsOnChange}
-          placeholder="YYYY-MM-DD"
+          placeholder={pageCopy.datePlaceholder}
         />
         {showEntries ? (
           <>
@@ -506,7 +519,7 @@ export function MealPlanFormPage({
                 onRemoveSelectedItem={key => {
                   onRemoveEntry?.(key);
                 }}
-                placeholder="Search meals & recipes…"
+                placeholder={pageCopy.searchPlaceholder}
                 searchAccessibilityLabel="Search meals and recipes"
                 noResultsMessage="No meals or recipes found."
               />
@@ -543,9 +556,9 @@ export function MealPlanFormPage({
           }
           onPress={onSubmit}
         >
-          Save plan
+          {pageCopy.savePlanLabel}
         </Button>
       </FormScreenLayout>
     </BigFooterShell>
   );
-}
+};

@@ -1,4 +1,4 @@
-import {screen} from '@testing-library/react';
+import {fireEvent, screen} from '@testing-library/react';
 
 import {renderWithProviders} from './test/pageTestUtils.js';
 import {mealPlanFormFixture} from './mealPlanFormFixtures.js';
@@ -172,5 +172,157 @@ describe('MealPlanFormPage', () => {
     expect(
       screen.queryByText('Meal · Sunday Chicken Dinner'),
     ).not.toBeInTheDocument();
+  });
+});
+
+// Interaction coverage for the inlined view (fix round on PR #1231): the
+// copied view's own callbacks — stepper changes, day edits, search, picker
+// selection/removal — fire from the rendered controls, and the stepper/day
+// fallbacks render without host overrides.
+describe('MealPlanFormPage interactions', () => {
+  test('stepper and day-field edits report through the callbacks', async () => {
+    const onQuantityChange = jest.fn();
+    const onRecipeServingsChange = jest.fn();
+    const onRecipeServingsToEatChange = jest.fn();
+    const onDayChange = jest.fn();
+    await renderWithProviders(
+      <MealPlanFormPage
+        {...baseProps}
+        onQuantityChange={onQuantityChange}
+        onRecipeServingsChange={onRecipeServingsChange}
+        onRecipeServingsToEatChange={onRecipeServingsToEatChange}
+        onDayChange={onDayChange}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Increase Quantity · Sunday Chicken Dinner',
+      }),
+    );
+    expect(onQuantityChange).toHaveBeenCalledWith('meal:sunday-dinner', 2);
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Increase Servings to cook · Creamy Tuscan Garlic Chicken',
+      }),
+    );
+    expect(onRecipeServingsChange).toHaveBeenCalledWith('tuscan-chicken', 7);
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Increase Servings to eat · Creamy Tuscan Garlic Chicken',
+      }),
+    );
+    expect(onRecipeServingsToEatChange).toHaveBeenCalledWith(
+      'tuscan-chicken',
+      7,
+    );
+    const dayField = screen.getAllByPlaceholderText('YYYY-MM-DD')[2];
+    if (!dayField) throw new Error('missing day field');
+    fireEvent.change(dayField, {target: {value: '2026-10-21'}});
+    expect(onDayChange).toHaveBeenCalledWith(
+      'meal:sunday-dinner',
+      '2026-10-21',
+    );
+  });
+
+  test('search edits, result selection, and chip removal report through the picker callbacks', async () => {
+    const onSearchTextChange = jest.fn();
+    const onSelectEntry = jest.fn();
+    const onRemoveEntry = jest.fn();
+    await renderWithProviders(
+      <MealPlanFormPage
+        {...baseProps}
+        searchResults={fixture.entryOptions}
+        onSearchTextChange={onSearchTextChange}
+        onSelectEntry={onSelectEntry}
+        onRemoveEntry={onRemoveEntry}
+      />,
+    );
+    fireEvent.change(screen.getByPlaceholderText('Search meals & recipes…'), {
+      target: {value: 'pep'},
+    });
+    expect(onSearchTextChange).toHaveBeenCalledWith('pep');
+    fireEvent.click(screen.getByText('Meal · Taco Night'));
+    expect(onSelectEntry).toHaveBeenCalledWith('meal:taco-night');
+    fireEvent.click(
+      screen.getByLabelText('Remove Meal · Sunday Chicken Dinner'),
+    );
+    expect(onRemoveEntry).toHaveBeenCalledWith('meal:sunday-dinner');
+  });
+
+  test('steppers and day fields fall back without host overrides', async () => {
+    await renderWithProviders(
+      <MealPlanFormPage
+        {...baseProps}
+        quantityByKey={{}}
+        servingsByRecipeId={{}}
+        servingsToEatByRecipeId={{}}
+        dayByKey={undefined}
+        selectedEntries={[
+          {
+            key: 'recipe:mystery',
+            kind: 'recipe',
+            title: 'Mystery Recipe',
+            recipeId: 'mystery',
+          },
+          {key: 'meal:plain', kind: 'meal', title: 'Plain Meal'},
+        ]}
+      />,
+    );
+    expect(
+      screen.getByText('Servings to cook · Mystery Recipe'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Quantity · Plain Meal')).toBeInTheDocument();
+  });
+
+  test('a recipe-kind entry without a recipe id renders quantity and day only', async () => {
+    await renderWithProviders(
+      <MealPlanFormPage
+        {...baseProps}
+        selectedEntries={[
+          {key: 'recipe:unlinked', kind: 'recipe', title: 'Unlinked Recipe'},
+        ]}
+      />,
+    );
+    expect(screen.getByText('Quantity · Unlinked Recipe')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Servings to cook · Unlinked Recipe'),
+    ).not.toBeInTheDocument();
+  });
+
+  test('renders the save error alert when the host reports one', async () => {
+    await renderWithProviders(
+      <MealPlanFormPage {...baseProps} error="That plan could not be saved." />,
+    );
+    expect(screen.getByText('That plan could not be saved.')).toBeInTheDocument();
+  });
+});
+
+describe('MealPlanFormPage branch coverage', () => {
+  test('renders selected entries without day fields when onDayChange is omitted', async () => {
+    await renderWithProviders(
+      <MealPlanFormPage {...baseProps} onDayChange={undefined} />,
+    );
+    expect(
+      screen.queryByText('Day · Sunday Chicken Dinner'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('Quantity · Sunday Chicken Dinner')).toBeInTheDocument();
+  });
+
+  test('details-only loading renders the skeleton without the picker box', async () => {
+    await renderWithProviders(
+      <MealPlanFormPage
+        title={fixture.title}
+        onTitleChange={noop}
+        notes={fixture.notes}
+        onNotesChange={noop}
+        startsOn={fixture.startsOn}
+        onStartsOnChange={noop}
+        endsOn={fixture.endsOn}
+        onEndsOnChange={noop}
+        onSubmit={noop}
+        loading
+      />,
+    );
+    expect(screen.queryByText('Save plan')).not.toBeInTheDocument();
   });
 });

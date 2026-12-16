@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- single cohesive page component (week view, day detail, and nutrition sections driven by one plan state); splitting it would scatter one page across files (#902 T4) */
-import {Fragment, useState, type ReactNode} from 'react';
+import {Fragment, useState, type FC, type ReactNode} from 'react';
 import {useWindowDimensions} from 'react-native';
 import {
   Alert,
@@ -29,6 +29,7 @@ import {
   WeekDayColumn,
   WeekDayColumns,
 } from '@spudly/ui';
+
 import {DetailRow} from './DetailRow.js';
 import {DragHandleView} from './DragHandleView.js';
 
@@ -427,7 +428,7 @@ export type MealPlanDetailPageEntry = {
  * cross as numbers (not pre-composed strings) because the editing steppers edit
  * them; the subtitle stays pre-composed like the entry's.
  */
-export type MealPlanDetailPageEntryMember = {
+type MealPlanDetailPageEntryMember = {
   /**
    * The member's own id (the row key, host-composed — e.g. the client-side
    * entry key pattern `recipe:<id>`).
@@ -476,7 +477,7 @@ export type MealPlanDetailPageNutritionGoals = {
  * distinguishing the row kind through the label it composes ("Calories · Weekly
  * total" vs "Calories · Daily average").
  */
-export type MealPlanDetailPageWeeklyTotalsRow = {
+type MealPlanDetailPageWeeklyTotalsRow = {
   label: string;
   valueLabel: string;
 };
@@ -542,7 +543,40 @@ export type MealPlanDetailPageDay = {
  * switches INTERNALLY to the day view (one day, previous/next navigation),
  * whether or not the host drives `focusedDayId`.
  */
-export const MEAL_PLAN_TABLET_BREAKPOINT = 768;
+const MEAL_PLAN_TABLET_BREAKPOINT = 768;
+
+/**
+ * The page's fixed copy, hard-coded in the DS source and carried with the copy
+ * (the MealDetailPage precedent): the section titles, the action labels, and
+ * the loading rows' dummy title/subtitle.
+ */
+const pageCopy = {
+  nutritionGoalsTitle: 'Nutrition goals',
+  entriesTitle: 'Entries',
+  entryTitle: 'Entry',
+  entrySubtitle: 'Entry details',
+  shoppingListLabel: 'Shopping list',
+  editLabel: 'Edit',
+  deleteLabel: 'Delete',
+  addRecipeLabel: 'Add recipe',
+  addMealLabel: 'Add meal',
+  viewDayLabel: 'View day',
+  noEntriesLabel: 'No entries',
+  goalsHint: 'Set daily nutrition goals to compare this plan.',
+  setGoalsLabel: 'Set nutrition goals',
+  weeklyTotalsTitle: 'Weekly totals',
+  previousDayLabel: 'Previous day',
+  nextDayLabel: 'Next day',
+  allDaysLabel: 'All days',
+  previousMonthLabel: 'Previous month',
+  nextMonthLabel: 'Next month',
+};
+
+/* v8 ignore start -- never fires: the LoadingScope renders the loading state's actions and rows inert (disabled, aria-hidden), so no press can reach this handler */
+const inertNoop = () => {
+  /* noop */
+};
+/* v8 ignore stop */
 
 /** The week view's view-model (#660): the plan's days, pre-grouped by the host. */
 export type MealPlanDetailPageWeekView = {days: MealPlanDetailPageDay[]};
@@ -949,7 +983,7 @@ function subtitleWithoutQuantityOrServings(
  * servings ARE shown — as this interactive pill, never as plain subtitle text
  * (the #1125 subtitle filter stands).
  */
-function MealPlanServingsPill(props: {
+type MealPlanServingsPillProps = {
   title: string;
   servingsToCook: number;
   servingsToEat: number;
@@ -957,9 +991,13 @@ function MealPlanServingsPill(props: {
     servingsToCook: number;
     servingsToEat: number;
   }) => void;
-}) {
+};
+
+const MealPlanServingsPill: FC<MealPlanServingsPillProps> = props => {
   const [open, setOpen] = useState(false);
   const {title, servingsToCook, servingsToEat, onServingsChange} = props;
+  const pillLabel = `${servingsToCook} cook · ${servingsToEat} eat`;
+  const sheetTitle = `Servings · ${title}`;
   return (
     <>
       <Badge
@@ -969,12 +1007,12 @@ function MealPlanServingsPill(props: {
           setOpen(true);
         }}
       >
-        {`${servingsToCook} cook · ${servingsToEat} eat`}
+        {pillLabel}
       </Badge>
       <BottomSheet
         open={open}
         onOpenChange={setOpen}
-        title={`Servings · ${title}`}
+        title={sheetTitle}
       >
         <NumberStepper
           label="Servings to cook"
@@ -999,9 +1037,9 @@ function MealPlanServingsPill(props: {
       </BottomSheet>
     </>
   );
-}
+};
 
-export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
+export const MealPlanDetailPage: FC<MealPlanDetailPageProps> = props => {
   // Internal day-view state (#941, decision B): below the
   // tablet breakpoint the page switches to the day view on its
   // own; when the host does not drive the focus, this state
@@ -1036,7 +1074,7 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
                 lines={3}
               />
               <SectionCard
-                title="Nutrition goals"
+                title={pageCopy.nutritionGoalsTitle}
                 loading
               >
                 <TextSkeleton
@@ -1045,35 +1083,27 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
                 />
               </SectionCard>
               <ButtonRow>
-                <Button
-                  onPress={() => {
-                    /* noop */
-                  }}
-                >
-                  Shopping list
+                <Button onPress={inertNoop}>
+                  {pageCopy.shoppingListLabel}
                 </Button>
                 <Button
                   variant="secondary"
-                  onPress={() => {
-                    /* noop */
-                  }}
+                  onPress={inertNoop}
                 >
-                  Edit
+                  {pageCopy.editLabel}
                 </Button>
               </ButtonRow>
               <SectionCard
-                title="Entries"
+                title={pageCopy.entriesTitle}
                 loading
               >
                 <Col>
                   {LOADING_ENTRY_KEYS.map(key => (
                     <ListItem
                       key={key}
-                      title="Entry"
-                      subtitle="Entry details"
-                      onPress={() => {
-                        /* noop */
-                      }}
+                      title={pageCopy.entryTitle}
+                      subtitle={pageCopy.entrySubtitle}
+                      onPress={inertNoop}
                       loading
                     />
                   ))}
@@ -1158,9 +1188,6 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
   // host passes the member handlers. Member edits go to the
   // shared meal — the entry's `sharedMealNote` labels that
   // above the member list (rendered by renderEntry below).
-  const memberServingsEditable = (member: MealPlanDetailPageEntryMember) =>
-    onMemberServingsChange !== undefined && member.servingsToCook !== undefined;
-
   const renderMemberSubtitle = (member: MealPlanDetailPageEntryMember) => {
     const subtitle = subtitleWithoutQuantityOrServings(member.subtitle);
     return subtitle ? <Text variant="hint">{subtitle}</Text> : null;
@@ -1214,13 +1241,14 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
     entry: MealPlanDetailPageEntry,
     member: MealPlanDetailPageEntryMember,
   ) =>
-    memberServingsEditable(member) ? (
+    member.servingsToCook !== undefined &&
+    onMemberServingsChange !== undefined ? (
       <MealPlanServingsPill
         title={member.title}
-        servingsToCook={member.servingsToCook ?? 0}
-        servingsToEat={member.servingsToEat ?? member.servingsToCook ?? 0}
+        servingsToCook={member.servingsToCook}
+        servingsToEat={member.servingsToEat ?? member.servingsToCook}
         onServingsChange={servings => {
-          onMemberServingsChange?.(entry, member, servings);
+          onMemberServingsChange(entry, member, servings);
         }}
       />
     ) : null;
@@ -1240,7 +1268,7 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
             onDeleteMember(entry, member);
           }}
         >
-          Delete
+          {pageCopy.deleteLabel}
         </Button>
       </ButtonRow>
     ) : null;
@@ -1274,22 +1302,29 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
   // quantity/servings steppers, its meal members, and its
   // add/delete actions. With no editing handlers this is
   // exactly the read-only row above.
-  const renderEntryQuantityStepper = (entry: MealPlanDetailPageEntry) =>
-    entry.kind === 'recipe' &&
-    onEntryQuantityChange &&
-    entry.quantity !== undefined ? (
+  const renderEntryQuantityStepper = (entry: MealPlanDetailPageEntry) => {
+    const {quantity} = entry;
+    if (
+      entry.kind !== 'recipe' ||
+      quantity === undefined ||
+      onEntryQuantityChange === undefined
+    ) {
+      return null;
+    }
+    return (
       <NumberStepper
         layout="inline"
         label="Qty"
         decreaseAccessibilityLabel={`Decrease Quantity · ${entry.title}`}
         increaseAccessibilityLabel={`Increase Quantity · ${entry.title}`}
-        value={entry.quantity}
+        value={quantity}
         min={1}
         onChange={value => {
           onEntryQuantityChange(entry, value);
         }}
       />
-    ) : null;
+    );
+  };
 
   // #1122 as amended by Stephen's #1133 review: an entry's
   // controls share one wrapping row — the quantity stepper
@@ -1312,18 +1347,28 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
         gap="m"
         middle
       >
-        {hasQuantity ? renderEntryQuantityStepper(entry) : null}
-        {hasServings ? (
-          <MealPlanServingsPill
-            title={entry.title}
-            servingsToCook={entry.servingsToCook ?? 0}
-            servingsToEat={entry.servingsToEat ?? entry.servingsToCook ?? 0}
-            onServingsChange={servings => {
-              onEntryServingsChange?.(entry, servings);
-            }}
-          />
-        ) : null}
+        {renderEntryQuantityStepper(entry)}
+        {renderEntryServingsPill(entry)}
       </Row>
+    );
+  };
+
+  const renderEntryServingsPill = (entry: MealPlanDetailPageEntry) => {
+    if (
+      entry.servingsToCook === undefined ||
+      onEntryServingsChange === undefined
+    ) {
+      return null;
+    }
+    return (
+      <MealPlanServingsPill
+        title={entry.title}
+        servingsToCook={entry.servingsToCook}
+        servingsToEat={entry.servingsToEat ?? entry.servingsToCook}
+        onServingsChange={servings => {
+          onEntryServingsChange(entry, servings);
+        }}
+      />
     );
   };
 
@@ -1349,7 +1394,7 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
           onAddRecipeToMeal(entry);
         }}
       >
-        Add recipe
+        {pageCopy.addRecipeLabel}
       </Button>
     ) : null;
 
@@ -1405,6 +1450,24 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
   // distinct from that resting border: a drop target
   // switches the border to dashed, and the active target
   // switches it to the primary token over the highlight.
+  const renderEntryTitleRow = (entry: MealPlanDetailPageEntry) => (
+    <Row
+      gap="s"
+      middle
+    >
+      {renderEntryDragHandle
+        ? renderEntryDragHandle(entry, <DragHandleView />)
+        : null}
+      <Col
+        grow
+        shrink
+        minWidth={0}
+      >
+        {renderEntryRow(entry)}
+      </Col>
+    </Row>
+  );
+
   const renderEntryCard = (entry: MealPlanDetailPageEntry) => (
     <Col
       key={entry.id}
@@ -1419,21 +1482,7 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
         ? {backgroundColor: '$primarySubtle'}
         : {})}
     >
-      <Row
-        gap="s"
-        middle
-      >
-        {renderEntryDragHandle
-          ? renderEntryDragHandle(entry, <DragHandleView />)
-          : null}
-        <Col
-          grow
-          shrink
-          minWidth={0}
-        >
-          {renderEntryRow(entry)}
-        </Col>
-      </Row>
+      {renderEntryTitleRow(entry)}
       {renderEntrySubtitle(entry)}
       {renderEntryControls(entry)}
       {renderEntryMembers(entry)}
@@ -1457,7 +1506,7 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
     visibleEntries.length > 0 ? (
       <Col>{visibleEntries.map(renderEntry)}</Col>
     ) : (
-      <Text variant="hint">No entries</Text>
+      <Text variant="hint">{pageCopy.noEntriesLabel}</Text>
     );
 
   const renderDayTotals = (day: MealPlanDetailPageDay) => (
@@ -1488,7 +1537,7 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
           onAddMealToDay(day);
         }}
       >
-        Add meal
+        {pageCopy.addMealLabel}
       </Button>
     ) : null;
 
@@ -1502,7 +1551,7 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
           onAddRecipeToDay(day);
         }}
       >
-        Add recipe
+        {pageCopy.addRecipeLabel}
       </Button>
     ) : null;
 
@@ -1529,7 +1578,7 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
             onFocusedDayChange(day.id);
           }}
         >
-          View day
+          {pageCopy.viewDayLabel}
         </Button>
       </ButtonRow>
     ) : null;
@@ -1584,6 +1633,7 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
   // the day view owns those), truncated at the same DS-fixed
   // limit as the week grid with the column's "+N more" line
   // for the rest — and each title itself truncates to a
+
   // single line inside its entry (#1119), so a long title can
   // neither widen the cell nor overflow it — and
   // the same droppable-slot state passthrough as week columns
@@ -1591,9 +1641,11 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
   // Selecting the day routes through the focused-day handler
   // (the host's when supplied, else the internal day) and
   // lands in the existing day view.
+
   // One month entry (#1121): a real bordered entry, not a
   // bare title — the same resting-state border as a full
   // entry (dashed when it is a drop target, primary over the
+
   // highlight when a drag is over it), the DS drag grip
   // through the host's `renderEntryDragHandle` when supplied,
   // and the host's droppable wrapper through
@@ -1602,6 +1654,33 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
   // The title still truncates to a single line inside its
   // entry, so a long title can neither widen the entry nor
   // its cell (#1119).
+  const renderMonthEntryTitleRow = (entry: MealPlanDetailPageEntry) => (
+    <Row
+      gap="xs"
+      middle
+    >
+      {renderEntryDragHandle
+        ? renderEntryDragHandle(entry, <DragHandleView />)
+        : null}
+      <Col
+        grow
+        shrink
+        minWidth={0}
+      >
+        <Text
+          variant="hint"
+          numberOfLines={1}
+          ellipsizeMode="tail"
+        >
+          {entry.title}
+          {entry.kind === 'recipe' && entry.isUnavailable
+            ? ' (unavailable)'
+            : ''}
+        </Text>
+      </Col>
+    </Row>
+  );
+
   const renderMonthEntryCard = (entry: MealPlanDetailPageEntry) => (
     <Col
       key={entry.id}
@@ -1617,30 +1696,7 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
         ? {backgroundColor: '$primarySubtle'}
         : {})}
     >
-      <Row
-        gap="xs"
-        middle
-      >
-        {renderEntryDragHandle
-          ? renderEntryDragHandle(entry, <DragHandleView />)
-          : null}
-        <Col
-          grow
-          shrink
-          minWidth={0}
-        >
-          <Text
-            variant="hint"
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            {entry.title}
-            {entry.kind === 'recipe' && entry.isUnavailable
-              ? ' (unavailable)'
-              : ''}
-          </Text>
-        </Col>
-      </Row>
+      {renderMonthEntryTitleRow(entry)}
     </Col>
   );
 
@@ -1657,7 +1713,7 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
         {visibleEntries.map(entry => renderMonthEntry(entry))}
       </Col>
     ) : (
-      <Text variant="hint">No entries</Text>
+      <Text variant="hint">{pageCopy.noEntriesLabel}</Text>
     );
 
   const renderMonthDayViewButton = (day: MealPlanDetailPageDay) => (
@@ -1671,7 +1727,7 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
           handleFocusedDayChange(day.id);
         }}
       >
-        View day
+        {pageCopy.viewDayLabel}
       </Button>
     </ButtonRow>
   );
@@ -1794,6 +1850,53 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
       ]
     : [];
 
+  const planTotalLabel = nutritionLabel
+    ? `Plan total: ${nutritionLabel}`
+    : '';
+  const weekOrFlatContent = weekDays ? (
+    <WeekDayColumns>
+      {weekDays.map(day => renderDay(day, false))}
+    </WeekDayColumns>
+  ) : (
+    <Col>{entries.map(renderEntry)}</Col>
+  );
+  const monthContent =
+    monthWeeks && monthView ? (
+      <>
+        <Text>{monthView.label}</Text>
+        {onMonthChange ? (
+          <ButtonRow>
+            <Button
+              variant="secondary"
+              size="sm"
+              accessibilityLabel="Previous month"
+              onPress={() => {
+                onMonthChange('previous');
+              }}
+            >
+              {pageCopy.previousMonthLabel}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              accessibilityLabel="Next month"
+              onPress={() => {
+                onMonthChange('next');
+              }}
+            >
+              {pageCopy.nextMonthLabel}
+            </Button>
+          </ButtonRow>
+        ) : null}
+        {monthWeeks.map((week, weekIndex) => (
+          <WeekDayColumns key={`${week[0]?.id ?? 'month-week'}-${weekIndex}`}>
+            {week.map(day => renderMonthDay(day))}
+          </WeekDayColumns>
+        ))}
+      </>
+    ) : null;
+  const monthOrWeekContent = monthContent ?? weekOrFlatContent;
+
   return (
     <BigFooterShell footer={props.footer}>
       <ScreenContainer>
@@ -1803,9 +1906,9 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
           {dateRangeLabel ? <Text variant="hint">{dateRangeLabel}</Text> : null}
           {nutritionLabel ? <Text variant="hint">{nutritionLabel}</Text> : null}
           {showGoals ? (
-            <SectionCard title="Nutrition goals">
+            <SectionCard title={pageCopy.nutritionGoalsTitle}>
               {nutritionLabel ? (
-                <Text variant="hint">Plan total: {nutritionLabel}</Text>
+                <Text variant="hint">{planTotalLabel}</Text>
               ) : null}
               {nutritionGoals ? (
                 nutritionGoals.rows.map(row => (
@@ -1816,17 +1919,15 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
                   />
                 ))
               ) : (
-                <Text variant="hint">
-                  Set daily nutrition goals to compare this plan.
-                </Text>
+                <Text variant="hint">{pageCopy.goalsHint}</Text>
               )}
               {goalsHref ? (
-                <TextLink href={goalsHref}>Set nutrition goals</TextLink>
+                <TextLink href={goalsHref}>{pageCopy.setGoalsLabel}</TextLink>
               ) : null}
             </SectionCard>
           ) : null}
           {weeklyTotalsBand.length > 0 ? (
-            <SectionCard title="Weekly totals">
+            <SectionCard title={pageCopy.weeklyTotalsTitle}>
               {weeklyTotalsBand.map(row => (
                 <DetailRow
                   key={row.key}
@@ -1837,12 +1938,14 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
             </SectionCard>
           ) : null}
           <ButtonRow>
-            <Button href={shoppingListHref}>Shopping list</Button>
+            <Button href={shoppingListHref}>
+              {pageCopy.shoppingListLabel}
+            </Button>
             <Button
               variant="secondary"
               href={editHref}
             >
-              Edit
+              {pageCopy.editLabel}
             </Button>
           </ButtonRow>
           {editingError ? (
@@ -1851,7 +1954,7 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
               message={editingError}
             />
           ) : null}
-          <SectionCard title="Entries">
+          <SectionCard title={pageCopy.entriesTitle}>
             {moveTrigger ? (
               <MealPlanMoveTrigger
                 onPress={moveTrigger.onPress}
@@ -1876,7 +1979,7 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
                       }
                     }}
                   >
-                    Previous day
+                    {pageCopy.previousDayLabel}
                   </Button>
                   <Button
                     variant="secondary"
@@ -1890,7 +1993,7 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
                       }
                     }}
                   >
-                    Next day
+                    {pageCopy.nextDayLabel}
                   </Button>
                   {belowTablet ? null : (
                     <Button
@@ -1902,53 +2005,14 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
                         handleFocusedDayChange(null);
                       }}
                     >
-                      All days
+                      {pageCopy.allDaysLabel}
                     </Button>
                   )}
                 </ButtonRow>
                 <WeekDayColumns>{renderDay(focusedDay, true)}</WeekDayColumns>
               </>
-            ) : monthWeeks && monthView ? (
-              <>
-                <Text>{monthView.label}</Text>
-                {onMonthChange ? (
-                  <ButtonRow>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      accessibilityLabel="Previous month"
-                      onPress={() => {
-                        onMonthChange('previous');
-                      }}
-                    >
-                      Previous month
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      accessibilityLabel="Next month"
-                      onPress={() => {
-                        onMonthChange('next');
-                      }}
-                    >
-                      Next month
-                    </Button>
-                  </ButtonRow>
-                ) : null}
-                {monthWeeks.map((week, weekIndex) => (
-                  <WeekDayColumns
-                    key={`${week[0]?.id ?? 'month-week'}-${weekIndex}`}
-                  >
-                    {week.map(day => renderMonthDay(day))}
-                  </WeekDayColumns>
-                ))}
-              </>
-            ) : weekDays ? (
-              <WeekDayColumns>
-                {weekDays.map(day => renderDay(day, false))}
-              </WeekDayColumns>
             ) : (
-              <Col>{entries.map(renderEntry)}</Col>
+              monthOrWeekContent
             )}
           </SectionCard>
         </Col>
@@ -1975,4 +2039,4 @@ export function MealPlanDetailPage(props: MealPlanDetailPageProps) {
       </ScreenContainer>
     </BigFooterShell>
   );
-}
+};

@@ -1,3 +1,4 @@
+import type {FC} from 'react';
 import {
   type BigFooterData,
   BigFooterShell,
@@ -12,6 +13,7 @@ import {
   Text,
   TextActionCardRow,
 } from '@spudly/ui';
+
 import {
   MealsHubPlansSection,
   type MealPlansPageItem,
@@ -157,7 +159,18 @@ export type MealsHubPageProps = {
 // generated per render (the CheckboxSelectList convention).
 const LOADING_MEAL_KEYS = ['loading-1', 'loading-2', 'loading-3'] as const;
 
-export function MealsHubPage({
+/**
+ * The hub's fixed copy, hard-coded in the DS source and carried with the copy
+ * (the MealDetailPage precedent): the heading and the create action's label.
+ */
+const pageCopy = {
+  heading: 'Meals',
+  createMealLabel: 'New meal',
+  deleteLabel: 'Delete',
+  emptyMealsTitle: 'No meals yet.',
+};
+
+export const MealsHubPage: FC<MealsHubPageProps> = ({
   activeTab,
   onSelectTab,
   meals,
@@ -168,10 +181,10 @@ export function MealsHubPage({
   onDeleteMeal,
   onDeletePlan,
   footer,
-}: MealsHubPageProps) {
+}) => {
   const hubChrome = (
     <>
-      <Text variant="title">Meals</Text>
+      <Text variant="title">{pageCopy.heading}</Text>
       <Tabs
         tabs={[
           {value: 'meals', label: 'Meals'},
@@ -194,6 +207,7 @@ export function MealsHubPage({
     // inside PinnedHeaderShell instead, the shell started below
     // the header and its 100dvh minimum pushed the footer's bottom
     // edge about one header height below the viewport bottom
+
     // on a short plan list. The plans list therefore receives
     // NO footer here: its own footer-less shell is just
     // the growing column — on web its content grows in document
@@ -201,15 +215,16 @@ export function MealsHubPage({
     // PinnedHeaderShell root is a growing column on web, so the
     // hub footer lands below the last plan card); on native its
     // ScreenContainer keeps the bounded scroll region under the
-    // header — exactly one footer renders on this tab. Native
-    // scroll ownership (PR #556 review): the hub shell is in
+    // header — exactly one footer renders on this tab.
+
+    // Native scroll ownership (PR #556 review): the hub shell is in
     // "content" mode — a bounded frame with NO ScrollView — so
     // the plans list's own shell ScrollView is the plans tab's
     // single native scroller and the pinned header stays
     // outside it (PinnedHeaderShell holds it above the content
     // region). Two default shells here rendered two nested
     // ScrollViews on native.
-    //
+
     // The plan list is the former MealPlansPage's rendering,
     // composed here through MealsHubPlansSection (see that
     // module for the list's own contract).
@@ -240,7 +255,7 @@ export function MealsHubPage({
             accessibilityLabel="New meal"
             href={createMealHref}
           >
-            New meal
+            {pageCopy.createMealLabel}
           </Button>
           {loading ? (
             <LoadingScope active>
@@ -250,13 +265,13 @@ export function MealsHubPage({
                     key={key}
                     accessibilityLabel="Delete meal"
                   >
-                    Delete
+                    {pageCopy.deleteLabel}
                   </LoadingActionCardRow>
                 ))}
               </Col>
             </LoadingScope>
           ) : meals.length === 0 ? (
-            <EmptyState title="No meals yet." />
+            <EmptyState title={pageCopy.emptyMealsTitle} />
           ) : (
             <Col gap="s">
               {meals.map(meal => (
@@ -277,4 +292,4 @@ export function MealsHubPage({
       </ScreenContainer>
     </BigFooterShell>
   );
-}
+};

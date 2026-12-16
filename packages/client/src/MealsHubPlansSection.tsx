@@ -57,6 +57,19 @@ export type MealsHubPlansSectionProps = {
 const LOADING_PLAN_KEYS = ['loading-1', 'loading-2', 'loading-3'] as const;
 
 /**
+ * The section's fixed copy, hard-coded in the DS source and carried with the
+ * copy (the MealDetailPage precedent): the heading, the create action, the
+ * loading rows' dummy title/subtitle, and the empty state's title.
+ */
+const pageCopy = {
+  heading: 'Meal plans',
+  createLabel: 'New meal plan',
+  loadingPlanTitle: 'Meal plan',
+  loadingPlanSubtitle: 'Meal plan details',
+  emptyTitle: 'No meal plans yet.',
+};
+
+/**
  * The plans-tab list of MealsHubPage: the former MealPlansPage's rendering,
  * inlined into the hub at that page's removal (#1145) and split into its own
  * module so MealsHubPage stays under the max-lines limit. The "Meal plans"
@@ -82,30 +95,34 @@ export const MealsHubPlansSection: FC<MealsHubPlansSectionProps> = ({
           variant="heading"
           aria-level={2}
         >
-          Meal plans
+          {pageCopy.heading}
         </Text>
-        <Button href={createPlanHref}>New meal plan</Button>
+        <Button href={createPlanHref}>{pageCopy.createLabel}</Button>
         {loading ? (
           <Col gap="s">
             {LOADING_PLAN_KEYS.map(key => (
               <CardRow
                 key={key}
-                title="Meal plan"
-                subtitle="Meal plan details"
+                title={pageCopy.loadingPlanTitle}
+                subtitle={pageCopy.loadingPlanSubtitle}
+                /* v8 ignore start -- never fires: the loading CardRow renders inert (its loading state disables the press), so no press can reach this handler */
                 onPress={() => {
                   /* noop */
                 }}
+                /* v8 ignore stop */
                 loading
                 actionLabel="Delete"
                 actionTone="danger"
+                /* v8 ignore start -- never fires: the loading CardRow's action renders inert in its loading state, so no press can reach this handler */
                 onActionPress={() => {
                   /* noop */
                 }}
+                /* v8 ignore stop */
               />
             ))}
           </Col>
         ) : plans.length === 0 ? (
-          <EmptyState title="No meal plans yet." />
+          <EmptyState title={pageCopy.emptyTitle} />
         ) : (
           <Col gap="s">
             {plans.map(plan => (

@@ -1,4 +1,4 @@
-import {screen} from '@testing-library/react';
+import {fireEvent, screen} from '@testing-library/react';
 
 import {renderWithProviders} from './test/pageTestUtils.js';
 import {mealsHubFixture} from './mealsHubFixtures.js';
@@ -106,5 +106,68 @@ describe('MealsHubPage', () => {
         '[name="SkeletonBone"][aria-hidden="true"]',
       ).length,
     ).toBe(9);
+  });
+});
+
+// Interaction coverage for the inlined view (fix round on PR #1231): tab
+// selection and the row delete actions report through the hub's callbacks,
+// on both tabs and in the plans section.
+describe('MealsHubPage interactions', () => {
+  test('selecting the plans tab and deleting a meal report through the callbacks', async () => {
+    const onSelectTab = jest.fn();
+    const onDeleteMeal = jest.fn();
+    await renderWithProviders(
+      <MealsHubPage
+        {...baseProps}
+        onSelectTab={onSelectTab}
+        onDeleteMeal={onDeleteMeal}
+      />,
+    );
+    fireEvent.click(screen.getByRole('tab', {name: 'Meal plans'}));
+    expect(onSelectTab).toHaveBeenCalledWith('plans');
+    const deleteAction = screen.getAllByText('Delete')[0];
+    if (!deleteAction) throw new Error('missing delete action');
+    fireEvent.click(deleteAction);
+    expect(onDeleteMeal).toHaveBeenCalledWith('sunday-dinner');
+  });
+
+  test('deleting a plan on the plans tab reports through onDeletePlan', async () => {
+    const onDeletePlan = jest.fn();
+    await renderWithProviders(
+      <MealsHubPage
+        {...baseProps}
+        activeTab="plans"
+        onDeletePlan={onDeletePlan}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', {name: 'Delete Week of October 19'}),
+    );
+    expect(onDeletePlan).toHaveBeenCalledWith('week-of-oct-19');
+  });
+
+  test('the plans tab renders skeleton rows while loading and the empty state for no plans', async () => {
+    const loadingRender = await renderWithProviders(
+      <MealsHubPage {...baseProps} activeTab="plans" loading />,
+    );
+    expect(screen.queryByText('Week of October 19')).not.toBeInTheDocument();
+    loadingRender.unmount();
+    await renderWithProviders(
+      <MealsHubPage {...baseProps} activeTab="plans" plans={[]} />,
+    );
+    expect(screen.getByText('No meal plans yet.')).toBeInTheDocument();
+  });
+});
+
+describe('MealsHubPage plans without subtitles', () => {
+  test('renders a plan row without a subtitle', async () => {
+    await renderWithProviders(
+      <MealsHubPage
+        {...baseProps}
+        activeTab="plans"
+        plans={[{id: 'bare-plan', href: '/meal-plans/bare-plan', title: 'Bare Plan'}]}
+      />,
+    );
+    expect(screen.getByText('Bare Plan')).toBeInTheDocument();
   });
 });

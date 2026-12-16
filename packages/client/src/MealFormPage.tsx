@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- single cohesive page form whose fields share one form state; splitting it would fragment the form definition (#902 T4) */
+import type {FC} from 'react';
 import {
   Alert,
   AutocompletePicker,
@@ -35,6 +36,24 @@ import {
  * the package root.
  */
 const SIZABLE_TEXT_LINE_BOX = 27;
+
+/**
+ * The form's fixed copy, hard-coded in the DS source and carried with the copy
+ * (the MealDetailPage precedent): the field placeholders and the action labels.
+ */
+const pageCopy = {
+  ingredientNamePlaceholder: 'Ingredient name',
+  quantityPlaceholder: 'Quantity',
+  unitPlaceholder: 'Unit (e.g. cups)',
+  servingsPlaceholder: 'Servings this entry covers',
+  servingsToEatPlaceholder: 'Servings to eat this entry covers',
+  removeIngredientLabel: 'Remove ingredient',
+  titlePlaceholder: 'Meal title',
+  notesPlaceholder: 'Notes (optional)',
+  searchPlaceholder: 'Search recipes…',
+  addIngredientLabel: 'Add ingredient',
+  saveMealLabel: 'Save meal',
+};
 
 /**
  * MealFormPage (#125, B3b): the meal form's view layer — the split view half of
@@ -114,7 +133,7 @@ export type MealFormPageRecipeOption = {
   servings: number;
 };
 
-export type MealFormPageIngredient = {
+type MealFormPageIngredient = {
   id: string;
   /** The ingredient's name, as entered. */
   name: string;
@@ -255,7 +274,7 @@ export type MealFormPageProps = {
  * field-skeleton measurement, so the bones hold the loaded field's height
  * instead of sliding off it.
  */
-function FieldSkeleton() {
+const FieldSkeleton: FC = () => {
   return (
     <Col gap="xs">
       <Center
@@ -271,14 +290,9 @@ function FieldSkeleton() {
       <BoxSkeleton height={44} />
     </Col>
   );
-}
+};
 
-function MealIngredientEntry({
-  ingredient,
-  index,
-  onIngredientChange,
-  onRemoveIngredient,
-}: {
+type MealIngredientEntryProps = {
   ingredient: MealFormPageIngredient;
   index: number;
   onIngredientChange: (
@@ -286,7 +300,14 @@ function MealIngredientEntry({
     patch: MealFormPageIngredientPatch,
   ) => void;
   onRemoveIngredient?: ((ingredientId: string) => void) | undefined;
-}) {
+};
+
+const MealIngredientEntry: FC<MealIngredientEntryProps> = ({
+  ingredient,
+  index,
+  onIngredientChange,
+  onRemoveIngredient,
+}) => {
   const entryLabel = ingredient.name.trim() || `Ingredient ${index + 1}`;
   return (
     <Col gap="m">
@@ -297,7 +318,7 @@ function MealIngredientEntry({
         onChangeText={value => {
           onIngredientChange(ingredient.id, {name: value});
         }}
-        placeholder="Ingredient name"
+        placeholder={pageCopy.ingredientNamePlaceholder}
       />
       <TextField
         label={`${entryLabel} — Quantity`}
@@ -305,7 +326,7 @@ function MealIngredientEntry({
         onChangeText={value => {
           onIngredientChange(ingredient.id, {quantity: value});
         }}
-        placeholder="Quantity"
+        placeholder={pageCopy.quantityPlaceholder}
       />
       <TextField
         label={`${entryLabel} — Unit`}
@@ -313,7 +334,7 @@ function MealIngredientEntry({
         onChangeText={value => {
           onIngredientChange(ingredient.id, {unit: value});
         }}
-        placeholder="Unit (e.g. cups)"
+        placeholder={pageCopy.unitPlaceholder}
       />
       <TextField
         label={`${entryLabel} — Servings`}
@@ -321,7 +342,7 @@ function MealIngredientEntry({
         onChangeText={value => {
           onIngredientChange(ingredient.id, {servings: value});
         }}
-        placeholder="Servings this entry covers"
+        placeholder={pageCopy.servingsPlaceholder}
       />
       <TextField
         label={`${entryLabel} — Servings to eat`}
@@ -329,7 +350,7 @@ function MealIngredientEntry({
         onChangeText={value => {
           onIngredientChange(ingredient.id, {servingsToEat: value});
         }}
-        placeholder="Servings to eat this entry covers"
+        placeholder={pageCopy.servingsToEatPlaceholder}
       />
       {onRemoveIngredient ? (
         <Button
@@ -339,14 +360,14 @@ function MealIngredientEntry({
             onRemoveIngredient(ingredient.id);
           }}
         >
-          Remove ingredient
+          {pageCopy.removeIngredientLabel}
         </Button>
       ) : null}
     </Col>
   );
-}
+};
 
-export function MealFormPage({
+export const MealFormPage: FC<MealFormPageProps> = ({
   title,
   onTitleChange,
   notes,
@@ -372,7 +393,7 @@ export function MealFormPage({
   error,
   onSubmit,
   footer,
-}: MealFormPageProps) {
+}) => {
   const showSkeleton = useLoadingScope(loading);
   if (showSkeleton) {
     return (
@@ -403,12 +424,12 @@ export function MealFormPage({
           label="Title"
           value={title}
           onChangeText={onTitleChange}
-          placeholder="Meal title"
+          placeholder={pageCopy.titlePlaceholder}
         />
         <TextAreaField
           value={notes}
           onChangeText={onNotesChange}
-          placeholder="Notes (optional)"
+          placeholder={pageCopy.notesPlaceholder}
           numberOfLines={4}
         />
         <LabeledGroup label="Recipes">
@@ -428,7 +449,7 @@ export function MealFormPage({
               label: recipe.label,
             }))}
             onRemoveSelectedItem={onRemoveRecipe}
-            placeholder="Search recipes…"
+            placeholder={pageCopy.searchPlaceholder}
             searchAccessibilityLabel="Search recipes"
             noResultsMessage="No recipes found."
           />
@@ -473,7 +494,7 @@ export function MealFormPage({
                 accessibilityLabel="Add ingredient"
                 onPress={onAddIngredient}
               >
-                Add ingredient
+                {pageCopy.addIngredientLabel}
               </Button>
             </Col>
           </LabeledGroup>
@@ -501,9 +522,9 @@ export function MealFormPage({
           }
           onPress={onSubmit}
         >
-          Save meal
+          {pageCopy.saveMealLabel}
         </Button>
       </FormScreenLayout>
     </BigFooterShell>
   );
-}
+};

@@ -1,3 +1,4 @@
+import type {FC, ReactNode} from 'react';
 import {
   Alert,
   type BigFooterData,
@@ -97,17 +98,32 @@ function payPageCopy(
   return {title: payPage.title, body: undefined};
 }
 
-export function PayPage({
+export const PayPage: FC<PayPageProps> = ({
   status,
   onRetryPress,
   homeHref,
   homeLabel: homeLabelProp,
   footer,
   header,
-}: PayPageProps) {
+}) => {
   const voice = useVoice();
   const copy = payPageCopy(status, voice.payPage);
   const homeLabel = homeLabelProp ?? voice.payPage.homeLabel;
+  const retryLabel =
+    status === 'closed'
+      ? voice.payPage.reopenLabel
+      : voice.payPage.retryLabel;
+  let bodyContent: ReactNode = null;
+  if (status === 'error' && copy.body) {
+    bodyContent = (
+      <Alert
+        severity="error"
+        message={copy.body}
+      />
+    );
+  } else if (copy.body) {
+    bodyContent = <Text variant="body">{copy.body}</Text>;
+  }
   return (
     <BigFooterShell
       footer={footer}
@@ -126,14 +142,7 @@ export function PayPage({
               </>
             ) : (
               <>
-                {status === 'error' && copy.body ? (
-                  <Alert
-                    severity="error"
-                    message={copy.body}
-                  />
-                ) : copy.body ? (
-                  <Text variant="body">{copy.body}</Text>
-                ) : null}
+                {bodyContent}
                 {(status === 'needs-transaction' ||
                   status === 'unconfigured') &&
                 homeHref ? (
@@ -149,9 +158,7 @@ export function PayPage({
                     variant="primary"
                     onPress={onRetryPress}
                   >
-                    {status === 'closed'
-                      ? voice.payPage.reopenLabel
-                      : voice.payPage.retryLabel}
+                    {retryLabel}
                   </Button>
                 ) : null}
               </>
@@ -161,4 +168,4 @@ export function PayPage({
       </ScreenContainer>
     </BigFooterShell>
   );
-}
+};

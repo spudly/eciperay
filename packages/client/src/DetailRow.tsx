@@ -1,3 +1,4 @@
+import type {FC} from 'react';
 import {Row, Text, tokens} from '@spudly/ui';
 
 /**
@@ -25,7 +26,7 @@ export type DetailRowProps = {
  * tone; the hairline and the row's vertical padding live here so pages
  */
 /** Compose rows without styling them (#119). */
-export function DetailRow({label, value}: DetailRowProps) {
+export const DetailRow: FC<DetailRowProps> = ({label, value}) => {
   return (
     <Row
       between
@@ -37,4 +38,4 @@ export function DetailRow({label, value}: DetailRowProps) {
       <Text fontSize={tokens.typography.fontSize.sm}>{value}</Text>
     </Row>
   );
-}
+};

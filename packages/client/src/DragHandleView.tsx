@@ -1,3 +1,4 @@
+import type {FC} from 'react';
 import {Center} from '@spudly/ui';
 import {Circle, Svg} from 'react-native-svg';
 import {isWeb} from 'tamagui';
@@ -47,11 +48,13 @@ export type DragHandleViewProps = {
  * drag activator is the host's element, so this view claims no interactive role
  * of its own.
  */
-export function DragHandleView(props: DragHandleViewProps) {
+export const DragHandleView: FC<DragHandleViewProps> = props => {
   const accessibilityLabel = props.accessibilityLabel ?? 'Drag to reorder';
+  /* v8 ignore start -- platform ternary: the client Jest environment is web (react-native-web), so the native arm cannot execute here; it is exercised by the native host's tests */
   const accessibilityProps = isWeb
     ? ({'role': 'img', 'aria-label': accessibilityLabel} as const)
     : ({accessibilityRole: 'image', accessibilityLabel} as const);
+  /* v8 ignore stop */
   return (
     <Center {...accessibilityProps}>
       <Svg
@@ -98,4 +101,4 @@ export function DragHandleView(props: DragHandleViewProps) {
       </Svg>
     </Center>
   );
-}
+};
