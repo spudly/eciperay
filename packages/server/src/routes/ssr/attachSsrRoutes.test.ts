@@ -78,6 +78,33 @@ describe('attachSsrRoutes unified handler', () => {
     expect(res.status).toBe(200);
     expect(res.text).toContain('App page');
     expect(res.headers['cache-control']).toBe('public, max-age=60');
+    // Anonymous HTML still varies by credentials and locale: a
+    // shared cache must not serve it to a credentialed or
+    // differently-languaged request (#984).
+    expect(res.headers['vary']).toBe('Accept-Language, Authorization, Cookie');
+  });
+
+  test('applies the cache policy to redirects too', async () => {
+    const redirecting = attachSsrRoutes(
+      makeApp(),
+      () => true,
+      {renderer: redirectRenderer},
+    );
+    const anonymous = await request(redirecting).get('/somewhere');
+    expect(anonymous.status).toBe(302);
+    expect(anonymous.headers['cache-control']).toBe('public, max-age=60');
+    expect(anonymous.headers['vary']).toBe(
+      'Accept-Language, Authorization, Cookie',
+    );
+
+    const credentialed = await request(redirecting)
+      .get('/somewhere')
+      .set('Cookie', 'sb-test-auth-token=abc');
+    expect(credentialed.status).toBe(302);
+    expect(credentialed.headers['cache-control']).toBe('private, no-store');
+    expect(credentialed.headers['vary']).toBe(
+      'Accept-Language, Authorization, Cookie',
+    );
   });
 
   test('hands the renderer the request URL, cookie header, and document assets', async () => {
@@ -92,11 +119,14 @@ describe('attachSsrRoutes unified handler', () => {
 
     await request(buildApp(spying))
       .get('/privacy')
-      .set('Cookie', 'session=abc');
+      .set('Cookie', 'session=abc')
+      .set('Accept-Language', 'en-XA,en;q=0.9');
 
     expect(seen).toHaveLength(1);
     expect(seen[0]?.url).toContain('/privacy');
     expect(seen[0]?.cookieHeader).toBe('session=abc');
+    expect(seen[0]?.acceptLanguage).toBe('en-XA,en;q=0.9');
+    expect(seen[0]?.apiOrigin).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
     expect(seen[0]?.assets).toEqual(assets);
   });
 
@@ -107,7 +137,7 @@ describe('attachSsrRoutes unified handler', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('private, no-store');
-    expect(res.headers['vary']).toBe('Cookie');
+    expect(res.headers['vary']).toBe('Accept-Language, Authorization, Cookie');
   });
 
   test('passes the handler status through for unknown pages', async () => {
@@ -298,5 +328,82 @@ describe('attachSsrRoutes renderer loading', () => {
 
     expect(res.status).toBe(200);
     expect(res.text).toContain('SPA fallback');
+  });
+});
+
+describe('attachSsrRoutes request origins', () => {
+  const originalEnv = {...process.env};
+
+  afterEach(() => {
+    process.env = {...originalEnv};
+  });
+
+  const spyingRenderer = () => {
+    const seen: Parameters<AppSsrRenderer['query']>[0][] = [];
+    const renderer: AppSsrRenderer = {
+      query: request => {
+        seen.push(request);
+        return Promise.resolve({redirectLocation: null, statusCode: 200});
+      },
+      render: fakeRenderer.render,
+    };
+    return {renderer, seen};
+  };
+
+  test('the API origin is the loopback listener, never the request Host', async () => {
+    process.env['PORT'] = '9999';
+    delete process.env['SSR_API_ORIGIN'];
+    const {renderer, seen} = spyingRenderer();
+
+    await request(buildApp(renderer))
+      .get('/privacy')
+      .set('Host', 'evil.example');
+
+    expect(seen[0]?.apiOrigin).toBe('http://127.0.0.1:9999');
+  });
+
+  test('SSR_API_ORIGIN overrides the API origin when configured', async () => {
+    process.env['SSR_API_ORIGIN'] = 'http://api.internal:9000';
+    const {renderer, seen} = spyingRenderer();
+
+    await request(buildApp(renderer))
+      .get('/privacy')
+      .set('Host', 'evil.example');
+
+    expect(seen[0]?.apiOrigin).toBe('http://api.internal:9000');
+  });
+
+  test('the document URL uses the configured public origin', async () => {
+    process.env['WEB_APP_BASE_URL'] = 'https://www.example.com/';
+    const {renderer, seen} = spyingRenderer();
+
+    await request(buildApp(renderer))
+      .get('/privacy')
+      .set('Host', 'internal:8080');
+
+    expect(seen[0]?.url).toBe('https://www.example.com/privacy');
+  });
+
+  test('the document URL uses the forwarded protocol behind HTTPS ingress', async () => {
+    delete process.env['WEB_APP_BASE_URL'];
+    const {renderer, seen} = spyingRenderer();
+
+    await request(buildApp(renderer))
+      .get('/privacy')
+      .set('Host', 'www.example.com')
+      .set('X-Forwarded-Proto', 'https');
+
+    expect(seen[0]?.url).toBe('https://www.example.com/privacy');
+  });
+
+  test('the document URL falls back to the request protocol and host', async () => {
+    delete process.env['WEB_APP_BASE_URL'];
+    const {renderer, seen} = spyingRenderer();
+
+    await request(buildApp(renderer))
+      .get('/privacy')
+      .set('Host', 'localhost:9999');
+
+    expect(seen[0]?.url).toBe('http://localhost:9999/privacy');
   });
 });

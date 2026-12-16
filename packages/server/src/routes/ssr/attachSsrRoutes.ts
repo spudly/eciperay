@@ -20,6 +20,8 @@ import {
  * a built bundle, so the contract is structural).
  */
 type AppSsrRequest = {
+  acceptLanguage?: string;
+  apiOrigin: string;
   assets: SsrDocumentAssets;
   cookieHeader?: string;
   url: string;
@@ -116,8 +118,54 @@ const pipeSsrStream = async (
   pipeWhenReady();
 };
 
-const requestUrl = (req: Request): string =>
-  `http://${req.get('host') ?? 'localhost'}${req.originalUrl}`;
+// The public URL the document is rendered for (#984): canonical
+// links and the document origin must name the address the visitor
+// actually used. A configured public origin (WEB_APP_BASE_URL, the
+// same variable the SEO URLs are built from) wins; behind the
+// TLS-terminating ingress the forwarded protocol is the public
+// scheme. Hardcoding http here produced wrong canonical URLs and
+// hydration mismatches on every HTTPS deployment.
+const requestUrl = (req: Request): string => {
+  const configuredOrigin = process.env['WEB_APP_BASE_URL'];
+  if (configuredOrigin) {
+    return `${configuredOrigin.replace(/\/+$/, '')}${req.originalUrl}`;
+  }
+  const forwardedProto = req.headers['x-forwarded-proto']
+    ?.split(',')[0]
+    ?.trim();
+  const protocol =
+    forwardedProto === 'https' || forwardedProto === 'http'
+      ? forwardedProto
+      : req.protocol;
+  return `${protocol}://${req.get('host') ?? 'localhost'}${req.originalUrl}`;
+};
+
+// The origin the renderer's server-side API calls go to (#984):
+// this server's own loopback listener by default — the API is this
+// process — so a request can never steer credentialed fetches to
+// an unintended destination by choosing a Host header. Only
+// configuration moves it: SSR_API_ORIGIN, for split deployments
+// where the API is a different service than the SSR host.
+const ssrApiOrigin = (): string =>
+  process.env['SSR_API_ORIGIN'] ??
+  `http://127.0.0.1:${process.env['PORT'] ?? '8080'}`;
+
+// One cache policy for every SSR HTML response (#984): the HTML
+// varies by the viewer's credentials and by the negotiated locale,
+// so shared caches must key on all three inputs, and a request
+// carrying credentials is never shared-cached at all. Redirects
+// get the same policy — a redirect can be authentication-dependent.
+const applySsrCachePolicy = (req: Request, res: Response): void => {
+  res.vary(['Accept-Language', 'Authorization', 'Cookie']);
+  if (
+    req.headers.authorization !== undefined ||
+    req.headers.cookie !== undefined
+  ) {
+    res.set('Cache-Control', 'private, no-store');
+  } else {
+    res.set('Cache-Control', 'public, max-age=60');
+  }
+};
 
 /**
  * Attach the ONE SSR handler (#984): every GET or HEAD that reaches
@@ -134,8 +182,8 @@ const requestUrl = (req: Request): string =>
  * SSR_RENDERER_BUNDLE_PATH (scripts/buildSsrBundle.ts): a static
  * import would load the web/DS graph on every server start, and the
  * source entry is NOT loadable under the server runtime (it needs
- * the bundle's transforms and shims — .po catalogs, import.meta.env,
- * browser globals), so there is deliberately no source fallback.
+ * the bundle's transforms — .po catalogs, import.meta.env, web-first
+ * module resolution), so there is deliberately no source fallback.
  * A bundle that fails to load, or a missing built document, falls
  * through to the SPA rather than failing the request. Tests inject
  * a renderer directly.
@@ -194,28 +242,19 @@ export const attachSsrRoutes = (
         return;
       }
       const request: AppSsrRequest = {
+        acceptLanguage: req.headers['accept-language'],
+        apiOrigin: ssrApiOrigin(),
         assets,
         cookieHeader: req.headers.cookie,
         url: requestUrl(req),
       };
       const {redirectLocation, statusCode} = await renderer.query(request);
+      applySsrCachePolicy(req, res);
       if (redirectLocation !== null) {
         res.redirect(statusCode, redirectLocation);
         return;
       }
       res.status(statusCode).type('text/html');
-      // Personalized HTML never rides a shared cache: a request
-      // carrying credentials gets a private response; the rest get
-      // the short public TTL the bespoke routes used.
-      if (
-        req.headers.authorization !== undefined ||
-        req.headers.cookie !== undefined
-      ) {
-        res.set('Cache-Control', 'private, no-store');
-        res.set('Vary', 'Cookie');
-      } else {
-        res.set('Cache-Control', 'public, max-age=60');
-      }
       await pipeSsrStream(
         res,
         options => renderer.render(request, options),
