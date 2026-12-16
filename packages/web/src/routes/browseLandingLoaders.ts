@@ -37,9 +37,9 @@ const browseFilters = (request: Request): RecipeListFilters => {
 };
 
 /**
- * The `/recipes` route's data loader (#984 R2). In the browser there
- * is no loader context and the loader is a no-op — the page fetches
- * as it always has. On the server it prefetches, under the exact
+ * The `/recipes` route's data loader (#984 R2). In the browser the
+ * loader is a no-op — the page fetches as it always has. On the
+ * server it prefetches, under the exact
  * query keys the unified browse host reads, the first page of every
  * query the settled page needs:
  *
@@ -65,7 +65,11 @@ const browseFilters = (request: Request): RecipeListFilters => {
  */
 export const recipesSsrLoader: LoaderFunction = async ({request, context}) => {
   const ssrContext = context as SsrLoaderContext | undefined;
-  if (!ssrContext) {
+  // The browser router hands loaders its own context object (a
+  // RouterContextProvider), not the SSR context — the tell is the
+  // query client only the SSR entry supplies. Without it there is
+  // nothing to prefetch into, so the loader is a no-op.
+  if (!ssrContext?.queryClient) {
     return null;
   }
   const api = createSsrApi(ssrContext);
@@ -151,7 +155,9 @@ export const recipesSsrLoader: LoaderFunction = async ({request, context}) => {
  */
 export const landingSsrLoader: LoaderFunction = async ({context}) => {
   const ssrContext = context as SsrLoaderContext | undefined;
-  if (!ssrContext) {
+  // Same browser tell as the browse loader above: no SSR query
+  // client in the context means a browser navigation — no-op.
+  if (!ssrContext?.queryClient) {
     return null;
   }
   const api = createSsrApi(ssrContext);

@@ -99,6 +99,23 @@ describe('recipesSsrLoader', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  test('is a no-op with the browser router context (no SSR query client)', async () => {
+    const fetchMock = stubApi();
+
+    // React Router's browser router hands loaders its own context
+    // object (a RouterContextProvider), not the SSR context: it is
+    // truthy but carries no query client, and the loader must still
+    // no-op instead of throwing into the route error boundary.
+    await expect(
+      callLoader(
+        recipesSsrLoader,
+        {} as SsrLoaderContext,
+        'http://localhost/recipes',
+      ),
+    ).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   test('anonymous: prefetches only the public browse, as an infinite query', async () => {
     const fetchMock = stubApi();
     const context = makeContext();
@@ -229,6 +246,15 @@ describe('landingSsrLoader', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  test('is a no-op with the browser router context (no SSR query client)', async () => {
+    const fetchMock = stubApi();
+
+    await expect(
+      callLoader(landingSsrLoader, {} as SsrLoaderContext, 'http://localhost/'),
+    ).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   test('anonymous: prefetches only the public recipe rail', async () => {
     const fetchMock = stubApi();
     const context = makeContext();
@@ -273,5 +299,67 @@ describe('landingSsrLoader', () => {
         queryKeys.recipes('home-recently-viewed'),
       ),
     ).toBeUndefined();
+  });
+
+  test('signed-in with a plan covering today: loads its detail for the lead', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const plan = {
+      id: 'plan-1',
+      userId: 'user-1',
+      title: 'This week',
+      notes: null,
+      startsOn: null,
+      endsOn: null,
+      entryCount: 1,
+      nutrition: null,
+      goalProgress: null,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-15T00:00:00.000Z',
+    };
+    const entry = {
+      type: 'meal',
+      id: 'entry-1',
+      mealId: 'meal-1',
+      sortOrder: 0,
+      quantity: 1,
+      day: today,
+      title: 'Pasta night',
+      memberCount: 1,
+      recipeCount: 1,
+      nutrition: null,
+    };
+    const detail = {...plan, entries: [entry]};
+    const fetchMock = vi.fn((url: string) => {
+      const path = String(url);
+      if (path.includes('/public/recipes')) {
+        return Promise.resolve(jsonResponse([publicRow]));
+      }
+      if (path.endsWith('/meal-plans')) {
+        return Promise.resolve(jsonResponse([plan]));
+      }
+      if (path.includes('/meal-plans/')) {
+        return Promise.resolve(jsonResponse(detail));
+      }
+      return Promise.resolve(jsonResponse({error: 'unrouted'}, 404));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const context = signedInContext();
+
+    await callLoader(landingSsrLoader, context, 'http://localhost/');
+
+    expect(fetchUrls(fetchMock).sort()).toEqual(
+      [
+        `${API_BASE}/public/recipes?sort=rating&sortDir=desc&limit=10&offset=0`,
+        `${API_BASE}/meal-plans`,
+        `${API_BASE}/meal-plans/plan-1`,
+      ].sort(),
+    );
+    expect(
+      context.queryClient.getQueryData([
+        ...queryKeys.mealPlans(),
+        'home-today',
+        today,
+      ]),
+    ).toEqual({plan: detail, entries: [entry]});
   });
 });
