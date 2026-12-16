@@ -11,6 +11,7 @@ import {useAnalytics} from './AnalyticsProvider.js';
 import type {AuthContextValue} from './authSubscription.js';
 import {subscribeSupabaseAuth} from './authSubscription.js';
 import type {LogLevel} from './createAnalytics.js';
+import {SupabaseClientProvider} from './supabaseClientContext.js';
 
 export {
   createAuthSessionRejectedError,
@@ -101,5 +102,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
     onSignedOut,
     initialSession,
   );
-  return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
+  return (
+    <SupabaseClientProvider client={supabase}>
+      <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>
+    </SupabaseClientProvider>
+  );
 };
