@@ -139,6 +139,26 @@ describe('attachSsrRoutes unified handler', () => {
     expect(res.headers['vary']).toBe('Accept-Language, Authorization, Cookie');
   });
 
+  // #984 R3: the signed-in read-mostly routes serve per-user data,
+  // so each one's credentialed response must carry the policy —
+  // verified per route here, where the policy is applied, rather
+  // than re-implemented in the loaders.
+  test.each([
+    '/meals',
+    '/meals/meal-1',
+    '/meal-plans/plan-1',
+    '/meal-plans/plan-1/shopping-list',
+    '/profile',
+  ])('serves credentialed %s as private, no-store', async path => {
+    const res = await request(buildApp(fakeRenderer))
+      .get(path)
+      .set('Cookie', 'session=abc');
+
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('private, no-store');
+    expect(res.headers['vary']).toBe('Accept-Language, Authorization, Cookie');
+  });
+
   test('passes the handler status through for unknown pages', async () => {
     const res = await request(buildApp(fakeRenderer)).get('/missing');
 

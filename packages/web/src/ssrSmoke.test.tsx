@@ -7,6 +7,7 @@ import type {RouteObject} from 'react-router-dom';
 import type {AppSsrRequest} from './lib/ssrContract.js';
 import {routes} from './routes/router.js';
 import {appSsrRenderer} from './ssrEntry.js';
+import {makeMealPlanSummary, makeMealSummary} from './test/fixtures/meal.js';
 import {server} from './test/msw/server.js';
 
 const collectStream = (stream: PipeableStream): Promise<string> =>
@@ -147,17 +148,14 @@ const publicCases: PageCase[] = [
 // generic title. The anonymous variant is stopped by AuthGuard,
 // whose <Navigate> to /login is a no-op in a static router, so the
 // served document carries no page and no head — only the guarantee
-// that no protected content leaks into it. (Answering that request
-// with a handler-level redirect is tranche R3's scope, #984.)
+// that no protected content leaks into it. (The R3 routes below are
+// the exception: their loaders answer a session-less request with
+// a handler-level redirect instead, #984 R3.)
 const authenticatedCases: PageCase[] = [
-  '/meals',
   '/meals/new',
-  '/meals/meal-1',
   '/meals/meal-1/edit',
   '/meal-plans/new',
-  '/meal-plans/plan-1',
   '/meal-plans/plan-1/edit',
-  '/meal-plans/plan-1/shopping-list',
   '/recipes/recipe-uuid-1/edit',
   '/recipes/recipe-uuid-1/versions/version-1/edit',
   '/recipes/recipe-uuid-1/tweak-ai',
@@ -168,7 +166,6 @@ const authenticatedCases: PageCase[] = [
   '/add/text',
   '/add/ai',
   '/import/review/recipe-uuid-1',
-  '/profile',
   '/admin',
   '/tags',
   '/admin/data-quality',
@@ -192,11 +189,24 @@ const cookCases: PageCase[] = [
   {path: '/meals/meal-1/cook', anonTitle: null, signedTitle: null},
 ];
 
+// R3 routes (#984): the signed-in variant serves the settled page
+// (its loader prefetched the data), and the anonymous variant is
+// answered by the handler with a redirect to /login — asserted in
+// the R3 block below, not in the generic loops.
+const r3Cases: PageCase[] = [
+  '/meals',
+  '/meals/meal-1',
+  '/meal-plans/plan-1',
+  '/meal-plans/plan-1/shopping-list',
+  '/profile',
+].map(path => ({path, anonTitle: null, signedTitle: 'Eciperay'}));
+
 const allCases = [
   ...publicCases,
   ...authenticatedCases,
   ...shellRedirectCases,
   ...cookCases,
+  ...r3Cases,
 ];
 
 const expectDocument = (
@@ -213,7 +223,12 @@ const expectDocument = (
 };
 
 describe('SSR route smoke coverage (#984 R1)', () => {
-  for (const pageCase of allCases) {
+  for (const pageCase of [
+    ...publicCases,
+    ...authenticatedCases,
+    ...shellRedirectCases,
+    ...cookCases,
+  ]) {
     test(`anonymous ${pageCase.path} serves its document`, async () => {
       const request = makeRequest(`http://localhost${pageCase.path}`);
 
@@ -292,6 +307,91 @@ describe('SSR route smoke coverage (#984 R1)', () => {
     );
 
     expect(html).toContain('Shared Pasta');
+  });
+
+  // R3 (#984): the signed-in read-mostly loaders prefetch their
+  // routes' data, so the served documents carry the settled rows,
+  // not the loading states; and a session-less request to each is
+  // answered by the handler with the login redirect — a redirect
+  // response from query(), not a document client JS would have to
+  // navigate from. (The credentialed response's `private, no-store`
+  // header is asserted per route in the server's attachSsrRoutes
+  // suite, where the cache policy lives.)
+  for (const pageCase of r3Cases) {
+    test(`anonymous ${pageCase.path} is redirected to /login by the handler`, async () => {
+      await expect(
+        appSsrRenderer.query(makeRequest(`http://localhost${pageCase.path}`)),
+      ).resolves.toEqual({redirectLocation: '/login', statusCode: 302});
+    });
+
+    test(`signed-in ${pageCase.path} serves its document`, async () => {
+      const request = makeRequest(`http://localhost${pageCase.path}`, {
+        cookieHeader: sessionCookie,
+      });
+
+      await expect(appSsrRenderer.query(request)).resolves.toEqual({
+        redirectLocation: null,
+        statusCode: 200,
+      });
+      const html = await renderHtml(request);
+      expectDocument(html, pageCase.signedTitle);
+    });
+  }
+
+  test('signed-in /meals serves the meal and plan rows', async () => {
+    server.use(
+      http.get('http://localhost:8080/api/meals', () =>
+        HttpResponse.json([makeMealSummary()]),
+      ),
+      http.get('http://localhost:8080/api/meal-plans', () =>
+        HttpResponse.json([makeMealPlanSummary()]),
+      ),
+    );
+    const html = await renderHtml(
+      makeRequest('http://localhost/meals', {cookieHeader: sessionCookie}),
+    );
+
+    expect(html).toContain('Sunday Dinner');
+  });
+
+  test('signed-in /meals/meal-1 serves the meal detail', async () => {
+    const html = await renderHtml(
+      makeRequest('http://localhost/meals/meal-1', {
+        cookieHeader: sessionCookie,
+      }),
+    );
+
+    expect(html).toContain('Sunday Dinner');
+  });
+
+  test('signed-in /meal-plans/plan-1 serves the plan detail', async () => {
+    const html = await renderHtml(
+      makeRequest('http://localhost/meal-plans/plan-1', {
+        cookieHeader: sessionCookie,
+      }),
+    );
+
+    expect(html).toContain('This week');
+  });
+
+  test('signed-in /meal-plans/plan-1/shopping-list serves the list lines', async () => {
+    const html = await renderHtml(
+      makeRequest('http://localhost/meal-plans/plan-1/shopping-list', {
+        cookieHeader: sessionCookie,
+      }),
+    );
+
+    expect(html).toContain('Flour');
+  });
+
+  test('signed-in /profile serves the settled profile', async () => {
+    const html = await renderHtml(
+      makeRequest('http://localhost/profile', {cookieHeader: sessionCookie}),
+    );
+
+    // The author-display settings the loader prefetched, rendered
+    // into the section's form — not its loading state.
+    expect(html).toContain('Test User');
   });
 
   test('the app recipe path redirects for a signed-in viewer too', async () => {

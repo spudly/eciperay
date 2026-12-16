@@ -52,12 +52,27 @@ import {TagsPage} from '../pages/TagsPage.js';
 import {TermsOfServicePage} from '../pages/TermsOfServicePage.js';
 
 import {landingSsrLoader, recipesSsrLoader} from './browseLandingLoaders.js';
+import {
+  mealDetailSsrLoader,
+  mealPlanDetailSsrLoader,
+  mealsHubSsrLoader,
+  profileSsrLoader,
+  shoppingListSsrLoader,
+} from './mealsPlansProfileLoaders.js';
 import {recipeSsrLoader} from './recipeRouteLoader.js';
 
+// The R3 routes' loaders (#984) supply the server render's data
+// and answer a session-less server request with the handler's
+// login redirect; in the browser they are no-ops and the pages
+// fetch as before.
 const authenticatedAppRoutes = [
-  {path: '/meals', element: <MealsHubPage />},
+  {path: '/meals', element: <MealsHubPage />, loader: mealsHubSsrLoader},
   {path: '/meals/new', element: <MealEditPage />},
-  {path: '/meals/:mealId', element: <MealDetailPage />},
+  {
+    path: '/meals/:mealId',
+    element: <MealDetailPage />,
+    loader: mealDetailSsrLoader,
+  },
   {path: '/meals/:mealId/edit', element: <MealEditPage />},
   {
     path: '/meal-plans',
@@ -69,9 +84,17 @@ const authenticatedAppRoutes = [
     ),
   },
   {path: '/meal-plans/new', element: <MealPlanEditPage />},
-  {path: '/meal-plans/:planId', element: <MealPlanDetailPage />},
+  {
+    path: '/meal-plans/:planId',
+    element: <MealPlanDetailPage />,
+    loader: mealPlanDetailSsrLoader,
+  },
   {path: '/meal-plans/:planId/edit', element: <MealPlanEditPage />},
-  {path: '/meal-plans/:planId/shopping-list', element: <ShoppingListPage />},
+  {
+    path: '/meal-plans/:planId/shopping-list',
+    element: <ShoppingListPage />,
+    loader: shoppingListSsrLoader,
+  },
   // Shared-with-me lives on the unified Recipes browse now (#409);
   // the old route redirects so existing links and bookmarks land there.
   {
@@ -96,7 +119,7 @@ const authenticatedAppRoutes = [
   {path: '/add/text', element: <ImportTextPage />},
   {path: '/add/ai', element: <GenerateAiPage />},
   {path: '/import/review/:recipeId', element: <ImportReviewPage />},
-  {path: '/profile', element: <ProfilePage />},
+  {path: '/profile', element: <ProfilePage />, loader: profileSsrLoader},
 ];
 
 // Cook mode takes over the full screen (#950): both cook routes sit
