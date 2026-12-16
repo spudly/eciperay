@@ -1,5 +1,8 @@
+import {vi} from 'vitest';
+
 import {
   createCookieMirroringStorage,
+  createLazyLocalStorage,
   isSupabaseAuthTokenKey,
   type CookieJar,
 } from './authSessionCookieStorage.js';
@@ -155,5 +158,34 @@ describe('createCookieMirroringStorage edge cases', () => {
 
     expect(written).toHaveLength(1);
     expect(written[0]).toContain('Expires=');
+  });
+});
+
+describe('createLazyLocalStorage', () => {
+  test('delegates to the browser localStorage when one exists', () => {
+    const storage = createLazyLocalStorage();
+
+    storage.setItem('lazy-key', 'lazy-value');
+    expect(localStorage.getItem('lazy-key')).toBe('lazy-value');
+    expect(storage.getItem('lazy-key')).toBe('lazy-value');
+    expect(storage.getItem('missing-key')).toBeNull();
+
+    storage.removeItem('lazy-key');
+    expect(localStorage.getItem('lazy-key')).toBeNull();
+  });
+
+  test('behaves as empty storage where no Web Storage exists', () => {
+    vi.stubGlobal('localStorage', undefined);
+    try {
+      const storage = createLazyLocalStorage();
+
+      expect(storage.getItem('lazy-key')).toBeNull();
+      expect(() => {
+        storage.setItem('lazy-key', 'lazy-value');
+        storage.removeItem('lazy-key');
+      }).not.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

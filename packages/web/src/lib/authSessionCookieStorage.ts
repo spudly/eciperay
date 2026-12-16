@@ -97,6 +97,27 @@ type WebStorage = {
 };
 
 /**
+ * A Web Storage view of the browser's `localStorage` that resolves
+ * the global on each call instead of at module load (#984): modules
+ * in the SSR bundle's graph import the web Supabase singleton, and
+ * evaluating `localStorage` at import time is what forced the
+ * bundle to fake browser storage for the whole Node process. Where
+ * no Web Storage exists (the server), reads behave as empty
+ * storage and writes are dropped — the singleton is never the
+ * server's client; this only keeps its module graph loadable
+ * off-browser.
+ */
+export const createLazyLocalStorage = (): WebStorage => ({
+  getItem: key => globalThis.localStorage?.getItem(key) ?? null,
+  setItem: (key, value) => {
+    globalThis.localStorage?.setItem(key, value);
+  },
+  removeItem: key => {
+    globalThis.localStorage?.removeItem(key);
+  },
+});
+
+/**
  * Wrap a Web Storage object (the client's `localStorage`) so the
  * Supabase auth-token key is dual-written to a cookie. Every other key
  * passes through untouched.
