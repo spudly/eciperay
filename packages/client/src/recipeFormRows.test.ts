@@ -1,5 +1,7 @@
 import {
+  createComponentReferenceRow,
   ensureIngredientRowKeys,
+  filterComponentRecipeCandidates,
   ensureInstructionRowKeys,
   toRecipeInputIngredients,
   toRecipeInputInstructions,
@@ -117,5 +119,48 @@ describe('recipeFormRows', () => {
       {stepNumber: 1, kind: 'heading', title: null, body: 'Make the sauce'},
       {stepNumber: 2, kind: 'step', title: 'Simmer', body: 'Simmer gently.'},
     ]);
+  });
+});
+
+describe('component reference form rows (#1063 tranche 2)', () => {
+  test('createComponentReferenceRow builds the storage-shaped row', () => {
+    const row = createComponentReferenceRow(
+      {id: 'dressing-1', title: 'Yogurt Ranch Dressing', servings: 8},
+      2,
+      3,
+    );
+    expect(row).toMatchObject({
+      kind: 'recipe',
+      name: 'Yogurt Ranch Dressing',
+      quantity: 2,
+      unit: null,
+      componentRecipeId: 'dressing-1',
+      sortOrder: 3,
+    });
+    const [input] = toRecipeInputIngredients([row]);
+    expect(input).toMatchObject({
+      kind: 'recipe',
+      componentRecipeId: 'dressing-1',
+      quantity: 2,
+      unit: null,
+    });
+    expect(input).not.toHaveProperty('key');
+  });
+
+  test('candidates exclude the recipe being edited and filter by title', () => {
+    const candidates = [
+      {id: 'self', title: 'Garden Salad', servings: 4},
+      {id: 'dressing-1', title: 'Yogurt Ranch Dressing', servings: 8},
+      {id: 'sauce-1', title: 'Tomato Sauce', servings: 6},
+    ];
+    expect(
+      filterComponentRecipeCandidates(candidates, {
+        excludeRecipeId: 'self',
+        query: 'ranch',
+      }).map(candidate => candidate.id),
+    ).toEqual(['dressing-1']);
+    expect(
+      filterComponentRecipeCandidates(candidates, {excludeRecipeId: 'self'}),
+    ).toHaveLength(2);
   });
 });

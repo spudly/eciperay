@@ -886,11 +886,27 @@ export const RecipeDetailHost = ({
           id: 'recipeDetail.deleteRecipeTitle',
           message: 'Delete recipe',
         }),
-        description: i18n._({
-          id: 'recipeDetail.deleteRecipeDescription',
-          message: 'Delete "{title}"?',
-          values: {title: displayRecipe.title},
-        }),
+        // Deleting a component is allowed (#1063 §9): the parents
+        // degrade to an unavailable line, and the confirmation says
+        // so with the parent count before the user commits to it.
+        description: displayRecipe.usedIn?.length
+          ? i18n._({
+              id: 'recipeDetail.deleteRecipeComponentDescription',
+              message:
+                'Delete "{title}"? It is used as a component in {count} recipe(s): {parents}. Those recipes will show it as unavailable.',
+              values: {
+                title: displayRecipe.title,
+                count: displayRecipe.usedIn.length,
+                parents: displayRecipe.usedIn
+                  .map(parent => parent.title)
+                  .join(', '),
+              },
+            })
+          : i18n._({
+              id: 'recipeDetail.deleteRecipeDescription',
+              message: 'Delete "{title}"?',
+              values: {title: displayRecipe.title},
+            }),
         error: recipeDeleteError,
         confirmLabel: i18n._({
           id: 'recipeDetail.confirmDeleteLabel',

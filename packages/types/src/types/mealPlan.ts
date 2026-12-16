@@ -116,6 +116,14 @@ export type ShoppingListSource = {
    */
   recipeId: string | null;
   recipeTitle: string | null;
+  /**
+   * Component provenance (#1063 tranche 2): when this line reached the
+   * list by expanding a component reference, the component recipe's
+   * title — so the UI can show "via Yogurt Ranch Dressing" while the
+   * line itself still groups with the parent's own identical
+   * ingredients. Null/absent for lines the recipe lists directly.
+   */
+  componentTitle?: string | null;
 };
 
 export type ShoppingListLine = {

@@ -12,6 +12,7 @@ import {
   updateVersion,
 } from '../routes/recipes/versionQueries.js';
 
+import {scheduleReferencingParentsNutritionPending} from './expandComponentIngredients.js';
 import {mapRowToRecipeDetail} from './mapRowToRecipeDetail.js';
 import {scheduleNutritionRefresh} from './refreshRecipeNutrition.js';
 import {RecipeNotFoundError} from './saveRecipeFromInput.js';
@@ -68,6 +69,9 @@ export const saveRecipeMetadata = async (
 ): Promise<RecipeDetail> => {
   await runTransactional(queryFn, q => saveMetadata(opts, q));
   scheduleNutritionRefresh(opts.versionId, queryFn);
+  // A servings/title edit changes what referencing parents derive
+  // from this component (#1063) — mark their nutrition pending too.
+  scheduleReferencingParentsNutritionPending(opts.recipeId, queryFn);
   const detail = await queryFn(GET_RECIPE_DETAIL_SQL, [
     opts.recipeId,
     opts.userId,

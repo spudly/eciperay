@@ -2,6 +2,7 @@
 '@eciperay/types': patch
 '@eciperay/client': patch
 '@eciperay/server': patch
+'@eciperay/web': patch
 ---
 
 Add the component/sub-recipe model (#1063 tranche 1 of 3): an ingredient row can
@@ -23,3 +24,19 @@ owner (own + public recipes), reject references that would create a cycle
 component, and normalize recipe rows (snapshot name, null unit) on save.
 Display/editor, shopping-list, nutrition, and cook-mode integration follow
 in tranches 2 and 3.
+
+Tranche 2 (display, editor model, shopping, nutrition): a component row now
+renders on the recipe detail view-model as its servings-anchored line
+("2 servings Yogurt Ranch Dressing") with the component's href carried
+alongside, and as plain text in print and schema.org output; a deleted
+component renders "(recipe unavailable)" from its snapshot name. The recipe
+form model gains the component-reference row builder and picker candidate
+filtering. Shopping lists expand component references into the component's
+actual ingredients — scaled exactly once through the same expansion
+function, grouped with the parent's own ingredients, with the component
+title carried as source provenance. Nutrition counts the component's
+expanded ingredients instead of skipping the reference, and editing a
+component marks its referencing parents' nutrition pending. The recipe
+detail response carries "Used in" (the readable parents referencing a
+component), and deleting a referenced recipe warns with the parent count
+in the confirmation. Cook-mode integration follows in tranche 3.

@@ -112,6 +112,13 @@ export type RecipeDetail = Recipe & {
    * surfaces that do not select the column.
    */
   activeVersionChangeSummary?: string | null;
+  /**
+   * "Used in" (#1063 tranche 2): recipes whose active version
+   * references this recipe as a component and that the viewer may
+   * read. Populated by the recipe detail route only; absent on other
+   * surfaces that produce a RecipeDetail.
+   */
+  usedIn?: {recipeId: string; title: string}[];
 };
 
 export type RecipeInput = {

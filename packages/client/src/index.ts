@@ -3,8 +3,11 @@ export {scaleQuantity} from './scaleQuantity.js';
 export {reorderListItem, reorderRowsByKey} from './reorderList.js';
 export {createFormRowKey} from './createFormRowKey.js';
 export {
+  createComponentReferenceRow,
   ensureIngredientRowKeys,
   ensureInstructionRowKeys,
+  filterComponentRecipeCandidates,
+  type ComponentRecipeCandidate,
   type FormIngredientRow,
   type FormInstructionRow,
   type RecipeFormInitial,
@@ -15,6 +18,7 @@ export {
   componentScaleFactor,
   expandRecipeIngredients,
   expansionIsPartial,
+  formatComponentReferenceLine,
   formatScaleMultiplierLabel,
   formatScaledIngredientLine,
   isActiveScaleMultiplier,
