@@ -1,4 +1,4 @@
-import {screen} from '@testing-library/react';
+import {screen, within} from '@testing-library/react';
 
 import {AdminPage} from './AdminPage.js';
 import {eciperayFooterFixture} from './tagsFixtures.js';
@@ -20,15 +20,29 @@ describe('AdminPage', () => {
         sections={adminPageFixture.sections}
       />,
     );
-    expect(screen.getByText('Admin')).toBeInTheDocument();
-    expect(screen.getByRole('link', {name: /Tags/})).toHaveAttribute(
+    expect(screen.getByRole('heading', {name: 'Admin'})).toBeInTheDocument();
+    // The nav tabs and the section cards share labels and hrefs, so the
+    // nav assertions are scoped to the navigation landmark and the card
+    // assertions match on each card's description text.
+    const nav = within(
+      screen.getByRole('navigation', {name: 'Admin sections'}),
+    );
+    expect(nav.getByRole('link', {name: 'Tags'})).toHaveAttribute(
       'href',
       '/admin/tags',
     );
-    expect(screen.getByRole('link', {name: /Data Quality/})).toHaveAttribute(
+    expect(nav.getByRole('link', {name: 'Data Quality'})).toHaveAttribute(
       'href',
       '/admin/data-quality',
     );
+    expect(
+      screen.getByRole('link', {
+        name: /Manage the tags you apply to recipes/,
+      }),
+    ).toHaveAttribute('href', '/admin/tags');
+    expect(
+      screen.getByRole('link', {name: /Review recipes that need an image/}),
+    ).toHaveAttribute('href', '/admin/data-quality');
   });
 
   test('renders the empty state and no nav when neither is supplied', async () => {
