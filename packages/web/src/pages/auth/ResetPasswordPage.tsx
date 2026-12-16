@@ -6,6 +6,8 @@ import {Navigate, useNavigate} from 'react-router-dom';
 import {ResetPasswordPage as ResetPasswordPageView} from '@spudly/ui';
 
 
+import {AuthenticatedPageHead} from '../../components/AuthenticatedPageHead.js';
+
 import {AuthConfirmation} from './AuthConfirmation.js';
 
 // The confirmation state's copy is page-unique and flows through the
@@ -53,28 +55,34 @@ export const ResetPasswordPage = () => {
 
   if (done) {
     return (
-      <AuthConfirmation
-        title={i18n._({
-          id: 'resetPassword.confirmationTitle',
-          message: 'Password updated',
-        })}
-        body={i18n._({
-          id: 'resetPassword.confirmationBody',
-          message: 'Redirecting…',
-        })}
-      />
+      <>
+        <AuthenticatedPageHead pageTitle="Reset password" />
+        <AuthConfirmation
+          title={i18n._({
+            id: 'resetPassword.confirmationTitle',
+            message: 'Password updated',
+          })}
+          body={i18n._({
+            id: 'resetPassword.confirmationBody',
+            message: 'Redirecting…',
+          })}
+        />
+      </>
     );
   }
 
   return (
-    <ResetPasswordPageView
-      password={password}
-      onPasswordChange={setPassword}
-      loading={loading}
-      error={error}
-      onSubmit={() => {
-        void handleSubmit();
-      }}
-    />
+    <>
+      <AuthenticatedPageHead pageTitle="Reset password" />
+      <ResetPasswordPageView
+        password={password}
+        onPasswordChange={setPassword}
+        loading={loading}
+        error={error}
+        onSubmit={() => {
+          void handleSubmit();
+        }}
+      />
+    </>
   );
 };

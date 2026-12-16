@@ -1,5 +1,6 @@
 import {isRouteErrorResponse, useRouteError} from 'react-router-dom';
 
+import {AuthenticatedPageHead} from '../components/AuthenticatedPageHead.js';
 import {RouteErrorView} from '../components/RouteErrorView.js';
 
 /**
@@ -12,5 +13,12 @@ export const RouteErrorPage = () => {
   const error = useRouteError();
   const isNotFound = isRouteErrorResponse(error) && error.status === 404;
 
-  return <RouteErrorView isNotFound={isNotFound} />;
+  return (
+    <>
+      <AuthenticatedPageHead
+        pageTitle={isNotFound ? 'Page not found' : 'Something went wrong'}
+      />
+      <RouteErrorView isNotFound={isNotFound} />
+    </>
+  );
 };

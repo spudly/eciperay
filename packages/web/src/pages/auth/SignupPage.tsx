@@ -10,6 +10,7 @@ import {Navigate, useNavigate} from 'react-router-dom';
 
 import {SignUpPage as SignUpPageView} from '@spudly/ui';
 
+import {AuthenticatedPageHead} from '../../components/AuthenticatedPageHead.js';
 import {eciperay} from '../../lib/api.js';
 
 import {AuthConfirmation} from './AuthConfirmation.js';
@@ -73,50 +74,56 @@ export const SignupPage = () => {
 
   if (confirmationSent) {
     return (
-      <AuthConfirmation
-        title={i18n._({
-          id: 'signup.confirmationTitle',
-          message: 'Check your email',
-        })}
-        body={i18n._({
-          id: 'signup.confirmationBody',
-          message:
-            'A confirmation link is headed to {email} — confirm there, then sign in.',
-          values: {email},
-        })}
-        backLabel={i18n._({id: 'signup.backLabel', message: 'Back to sign in'})}
-        onBackPress={() => {
-          void navigate('/login');
-        }}
-      />
+      <>
+        <AuthenticatedPageHead pageTitle="Sign up" />
+        <AuthConfirmation
+          title={i18n._({
+            id: 'signup.confirmationTitle',
+            message: 'Check your email',
+          })}
+          body={i18n._({
+            id: 'signup.confirmationBody',
+            message:
+              'A confirmation link is headed to {email} — confirm there, then sign in.',
+            values: {email},
+          })}
+          backLabel={i18n._({id: 'signup.backLabel', message: 'Back to sign in'})}
+          onBackPress={() => {
+            void navigate('/login');
+          }}
+        />
+      </>
     );
   }
 
   return (
-    <SignUpPageView
-      displayName={displayName}
-      email={email}
-      password={password}
-      onDisplayNameChange={setDisplayName}
-      onEmailChange={value => {
-        setEmail(value);
-        setEmailError(null);
-      }}
-      onPasswordChange={setPassword}
-      loading={loading}
-      error={error}
-      emailError={emailError}
-      onSubmit={() => {
-        void handleSignUp();
-      }}
-      signInHref="/login"
-      legalNotice={[
-        {type: 'text', text: 'By creating an account, you agree to our '},
-        {type: 'link', label: 'Terms of Service', href: '/terms'},
-        {type: 'text', text: ' and '},
-        {type: 'link', label: 'Privacy Policy', href: '/privacy'},
-        {type: 'text', text: '.'},
-      ]}
-    />
+    <>
+      <AuthenticatedPageHead pageTitle="Sign up" />
+      <SignUpPageView
+        displayName={displayName}
+        email={email}
+        password={password}
+        onDisplayNameChange={setDisplayName}
+        onEmailChange={value => {
+          setEmail(value);
+          setEmailError(null);
+        }}
+        onPasswordChange={setPassword}
+        loading={loading}
+        error={error}
+        emailError={emailError}
+        onSubmit={() => {
+          void handleSignUp();
+        }}
+        signInHref="/login"
+        legalNotice={[
+          {type: 'text', text: 'By creating an account, you agree to our '},
+          {type: 'link', label: 'Terms of Service', href: '/terms'},
+          {type: 'text', text: ' and '},
+          {type: 'link', label: 'Privacy Policy', href: '/privacy'},
+          {type: 'text', text: '.'},
+        ]}
+      />
+    </>
   );
 };

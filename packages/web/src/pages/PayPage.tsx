@@ -3,6 +3,7 @@ import {useLingui} from '@lingui/react';
 import {useEffect, useState} from 'react';
 import {useNavigate, useSearchParams} from 'react-router-dom';
 
+import {AuthenticatedPageHead} from '../components/AuthenticatedPageHead.js';
 import type {PaddleEvent} from '../lib/paddle.js';
 import {
   closeCheckout,
@@ -88,16 +89,19 @@ export const PayPage = () => {
       : status;
 
   return (
-    <PayPageView
-      status={pageStatus}
-      onRetryPress={() => {
-        window.location.reload();
-      }}
-      homeHref="/"
-      homeLabel={i18n._({
-        id: 'pay.homeLabel',
-        message: 'Go to Eciperay home',
-      })}
-    />
+    <>
+      <AuthenticatedPageHead pageTitle="Pay" />
+      <PayPageView
+        status={pageStatus}
+        onRetryPress={() => {
+          window.location.reload();
+        }}
+        homeHref="/"
+        homeLabel={i18n._({
+          id: 'pay.homeLabel',
+          message: 'Go to Eciperay home',
+        })}
+      />
+    </>
   );
 };
