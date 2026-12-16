@@ -93,7 +93,9 @@ describe('appSsrRenderer (#984)', () => {
     const html = await renderHtml(makeRequest('http://localhost/privacy'));
 
     expect(html.startsWith('<!DOCTYPE html>')).toBe(true);
-    expect(html).toContain('<html lang="en">');
+    // No locale cookie or Accept-Language on this request, so the
+    // negotiated locale is the default (#984).
+    expect(html).toContain('<html lang="en-US">');
     expect(html).toContain('<title>Privacy Policy | Eciperay</title>');
     expect(html).toContain('Privacy Policy');
     expect(html).toContain('href="/assets/index-test.css"');
