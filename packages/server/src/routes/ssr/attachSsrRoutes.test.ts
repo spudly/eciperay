@@ -85,25 +85,24 @@ describe('attachSsrRoutes unified handler', () => {
   });
 
   test('applies the cache policy to redirects too', async () => {
-    const redirecting = attachSsrRoutes(
-      makeApp(),
-      () => true,
-      {renderer: redirectRenderer},
+    const anonymous = await request(buildApp(fakeRenderer)).get(
+      '/recipes/abc-123',
     );
-    const anonymous = await request(redirecting).get('/somewhere');
     expect(anonymous.status).toBe(302);
     expect(anonymous.headers['cache-control']).toBe('public, max-age=60');
+    // Express appends its own Accept to Vary on redirects (it
+    // negotiates the redirect body); the policy fields lead.
     expect(anonymous.headers['vary']).toBe(
-      'Accept-Language, Authorization, Cookie',
+      'Accept-Language, Authorization, Cookie, Accept',
     );
 
-    const credentialed = await request(redirecting)
-      .get('/somewhere')
+    const credentialed = await request(buildApp(fakeRenderer))
+      .get('/recipes/abc-123')
       .set('Cookie', 'sb-test-auth-token=abc');
     expect(credentialed.status).toBe(302);
     expect(credentialed.headers['cache-control']).toBe('private, no-store');
     expect(credentialed.headers['vary']).toBe(
-      'Accept-Language, Authorization, Cookie',
+      'Accept-Language, Authorization, Cookie, Accept',
     );
   });
 

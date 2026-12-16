@@ -130,7 +130,10 @@ const requestUrl = (req: Request): string => {
   if (configuredOrigin) {
     return `${configuredOrigin.replace(/\/+$/, '')}${req.originalUrl}`;
   }
-  const forwardedProto = req.headers['x-forwarded-proto']
+  const forwardedHeader = req.headers['x-forwarded-proto'];
+  const forwardedProto = (
+    Array.isArray(forwardedHeader) ? forwardedHeader[0] : forwardedHeader
+  )
     ?.split(',')[0]
     ?.trim();
   const protocol =
@@ -156,7 +159,9 @@ const ssrApiOrigin = (): string =>
 // carrying credentials is never shared-cached at all. Redirects
 // get the same policy — a redirect can be authentication-dependent.
 const applySsrCachePolicy = (req: Request, res: Response): void => {
-  res.vary(['Accept-Language', 'Authorization', 'Cookie']);
+  res.vary('Accept-Language');
+  res.vary('Authorization');
+  res.vary('Cookie');
   if (
     req.headers.authorization !== undefined ||
     req.headers.cookie !== undefined
