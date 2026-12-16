@@ -4,15 +4,18 @@ import {
   queryKeys,
   type ApiError,
 } from '@eciperay/client';
+import type {Session} from '@supabase/supabase-js';
 import {redirect, type LoaderFunction} from 'react-router-dom';
 
 import type {SsrLoaderContext} from './recipeRouteLoader.js';
 
-const createSsrApi = (ssrContext: SsrLoaderContext) =>
+type SignedInSsrContext = SsrLoaderContext & {session: Session};
+
+const createSsrApi = (ssrContext: SignedInSsrContext) =>
   createEciperayClient(
     createApiClient({
       baseUrl: ssrContext.apiBaseUrl,
-      getToken: () => Promise.resolve(ssrContext.session?.access_token ?? null),
+      getToken: () => Promise.resolve(ssrContext.session.access_token),
     }),
   );
 
@@ -34,7 +37,7 @@ type SsrApi = ReturnType<typeof createSsrApi>;
  */
 const signedInSsrContext = (
   context: unknown,
-): SsrLoaderContext | null => {
+): SignedInSsrContext | null => {
   const ssrContext = context as SsrLoaderContext | undefined;
   if (!ssrContext?.queryClient) {
     return null;
@@ -42,7 +45,7 @@ const signedInSsrContext = (
   if (!ssrContext.session) {
     throw redirect('/login');
   }
-  return ssrContext;
+  return ssrContext as SignedInSsrContext;
 };
 
 /**
@@ -224,9 +227,7 @@ export const profileSsrLoader: LoaderFunction = async ({context}) => {
   }
   const api = createSsrApi(ssrContext);
   const {queryClient, session} = ssrContext;
-  // signedInSsrContext has already answered a session-less server
-  // request with the login redirect, so the session is present.
-  const userId = session?.user.id ?? 'anonymous';
+  const userId = session.user.id;
   await Promise.allSettled([
     queryClient.prefetchQuery({
       queryKey: queryKeys.entitlement(userId),

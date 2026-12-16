@@ -48,6 +48,12 @@ const stubApi = () => {
     if (path.includes('/meal-plans/plan-1/shopping-list')) {
       return Promise.resolve(jsonResponse([shoppingRow]));
     }
+    if (path.includes('/meal-plans/plan-bare')) {
+      return Promise.resolve(jsonResponse({id: 'plan-bare', title: 'Bare'}));
+    }
+    if (path.endsWith('/meal-plans/')) {
+      return Promise.resolve(jsonResponse({id: 'plan-empty', title: 'Empty'}));
+    }
     if (path.includes('/meal-plans/plan-1')) {
       return Promise.resolve(jsonResponse(planDetail));
     }
@@ -293,6 +299,90 @@ describe('signed-in SSR loaders (#984 R3)', () => {
         queryKeys.mealPlanShoppingList('plan-1'),
       ),
     ).toEqual([shoppingRow]);
+  });
+
+  test('mealDetailSsrLoader records 500 when the meal fetch fails without an API status', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('network down'))),
+    );
+    const context = signedInContext();
+
+    await expect(
+      callLoader(
+        mealDetailSsrLoader,
+        context,
+        'http://localhost/meals/meal-1',
+        {mealId: 'meal-1'},
+      ),
+    ).resolves.toBeNull();
+
+    expect(context.statusCodeOverride).toBe(500);
+  });
+
+  test('mealPlanDetailSsrLoader tolerates a plan with no entries', async () => {
+    const fetchMock = stubApi();
+    const context = signedInContext();
+
+    await expect(
+      callLoader(
+        mealPlanDetailSsrLoader,
+        context,
+        'http://localhost/meal-plans/plan-bare',
+        {planId: 'plan-bare'},
+      ),
+    ).resolves.toBeNull();
+
+    expect(fetchUrls(fetchMock)).toEqual([
+      `${API_BASE}/meal-plans/plan-bare`,
+    ]);
+    expect(
+      context.queryClient.getQueryData(queryKeys.mealPlan('plan-bare')),
+    ).toEqual({id: 'plan-bare', title: 'Bare'});
+  });
+
+  test('shoppingListSsrLoader records the API status when the shopping-list fetch fails', async () => {
+    stubApi();
+    const context = signedInContext();
+
+    await expect(
+      callLoader(
+        shoppingListSsrLoader,
+        context,
+        'http://localhost/meal-plans/plan-404/shopping-list',
+        {planId: 'plan-404'},
+      ),
+    ).resolves.toBeNull();
+
+    expect(context.statusCodeOverride).toBe(404);
+    expect(
+      context.queryClient.getQueryData(
+        queryKeys.mealPlanShoppingList('plan-404'),
+      ),
+    ).toBeUndefined();
+  });
+
+  test('the id loaders tolerate a missing route param', async () => {
+    stubApi();
+    const context = signedInContext();
+
+    await expect(
+      callLoader(mealDetailSsrLoader, context, 'http://localhost/meals/'),
+    ).resolves.toBeNull();
+    await expect(
+      callLoader(
+        mealPlanDetailSsrLoader,
+        context,
+        'http://localhost/meal-plans/',
+      ),
+    ).resolves.toBeNull();
+    await expect(
+      callLoader(
+        shoppingListSsrLoader,
+        context,
+        'http://localhost/meal-plans//shopping-list',
+      ),
+    ).resolves.toBeNull();
   });
 
   test('profileSsrLoader prefetches every profile query under its exact key', async () => {
