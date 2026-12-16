@@ -11,7 +11,7 @@ import {useAnalytics} from './AnalyticsProvider.js';
 import type {AuthContextValue} from './authSubscription.js';
 import {subscribeSupabaseAuth} from './authSubscription.js';
 import type {LogLevel} from './createAnalytics.js';
-import {SupabaseClientProvider} from './supabaseClientContext.js';
+import {SupabaseClientProvider} from './SupabaseClientProvider.js';
 
 export {
   createAuthSessionRejectedError,

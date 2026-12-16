@@ -292,7 +292,7 @@ export {
 export {
   SupabaseClientProvider,
   useSupabaseClient,
-} from './supabaseClientContext.js';
+} from './SupabaseClientProvider.js';
 export {
   AddRecipeMenuPage,
   type AddRecipeMenuPageOption,

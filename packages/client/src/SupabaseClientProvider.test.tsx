@@ -1,11 +1,16 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {renderHook} from '@testing-library/react';
+import {render, renderHook} from '@testing-library/react';
 import React from 'react';
 
 import {
   SupabaseClientProvider,
   useSupabaseClient,
-} from './supabaseClientContext.js';
+} from './SupabaseClientProvider.js';
+
+const Probe = () => {
+  useSupabaseClient();
+  return null;
+};
 
 describe('SupabaseClientProvider', () => {
   test('useSupabaseClient returns the provided client inside the provider', () => {
@@ -18,11 +23,8 @@ describe('SupabaseClientProvider', () => {
   });
 
   test('useSupabaseClient throws outside the provider', () => {
-    const {result} = renderHook(() => useSupabaseClient());
-    expect(result.error).toEqual(
-      new Error(
-        'useSupabaseClient must be used within a SupabaseClientProvider',
-      ),
+    expect(() => render(<Probe />)).toThrow(
+      'useSupabaseClient must be used within a SupabaseClientProvider',
     );
   });
 });
