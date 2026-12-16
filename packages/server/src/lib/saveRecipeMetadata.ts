@@ -12,8 +12,8 @@ import {
   updateVersion,
 } from '../routes/recipes/versionQueries.js';
 
-import {mapRowToRecipeDetail} from './mapRowToRecipeDetail.js';
 import {scheduleReferencingParentsNutritionPending} from './expandComponentIngredients.js';
+import {mapRowToRecipeDetail} from './mapRowToRecipeDetail.js';
 import {scheduleNutritionRefresh} from './refreshRecipeNutrition.js';
 import {RecipeNotFoundError} from './saveRecipeFromInput.js';
 import {slugifyRecipeTitle} from './slugifyRecipeTitle.js';

@@ -3,6 +3,11 @@ import type {NutritionInfo} from '@eciperay/types';
 import {query as defaultQuery} from '../db/query.js';
 
 import {
+  expandRecipeIngredients,
+  loadComponentRecipeMap,
+  resolverFromComponentMap,
+} from './expandComponentIngredients.js';
+import {
   buildNutritionDisclaimer,
   sumIngredientNutrition,
   type IngredientNutritionContribution,
@@ -12,11 +17,6 @@ import {
   type ResolvedIngredientNutrition,
 } from './nutrition/ingredientNutritionCache.js';
 import {unitToGrams} from './nutrition/unitToGrams.js';
-import {
-  expandRecipeIngredients,
-  loadComponentRecipeMap,
-  resolverFromComponentMap,
-} from './expandComponentIngredients.js';
 import {
   fetchVersionIngredients,
   fetchVersionNutrition,
