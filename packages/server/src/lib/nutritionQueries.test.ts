@@ -97,6 +97,7 @@ describe('nutrition query helpers', () => {
     await markNutritionPending('v1', queryFn);
     await markNutritionFailed('v1', queryFn);
 
+
     expect(queryFn).toHaveBeenCalledWith(GET_VERSION_NUTRITION_SQL, ['v1']);
     expect(queryFn).toHaveBeenCalledWith(GET_VERSION_INGREDIENTS_SQL, ['v1']);
     expect(queryFn).toHaveBeenCalledWith(SET_NUTRITION_PENDING_SQL, ['v1']);
@@ -104,5 +105,55 @@ describe('nutrition query helpers', () => {
     expect(UPDATE_VERSION_NUTRITION_SQL).toContain(
       "nutrition_status = 'ready'",
     );
+  });
+
+  test('fetchVersionIngredients coerces pg numeric-string quantities to numbers (#1235)', async () => {
+    const queryFn = createMockQuery();
+    queryFn.mockResolvedValueOnce(
+      makeQueryResult([
+        {
+          id: 'i1',
+          kind: 'ingredient',
+          nutrition_id: null,
+          name: 'gelatin',
+          // node-pg returns the `numeric` quantity column as a string;
+          // left uncoerced it failed unitToGrams' Number.isFinite guard
+          // and every ingredient was skipped in production.
+          quantity: '80',
+          unit: 'g',
+        },
+        {
+          id: 'i2',
+          kind: 'ingredient',
+          nutrition_id: null,
+          name: 'sugar',
+          quantity: '2.5',
+          unit: 'tbsp',
+        },
+        {
+          id: 'i3',
+          kind: 'ingredient',
+          nutrition_id: null,
+          name: 'salt',
+          quantity: null,
+          unit: null,
+        },
+        {
+          id: 'i4',
+          kind: 'ingredient',
+          nutrition_id: null,
+          name: 'mystery',
+          quantity: 'not-a-number',
+          unit: 'g',
+        },
+      ]),
+    );
+
+    await expect(fetchVersionIngredients('v1', queryFn)).resolves.toEqual([
+      expect.objectContaining({name: 'gelatin', quantity: 80}),
+      expect.objectContaining({name: 'sugar', quantity: 2.5}),
+      expect.objectContaining({name: 'salt', quantity: null}),
+      expect.objectContaining({name: 'mystery', quantity: null}),
+    ]);
   });
 });
