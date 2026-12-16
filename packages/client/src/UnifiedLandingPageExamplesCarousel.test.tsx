@@ -30,7 +30,7 @@ const responderProps = (root: HTMLElement): Record<string, unknown> => {
       | FiberLike
       | undefined;
     while (fiber) {
-      if (typeof fiber.memoizedProps?.onResponderGrant === 'function')
+      if (typeof fiber.memoizedProps?.['onResponderGrant'] === 'function')
         return fiber.memoizedProps;
       fiber = fiber.return ?? undefined;
     }
@@ -40,8 +40,8 @@ const responderProps = (root: HTMLElement): Record<string, unknown> => {
 
 const swipe = (root: HTMLElement, startX: number | null, endX: number | null) => {
   const props = responderProps(root);
-  const grant = props.onResponderGrant as (event: unknown) => void;
-  const release = props.onResponderRelease as (event: unknown) => void;
+  const grant = props['onResponderGrant'] as (event: unknown) => void;
+  const release = props['onResponderRelease'] as (event: unknown) => void;
   act(() => {
     grant({nativeEvent: startX === null ? {} : {pageX: startX}});
   });
@@ -165,8 +165,8 @@ describe('UnifiedLandingPageExamplesCarousel', () => {
     const query = {
       matches: true,
       media: '(prefers-reduced-motion: reduce)',
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
+      addEventListener: jest.fn((_type: string, _listener: () => void) => _type.length),
+      removeEventListener: jest.fn((_type: string, _listener: () => void) => _type.length),
     };
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
