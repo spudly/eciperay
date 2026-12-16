@@ -20,8 +20,8 @@ const baseProps = {
 };
 
 // Dedicated tests for the migrated TagsPage host module (#1021,
-// DS #1137; per DS #1103 its own test file): the host renders
-// the DS page view with props passed straight through — title,
+// DS #1137; per DS #1103 its own test file): the host module
+// renders the copied page implementation — title,
 // controlled create form, tag rows, admin nav and footer when
 // supplied, per-row Edit/Delete intents, the inline editor for
 // the editing tag, eligibility flags suppressing a preset row's
