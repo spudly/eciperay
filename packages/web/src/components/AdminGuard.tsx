@@ -1,5 +1,4 @@
-import {queryKeys, useAuth} from '@eciperay/client';
-import {RouteErrorPage} from '@spudly/ui';
+import {queryKeys, RouteErrorPage, useAuth} from '@eciperay/client';
 import {useQuery} from '@tanstack/react-query';
 import {Navigate, Outlet} from 'react-router-dom';
 

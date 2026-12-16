@@ -16,14 +16,13 @@ import {
   UNIFIED_LANDING_RAIL_TITLE,
   UNIFIED_LANDING_SIGN_IN_CTA,
   UNIFIED_LANDING_TODAYS_MEAL_PLAN_TITLE,
+  UnifiedLandingPage as UnifiedLandingPageView,
   useAnalyticsLogger,
 } from '@eciperay/client';
 import type {CookLogInput, RecipeDetail} from '@eciperay/types';
 import {useLingui} from '@lingui/react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useRef, useState} from 'react';
-
-import {UnifiedLandingPage as UnifiedLandingPageView} from '@spudly/ui';
 
 import {StaticPageHead} from '../components/StaticPageHead.js';
 import {eciperay} from '../lib/api.js';

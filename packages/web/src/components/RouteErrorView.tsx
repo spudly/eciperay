@@ -1,4 +1,4 @@
-import {RouteErrorPage} from '@spudly/ui';
+import {RouteErrorPage} from '@eciperay/client';
 
 type RouteErrorViewProps = {
   isNotFound: boolean;
