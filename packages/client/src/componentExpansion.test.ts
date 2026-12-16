@@ -318,4 +318,56 @@ describe('expandRecipeIngredients — shared vectors', () => {
       viaComponent: {recipeId: 'sauce', title: 'Yogurt Ranch Dressing'},
     });
   });
+test('a row without a kind expands as a plain ingredient', () => {
+    const kindless: ComponentIngredientLike = {
+      id: 'salt',
+      sortOrder: 0,
+      name: 'Salt',
+      quantity: 1,
+      unit: 'tsp',
+      notes: null,
+      isOptional: false,
+    };
+    const lines = expandRecipeIngredients(
+      {id: 'parent', servings: 1, ingredients: [kindless]},
+      2,
+    );
+    expect(lines).toEqual([
+      expect.objectContaining({kind: 'ingredient', name: 'Salt', quantity: 2}),
+    ]);
+  });
+
+  test('a parent with no servings anchor and no id expands at factor 1', () => {
+    const lines = expandRecipeIngredients(
+      {servings: 0, ingredients: [ing({id: 'salt', name: 'Salt', quantity: 3})]},
+      8,
+    );
+    expect(lines[0]).toMatchObject({name: 'Salt', quantity: 3});
+  });
+
+  test('a reference with no quantity pulls the full component yield', () => {
+    const parent = {
+      ...salad,
+      ingredients: [ref({id: 'r1', componentRecipeId: 'dressing', quantity: null})],
+    };
+    const lines = expandRecipeIngredients(parent, 4, resolverFor({dressing}));
+    expect(lines.map(l => l.quantity)).toEqual([1, 2]);
+    expect(lines[0]).toMatchObject({
+      viaComponent: {recipeId: 'dressing', referenceServings: 8},
+    });
+  });
+
+  test('a placeholder with an empty snapshot name falls back to a generic label', () => {
+    const parent = {
+      ...salad,
+      ingredients: [
+        {...ref({id: 'r1', componentRecipeId: 'gone', quantity: 1}), name: ''},
+      ],
+    };
+    const lines = expandRecipeIngredients(parent, 4, resolverFor({}));
+    expect(lines[0]).toMatchObject({
+      kind: 'component-unavailable',
+      name: 'component unavailable',
+    });
+  });
 });

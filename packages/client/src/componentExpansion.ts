@@ -1,87 +1,36 @@
-import type {Ingredient} from '@eciperay/types';
+import type {
+  ComponentIngredientLike,
+  ComponentProvenance,
+  ComponentRecipeResolver,
+  ComponentUnavailableLine,
+  ExpandedComponentLine,
+  ExpandedIngredientLine,
+} from './componentExpansionTypes.js';
+
+export type {
+  ComponentIngredientLike,
+  ComponentProvenance,
+  ComponentRecipeLike,
+  ComponentRecipeResolver,
+  ComponentUnavailableLine,
+  ExpandedComponentLine,
+  ExpandedIngredientLine,
+} from './componentExpansionTypes.js';
 
 /**
  * Component recipes (#1063 tranche 1, revised plan): the ONE expansion
- * function every consumer (display, shopping lists, nutrition, cook mode —
- * tranches 2/3) uses to resolve 'recipe' ingredient rows into the
- * component's own ingredients.
- *
- * The one quantity rule, defined here and nowhere else:
- *
- *   componentScale = parentScaleFactor × (referenceServings ÷ componentServings)
- *
- * A 'recipe' row's `quantity` IS its reference servings — how many servings
- * of the component the parent uses — and each component ingredient's
- * effective quantity is its own quantity × componentScale, applied exactly
- * once. (Mealie's double-scaling bug, their PR #7537 — expansion multiplied
- * once, then the consumer's own scale factor multiplied again — is the
- * failure this prevents: consumers must NOT scale the output again.)
+ * function every consumer (display, shopping, nutrition, cook mode —
+ * tranches 2/3) uses to resolve 'recipe' rows into component ingredients.
+ * componentScale = parentScale × (referenceServings ÷ componentServings),
+ * applied exactly once — consumers must NOT scale the output again
+ * (Mealie's double-scaling bug, their PR #7537, is the failure this
+ * prevents).
  */
 
 // Recursion cap for nested components (#1063, decided 2a): components of
 // components expand recursively, but a pathological or cyclic graph must
 // terminate — a branch past the cap degrades to a placeholder row.
 export const MAX_COMPONENT_EXPANSION_DEPTH = 5;
-
-export type ComponentIngredientLike = Pick<
-  Ingredient,
-  'id' | 'sortOrder' | 'name' | 'quantity' | 'unit' | 'notes' | 'isOptional'
-> & {
-  kind?: string | null;
-  componentRecipeId?: string | null;
-};
-
-export type ComponentRecipeLike = {
-  id: string;
-  title?: string | null;
-  servings: number;
-  ingredients: readonly ComponentIngredientLike[];
-};
-
-/**
- * Resolves a component recipe id to the component's current active
- * version, or null/undefined when it is deleted or inaccessible to the
- * reader — expansion turns that into a placeholder row, never an error,
- * so a private component never leaks through a public parent.
- */
-export type ComponentRecipeResolver = (
-  componentRecipeId: string,
-) => ComponentRecipeLike | null | undefined;
-
-/** Provenance of a line expanded out of a component recipe. */
-export type ComponentProvenance = {
-  recipeId: string;
-  title: string;
-  referenceServings: number;
-};
-
-type ExpandedLineBase = {
-  id: string;
-  sortOrder: number;
-  name: string;
-  quantity: number | null;
-  unit: string | null;
-  notes: string | null;
-  isOptional: boolean;
-  componentRecipeId: string | null;
-  /** The component this line came from, or null for the parent's own rows. */
-  viaComponent: ComponentProvenance | null;
-};
-
-export type ExpandedIngredientLine = ExpandedLineBase & {
-  kind: 'ingredient' | 'heading';
-};
-
-export type ComponentUnavailableLine = ExpandedLineBase & {
-  kind: 'component-unavailable';
-  quantity: null;
-  unit: null;
-  /** Why the placeholder stands in: missing, cycle, or the depth cap. */
-  reason: 'missing' | 'cycle' | 'depth';
-};
-
-export type ExpandedComponentLine =
-  ExpandedIngredientLine | ComponentUnavailableLine;
 
 /**
  * The one scaling rule as a standalone factor: how much of a component a
@@ -152,24 +101,21 @@ const expandReference = (
   if (!componentId) {
     return [unavailableLine(row, 'missing')];
   }
-  if (state.ancestorIds.includes(componentId)) {
-    return [unavailableLine(row, 'cycle')];
-  }
-  if (state.depth >= MAX_COMPONENT_EXPANSION_DEPTH) {
-    return [unavailableLine(row, 'depth')];
+  const isCyclic = state.ancestorIds.includes(componentId);
+  if (isCyclic || state.depth >= MAX_COMPONENT_EXPANSION_DEPTH) {
+    return [unavailableLine(row, isCyclic ? 'cycle' : 'depth')];
   }
   const component = state.resolveComponent?.(componentId);
   if (!component) {
     return [unavailableLine(row, 'missing')];
   }
-  const referenceServings = row.quantity ?? component.servings;
   return expandRows(component.ingredients, {
     factor: componentScaleFactor(state.factor, row.quantity, component.servings),
     resolveComponent: state.resolveComponent,
     viaComponent: {
       recipeId: componentId,
       title: component.title ?? row.name,
-      referenceServings,
+      referenceServings: row.quantity ?? component.servings,
     },
     ancestorIds: [...state.ancestorIds, componentId],
     depth: state.depth + 1,

@@ -34,6 +34,7 @@ module.exports = {
     '!src/ui/**',
     '!src/dev/showcaseFixtures.ts', // showcase mock factories for dev previews
     '!src/dev/showcaseComponent.ts', // showcase demo types and id helper
+    '!src/componentExpansionTypes.ts', // #1063: type-only module — no runtime code to cover
     '!src/recipeFormStoryHosts.ts', // story hosts used only by the RecipeFormPage stories; their ?? fallbacks are unreachable by construction (every step is initialized, stepIndex is clamped)
   ],
   coverageThreshold: {
