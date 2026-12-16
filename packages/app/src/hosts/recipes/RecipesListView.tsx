@@ -21,8 +21,13 @@ import {
   makeRecipeDetail,
   recipeBrowseModeFromPageValue,
   recipeBrowseModeToPageValue,
+  RecipesPage,
   WEB_APP_BASE_URL,
   type RecipeBrowseMode,
+  type RecipeBrowseModeValue,
+  type RecipesPageDiscoveryItem,
+  type RecipesPageIngredientPicker,
+  type RecipesPageItem,
 } from '@eciperay/client';
 import type {
   CookLogInput,
@@ -30,13 +35,6 @@ import type {
   RecipeDetail,
   SavedRecipeItem,
 } from '@eciperay/types';
-import {
-  RecipesPage,
-  type RecipeBrowseModeValue,
-  type RecipesPageDiscoveryItem,
-  type RecipesPageIngredientPicker,
-  type RecipesPageItem,
-} from '@spudly/ui';
 import {useLingui} from '@lingui/react';
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useRef, useState} from 'react';

@@ -459,6 +459,19 @@ export {
   type RecipeDetailPageWarnings,
 } from './RecipeDetailPage.js';
 export {
+  RecipesPage,
+  type RecipeBrowseModeLabels,
+  type RecipeBrowseModeValue,
+  type RecipesPageCookLogForm,
+  type RecipesPageCookLogFormValues,
+  type RecipesPageDiscoveryItem,
+  type RecipesPageIngredientPicker,
+  type RecipesPageItem,
+  type RecipesPageOwnSection,
+  type RecipesPageProps,
+  type RecipesPageSearchProps,
+} from './RecipesPage.js';
+export {
   PayPage,
   type PayPageProps,
   type PayPageStatus,

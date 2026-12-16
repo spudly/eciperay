@@ -21,6 +21,7 @@ import {
   recipeBrowseModeFromPageValue,
   recipeBrowseModeToPageValue,
   recipeListInfiniteQueryOptions,
+  RecipesPage as RecipesPageView,
   resizedImageUrl,
   sharedWithMeInfiniteQueryOptions,
   useAuth,
@@ -30,6 +31,8 @@ import {
   type RecipeBrowseMode,
   type RecipeListFilterValues,
   type RecipesPageBrowseModeValue,
+  type RecipesPageDiscoveryItem,
+  type RecipesPageItem,
 } from '@eciperay/client';
 import type {
   CookLogInput,
@@ -38,11 +41,6 @@ import type {
   SavedRecipeItem,
 } from '@eciperay/types';
 import {useLingui} from '@lingui/react';
-import {
-  RecipesPage as RecipesPageView,
-  type RecipesPageDiscoveryItem,
-  type RecipesPageItem,
-} from '@spudly/ui';
 import {
   useInfiniteQuery,
   useMutation,
