@@ -51,6 +51,7 @@ import {AdminPage} from '../pages/AdminPage.js';
 import {TagsPage} from '../pages/TagsPage.js';
 import {TermsOfServicePage} from '../pages/TermsOfServicePage.js';
 
+import {landingSsrLoader, recipesSsrLoader} from './browseLandingLoaders.js';
 import {recipeSsrLoader} from './recipeRouteLoader.js';
 
 const authenticatedAppRoutes = [
@@ -164,8 +165,22 @@ export const routes: RouteObject[] = [
         loader: recipeSsrLoader,
       },
       {path: '/recipes/:recipeId/:slug?', loader: redirectAppRecipe},
-      {path: '/recipes', element: <RecipesRoute />},
-      {path: '/', element: <HomeEntry />},
+      {
+        path: '/recipes',
+        element: <RecipesRoute />,
+        // The loader supplies the server render's browse data
+        // (#984 R2); in the browser it is a no-op and the page
+        // fetches as before.
+        loader: recipesSsrLoader,
+      },
+      {
+        path: '/',
+        element: <HomeEntry />,
+        // The loader supplies the server render's landing data
+        // (#984 R2); in the browser it is a no-op and the page
+        // fetches as before.
+        loader: landingSsrLoader,
+      },
       {
         element: <AuthGuard />,
         children: [

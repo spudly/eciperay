@@ -262,6 +262,38 @@ describe('SSR route smoke coverage (#984 R1)', () => {
     });
   }
 
+  // R2 (#984): the browse and landing loaders prefetch the pages'
+  // data, so the served documents carry the settled rows, not the
+  // loading states the R1 smoke cases rendered.
+  test('anonymous /recipes serves the public browse rows', async () => {
+    const html = await renderHtml(makeRequest('http://localhost/recipes'));
+
+    expect(html).toContain('Shared Pasta');
+  });
+
+  test('signed-in /recipes serves own, shared and discovery rows', async () => {
+    const html = await renderHtml(
+      makeRequest('http://localhost/recipes', {cookieHeader: sessionCookie}),
+    );
+
+    expect(html).toContain('Test Recipe');
+    expect(html).toContain('Shared Pasta');
+  });
+
+  test('anonymous / serves the public recipe rail rows', async () => {
+    const html = await renderHtml(makeRequest('http://localhost/'));
+
+    expect(html).toContain('Shared Pasta');
+  });
+
+  test('signed-in / serves the public recipe rail rows', async () => {
+    const html = await renderHtml(
+      makeRequest('http://localhost/', {cookieHeader: sessionCookie}),
+    );
+
+    expect(html).toContain('Shared Pasta');
+  });
+
   test('the app recipe path redirects for a signed-in viewer too', async () => {
     await expect(
       appSsrRenderer.query(
