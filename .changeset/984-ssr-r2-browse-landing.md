@@ -1,0 +1,5 @@
+---
+"@eciperay/web": patch
+---
+
+Browse and landing SSR data (#984, tranche R2): the `/recipes` and `/` routes gain server loaders in the recipe loader's established pattern — a request-scoped API client on the trusted internal origin with the server-resolved session, prefetching under the exact query keys the pages already read. `/recipes` prefetches the public browse for anonymous viewers, and for signed-in viewers their own list, shared-with-me, the discovery source the page selects (ranked feed, or the public search when a search is active), and the saved/following lists behind the discovery card actions; `/` prefetches the shared public recipe rail for everyone and today's meal plan for signed-in viewers, so the served HTML is the settled page and hydration reuses the cache. The landing page's recently-viewed slice is not prefetched — it reads browser-local view history no server request carries, and keeps fetching on the client. No host needed a `useSuspenseQuery` conversion: the prefetched cache settles the hosts' loading branches before the render.
