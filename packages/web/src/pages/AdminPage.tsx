@@ -1,5 +1,5 @@
 import {useLingui} from '@lingui/react';
-import {AdminPage as AdminPageView} from '@spudly/ui';
+import {AdminPage as AdminPageView} from '@eciperay/client';
 
 import {buildAdminNav} from './adminNav.js';
 
