@@ -18,21 +18,20 @@ const baseProps: MealPlanDetailPageProps = {
   entries: fixture.entries,
 };
 
-// Dedicated tests for the migrated MealPlanDetailPage host
-// module (#1012, DS #1137; per DS #1103 the page has its own
-// test file), written directly in the client package's Jest
-// setup (renderWithProviders from pageTestUtils, jest-dom
-// matchers): the host module renders the DS page view with
-// the props passed straight through — the plan title, notes,
-// date range, and nutrition line, the goals section's rows,
-// the Shopping list / Edit href links, entry rows in host
-// order with the unavailable entry suffixed and non-link, the
-// weekly-totals band only when the prop is supplied, the bare
-// Entries section for an entry-less plan, the undo notice,
-// and the loading skeleton with no real plan content. The
-// hosts' plan queries, inline editing, and drag bindings stay
-// covered by web's MealPlanDetailPage tests and native's
-// MealPlanDetailView / MealPlanDetailScreen tests.
+// Dedicated tests for the migrated MealPlanDetailPage host module (#1012, DS
+// #1137; per DS #1103 the page has its own test file), written directly in the
+// client package's Jest setup (renderWithProviders from pageTestUtils, jest-dom
+// matchers): the host module renders the DS page view with the props passed
+// straight through — the plan title, notes, date range, and nutrition line, the
+// goals section's rows, the Shopping list / Edit href links, entry rows in host
+// order with the unavailable entry suffixed and non-link, the weekly-totals
+// band only when the prop is supplied, the bare Entries section for an
+// entry-less plan, the undo notice, and the loading skeleton with no real plan
+// content.
+
+// The hosts' plan queries, inline editing, and drag bindings stay covered by
+// web's MealPlanDetailPage tests and native's MealPlanDetailView /
+// MealPlanDetailScreen tests.
 describe('MealPlanDetailPage', () => {
   test('renders title, notes, date range, and nutrition, then the goals rows', async () => {
     await renderWithProviders(<MealPlanDetailPage {...baseProps} />);

@@ -16,10 +16,12 @@ import {
  * spudly/design-system `main`
  * (src/pages/eciperay/MealPlanDetailPage.stories.tsx) beside the page copy;
  * they run in the web host's Storybook, which globs @eciperay/client stories
- * since the pages moved there (#1034). All DS stories are carried over except
- * LoadingOverlay (25 of 26).
+ * since the pages moved there (#1034).
+ * All DS stories are carried over except LoadingOverlay (25 of 26).
  *
  * Adaptations: the DS theme global is dropped (host stories carry no theme
+ */
+/**
  * global); the footer fixture is the host's existing copy in feedbackFixtures
  * (#1000); the DS stories' inline fixtures (entries, goals, weekly totals, week
  * days, editable entries, and the shared week/shell/month prop sets) live in
@@ -28,6 +30,8 @@ import {
  * the DS-internal SkeletonOverlayFrame, the same reason MealCookingModePage's
  * LongBody story stayed behind (#1009); and the drag stories' DS-internal
  * Row/Col wrappers become plain fragments (the host's real drag wrappers live
+ */
+/**
  * in its MealPlanDrag bindings, not in stories).
  *
  * There is no NotFound story: the app screen has no not-found state (a missing
