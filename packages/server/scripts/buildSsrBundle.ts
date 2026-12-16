@@ -180,18 +180,14 @@ const buildOptions: BuildOptions = {
     dedupePlugin,
   ],
   // Some bundled CommonJS dependencies call require() for Node builtins;
-  // give the ESM output a real require. The web graph also reads Web
-  // Storage at module load (lib/supabase.ts builds its storage adapter
-  // from localStorage): the server has no session to store, so install
-  // an inert empty storage when the global is absent.
+  // give the ESM output a real require. That is the ONLY banner line:
+  // the bundle must load in a plain Node process with no simulated
+  // browser (#984) — browser-only initialization lives behind the
+  // browser entry's bootstrap and injected adapters, never in
+  // process-wide globals that would change environment detection for
+  // every module in the graph. scripts/smokeSsrBundle.ts proves it.
   banner: {
-    js: [
-      "import {createRequire as __ssrCreateRequire} from 'node:module'; const require = __ssrCreateRequire(import.meta.url);",
-      "if (typeof globalThis.localStorage === 'undefined') { const __ssrEmptyStorage = {getItem: () => null, setItem: () => {}, removeItem: () => {}, clear: () => {}, key: () => null, length: 0}; globalThis.localStorage = __ssrEmptyStorage; globalThis.sessionStorage = __ssrEmptyStorage; }",
-      "if (typeof globalThis.window === 'undefined') { globalThis.window = globalThis; }",
-      "if (typeof globalThis.addEventListener !== 'function') { globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {}; }",
-      "if (typeof globalThis.location === 'undefined') { globalThis.location = {origin: '', protocol: 'http:', host: 'localhost', hostname: 'localhost', port: '', pathname: '/', search: '', hash: '', href: 'http://localhost/'}; }",
-    ].join('\n'),
+    js: "import {createRequire as __ssrCreateRequire} from 'node:module'; const require = __ssrCreateRequire(import.meta.url);",
   },
   logLevel: 'info',
 };
