@@ -1,4 +1,4 @@
-import {screen} from '@testing-library/react';
+import {fireEvent, screen} from '@testing-library/react';
 
 import {renderWithProviders} from './test/pageTestUtils.js';
 import {mealFormFixture} from './mealFormFixtures.js';
@@ -189,5 +189,131 @@ describe('MealFormPage', () => {
     expect(
       screen.queryByText('Creamy Tuscan Garlic Chicken'),
     ).not.toBeInTheDocument();
+  });
+});
+
+// Interaction coverage for the inlined view (fix round on PR #1231): the
+// copied view's own callbacks — ingredient field edits, the remove/add
+// actions, and the servings steppers — fire from the rendered controls.
+const firstField = (placeholder: string): HTMLElement => {
+  const field = screen.getAllByPlaceholderText(placeholder)[0];
+  if (!field) throw new Error(`missing field: ${placeholder}`);
+  return field;
+};
+
+describe('MealFormPage interactions', () => {
+  test('ingredient field edits and remove report through the callbacks', async () => {
+    const onIngredientChange = jest.fn();
+    const onRemoveIngredient = jest.fn();
+    const onAddIngredient = jest.fn();
+    await renderWithProviders(
+      <MealFormPage
+        {...baseProps}
+        ingredients={fixture.ingredients}
+        onAddIngredient={onAddIngredient}
+        onRemoveIngredient={onRemoveIngredient}
+        onIngredientChange={onIngredientChange}
+      />,
+    );
+    fireEvent.change(firstField('Ingredient name'), {
+      target: {value: 'Avocado oil'},
+    });
+    expect(onIngredientChange).toHaveBeenCalledWith('ing-olive-oil', {
+      name: 'Avocado oil',
+    });
+    fireEvent.change(firstField('Quantity'), {
+      target: {value: '1'},
+    });
+    expect(onIngredientChange).toHaveBeenCalledWith('ing-olive-oil', {
+      quantity: '1',
+    });
+    fireEvent.change(firstField('Unit (e.g. cups)'), {
+      target: {value: 'oz'},
+    });
+    expect(onIngredientChange).toHaveBeenCalledWith('ing-olive-oil', {
+      unit: 'oz',
+    });
+    fireEvent.change(
+      firstField('Servings this entry covers'),
+      {target: {value: '2'}},
+    );
+    expect(onIngredientChange).toHaveBeenCalledWith('ing-olive-oil', {
+      servings: '2',
+    });
+    fireEvent.change(
+      firstField('Servings to eat this entry covers'),
+      {target: {value: '1'}},
+    );
+    expect(onIngredientChange).toHaveBeenCalledWith('ing-olive-oil', {
+      servingsToEat: '1',
+    });
+    fireEvent.click(
+      screen.getByRole('button', {name: 'Remove Olive oil'}),
+    );
+    expect(onRemoveIngredient).toHaveBeenCalledWith('ing-olive-oil');
+    fireEvent.click(screen.getByRole('button', {name: 'Add ingredient'}));
+    expect(onAddIngredient).toHaveBeenCalledTimes(1);
+  });
+
+  test('servings steppers report cook and eat changes', async () => {
+    const onServingsChange = jest.fn();
+    const onServingsToEatChange = jest.fn();
+    await renderWithProviders(
+      <MealFormPage
+        {...baseProps}
+        onServingsChange={onServingsChange}
+        onServingsToEatChange={onServingsToEatChange}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Increase Servings to cook · Creamy Tuscan Garlic Chicken',
+      }),
+    );
+    expect(onServingsChange).toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Increase Servings to eat · Creamy Tuscan Garlic Chicken',
+      }),
+    );
+    expect(onServingsToEatChange).toHaveBeenCalled();
+  });
+
+  test('renders the save error alert when the host reports one', async () => {
+    await renderWithProviders(
+      <MealFormPage
+        {...baseProps}
+        error="That meal could not be saved."
+      />,
+    );
+    expect(screen.getByText('That meal could not be saved.')).toBeInTheDocument();
+  });
+});
+
+describe('MealFormPage servings fallbacks', () => {
+  test('steppers fall back to the recipe servings without host overrides', async () => {
+    const onServingsChange = jest.fn();
+    const onServingsToEatChange = jest.fn();
+    await renderWithProviders(
+      <MealFormPage
+        {...baseProps}
+        servingsByRecipeId={{}}
+        servingsToEatByRecipeId={undefined}
+        onServingsChange={onServingsChange}
+        onServingsToEatChange={onServingsToEatChange}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Increase Servings to cook · Fudgy Brownies',
+      }),
+    );
+    expect(onServingsChange).toHaveBeenCalledWith('fudgy-brownies', 13);
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Increase Servings to eat · Fudgy Brownies',
+      }),
+    );
+    expect(onServingsToEatChange).toHaveBeenCalledWith('fudgy-brownies', 13);
   });
 });
