@@ -27,6 +27,7 @@ const makeRequest = (
   url: string,
   overrides: Partial<AppSsrRequest> = {},
 ): AppSsrRequest => ({
+  apiOrigin: 'http://localhost:8080',
   assets: {scripts: ['/assets/index-test.js'], styles: ['/assets/index-test.css']},
   url,
   ...overrides,

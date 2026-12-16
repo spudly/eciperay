@@ -8,6 +8,8 @@ type AppDocumentProps = {
   assets: SsrDocumentAssets;
   /** The rendered app tree, placed inside the root element. */
   children: ReactNode;
+  /** The locale the document is rendered in (the html lang). */
+  lang: string;
   /** The state the client entry hydrates with (see lib/ssrState). */
   ssrState: SsrState;
 };
@@ -26,8 +28,13 @@ type AppDocumentProps = {
  * too when it hydrates the document itself (#984), so the tree it
  * hydrates with is the tree the server rendered.
  */
-export const AppDocument = ({assets, children, ssrState}: AppDocumentProps) => (
-  <html lang="en">
+export const AppDocument = ({
+  assets,
+  children,
+  lang,
+  ssrState,
+}: AppDocumentProps) => (
+  <html lang={lang}>
     <head>
       <meta charSet="UTF-8" />
       <meta

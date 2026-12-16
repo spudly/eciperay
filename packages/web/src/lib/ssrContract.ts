@@ -13,6 +13,14 @@ export type SsrDocumentAssets = {
 };
 
 export type AppSsrRequest = {
+  /** The request's Accept-Language header, when it carried one. */
+  acceptLanguage?: string;
+  /**
+   * The trusted internal origin for the render's server-side API
+   * calls, configured by the server — never derived from the
+   * request, so a request cannot steer credentialed fetches (#984).
+   */
+  apiOrigin: string;
   /** The built document's assets, rendered into the SSR document. */
   assets: SsrDocumentAssets;
   /** The request's Cookie header, when it carried one. */

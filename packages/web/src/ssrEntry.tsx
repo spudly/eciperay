@@ -2,6 +2,8 @@ import {
   createAnalytics,
   createNoopAnalyticsAdapter,
   createSupabaseClient,
+  resolveLocale,
+  type SupportedLocale,
 } from '@eciperay/client';
 import type {Session} from '@supabase/supabase-js';
 import {dehydrate, QueryClient} from '@tanstack/react-query';
@@ -20,9 +22,13 @@ import {AppProviders} from './components/AppProviders.js';
 import {createI18n} from './i18n/i18n.js';
 import {DocumentOriginProvider} from './lib/documentOrigin.js';
 import {API_BASE_URL, SUPABASE_ANON_KEY, SUPABASE_URL} from './lib/env.js';
+import {
+  parseAcceptLanguage,
+  readLocaleFromCookieHeader,
+} from './lib/localePreference.js';
 import type {AppSsrRequest} from './lib/ssrContract.js';
 import {resolveSsrSession} from './lib/ssrSession.js';
-import type {SsrState} from './lib/ssrState.js';
+import {snapshotSession, type SsrState} from './lib/ssrState.js';
 import {
   absoluteApiBaseUrl,
   type SsrLoaderContext,
@@ -48,9 +54,9 @@ export type AppSsrRenderer = {
 // from the React tree (AppDocument) — never a fragment spliced into
 // the SPA template. It is bundled for production by
 // packages/server/scripts/buildSsrBundle.ts. The Supabase client
-// here is a server instance (no browser storage): the browser
-// singleton in lib/supabase.ts reads localStorage at module load,
-// which the server does not have.
+// here is a server instance (no browser storage), injected through
+// the provider tree: shared modules never reach for the browser
+// singleton, so this graph loads in Node with no browser globals.
 const serverSupabase = createSupabaseClient({
   url: SUPABASE_URL,
   anonKey: SUPABASE_ANON_KEY,
@@ -61,10 +67,22 @@ type PrepareResult =
   | {response: Response}
   | {
       context: StaticHandlerContext;
+      locale: SupportedLocale;
       queryClient: QueryClient;
       session: Session | null;
       statusCode: number;
     };
+
+// The locale a request renders in (#984): the visitor's explicit
+// preference first (the locale cookie the browser entry persists),
+// then the request's Accept-Language candidates, then the default —
+// the same resolution the browser entry runs, so the document the
+// server renders and the tree the client hydrates agree.
+const resolveRequestLocale = (request: AppSsrRequest): SupportedLocale =>
+  resolveLocale(
+    readLocaleFromCookieHeader(request.cookieHeader),
+    parseAcceptLanguage(request.acceptLanguage),
+  );
 
 // One preparation per request: run the static handler once (route
 // loaders execute here — the recipe loader prefetches its data and
@@ -77,13 +95,16 @@ type PrepareResult =
 const prepareRequest = async (
   request: AppSsrRequest,
 ): Promise<PrepareResult> => {
-  const origin = new URL(request.url).origin;
   const session = await resolveSsrSession(serverSupabase, request.cookieHeader);
   const queryClient = new QueryClient({
     defaultOptions: {queries: {staleTime: 30_000, retry: 1}},
   });
+  // The API origin comes from the server's own configuration, never
+  // from the request (#984): the document URL names the public
+  // origin the visitor used, which an arbitrary Host header could
+  // otherwise steer credentialed server-side fetches to.
   const loaderContext: SsrLoaderContext = {
-    apiBaseUrl: absoluteApiBaseUrl(origin, API_BASE_URL),
+    apiBaseUrl: absoluteApiBaseUrl(request.apiOrigin, API_BASE_URL),
     queryClient,
     session,
   };
@@ -100,6 +121,7 @@ const prepareRequest = async (
   }
   return {
     context,
+    locale: resolveRequestLocale(request),
     queryClient,
     session,
     statusCode: loaderContext.statusCodeOverride ?? context.statusCode,
@@ -138,21 +160,25 @@ export const appSsrRenderer: AppSsrRenderer = {
         `SSR render called for a redirecting request: ${result.response.status}`,
       );
     }
-    const {context, queryClient, session} = result;
+    const {context, locale, queryClient, session} = result;
     const ssrState: SsrState = {
       assets: request.assets,
       dehydratedState: dehydrate(queryClient),
-      session,
+      locale,
+      // Only the credential-free snapshot is serialized (#984); the
+      // full session stays in memory for this render.
+      session: session === null ? null : snapshotSession(session),
     };
     return renderToPipeableStream(
       <AppDocument
         assets={request.assets}
+        lang={locale}
         ssrState={ssrState}
       >
         <DocumentOriginProvider origin={new URL(request.url).origin}>
           <AppProviders
             analytics={createAnalytics(createNoopAnalyticsAdapter(), 'web')}
-            i18n={createI18n('en-US')}
+            i18n={createI18n(locale)}
             initialSession={session}
             queryClient={queryClient}
             supabase={serverSupabase}

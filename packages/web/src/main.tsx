@@ -11,13 +11,41 @@ import {analytics, startWebAnalytics} from './lib/analytics.js';
 import {onAuthenticated, onSignedOut} from './lib/authSessionLifecycle.js';
 import {DocumentOriginProvider} from './lib/documentOrigin.js';
 import {feedbackShortcutStorage} from './lib/feedbackShortcutStorage.js';
-import {parseSsrState, SSR_STATE_ELEMENT_ID} from './lib/ssrState.js';
+import {
+  readLocaleCookie,
+  writeLocaleCookie,
+} from './lib/localePreference.js';
+import {
+  parseSsrState,
+  sessionFromSnapshot,
+  SSR_STATE_ELEMENT_ID,
+} from './lib/ssrState.js';
 import {supabase} from './lib/supabase.js';
 import {router} from './routes/router.js';
 
 import './index.css';
 
-const i18n = createI18n(resolveLocale(null, navigator.languages));
+// A server-rendered document carries the state the server rendered
+// with (#984): the session snapshot it resolved from the request
+// cookie and the query cache its route loaders filled. Hydrating
+// with both makes this entry's first render the render the server
+// already made — no auth-loading flash, no duplicate fetch. A
+// client-only document (the SPA fallback) has no state element and
+// starts cold, as before.
+const stateElement = document.getElementById(SSR_STATE_ELEMENT_ID);
+const ssrState = stateElement?.textContent
+  ? parseSsrState(stateElement.textContent)
+  : undefined;
+
+// The locale (#984): a server-rendered document names the locale it
+// rendered in, and the client adopts it so hydration matches; a
+// client-only document resolves from the persisted preference, then
+// the browser's languages. Either way the resolved locale is
+// persisted, so later SSR requests render in the same locale.
+const locale =
+  ssrState?.locale ?? resolveLocale(readLocaleCookie(), navigator.languages);
+writeLocaleCookie(locale);
+const i18n = createI18n(locale);
 
 // Browser bootstrap (#984): the analytics module is shared with the
 // SSR bundle's graph, so its consent application and storage
@@ -30,17 +58,6 @@ const queryClient = new QueryClient({
 
 const root = document.getElementById('root');
 if (root) {
-  // A server-rendered document carries the state the server rendered
-  // with (#984): the session it resolved from the request cookie and
-  // the query cache its route loaders filled. Hydrating with both
-  // makes this entry's first render the render the server already
-  // made — no auth-loading flash, no duplicate fetch. A client-only
-  // document (the SPA fallback) has no state element and starts
-  // cold, as before.
-  const stateElement = document.getElementById(SSR_STATE_ELEMENT_ID);
-  const ssrState = stateElement?.textContent
-    ? parseSsrState(stateElement.textContent)
-    : undefined;
   if (ssrState) {
     hydrate(queryClient, ssrState.dehydratedState);
   }
@@ -50,7 +67,13 @@ if (root) {
         analytics={analytics}
         feedbackStorage={feedbackShortcutStorage}
         i18n={i18n}
-        initialSession={ssrState?.session}
+        initialSession={
+          ssrState
+            ? ssrState.session === null
+              ? null
+              : sessionFromSnapshot(ssrState.session)
+            : undefined
+        }
         onAuthenticated={onAuthenticated}
         onSignedOut={onSignedOut}
         queryClient={queryClient}
@@ -73,6 +96,7 @@ if (root) {
       document,
       <AppDocument
         assets={ssrState.assets}
+        lang={locale}
         ssrState={ssrState}
       >
         <DocumentOriginProvider origin={window.location.origin}>
