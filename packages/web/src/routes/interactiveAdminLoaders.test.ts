@@ -115,7 +115,7 @@ const makeContext = (
 const signedInContext = () =>
   makeContext({
     session: {
-access_token: <redacted>
+      access_token: 'test-token',
       user: {id: 'user-1'},
     } as unknown as Session,
   });
@@ -203,7 +203,7 @@ describe('interactive and admin SSR loaders (#984 R4)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  test('recipeEditSsrLoader prefetches the recipe under its exact key, with the bearer <redacted>', async () => {
+  test('recipeEditSsrLoader prefetches the recipe under its exact key, with the bearer token', async () => {
     const fetchMock = stubApi();
     const context = signedInContext();
 
@@ -221,7 +221,7 @@ describe('interactive and admin SSR loaders (#984 R4)', () => {
     expect(context.statusCodeOverride).toBeUndefined();
     const call = fetchMock.mock.calls[0];
     expect(new Headers(call?.[1]?.headers).get('Authorization')).toBe(
-      'Bearer <redacted>',
+      'Bearer test-token',
     );
   });
 
