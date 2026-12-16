@@ -158,7 +158,7 @@ export const mealPlanDetailSsrLoader: LoaderFunction = async ({
   if (plan) {
     const mealIds = [
       ...new Set(
-        plan.entries.flatMap(entry =>
+        (plan.entries ?? []).flatMap(entry =>
           entry.type === 'meal' ? [entry.mealId] : [],
         ),
       ),

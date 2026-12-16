@@ -39,6 +39,12 @@ const shoppingRow = {key: 'flour', name: 'Flour'};
 const stubApi = () => {
   const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
     const path = String(url);
+    if (
+      path.includes('/meals/meal-404') ||
+      path.includes('/meal-plans/plan-404')
+    ) {
+      return Promise.resolve(jsonResponse({error: 'not found'}, 404));
+    }
     if (path.includes('/meal-plans/plan-1/shopping-list')) {
       return Promise.resolve(jsonResponse([shoppingRow]));
     }
