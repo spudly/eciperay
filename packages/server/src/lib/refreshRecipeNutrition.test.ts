@@ -132,6 +132,68 @@ describe('refreshRecipeNutrition', () => {
     );
   });
 
+  test('computes nutrition when pg delivers quantity as a numeric string (#1235)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([versionRow()]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {
+            id: 'ing-1',
+            kind: 'ingredient',
+            nutrition_id: null,
+            name: 'Broth',
+            // `ingredients.quantity` is Postgres `numeric`; node-pg
+            // returns it as a string. Before the fetchVersionIngredients
+            // coercion, this failed unitToGrams' Number.isFinite guard,
+            // the ingredient was skipped, and production marked every
+            // recipe's nutrition failed.
+            quantity: '100',
+            unit: 'g',
+          },
+        ]),
+      )
+      // link update for ing-1
+      .mockResolvedValueOnce(makeQueryResult([]))
+      // nutrition update
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          versionRow({
+            calories: 25,
+            protein_g: 2.5,
+            carbs_g: 1,
+            fat_g: 0.5,
+            fiber_g: 0,
+            sugar_g: 0.5,
+            sodium_mg: 200,
+            prepared_weight_g: 100,
+            satiety_score: 70,
+            nutrition_status: 'ready',
+            nutrition_disclaimer: 'x',
+            nutrition_updated_at: '2024-01-01T00:00:00.000Z',
+            nutrition_has_ai_estimate: false,
+          }),
+        ]),
+      );
+
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {
+      resolve: resolveBroth,
+    });
+
+    // 100 g at 50 kcal per 100 g -> 50 kcal whole, 25 per serving.
+    expect(result).toMatchObject({
+      calories: 25,
+      preparedWeightG: 100,
+      status: 'ready',
+    });
+    expect(mockQuery).not.toHaveBeenCalledWith(
+      expect.stringContaining("nutrition_status = 'failed'"),
+      expect.anything(),
+    );
+  });
+
   test('returns null when the post-update nutrition fetch is empty', async () => {
     const mockQuery = createMockQuery();
     mockQuery

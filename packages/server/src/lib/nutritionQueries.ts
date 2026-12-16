@@ -38,6 +38,27 @@ export type VersionIngredientRow = {
   sort_order?: number | null;
 };
 
+/**
+ * Raw ingredient row as node-pg delivers it: `ingredients.quantity`
+ * is a Postgres `numeric` column, and pg returns `numeric` values as
+ * strings (no type parser is configured on the pool). The declared
+ * `VersionIngredientRow` shape is only true after coercion — without
+ * it, a string quantity fails the `Number.isFinite` guard in
+ * unitToGrams, every ingredient is skipped as non-contributing, and
+ * the refresh marks the recipe's nutrition failed (#1235).
+ */
+type RawVersionIngredientRow = Omit<VersionIngredientRow, 'quantity'> & {
+  quantity: number | string | null;
+};
+
+const coerceQuantity = (quantity: number | string | null): number | null => {
+  if (quantity === null) {
+    return null;
+  }
+  const value = typeof quantity === 'number' ? quantity : Number(quantity);
+  return Number.isFinite(value) ? value : null;
+};
+
 export const GET_VERSION_NUTRITION_SQL = `
   select rv.id as version_id, rv.recipe_id, rv.servings, rv.title,
          rv.calories, rv.protein_g, rv.carbs_g, rv.fat_g, rv.fiber_g,
@@ -141,7 +162,10 @@ export const fetchVersionIngredients = async (
   queryFn: QueryFn,
 ): Promise<VersionIngredientRow[]> => {
   const result = await queryFn(GET_VERSION_INGREDIENTS_SQL, [versionId]);
-  return result.rows as VersionIngredientRow[];
+  return (result.rows as RawVersionIngredientRow[]).map(row => ({
+    ...row,
+    quantity: coerceQuantity(row.quantity),
+  }));
 };
 
 export const linkIngredientNutrition = async (
