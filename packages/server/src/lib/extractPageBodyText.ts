@@ -56,7 +56,7 @@ export const extractPageBodyText = ($: CheerioAPI): string | null => {
   // lives outside it. Among several articles the longest carries the
   // post; a lone <main> is next best; otherwise the stripped body is
   // all the page offers.
-  let $root = $page('body');
+  let $root: ReturnType<typeof $page> = $page('body');
   const $main = $page('main, [role="main"]').first();
   if ($main.length > 0) {
     $root = $main;
