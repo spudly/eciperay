@@ -44,7 +44,7 @@ export const parseAcceptLanguage = (
   }
   return header
     .split(',')
-    .map(part => part.split(';')[0]?.trim() ?? '')
+    .map(part => part.replace(/;.*$/, '').trim())
     .filter(tag => tag !== '');
 };
 
