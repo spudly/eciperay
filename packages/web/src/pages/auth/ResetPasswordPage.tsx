@@ -1,11 +1,10 @@
-import {errorMessage, useAuth} from '@eciperay/client';
+import {errorMessage, useAuth, useSupabaseClient} from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import {useState} from 'react';
 import {Navigate, useNavigate} from 'react-router-dom';
 
 import {ResetPasswordPage as ResetPasswordPageView} from '@spudly/ui';
 
-import {supabase} from '../../lib/supabase.js';
 
 import {AuthConfirmation} from './AuthConfirmation.js';
 
@@ -17,6 +16,7 @@ import {AuthConfirmation} from './AuthConfirmation.js';
 export const ResetPasswordPage = () => {
   const {i18n} = useLingui();
   const {session, isLoading} = useAuth();
+  const supabase = useSupabaseClient();
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);

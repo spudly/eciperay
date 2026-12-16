@@ -4,6 +4,7 @@ import {
   createAnalytics,
   createNoopAnalyticsAdapter,
   FeedbackPreferenceProvider,
+  SupabaseClientProvider,
 } from '@eciperay/client';
 import {I18nProvider} from '@lingui/react';
 import {VoiceProvider} from '@spudly/ui';
@@ -52,10 +53,14 @@ export const createWrapper = ({
   locale = 'en-US',
 }: WrapperOptions = {}) => {
   const Wrapper = ({children}: {children: ReactNode}) => {
-    const inner = withAuth ? (
-      <AuthProvider supabase={supabase}>{children}</AuthProvider>
-    ) : (
-      children
+    const inner = (
+      <SupabaseClientProvider client={supabase}>
+        {withAuth ? (
+          <AuthProvider supabase={supabase}>{children}</AuthProvider>
+        ) : (
+          children
+        )}
+      </SupabaseClientProvider>
     );
     return (
       <I18nProvider i18n={createI18n(locale)}>
