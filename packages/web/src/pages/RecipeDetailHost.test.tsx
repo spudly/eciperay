@@ -840,6 +840,23 @@ describe('RecipeDetailHost (#798 tranche A)', () => {
       ).toBeInTheDocument();
     });
 
+    test('warns that deleting a component recipe leaves its parents showing it as unavailable (#1063)', async () => {
+      await renderHost({
+        usedIn: [
+          {recipeId: 'parent-1', title: 'Parent Soup'},
+          {recipeId: 'parent-2', title: 'Parent Pie'},
+        ],
+      });
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Delete'}),
+      );
+      expect(
+        await screen.findByText(
+          'Delete "Test Recipe"? It is used as a component in 2 recipe(s): Parent Soup, Parent Pie. Those recipes will show it as unavailable.',
+        ),
+      ).toBeInTheDocument();
+    });
+
     test('cancelling the delete confirmation deletes nothing', async () => {
       const deleteRecipe = vi.spyOn(eciperay.recipes, 'delete');
       await renderHost();
