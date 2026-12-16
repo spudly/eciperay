@@ -166,6 +166,33 @@ describe('recipeSeo', () => {
     ]);
   });
 
+  test('emits component references as servings-anchored ingredient lines (#1063)', () => {
+    const withComponent: PublicRecipeDetail = {
+      ...recipe,
+      ingredients: [
+        {
+          id: 'i-c',
+          recipeVersionId: recipe.versionId,
+          sortOrder: 0,
+          kind: 'recipe',
+          name: 'Marinara Sauce',
+          quantity: 2,
+          unit: null,
+          notes: null,
+          isOptional: false,
+          componentRecipeId: 'r-component',
+        },
+      ],
+    };
+    const jsonLd = buildRecipeJsonLd(
+      withComponent,
+      'https://www.eciperay.com/recipe/r1/pasta',
+    );
+    expect(jsonLd['recipeIngredient']).toEqual([
+      '2 servings Marinara Sauce',
+    ]);
+  });
+
   test('includes aggregateRating when community ratings exist', () => {
     const jsonLd = buildRecipeJsonLd(
       recipe,
