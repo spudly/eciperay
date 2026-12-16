@@ -37,34 +37,30 @@ type InstructionRow = NonNullable<
 type TipRow = NonNullable<RecipeFormPageProps['tips']>['rows'][number];
 
 /**
- * Stories for the migrated RecipeFormPage (#1017, DS #1137),
- * adapted from spudly/design-system `main`
- * (src/pages/eciperay/RecipeFormPage.stories.tsx) beside the
- * page copy; they run in the web host's Storybook (#991),
- * which globs @eciperay/client stories since the pages moved
- * there (#1033). The DS stories carry over — Default, Empty,
- * ContentLocked, VersionDiff, LoadingTags, Sectioned,
- * PendingImage, ImageCrop, IngredientLinks, and
- * IngredientLinking — driven by fixture props in a stateful
- * harness (the page is controlled; the harness plays the app
- * host's part). The image section renders the real image view
- * through the page's `image` data prop, and the two list
- * sections render their list views through the `ingredients`
- * / `instructions` data props, with plain Drag stand-ins
- * bound as the drag handles — in the apps the handles are
- * the hosts' drag-container activators, per Stephen's
- * 2026-11-09 boundary on DS #130.
- *
- * Adaptations: the DS theme global is dropped (host stories
- * carry no theme global); the footer fixture is the host's
- * existing copy in feedbackFixtures (#1000) and the form
- * fixture is the host's recipeFormFixtures copy; the image
- * is a plain example URL (see the note at the constant
- * above); the crop and linking walk-through hosts are the
- * host's recipeFormStoryHosts copies; and the DS
- * LoadingOverlay story composes the DS-internal
- * SkeletonOverlayFrame and is not carried over, per the
- * HomePage #1001 / TagsPage #1021 precedent — the
+ * Stories for the migrated RecipeFormPage (#1017, DS #1137), adapted from
+ * spudly/design-system `main` (src/pages/eciperay/RecipeFormPage.stories.tsx)
+ * beside the page copy; they run in the web host's Storybook (#991), which
+ * globs @eciperay/client stories since the pages moved there (#1033).
+ * The DS stories carry over — Default, Empty, ContentLocked, VersionDiff,
+ * LoadingTags, Sectioned, PendingImage, ImageCrop, IngredientLinks, and
+ * IngredientLinking — driven by fixture props in a stateful harness (the page
+ * is controlled; the harness plays the app host's part).
+ */
+/**
+ * The image section renders the real image view through the page's `image` data
+ * prop, and the two list sections render their list views through the
+ * `ingredients` / `instructions` data props, with plain Drag stand-ins bound as
+ * the drag handles — in the apps the handles are the hosts' drag-container
+ * activators, per Stephen's 2026-11-09 boundary on DS #130.
+ */
+/**
+ * Adaptations: the DS theme global is dropped (host stories carry no theme
+ * global); the footer fixture is the host's existing copy in feedbackFixtures
+ * (#1000) and the form fixture is the host's recipeFormFixtures copy; the image
+ * is a plain example URL (see the note at the constant above); the crop and
+ * linking walk-through hosts are the host's recipeFormStoryHosts copies; and
+ * the DS LoadingOverlay story composes the DS-internal SkeletonOverlayFrame and
+ * is not carried over, per the HomePage #1001 / TagsPage #1021 precedent — the
  * LoadingTags story covers the tag-skeleton state.
  */
 const meta: Meta<typeof RecipeFormPage> = {

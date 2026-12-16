@@ -28,21 +28,19 @@ const baseProps: MealFormPageProps = {
   onSubmit: noop,
 };
 
-// Dedicated tests for the migrated MealFormPage host module
-// (#1011, DS #1137; per DS #1103 the page has its own test
-// file), written directly in the client package's Jest setup
-// (renderWithProviders from pageTestUtils, jest-dom matchers):
-// the host module renders the DS page view with the props
-// passed straight through — the heading is the title value
-// (falling back to "Meal" while empty), the fields carry
-// their values, the picker's result rows carry the recipe's
-// own servings detail and the selection renders as removable
-// chips, the per-recipe cook/eat steppers render in selection
-// order, the ingredients section renders only on the host's
-// two-callback opt-in, the submit rule shows in the Save
-// button's disabled state, and loading swaps the whole form
-// for its skeleton with no controls. The hosts' form state,
-// search, and save mutations stay covered by web's
+// Dedicated tests for the migrated MealFormPage host module (#1011, DS #1137;
+// per DS #1103 the page has its own test file), written directly in the client
+// package's Jest setup (renderWithProviders from pageTestUtils, jest-dom
+// matchers): the host module renders the DS page view with the props passed
+// straight through — the heading is the title value (falling back to "Meal"
+// while empty), the fields carry their values, the picker's result rows carry
+// the recipe's own servings detail and the selection renders as removable
+// chips, the per-recipe cook/eat steppers render in selection order, the
+// ingredients section renders only on the host's two-callback opt-in, the
+// submit rule shows in the Save button's disabled state, and loading swaps the
+
+// whole form for its skeleton with no controls.
+// The hosts' form state, search, and save mutations stay covered by web's
 // MealEditPage test and native's MealEditScreen test.
 describe('MealFormPage', () => {
   test('renders the heading as the title, with the fields carrying their values', async () => {

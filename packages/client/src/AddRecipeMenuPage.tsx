@@ -12,12 +12,15 @@ import {
  * AddRecipeMenuPage (#992, DS #1137 migration; inlined #1119): the add-recipe
  * menu and this page's ONLY host module — it lives in @eciperay/client (#1033)
  * so web's AddPage and native's AddScreen import it from there instead of
- * @spudly/ui. Until #1119 it delegated to the DS-exported page view; @spudly/ui
- * v18 removes the page (DS #1158) and exports its widgets from the package
- * root, so this module carries the full implementation, inlined from the DS
- * v17.2 page source (DS #126, B3c). The options are app data crossing as
- * view-models, each destination as an href (#248); the title is host-owned
- * copy.
+ * @spudly/ui.
+ * Until #1119 it delegated to the DS-exported page view; @spudly/ui v18 removes
+ * the page (DS #1158) and exports its widgets from the package root, so this
+ * module carries the full implementation, inlined from the DS v17.2 page source
+ * (DS #126, B3c).
+ */
+/**
+ * The options are app data crossing as view-models, each destination as an href
+ * (#248); the title is host-owned copy.
  */
 const pageTitle = 'Add Recipe';
 

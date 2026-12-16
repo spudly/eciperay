@@ -20,23 +20,19 @@ const baseProps: MealsHubPageProps = {
   onDeletePlan: noop,
 };
 
-// Dedicated tests for the migrated MealsHubPage host module
-// (#1014, DS #1137; the DS page's coverage is its manual
-// test steps, MealsHubPage.test.steps.md case 2, plus the
-// DS skeleton test in skeletonLoading.test), written
-// directly in the client package's Jest setup
-// (renderWithProviders from pageTestUtils, jest-dom
-// matchers): the host module renders the DS page view with
-// the props passed straight through — the Meals heading
-// over the tab bar, the New meal action and the meal cards
-// with their subtitles on the meals tab, the plans list
-// with its heading and New meal plan action under the same
-// chrome on the plans tab, the empty states for empty
-// lists, and the loading skeleton with no real content
-// while the create action stays rendered. The hosts'
-// meals/plans queries, delete mutations, and tab state
-// stay covered by web's MealsHubPage test and native's
-// MealsHubScreen test.
+// Dedicated tests for the migrated MealsHubPage host module (#1014, DS #1137;
+// the DS page's coverage is its manual test steps, MealsHubPage.test.steps.md
+// case 2, plus the DS skeleton test in skeletonLoading.test), written directly
+// in the client package's Jest setup (renderWithProviders from pageTestUtils,
+// jest-dom matchers): the host module renders the DS page view with the props
+// passed straight through — the Meals heading over the tab bar, the New meal
+// action and the meal cards with their subtitles on the meals tab, the plans
+// list with its heading and New meal plan action under the same chrome on the
+// plans tab, the empty states for empty lists, and the loading skeleton with no
+// real content while the create action stays rendered.
+
+// The hosts' meals/plans queries, delete mutations, and tab state stay covered
+// by web's MealsHubPage test and native's MealsHubScreen test.
 describe('MealsHubPage', () => {
   test('renders the heading, the New meal action, and the meal cards', async () => {
     await renderWithProviders(<MealsHubPage {...baseProps} />);
