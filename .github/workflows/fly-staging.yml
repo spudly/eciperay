@@ -149,6 +149,7 @@ jobs:
       # release workflow uses.
       - name: Deploy staging
         env:
+          DEPLOYED_SHA: ${{ steps.checkout_sha.outputs.sha }}
           NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
           VITE_SUPABASE_URL: ${{ secrets.PREVIEW_VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.PREVIEW_VITE_SUPABASE_ANON_KEY }}
@@ -168,7 +169,7 @@ jobs:
             --build-arg "POSTHOG_API_KEY=$POSTHOG_API_KEY" \
             --build-arg "POSTHOG_PROJECT_ID=$POSTHOG_PROJECT_ID" \
             --build-arg "POSTHOG_API_HOST=https://us.posthog.com" \
-            --build-arg "GITHUB_SHA=${{ steps.checkout_sha.outputs.sha }}" \
+            --build-arg "GITHUB_SHA=$DEPLOYED_SHA" \
             --build-secret "NODE_AUTH_TOKEN=$NODE_AUTH_TOKEN"
 
       # flyctl reports success once machines update, even if the app
@@ -186,9 +187,16 @@ jobs:
           echo "::error::Staging at $STAGING_URL did not return 200 from /api/health."
           exit 1
 
+      # Dispatch inputs reach the shell only through env: (never
+      # interpolated into the run block) — a ref name is
+      # user-controlled text and could otherwise carry shell syntax.
       - name: Report staging URL
         if: success()
+        env:
+          DEPLOY_REF: ${{ inputs.ref }}
+          DEPLOYED_SHA: ${{ steps.checkout_sha.outputs.sha }}
+          STAGING_SLOT: ${{ inputs.slot }}
         run: |
-          echo "Staging slot ${{ inputs.slot }}: $STAGING_URL" >> "$GITHUB_STEP_SUMMARY"
-          echo "Deployed ref '${{ inputs.ref }}' (${{ steps.checkout_sha.outputs.sha }}) to $STAGING_URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "Staging slot $STAGING_SLOT: $STAGING_URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deployed ref '$DEPLOY_REF' ($DEPLOYED_SHA) to $STAGING_URL" >> "$GITHUB_STEP_SUMMARY"
           echo "Staging URL: $STAGING_URL"
