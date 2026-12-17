@@ -243,6 +243,33 @@ describe('TagsPage', () => {
     expect(screen.queryByDisplayValue('Supper')).not.toBeInTheDocument();
   });
 
+  test('a failed tags fetch shows the error view, and Try again recovers (#1229)', async () => {
+    let fetches = 0;
+    server.use(
+      http.get(`${API}/api/tags`, () => {
+        fetches += 1;
+        if (fetches === 1) {
+          return HttpResponse.json({error: 'Server error'}, {status: 500});
+        }
+        return HttpResponse.json([
+          {
+            id: 'tag-1',
+            userId: null,
+            name: 'Dinner',
+            color: '#6366f1',
+            isPreset: false,
+          },
+        ]);
+      }),
+    );
+    await renderWithProviders(<TagsPage />);
+    expect(
+      await screen.findByText('Something went wrong'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Try again'));
+    expect(await screen.findByText('Dinner')).toBeInTheDocument();
+  });
+
   test('a failed create shows the page error and keeps the typed name', async () => {
     server.use(
       http.post(`${API}/api/tags`, () =>

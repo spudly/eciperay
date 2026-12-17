@@ -456,6 +456,25 @@ describe('AdminDataQualityHost (#842)', () => {
     });
   });
 
+  test('a failed queue fetch shows the error view, and Try again recovers (#1229)', async () => {
+    let fetches = 0;
+    server.use(
+      http.get(`${API}/api/admin/data-quality`, () => {
+        fetches += 1;
+        if (fetches === 1) {
+          return HttpResponse.json({message: 'boom'}, {status: 500});
+        }
+        return HttpResponse.json({items: [queueItem, provenancedItem]});
+      }),
+    );
+    await renderWithProviders(<AdminDataQualityHost />);
+    expect(
+      await screen.findByText('Something went wrong'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Try again'));
+    expect(await screen.findByText('Salad Two')).toBeInTheDocument();
+  });
+
   test('a failed action surfaces the page error toast', async () => {
     mockQueue();
     server.use(
