@@ -159,3 +159,31 @@ describe('searchFoodDataCentral', () => {
     ).resolves.toEqual([]);
   });
 });
+
+describe('mapFdcFood portions (#1279)', () => {
+  test('captures foodPortions normalized to one portion', () => {
+    const candidate = mapFdcFood({
+      ...foundationChicken,
+      foodPortions: [
+        {amount: 1, gramWeight: 3, portionDescription: '1 clove'},
+        {amount: 2, gramWeight: 100, portionDescription: '2 pieces'},
+        {amount: 1, gramWeight: 0, portionDescription: 'bad'},
+        {gramWeight: 10, portionDescription: 'no amount'},
+      ],
+    });
+    expect(candidate?.portions).toEqual([
+      {label: '1 clove', grams: 3},
+      {label: '2 pieces', grams: 50},
+    ]);
+  });
+
+  test('branded serving size becomes a portion when foodPortions are absent', () => {
+    const candidate = mapFdcFood({
+      ...brandedChicken,
+      servingSize: 28,
+      servingSizeUnit: 'g',
+      householdServingFullText: '1 slice',
+    });
+    expect(candidate?.portions).toEqual([{label: '1 slice', grams: 28}]);
+  });
+});

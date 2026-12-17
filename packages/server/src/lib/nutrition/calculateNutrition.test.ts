@@ -104,3 +104,27 @@ describe('buildNutritionDisclaimer', () => {
     expect(buildNutritionDisclaimer(false, false)).not.toContain('ODbL');
   });
 });
+
+describe('AI portion flag (#1279)', () => {
+  test('a contribution scaled by an AI-estimated portion flags the total', () => {
+    const totals = sumIngredientNutrition([
+      {
+        values: {
+          caloriesKcal: 100,
+          proteinG: 10,
+          carbsG: 0,
+          fiberG: 0,
+          fatG: 0,
+          sodiumMg: 0,
+          sugarG: 0,
+        },
+        grams: 50,
+        provenance: 'usda_fdc',
+        usedAiPortion: true,
+      },
+    ]);
+    expect(totals.contributingCount).toBe(1);
+    expect(totals.hasAiEstimate).toBe(true);
+    expect(totals.calories).toBe(50);
+  });
+});

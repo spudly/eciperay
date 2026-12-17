@@ -21,6 +21,7 @@ import type {NutritionConfig} from './nutritionConfig.js';
 import type {
   FetchFn,
   NutritionCandidate,
+  NutritionPortion,
   Per100gValues,
   UsdaDataset,
 } from './types.js';
@@ -32,6 +33,14 @@ type FdcFoodNutrient = {
   unitName?: string;
 };
 
+export type FdcFoodPortion = {
+  amount?: number;
+  gramWeight?: number;
+  portionDescription?: string;
+  modifier?: string;
+  measureUnit?: {name?: string};
+};
+
 export type FdcFood = {
   fdcId?: number;
   description?: string;
@@ -39,6 +48,11 @@ export type FdcFood = {
   brandOwner?: string;
   brandName?: string;
   foodNutrients?: FdcFoodNutrient[];
+  foodPortions?: FdcFoodPortion[];
+  /** Branded entries carry a serving size instead of foodPortions. */
+  servingSize?: number;
+  servingSizeUnit?: string;
+  householdServingFullText?: string;
 };
 
 type FdcSearchResponse = {
@@ -103,6 +117,52 @@ const mapFdcFoodValues = (food: FdcFood): Per100gValues => {
   };
 };
 
+/**
+ * Portions the entry itself defines (#1279): USDA foodPortions give
+ * a gram weight per stated amount, normalized here to ONE portion;
+ * branded entries without foodPortions fall back to their serving
+ * size when it is stated in grams (household text names the unit,
+ * e.g. "1 slice").
+ */
+const mapFdcPortions = (food: FdcFood): NutritionPortion[] => {
+  const portions: NutritionPortion[] = [];
+  for (const portion of food.foodPortions ?? []) {
+    const amount = portion.amount;
+    const gramWeight = portion.gramWeight;
+    if (
+      gramWeight === undefined ||
+      !Number.isFinite(gramWeight) ||
+      gramWeight <= 0 ||
+      amount === undefined ||
+      !Number.isFinite(amount) ||
+      amount <= 0
+    ) {
+      continue;
+    }
+    const label =
+      portion.portionDescription ??
+      portion.modifier ??
+      portion.measureUnit?.name ??
+      'portion';
+    portions.push({label, grams: gramWeight / amount});
+  }
+  if (
+    portions.length === 0 &&
+    food.servingSize !== undefined &&
+    Number.isFinite(food.servingSize) &&
+    food.servingSize > 0 &&
+    (food.servingSizeUnit === undefined ||
+      food.servingSizeUnit.toLowerCase() === 'g' ||
+      food.servingSizeUnit.toLowerCase() === 'gram')
+  ) {
+    portions.push({
+      label: food.householdServingFullText ?? 'serving',
+      grams: food.servingSize,
+    });
+  }
+  return portions;
+};
+
 const hasAnyValue = (values: Per100gValues): boolean =>
   Object.values(values).some(value => value !== null);
 
@@ -130,6 +190,7 @@ export const mapFdcFood = (food: FdcFood): NutritionCandidate | null => {
     sourceBrand: food.brandName ?? food.brandOwner ?? null,
     matchedName: food.description,
     values,
+    portions: mapFdcPortions(food),
     score: 0,
   };
 };

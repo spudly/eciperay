@@ -18,7 +18,7 @@ import {
   type ResolvedIngredientNutrition,
 } from './nutrition/ingredientNutritionCache.js';
 import {roundNutritionValues} from './nutrition/roundNutrition.js';
-import {unitToGrams} from './nutrition/unitToGrams.js';
+import {resolveIngredientGrams} from './nutrition/unitToGrams.js';
 import {
   fetchVersionIngredients,
   fetchVersionNutrition,
@@ -151,10 +151,18 @@ export const refreshRecipeNutrition = async (
       if (ingredient.id && ingredient.nutrition_id !== resolved.row.id) {
         await linkIngredientNutrition(ingredient.id, resolved.row.id, queryFn);
       }
+      const resolution = resolveIngredientGrams(
+        ingredient.quantity,
+        ingredient.unit,
+        ingredient.name,
+        resolved.row.portions,
+        resolved.row.portionsAreAiEstimate,
+      );
       contributions.push({
         values: resolved.row,
-        grams: unitToGrams(ingredient.quantity, ingredient.unit, ingredient.name),
+        grams: resolution.grams,
         provenance: resolved.row.provenance,
+        usedAiPortion: resolution.usedAiPortion,
       });
     }
 

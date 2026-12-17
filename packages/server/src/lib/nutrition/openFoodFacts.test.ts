@@ -113,3 +113,25 @@ describe('searchOpenFoodFacts', () => {
     ).resolves.toEqual([]);
   });
 });
+
+describe('mapOffProduct portions (#1279)', () => {
+  test('captures the serving size as a portion', () => {
+    const candidate = mapOffProduct({
+      ...oats,
+      serving_size: '1 slice (28 g)',
+      serving_quantity: 28,
+    });
+    expect(candidate?.portions).toEqual([
+      {label: '1 slice (28 g)', grams: 28},
+    ]);
+  });
+
+  test('a bare gram serving_size yields a serving portion', () => {
+    const candidate = mapOffProduct({...oats, serving_size: '40 g'});
+    expect(candidate?.portions).toEqual([{label: 'serving', grams: 40}]);
+  });
+
+  test('no serving data means no portions', () => {
+    expect(mapOffProduct(oats)?.portions).toEqual([]);
+  });
+});
