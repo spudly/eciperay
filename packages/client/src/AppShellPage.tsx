@@ -5,6 +5,7 @@ import {
   type AppTopBarContextualHeader,
   type AppTopBarNavItem,
   type AppTopBarNavItemKind,
+  type AppTopBarProps,
   type AppTopBarSearch,
   BigFooterShell,
   type BigFooterData,
@@ -47,24 +48,40 @@ export type AppShellPageTabBarTab = TabBarViewTab;
 export type AppShellPageTabBarTabType = TabBarViewTabType;
 
 export type AppShellPageProps = {
+  /** The brand at the header's left: its label, home href, and optional mark. Omit for no standard header. */
   brand?: {label: string; href: string; mark?: BrandMarkName};
+  /** The nav items, in display order. Omit for a brand-only header. */
   navItems?: AppShellPageNavItem[];
+  /** The nav list's accessible name (e.g. "Eciperay sections"). */
   navLabel?: string;
+  /** The active nav item's id, or null when no item is current. */
   activeItemId?: string | null;
+  /** The contextual (slim) header data for detail routes (#974); when supplied, it replaces the standard header subject to the contextual bar's viewport rule. Omit or pass null for the standard header only. */
   contextualHeader?: AppShellPageContextualHeader | null;
+  /** The header search as data (#542), rendered inside a search landmark. Omit or pass null for no search. */
   search?: AppShellPageSearch | null;
+  /** The header actions at the bar's right, in display order. */
   actions?: AppShellPageAction[];
+  /** A notice rendered above the content, with an optional recovery action. Omit for no notice. */
   notice?: {
     message: string;
     action?: {label: string; onPress: () => void};
   };
+  /** The analytics consent banner as data (#879). Omit or pass null and no consent banner renders. */
   consentBanner?: AppShellPageConsentBanner | null;
+  /** The mobile-app install banner as data (#879). Omit or pass null and no install banner renders. */
   installBanner?: AppShellPageInstallBanner | null;
+  /** The bottom tab bar as data, including its optional immersive presentation (#1181). Omit or pass null for no tab bar. */
   tabBar?: AppShellPageTabBar | null;
+  /** The floating feedback bubble as data plus the host's feedback form as its slot (#1046). Omit or pass null and no bubble renders. */
   feedbackBubble?: AppShellPageFeedbackBubble | null;
+  /** The page footer data (#410): one footer object supplied by the host. Omit for no footer band. */
   footer?: BigFooterData;
+  /** The content slot's reload callback, forwarded to the lazy content slot. Omit for no reload affordance. */
   onReload?: () => void;
+  /** A finer content-slot key than the default active-item key, for hosts whose routes need one. */
   contentKey?: string;
+  /** The host's current page, rendered through the shell's content slot. */
   children: ReactNode;
 };
 
@@ -112,6 +129,21 @@ export const AppShellPage: FC<AppShellPageProps> = ({
       ? tabBar.immersiveContent
       : undefined;
   const isImmersive = immersiveContent !== undefined;
+  // The standard header's props, built once before the render so the
+  // header choice below stays a single two-way branch (the contextual
+  // bar receives the same props as its `standard` fallback): no brand
+  // means no standard header at any width.
+  const standard: AppTopBarProps | null =
+    brand === undefined
+      ? null
+      : {
+          brand,
+          navItems: navItems ?? [],
+          activeItemId: activeItemId ?? null,
+          ...(navLabel === undefined ? null : {navLabel}),
+          ...(search === undefined ? null : {search}),
+          ...(actions === undefined ? null : {actions}),
+        };
   return (
     <BigFooterShell footer={footer} scrollMode="content">
       <ScreenContainer>
@@ -119,31 +151,10 @@ export const AppShellPage: FC<AppShellPageProps> = ({
           <InstallBannerView {...installBanner} pinning="flow" />
         ) : null}
         {contextualHeader ? (
-          <ContextualTopBar
-            header={contextualHeader}
-            standard={
-              brand === undefined
-                ? null
-                : {
-                    brand,
-                    navItems: navItems ?? [],
-                    activeItemId: activeItemId ?? null,
-                    ...(navLabel === undefined ? null : {navLabel}),
-                    ...(search === undefined ? null : {search}),
-                    ...(actions === undefined ? null : {actions}),
-                  }
-            }
-          />
-        ) : brand === undefined ? null : (
-          <AppTopBar
-            brand={brand}
-            navItems={navItems ?? []}
-            activeItemId={activeItemId ?? null}
-            {...(navLabel === undefined ? null : {navLabel})}
-            {...(search === undefined ? null : {search})}
-            {...(actions === undefined ? null : {actions})}
-          />
-        )}
+          <ContextualTopBar header={contextualHeader} standard={standard} />
+        ) : standard ? (
+          <AppTopBar {...standard} />
+        ) : null}
         {notice ? (
           <Row middle between gap="l">
             <StatusMessage message={notice.message} />
