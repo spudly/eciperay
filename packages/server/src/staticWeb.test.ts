@@ -6,7 +6,7 @@ import express from 'express';
 import request from 'supertest';
 
 import {
-  attachWebStatic,
+  attachWebStaticAssets,
   isWebDistAvailable,
   WEB_DIST_DIR,
 } from './staticWeb.js';
@@ -20,100 +20,62 @@ const makeFixtureDist = (): string => {
   writeFileSync(path.join(dir, 'app.js'), 'console.log("bundle");');
   mkdirSync(path.join(dir, 'assets'), {recursive: true});
   writeFileSync(path.join(dir, 'assets', 'logo.svg'), '<svg></svg>');
+  writeFileSync(path.join(dir, 'assets', 'index-abc123.js'), 'console.log(1);');
   return dir;
 };
 
-describe('attachWebStatic', () => {
-  test('serves built assets and SPA fallback for client routes', async () => {
+describe('attachWebStaticAssets (#984 R5: assets only, no SPA fallback)', () => {
+  test('serves built assets', async () => {
     const distDir = makeFixtureDist();
     const app = express();
-    attachWebStatic(app, distDir);
+    attachWebStaticAssets(app, distDir);
 
     const asset = await request(app).get('/app.js');
     expect(asset.status).toBe(200);
     expect(asset.text).toContain('bundle');
 
-    const spa = await request(app).get('/recipes');
-    expect(spa.status).toBe(200);
-    expect(spa.text).toContain('spa');
-
-    const root = await request(app).get('/');
-    expect(root.status).toBe(200);
-    expect(root.text).toContain('spa');
+    const nested = await request(app).get('/assets/logo.svg');
+    expect(nested.status).toBe(200);
   });
 
-  test('serves the consent page with its noindex directive in the initial HTML', async () => {
-    const distDir = mkdtempSync(path.join(tmpdir(), 'eciperay-web-dist-'));
-    writeFileSync(
-      path.join(distDir, 'index.html'),
-      '<!DOCTYPE html><html><head><title>Eciperay</title></head><body>spa</body></html>',
-    );
+  test('caches hashed bundle assets immutably, other files by default', async () => {
+    const distDir = makeFixtureDist();
     const app = express();
-    attachWebStatic(app, distDir);
+    attachWebStaticAssets(app, distDir);
 
-    const consent = await request(app).get('/privacy/consent');
-    expect(consent.status).toBe(200);
-    expect(consent.text).toContain(
-      '<meta name="robots" content="noindex, nofollow" />',
+    const hashed = await request(app).get('/assets/index-abc123.js');
+    expect(hashed.status).toBe(200);
+    expect(hashed.headers['cache-control']).toBe(
+      'public, max-age=31536000, immutable',
     );
 
-    const other = await request(app).get('/recipes');
-    expect(other.status).toBe(200);
-    expect(other.text).not.toContain('name="robots"');
+    const plain = await request(app).get('/app.js');
+    expect(plain.status).toBe(200);
+    expect(plain.headers['cache-control']).not.toContain('immutable');
   });
 
-  test('consent page falls back to the plain index when it has no head to inject into', async () => {
+  test('does not serve the index document for any app route', async () => {
     const distDir = makeFixtureDist();
     const app = express();
-    attachWebStatic(app, distDir);
+    attachWebStaticAssets(app, distDir);
 
-    const consent = await request(app).get('/privacy/consent');
-    expect(consent.status).toBe(200);
-    expect(consent.text).toContain('spa');
-    expect(consent.text).not.toContain('name="robots"');
+    for (const route of ['/', '/recipes', '/privacy/consent']) {
+      const res = await request(app).get(route);
+      expect(res.status).toBe(404);
+      expect(res.text).not.toContain('spa');
+    }
   });
 
-  test('consent page falls back when the index cannot be read', async () => {
-    const distDir = mkdtempSync(path.join(tmpdir(), 'eciperay-web-dist-'));
-    const app = express();
-    attachWebStatic(app, distDir);
-
-    const consent = await request(app).get('/privacy/consent');
-    expect(consent.status).toBe(404);
-  });
-
-  test('does not serve SPA fallback for /api paths', async () => {
+  test('does not serve the index document for HEAD or non-GET requests', async () => {
     const distDir = makeFixtureDist();
     const app = express();
-    app.get('/api/health', (_req, res) => {
-      res.json({status: 'ok'});
-    });
-    attachWebStatic(app, distDir);
+    attachWebStaticAssets(app, distDir);
 
-    const api = await request(app).get('/api/health');
-    expect(api.status).toBe(200);
-    expect(api.body).toEqual({status: 'ok'});
+    const head = await request(app).head('/recipes');
+    expect(head.status).toBe(404);
 
-    const missingApi = await request(app).get('/api/unknown');
-    expect(missingApi.status).toBe(404);
-  });
-
-  test('serves SPA index for HEAD requests on client routes', async () => {
-    const distDir = makeFixtureDist();
-    const app = express();
-    attachWebStatic(app, distDir);
-
-    const res = await request(app).head('/recipes');
-    expect(res.status).toBe(200);
-  });
-
-  test('does not serve SPA fallback for non-GET/HEAD methods', async () => {
-    const distDir = makeFixtureDist();
-    const app = express();
-    attachWebStatic(app, distDir);
-
-    const res = await request(app).post('/recipes');
-    expect(res.status).toBe(404);
+    const post = await request(app).post('/recipes');
+    expect(post.status).toBe(404);
   });
 
   test('isWebDistAvailable reflects whether the default dist directory exists', () => {

@@ -183,7 +183,21 @@ export const appSsrRenderer: AppSsrRenderer = {
             queryClient={queryClient}
             supabase={serverSupabase}
           >
+            {/* hydrate={false}: the provider's default hydration
+                script (window.__staticRouterHydrationData) renders
+                INSIDE this document tree, immediately before
+                Tamagui's portal-host element — the client tree has
+                no script there, so document hydration mismatched
+                on it and React threw #418 on every page (the live
+                e2e failure on PR #1242). The script carries
+                nothing this app needs: every SSR loader returns
+                null (its data travels in the dehydrated query
+                cache in the SSR state element below) and is a
+                no-op under the browser router, so the browser
+                router starting without router hydration data is
+                equivalent. */}
             <StaticRouterProvider
+              hydrate={false}
               router={createAppStaticRouter(context)}
               context={context}
             />

@@ -32,9 +32,9 @@ primary_region = 'iad'
 [env]
   NODE_ENV = 'production'
   HOST = '0.0.0.0'
-  # SSR for public recipe pages (#304) — enabled so PR review apps exercise
-  # the SSR routes before production (#800). Matches fly.toml.
-  SSR_PUBLIC_RECIPE = '1'
+  # Full-app SSR (#984) — enabled so PR review apps exercise the SSR
+  # routes before production (#800). Matches fly.toml.
+  SSR_ENABLED = '1'
   SSR_RENDERER_BUNDLE_PATH = '/app/packages/server/dist-ssr/renderApp.mjs'
 
 [http_service]

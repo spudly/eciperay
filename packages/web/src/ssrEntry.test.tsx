@@ -103,6 +103,18 @@ describe('appSsrRenderer (#984)', () => {
     expect(html).toContain('src="/assets/index-test.js"');
   });
 
+  test('render omits the router hydration script that breaks document hydration', async () => {
+    const html = await renderHtml(makeRequest('http://localhost/privacy'));
+
+    // The StaticRouterProvider hydration script renders inside the
+    // document tree, where the client tree has no matching element:
+    // hydrating the document mismatched on it and React threw #418
+    // on every page (PR #1242's live e2e failure). The app's SSR
+    // data travels in the __ssr_state element instead, so the
+    // document must never carry the router's script.
+    expect(html).not.toContain('__staticRouterHydrationData');
+  });
+
   test('render serializes only a credential-free snapshot of the session', async () => {
     server.use(
       http.get('https://test.supabase.co/auth/v1/user', () =>

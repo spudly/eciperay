@@ -24,8 +24,8 @@ export const attachSeoRoutes = (
   });
 
   // Digital Asset Links (#823): served from the server like
-  // robots.txt so the SPA fallback in staticWeb (registered after
-  // these routes) can never swallow it with index.html, and so the
+  // robots.txt so no later document handling (the SSR handler is
+  // registered after these routes) can ever swallow it, and so the
   // content type is application/json rather than whatever a static
   // file host would infer for a dot-directory path.
   app.get('/.well-known/assetlinks.json', (_req, res) => {

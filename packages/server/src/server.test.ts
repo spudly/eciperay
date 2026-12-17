@@ -27,18 +27,25 @@ describe('createApp', () => {
     expect(res.body).toEqual({status: 'ok'});
   });
 
-  test('serves the built web app when dist is present', async () => {
+  test('serves built web assets when dist is present, with no document fallback (#984 R5)', async () => {
     mkdirSync(WEB_DIST_DIR, {recursive: true});
     writeFileSync(
       path.join(WEB_DIST_DIR, 'index.html'),
       '<!DOCTYPE html><html><body>root</body></html>',
     );
+    writeFileSync(path.join(WEB_DIST_DIR, 'app.js'), 'console.log("root");');
 
     try {
       const app = createApp({serveWeb: true});
-      const res = await request(app).get('/recipes');
-      expect(res.status).toBe(200);
-      expect(res.text).toContain('root');
+      const asset = await request(app).get('/app.js');
+      expect(asset.status).toBe(200);
+      expect(asset.text).toContain('root');
+      // Document requests are the SSR handler's alone: with SSR not
+      // enabled in this app, a page route is a 404, never the built
+      // index.html served as an SPA shell.
+      const page = await request(app).get('/recipes');
+      expect(page.status).toBe(404);
+      expect(page.text).not.toContain('root');
     } finally {
       rmSync(WEB_DIST_DIR, {recursive: true, force: true});
     }
@@ -51,11 +58,12 @@ describe('createApp', () => {
       path.join(WEB_DIST_DIR, 'index.html'),
       '<!DOCTYPE html><html><body>prod</body></html>',
     );
+    writeFileSync(path.join(WEB_DIST_DIR, 'app.js'), 'console.log("prod");');
     process.env['NODE_ENV'] = 'production';
 
     try {
       const app = createApp();
-      const res = await request(app).get('/recipes');
+      const res = await request(app).get('/app.js');
       expect(res.status).toBe(200);
       expect(res.text).toContain('prod');
     } finally {

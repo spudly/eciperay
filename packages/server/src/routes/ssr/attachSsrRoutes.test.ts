@@ -72,7 +72,7 @@ const buildApp = (renderer?: AppSsrRenderer, loader = loadAssets) => {
 };
 
 describe('attachSsrRoutes gate', () => {
-  test('attaches nothing when SSR_PUBLIC_RECIPE is unset and no renderer is injected', async () => {
+  test('attaches nothing when SSR_ENABLED is unset and no renderer is injected', async () => {
     const app = express();
     attachSsrRoutes(app);
     app.use((_req, res) => {
@@ -212,13 +212,15 @@ describe('attachSsrRoutes unified handler', () => {
     expect(res.headers['location']).toBe('/recipe/abc-123/some-slug');
   });
 
-  test('falls through to the SPA when the built document is unavailable', async () => {
+  test('answers a loud 500 when the built document is unavailable (#984 R5)', async () => {
     const res = await request(buildApp(fakeRenderer, loadNoAssets)).get(
       '/privacy',
     );
 
-    expect(res.status).toBe(200);
-    expect(res.text).toContain('SPA fallback');
+    expect(res.status).toBe(500);
+    expect(res.text).toContain('Something went wrong');
+    expect(res.text).not.toContain('SPA fallback');
+    expect(res.headers['cache-control']).toBe('no-store');
   });
 
   test('ignores non-GET/HEAD requests', async () => {
@@ -332,7 +334,7 @@ describe('attachSsrRoutes renderer loading', () => {
   };
 
   test('loads the bundled app renderer named by SSR_RENDERER_BUNDLE_PATH', async () => {
-    process.env['SSR_PUBLIC_RECIPE'] = '1';
+    process.env['SSR_ENABLED'] = '1';
     process.env['SSR_RENDERER_BUNDLE_PATH'] = fileURLToPath(
       new URL('../../test/fixtures/fakeSsrBundle.ts', import.meta.url),
     );
@@ -344,7 +346,7 @@ describe('attachSsrRoutes renderer loading', () => {
   });
 
   test('the bundled renderer redirect result is answered as a redirect', async () => {
-    process.env['SSR_PUBLIC_RECIPE'] = '1';
+    process.env['SSR_ENABLED'] = '1';
     process.env['SSR_RENDERER_BUNDLE_PATH'] = fileURLToPath(
       new URL('../../test/fixtures/fakeSsrBundle.ts', import.meta.url),
     );
@@ -355,26 +357,28 @@ describe('attachSsrRoutes renderer loading', () => {
     expect(res.headers['location']).toBe('/recipe/from-bundle');
   });
 
-  test('falls through to the SPA when the bundle cannot be loaded', async () => {
-    process.env['SSR_PUBLIC_RECIPE'] = '1';
+  test('answers a loud 500 when the bundle cannot be loaded (#984 R5)', async () => {
+    process.env['SSR_ENABLED'] = '1';
     process.env['SSR_RENDERER_BUNDLE_PATH'] = fileURLToPath(
       new URL('../../test/fixtures/no-such-bundle.mjs', import.meta.url),
     );
 
     const res = await request(buildBundleApp()).get('/privacy');
 
-    expect(res.status).toBe(200);
-    expect(res.text).toContain('SPA fallback');
+    expect(res.status).toBe(500);
+    expect(res.text).toContain('Something went wrong');
+    expect(res.text).not.toContain('SPA fallback');
   });
 
-  test('falls through to the SPA when no bundle is configured', async () => {
-    process.env['SSR_PUBLIC_RECIPE'] = '1';
+  test('answers a loud 500 when no bundle is configured (#984 R5)', async () => {
+    process.env['SSR_ENABLED'] = '1';
     delete process.env['SSR_RENDERER_BUNDLE_PATH'];
 
     const res = await request(buildBundleApp()).get('/privacy');
 
-    expect(res.status).toBe(200);
-    expect(res.text).toContain('SPA fallback');
+    expect(res.status).toBe(500);
+    expect(res.text).toContain('Something went wrong');
+    expect(res.text).not.toContain('SPA fallback');
   });
 });
 
