@@ -32,7 +32,7 @@ index 7911284d..416bc180 100644
  
 -    def createConfigTask = tasks.register("create${variant.name.capitalize()}ExpoConfig", Exec) {
 -      description = 'expo-constants: Create app.config.'
-+androidComponents.onVariants { variant ->
++androidComponents.onVariants(androidComponents.selector().all()) { variant ->
 +  def assetsDir = file("$buildDir/generated/assets/expo-constants/${variant.name}")
 +  def configMode = variant.buildType == "debug" || variant.buildType == "debugOptimized" ? "development" : "production"
  
@@ -137,7 +137,7 @@ index 7911284d..416bc180 100644
 -  project.android.libraryVariants.all { variant ->
 -    if (!variant.buildType.debuggable) {
 -      return
-+androidComponents.onVariants { variant ->
++androidComponents.onVariants(androidComponents.selector().all()) { variant ->
 +  if (!variant.debuggable) {
 +    return
 +  }
