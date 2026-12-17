@@ -1,25 +1,13 @@
 // Stories-coverage ratchet for React component modules (#1128, mirroring
-// design-system #1032).
-//
-// Every React component module must have a colocated Storybook story
-// (`<Module>.stories.tsx`, or a variant such as `<Module>.banners.stories.tsx`).
-// This gate enumerates component modules and fails when a colocated story is
-// missing — except for the modules listed in the explicit allowlist
-// (scripts/storiesInventoryAllowlist.json), which records the gaps that
-// existed when the gate landed (2026-12-16 inventory: 151 component modules,
-// 34 with stories, 117 allowlisted gaps). Backfill tranches shrink the
-// allowlist; the gate goes fully strict when it empties. An allowlist entry
-// for a module that now has a story (or no longer exists) is stale and also
-// fails, so the allowlist can only shrink.
-//
-// A component module is a `.tsx` source file in scope (packages/client/src;
-// packages/web/src/components and packages/web/src/pages; packages/app/src
-// components, screens, hosts, navigation and context) that exports a value
-// and renders JSX of its own. Pure type-only modules and pure re-export
-// modules export no local value, and modules that render no JSX of their
-// own (hooks, logic and pass-through modules) contain no JSX — all three
-// are exempt by construction. Test, story and test-utility files are out of
-// scope. Run via root `check:stories-inventory` and CI.
+// design-system #1032): every component module needs a colocated story
+// (`<Module>.stories.tsx` or a variant like `<Module>.banners.stories.tsx`).
+// The gate fails on a missing story except for the allowlisted gaps in
+// scripts/storiesInventoryAllowlist.json (2026-12-16 inventory: 151 modules,
+// 34 with stories, 117 gaps); stale entries also fail, so the list only
+// shrinks as backfill tranches land. A component module is an in-scope
+// `.tsx` file that exports a value and renders its own JSX — type-only,
+// re-export and no-JSX modules are exempt by construction (see the scope
+// constants below). Run via root `check:stories-inventory` and CI.
 
 import {readFileSync, readdirSync} from 'node:fs';
 import {dirname, join} from 'node:path';
