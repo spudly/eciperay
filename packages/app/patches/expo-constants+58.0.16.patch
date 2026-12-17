@@ -1,0 +1,152 @@
+diff --git a/node_modules/expo-constants/scripts/get-app-config-android.gradle b/node_modules/expo-constants/scripts/get-app-config-android.gradle
+index 7911284d..416bc180 100644
+--- a/node_modules/expo-constants/scripts/get-app-config-android.gradle
++++ b/node_modules/expo-constants/scripts/get-app-config-android.gradle
+@@ -1,4 +1,10 @@
+ // Gradle script for generating serialized public app config (from app.config.js/ts or app.json) and bundling it into the APK
++//
++// Migrated from the obsolete `project.android.libraryVariants` API to
++// `androidComponents.onVariants` (AGP 9 removed the legacy variant API;
++// the old script only worked with the deprecated android.newDsl=false
++// opt-out). Patched in by eciperay issue #1139 — drop this patch when
++// expo-constants ships the same migration upstream.
+ 
+ import org.apache.tools.ant.taskdefs.condition.Os
+ 
+@@ -11,75 +17,85 @@ def expoConstantsDir = project.providers.exec {
+ def config = project.hasProperty("react") ? project.react : [];
+ def nodeExecutableAndArgs = config.nodeExecutableAndArgs ?: ["node"]
+ 
+-afterEvaluate {
+-  def expoGradleExtension = gradle.extensions.findByName("expoGradle")
+-  def customProjectRoot = expoGradleExtension?.projectRoot
+-  def projectRoot = file("${customProjectRoot ?: rootProject.projectDir}")
++def expoGradleExtension = gradle.extensions.findByName("expoGradle")
++def customProjectRoot = expoGradleExtension?.projectRoot
++def projectRoot = file("${customProjectRoot ?: rootProject.projectDir}")
+ 
+-  project.android.libraryVariants.all { variant ->
+-    def assetsDir = file("$buildDir/generated/assets/expo-constants/${variant.name}")
+-    def configMode = variant.buildType.name == "debug" || variant.buildType.name == "debugOptimized" ? "development" : "production"
++def androidComponents = project.extensions.findByName("androidComponents")
+ 
+-    def createConfigTask = tasks.register("create${variant.name.capitalize()}ExpoConfig", Exec) {
+-      description = 'expo-constants: Create app.config.'
++androidComponents.onVariants(androidComponents.selector().all()) { variant ->
++  def assetsDir = file("$buildDir/generated/assets/expo-constants/${variant.name}")
++  def configMode = variant.buildType == "debug" || variant.buildType == "debugOptimized" ? "development" : "production"
+ 
+-      doFirst {
+-        assetsDir.deleteDir()
+-        assetsDir.mkdirs()
+-      }
++  def createConfigTask = tasks.register("create${variant.name.capitalize()}ExpoConfig", Exec) {
++    description = 'expo-constants: Create app.config.'
+ 
+-      // Mark the task as always out-of-date so it always runs - ie. regenerate app.config on every build
+-      outputs.upToDateWhen { false }
++    doFirst {
++      assetsDir.deleteDir()
++      assetsDir.mkdirs()
++    }
+ 
+-      // Set up outputs so gradle can cache the result
+-      outputs.dir assetsDir
++    // Mark the task as always out-of-date so it always runs - ie. regenerate app.config on every build
++    outputs.upToDateWhen { false }
+ 
+-      // Switch to project root and generate the app config
+-      workingDir projectRoot
++    // Set up outputs so gradle can cache the result
++    outputs.dir assetsDir
+ 
+-      // The `false` argument turns the fingerprint embed off here: the task below owns it.
+-      if (Os.isFamily(Os.FAMILY_WINDOWS)) {
+-        commandLine("cmd", "/c", *nodeExecutableAndArgs, "$expoConstantsDir/scripts/getAppConfig.js", projectRoot, assetsDir, "android", "false", configMode)
+-      } else {
+-        commandLine(*nodeExecutableAndArgs, "$expoConstantsDir/scripts/getAppConfig.js", projectRoot, assetsDir, "android", "false", configMode)
+-      }
+-    }
++    // Switch to project root and generate the app config
++    workingDir projectRoot
+ 
+-    // Generate app.config at preBuild
+-    variant.preBuildProvider.configure { it.dependsOn(createConfigTask) }
++    // The `false` argument turns the fingerprint embed off here: the task below owns it.
++    if (Os.isFamily(Os.FAMILY_WINDOWS)) {
++      commandLine("cmd", "/c", *nodeExecutableAndArgs, "$expoConstantsDir/scripts/getAppConfig.js", projectRoot, assetsDir, "android", "false", configMode)
++    } else {
++      commandLine(*nodeExecutableAndArgs, "$expoConstantsDir/scripts/getAppConfig.js", projectRoot, assetsDir, "android", "false", configMode)
++    }
++  }
+ 
+-    // Add generated assetsDir into assets.srcDirs
+-    project.android.sourceSets.maybeCreate(variant.name).assets.srcDirs += assetsDir
++  // Generate app.config at preBuild (the legacy variant API's
++  // preBuildProvider has no onVariants equivalent; wire the pre<Variant>Build
++  // task by name instead).
++  tasks.configureEach { task ->
++    if (task.name == "pre${variant.name.capitalize()}Build") {
++      task.dependsOn(createConfigTask)
++    }
+   }
+ 
+-  def fingerprintAssetsDir = file("$buildDir/generated/assets/expo-constants-fingerprint")
++  // Add generated assetsDir into the variant's assets
++  variant.sources.assets.addStaticSourceDirectory(assetsDir.absolutePath)
++}
++
++def fingerprintAssetsDir = file("$buildDir/generated/assets/expo-constants-fingerprint")
+ 
+-  def createFingerprintTask = tasks.register('createExpoFingerprint', Exec) {
+-    description = 'expo-constants: Embed the project fingerprint (app.fingerprint) in debug builds.'
++def createFingerprintTask = tasks.register('createExpoFingerprint', Exec) {
++  description = 'expo-constants: Embed the project fingerprint (app.fingerprint) in debug builds.'
+ 
+-    doFirst {
+-      fingerprintAssetsDir.deleteDir()
+-      fingerprintAssetsDir.mkdirs()
+-    }
++  doFirst {
++    fingerprintAssetsDir.deleteDir()
++    fingerprintAssetsDir.mkdirs()
++  }
+ 
+-    // The fingerprint hashes sources across the whole project, so always regenerate it
+-    outputs.upToDateWhen { false }
+-    outputs.dir fingerprintAssetsDir
++  // The fingerprint hashes sources across the whole project, so always regenerate it
++  outputs.upToDateWhen { false }
++  outputs.dir fingerprintAssetsDir
+ 
+-    workingDir projectRoot
++  workingDir projectRoot
+ 
+-    if (Os.isFamily(Os.FAMILY_WINDOWS)) {
+-      commandLine("cmd", "/c", *nodeExecutableAndArgs, "$expoConstantsDir/scripts/createFingerprintFile.js", projectRoot, fingerprintAssetsDir, "android")
+-    } else {
+-      commandLine(*nodeExecutableAndArgs, "$expoConstantsDir/scripts/createFingerprintFile.js", projectRoot, fingerprintAssetsDir, "android")
+-    }
++  if (Os.isFamily(Os.FAMILY_WINDOWS)) {
++    commandLine("cmd", "/c", *nodeExecutableAndArgs, "$expoConstantsDir/scripts/createFingerprintFile.js", projectRoot, fingerprintAssetsDir, "android")
++  } else {
++    commandLine(*nodeExecutableAndArgs, "$expoConstantsDir/scripts/createFingerprintFile.js", projectRoot, fingerprintAssetsDir, "android")
+   }
++}
+ 
+-  project.android.libraryVariants.all { variant ->
+-    if (!variant.buildType.debuggable) {
+-      return
++androidComponents.onVariants(androidComponents.selector().all()) { variant ->
++  if (!variant.debuggable) {
++    return
++  }
++  tasks.configureEach { task ->
++    if (task.name == "pre${variant.name.capitalize()}Build") {
++      task.dependsOn(createFingerprintTask)
+     }
+-    variant.preBuildProvider.configure { it.dependsOn(createFingerprintTask) }
+-    project.android.sourceSets.maybeCreate(variant.buildType.name).assets.srcDirs += fingerprintAssetsDir
+   }
++  variant.sources.assets.addStaticSourceDirectory(fingerprintAssetsDir.absolutePath)
+ }
