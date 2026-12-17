@@ -173,15 +173,30 @@ const applySsrCachePolicy = (req: Request, res: Response): void => {
 };
 
 /**
+ * Answer a request the SSR layer cannot serve (#984 R5): the SPA
+ * document fallback is retired, so a bundle or document failure is
+ * a loud, non-cacheable 500 — a deploy blocker — never a silently
+ * served client shell.
+ */
+const failSsrUnavailable = (res: Response): void => {
+  if (res.headersSent) {
+    return;
+  }
+  res.set('Cache-Control', 'no-store');
+  res.status(500).type('text/html');
+  res.send('<h1>Something went wrong</h1>');
+};
+
+/**
  * Attach the ONE SSR handler (#984): every GET or HEAD that reaches
  * here is rendered on the server through the web router's static
  * handler (packages/web/src/ssrEntry.tsx) — there is no per-route
- * table and no page is excluded. Gated on SSR_PUBLIC_RECIPE=1 (the
- * existing deployment flag; default off) so the handler stays dark
+ * table and no page is excluded. Gated on SSR_ENABLED=1 (the
+ * deployment flag, renamed from SSR_PUBLIC_RECIPE in R5 now that
+ * SSR covers every route; default off) so the handler stays dark
  * until the deployment enables it. Static assets are served before
- * this handler (server.ts) and the SPA fallback after it, so asset
- * requests never reach the renderer and an SSR miss still lands on
- * the SPA.
+ * this handler (server.ts), so asset requests never reach the
+ * renderer; there is no document fallback after it (R5).
  *
  * The renderer loads lazily from the built bundle named by
  * SSR_RENDERER_BUNDLE_PATH (scripts/buildSsrBundle.ts): a static
@@ -189,19 +204,16 @@ const applySsrCachePolicy = (req: Request, res: Response): void => {
  * source entry is NOT loadable under the server runtime (it needs
  * the bundle's transforms — .po catalogs, import.meta.env, web-first
  * module resolution), so there is deliberately no source fallback.
- * A bundle that fails to load, or a missing built document, falls
- * through to the SPA rather than failing the request. Tests inject
- * a renderer directly.
+ * A bundle that fails to load, or a missing built document, is a
+ * loud 500 (R5, Stephen's Q3 Option A). Tests inject a renderer
+ * directly.
  */
 export const attachSsrRoutes = (
   app: Express,
   loadAssets: SsrDocumentAssetsLoader = loadSsrDocumentAssets,
   injectedRenderer?: AppSsrRenderer,
 ): void => {
-  if (
-    injectedRenderer === undefined &&
-    process.env['SSR_PUBLIC_RECIPE'] !== '1'
-  ) {
+  if (injectedRenderer === undefined && process.env['SSR_ENABLED'] !== '1') {
     return;
   }
 
@@ -235,15 +247,18 @@ export const attachSsrRoutes = (
         } catch (error) {
           logger.error(
             {err: error},
-            'SSR renderer bundle failed to load; falling through to the SPA',
+            'SSR renderer bundle failed to load; answering a loud 500 (no SPA fallback, #984 R5)',
           );
-          next();
+          failSsrUnavailable(res);
           return;
         }
       }
       const assets = await loadAssets();
       if (!assets) {
-        next();
+        logger.error(
+          'SSR document assets unavailable; answering a loud 500 (no SPA fallback, #984 R5)',
+        );
+        failSsrUnavailable(res);
         return;
       }
       const request: AppSsrRequest = {
