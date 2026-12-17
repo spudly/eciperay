@@ -3,7 +3,7 @@ import type {Voice} from '@spudly/ui';
 // The recipe-form widget voices, split from voiceWidgets.ts so each
 // file stays under the max-lines limit (the v17 voice surface made
 // voiceWidgets outgrow it, #891).
-export const voiceWidgetRecipes: Pick<Voice, 'recipeImageView' | 'recipeIngredientListView' | 'recipeIngredientRowView' | 'recipeInstructionListView' | 'recipeInstructionRowView' | 'recipeTipsEditorView' | 'recipePendingImageView' | 'recipeImageCropView' | 'recipeIngredientLinksView' | 'recipeIngredientLinkingView' | 'recipeTipRowView'> = {
+export const voiceWidgetRecipes: Pick<Voice, 'recipeImageView' | 'recipeIngredientListView' | 'recipeIngredientRowView' | 'recipeInstructionListView' | 'recipeInstructionRowView' | 'recipeTipsEditorView' | 'recipePendingImageView' | 'recipeImageCropView' | 'recipeIngredientLinksView' | 'recipeIngredientLinkingView' | 'recipeTipRowView' | 'recipeReferencePickerView'> = {
   recipeImageView: {
     label: 'Recipe image',
     emptyMessage:
@@ -25,6 +25,13 @@ export const voiceWidgetRecipes: Pick<Voice, 'recipeImageView' | 'recipeIngredie
     addIngredientLabel: 'Add ingredient',
     addHeadingLabel: '+ Add heading',
     addHeadingAccessibilityLabel: 'Add ingredient heading',
+    addRecipeReferenceLabel: '+ Add recipe',
+    addRecipeReferenceAccessibilityLabel: 'Add recipe reference',
+  },
+  recipeReferencePickerView: {
+    searchPlaceholder: 'Search recipes\u2026',
+    searchLabel: 'Search recipes',
+    emptyMessage: 'No recipes match your search.',
   },
   recipeIngredientRowView: {
     quantityPlaceholder: 'Qty',
@@ -40,6 +47,11 @@ export const voiceWidgetRecipes: Pick<Voice, 'recipeImageView' | 'recipeIngredie
     headingPlaceholder: 'Group heading',
     removeHeadingLabel: (position: number) =>
       `Remove ingredient heading ${position}`,
+    referenceServingsLabel: (position: number) =>
+      `Recipe reference ${position} servings`,
+    referenceServingsPlaceholder: 'Servings',
+    removeReferenceLabel: (position: number) =>
+      `Remove recipe reference ${position}`,
   },
   recipeInstructionListView: {
     label: 'Instructions',

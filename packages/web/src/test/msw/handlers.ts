@@ -216,6 +216,11 @@ export const handlers = [
     return HttpResponse.json([feedRecipe].slice(offset, offset + limit));
   }),
   http.get(`${API}/api/discovery/following`, () => HttpResponse.json([])),
+  // The viewer's hidden and show-less lists (#794 T4): the discovery
+  // card actions load both to derive their pressed states; the
+  // default viewer has hidden and shown-less nothing.
+  http.get(`${API}/api/discovery/hidden`, () => HttpResponse.json([])),
+  http.get(`${API}/api/discovery/show-less`, () => HttpResponse.json([])),
   http.get(`${API}/api/public/recipes/:id`, ({params}) => {
     const {userId: _userId, ...publicRecipe} = recipe;
     return HttpResponse.json({
@@ -837,7 +842,6 @@ export const handlers = [
     () => new HttpResponse(null, {status: 204}),
   ),
   http.get(`${API}/api/discovery/saved`, () => HttpResponse.json([])),
-  http.get(`${API}/api/discovery/show-less`, () => HttpResponse.json([])),
   http.delete(`${API}/api/discovery/recipes/:id/show-less`, () =>
     HttpResponse.json(null, {status: 204}),
   ),

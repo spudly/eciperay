@@ -94,6 +94,12 @@ describe('eciperayVoice', () => {
     expect(eciperayVoice.recipeIngredientRowView.removeHeadingLabel(2)).toBe(
       'Remove ingredient heading 2',
     );
+    expect(
+      eciperayVoice.recipeIngredientRowView.referenceServingsLabel(2),
+    ).toBe('Recipe reference 2 servings');
+    expect(eciperayVoice.recipeIngredientRowView.removeReferenceLabel(2)).toBe(
+      'Remove recipe reference 2',
+    );
     expect(eciperayVoice.recipeInstructionRowView.headingLabel(3)).toBe(
       'Section heading 3',
     );
