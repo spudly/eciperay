@@ -29,7 +29,13 @@ const storySupabase = {
         // Never resolves: the story's state comes from initialSession.
       }),
     onAuthStateChange: () => ({
-      data: {subscription: {unsubscribe: () => undefined}},
+      data: {
+        subscription: {
+          unsubscribe: () => {
+            // Inert: the fake subscription has nothing to tear down.
+          },
+        },
+      },
     }),
   },
 } as unknown as SupabaseClient;
