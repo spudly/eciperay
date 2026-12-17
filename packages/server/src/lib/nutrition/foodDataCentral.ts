@@ -33,7 +33,7 @@ type FdcFoodNutrient = {
   unitName?: string;
 };
 
-export type FdcFoodPortion = {
+type FdcFoodPortion = {
   amount?: number;
   gramWeight?: number;
   portionDescription?: string;
