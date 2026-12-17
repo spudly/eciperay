@@ -1,4 +1,4 @@
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useMutation, useQueryClient} from '@tanstack/react-query';
 
 import type {EciperayClient} from './createEciperayClient.js';
 import {
@@ -16,6 +16,7 @@ import {
 } from './invalidateDiscoveryQueries.js';
 import {queryKeys} from './queryKeys.js';
 import {useAnalyticsLogger} from './useAnalyticsLogger.js';
+import {useDiscoveryLists} from './useDiscoveryLists.js';
 
 export type {
   DiscoveryActionItem,
@@ -100,62 +101,6 @@ const useDiscoveryCardMutations = (
   return {...saveHide, ...follow};
 };
 
-type DiscoveryLists = {
-  savedRecipes: Awaited<ReturnType<EciperayClient['discovery']['listSaved']>>;
-  savedRecipeIds: Set<string>;
-  hiddenRecipeIds: Set<string>;
-  showLessRecipeIds: Set<string>;
-  followingIds: Set<string>;
-};
-
-const useDiscoveryLists = (
-  client: EciperayClient,
-  userId: string,
-  enabled: boolean,
-): DiscoveryLists => {
-  const savedQuery = useQuery({
-    queryKey: queryKeys.savedRecipes(userId),
-    queryFn: () => client.discovery.listSaved({limit: 100}),
-    enabled,
-  });
-  const followingQuery = useQuery({
-    queryKey: queryKeys.following(userId),
-    queryFn: () => client.discovery.listFollowing(),
-    enabled,
-  });
-  // The tile toggles' pressed states (#794 tranche 4, DS #1205): the
-  // hidden and show-less lists are what make Not interested and Show
-  // less render pressed, the same way the saved list drives Save.
-  const hiddenQuery = useQuery({
-    queryKey: queryKeys.hiddenRecipes(userId),
-    queryFn: () => client.discovery.listHidden({limit: 100}),
-    enabled,
-  });
-  const showLessQuery = useQuery({
-    queryKey: queryKeys.showLess(userId),
-    queryFn: () => client.discovery.listShowLess(),
-    enabled,
-  });
-  const savedRecipes = savedQuery.data ?? [];
-  const savedRecipeIds = new Set(savedRecipes.map(saved => saved.recipeId));
-  const hiddenRecipeIds = new Set(
-    (hiddenQuery.data ?? []).map(hidden => hidden.recipeId),
-  );
-  const showLessRecipeIds = new Set(
-    (showLessQuery.data ?? []).map(item => item.sourceRecipeId),
-  );
-  const followingIds = new Set(
-    (followingQuery.data ?? []).map(follow => follow.followeeId),
-  );
-  return {
-    savedRecipes,
-    savedRecipeIds,
-    hiddenRecipeIds,
-    showLessRecipeIds,
-    followingIds,
-  };
-};
-
 /**
  * Discovery card actions (#794 tranche 2): Save/Unsave, Not interested,
  * Show less like this, and Follow/Unfollow, wired once so hosts pass
@@ -189,12 +134,5 @@ export const useDiscoveryCardActions = ({
       followingIds: lists.followingIds,
       handlers,
     });
-  return {
-    savedRecipes: lists.savedRecipes,
-    savedRecipeIds: lists.savedRecipeIds,
-    hiddenRecipeIds: lists.hiddenRecipeIds,
-    showLessRecipeIds: lists.showLessRecipeIds,
-    followingIds: lists.followingIds,
-    actionsFor,
-  };
+  return {...lists, actionsFor};
 };

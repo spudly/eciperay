@@ -14,11 +14,7 @@ import type {UseMutationResult} from '@tanstack/react-query';
  * profile for the follow toggle. Declared as literals here so the
  * client package never imports the DS; each name is a DS `IconName`.
  */
-export type DiscoveryCardActionIcon =
-  | 'bookmark'
-  | 'thumbsDown'
-  | 'trash'
-  | 'profile';
+type DiscoveryCardActionIcon = 'bookmark' | 'thumbsDown' | 'trash' | 'profile';
 
 export type DiscoveryCardActionData = {
   id: string;
@@ -99,41 +95,60 @@ export const createActionHandlers = (
   },
 });
 
+const buildSaveAction = (
+  params: BuildActionsParams,
+  isSaved: boolean,
+): DiscoveryCardActionData => {
+  const {item, labels, handlers} = params;
+  return {
+    id: 'save',
+    label: isSaved ? labels.unsave : labels.save,
+    icon: 'bookmark',
+    pressed: isSaved,
+    onSelect: () => {
+      handlers.toggleSave(item, isSaved);
+    },
+  };
+};
+
+const buildHideAction = (
+  params: BuildActionsParams,
+): DiscoveryCardActionData => {
+  const {item, labels, handlers} = params;
+  return {
+    id: 'not-interested',
+    label: labels.notInterested,
+    icon: 'thumbsDown',
+    pressed: params.hiddenRecipeIds.has(item.id),
+    onSelect: () => {
+      handlers.hide(item);
+    },
+  };
+};
+
+const buildShowLessAction = (
+  params: BuildActionsParams,
+): DiscoveryCardActionData => {
+  const {item, labels, handlers} = params;
+  return {
+    id: 'show-less',
+    label: labels.showLess,
+    icon: 'trash',
+    pressed: params.showLessRecipeIds.has(item.id),
+    onSelect: () => {
+      handlers.showLess(item);
+    },
+  };
+};
+
 const buildBaseActions = (
   params: BuildActionsParams,
   isSaved: boolean,
-): DiscoveryCardActionData[] => {
-  const {item, labels, handlers} = params;
-  return [
-    {
-      id: 'save',
-      label: isSaved ? labels.unsave : labels.save,
-      icon: 'bookmark',
-      pressed: isSaved,
-      onSelect: () => {
-        handlers.toggleSave(item, isSaved);
-      },
-    },
-    {
-      id: 'not-interested',
-      label: labels.notInterested,
-      icon: 'thumbsDown',
-      pressed: params.hiddenRecipeIds.has(item.id),
-      onSelect: () => {
-        handlers.hide(item);
-      },
-    },
-    {
-      id: 'show-less',
-      label: labels.showLess,
-      icon: 'trash',
-      pressed: params.showLessRecipeIds.has(item.id),
-      onSelect: () => {
-        handlers.showLess(item);
-      },
-    },
-  ];
-};
+): DiscoveryCardActionData[] => [
+  buildSaveAction(params, isSaved),
+  buildHideAction(params),
+  buildShowLessAction(params),
+];
 
 export const buildDiscoveryCardActions = (
   params: BuildActionsParams,
