@@ -487,3 +487,72 @@ describe('refreshRecipeNutrition component expansion (#1063 tranche 2)', () => {
     expect(updateCall?.[1]?.[1]).toBeCloseTo(15);
   });
 });
+
+describe('refreshRecipeNutrition partial totals (#1276)', () => {
+  test('persists partial (not ready) when an ingredient is skipped', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([versionRow()]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {id: 'ing-1', kind: 'ingredient', nutrition_id: null, name: 'Broth', quantity: 100, unit: 'g'},
+          {id: 'ing-2', kind: 'ingredient', nutrition_id: null, name: 'Garlic', quantity: 3, unit: 'cloves'},
+        ]),
+      )
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          versionRow({
+            calories: 25, protein_g: 2.5, carbs_g: 1, fat_g: 0.5, fiber_g: 0,
+            sugar_g: 0.5, sodium_mg: 200, prepared_weight_g: 100,
+            satiety_score: 70, nutrition_status: 'partial',
+            nutrition_disclaimer: 'Partial totals: 1 ingredient could not be counted',
+            nutrition_updated_at: '2024-01-01T00:00:00.000Z',
+            nutrition_has_ai_estimate: false,
+          }),
+        ]),
+      );
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {resolve: resolveBroth});
+    expect(result?.status).toBe('partial');
+    const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
+    expect(updateCall?.[1]?.at(-1)).toBe('partial');
+    expect(updateCall?.[1]?.[10]).toContain('Partial totals: 1 ingredient could not be counted');
+  });
+
+  test('counts a count-unit egg so it cannot silently drop out (#1276 Sola case)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([versionRow({servings: 1})]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {id: 'ing-1', kind: 'ingredient', nutrition_id: null, name: 'Egg', quantity: 1, unit: null},
+        ]),
+      )
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          versionRow({
+            servings: 1, calories: 71.5, protein_g: 6.3, carbs_g: 0.55, fat_g: 4.75,
+            fiber_g: 0, sugar_g: 0.55, sodium_mg: 35, prepared_weight_g: 50,
+            satiety_score: 70, nutrition_status: 'ready', nutrition_disclaimer: 'x',
+            nutrition_updated_at: '2024-01-01T00:00:00.000Z', nutrition_has_ai_estimate: false,
+          }),
+        ]),
+      );
+    const eggRow = storedRow({caloriesKcal: 143, proteinG: 12.6, carbsG: 1.1, fatG: 9.5, sodiumMg: 70, sugarG: 1.1});
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {
+      resolve: async () => ({row: eggRow, origin: 'cache' as const, sourceErrors: []}),
+    });
+    expect(result?.status).toBe('ready');
+    const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
+    // 1 egg = 50 g at 143 kcal / 12.6 g protein per 100 g.
+    expect(updateCall?.[1]?.[1]).toBeCloseTo(71.5);
+    expect(updateCall?.[1]?.[2]).toBeCloseTo(6.3);
+    expect(updateCall?.[1]?.at(-1)).toBe('ready');
+  });
+});

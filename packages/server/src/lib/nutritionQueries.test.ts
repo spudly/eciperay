@@ -127,8 +127,10 @@ describe('nutrition query helpers', () => {
     expect(queryFn).toHaveBeenCalledWith(GET_VERSION_INGREDIENTS_SQL, ['v1']);
     expect(queryFn).toHaveBeenCalledWith(SET_NUTRITION_PENDING_SQL, ['v1']);
     expect(queryFn).toHaveBeenCalledWith(SET_NUTRITION_FAILED_SQL, ['v1']);
+    // #1276: status is parameterized so a refresh with skipped
+    // ingredients can persist 'partial' instead of always 'ready'.
     expect(UPDATE_VERSION_NUTRITION_SQL).toContain(
-      "nutrition_status = 'ready'",
+      'nutrition_status = $14',
     );
   });
 

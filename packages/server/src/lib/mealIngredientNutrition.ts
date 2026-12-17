@@ -97,6 +97,7 @@ export const estimateMealIngredientNutrition = async (
         grams: unitToGrams(
           ingredient.quantity ?? null,
           ingredient.unit ?? null,
+          ingredient.name,
         ),
         provenance: resolved.row.provenance,
       },

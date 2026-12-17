@@ -115,7 +115,7 @@ export const UPDATE_VERSION_NUTRITION_SQL = `
       sodium_mg = $8,
       prepared_weight_g = $9,
       satiety_score = $10,
-      nutrition_status = 'ready',
+      nutrition_status = $14,
       nutrition_disclaimer = $11,
       nutrition_has_ai_estimate = $12,
       nutrition_has_off = $13,
@@ -127,7 +127,7 @@ export const mapRowToNutritionInfo = (
   row: VersionNutritionRow,
 ): NutritionInfo | null => {
   if (
-    row.nutrition_status !== 'ready' ||
+    (row.nutrition_status !== 'ready' && row.nutrition_status !== 'partial') ||
     typeof row.calories !== 'number' ||
     typeof row.protein_g !== 'number' ||
     typeof row.carbs_g !== 'number' ||
@@ -151,7 +151,7 @@ export const mapRowToNutritionInfo = (
     preparedWeightG: roundNutritionWhole(row.prepared_weight_g),
     disclaimer: row.nutrition_disclaimer ?? '',
     satietyScore: row.satiety_score,
-    status: 'ready',
+    status: row.nutrition_status === 'partial' ? 'partial' : 'ready',
     containsAiEstimate: row.nutrition_has_ai_estimate ?? true,
     containsOffValues: row.nutrition_has_off ?? false,
   };

@@ -1,4 +1,4 @@
-export type NutritionStatus = 'pending' | 'ready' | 'failed';
+export type NutritionStatus = 'pending' | 'ready' | 'partial' | 'failed';
 
 /** Per-serving nutrition stored on a recipe version, plus whole-recipe weight. */
 export type NutritionInfo = {
