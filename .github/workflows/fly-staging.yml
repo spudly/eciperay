@@ -1,0 +1,194 @@
+name: Fly Staging
+
+# Manually-dispatched staging deploys on Fly.io, backing the staging
+# pool (issue #979): three persistent slots — eciperay-stage-1,
+# eciperay-stage-2, eciperay-stage-3 — that any ref can be deployed to
+# on demand, so signed-in screenshots and manual tests can run against
+# the Supabase QA dataset without touching production, the persistent
+# preview (eciperay-next), or the per-PR review apps.
+#
+# Why a workflow: the pool apps can only be provisioned from here. The
+# agents that manage the pool hold no Fly token, and the apps' runtime
+# secret values exist only as GitHub Actions secrets — so app creation,
+# secret setup, and deploys all run in Actions, where both already live.
+# Secrets are only ever referenced by name below, never printed.
+#
+# Usage: Actions > Fly Staging > Run workflow — pick a slot (1/2/3) and
+# the ref to deploy. The app is created on first use; later runs
+# redeploy in place. URL: https://eciperay-stage-<slot>.fly.dev
+#
+# Config, build args, and secret mappings mirror fly-review.yml /
+# fly.preview.toml's flow (fly.review.toml, QA dataset, org token);
+# only the trigger, the target app, and the deployed ref differ.
+
+on:
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: Staging slot to deploy to
+        required: true
+        type: choice
+        options:
+          - '1'
+          - '2'
+          - '3'
+      ref:
+        description: Git ref to deploy
+        required: true
+        default: master
+        type: string
+
+env:
+  FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+  STAGING_APP: eciperay-stage-${{ inputs.slot }}
+  STAGING_URL: https://eciperay-stage-${{ inputs.slot }}.fly.dev
+
+# A newer dispatch to the same slot supersedes an in-flight one — a
+# slot only ever needs to run the latest requested ref.
+concurrency:
+  group: fly-staging-${{ inputs.slot }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Deploy staging slot
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      # github.sha names the default-branch commit a dispatch runs
+      # from, not the checked-out ref — record the real one for the
+      # GITHUB_SHA build arg below.
+      - name: Record deployed SHA
+        id: checkout_sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Flyctl
+        uses: superfly/flyctl-actions/setup-flyctl@master
+
+      # The server cannot start without Supabase credentials (it
+      # creates the client at import time), so fail fast with a clear
+      # message instead of deploying a staging app that can only
+      # crash-loop. Same validation as fly-review.yml.
+      - name: Validate required preview secrets
+        env:
+          PREVIEW_DATABASE_URL: ${{ secrets.PREVIEW_DATABASE_URL }}
+          PREVIEW_SUPABASE_URL: ${{ secrets.PREVIEW_SUPABASE_URL }}
+          PREVIEW_SUPABASE_SECRET_KEY:
+            ${{ secrets.PREVIEW_SUPABASE_SECRET_KEY }}
+          PREVIEW_VITE_SUPABASE_URL: ${{ secrets.PREVIEW_VITE_SUPABASE_URL }}
+          PREVIEW_VITE_SUPABASE_ANON_KEY:
+            ${{ secrets.PREVIEW_VITE_SUPABASE_ANON_KEY }}
+        run: |
+          missing=0
+          for name in PREVIEW_DATABASE_URL PREVIEW_SUPABASE_URL \
+            PREVIEW_SUPABASE_SECRET_KEY PREVIEW_VITE_SUPABASE_URL \
+            PREVIEW_VITE_SUPABASE_ANON_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name repository secret is not set — the staging app cannot run against the QA dataset without it."
+              missing=1
+            fi
+          done
+          exit $missing
+
+      # The org token creates apps in its org (the same path
+      # fly-preview.yml uses for eciperay-next); created once, then
+      # every later dispatch takes the "already exists" path.
+      - name: Create staging app if missing
+        run: |
+          if flyctl status --app "$STAGING_APP" >/dev/null 2>&1; then
+            echo "Fly app $STAGING_APP already exists."
+          else
+            echo "Creating Fly app $STAGING_APP..."
+            flyctl apps create "$STAGING_APP"
+          fi
+
+      # Runtime secrets mirror fly-review.yml's mapping. Each is set
+      # only when its source secret is non-empty — an unset optional
+      # secret (CRAWLBASE_TOKEN) is skipped, never written empty. The
+      # two literals are the same pins the review/preview flows use.
+      # Staged (--stage) so setting secrets does not boot machines
+      # against the old image: the deploy below applies them.
+      - name: Set staging runtime secrets
+        env:
+          DATABASE_URL: ${{ secrets.PREVIEW_DATABASE_URL }}
+          SUPABASE_URL: ${{ secrets.PREVIEW_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.PREVIEW_SUPABASE_SECRET_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
+          PADDLE_API_KEY: ${{ secrets.PADDLE_API_KEY }}
+          PADDLE_WEBHOOK_SECRET: ${{ secrets.PADDLE_WEBHOOK_SECRET }}
+          CRAWLBASE_TOKEN: ${{ secrets.CRAWLBASE_TOKEN }}
+        run: |
+          secrets_to_set=(
+            "POSTHOG_HOST=https://a.eciperay.com"
+            "PADDLE_ENVIRONMENT=sandbox"
+          )
+          [ -n "${DATABASE_URL:-}" ] && secrets_to_set+=("DATABASE_URL=${DATABASE_URL}")
+          [ -n "${SUPABASE_URL:-}" ] && secrets_to_set+=("SUPABASE_URL=${SUPABASE_URL}")
+          [ -n "${SUPABASE_SECRET_KEY:-}" ] && secrets_to_set+=("SUPABASE_SECRET_KEY=${SUPABASE_SECRET_KEY}")
+          [ -n "${ANTHROPIC_API_KEY:-}" ] && secrets_to_set+=("ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}")
+          [ -n "${OPENAI_API_KEY:-}" ] && secrets_to_set+=("OPENAI_API_KEY=${OPENAI_API_KEY}")
+          [ -n "${POSTHOG_KEY:-}" ] && secrets_to_set+=("POSTHOG_KEY=${POSTHOG_KEY}")
+          [ -n "${PADDLE_API_KEY:-}" ] && secrets_to_set+=("PADDLE_API_KEY=${PADDLE_API_KEY}")
+          [ -n "${PADDLE_WEBHOOK_SECRET:-}" ] && secrets_to_set+=("PADDLE_WEBHOOK_SECRET=${PADDLE_WEBHOOK_SECRET}")
+          [ -n "${CRAWLBASE_TOKEN:-}" ] && secrets_to_set+=("CRAWLBASE_TOKEN=${CRAWLBASE_TOKEN}")
+          flyctl secrets set --app "$STAGING_APP" --stage "${secrets_to_set[@]}"
+
+      # Build args mirror fly-review.yml exactly (preview values for
+      # the Supabase pair). The Dockerfile mounts NODE_AUTH_TOKEN as a
+      # BuildKit secret for the npm ci that fetches @spudly/ui from
+      # GitHub Packages — the same PACKAGES_READ_TOKEN secret the
+      # release workflow uses.
+      - name: Deploy staging
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+          VITE_SUPABASE_URL: ${{ secrets.PREVIEW_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.PREVIEW_VITE_SUPABASE_ANON_KEY }}
+          VITE_POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
+          VITE_POSTHOG_HOST: ${{ secrets.VITE_POSTHOG_HOST }}
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+        run: |
+          flyctl deploy --remote-only \
+            --config fly.review.toml \
+            --app "$STAGING_APP" \
+            --build-arg "VITE_API_BASE_URL=/api" \
+            --build-arg "VITE_SUPABASE_URL=$VITE_SUPABASE_URL" \
+            --build-arg "VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY" \
+            --build-arg "VITE_POSTHOG_KEY=$VITE_POSTHOG_KEY" \
+            --build-arg "VITE_POSTHOG_HOST=$VITE_POSTHOG_HOST" \
+            --build-arg "POSTHOG_API_KEY=$POSTHOG_API_KEY" \
+            --build-arg "POSTHOG_PROJECT_ID=$POSTHOG_PROJECT_ID" \
+            --build-arg "POSTHOG_API_HOST=https://us.posthog.com" \
+            --build-arg "GITHUB_SHA=${{ steps.checkout_sha.outputs.sha }}" \
+            --build-secret "NODE_AUTH_TOKEN=$NODE_AUTH_TOKEN"
+
+      # flyctl reports success once machines update, even if the app
+      # then crash-loops — verify it actually serves before reporting
+      # the URL. Machines scale to zero and the release command runs
+      # migrations first, so allow up to ~4 minutes.
+      - name: Verify staging health
+        run: |
+          for i in $(seq 1 24); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 "$STAGING_URL/api/health" || true)
+            echo "Attempt $i: HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 10
+          done
+          echo "::error::Staging at $STAGING_URL did not return 200 from /api/health."
+          exit 1
+
+      - name: Report staging URL
+        if: success()
+        run: |
+          echo "Staging slot ${{ inputs.slot }}: $STAGING_URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deployed ref '${{ inputs.ref }}' (${{ steps.checkout_sha.outputs.sha }}) to $STAGING_URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "Staging URL: $STAGING_URL"
