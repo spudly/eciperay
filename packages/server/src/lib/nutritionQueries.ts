@@ -2,6 +2,13 @@ import type {NutritionInfo, NutritionStatus} from '@eciperay/types';
 
 import {query as defaultQuery} from '../db/query.js';
 
+import {
+  roundNullableOneDecimal,
+  roundNullableWhole,
+  roundNutritionOneDecimal,
+  roundNutritionWhole,
+} from './nutrition/roundNutrition.js';
+
 type QueryFn = typeof defaultQuery;
 
 export type VersionNutritionRow = {
@@ -130,16 +137,18 @@ export const mapRowToNutritionInfo = (
   ) {
     return null;
   }
+  // Round at the mapping layer (#1271) so rows stored before the
+  // storage-side rounding landed also serve label-style values.
   return {
     servings: row.servings,
-    calories: row.calories,
-    proteinG: row.protein_g,
-    carbsG: row.carbs_g,
-    fatG: row.fat_g,
-    fiberG: row.fiber_g,
-    sugarG: row.sugar_g,
-    sodiumMg: row.sodium_mg,
-    preparedWeightG: row.prepared_weight_g,
+    calories: roundNutritionWhole(row.calories),
+    proteinG: roundNutritionOneDecimal(row.protein_g),
+    carbsG: roundNutritionOneDecimal(row.carbs_g),
+    fatG: roundNutritionOneDecimal(row.fat_g),
+    fiberG: roundNullableOneDecimal(row.fiber_g),
+    sugarG: roundNullableOneDecimal(row.sugar_g),
+    sodiumMg: roundNullableWhole(row.sodium_mg),
+    preparedWeightG: roundNutritionWhole(row.prepared_weight_g),
     disclaimer: row.nutrition_disclaimer ?? '',
     satietyScore: row.satiety_score,
     status: 'ready',

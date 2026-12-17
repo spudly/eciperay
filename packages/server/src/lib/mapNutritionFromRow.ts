@@ -6,6 +6,11 @@ import type {
 } from '@eciperay/types';
 
 import {
+  roundNullableOneDecimal,
+  roundNutritionOneDecimal,
+  roundNutritionWhole,
+} from './nutrition/roundNutrition.js';
+import {
   mapRowToNutritionInfo,
   type VersionNutritionRow,
 } from './nutritionQueries.js';
@@ -49,11 +54,15 @@ export const mapNutritionSummary = (
 ): RecipeNutritionSummary => ({
   satietyScore: row.satiety_score ?? null,
   nutritionStatus: row.nutrition_status satisfies NutritionStatus | null,
-  calories: row.calories ?? null,
-  proteinG: row.protein_g ?? null,
-  carbsG: row.carbs_g ?? null,
-  fatG: row.fat_g ?? null,
-  fiberG: row.fiber_g ?? null,
+  // Same label rounding as the detail mapping (#1271), so list and
+  // detail surfaces never disagree on a recipe's values.
+  calories:
+    row.calories === null ? null : roundNutritionWhole(row.calories),
+  proteinG:
+    row.protein_g === null ? null : roundNutritionOneDecimal(row.protein_g),
+  carbsG: row.carbs_g === null ? null : roundNutritionOneDecimal(row.carbs_g),
+  fatG: row.fat_g === null ? null : roundNutritionOneDecimal(row.fat_g),
+  fiberG: roundNullableOneDecimal(row.fiber_g ?? null),
 });
 
 export const mapNutritionInfoFromDetailRow = (
