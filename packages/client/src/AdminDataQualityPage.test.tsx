@@ -80,6 +80,47 @@ describe('AdminDataQualityPage (#993)', () => {
     expect(screen.getAllByText('cook@example.com').length).toBeGreaterThan(0);
   });
 
+  test('requests row thumbnails through the resize API at thumbnail width (#1270)', async () => {
+    const bucketUrl =
+      'https://project.supabase.co/storage/v1/object/public/recipe-images/recipe-9/photo.jpg';
+    const rows: AdminDataQualityRow[] = [
+      {
+        recipeId: 'recipe-bucket',
+        versionId: 'version-bucket',
+        title: 'Bucket Photo Stew',
+        ownerEmail: 'bucket@example.com',
+        visibility: 'private',
+        imageUrl: bucketUrl,
+        provenance: {source: 'original', detail: null},
+        warnings: [],
+        issues: ['never-linked'],
+      },
+      {
+        recipeId: 'recipe-external',
+        versionId: 'version-external',
+        title: 'External Photo Soup',
+        ownerEmail: 'external@example.com',
+        visibility: 'private',
+        imageUrl: 'https://example.com/soup.jpg',
+        provenance: {source: 'original', detail: null},
+        warnings: [],
+        issues: ['never-linked'],
+      },
+    ];
+    const {container} = await renderWithProviders(
+      <AdminDataQualityPage rows={rows} {...noopHandlers} />,
+    );
+    const srcs = Array.from(container.querySelectorAll('img')).map(img =>
+      img.getAttribute('src'),
+    );
+    expect(srcs).toContain(
+      '/api/images/resize?path=recipe-9%2Fphoto.jpg&w=64',
+    );
+    expect(srcs).not.toContain(bucketUrl);
+    // Non-bucket images pass through untouched, as before.
+    expect(srcs).toContain('https://example.com/soup.jpg');
+  });
+
   test('renders missing-step warning labels with and without a step number (#1083)', async () => {
     const rows: AdminDataQualityRow[] = [
       {

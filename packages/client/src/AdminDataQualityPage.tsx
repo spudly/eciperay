@@ -26,6 +26,7 @@ import {
   AdminDataQualityNutritionMatchesSection,
   type AdminDataQualityNutritionMatch,
 } from './AdminDataQualityNutritionMatches.js';
+import {resizedImageUrl} from './resizedImageUrl.js';
 
 /**
  * AdminDataQualityPage (#993, DS #1137 migration; inlined #1119): the admin
@@ -424,19 +425,27 @@ export type AdminDataQualityPageProps = {
 
 type AdminDataQualityRowHeaderProps = {row: AdminDataQualityRow};
 
+/**
+ * The row Thumbnail's rendered size (#1270): the DS `Thumbnail`
+ * `row` variant is a 64px square, so the resize API is asked for
+ * exactly that width instead of downloading the full-size original.
+ */
+const ROW_THUMBNAIL_WIDTH = 64;
+
 const AdminDataQualityRowHeader: FC<AdminDataQualityRowHeaderProps> = ({
   row,
 }) => {
+  const thumbnailSrc = resizedImageUrl(row.imageUrl, ROW_THUMBNAIL_WIDTH);
   return (
     <>
       <Row
         gap="m"
         wrap
       >
-        {row.imageUrl ? (
+        {thumbnailSrc ? (
           <Thumbnail
             variant="row"
-            src={row.imageUrl}
+            src={thumbnailSrc}
             accessibilityLabel={row.title}
           />
         ) : null}
