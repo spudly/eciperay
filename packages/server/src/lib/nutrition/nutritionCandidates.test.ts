@@ -106,6 +106,7 @@ describe('listNutritionCandidates', () => {
         sourceBrand: 'Nutella',
         matchedName: 'Hazelnut spread',
         score: 0.5,
+        portions: [],
         values: {
           caloriesKcal: 539,
           proteinG: 6.3,

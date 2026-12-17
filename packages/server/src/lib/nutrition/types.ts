@@ -26,6 +26,18 @@ export type IngredientNutritionProvenance =
   | 'open_food_facts'
   | 'ai-estimate';
 
+/**
+ * One count portion from a source entry (#1279): `label` is the
+ * source's own portion description ("1 slice", "clove, large",
+ * "1 slice (28 g)"), `grams` is the gram weight of ONE such portion
+ * as the source states it (USDA gramWeight for amount 1, OFF serving
+ * size). Label normalization happens at conversion time.
+ */
+export type NutritionPortion = {
+  label: string;
+  grams: number;
+};
+
 /** One source entry, mapped from a raw USDA or OFF payload. */
 export type NutritionCandidate = {
   provenance: Exclude<IngredientNutritionProvenance, 'ai-estimate'>;
@@ -38,6 +50,8 @@ export type NutritionCandidate = {
   /** The source entry's own name (the FDC description / OFF product name). */
   matchedName: string;
   values: Per100gValues;
+  /** Count portions the source entry itself defines (#1279). */
+  portions?: NutritionPortion[];
   /** Name-match score in [0, 1], assigned by the lookup's ranking. */
   score: number;
 };
@@ -61,6 +75,14 @@ export type IngredientNutritionRow = {
   matchStatus: 'auto' | 'confirmed' | 'unconfirmed';
   /** The source entry's name; null for AI estimates. */
   matchedName: string | null;
+  /** Source portions stored with the row (#1279, migration 044). */
+  portions?: NutritionPortion[];
+  /**
+   * True when `portions` came from the AI portion fallback rather
+   * than the matched source entry — a calculation that used one of
+   * these portions flags its total as AI-estimated (#1279 tier 4).
+   */
+  portionsAreAiEstimate?: boolean;
   lastCheckedAt: string;
 };
 

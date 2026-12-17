@@ -31,8 +31,10 @@ import {query as defaultQuery} from '../../db/query.js';
 
 import {
   estimateIngredientNutritionFromAi,
+  estimateIngredientPortionsFromAi,
   toAiEstimateRow,
   type AiIngredientEstimator,
+  type AiIngredientPortionEstimator,
 } from './aiEstimate.js';
 import {
   lookupIngredientNutrition,
@@ -71,13 +73,16 @@ type IngredientNutritionDbRow = {
   source_brand: string | null;
   match_status: 'auto' | 'confirmed' | 'unconfirmed';
   matched_name: string | null;
+  portions: unknown;
+  portions_ai_estimate: boolean | null;
   last_checked_at: string | Date | null;
 };
 
 const ROW_COLUMNS = `
   id, normalized_name, display_name, calories_kcal, protein_g, carbs_g,
   fiber_g, fat_g, sodium_mg, sugar_g, provenance, source_ref,
-  source_dataset, source_brand, match_status, matched_name, last_checked_at
+  source_dataset, source_brand, match_status, matched_name, last_checked_at,
+  portions, portions_ai_estimate
 `;
 
 const SELECT_INGREDIENT_NUTRITION_SQL = `
@@ -90,9 +95,11 @@ const INSERT_INGREDIENT_NUTRITION_SQL = `
   insert into ingredient_nutrition (
     normalized_name, display_name, calories_kcal, protein_g, carbs_g,
     fiber_g, fat_g, sodium_mg, sugar_g, provenance, source_ref,
-    source_dataset, source_brand, match_status, matched_name, last_checked_at
+    source_dataset, source_brand, match_status, matched_name, last_checked_at,
+    portions, portions_ai_estimate
   ) values (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
+    $17, $18
   )
   on conflict (normalized_name) do nothing
   returning ${ROW_COLUMNS}
@@ -105,7 +112,8 @@ const UPGRADE_INGREDIENT_NUTRITION_SQL = `
       fiber_g = $6, fat_g = $7, sodium_mg = $8, sugar_g = $9,
       provenance = $10, source_ref = $11, source_dataset = $12,
       source_brand = $13, match_status = $14, matched_name = $15,
-      last_checked_at = $16, updated_at = now()
+      last_checked_at = $16, portions = $17, portions_ai_estimate = $18,
+      updated_at = now()
   where id = $1
   returning ${ROW_COLUMNS}
 `;
@@ -116,6 +124,20 @@ const TOUCH_INGREDIENT_NUTRITION_SQL = `
   set last_checked_at = $2
   where id = $1
 `;
+
+const parsePortions = (value: unknown): StoredIngredientNutrition['portions'] => {
+  const list: unknown = typeof value === 'string' ? JSON.parse(value) : value;
+  if (!Array.isArray(list)) {
+    return [];
+  }
+  return list.filter(
+    (portion): portion is {label: string; grams: number} =>
+      typeof portion === 'object' &&
+      portion !== null &&
+      typeof (portion as {label?: unknown}).label === 'string' &&
+      typeof (portion as {grams?: unknown}).grams === 'number',
+  );
+};
 
 const mapDbRow = (row: IngredientNutritionDbRow): StoredIngredientNutrition => ({
   id: row.id,
@@ -134,6 +156,8 @@ const mapDbRow = (row: IngredientNutritionDbRow): StoredIngredientNutrition => (
   sourceBrand: row.source_brand,
   matchStatus: row.match_status,
   matchedName: row.matched_name,
+  portions: parsePortions(row.portions),
+  portionsAreAiEstimate: row.portions_ai_estimate === true,
   lastCheckedAt:
     row.last_checked_at instanceof Date
       ? row.last_checked_at.toISOString()
@@ -157,6 +181,8 @@ const rowParams = (row: IngredientNutritionRow): unknown[] => [
   row.matchStatus,
   row.matchedName,
   row.lastCheckedAt,
+  JSON.stringify(row.portions ?? []),
+  row.portionsAreAiEstimate === true,
 ];
 
 export type IngredientNutritionCacheDeps = {
@@ -164,6 +190,8 @@ export type IngredientNutritionCacheDeps = {
   lookup?: (name: string) => Promise<IngredientNutritionLookupResult>;
   /** Injectable for tests; defaults to the real AI estimator. */
   estimateAi?: AiIngredientEstimator;
+  /** Injectable for tests; defaults to the real AI portion estimator. */
+  estimatePortionsAi?: AiIngredientPortionEstimator;
   now?: () => Date;
 };
 
@@ -213,7 +241,31 @@ export const resolveIngredientNutrition = async (
 ): Promise<ResolvedIngredientNutrition> => {
   const lookup = deps.lookup ?? ((n: string) => lookupIngredientNutrition(n));
   const estimateAi = deps.estimateAi ?? estimateIngredientNutritionFromAi;
+  const estimatePortionsAi =
+    deps.estimatePortionsAi ?? estimateIngredientPortionsFromAi;
   const now = deps.now ?? (() => new Date());
+
+  // #1279 tier 4: a row about to be stored whose source entry gave
+  // no usable portions gets ONE AI portion estimate, stored and
+  // flagged on the row. A failure here never fails the resolution —
+  // the row stores without portions and count lines stay partial.
+  const withPortionFallback = async (
+    row: IngredientNutritionRow,
+    ingredientName: string,
+  ): Promise<IngredientNutritionRow> => {
+    if ((row.portions ?? []).length > 0) {
+      return row;
+    }
+    try {
+      const portions = await estimatePortionsAi(ingredientName);
+      if (portions.length === 0) {
+        return row;
+      }
+      return {...row, portions, portionsAreAiEstimate: true};
+    } catch {
+      return row;
+    }
+  };
   const normalizedName = normalizeIngredientName(name);
 
   const found = await queryFn<IngredientNutritionDbRow>(
@@ -234,11 +286,14 @@ export const resolveIngredientNutrition = async (
   const result = await lookup(name);
 
   if (result.kind === 'matched') {
-    const candidateRow = toIngredientNutritionRow(
-      result.candidate,
-      result.normalizedName,
-      'auto',
-      now(),
+    const candidateRow = await withPortionFallback(
+      toIngredientNutritionRow(
+        result.candidate,
+        result.normalizedName,
+        'auto',
+        now(),
+      ),
+      name,
     );
     if (stored) {
       const upgraded = await queryFn<IngredientNutritionDbRow>(
@@ -284,12 +339,15 @@ export const resolveIngredientNutrition = async (
   // this ingredient. Below-threshold candidates keep the row
   // 'unconfirmed' for the DQ tranche; a clean miss is 'auto'.
   const values = await estimateAi(name);
-  const estimateRow = toAiEstimateRow(
-    values,
+  const estimateRow = await withPortionFallback(
+    toAiEstimateRow(
+      values,
+      name,
+      result.normalizedName,
+      result.kind === 'unconfirmed' ? 'unconfirmed' : 'auto',
+      now(),
+    ),
     name,
-    result.normalizedName,
-    result.kind === 'unconfirmed' ? 'unconfirmed' : 'auto',
-    now(),
   );
   const inserted = await insertRow(queryFn, estimateRow);
   // Persist the below-threshold candidates alongside the estimate so
