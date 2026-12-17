@@ -32,6 +32,31 @@ export type VersionIngredientRow = {
   name: string;
   quantity: number | null;
   unit: string | null;
+  // #1063 tranche 2: component rows carry their reference so the
+  // nutrition pass can expand them into the component's ingredients.
+  component_recipe_id?: string | null;
+  sort_order?: number | null;
+};
+
+/**
+ * Raw ingredient row as node-pg delivers it: `ingredients.quantity`
+ * is a Postgres `numeric` column, and pg returns `numeric` values as
+ * strings (no type parser is configured on the pool). The declared
+ * `VersionIngredientRow` shape is only true after coercion — without
+ * it, a string quantity fails the `Number.isFinite` guard in
+ * unitToGrams, every ingredient is skipped as non-contributing, and
+ * the refresh marks the recipe's nutrition failed (#1235).
+ */
+type RawVersionIngredientRow = Omit<VersionIngredientRow, 'quantity'> & {
+  quantity: number | string | null;
+};
+
+const coerceQuantity = (quantity: number | string | null): number | null => {
+  if (quantity === null) {
+    return null;
+  }
+  const value = typeof quantity === 'number' ? quantity : Number(quantity);
+  return Number.isFinite(value) ? value : null;
 };
 
 export const GET_VERSION_NUTRITION_SQL = `
@@ -45,7 +70,8 @@ export const GET_VERSION_NUTRITION_SQL = `
 `;
 
 export const GET_VERSION_INGREDIENTS_SQL = `
-  select i.id, i.kind, i.nutrition_id, i.name, i.quantity, i.unit
+  select i.id, i.kind, i.nutrition_id, i.name, i.quantity, i.unit,
+         i.component_recipe_id, i.sort_order
   from ingredients i
   where i.recipe_version_id = $1
   order by i.sort_order
@@ -136,7 +162,10 @@ export const fetchVersionIngredients = async (
   queryFn: QueryFn,
 ): Promise<VersionIngredientRow[]> => {
   const result = await queryFn(GET_VERSION_INGREDIENTS_SQL, [versionId]);
-  return result.rows as VersionIngredientRow[];
+  return (result.rows as RawVersionIngredientRow[]).map(row => ({
+    ...row,
+    quantity: coerceQuantity(row.quantity),
+  }));
 };
 
 export const linkIngredientNutrition = async (

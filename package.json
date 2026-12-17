@@ -1,6 +1,6 @@
 {
   "name": "eciperay",
-  "version": "1.37.3",
+  "version": "1.37.4",
   "private": true,
   "type": "module",
   "packageManager": "npm@10.9.4",

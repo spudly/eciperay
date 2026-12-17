@@ -3,8 +3,11 @@ export {scaleQuantity} from './scaleQuantity.js';
 export {reorderListItem, reorderRowsByKey} from './reorderList.js';
 export {createFormRowKey} from './createFormRowKey.js';
 export {
+  createComponentReferenceRow,
   ensureIngredientRowKeys,
   ensureInstructionRowKeys,
+  filterComponentRecipeCandidates,
+  type ComponentRecipeCandidate,
   type FormIngredientRow,
   type FormInstructionRow,
   type RecipeFormInitial,
@@ -12,14 +15,17 @@ export {
   toRecipeInputInstructions,
 } from './recipeFormRows.js';
 export {
-  componentBatchMultiplier,
-  expandComponentReferences,
+  componentScaleFactor,
+  expandRecipeIngredients,
+  expansionIsPartial,
+  formatComponentReferenceLine,
   formatScaleMultiplierLabel,
   formatScaledIngredientLine,
   isActiveScaleMultiplier,
   MAX_COMPONENT_EXPANSION_DEPTH,
   RECIPE_SCALE_MULTIPLIERS,
   type ComponentIngredientLike,
+  type ComponentProvenance,
   type ComponentRecipeLike,
   type ComponentRecipeResolver,
   type ComponentUnavailableLine,
@@ -457,6 +463,19 @@ export {
   type RecipeDetailPageWarnings,
 } from './RecipeDetailPage.js';
 export {
+  RecipesPage,
+  type RecipeBrowseModeLabels,
+  type RecipeBrowseModeValue,
+  type RecipesPageCookLogForm,
+  type RecipesPageCookLogFormValues,
+  type RecipesPageDiscoveryItem,
+  type RecipesPageIngredientPicker,
+  type RecipesPageItem,
+  type RecipesPageOwnSection,
+  type RecipesPageProps,
+  type RecipesPageSearchProps,
+} from './RecipesPage.js';
+export {
   PayPage,
   type PayPageProps,
   type PayPageStatus,
@@ -493,6 +512,35 @@ export {
   type MealFormPageProps,
   type MealFormPageRecipeOption,
 } from './MealFormPage.js';
+export {
+  RouteErrorPage,
+  type RouteErrorPageProps,
+  type RouteErrorPageVariant,
+} from './RouteErrorPage.js';
+export {
+  ShoppingListPage,
+  type ShoppingListPageLine,
+  type ShoppingListPageProps,
+} from './ShoppingListPage.js';
+export {
+  AdminPage,
+  type AdminPageProps,
+  type AdminPageSection,
+} from './AdminPage.js';
+export {
+  UnifiedLandingPage,
+  type UnifiedLandingPageConsentBanner,
+  type UnifiedLandingPageCta,
+  type UnifiedLandingPageFeature,
+  type UnifiedLandingPageFeatureComparison,
+  type UnifiedLandingPageFeatureExample,
+  type UnifiedLandingPageFeatureImageSide,
+  type UnifiedLandingPageInstallBanner,
+  type UnifiedLandingPageMealPlan,
+  type UnifiedLandingPageMealPlanEntry,
+  type UnifiedLandingPageProps,
+  type UnifiedLandingPageRecipeRailItem,
+} from './UnifiedLandingPage.js';
 export {
   MealDetailPage,
   type MealDetailPageMember,

@@ -4,10 +4,10 @@
 -- pattern of extending the flat row: `kind` gains 'recipe', and the new
 -- `component_recipe_id` column carries the referenced recipe.
 --
--- The row's quantity/unit express how much of the component is needed
--- as a batch multiplier anchored on the component's own servings/yield
--- (1 with a batch/recipe unit, or no unit, = one full component batch;
--- a servings quantity converts through the component's servings).
+-- The row's quantity expresses how much of the component is needed as
+-- a count of the component's own servings (reference servings, per the
+-- revised #1063 plan); unit is null and name is a save-time snapshot of
+-- the component's title.
 --
 -- The foreign key is ON DELETE SET NULL, deliberately: deleting a
 -- component must degrade its parents gracefully (a placeholder line at

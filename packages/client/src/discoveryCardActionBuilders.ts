@@ -7,9 +7,20 @@ import type {UseMutationResult} from '@tanstack/react-query';
  * the DS extraction rule). Declared structurally here so the client
  * package never imports the DS.
  */
+/**
+ * The DS semantic icon names the tile actions render (#794 tranche 4,
+ * DS #1205): Stephen's mapping for the three tile toggles — save =
+ * bookmark, not interested = thumbs down, show less = trash — plus
+ * profile for the follow toggle. Declared as literals here so the
+ * client package never imports the DS; each name is a DS `IconName`.
+ */
+type DiscoveryCardActionIcon = 'bookmark' | 'thumbsDown' | 'trash' | 'profile';
+
 export type DiscoveryCardActionData = {
   id: string;
   label: string;
+  icon: DiscoveryCardActionIcon;
+  pressed: boolean;
   onSelect: () => void;
 };
 
@@ -55,6 +66,8 @@ export type BuildActionsParams = {
   labels: DiscoveryCardActionLabels;
   userId: string;
   savedRecipeIds: Set<string>;
+  hiddenRecipeIds: Set<string>;
+  showLessRecipeIds: Set<string>;
   followingIds: Set<string>;
   handlers: ActionHandlers;
 };
@@ -82,35 +95,60 @@ export const createActionHandlers = (
   },
 });
 
+const buildSaveAction = (
+  params: BuildActionsParams,
+  isSaved: boolean,
+): DiscoveryCardActionData => {
+  const {item, labels, handlers} = params;
+  return {
+    id: 'save',
+    label: isSaved ? labels.unsave : labels.save,
+    icon: 'bookmark',
+    pressed: isSaved,
+    onSelect: () => {
+      handlers.toggleSave(item, isSaved);
+    },
+  };
+};
+
+const buildHideAction = (
+  params: BuildActionsParams,
+): DiscoveryCardActionData => {
+  const {item, labels, handlers} = params;
+  return {
+    id: 'not-interested',
+    label: labels.notInterested,
+    icon: 'thumbsDown',
+    pressed: params.hiddenRecipeIds.has(item.id),
+    onSelect: () => {
+      handlers.hide(item);
+    },
+  };
+};
+
+const buildShowLessAction = (
+  params: BuildActionsParams,
+): DiscoveryCardActionData => {
+  const {item, labels, handlers} = params;
+  return {
+    id: 'show-less',
+    label: labels.showLess,
+    icon: 'trash',
+    pressed: params.showLessRecipeIds.has(item.id),
+    onSelect: () => {
+      handlers.showLess(item);
+    },
+  };
+};
+
 const buildBaseActions = (
   params: BuildActionsParams,
   isSaved: boolean,
-): DiscoveryCardActionData[] => {
-  const {item, labels, handlers} = params;
-  return [
-    {
-      id: 'save',
-      label: isSaved ? labels.unsave : labels.save,
-      onSelect: () => {
-        handlers.toggleSave(item, isSaved);
-      },
-    },
-    {
-      id: 'not-interested',
-      label: labels.notInterested,
-      onSelect: () => {
-        handlers.hide(item);
-      },
-    },
-    {
-      id: 'show-less',
-      label: labels.showLess,
-      onSelect: () => {
-        handlers.showLess(item);
-      },
-    },
-  ];
-};
+): DiscoveryCardActionData[] => [
+  buildSaveAction(params, isSaved),
+  buildHideAction(params),
+  buildShowLessAction(params),
+];
 
 export const buildDiscoveryCardActions = (
   params: BuildActionsParams,
@@ -126,6 +164,8 @@ export const buildDiscoveryCardActions = (
     actions.push({
       id: 'follow',
       label: isFollowing ? labels.unfollow : labels.follow,
+      icon: 'profile',
+      pressed: isFollowing,
       onSelect: () => {
         handlers.toggleFollow(authorId, isFollowing);
       },

@@ -7,7 +7,10 @@ import type {AuthedRequest} from '../../middleware/requireAuth.js';
 import {
   withDeterministicIngredientLinks,
 } from '../../lib/autoLinkIngredients.js';
-import {assertComponentReferencesValid} from '../../lib/componentRecipeReferences.js';
+import {
+  prepareComponentReferenceRows,
+  scheduleReferencingParentsNutritionPending,
+} from '../../lib/expandComponentIngredients.js';
 import {fetchVersionDetail} from '../../lib/fetchVersionDetail.js';
 import {getParam} from '../../lib/getParam.js';
 import {
@@ -252,8 +255,13 @@ export const editVersionContent = async (
         if (!newVersionId) {
           throw new Error('Failed to create version');
         }
-        await assertComponentReferencesValid(recipeId, input.ingredients, q);
-        await insertIngredients(newVersionId, input.ingredients, q);
+        const branchedIngredients = await prepareComponentReferenceRows(
+          recipeId,
+          input.ingredients,
+          req.userId,
+          q,
+        );
+        await insertIngredients(newVersionId, branchedIngredients, q);
         await insertInstructions(newVersionId, input.instructions, q);
         await linkTags(newVersionId, input.tagIds, q);
         if (activate) {
@@ -282,8 +290,13 @@ export const editVersionContent = async (
       if (!updated.rows[0]) {
         throw new Error('Failed to update version');
       }
-      await assertComponentReferencesValid(recipeId, input.ingredients, q);
-      await replaceChildren(versionId, input, q);
+      const normalizedIngredients = await prepareComponentReferenceRows(
+        recipeId,
+        input.ingredients,
+        req.userId,
+        q,
+      );
+      await replaceChildren(versionId, {...input, ingredients: normalizedIngredients}, q);
       await touchMealsForRecipe(recipeId, q);
       if (activate) {
         await setActiveVersion(recipeId, versionId, q);
@@ -302,6 +315,7 @@ export const editVersionContent = async (
   }
 
   scheduleNutritionRefresh(editedVersionId, queryFn);
+  scheduleReferencingParentsNutritionPending(recipeId, queryFn);
   const detail = await fetchVersionDetail(
     editedVersionId,
     recipeId,

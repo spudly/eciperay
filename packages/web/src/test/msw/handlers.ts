@@ -216,6 +216,11 @@ export const handlers = [
     return HttpResponse.json([feedRecipe].slice(offset, offset + limit));
   }),
   http.get(`${API}/api/discovery/following`, () => HttpResponse.json([])),
+  // The viewer's hidden and show-less lists (#794 T4): the discovery
+  // card actions load both to derive their pressed states; the
+  // default viewer has hidden and shown-less nothing.
+  http.get(`${API}/api/discovery/hidden`, () => HttpResponse.json([])),
+  http.get(`${API}/api/discovery/show-less`, () => HttpResponse.json([])),
   http.get(`${API}/api/public/recipes/:id`, ({params}) => {
     const {userId: _userId, ...publicRecipe} = recipe;
     return HttpResponse.json({
@@ -724,6 +729,16 @@ export const handlers = [
       createdAt: '2024-01-01T00:00:00.000Z',
     }),
   ),
+  // The admin queues (#831, #978): empty by default — the #984 R4
+  // SSR loaders prefetch both endpoints, so the shared handlers
+  // must answer them; suites that exercise the pages override
+  // these with populated fixtures.
+  http.get(`${API}/api/admin/data-quality`, () =>
+    HttpResponse.json({items: [], nutritionMatches: []}),
+  ),
+  http.get(`${API}/api/admin/users`, () =>
+    HttpResponse.json({users: [], total: 0, page: 1, pageSize: 1000}),
+  ),
   http.get(`${API}/api/account/export`, () =>
     HttpResponse.json({
       formatVersion: 1,
@@ -827,7 +842,6 @@ export const handlers = [
     () => new HttpResponse(null, {status: 204}),
   ),
   http.get(`${API}/api/discovery/saved`, () => HttpResponse.json([])),
-  http.get(`${API}/api/discovery/show-less`, () => HttpResponse.json([])),
   http.delete(`${API}/api/discovery/recipes/:id/show-less`, () =>
     HttpResponse.json(null, {status: 204}),
   ),

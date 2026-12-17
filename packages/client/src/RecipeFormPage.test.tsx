@@ -45,21 +45,19 @@ const listProps: Partial<RecipeFormPageProps> = {
   },
 };
 
-// Dedicated tests for the migrated RecipeFormPage host module
-// (#1017, DS #1137; per DS #1103 the page has its own test
-// file): the host module renders the DS page view with the
-// props passed straight through, pinning the DS coverage —
-// its contract test (RecipeFormPage.test.ts) and its manual
-// test steps (RecipeFormPage.test.steps.md) — through the
-// delegation: the controlled scalar values with their wired
-// labels, the tag Badges toggling through onTagIdsChange,
-// submission through the bare onSubmit, the image / list /
-// tips sections rendering from their data props, the
-// content lock replacing the lists with its notice, the
-// changed field's revert affordance, and the pending-image
-// dialog rendering only while a selection is pending. The
-// hosts' form state, diffing, and submission stay covered
-// by web's RecipeFormHost test and native's RecipeForm test.
+// Dedicated tests for the migrated RecipeFormPage host module (#1017, DS #1137;
+// per DS #1103 the page has its own test file): the host module renders the DS
+// page view with the props passed straight through, pinning the DS coverage —
+// its contract test (RecipeFormPage.test.ts) and its manual test steps
+// (RecipeFormPage.test.steps.md) — through the delegation: the controlled
+// scalar values with their wired labels, the tag Badges toggling through
+// onTagIdsChange, submission through the bare onSubmit, the image / list / tips
+// sections rendering from their data props, the content lock replacing the
+// lists with its notice, the changed field's revert affordance, and the
+// pending-image dialog rendering only while a selection is pending.
+
+// The hosts' form state, diffing, and submission stay covered by web's
+// RecipeFormHost test and native's RecipeForm test.
 describe('RecipeFormPage', () => {
   test('renders the controlled values, labels, tag Badges, and submit label', async () => {
     await renderWithProviders(<RecipeFormPage {...formProps()} />);

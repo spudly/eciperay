@@ -125,17 +125,44 @@ export const formatScaledIngredientLine = (
   );
   return scaled ? `${scaled} ${ingredient.name}` : ingredient.name;
 };
-// Component-recipe expansion (#1063 tranche 1) lives in
-// expandComponentReferences.ts and is re-exported here so existing
+
+/**
+ * Display line for a component reference row (#1063 tranche 2, revised
+ * plan §2): the amount is reference servings scaled by the parent's
+ * scale factor, expressed in the component's own servings — never as a
+ * raw quantity against the snapshot name, which would read like a plain
+ * ingredient amount. A row whose component is gone (FK set null on
+ * delete) or was never resolvable renders from its snapshot name with
+ * an unavailable marker instead of a servings amount, so the parent
+ * page degrades gracefully and never implies a live link.
+ */
+export const formatComponentReferenceLine = (
+  ingredient: Pick<Ingredient, 'quantity' | 'name' | 'componentRecipeId'>,
+  scaleFactor: number,
+): string => {
+  if (!ingredient.componentRecipeId) {
+    return `${ingredient.name} (recipe unavailable)`;
+  }
+  if (ingredient.quantity === null) {
+    return ingredient.name;
+  }
+  const scaledServings = scaleQuantity(ingredient.quantity, null, scaleFactor);
+  const servings = Number(scaledServings) === 1 ? 'serving' : 'servings';
+  return `${scaledServings} ${servings} ${ingredient.name}`;
+};
+// Component-recipe expansion (#1063 tranche 1, revised plan) lives in
+// componentExpansion.ts and is re-exported here so existing
 // recipeScaling import paths keep working.
 export {
-  componentBatchMultiplier,
-  expandComponentReferences,
+  componentScaleFactor,
+  expandRecipeIngredients,
+  expansionIsPartial,
   MAX_COMPONENT_EXPANSION_DEPTH,
   type ComponentIngredientLike,
+  type ComponentProvenance,
   type ComponentRecipeLike,
   type ComponentRecipeResolver,
   type ComponentUnavailableLine,
   type ExpandedComponentLine,
   type ExpandedIngredientLine,
-} from './expandComponentReferences.js';
+} from './componentExpansion.js';

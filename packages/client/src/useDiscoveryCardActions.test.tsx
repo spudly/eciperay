@@ -33,6 +33,15 @@ const makeHarness = () => {
         createdAt: '2026-12-01T00:00:00.000Z',
       },
     ]),
+    listHidden: jest.fn().mockResolvedValue([]),
+    listShowLess: jest.fn().mockResolvedValue([
+      {
+        userId: 'user-1',
+        sourceRecipeId: 'recipe-saved',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        title: 'Saved Soup',
+      },
+    ]),
     save: jest.fn().mockResolvedValue({}),
     unsave: jest.fn().mockResolvedValue(null),
     hide: jest.fn().mockResolvedValue({}),
@@ -60,6 +69,17 @@ describe('useDiscoveryCardActions (#794 tranche 2)', () => {
       id: 'recipe-saved',
       authorId: 'author-followed',
     });
+    // Tranche 4 (#1205 contract): every action carries its DS icon name
+    // and its pressed toggle state — saved + show-less-active read
+    // pressed for this recipe, and the followed author reads pressed.
+    expect(
+      savedActions.map(action => [action.id, action.icon, action.pressed]),
+    ).toEqual([
+      ['save', 'bookmark', true],
+      ['not-interested', 'thumbsDown', false],
+      ['show-less', 'trash', true],
+      ['follow', 'profile', true],
+    ]);
     expect(savedActions.map(action => [action.id, action.label])).toEqual([
       ['save', 'Unsave'],
       ['not-interested', 'Not interested'],

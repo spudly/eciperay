@@ -151,7 +151,7 @@ const assertHeadingRowsHaveText = (
  * component was deleted after the row was written — the FK sets it
  * null and readers render a placeholder); it is never valid input.
  * Cycle rejection needs the parent recipe id and lives in the save
- * paths (lib/componentRecipeReferences.assertComponentReferencesValid).
+ * paths (lib/expandComponentIngredients.prepareComponentReferenceRows).
  */
 const assertRecipeRowsHaveComponent = (
   ingredients: RecipeInput['ingredients'],

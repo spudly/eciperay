@@ -1,6 +1,6 @@
 /* eslint-disable max-lines, max-lines-per-function/max-lines-per-function -- single component's story catalog is one cohesive demo unit with its form-state harness inlined (as in the DS original, #902 T4); splitting it across files would scatter the stories reviewers browse together */
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {useRef, useState} from 'react';
+import {useRef, useState, type FC} from 'react';
 
 import {eciperayFooterFixture} from './feedbackFixtures.js';
 import {mealFormFixture} from './mealFormFixtures.js';
@@ -11,25 +11,25 @@ import {
 } from './MealFormPage.js';
 
 /**
- * Stories for the migrated MealFormPage (#1011, DS #1137),
- * adapted from spudly/design-system `main`
- * (src/pages/eciperay/MealFormPage.stories.tsx) beside the
- * page copy; they run in the web host's Storybook, which globs
- * @eciperay/client stories since the pages moved there
- * (#1034). All 5 DS stories are carried over (Default,
- * NoSelection, Loading, WithDirectIngredients, SaveError).
- *
- * Adaptations: the DS theme global is dropped (host stories
- * carry no theme global); the footer fixture is the host's
- * existing copy in feedbackFixtures (#1000); and the DS story
- * utilities (mealFormStory's formStoryOf / useServingsByRecipe)
- * are inlined here as local state, as the app screen holds the
- * form state. The recipe picker is a search autocomplete
- * (#383): the story stands in for the host's server-side
- * search by filtering the fixture's recipe library by the
- * search text (the Default story opens mid-search, with the
- * stuffed peppers result ready to add over the two selected
- * recipes).
+ * Stories for the migrated MealFormPage (#1011, DS #1137), adapted from
+ * spudly/design-system `main` (src/pages/eciperay/MealFormPage.stories.tsx)
+ * beside the page copy; they run in the web host's Storybook, which globs
+ * @eciperay/client stories since the pages moved there (#1034).
+ * All 5 DS stories are carried over (Default, NoSelection, Loading,
+ * WithDirectIngredients, SaveError).
+ */
+/**
+ * Adaptations: the DS theme global is dropped (host stories carry no theme
+ * global); the footer fixture is the host's existing copy in feedbackFixtures
+ * (#1000); and the DS story utilities (mealFormStory's formStoryOf /
+ * useServingsByRecipe) are inlined here as local state, as the app screen holds
+ * the form state.
+ */
+/**
+ * The recipe picker is a search autocomplete (#383): the story stands in for
+ * the host's server-side search by filtering the fixture's recipe library by
+ * the search text (the Default story opens mid-search, with the stuffed peppers
+ * result ready to add over the two selected recipes).
  */
 const meta: Meta<typeof MealFormPage> = {
   title: 'Pages/MealFormPage',
@@ -220,10 +220,12 @@ function useFormProps(
   };
 }
 
-function Form(props: Partial<MealFormPageProps>) {
+type FormProps = Partial<MealFormPageProps>;
+
+const Form: FC<FormProps> = props => {
   const formProps = useFormProps(props);
   return <MealFormPage footer={eciperayFooterFixture} {...formProps} />;
-}
+};
 
 function formStory(props: Partial<MealFormPageProps> = {}): Story {
   return {

@@ -21,8 +21,13 @@ import {
   makeRecipeDetail,
   recipeBrowseModeFromPageValue,
   recipeBrowseModeToPageValue,
+  RecipesPage,
   WEB_APP_BASE_URL,
   type RecipeBrowseMode,
+  type RecipeBrowseModeValue,
+  type RecipesPageDiscoveryItem,
+  type RecipesPageIngredientPicker,
+  type RecipesPageItem,
 } from '@eciperay/client';
 import type {
   CookLogInput,
@@ -30,13 +35,6 @@ import type {
   RecipeDetail,
   SavedRecipeItem,
 } from '@eciperay/types';
-import {
-  RecipesPage,
-  type RecipeBrowseModeValue,
-  type RecipesPageDiscoveryItem,
-  type RecipesPageIngredientPicker,
-  type RecipesPageItem,
-} from '@spudly/ui';
 import {useLingui} from '@lingui/react';
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useRef, useState} from 'react';
@@ -196,21 +194,18 @@ const discoveryAuthorId = (recipe: PublicRecipeDiscoveryItem): string | null =>
     ? recipe.authorId
     : null;
 
-// One discovery-section row, composed exactly as the web host composes
-// its rows (author byline, when there is one, plus the discovery meta
-// line; the DS page only renders the string). The destination is the
-// recipe's public permalink — on native the page's link opens it
-// through Linking, the same treatment shared rows get.
+// One discovery-section tile, composed exactly as the web host
+// composes its tiles (#794 tranche 4, DS #1205): photo + title only —
+// no author byline or rating/nutrition meta subtitle. The destination
+// is the recipe's public permalink — on native the page's link opens
+// it through Linking, the same treatment shared rows get.
 const toDiscoveryItem = (
   recipe: PublicRecipeDiscoveryItem,
-  authorByline: (authorName: string) => string,
   actions?: DiscoveryCardActionData[],
 ): RecipesPageDiscoveryItem => {
-  const authorName = resolveRecipeBylineAuthor(recipe);
   return {
     id: recipe.id,
     title: recipe.title,
-    subtitle: `${authorName ? authorByline(authorName) : ''}${formatDiscoveryListMeta(recipe)}`,
     imageUrl: recipe.imageUrl,
     href: buildRecipePermalink(WEB_APP_BASE_URL, recipe),
     ...(actions && actions.length > 0 ? {actions} : {}),
@@ -488,12 +483,6 @@ export const RecipesListView = ({
       discoveryRecipes={discoveryRecipes.map(recipe =>
         toDiscoveryItem(
           recipe,
-          authorName =>
-            i18n._({
-              id: 'recipes.authorByline',
-              message: 'By {authorName} · ',
-              values: {authorName},
-            }),
           // Signed-in discovery items carry the four card actions
           // (#794 tranche 2) when the screen supplies the builder;
           // feed items also carry their author's id, which enables

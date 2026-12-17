@@ -1,6 +1,7 @@
 import type {Ingredient, Instruction} from '@eciperay/types';
 
 import {
+  formatComponentReferenceLine,
   formatScaledIngredientLine,
   sortIngredientsByInstructionUse,
 } from './recipeScaling.js';
@@ -24,12 +25,24 @@ export type RecipeDetailInstructionViewModel = {
 export type RecipeDetailIngredientViewModel = {
   id: string;
   label: string;
-  // The DS detail page renders only ingredient/heading rows (#1081);
-  // 'recipe' component rows (#1063) cross as plain ingredient rows
-  // until a later tranche gives them their own rendering.
-  kind: 'ingredient' | 'heading';
+  // 'recipe' component rows (#1063) cross with their servings-anchored
+  // component line as the label and the component link carried
+  // alongside; @spudly/ui 19's detail page has a recipe-row kind
+  // (#1234), so the kind now crosses as 'recipe' at this boundary.
+  kind: 'ingredient' | 'heading' | 'recipe';
   isOptional: boolean;
   isMissing: boolean;
+  /**
+   * Component reference (#1063 tranche 2): the referenced recipe's id
+   * and its canonical href, present only on 'recipe' rows whose
+   * component still resolves. A deleted component crosses with both
+   * absent — its label already carries the unavailable marker, and no
+   * link may point at a recipe that is gone. (@spudly/ui 19's
+   * RecipeDetailPageIngredient carries these as optional strings,
+   * never null.)
+   */
+  componentRecipeId?: string;
+  componentHref?: string;
 };
 
 export const toRecipeDetailInstructions = (
@@ -43,27 +56,58 @@ export const toRecipeDetailInstructions = (
     title: instruction.title,
   }));
 
+// A component row is never markable-missing (substitutions key off
+// plain ingredients, not a component's contents).
+const componentDetailIngredient = (
+  ingredient: Ingredient,
+  scaleFactor: number,
+): RecipeDetailIngredientViewModel => {
+  const componentRecipeId = ingredient.componentRecipeId ?? undefined;
+  return {
+    id: ingredient.id,
+    label: formatComponentReferenceLine(ingredient, scaleFactor),
+    kind: 'recipe' as const,
+    isOptional: ingredient.isOptional,
+    isMissing: false,
+    ...(componentRecipeId === undefined ? {} : {componentRecipeId}),
+    ...(componentRecipeId === undefined
+      ? {}
+      : {componentHref: `/recipes/${componentRecipeId}`}),
+  };
+};
+
+const toRecipeDetailIngredient = (
+  ingredient: Ingredient,
+  scaleFactor: number,
+  missingIds: ReadonlySet<string>,
+): RecipeDetailIngredientViewModel => {
+  if (ingredient.kind === 'heading') {
+    return {
+      id: ingredient.id,
+      label: ingredient.name,
+      kind: ingredient.kind,
+      isOptional: false,
+      isMissing: false,
+    };
+  }
+  if (ingredient.kind === 'recipe') {
+    return componentDetailIngredient(ingredient, scaleFactor);
+  }
+  return {
+    id: ingredient.id,
+    label: formatScaledIngredientLine(ingredient, scaleFactor),
+    kind: 'ingredient' as const,
+    isOptional: ingredient.isOptional,
+    isMissing: missingIds.has(ingredient.id),
+  };
+};
+
 export const toRecipeDetailIngredients = (
   ingredients: Ingredient[],
   instructions: Instruction[],
   scaleFactor: number,
   missingIds: ReadonlySet<string>,
 ): RecipeDetailIngredientViewModel[] =>
-  sortIngredientsByInstructionUse(ingredients, instructions).map(
-    ingredient =>
-      ingredient.kind === 'heading'
-        ? {
-            id: ingredient.id,
-            label: ingredient.name,
-            kind: ingredient.kind,
-            isOptional: false,
-            isMissing: false,
-          }
-        : {
-            id: ingredient.id,
-            label: formatScaledIngredientLine(ingredient, scaleFactor),
-            kind: 'ingredient' as const,
-            isOptional: ingredient.isOptional,
-            isMissing: missingIds.has(ingredient.id),
-          },
+  sortIngredientsByInstructionUse(ingredients, instructions).map(ingredient =>
+    toRecipeDetailIngredient(ingredient, scaleFactor, missingIds),
   );

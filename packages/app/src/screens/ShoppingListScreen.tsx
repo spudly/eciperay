@@ -1,6 +1,5 @@
-import {queryKeys} from '@eciperay/client';
+import {queryKeys, ShoppingListPage} from '@eciperay/client';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {ShoppingListPage} from '@spudly/ui';
 import {useQuery} from '@tanstack/react-query';
 import {useState} from 'react';
 

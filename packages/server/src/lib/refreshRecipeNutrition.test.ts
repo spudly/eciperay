@@ -132,6 +132,68 @@ describe('refreshRecipeNutrition', () => {
     );
   });
 
+  test('computes nutrition when pg delivers quantity as a numeric string (#1235)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([versionRow()]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {
+            id: 'ing-1',
+            kind: 'ingredient',
+            nutrition_id: null,
+            name: 'Broth',
+            // `ingredients.quantity` is Postgres `numeric`; node-pg
+            // returns it as a string. Before the fetchVersionIngredients
+            // coercion, this failed unitToGrams' Number.isFinite guard,
+            // the ingredient was skipped, and production marked every
+            // recipe's nutrition failed.
+            quantity: '100',
+            unit: 'g',
+          },
+        ]),
+      )
+      // link update for ing-1
+      .mockResolvedValueOnce(makeQueryResult([]))
+      // nutrition update
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          versionRow({
+            calories: 25,
+            protein_g: 2.5,
+            carbs_g: 1,
+            fat_g: 0.5,
+            fiber_g: 0,
+            sugar_g: 0.5,
+            sodium_mg: 200,
+            prepared_weight_g: 100,
+            satiety_score: 70,
+            nutrition_status: 'ready',
+            nutrition_disclaimer: 'x',
+            nutrition_updated_at: '2024-01-01T00:00:00.000Z',
+            nutrition_has_ai_estimate: false,
+          }),
+        ]),
+      );
+
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {
+      resolve: resolveBroth,
+    });
+
+    // 100 g at 50 kcal per 100 g -> 50 kcal whole, 25 per serving.
+    expect(result).toMatchObject({
+      calories: 25,
+      preparedWeightG: 100,
+      status: 'ready',
+    });
+    expect(mockQuery).not.toHaveBeenCalledWith(
+      expect.stringContaining("nutrition_status = 'failed'"),
+      expect.anything(),
+    );
+  });
+
   test('returns null when the post-update nutrition fetch is empty', async () => {
     const mockQuery = createMockQuery();
     mockQuery
@@ -259,5 +321,102 @@ describe('refreshRecipeNutrition', () => {
     const mockQuery = createMockQuery();
     scheduleNutritionRefresh('version-1', mockQuery);
     expect(mockQuery).not.toHaveBeenCalled();
+  });
+});
+
+describe('refreshRecipeNutrition component expansion (#1063 tranche 2)', () => {
+  test('counts the component ingredients, scaled once, never the component name', async () => {
+    const mockQuery = createMockQuery();
+    const resolvedNames: string[] = [];
+    mockQuery.mockImplementation(((sql: string) => {
+      if (sql.includes('left join ingredients i')) {
+        return Promise.resolve(
+          makeQueryResult([
+            {
+              recipe_id: 'dressing-1',
+              title: 'Yogurt Ranch Dressing',
+              servings: 8,
+              ingredient_id: 'd-ing-1',
+              sort_order: 0,
+              kind: 'ingredient',
+              name: 'Buttermilk',
+              quantity: 2,
+              unit: 'cups',
+              notes: null,
+              is_optional: false,
+              component_recipe_id: null,
+            },
+          ]),
+        );
+      }
+      if (sql.includes('from recipe_versions rv')) {
+        return Promise.resolve(
+          makeQueryResult([
+            versionRow({
+              servings: 4,
+              calories: 15,
+              protein_g: 1.25,
+              carbs_g: 0.5,
+              fat_g: 0.25,
+              fiber_g: 0,
+              sugar_g: 0.25,
+              sodium_mg: 100,
+              prepared_weight_g: 120,
+              satiety_score: 50,
+              nutrition_status: 'ready',
+              nutrition_disclaimer: 'x',
+              nutrition_updated_at: '2024-01-01T00:00:00.000Z',
+            }),
+          ]),
+        );
+      }
+      if (sql.includes('select user_id from recipes')) {
+        return Promise.resolve(makeQueryResult([{user_id: 'user-1'}]));
+      }
+      if (sql.includes('component_recipe_id')) {
+        return Promise.resolve(
+          makeQueryResult([
+            {
+              id: 'row-1',
+              kind: 'recipe',
+              nutrition_id: null,
+              name: 'Yogurt Ranch Dressing',
+              quantity: 2,
+              unit: null,
+              component_recipe_id: 'dressing-1',
+              sort_order: 0,
+            },
+          ]),
+        );
+      }
+      return Promise.resolve(makeQueryResult([]));
+    }) as typeof mockQuery);
+
+    const result = await refreshRecipeNutrition(
+      'version-1',
+      mockQuery,
+      {
+        resolve: async (name: string) => {
+          resolvedNames.push(name);
+          return {
+            row: storedRow({normalizedName: 'buttermilk'}),
+            origin: 'cache' as const,
+            sourceErrors: [],
+          };
+        },
+      },
+    );
+    expect(result).not.toBeNull();
+    // The component's own name is never resolved as a food; its
+    // ingredient is, at the expanded quantity.
+    expect(resolvedNames).toEqual(['Buttermilk']);
+    const updateCall = mockQuery.mock.calls.find(([sql]) =>
+      (sql as string).includes('set calories'),
+    );
+    expect(updateCall).toBeDefined();
+    // Buttermilk: 2 cups x (2 ref servings / 8 component servings) =
+    // 0.5 cups = 120 g; stored row is 50 kcal / 100 g -> 60 kcal for
+    // the whole recipe, 15 kcal per serving (4 servings).
+    expect(updateCall?.[1]?.[1]).toBeCloseTo(15);
   });
 });

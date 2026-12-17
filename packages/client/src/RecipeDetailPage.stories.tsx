@@ -122,6 +122,31 @@ const minimalIngredients: DemoIngredient[] = [
   { id: "tomatoes", name: "crushed tomatoes" },
 ];
 
+/** Component references (#1063 tranche 2): the demo recomputes the
+ * servings-anchored component line the way the host's view-model
+ * does — 2 of the dressing's 8 servings at the salad's base size,
+ * scaling with the salad's servings; a deleted component shows its
+ * snapshot name with the unavailable marker and no link. */
+const componentIngredients: DemoIngredient[] = [
+  {
+    id: "greens",
+    name: "mixed greens",
+    quantityByServings: { 2: "3 cups", 4: "6 cups", 8: "12 cups", 12: "18 cups" },
+  },
+  {
+    id: "dressing",
+    name: "Yogurt Ranch Dressing",
+    quantityByServings: { 2: "1 serving", 4: "2 servings", 8: "4 servings", 12: "6 servings" },
+  },
+  { id: "gone", name: "Old Pesto (recipe unavailable)" },
+  {
+    id: "croutons",
+    name: "croutons",
+    quantityByServings: { 2: "1/2 cup", 4: "1 cup", 8: "2 cups", 12: "3 cups" },
+    isOptional: true,
+  },
+];
+
 /** Shared missing-ingredient toggle state for the demos (#979 tranche 2). */
 function useMissingToggle(initialMissing: string[]) {
   const [missing, setMissing] = useState<ReadonlySet<string>>(() => new Set(initialMissing));
@@ -255,6 +280,8 @@ type RecipeDetailPageDemoProps = {
    * continuous numbering and titled steps, plus ingredient
    * group headings. */
   sectioned?: boolean;
+  /** Component reference rows in the ingredients list (#1063 tranche 2). */
+  withComponentReference?: boolean;
 };
 
 const RecipeDetailPageDemo: FC<RecipeDetailPageDemoProps> = ({
@@ -271,10 +298,15 @@ const RecipeDetailPageDemo: FC<RecipeDetailPageDemoProps> = ({
   pendingImageAspectRatio,
   heroImageAspectRatio,
   sectioned = false,
+  withComponentReference = false,
 }) => {
   const isFull = variant === "full";
   const baseServings = isFull ? 4 : 2;
-  const demoIngredients = isFull ? fullIngredients : minimalIngredients;
+  const demoIngredients = withComponentReference
+    ? componentIngredients
+    : isFull
+      ? fullIngredients
+      : minimalIngredients;
 
   const [servings, setServings] = useState(baseServings);
   const { missing, toggleMissing } = useMissingToggle(initialMissing);
@@ -691,6 +723,13 @@ export const Instructions: Story = { render: () => <RecipeDetailPageDemo /> };
  * and ingredient group headings in the ingredients list. */
 export const SectionedInstructions: Story = {
   render: () => <RecipeDetailPageDemo sectioned />,
+};
+
+/** Component references (#1063 tranche 2): a live component row
+ * with its servings-anchored line and a deleted component's
+ * unavailable line, in the ingredients list. */
+export const WithComponentReference: Story = {
+  render: () => <RecipeDetailPageDemo withComponentReference />,
 };
 
 export const CookHistory: Story = { render: () => <RecipeDetailPageDemo /> };

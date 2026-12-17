@@ -29,7 +29,7 @@ describe('native autolinking direct dependencies (#1152)', () => {
 
   test('declares @react-native-picker/picker as a direct dependency', () => {
     expect(appPackage.dependencies['@react-native-picker/picker']).toBe(
-      '^2.13.1',
+      '^2.13.4',
     );
   });
 

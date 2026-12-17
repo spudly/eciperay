@@ -56,6 +56,19 @@ describe('AppShellPage', () => {
     expect(screen.getByText('Page surface')).toBeInTheDocument();
   });
 
+  test('renders a brand-only header when nav items and the active item are omitted', async () => {
+    await renderWithProviders(
+      <AppShellPage brand={{label: 'Eciperay', href: '/'}}>
+        <Text>{PAGE_SURFACE_LABEL}</Text>
+      </AppShellPage>,
+    );
+    expect(screen.getByRole('link', {name: 'Eciperay'})).toHaveAttribute(
+      'href',
+      '/',
+    );
+    expect(screen.getByText('Page surface')).toBeInTheDocument();
+  });
+
   test('renders href actions as links and callback actions as buttons', async () => {
     await renderWithProviders(
       <AppShellPage
@@ -192,6 +205,152 @@ describe('AppShellPage', () => {
       screen.getByText(/We use cookies and analytics as described in our/),
     ).toBeInTheDocument();
     expect(screen.getByText('Page surface')).toBeInTheDocument();
+  });
+
+  test('renders the contextual header with the standard header data forwarded', async () => {
+    await renderWithProviders(
+      <AppShellPage
+        brand={{label: 'Eciperay', href: '/'}}
+        navItems={navItems}
+        navLabel="Eciperay sections"
+        activeItemId="recipes"
+        search={{
+          label: 'Search recipes',
+          placeholder: 'Search recipes',
+          value: 'soup',
+          onValueChange: () => {
+            /* noop */
+          },
+          onSubmit: () => {
+            /* noop */
+          },
+        }}
+        actions={[{id: 'sign-in', label: 'Sign in', href: '/sign-in'}]}
+        contextualHeader={{
+          title: 'Recipe',
+          back: {href: '/recipes'},
+        }}
+      >
+        <Text>{PAGE_SURFACE_LABEL}</Text>
+      </AppShellPage>,
+    );
+    expect(screen.getByText('Page surface')).toBeInTheDocument();
+  });
+
+  test('renders the contextual header with no standard header when no brand is supplied', async () => {
+    await renderWithProviders(
+      <AppShellPage
+        contextualHeader={{
+          title: 'Recipe',
+          back: {href: '/recipes'},
+        }}
+      >
+        <Text>{PAGE_SURFACE_LABEL}</Text>
+      </AppShellPage>,
+    );
+    expect(screen.getByText('Page surface')).toBeInTheDocument();
+    expect(screen.queryByRole('link', {name: 'Eciperay'})).not.toBeInTheDocument();
+  });
+
+  test('renders no header when neither brand nor contextual header is supplied', async () => {
+    await renderWithProviders(
+      <AppShellPage>
+        <Text>{PAGE_SURFACE_LABEL}</Text>
+      </AppShellPage>,
+    );
+    expect(screen.getByText('Page surface')).toBeInTheDocument();
+    expect(screen.queryByRole('link', {name: 'Eciperay'})).not.toBeInTheDocument();
+  });
+
+  test('renders a notice without an action as a plain message', async () => {
+    await renderWithProviders(
+      <AppShellPage
+        brand={{label: 'Eciperay', href: '/'}}
+        navItems={navItems}
+        activeItemId="home"
+        notice={{message: 'Scheduled maintenance tonight.'}}
+        contentKey="maintenance"
+        onReload={() => {
+          /* noop */
+        }}
+      >
+        <Text>{PAGE_SURFACE_LABEL}</Text>
+      </AppShellPage>,
+    );
+    expect(screen.getByText('Scheduled maintenance tonight.')).toBeInTheDocument();
+    expect(screen.getByText('Page surface')).toBeInTheDocument();
+  });
+
+  test('renders the feedback bubble and fires its toggle', async () => {
+    const onToggle = jest.fn();
+    await renderWithProviders(
+      <AppShellPage
+        brand={{label: 'Eciperay', href: '/'}}
+        navItems={navItems}
+        activeItemId="home"
+        feedbackBubble={{
+          open: false,
+          onToggle,
+          children: <Text>Feedback form</Text>,
+        }}
+      >
+        <Text>{PAGE_SURFACE_LABEL}</Text>
+      </AppShellPage>,
+    );
+    fireEvent.click(screen.getByRole('button', {name: 'Send feedback'}));
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Page surface')).toBeInTheDocument();
+  });
+
+  test('renders the tab bar and fires tab selection', async () => {
+    const onTabSelect = jest.fn();
+    await renderWithProviders(
+      <AppShellPage
+        brand={{label: 'Eciperay', href: '/'}}
+        navItems={navItems}
+        activeItemId="home"
+        tabBar={{
+          tabs: [
+            {id: 'home', label: 'Home'},
+            {id: 'recipes', label: 'Recipes'},
+            {id: 'meals', label: 'Meals'},
+          ],
+          activeTabId: 'home',
+          onTabSelect,
+          label: 'Eciperay sections',
+        }}
+      >
+        <Text>{PAGE_SURFACE_LABEL}</Text>
+      </AppShellPage>,
+    );
+    fireEvent.click(screen.getByText('Meals'));
+    expect(onTabSelect).toHaveBeenCalledWith('meals');
+  });
+
+  test('renders the immersive content instead of the page and tab bar when the tab bar is immersive with no active tab', async () => {
+    await renderWithProviders(
+      <AppShellPage
+        brand={{label: 'Eciperay', href: '/'}}
+        navItems={navItems}
+        activeItemId="home"
+        tabBar={{
+          tabs: [
+            {id: 'home', label: 'Home'},
+            {id: 'recipes', label: 'Recipes'},
+          ],
+          activeTabId: null,
+          onTabSelect: () => {
+            /* noop */
+          },
+          presentation: 'immersive',
+          immersiveContent: <Text>Immersive surface</Text>,
+        }}
+      >
+        <Text>{PAGE_SURFACE_LABEL}</Text>
+      </AppShellPage>,
+    );
+    expect(screen.getByText('Immersive surface')).toBeInTheDocument();
+    expect(screen.queryByText('Page surface')).not.toBeInTheDocument();
   });
 
   test('renders the install banner from banner data and fires its dismiss action', async () => {

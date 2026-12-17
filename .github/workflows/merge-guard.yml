@@ -9,7 +9,8 @@ name: Merge guard
 # runs the build exactly once.
 on:
   pull_request:
-    branches: [master]
+    # No base-branch filter: stacked PRs (base = parent branch) need the
+    # merge-guard check on their head too (issue #1255).
     # `edited` is not a default type: it is listed because ticking a
     # checkbox in the PR body fires it, and the merge-guard job below
     # must re-run when the pre-merge checklist changes.

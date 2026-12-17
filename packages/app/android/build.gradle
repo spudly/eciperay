@@ -10,6 +10,12 @@ buildscript {
         // not change runtime behavior.
         compileSdkVersion = 37
         targetSdkVersion = 36
+        // AGP 9.2.1's minimum supported build-tools is 36.0.0; anything
+        // lower is ignored with a warning. Libraries that read this value
+        // from rootProject.ext fall back to stale pins when it is unset
+        // (react-native-keep-awake 27.0.3, react-native-localize 35.0.0),
+        // so pin it here where those fallbacks pick it up (issue #1139).
+        buildToolsVersion = "36.0.0"
         ndkVersion = "27.1.12297006"
         kotlinVersion = "2.1.20"
     }

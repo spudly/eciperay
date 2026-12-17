@@ -1,11 +1,11 @@
 import {
   queryKeys,
   readShoppingListCheckedKeys,
+  ShoppingListPage as ShoppingListPageView,
   shoppingListCheckedStorageKey,
   useAuth,
   writeShoppingListCheckedKeys,
 } from '@eciperay/client';
-import {ShoppingListPage as ShoppingListPageView} from '@spudly/ui';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {useParams} from 'react-router-dom';

@@ -47,7 +47,10 @@ import {
   warningsForDetail,
   type RecipeWarning,
 } from './importWarnings.js';
-import {assertComponentReferencesValid} from './componentRecipeReferences.js';
+import {
+  prepareComponentReferenceRows,
+  scheduleReferencingParentsNutritionPending,
+} from './expandComponentIngredients.js';
 import {mapRowToRecipeDetail} from './mapRowToRecipeDetail.js';
 import {scheduleNutritionRefresh} from './refreshRecipeNutrition.js';
 import {slugifyRecipeTitle} from './slugifyRecipeTitle.js';
@@ -197,8 +200,13 @@ const createLineageWithVersion = async (opts: {
   if (instructionsReworded) {
     await queryFn(SET_INSTRUCTIONS_REWORDED_AT_SQL, [recipeId]);
   }
-  await assertComponentReferencesValid(recipeId, input.ingredients, queryFn);
-  await insertIngredients(versionId, input.ingredients, queryFn);
+  const ingredients = await prepareComponentReferenceRows(
+    recipeId,
+    input.ingredients,
+    userId,
+    queryFn,
+  );
+  await insertIngredients(versionId, ingredients, queryFn);
   await insertInstructions(versionId, input.instructions, queryFn);
   await linkTags(versionId, input.tagIds, queryFn);
   return {recipeId, versionId};
@@ -209,6 +217,7 @@ const updateExistingVersion = async (
   versionId: string,
   input: RecipeInput,
   queryFn: QueryFn,
+  userId: string,
   preserveInstructionsReworded = false,
 ) => {
   const result = await updateVersion(
@@ -234,8 +243,13 @@ const updateExistingVersion = async (
   if (!preserveInstructionsReworded) {
     await queryFn(CLEAR_INSTRUCTIONS_REWORDED_AT_SQL, [recipeId]);
   }
-  await assertComponentReferencesValid(recipeId, input.ingredients, queryFn);
-  await replaceVersionChildren(versionId, input, queryFn);
+  const ingredients = await prepareComponentReferenceRows(
+    recipeId,
+    input.ingredients,
+    userId,
+    queryFn,
+  );
+  await replaceVersionChildren(versionId, {...input, ingredients}, queryFn);
   // An editable-version save changes what meal detail reads for each
   // member meal, so advance those meals' updated_at (their ETag token,
   // #384) inside this same transaction (#394) — the metadata-only path
@@ -261,6 +275,7 @@ const saveRecipe = async (
       opts.versionId,
       input,
       queryFn,
+      opts.userId,
       opts.preserveInstructionsReworded ?? false,
     );
     return {recipeId: opts.recipeId, versionId: opts.versionId};
@@ -283,6 +298,9 @@ export const saveRecipeFromInput = async (
 ): Promise<RecipeDetail> => {
   const ids = await runTransactional(queryFn, q => saveRecipe(opts, q));
   scheduleNutritionRefresh(ids.versionId, queryFn);
+  // A saved recipe may itself be a component (#1063): its parents'
+  // nutrition was computed from the old version and must not go stale.
+  scheduleReferencingParentsNutritionPending(ids.recipeId, queryFn);
   const detail = await queryFn(GET_RECIPE_DETAIL_SQL, [
     ids.recipeId,
     opts.userId,
@@ -352,8 +370,13 @@ export const saveRecipeContentAsNewVersion = async (
     if (!createdId) {
       throw new Error('Failed to create version');
     }
-    await assertComponentReferencesValid(opts.recipeId, input.ingredients, q);
-    await insertIngredients(createdId, input.ingredients, q);
+    const ingredients = await prepareComponentReferenceRows(
+      opts.recipeId,
+      input.ingredients,
+      opts.userId,
+      q,
+    );
+    await insertIngredients(createdId, ingredients, q);
     await insertInstructions(createdId, input.instructions, q);
     await linkTags(createdId, input.tagIds, q);
     await setActiveVersion(opts.recipeId, createdId, q);
@@ -376,6 +399,7 @@ export const saveRecipeContentAsNewVersion = async (
     return createdId;
   });
   scheduleNutritionRefresh(newVersionId, queryFn);
+  scheduleReferencingParentsNutritionPending(opts.recipeId, queryFn);
   const detail = await queryFn(GET_RECIPE_DETAIL_SQL, [
     opts.recipeId,
     opts.userId,

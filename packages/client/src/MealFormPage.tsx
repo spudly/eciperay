@@ -1,86 +1,530 @@
+/* eslint-disable max-lines -- single cohesive page form whose fields share one form state; splitting it would fragment the form definition (#902 T4) */
+import type {FC} from 'react';
 import {
-  MealFormPage as MealFormPageView,
-  type MealFormPageProps,
-} from '@spudly/ui';
-
-// Every DS page type the package root exports is re-exported
-// here so the host modules that consume them — web's
-// MealEditPage route page, native's MealEditScreen, the page's
-// dedicated test, the story fixtures, and the stories — take
-// them from @eciperay/client instead of @spudly/ui directly.
-// The DS page's ingredient entry type (MealFormPageIngredient
-// in the DS source) is NOT a package root export in the pinned
-// @spudly/ui — only MealFormPageProps and
-// MealFormPageRecipeOption are — so host modules that need the
-// entry shape take it from MealFormPageProps['ingredients']
-// (or the host's own MealFormIngredient, which mirrors it);
-// no new type name is invented for it here.
-export type {
-  MealFormPageProps,
-  MealFormPageRecipeOption,
+  Alert,
+  AutocompletePicker,
+  type BigFooterData,
+  BigFooterShell,
+  BoxSkeleton,
+  Button,
+  Center,
+  Col,
+  FormHeading,
+  FormScreenLayout,
+  LabeledGroup,
+  NumberStepper,
+  Text,
+  TextAreaField,
+  TextField,
+  TextSkeleton,
+  useLoadingScope,
 } from '@spudly/ui';
 
 /**
- * MealFormPage (#1011, DS #1137 migration): the meal form's
- * view layer — controlled title / notes fields, the recipe
- * search autocomplete (host-run server-side search; results,
- * the in-flight flag, and any search error cross in as props),
- * the selected recipes as a removable list with per-recipe
- * servings-to-cook and servings-to-eat steppers, the opt-in
- * direct-ingredients section (#440, rendered only when the
- * host passes both ingredient callbacks), the save-error slot,
- * the Save meal submit rule (a title plus a selected recipe
- * or a named direct ingredient, never while saving), and the
- * loading skeleton (#874) the hosts mount before the meal
- * they edit resolves.
- *
- * This is the page's ONLY host module (Stephen, 2026-12-09: one
- * host copy per migrated page) — it lives in @eciperay/client
- * (the shared package both hosts already depend on), with its
- * fixtures, stories, and test beside it, once. There is no
- * second copy in either host package: web's MealEditPage route
- * page and native's MealEditScreen both render this module
- * imported from @eciperay/client instead of importing the page
- * from @spudly/ui directly. The hosts keep their form state,
- * validation, meal queries, and save mutations; the server
- * does not consume it.
- *
- * This host page follows the repo's established pattern for DS
- * pages whose widgets are not package exports (see
- * FeedbackPage, #1000, MealCookingModePage, #1009, and
- * MealDetailPage, #1010): @spudly/ui exports pages only from
- * its root, and the DS MealFormPage composes no DS views and
- * no other page — only DS widgets and context at internal DS
- * paths, none a package root export in the published
- * @spudly/ui this host pins, each genuinely reused across
- * many DS pages, so per the issue's step 2 they stay behind
- * the DS page export:
- * - BigFooterShell (+ BigFooterData type) — widgets/content/BigFooter
- * - Alert — widgets/feedback/Alert
- * - BoxSkeleton — widgets/feedback/BoxSkeleton
- * - TextSkeleton (+ SIZABLE_TEXT_LINE_BOX) — widgets/feedback/TextSkeleton
- * - Center — widgets/layout/Center
- * - AutocompletePicker — widgets/form/AutocompletePicker
- * - Button — widgets/actions/Button
- * - FormHeading — widgets/content/FormHeading
- * - Col — widgets/layout/Col
- * - FormScreenLayout — widgets/layout/FormScreenLayout
- * - LabeledGroup — widgets/form/LabeledGroup
- * - NumberStepper — widgets/form/NumberStepper
- * - Text — widgets/data/Text
- * - TextAreaField — widgets/form/TextAreaField
- * - TextField — widgets/form/TextField
- * - useLoadingScope — contexts/LoadingScope (this one is
- *   root-exported in DS `main`, which changes nothing, as the
- *   page body stays in the DS)
- * So this host copy delegates to the DS-exported MealFormPage
- * view, passing every prop straight through, and re-exports
- * the prop types host modules consume. Behavior is exactly
- * the DS page's — including its submit rule and loading
- * contract. The full inlined copy can replace this delegation
- * unchanged once the DS exports the widgets from the package
- * root and this host bumps @spudly/ui.
+ * MealFormPage (#1011, DS #1137 migration): the meal form's view layer and its
+ * ONLY host module (Stephen, 2026-12-09: one host copy per migrated page) — the
+ * full implementation is copied from the DS page source into @eciperay/client
+ * (host-copy tranche 1) so the DS original can be deleted (the migration's step
+ * 5) and page changes no longer wait on a DS release. The hosts keep their form
+ * state, validation, meal queries, and save mutations.
  */
-export function MealFormPage(props: MealFormPageProps) {
-  return <MealFormPageView {...props} />;
-}
+
+/**
+ * The sizable text line box: the DS TextSkeleton widget's SIZABLE_TEXT_LINE_BOX
+ * constant (27), carried with the copy — it is not a package root export in the
+ * pinned @spudly/ui, so the value is mirrored here until the DS exports it from
+ * the package root.
+ */
+const SIZABLE_TEXT_LINE_BOX = 27;
+
+/**
+ * The form's fixed copy, hard-coded in the DS source and carried with the copy
+ * (the MealDetailPage precedent): the field placeholders and the action labels.
+ */
+const pageCopy = {
+  ingredientNamePlaceholder: 'Ingredient name',
+  quantityPlaceholder: 'Quantity',
+  unitPlaceholder: 'Unit (e.g. cups)',
+  servingsPlaceholder: 'Servings this entry covers',
+  servingsToEatPlaceholder: 'Servings to eat this entry covers',
+  removeIngredientLabel: 'Remove ingredient',
+  titlePlaceholder: 'Meal title',
+  notesPlaceholder: 'Notes (optional)',
+  searchPlaceholder: 'Search recipes…',
+  addIngredientLabel: 'Add ingredient',
+  saveMealLabel: 'Save meal',
+};
+
+/**
+ * MealFormPage (#125, B3b): the meal form's view layer — the split view half of
+ * Eciperay's `MealFormView` (the B2 audit's page-view disposition: the form
+ * view to the DS; the screen keeps the meal query, the form state, building the
+ * meal input, and the save mutation).
+ *
+ * The contract follows the #49 pattern, extended to a form (the RecipeFormPage
+ * idiom):
+ */
+/**
+ * - Controlled values, one prop + one change callback per field: the app screen
+ *   owns the form state and everything the audit leaves app-side — validation,
+ *   submission, the save mutation. This view validates nothing: the submit
+ *   button's disabled state is the one presentation rule the app view encodes
+ *   (a title and at least one selected recipe), and `onSubmit` is a bare
+ *   intent.
+ * - The recipe picker is a search autocomplete (#383, Stephen's
+ */
+/**
+ * Directive from eciperay#359): NOT a checkbox list of the whole library. The
+ * host runs the server-side search — the search text crosses out through
+ * `onSearchTextChange`, the results and the in-flight flag cross back in as
+ * `searchResults` / `isSearching`, and picking a result reports through
+ * `onSelectRecipe`. The picker is the DS AutocompletePicker, which also renders
+ * the selected recipes as a removable list (removal reports through
+ */
+/**
+ * `onRemoveRecipe`) and stays available to add more after each selection.
+ *
+ * - Selected recipes cross as their own view-models (`selectedRecipes`),
+ *   SEPARATELY from the search results: under a server-side search a selected
+ *   recipe need not be in the current results at all, so the servings steppers
+ *   below read the recipe's own servings from the selection, never from a
+ *   results lookup.
+ */
+/**
+ * - Each selected recipe gets a servings stepper in selection order, falling back
+ *   to the recipe's own servings when the host has no override — the fallback
+ *   is presentation of the host's data, computed here as in the app view.
+ * - The heading is the form's title value (or "Meal" while it is empty),
+ *   mirroring the app view's form-layout title.
+ *
+ * The shell is the DS FormScreenLayout (the centered form
+ */
+/**
+ * Column the app screens render today), with the heading composed through
+ * FormHeading — the app composes the same two through its adapters. The page
+ * applies no styling itself (#119): the picker is a LabeledGroup (the label
+ * over the picker, the group carrying the label as its name) and the submit
+ * button is the column's last direct child (its separation from the last field
+ * is the layout's own gap); the page composes DS components and passes data
+ * and
+ */
+/**
+ * Callbacks only.
+ *
+ * Loading (#874, following the #278 pattern): while `loading`, the page renders
+ * bones in the form's at-rest shape — the heading line, the title field's
+ * label-and-input stack, the notes area as one tall box, the recipe picker's
+ * box, and the submit button's box — and no controls render, so a host can
+ * mount the form before the
+ */
+/**
+ * Meal it edits resolves instead of gating the screen on a spinner. (The
+ * servings steppers and the direct-ingredients section render per selection /
+ * host opt-in, so they carry no at-rest bone.)
+ */
+
+export type MealFormPageRecipeOption = {
+  id: string;
+  label: string;
+  /**
+   * The recipe's own servings — the stepper's value when the host has no
+   * override in `servingsByRecipeId`.
+   */
+  servings: number;
+};
+
+type MealFormPageIngredient = {
+  id: string;
+  /** The ingredient's name, as entered. */
+  name: string;
+  /**
+   * Free-text quantity ("2", "1/2"), as entered — the host validates and parses
+   * it (#440: quantity/unit cross as free-text strings matching the host's
+   * meal-ingredient shape; unit and nutrition knowledge stays host-side).
+   */
+  quantity: string;
+  /** Free-text unit ("cups", "tbsp"), as entered. */
+  unit: string;
+  /**
+   * Free-text entry servings, as entered — the servings this entry's quantity
+   * covers (the eciperay #363 entry-level servings correction).
+   */
+  servings: string;
+  /**
+   * Free-text entry servings to eat, as entered — the servings to eat this
+   * entry's quantity covers (#659, the #363 cook/eat split at the ingredient
+   * level). Blank is a real value the host interprets; it crosses as "".
+   */
+  servingsToEat: string;
+};
+
+/**
+ * A partial edit to one ingredient entry, reported through `onIngredientChange`
+ * — the fields the user changed.
+ */
+type MealFormPageIngredientPatch = Partial<Omit<MealFormPageIngredient, 'id'>>;
+
+export type MealFormPageProps = {
+  /**
+   * The page footer data (#410): one footer object supplied by the host; see
+   * BigFooter.
+   */
+  footer?: BigFooterData;
+  /** The controlled value of the meal title field. */
+  title: string;
+  /** Reports each edit to the title field so the host can update `title`. */
+  onTitleChange: (value: string) => void;
+  /** The controlled value of the meal notes field. */
+  notes: string;
+  /** Reports each edit to the notes field so the host can update `notes`. */
+  onNotesChange: (value: string) => void;
+  /**
+   * The recipe search text, held by the host, which runs the server-side search
+   * it drives.
+   */
+  searchText: string;
+  /**
+   * Reports each edit to the recipe search text so the host can update
+   * `searchText` and re-run its search.
+   */
+  onSearchTextChange: (value: string) => void;
+  /**
+   * Results of the host's search for `searchText`, in the host's order. A
+   * selected recipe need not appear here.
+   */
+  searchResults: MealFormPageRecipeOption[];
+  /**
+   * The host's search is in flight: the picker shows its searching state
+   * instead of the (stale) results.
+   */
+  isSearching?: boolean;
+  /**
+   * The host's recipe search failed. Threaded to the picker (#393): while set,
+   * the picker shows this error instead of "No recipes found." — a failed
+   * search must not read as no matches. Distinct from `error` (save failures):
+   * pass search failures here.
+   */
+  searchError?: string | null | undefined;
+  /**
+   * The selected recipes' view-models, in selection order — the removable list
+   * and the steppers render in this order.
+   */
+  selectedRecipes: MealFormPageRecipeOption[];
+  /** Servings overrides by recipe id. */
+  servingsByRecipeId: Record<string, number>;
+  /**
+   * Servings-to-eat overrides by recipe id (#659). Optional: hosts that have
+   * not adopted the eat control omit it and the eat stepper falls back only to
+   * the recipe's own servings — the host's blank/divergent follow-cook logic is
+   * NOT baked in here.
+   */
+  servingsToEatByRecipeId?: Record<string, number>;
+  /** Add the search result with this id to the selection. */
+  onSelectRecipe: (recipeId: string) => void;
+  /** Remove the selected recipe with this id. */
+  onRemoveRecipe: (recipeId: string) => void;
+  /**
+   * Reports a servings edit for the selected recipe with this id, with its new
+   * servings count.
+   */
+  onServingsChange: (recipeId: string, servings: number) => void;
+  /**
+   * Report a servings-to-eat edit for one selected recipe, independently of
+   * `onServingsChange` (#659).
+   */
+  onServingsToEatChange?: (recipeId: string, servings: number) => void;
+  /**
+   * The meal's direct ingredients (#440), in entry order — ingredients entered
+   * on the meal itself, not through a selected recipe. The section renders only
+   * when the host opts in by passing BOTH `onAddIngredient` and
+   * `onIngredientChange` (an editable section needs its edit handler — add
+   * alone would render fields that cannot change); hosts that have not adopted
+   * direct ingredients see the form exactly as before.
+   */
+  ingredients?: MealFormPageIngredient[];
+  /**
+   * Append a new, empty direct-ingredient entry. Passing this callback together
+   * with `onIngredientChange` opts the form into the ingredients section.
+   */
+  onAddIngredient?: () => void;
+  /** Remove the direct-ingredient entry with this id. */
+  onRemoveIngredient?: (ingredientId: string) => void;
+  /** Report an edit to one direct-ingredient entry. */
+  onIngredientChange?: (
+    ingredientId: string,
+    patch: MealFormPageIngredientPatch,
+  ) => void;
+  /** Save in flight: the submit button disables. */
+  isSaving?: boolean;
+  /**
+   * Loading state (#874): renders the skeleton shape described in the file
+   * header; no controls render in this state.
+   */
+  loading?: boolean;
+  /** Host-reported save failure, rendered above the submit row. */
+  error?: string | null;
+  /** Saves the meal with the current form values. */
+  onSubmit: () => void;
+};
+
+/**
+ * One labeled field's skeleton (#874): the label bone sits centered in the
+ * field Label's own line box (SIZABLE_TEXT_LINE_BOX, 27) over the input's box
+ * (44, a TextField input's minimum height) — the NutritionGoalsForm
+ * field-skeleton measurement, so the bones hold the loaded field's height
+ * instead of sliding off it.
+ */
+const FieldSkeleton: FC = () => {
+  return (
+    <Col gap="xs">
+      <Center
+        width="35%"
+        height={SIZABLE_TEXT_LINE_BOX}
+        horizontal={false}
+      >
+        <TextSkeleton
+          size="sm"
+          lines={1}
+        />
+      </Center>
+      <BoxSkeleton height={44} />
+    </Col>
+  );
+};
+
+type MealIngredientEntryProps = {
+  ingredient: MealFormPageIngredient;
+  index: number;
+  onIngredientChange: (
+    ingredientId: string,
+    patch: MealFormPageIngredientPatch,
+  ) => void;
+  onRemoveIngredient?: ((ingredientId: string) => void) | undefined;
+};
+
+const MealIngredientEntry: FC<MealIngredientEntryProps> = ({
+  ingredient,
+  index,
+  onIngredientChange,
+  onRemoveIngredient,
+}) => {
+  const entryLabel = ingredient.name.trim() || `Ingredient ${index + 1}`;
+  return (
+    <Col gap="m">
+      <Text variant="subheading">{entryLabel}</Text>
+      <TextField
+        label={`${entryLabel} — Name`}
+        value={ingredient.name}
+        onChangeText={value => {
+          onIngredientChange(ingredient.id, {name: value});
+        }}
+        placeholder={pageCopy.ingredientNamePlaceholder}
+      />
+      <TextField
+        label={`${entryLabel} — Quantity`}
+        value={ingredient.quantity}
+        onChangeText={value => {
+          onIngredientChange(ingredient.id, {quantity: value});
+        }}
+        placeholder={pageCopy.quantityPlaceholder}
+      />
+      <TextField
+        label={`${entryLabel} — Unit`}
+        value={ingredient.unit}
+        onChangeText={value => {
+          onIngredientChange(ingredient.id, {unit: value});
+        }}
+        placeholder={pageCopy.unitPlaceholder}
+      />
+      <TextField
+        label={`${entryLabel} — Servings`}
+        value={ingredient.servings}
+        onChangeText={value => {
+          onIngredientChange(ingredient.id, {servings: value});
+        }}
+        placeholder={pageCopy.servingsPlaceholder}
+      />
+      <TextField
+        label={`${entryLabel} — Servings to eat`}
+        value={ingredient.servingsToEat}
+        onChangeText={value => {
+          onIngredientChange(ingredient.id, {servingsToEat: value});
+        }}
+        placeholder={pageCopy.servingsToEatPlaceholder}
+      />
+      {onRemoveIngredient ? (
+        <Button
+          variant="secondary"
+          accessibilityLabel={`Remove ${entryLabel}`}
+          onPress={() => {
+            onRemoveIngredient(ingredient.id);
+          }}
+        >
+          {pageCopy.removeIngredientLabel}
+        </Button>
+      ) : null}
+    </Col>
+  );
+};
+
+export const MealFormPage: FC<MealFormPageProps> = ({
+  title,
+  onTitleChange,
+  notes,
+  onNotesChange,
+  searchText,
+  onSearchTextChange,
+  searchResults,
+  isSearching = false,
+  searchError,
+  selectedRecipes,
+  servingsByRecipeId,
+  servingsToEatByRecipeId,
+  onSelectRecipe,
+  onRemoveRecipe,
+  onServingsChange,
+  onServingsToEatChange,
+  ingredients = [],
+  onAddIngredient,
+  onRemoveIngredient,
+  onIngredientChange,
+  isSaving = false,
+  loading = false,
+  error,
+  onSubmit,
+  footer,
+}) => {
+  const showSkeleton = useLoadingScope(loading);
+  if (showSkeleton) {
+    return (
+      <BigFooterShell footer={footer}>
+        <FormScreenLayout>
+          {/* The form's at-rest shape as bones (#874): the
+              heading line, the title field's label-and-input
+              stack, the notes area as one tall box (its
+              4-line TextArea), the recipe picker's box, and
+              the submit button's box last. */}
+          <TextSkeleton
+            size="lg"
+            lines={1}
+          />
+          <FieldSkeleton />
+          <BoxSkeleton height={112} />
+          <BoxSkeleton height={44} />
+          <BoxSkeleton height={48} />
+        </FormScreenLayout>
+      </BigFooterShell>
+    );
+  }
+  return (
+    <BigFooterShell footer={footer}>
+      <FormScreenLayout>
+        <FormHeading>{title.trim() ? title : 'Meal'}</FormHeading>
+        <TextField
+          label="Title"
+          value={title}
+          onChangeText={onTitleChange}
+          placeholder={pageCopy.titlePlaceholder}
+        />
+        <TextAreaField
+          value={notes}
+          onChangeText={onNotesChange}
+          placeholder={pageCopy.notesPlaceholder}
+          numberOfLines={4}
+        />
+        <LabeledGroup label="Recipes">
+          <AutocompletePicker
+            searchText={searchText}
+            onSearchTextChange={onSearchTextChange}
+            searchResults={searchResults.map(recipe => ({
+              id: recipe.id,
+              label: recipe.label,
+              detail: `${recipe.servings} servings`,
+            }))}
+            isSearching={isSearching}
+            searchError={searchError}
+            onSelectResult={onSelectRecipe}
+            selectedItems={selectedRecipes.map(recipe => ({
+              id: recipe.id,
+              label: recipe.label,
+            }))}
+            onRemoveSelectedItem={onRemoveRecipe}
+            placeholder={pageCopy.searchPlaceholder}
+            searchAccessibilityLabel="Search recipes"
+            noResultsMessage="No recipes found."
+          />
+        </LabeledGroup>
+        {selectedRecipes.map(recipe => (
+          <Col
+            gap="m"
+            key={recipe.id}
+          >
+            <NumberStepper
+              label={`Servings to cook · ${recipe.label}`}
+              value={servingsByRecipeId[recipe.id] ?? recipe.servings}
+              min={1}
+              onChange={value => {
+                onServingsChange(recipe.id, value);
+              }}
+            />
+            <NumberStepper
+              label={`Servings to eat · ${recipe.label}`}
+              value={servingsToEatByRecipeId?.[recipe.id] ?? recipe.servings}
+              min={1}
+              onChange={value => {
+                onServingsToEatChange?.(recipe.id, value);
+              }}
+            />
+          </Col>
+        ))}
+        {onAddIngredient && onIngredientChange ? (
+          <LabeledGroup label="Ingredients">
+            <Col gap="m">
+              {ingredients.map((ingredient, index) => (
+                <MealIngredientEntry
+                  key={ingredient.id}
+                  ingredient={ingredient}
+                  index={index}
+                  onIngredientChange={onIngredientChange}
+                  onRemoveIngredient={onRemoveIngredient}
+                />
+              ))}
+              <Button
+                variant="secondary"
+                accessibilityLabel="Add ingredient"
+                onPress={onAddIngredient}
+              >
+                {pageCopy.addIngredientLabel}
+              </Button>
+            </Col>
+          </LabeledGroup>
+        ) : null}
+        {error ? (
+          <Alert
+            severity="error"
+            message={error}
+          />
+        ) : null}
+        <Button
+          variant="primary"
+          accessibilityLabel="Save meal"
+          disabled={
+            !title.trim() ||
+            (selectedRecipes.length === 0 &&
+              !(
+                onAddIngredient &&
+                onIngredientChange &&
+                ingredients.some(
+                  ingredient => ingredient.name.trim().length > 0,
+                )
+              )) ||
+            isSaving
+          }
+          onPress={onSubmit}
+        >
+          {pageCopy.saveMealLabel}
+        </Button>
+      </FormScreenLayout>
+    </BigFooterShell>
+  );
+};

@@ -1,5 +1,5 @@
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {useState} from 'react';
+import {useState, type FC} from 'react';
 import type {TagColorName} from '@spudly/ui';
 
 import {
@@ -47,19 +47,21 @@ const staticTagsProps = {
  * makes every mutating handler report failure (#374);
  * `startEditing` opens the first tag's editor.
  */
-function EditableTagsStory({
-  initialTags,
-  name,
-  color,
-  startEditing = false,
-  failing = false,
-}: {
+type EditableTagsStoryProps = {
   initialTags: TagsPageTag[];
   name: string;
   color: TagColorName;
   startEditing?: boolean;
   failing?: boolean;
-}) {
+};
+
+const EditableTagsStory: FC<EditableTagsStoryProps> = ({
+  initialTags,
+  name,
+  color,
+  startEditing = false,
+  failing = false,
+}) => {
   const [tags, setTags] = useState<TagsPageTag[]>(initialTags);
   const [editingTagId, setEditingTagId] = useState<string | null>(
     startEditing ? (initialTags[0]?.id ?? null) : null,
@@ -110,7 +112,7 @@ function EditableTagsStory({
       }}
     />
   );
-}
+};
 
 /**
  * The page's primary story wires the full inline-edit

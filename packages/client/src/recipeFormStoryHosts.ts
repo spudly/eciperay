@@ -3,19 +3,19 @@ import {useState} from 'react';
 import type {RecipeFormPageProps} from './RecipeFormPage.js';
 
 /**
- * Stateful story hosts for the recipe form's dialog slots
- * (#1017, DS #1137), copied from spudly/design-system `main`
- * (src/views/shared/recipeFormStoryHosts.tsx) beside the
- * migrated RecipeFormPage: the crop flow and the linking
- * walk-through need a host's state behind them — the crop
- * rectangle with its nudge math, the walk position with
- * its per-step link sets — and the page's stories play that
- * host. The DS hooks' view-prop types are internal DS
- * types, not package root exports in the pinned @spudly/ui,
- * so the host copies take them from `RecipeFormPageProps`'
- * data props instead. The DS story image fixture (a
- * DS-internal asset import) is a plain example URL here,
- * per the ImportReviewPage #1003 convention.
+ * Stateful story hosts for the recipe form's dialog slots (#1017, DS #1137),
+ * copied from spudly/design-system `main`
+ * (src/views/shared/recipeFormStoryHosts.tsx) beside the migrated
+ * RecipeFormPage: the crop flow and the linking walk-through need a host's
+ * state behind them — the crop rectangle with its nudge math, the walk position
+ * with its per-step link sets — and the page's stories play that host.
+ */
+/**
+ * The DS hooks' view-prop types are internal DS types, not package root exports
+ * in the pinned @spudly/ui, so the host copies take them from
+ * `RecipeFormPageProps`' data props instead.
+ * The DS story image fixture (a DS-internal asset import) is a plain example
+ * URL here, per the ImportReviewPage #1003 convention.
  */
 
 type RecipeImageCropProps = NonNullable<RecipeFormPageProps['imageCrop']>;

@@ -25,19 +25,18 @@ Element.prototype.animate = () =>
     finished: Promise.resolve(),
   }) as unknown as Animation;
 
-// Dedicated tests for the migrated PayPage host module
-// (#1015, DS #1137; per DS #1103 the page has its own test
-// file): the host module renders the DS page view with the
-// props passed straight through, pinning the DS coverage —
-// its per-module voice test (PayPage.test.ts) and its manual
-// test steps (PayPage.test.steps.md) — through the
-// delegation: the unconfigured copy, the needs-transaction
-// title/body with the voice home default and a caller-passed
-// home label winning over it, the opening spinner label and
-// message with no action button, and the closed/error copy
-// with their retry actions, the error body rendered as an
-// alert. The provider session itself (Paddle initialization
-// and checkout events) stays covered by web's PayPage test.
+// Dedicated tests for the migrated PayPage host module (#1015, DS #1137; per DS
+// #1103 the page has its own test file): the host module renders the DS page
+// view with the props passed straight through, pinning the DS coverage — its
+// per-module voice test (PayPage.test.ts) and its manual test steps
+// (PayPage.test.steps.md) — through the delegation: the unconfigured copy, the
+// needs-transaction title/body with the voice home default and a caller-passed
+// home label winning over it, the opening spinner label and message with no
+// action button, and the closed/error copy with their retry actions, the error
+// body rendered as an alert.
+
+// The provider session itself (Paddle initialization and checkout events) stays
+// covered by web's PayPage test.
 describe('PayPage', () => {
   test('renders the unconfigured copy from the voice object', async () => {
     await renderWithProviders(<PayPage status="unconfigured" />);
