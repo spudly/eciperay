@@ -110,7 +110,7 @@ describe('AdminDataQualityPage (#993)', () => {
     const {container} = await renderWithProviders(
       <AdminDataQualityPage rows={rows} {...noopHandlers} />,
     );
-    const srcs = Array.from(container.querySelectorAll('img')).map(img =>
+    const srcs = [...container.querySelectorAll('img')].map(img =>
       img.getAttribute('src'),
     );
     expect(srcs).toContain(
