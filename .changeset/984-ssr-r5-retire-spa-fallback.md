@@ -1,5 +1,0 @@
----
-"@eciperay/server": patch
----
-
-Retire the SPA document fallback (#984, tranche R5 — the final SSR tranche): `staticWeb` now serves static assets only, so the built `index.html` is never served as a page again and the consent page's `noindex` string substitution it carried is gone (the SSR document already renders that head via `StaticPageHead`). The SSR gate is renamed from `SSR_PUBLIC_RECIPE` to `SSR_ENABLED` in the server and all three Fly configs, since SSR now covers every route. A renderer bundle that fails to load, or a built document whose assets are unavailable, is now a loud non-cacheable 500 instead of a silent fall-through to the SPA shell (Stephen's Q3 Option A). Cache/perf pass (original T8): anonymous SSR HTML keeps the `public, max-age=60` policy with credentialed responses `private, no-store`, SSR documents keep streaming via `onShellReady`, and hashed bundle assets under `assets/` are now served with a one-year immutable cache while other dist files keep the default cache.

@@ -1,5 +1,15 @@
 # @eciperay/mcp-server
 
+## 1.37.4
+
+### Patch Changes
+
+- Updated dependencies [8aa4308]
+- Updated dependencies [5a60de2]
+- Updated dependencies [3ce2802]
+- Updated dependencies [4caf881]
+  - @eciperay/types@1.37.4
+
 ## 1.37.2
 
 ### Patch Changes
