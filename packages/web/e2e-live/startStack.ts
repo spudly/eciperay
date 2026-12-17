@@ -1,8 +1,8 @@
 // Boots the live-suite stack (issue #233): builds the web package against
 // the Supabase QA dataset and starts the real API server, which serves the
-// built web app itself (packages/server/src/staticWeb.ts) — the same
-// topology as the Fly deployments, so the suite exercises the PR's own
-// build end to end.
+// built web app's assets and server-renders every page (the SPA document
+// fallback is retired, #984 R5) — the same topology as the Fly
+// deployments, so the suite exercises the PR's own build end to end.
 //
 // Required environment (the repo's PREVIEW_* secrets in CI):
 //   PREVIEW_VITE_SUPABASE_URL, PREVIEW_VITE_SUPABASE_ANON_KEY  (web build)
@@ -61,6 +61,14 @@ await run('npx', ['vite', 'build'], {
   },
 });
 
+// Build the SSR renderer bundle the server loads in the Fly topology
+// (#984): with the SPA document fallback retired (R5), a server
+// without the bundle enabled can serve assets but no page at all.
+await run('npx', ['tsx', 'scripts/buildSsrBundle.ts'], {
+  cwd: serverDir,
+  env: {...process.env},
+});
+
 const server = spawn('npx', ['tsx', 'src/server.ts'], {
   cwd: serverDir,
   stdio: 'inherit',
@@ -71,6 +79,12 @@ const server = spawn('npx', ['tsx', 'src/server.ts'], {
     DATABASE_URL: process.env['PREVIEW_DATABASE_URL'],
     SUPABASE_URL: process.env['PREVIEW_SUPABASE_URL'],
     SUPABASE_SECRET_KEY: process.env['PREVIEW_SUPABASE_SECRET_KEY'],
+    SSR_ENABLED: '1',
+    SSR_RENDERER_BUNDLE_PATH: path.join(
+      serverDir,
+      'dist-ssr',
+      'renderApp.mjs',
+    ),
   },
 });
 
