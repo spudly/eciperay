@@ -18,6 +18,12 @@ describe('unitToGrams', () => {
     expect(unitToGrams(1, 'l')).toBe(1000);
   });
 
+  test('counts a standard large egg at 50 g for count lines (#1276)', () => {
+    expect(unitToGrams(1, null, 'Egg')).toBe(50);
+    expect(unitToGrams(2, 'eggs', 'Eggs')).toBe(100);
+    expect(unitToGrams(1, null, 'Broth')).toBeNull();
+  });
+
   test('returns null for count units, missing data, and bad quantities', () => {
     expect(unitToGrams(3, 'cloves')).toBeNull();
     expect(unitToGrams(1, 'piece')).toBeNull();

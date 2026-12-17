@@ -9,6 +9,7 @@ import {
 } from './expandComponentIngredients.js';
 import {
   buildNutritionDisclaimer,
+  buildPartialNutritionDisclaimer,
   sumIngredientNutrition,
   type IngredientNutritionContribution,
 } from './nutrition/calculateNutrition.js';
@@ -151,7 +152,7 @@ export const refreshRecipeNutrition = async (
       }
       contributions.push({
         values: resolved.row,
-        grams: unitToGrams(ingredient.quantity, ingredient.unit),
+        grams: unitToGrams(ingredient.quantity, ingredient.unit, ingredient.name),
         provenance: resolved.row.provenance,
       });
     }
@@ -173,10 +174,17 @@ export const refreshRecipeNutrition = async (
       sodium: totals.sodiumMg ?? 0,
       weight: totals.preparedWeightG,
     });
-    const disclaimer = buildNutritionDisclaimer(
-      totals.hasAiEstimate,
-      totals.hasOff,
-    );
+    // #1276: any skipped ingredient means the sum understates the
+    // recipe — persist 'partial' (never 'ready') with a disclaimer
+    // that says so, instead of presenting a confident wrong total.
+    const isPartial = totals.skippedCount > 0;
+    const disclaimer = isPartial
+      ? buildPartialNutritionDisclaimer(
+          totals.hasAiEstimate,
+          totals.hasOff,
+          totals.skippedCount,
+        )
+      : buildNutritionDisclaimer(totals.hasAiEstimate, totals.hasOff);
 
     await queryFn(UPDATE_VERSION_NUTRITION_SQL, [
       versionId,
@@ -192,6 +200,7 @@ export const refreshRecipeNutrition = async (
       disclaimer,
       totals.hasAiEstimate,
       totals.hasOff,
+      isPartial ? 'partial' : 'ready',
     ]);
 
     const updated = await fetchVersionNutrition(versionId, queryFn);
