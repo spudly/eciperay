@@ -286,9 +286,16 @@ describe('ShoppingListPage', () => {
     );
     expect(await screen.findByText('Flour')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', {name: 'Other plan'}));
-    const checkbox = await screen.findByRole('checkbox', {name: /Flour/});
+    // Re-query inside waitFor (#1229 tranche 2): under Suspense the
+    // navigation keeps the old plan's row on screen until the new
+    // plan's list settles, so a checkbox element captured up front
+    // can be the outgoing plan's row, which is replaced — never
+    // updated — when the new list commits.
     await waitFor(() => {
-      expect(checkbox).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByRole('checkbox', {name: /Flour/})).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
     });
     await waitFor(() => {
       expect(localStorage.getItem(otherStorageKey)).toBe(

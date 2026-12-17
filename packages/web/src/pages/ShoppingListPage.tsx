@@ -186,22 +186,27 @@ export const ShoppingListPage = () => {
   // storage key settles: the baseline must predate any fetch the first
   // content mount starts, even if that mount is replaced before the
   // fetch lands. Rebased if the route's plan changes under a mounted
-  // page (the render-phase setState pattern).
+  // page. The capture lives in a ref, not render-phase state (#1229
+  // tranche 2): under Suspense, the render that first sees a new
+  // planId suspends in the content below and is discarded and
+  // replayed once the fetch lands — a render-phase setState replays
+  // with it and would capture the POST-fetch count as the baseline
+  // (the new plan's first fetch would never count as a fetch, and
+  // its stale checks would never prune). A ref write from that first
+  // render survives on this outer instance, which never unmounts
+  // across the replay, and the planId guard keeps the replay from
+  // overwriting it.
   const queryClient = useQueryClient();
-  const [baseline, setBaseline] = useState(() => ({
-    planId,
-    count:
-      queryClient.getQueryState(queryKeys.mealPlanShoppingList(planId))
-        ?.dataUpdateCount ?? 0,
-  }));
-  if (baseline.planId !== planId) {
-    setBaseline({
+  const baselineRef = useRef<{planId: string; count: number} | null>(null);
+  if (!baselineRef.current || baselineRef.current.planId !== planId) {
+    baselineRef.current = {
       planId,
       count:
         queryClient.getQueryState(queryKeys.mealPlanShoppingList(planId))
           ?.dataUpdateCount ?? 0,
-    });
+    };
   }
+  const baseline = baselineRef.current;
   // No planId, no read: the old query's `enabled` gate rendered
   // the empty list view, and the restructured form keeps that —
   // the suspense content below is rendered only with a planId
