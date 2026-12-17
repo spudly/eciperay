@@ -1,3 +1,4 @@
+import type {FC} from 'react';
 import {
   RecipeFormPage as RecipeFormPageView,
   type RecipeFormPageProps,
@@ -91,6 +92,6 @@ export type {
  * exports the widgets and views from the package root and this host bumps
  * @spudly/ui.
  */
-export function RecipeFormPage(props: RecipeFormPageProps) {
+export const RecipeFormPage: FC<RecipeFormPageProps> = props => {
   return <RecipeFormPageView {...props} />;
-}
+};
