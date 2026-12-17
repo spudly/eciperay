@@ -457,6 +457,11 @@ describe('AdminDataQualityHost (#842)', () => {
   });
 
   test('a failed queue fetch shows the error view, and Try again recovers (#1229)', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     let fetches = 0;
     server.use(
       http.get(`${API}/api/admin/data-quality`, () => {
@@ -464,7 +469,7 @@ describe('AdminDataQualityHost (#842)', () => {
         if (fetches === 1) {
           return HttpResponse.json({message: 'boom'}, {status: 500});
         }
-        return HttpResponse.json({items: [queueItem, provenancedItem]});
+        return HttpResponse.json({items: []});
       }),
     );
     await renderWithProviders(<AdminDataQualityHost />);
@@ -472,7 +477,15 @@ describe('AdminDataQualityHost (#842)', () => {
       await screen.findByText('Something went wrong'),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByText('Try again'));
-    expect(await screen.findByText('Salad Two')).toBeInTheDocument();
+    // The retry resets the failed query and remounts the section:
+    // the error view leaves and the queue's empty state renders.
+    await waitFor(() => {
+      expect(screen.queryByText('Something went wrong')).toBeNull();
+    });
+    expect(
+      await screen.findByText('No recipes need attention.'),
+    ).toBeInTheDocument();
+    consoleError.mockRestore();
   });
 
   test('a failed action surfaces the page error toast', async () => {
