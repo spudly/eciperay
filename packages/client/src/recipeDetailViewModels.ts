@@ -25,24 +25,24 @@ export type RecipeDetailInstructionViewModel = {
 export type RecipeDetailIngredientViewModel = {
   id: string;
   label: string;
-  // The DS detail page renders only ingredient/heading rows (#1081);
-  // 'recipe' component rows (#1063) cross as ingredient rows whose
-  // label is the servings-anchored component line (tranche 2), with
-  // the component link carried alongside for the DS rendering that
-  // consumes it — the pinned @spudly/ui contract has no recipe-row
-  // kind yet, so the kind stays 'ingredient' at this boundary.
-  kind: 'ingredient' | 'heading';
+  // 'recipe' component rows (#1063) cross with their servings-anchored
+  // component line as the label and the component link carried
+  // alongside; @spudly/ui 19's detail page has a recipe-row kind
+  // (#1234), so the kind now crosses as 'recipe' at this boundary.
+  kind: 'ingredient' | 'heading' | 'recipe';
   isOptional: boolean;
   isMissing: boolean;
   /**
    * Component reference (#1063 tranche 2): the referenced recipe's id
    * and its canonical href, present only on 'recipe' rows whose
    * component still resolves. A deleted component crosses with both
-   * null — its label already carries the unavailable marker, and no
-   * link may point at a recipe that is gone.
+   * absent — its label already carries the unavailable marker, and no
+   * link may point at a recipe that is gone. (@spudly/ui 19's
+   * RecipeDetailPageIngredient carries these as optional strings,
+   * never null.)
    */
-  componentRecipeId?: string | null;
-  componentHref?: string | null;
+  componentRecipeId?: string;
+  componentHref?: string;
 };
 
 export const toRecipeDetailInstructions = (
@@ -62,15 +62,17 @@ const componentDetailIngredient = (
   ingredient: Ingredient,
   scaleFactor: number,
 ): RecipeDetailIngredientViewModel => {
-  const componentRecipeId = ingredient.componentRecipeId ?? null;
+  const componentRecipeId = ingredient.componentRecipeId ?? undefined;
   return {
     id: ingredient.id,
     label: formatComponentReferenceLine(ingredient, scaleFactor),
-    kind: 'ingredient' as const,
+    kind: 'recipe' as const,
     isOptional: ingredient.isOptional,
     isMissing: false,
-    componentRecipeId,
-    componentHref: componentRecipeId ? `/recipes/${componentRecipeId}` : null,
+    ...(componentRecipeId === undefined ? {} : {componentRecipeId}),
+    ...(componentRecipeId === undefined
+      ? {}
+      : {componentHref: `/recipes/${componentRecipeId}`}),
   };
 };
 

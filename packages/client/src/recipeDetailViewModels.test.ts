@@ -127,7 +127,7 @@ describe('toRecipeDetailIngredients (#896 tranche 3)', () => {
       {
         id: 'i-r',
         label: '1 serving Ranch dressing',
-        kind: 'ingredient',
+        kind: 'recipe',
         isOptional: false,
         isMissing: false,
         componentRecipeId: 'dressing-1',
@@ -153,7 +153,9 @@ describe('toRecipeDetailIngredients (#896 tranche 3)', () => {
       new Set(['i-r']),
     );
     expect(rows[0]?.label).toBe('Yogurt Ranch Dressing (recipe unavailable)');
-    expect(rows[0]?.componentHref).toBeNull();
+    expect(rows[0]?.componentHref).toBeUndefined();
+    expect(rows[0]?.componentRecipeId).toBeUndefined();
+    expect(rows[0]?.kind).toBe('recipe');
     expect(rows[0]?.isMissing).toBe(false);
   });
 });
