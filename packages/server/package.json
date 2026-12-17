@@ -11,7 +11,7 @@
     "test:coverage:merge": "tsx scripts/mergeCoverage.ts",
     "build:ssr": "tsx scripts/buildSsrBundle.ts",
     "smoke:ssr": "tsx scripts/smokeSsrBundle.ts",
-    "start": "tsx src/server.ts",
+    "start": "NODE_OPTIONS=--experimental-vm-modules tsx src/server.ts",
     "dev": "tsx watch src/server.ts",
     "migrate": "tsx src/db/migrate.ts"
   },

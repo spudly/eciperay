@@ -1,5 +1,4 @@
 import {Writable} from 'node:stream';
-import {pathToFileURL} from 'node:url';
 
 import type {Express, Request, Response} from 'express';
 import type {
@@ -7,6 +6,7 @@ import type {
   RenderToPipeableStreamOptions,
 } from 'react-dom/server';
 
+import {loadSsrBundle} from '../../lib/loadSsrBundle.js';
 import {logger} from '../../lib/logger.js';
 import {
   loadSsrDocumentAssets,
@@ -226,10 +226,12 @@ export const attachSsrRoutes = (
           'SSR_RENDERER_BUNDLE_PATH is not set: the SSR renderer ships only as a built bundle (packages/server/scripts/buildSsrBundle.ts)',
         );
       }
-      const bundle = (await import(pathToFileURL(bundlePath).href)) as {
-        appSsrRenderer: AppSsrRenderer;
-      };
-      return bundle.appSsrRenderer;
+      // Loaded through loadSsrBundle, NOT a dynamic import: this
+      // process runs under tsx, whose loader re-transforms the
+      // pre-bundled file and inflates the first-render footprint
+      // by ~500 MB RSS (#1266).
+      const bundle = await loadSsrBundle(bundlePath);
+      return bundle.appSsrRenderer as AppSsrRenderer;
     })();
     return rendererPromise;
   };
