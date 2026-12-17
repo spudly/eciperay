@@ -464,6 +464,27 @@ jobs:
       - name: Check Lingui catalog coverage
         run: npm run check:i18n-catalogs
 
+  # Issue #1128: every React component module must have a colocated
+  # Storybook story. The inventory check fails on a missing story, with
+  # an explicit allowlist of the gaps that existed when the gate landed;
+  # backfill tranches shrink the allowlist until the gate is strict.
+  stories-inventory:
+    name: stories inventory
+    needs: install
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+
+      - name: Check stories inventory
+        run: npm run check:stories-inventory
+
   # Always-reporting gate for branch protection. The per-package test
   # matrix is discovered dynamically, so legs for unaffected packages
   # never report on narrow PRs — and a required check that never
@@ -489,6 +510,7 @@ jobs:
       - test-server-coverage
       - lockfile-versions
       - i18n-catalogs
+      - stories-inventory
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
