@@ -3,6 +3,7 @@ import {Alert, Linking} from 'react-native';
 import {act, fireEvent, waitFor} from '@testing-library/react-native';
 
 import {renderWithProviders} from '../../__tests__/testUtils';
+import {AUTH_DEEP_LINK_REDIRECT_URL} from '../../lib/authDeepLink';
 import {signInHref} from '../../lib/deepLinks';
 import {eciperay} from '../../lib/api';
 import {supabase} from '../../lib/supabase';
@@ -44,6 +45,7 @@ describe('SignUpScreen', () => {
   });
 
   test('shows confirmation alert when email confirmation required', async () => {
+    mockSyncUser.mockClear();
     mockSignUp.mockResolvedValue({data: {session: null}, error: null});
     const {getByLabelText, getByText} = await renderWithProviders(
       <SignUpScreen />,
@@ -59,6 +61,17 @@ describe('SignUpScreen', () => {
         expect.any(String),
       );
     });
+    // The unconfirmed sign-up must point the confirmation link at the
+    // auth deep link (#1110) and must not sync a user the API has no
+    // session for — the sync happens when the confirmed session arrives.
+    expect(mockSignUp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({
+          emailRedirectTo: AUTH_DEEP_LINK_REDIRECT_URL,
+        }),
+      }),
+    );
+    expect(mockSyncUser).not.toHaveBeenCalled();
   });
 
   test('shows error alert on sign up failure', async () => {

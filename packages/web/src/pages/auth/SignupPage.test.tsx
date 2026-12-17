@@ -86,6 +86,24 @@ describe('SignupPage', () => {
     });
   });
 
+  test('sends the confirmation link back to this origin sign-in (#1110)', async () => {
+    await renderWithProviders(<SignupPage />, {withAuth: false});
+    await userEvent.type(screen.getByLabelText('Your name'), 'Test');
+    await userEvent.type(screen.getByLabelText('Email'), 'a@b.com');
+    await userEvent.type(screen.getByLabelText('Password'), 'pass1234');
+    await userEvent.click(screen.getByText('Create Account'));
+    await waitFor(() => {
+      expect(supabase.auth.signUp).toHaveBeenCalledWith({
+        email: 'a@b.com',
+        password: 'pass1234',
+        options: {
+          data: {display_name: 'Test'},
+          emailRedirectTo: `${window.location.origin}/login`,
+        },
+      });
+    });
+  });
+
   test('navigates back to sign in from the confirmation', async () => {
     vi.mocked(supabase.auth.signUp).mockResolvedValueOnce({
       data: {session: null, user: {id: '1', email: 'a@b.com'} as never},
