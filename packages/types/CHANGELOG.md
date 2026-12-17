@@ -1,5 +1,84 @@
 # @eciperay/types
 
+## 1.37.4
+
+### Patch Changes
+
+- 8aa4308: Add the #1051 data-quality matching-confirmation flow and the UI
+  flagging / Open Food Facts attribution surfaces. Below-threshold USDA / Open
+  Food Facts candidates the lookup proposes for an ingredient are now persisted
+  (migration 041) instead of discarded, and the admin Data Quality page gains a
+  "Nutrition matches to confirm" section — inside the existing DQ queue, not a
+  parallel flow — where each unconfirmed AI estimate can be confirmed onto a
+  proposed source entry (the stored values upgrade in place to that entry's
+  real-source values, healing every recipe and meal that uses the ingredient) or
+  kept as an estimate (the settled row is not re-proposed). New admin endpoints
+  `POST /admin/data-quality/nutrition-matches/:nutritionId/confirm` and
+  `/reject` back the section, and the DQ payload carries the pending matches.
+  For flagging/attribution: the recipe nutrition disclaimer now explicitly flags
+  AI-estimated values as estimates (never measured data) and carries the Open
+  Food Facts ODbL attribution when OFF values contributed; meal and meal-plan
+  totals now receive the stored per-recipe / per-ingredient provenance flags
+  through the meal/plan loaders (previously dropped) and the shared summary line
+  appends "includes AI-estimated values" and/or "includes Open Food Facts data
+  (ODbL)" wherever it renders. No bulk backfill: existing recipes and meals keep
+  their stored values and disclaimers until their next edit or refresh.
+- 5a60de2: Add the component/sub-recipe model (#1063 tranche 1 of 3): an
+  ingredient row can now be a third kind, 'recipe', referencing another recipe
+  through `componentRecipeId` (migration 042 — no new table; the reference rides
+  the existing ingredients storage and versioning, and deleting a component sets
+  it null so parents degrade gracefully). The row's quantity is its reference
+  servings — how many servings of the component the parent uses — with unit null
+  and name a save-time snapshot of the component's title. One shared expansion
+  function, `expandRecipeIngredients` in @eciperay/client's componentExpansion
+  (re-exported for the server), resolves recipe rows into the component's
+  ingredients scaled exactly once via componentScale = parentScale ×
+  (referenceServings ÷ componentServings) — nested components recurse with a
+  depth cap of 5, and a deleted, inaccessible, or cyclic component expands to a
+  graceful placeholder instead of an error. Server save paths validate that each
+  component is readable by the recipe's owner (own + public recipes), reject
+  references that would create a cycle (direct or transitive, depth-capped walk)
+  and recipe rows that name no component, and normalize recipe rows (snapshot
+  name, null unit) on save. Display/editor, shopping-list, nutrition, and
+  cook-mode integration follow in tranches 2 and 3.
+
+  Tranche 2 (display, editor model, shopping, nutrition): a component row now
+  renders on the recipe detail view-model as its servings-anchored line ("2
+  servings Yogurt Ranch Dressing") with the component's href carried alongside,
+  and as plain text in print and schema.org output; a deleted component renders
+  "(recipe unavailable)" from its snapshot name. The recipe form model gains the
+  component-reference row builder and picker candidate filtering. Shopping lists
+  expand component references into the component's actual ingredients — scaled
+  exactly once through the same expansion function, grouped with the parent's
+  own ingredients, with the component title carried as source provenance.
+  Nutrition counts the component's expanded ingredients instead of skipping the
+  reference, and editing a component marks its referencing parents' nutrition
+  pending. The recipe detail response carries "Used in" (the readable parents
+  referencing a component), and deleting a referenced recipe warns with the
+  parent count in the confirmation. Cook-mode integration follows in tranche 3.
+
+- 3ce2802: Run recipe warnings during import and repair before save (#1068):
+  URL, text, image, and bulk imports now compute recipe warnings on the
+  extracted recipe before it is saved — generating ingredient references in the
+  shared import path so the full warning set applies — expand collective
+  mentions ("add the spices") to the named ingredients via the AI linking pass's
+  rewording where it can, and include the warnings that remain in the import
+  response so the importer sees them at import time instead of discovering them
+  on a later view. Bulk import results carry each created recipe's warnings, and
+  the client import API types expose them (`ImportResult.warnings`).
+- 4caf881: Repair missing ingredients and missing steps in the same AI pass
+  (#1083): deterministic `missing-step` detection joins the recipe warnings (a
+  preparation-class ingredient no step references, or a step referencing a
+  preparation no step performs, carrying the implicated ingredient/step IDs);
+  the consolidated linking pass now runs repair FIRST — reparse the source URL
+  for imports (recovered source data wins), then AI completion in the same pass
+  (missing ingredient with a sensible quantity, or the missing preparation step,
+  flagged AI-added and validated) — and linking/collective/rewording run on the
+  completed data (order: repair → link/collective → reword). When repair fails
+  on a missing ingredient, linking stays disabled (#1075) and the pass reports
+  the failure. Editor and Admin Data Quality surfaces apply repairs as
+  author/admin-accepted proposals, never silently.
+
 ## 1.37.2
 
 ### Patch Changes

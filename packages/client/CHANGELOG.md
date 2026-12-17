@@ -1,5 +1,272 @@
 # @eciperay/client
 
+## 1.37.4
+
+### Patch Changes
+
+- 534d444: Migrate MealCookingModePage from @spudly/ui into @eciperay/client
+  (#1009, DS #1137 page-migration program): the page's one host home is now
+  packages/client, with its fixtures, stories, and test beside it, and web's
+  MealCookingModePage route page and native's MealCookingModeScreen import the
+  page from @eciperay/client instead of @spudly/ui. No behavior change — the
+  host copy delegates to the same DS page view with the same props.
+- dd13139: Migrate MealDetailPage from @spudly/ui into @eciperay/client (#1010,
+  DS #1137 page-migration program): the page's one host home is now
+  packages/client, carrying the full implementation copied from the DS page
+  source and composed from @spudly/ui's package-root widget exports, with its
+  fixtures, stories, and test beside it. Web's MealDetailPage route page and
+  native's MealDetailScreen import the page from @eciperay/client instead of
+  @spudly/ui, so the DS original and its export can be deleted on the DS side.
+  No behavior change — the copy renders the same layout, actions, and loading
+  skeleton as the DS page.
+- 5320f52: Migrate MealFormPage from @spudly/ui into @eciperay/client (#1011, DS
+  #1137 page-migration program): the page's one host home is now
+  packages/client, carrying the full implementation copied from the DS page
+  source and composed from @spudly/ui's package-root widget exports, with its
+  fixtures, stories, and test beside it. Web's MealEditPage route page and
+  native's MealEditScreen import the page from @eciperay/client instead of
+  @spudly/ui, so the DS original and its export can be deleted on the DS side.
+  No behavior change — the copy renders the same layout, actions, and loading
+  skeleton as the DS page.
+- a981649: Migrate MealPlanDetailPage from @spudly/ui into @eciperay/client
+  (#1012, DS #1137 page-migration program): the page's one host home is now
+  packages/client, carrying the full implementation copied from the DS page
+  source and composed from @spudly/ui's package-root widget exports, with its
+  fixtures, stories, and test beside it. Web's MealPlanDetailPage route page and
+  native's MealPlanDetailScreen and MealPlanDetailView import the page from
+  @eciperay/client instead of @spudly/ui, so the DS original and its export can
+  be deleted on the DS side. No behavior change — the copy renders the same
+  layout, actions, and loading skeleton as the DS page.
+- a91532f: Migrate MealPlanFormPage from @spudly/ui into @eciperay/client
+  (#1013, DS #1137 page-migration program): the page's one host home is now
+  packages/client, carrying the full implementation copied from the DS page
+  source and composed from @spudly/ui's package-root widget exports, with its
+  fixtures, stories, and test beside it. Web's MealPlanEditPage route page and
+  native's MealPlanEditScreen import the page from @eciperay/client instead of
+  @spudly/ui, so the DS original and its export can be deleted on the DS side.
+  No behavior change — the copy renders the same layout, actions, and loading
+  skeleton as the DS page.
+- 4f7e4cd: Migrate MealsHubPage from @spudly/ui into @eciperay/client (#1014, DS
+  #1137 page-migration program): the page's one host home is now
+  packages/client, carrying the full implementation copied from the DS page
+  source and composed from @spudly/ui's package-root widget exports, with its
+  fixtures, stories, and test beside it. Web's MealsHubPage route page and
+  native's MealsHubScreen import the page from @eciperay/client instead of
+  @spudly/ui, so the DS original and its export can be deleted on the DS side.
+  No behavior change — the copy renders the same layout, actions, and loading
+  skeleton as the DS page.
+- ba94820: Migrate PayPage from @spudly/ui into @eciperay/client (#1015, DS
+  #1137 page-migration program): the page's one host home is now
+  packages/client, carrying the full implementation copied from the DS page
+  source and composed from @spudly/ui's package-root widget exports, with its
+  fixtures, stories, and test beside it. Web's PayPage route page imports the
+  page from @eciperay/client instead of @spudly/ui, so the DS original and its
+  export can be deleted on the DS side. No behavior change — the copy renders
+  the same layout, actions, and loading skeleton as the DS page.
+- 6821aed: Migrate RecipeDetailPage from @spudly/ui into @eciperay/client
+  (#1016, DS #1137 page-migration program): the page's one host home is now
+  packages/client, with its fixtures, stories, and test beside it, and web's
+  RecipeDetailPage route page, RecipeDetailHost, and RecipeGuestHost and
+  native's RecipeDetailScreen and RecipeDetailView import the page from
+  @eciperay/client instead of @spudly/ui. No behavior change — the host copy
+  delegates to the same DS page view with the same props.
+- 76db681: Migrate RecipeFormPage from @spudly/ui into @eciperay/client (#1017,
+  DS #1137 page-migration program): the page's one host home is now
+  packages/client, with its fixtures, stories, and test beside it, and web's
+  RecipeFormHost and native's RecipeForm host import the page from
+  @eciperay/client instead of @spudly/ui. No behavior change — the host copy
+  delegates to the same DS page view with the same props.
+- 56c767a: Migrate RecipesPage from @spudly/ui into @eciperay/client (#1018, DS
+  #1137 page-migration program): the page's one host home is now
+  packages/client, with its fixtures, stories, and test beside it, and web's
+  RecipesPage route page and native's RecipesListView import the page from
+  @eciperay/client instead of @spudly/ui. No behavior change — the host copy
+  delegates to the same DS page view with the same props.
+- ce64282: Migrate RouteErrorPage from @spudly/ui into @eciperay/client (#1019,
+  DS #1137 page-migration program): the page's full implementation is copied
+  from the DS page source into packages/client, composed from @spudly/ui's
+  package-root widget exports, with its fixtures, stories, and test beside it.
+  Web's RouteErrorView and AdminGuard and native's RouteErrorPage stories now
+  import the page from @eciperay/client, so the DS original and its export can
+  be deleted on the DS side. No behavior change — the copy renders the same
+  variants, voice copy, and recovery action as the DS page.
+- ce64282: Migrate ShoppingListPage from @spudly/ui into @eciperay/client
+  (#1020, DS #1137 page-migration program): the page's full implementation is
+  copied from the DS page source into packages/client, composed from
+  @spudly/ui's package-root widget exports, with its fixtures, stories, and test
+  beside it. Web's ShoppingListPage route page and native's ShoppingListScreen
+  now import the page from @eciperay/client, so the DS original and its export
+  can be deleted on the DS side. No behavior change — the copy renders the same
+  lines, loading skeleton, and empty state as the DS page.
+- fcd0cba: Migrate TagsPage from @spudly/ui into @eciperay/client (#1021, DS
+  #1137 page-migration program): the page's one host home is now
+  packages/client, carrying the full implementation copied from the DS page
+  source and composed from @spudly/ui's package-root widget exports, with its
+  fixtures, stories, and test beside it. Web's TagsPage route page and native's
+  TagsScreen already import the page from @eciperay/client; the client module
+  now carries the implementation itself instead of delegating to the DS-exported
+  view, so the DS original and its export can be deleted on the DS side
+  (spudly/design-system#1164). No behavior change — the copy renders the same
+  layout, actions, and loading skeleton as the DS page.
+- ce64282: Migrate UnifiedLandingPage from @spudly/ui into @eciperay/client
+  (#1022, DS #1137 page-migration program): the page's full implementation is
+  copied from the DS page source into packages/client — the guest and signed-in
+  leads, the recipe rail, and the feature showcases (with their examples
+  carousel and comparison) as internal modules beside it, composed from
+  @spudly/ui's package-root widget exports; the genuinely reused RecipeRow stays
+  behind the @spudly/ui root export. Web's UnifiedLandingPage host now imports
+  the page from @eciperay/client, so the DS original and its export can be
+  deleted on the DS side. No behavior change.
+- ce64282: Migrate AdminPage from @spudly/ui into @eciperay/client (#1023, DS
+  #1137 page-migration program): the page's full implementation is copied from
+  the DS page source into packages/client, composed from @spudly/ui's
+  package-root widget exports, with its fixtures, stories, and test beside it.
+  Web's AdminPage route page — the local host page that imported the view from
+  @spudly/ui — now imports the page from @eciperay/client, completing the
+  switch-over, so the DS original and its export can be deleted on the DS side.
+  No behavior change — the copy renders the same admin nav and section link
+  cards as the DS page.
+- 8aa4308: Add the #1051 data-quality matching-confirmation flow and the UI
+  flagging / Open Food Facts attribution surfaces. Below-threshold USDA / Open
+  Food Facts candidates the lookup proposes for an ingredient are now persisted
+  (migration 041) instead of discarded, and the admin Data Quality page gains a
+  "Nutrition matches to confirm" section — inside the existing DQ queue, not a
+  parallel flow — where each unconfirmed AI estimate can be confirmed onto a
+  proposed source entry (the stored values upgrade in place to that entry's
+  real-source values, healing every recipe and meal that uses the ingredient) or
+  kept as an estimate (the settled row is not re-proposed). New admin endpoints
+  `POST /admin/data-quality/nutrition-matches/:nutritionId/confirm` and
+  `/reject` back the section, and the DQ payload carries the pending matches.
+  For flagging/attribution: the recipe nutrition disclaimer now explicitly flags
+  AI-estimated values as estimates (never measured data) and carries the Open
+  Food Facts ODbL attribution when OFF values contributed; meal and meal-plan
+  totals now receive the stored per-recipe / per-ingredient provenance flags
+  through the meal/plan loaders (previously dropped) and the shared summary line
+  appends "includes AI-estimated values" and/or "includes Open Food Facts data
+  (ODbL)" wherever it renders. No bulk backfill: existing recipes and meals keep
+  their stored values and disclaimers until their next edit or refresh.
+- 663b0ae: Adopt the shared native nav model in the app (#1057, design-system
+  #1178 split 2): the tab navigator now renders inside AppShellPage with the
+  library tab bar hidden, passing its sections as tabBar data (id + DS-owned
+  section type + label), so the design system renders the one bottom bar — its
+  glyphs and theme ink included — and the per-tab `tabBarIconForKind` wiring and
+  theme tint options are retired. Conditional sections (Feedback) are
+  present/absent in the tab array. Stack drill surfaces (recipe / meal / plan
+  detail and edit, the import funnel, shopping list, tags, admin users) take the
+  DS contextual header (back + title as data) instead of per-screen library
+  titles, and CookingMode / MealCookingMode (plus the discovery deck, which
+  already modeled itself the same way) become the shell's immersive presentation
+  — no tab selected, no tab bar, exit through the surface's own callbacks. The
+  signed-out flow stays a separate tree outside the shell (RootNavigator
+  unchanged). Two scope elements wait on the DS contract rather than a host
+  workaround: the tab data carries no badge (the @spudly/ui 18 TabBarView tab
+  shape has no badge member), and the Recipes list keeps its library header for
+  now because its expanding header search and discovery-deck toggle have no
+  native shell slot (AppShellPage's search renders only in the standard top bar
+  the native shell does not render). @eciperay/client re-exports the shell's
+  tab-bar presentation type for the app package.
+- 5a60de2: Add the component/sub-recipe model (#1063 tranche 1 of 3): an
+  ingredient row can now be a third kind, 'recipe', referencing another recipe
+  through `componentRecipeId` (migration 042 — no new table; the reference rides
+  the existing ingredients storage and versioning, and deleting a component sets
+  it null so parents degrade gracefully). The row's quantity is its reference
+  servings — how many servings of the component the parent uses — with unit null
+  and name a save-time snapshot of the component's title. One shared expansion
+  function, `expandRecipeIngredients` in @eciperay/client's componentExpansion
+  (re-exported for the server), resolves recipe rows into the component's
+  ingredients scaled exactly once via componentScale = parentScale ×
+  (referenceServings ÷ componentServings) — nested components recurse with a
+  depth cap of 5, and a deleted, inaccessible, or cyclic component expands to a
+  graceful placeholder instead of an error. Server save paths validate that each
+  component is readable by the recipe's owner (own + public recipes), reject
+  references that would create a cycle (direct or transitive, depth-capped walk)
+  and recipe rows that name no component, and normalize recipe rows (snapshot
+  name, null unit) on save. Display/editor, shopping-list, nutrition, and
+  cook-mode integration follow in tranches 2 and 3.
+
+  Tranche 2 (display, editor model, shopping, nutrition): a component row now
+  renders on the recipe detail view-model as its servings-anchored line ("2
+  servings Yogurt Ranch Dressing") with the component's href carried alongside,
+  and as plain text in print and schema.org output; a deleted component renders
+  "(recipe unavailable)" from its snapshot name. The recipe form model gains the
+  component-reference row builder and picker candidate filtering. Shopping lists
+  expand component references into the component's actual ingredients — scaled
+  exactly once through the same expansion function, grouped with the parent's
+  own ingredients, with the component title carried as source provenance.
+  Nutrition counts the component's expanded ingredients instead of skipping the
+  reference, and editing a component marks its referencing parents' nutrition
+  pending. The recipe detail response carries "Used in" (the readable parents
+  referencing a component), and deleting a referenced recipe warns with the
+  parent count in the confirmation. Cook-mode integration follows in tranche 3.
+
+- 3ce2802: Run recipe warnings during import and repair before save (#1068):
+  URL, text, image, and bulk imports now compute recipe warnings on the
+  extracted recipe before it is saved — generating ingredient references in the
+  shared import path so the full warning set applies — expand collective
+  mentions ("add the spices") to the named ingredients via the AI linking pass's
+  rewording where it can, and include the warnings that remain in the import
+  response so the importer sees them at import time instead of discovering them
+  on a later view. Bulk import results carry each created recipe's warnings, and
+  the client import API types expose them (`ImportResult.warnings`).
+- 4caf881: Repair missing ingredients and missing steps in the same AI pass
+  (#1083): deterministic `missing-step` detection joins the recipe warnings (a
+  preparation-class ingredient no step references, or a step referencing a
+  preparation no step performs, carrying the implicated ingredient/step IDs);
+  the consolidated linking pass now runs repair FIRST — reparse the source URL
+  for imports (recovered source data wins), then AI completion in the same pass
+  (missing ingredient with a sensible quantity, or the missing preparation step,
+  flagged AI-added and validated) — and linking/collective/rewording run on the
+  completed data (order: repair → link/collective → reword). When repair fails
+  on a missing ingredient, linking stays disabled (#1075) and the pass reports
+  the failure. Editor and Admin Data Quality surfaces apply repairs as
+  author/admin-accepted proposals, never silently.
+- d27f731: Fix imported recipes being credited to their importer (#1132):
+  list/feed payloads (public list, discovery feed, saved recipes) now carry the
+  recipe's provenance, and every byline surface — web masonry and lists, app
+  lists, the swipe deck, the landing recipe rail, the SSR browse props, and
+  recipe JSON-LD — resolves the credited author through the new
+  `resolveRecipeBylineAuthor`: `original` provenance credits the owner, any
+  other provenance credits the recorded provenance author, and an imported
+  recipe with no recorded author gets no byline at all.
+- acda6a3: Full-app SSR (#984, tranche T1): the web provider stack moves out of
+  the client entry into a shared `AppProviders` tree that takes its
+  environment-specific instances as props (usable server-side), and the route
+  definitions become a single `routes` tree. The router module exports the
+  environment-appropriate router — a browser router in the browser, React
+  Router's static handler on the server — and the Express server renders every
+  page through that static handler (`packages/web/src/ssrEntry.tsx`, bundled as
+  the one `renderApp.mjs` SSR bundle): there is no per-route SSR table and no
+  page is excluded from server rendering. The render is a complete HTML document
+  produced by the React tree — per-page title, meta, canonical, and JSON-LD
+  included — streamed straight to the response; the client entry hydrates it
+  with the session and query cache the server rendered with, both carried in the
+  document. The recipe route's loader supplies the server render's data, answers
+  the canonical-slug redirect itself (the bare-ID form included), and gives
+  missing or private recipes their real 404/403 status. There is now ONE recipe
+  route: the canonical `/recipe/:id/:slug?` permalink renders the unified recipe
+  page, and `/recipes/:recipeId/:slug?` only redirects to it. No visible change
+  beyond that redirect.
+- 85dafee: Migrate AppShellPage from @spudly/ui into @eciperay/client (#995, DS
+  #1137 page-migration program): the page's full implementation is copied from
+  the last published @spudly/ui 18 page source into packages/client, composed
+  from @spudly/ui's package-root exports (BigFooterShell, AppTopBar,
+  ContextualTopBar, Row, ScreenContainer, Button, LazySlot, StatusMessage,
+  ConsentBannerView, FeedbackBubbleView, InstallBannerView, and TabBarView all
+  stay behind the DS root export — each is genuinely reused by other
+  pages/views, so none is copied into the host), with its fixtures, stories, and
+  test beside it. The module's public API is unchanged — the AppShellPage
+  component and all AppShellPage* types remain exported from @eciperay/client
+  with the same shapes — so web's AppShell, the app's TabNavigator, and the
+  server's SSR shell keep compiling unchanged, and eciperay can bump to
+  @spudly/ui 19 (which removed the DS original) once this lands. No behavior
+  change — the copy renders the same shell, including the immersive tab-bar
+  presentation, as the DS page.
+- Updated dependencies [8aa4308]
+- Updated dependencies [5a60de2]
+- Updated dependencies [3ce2802]
+- Updated dependencies [4caf881]
+  - @eciperay/types@1.37.4
+
 ## 1.37.2
 
 ### Patch Changes
