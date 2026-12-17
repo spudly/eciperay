@@ -30,7 +30,22 @@ const loadNoAssets: SsrDocumentAssetsLoader = () => Promise.resolve(null);
 
 const fakeRenderer: AppSsrRenderer = {
   query: request => {
-    if (request.url.includes('/recipes/')) {
+    // The public recipe detail paths (/recipes/<id> and
+    // /recipes/<id>/<slug>) canonical-redirect; the interactive
+    // sub-paths the R4 cases exercise (/recipes/<id>/edit,
+    // /versions/…, /tweak-ai, /cook) serve.
+    const segments = new URL(request.url).pathname
+      .split('/')
+      .filter(Boolean);
+    const lastSegment = segments[segments.length - 1] ?? '';
+    const isInteractivePath =
+      segments.includes('versions') ||
+      ['cook', 'edit', 'tweak-ai'].includes(lastSegment);
+    if (
+      segments[0] === 'recipes' &&
+      segments.length >= 2 &&
+      !isInteractivePath
+    ) {
       return Promise.resolve({
         redirectLocation: '/recipe/abc-123/some-slug',
         statusCode: 302,
@@ -132,6 +147,39 @@ describe('attachSsrRoutes unified handler', () => {
   test('serves personalized requests as private, never shared-cached', async () => {
     const res = await request(buildApp(fakeRenderer))
       .get('/profile')
+      .set('Cookie', 'session=abc');
+
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('private, no-store');
+    expect(res.headers['vary']).toBe('Accept-Language, Authorization, Cookie');
+  });
+
+  // #984 R3: the signed-in read-mostly routes serve per-user data,
+  // so each one's credentialed response must carry the policy —
+  // verified per route here, where the policy is applied, rather
+  // than re-implemented in the loaders.
+  test.each([
+    '/meals',
+    '/meals/meal-1',
+    '/meal-plans/plan-1',
+    '/meal-plans/plan-1/shopping-list',
+    '/profile',
+    // #984 R4: the interactive and admin routes serve per-user
+    // form/state data under the same policy.
+    '/recipes/recipe-1/edit',
+    '/recipes/recipe-1/versions/version-1/edit',
+    '/recipes/recipe-1/tweak-ai',
+    '/add',
+    '/import/review/recipe-1',
+    '/tags',
+    '/admin',
+    '/admin/data-quality',
+    '/admin/users',
+    '/recipes/recipe-1/cook',
+    '/meals/meal-1/cook',
+  ])('serves credentialed %s as private, no-store', async path => {
+    const res = await request(buildApp(fakeRenderer))
+      .get(path)
       .set('Cookie', 'session=abc');
 
     expect(res.status).toBe(200);
