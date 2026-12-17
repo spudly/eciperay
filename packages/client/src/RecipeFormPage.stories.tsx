@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- single component's story catalog is one cohesive demo unit; splitting it across files would scatter the stories Chromatic and reviewers browse together (#902 T4) */
-import {useRef, useState, type ReactNode} from 'react';
+import {useRef, useState, type FC, type ReactNode} from 'react';
 import type {Meta, StoryObj} from '@storybook/react-vite';
 import {Button, Col} from '@spudly/ui';
 
@@ -136,12 +136,18 @@ type FormOverrides = Partial<
   >
 >;
 
-function FormHarness({
+type FormHarnessProps = {
+  submitLabel: string;
+  empty?: boolean;
+  sectioned?: boolean;
+} & FormOverrides;
+
+const FormHarness: FC<FormHarnessProps> = ({
   submitLabel,
   empty = false,
   sectioned = false,
   ...overrides
-}: {submitLabel: string; empty?: boolean; sectioned?: boolean} & FormOverrides) {
+}) => {
   const fixture = recipeFormFixture;
   const [title, setTitle] = useState(empty ? '' : fixture.title);
   const [description, setDescription] = useState(empty ? '' : fixture.description);
@@ -279,7 +285,7 @@ function FormHarness({
       {...overrides}
     />
   );
-}
+};
 
 export const Default: Story = {
   render: () => (
@@ -368,10 +374,12 @@ export const PendingImage: Story = {
  * ratio, the crop box in frame percentages, and the move /
  * resize buttons. The shared crop host plays the host's
  * part: its crop state and its nudge math. */
-function ImageCropStory() {
+type ImageCropStoryProps = Record<string, never>;
+
+const ImageCropStory: FC<ImageCropStoryProps> = () => {
   const imageCrop = useCropStoryProps();
   return <FormHarness submitLabel="Create Recipe" imageCrop={imageCrop} />;
-}
+};
 
 export const ImageCrop: Story = {
   render: () => <ImageCropStory />,
@@ -403,10 +411,12 @@ export const IngredientLinks: Story = {
  * shared walk-through host plays the host's part — its walk
  * position and its per-step link sets — so the checks toggle
  * and the steps advance. */
-function IngredientLinkingStory() {
+type IngredientLinkingStoryProps = Record<string, never>;
+
+const IngredientLinkingStory: FC<IngredientLinkingStoryProps> = () => {
   const ingredientLinking = useLinkingWalkthroughProps();
   return <FormHarness submitLabel="Create Recipe" ingredientLinking={ingredientLinking} />;
-}
+};
 
 export const IngredientLinking: Story = {
   render: () => <IngredientLinkingStory />,

@@ -1,6 +1,6 @@
 /* eslint-disable max-lines, max-lines-per-function/max-lines-per-function -- single component's story catalog is one cohesive demo unit with its form-state harness inlined (as in the DS original, #902 T4); splitting it across files would scatter the stories reviewers browse together */
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {useRef, useState} from 'react';
+import {useRef, useState, type FC} from 'react';
 
 import {eciperayFooterFixture} from './feedbackFixtures.js';
 import {mealFormFixture} from './mealFormFixtures.js';
@@ -220,10 +220,12 @@ function useFormProps(
   };
 }
 
-function Form(props: Partial<MealFormPageProps>) {
+type FormProps = Partial<MealFormPageProps>;
+
+const Form: FC<FormProps> = props => {
   const formProps = useFormProps(props);
   return <MealFormPage footer={eciperayFooterFixture} {...formProps} />;
-}
+};
 
 function formStory(props: Partial<MealFormPageProps> = {}): Story {
   return {
