@@ -1,5 +1,229 @@
 # @eciperay/app
 
+## 1.37.4
+
+### Patch Changes
+
+- 534d444: Migrate MealCookingModePage from @spudly/ui into @eciperay/client
+  (#1009, DS #1137 page-migration program): the page's one host home is now
+  packages/client, with its fixtures, stories, and test beside it, and web's
+  MealCookingModePage route page and native's MealCookingModeScreen import the
+  page from @eciperay/client instead of @spudly/ui. No behavior change — the
+  host copy delegates to the same DS page view with the same props.
+- dd13139: Migrate MealDetailPage from @spudly/ui into @eciperay/client (#1010,
+  DS #1137 page-migration program): the page's one host home is now
+  packages/client, carrying the full implementation copied from the DS page
+  source and composed from @spudly/ui's package-root widget exports, with its
+  fixtures, stories, and test beside it. Web's MealDetailPage route page and
+  native's MealDetailScreen import the page from @eciperay/client instead of
+  @spudly/ui, so the DS original and its export can be deleted on the DS side.
+  No behavior change — the copy renders the same layout, actions, and loading
+  skeleton as the DS page.
+- 5320f52: Migrate MealFormPage from @spudly/ui into @eciperay/client (#1011, DS
+  #1137 page-migration program): the page's one host home is now
+  packages/client, carrying the full implementation copied from the DS page
+  source and composed from @spudly/ui's package-root widget exports, with its
+  fixtures, stories, and test beside it. Web's MealEditPage route page and
+  native's MealEditScreen import the page from @eciperay/client instead of
+  @spudly/ui, so the DS original and its export can be deleted on the DS side.
+  No behavior change — the copy renders the same layout, actions, and loading
+  skeleton as the DS page.
+- a981649: Migrate MealPlanDetailPage from @spudly/ui into @eciperay/client
+  (#1012, DS #1137 page-migration program): the page's one host home is now
+  packages/client, carrying the full implementation copied from the DS page
+  source and composed from @spudly/ui's package-root widget exports, with its
+  fixtures, stories, and test beside it. Web's MealPlanDetailPage route page and
+  native's MealPlanDetailScreen and MealPlanDetailView import the page from
+  @eciperay/client instead of @spudly/ui, so the DS original and its export can
+  be deleted on the DS side. No behavior change — the copy renders the same
+  layout, actions, and loading skeleton as the DS page.
+- a91532f: Migrate MealPlanFormPage from @spudly/ui into @eciperay/client
+  (#1013, DS #1137 page-migration program): the page's one host home is now
+  packages/client, carrying the full implementation copied from the DS page
+  source and composed from @spudly/ui's package-root widget exports, with its
+  fixtures, stories, and test beside it. Web's MealPlanEditPage route page and
+  native's MealPlanEditScreen import the page from @eciperay/client instead of
+  @spudly/ui, so the DS original and its export can be deleted on the DS side.
+  No behavior change — the copy renders the same layout, actions, and loading
+  skeleton as the DS page.
+- 4f7e4cd: Migrate MealsHubPage from @spudly/ui into @eciperay/client (#1014, DS
+  #1137 page-migration program): the page's one host home is now
+  packages/client, carrying the full implementation copied from the DS page
+  source and composed from @spudly/ui's package-root widget exports, with its
+  fixtures, stories, and test beside it. Web's MealsHubPage route page and
+  native's MealsHubScreen import the page from @eciperay/client instead of
+  @spudly/ui, so the DS original and its export can be deleted on the DS side.
+  No behavior change — the copy renders the same layout, actions, and loading
+  skeleton as the DS page.
+- 6821aed: Migrate RecipeDetailPage from @spudly/ui into @eciperay/client
+  (#1016, DS #1137 page-migration program): the page's one host home is now
+  packages/client, with its fixtures, stories, and test beside it, and web's
+  RecipeDetailPage route page, RecipeDetailHost, and RecipeGuestHost and
+  native's RecipeDetailScreen and RecipeDetailView import the page from
+  @eciperay/client instead of @spudly/ui. No behavior change — the host copy
+  delegates to the same DS page view with the same props.
+- 76db681: Migrate RecipeFormPage from @spudly/ui into @eciperay/client (#1017,
+  DS #1137 page-migration program): the page's one host home is now
+  packages/client, with its fixtures, stories, and test beside it, and web's
+  RecipeFormHost and native's RecipeForm host import the page from
+  @eciperay/client instead of @spudly/ui. No behavior change — the host copy
+  delegates to the same DS page view with the same props.
+- 56c767a: Migrate RecipesPage from @spudly/ui into @eciperay/client (#1018, DS
+  #1137 page-migration program): the page's one host home is now
+  packages/client, with its fixtures, stories, and test beside it, and web's
+  RecipesPage route page and native's RecipesListView import the page from
+  @eciperay/client instead of @spudly/ui. No behavior change — the host copy
+  delegates to the same DS page view with the same props.
+- ce64282: Migrate RouteErrorPage from @spudly/ui into @eciperay/client (#1019,
+  DS #1137 page-migration program): the page's full implementation is copied
+  from the DS page source into packages/client, composed from @spudly/ui's
+  package-root widget exports, with its fixtures, stories, and test beside it.
+  Web's RouteErrorView and AdminGuard and native's RouteErrorPage stories now
+  import the page from @eciperay/client, so the DS original and its export can
+  be deleted on the DS side. No behavior change — the copy renders the same
+  variants, voice copy, and recovery action as the DS page.
+- ce64282: Migrate ShoppingListPage from @spudly/ui into @eciperay/client
+  (#1020, DS #1137 page-migration program): the page's full implementation is
+  copied from the DS page source into packages/client, composed from
+  @spudly/ui's package-root widget exports, with its fixtures, stories, and test
+  beside it. Web's ShoppingListPage route page and native's ShoppingListScreen
+  now import the page from @eciperay/client, so the DS original and its export
+  can be deleted on the DS side. No behavior change — the copy renders the same
+  lines, loading skeleton, and empty state as the DS page.
+- fcd0cba: Migrate TagsPage from @spudly/ui into @eciperay/client (#1021, DS
+  #1137 page-migration program): the page's one host home is now
+  packages/client, carrying the full implementation copied from the DS page
+  source and composed from @spudly/ui's package-root widget exports, with its
+  fixtures, stories, and test beside it. Web's TagsPage route page and native's
+  TagsScreen already import the page from @eciperay/client; the client module
+  now carries the implementation itself instead of delegating to the DS-exported
+  view, so the DS original and its export can be deleted on the DS side
+  (spudly/design-system#1164). No behavior change — the copy renders the same
+  layout, actions, and loading skeleton as the DS page.
+- ce64282: Migrate UnifiedLandingPage from @spudly/ui into @eciperay/client
+  (#1022, DS #1137 page-migration program): the page's full implementation is
+  copied from the DS page source into packages/client — the guest and signed-in
+  leads, the recipe rail, and the feature showcases (with their examples
+  carousel and comparison) as internal modules beside it, composed from
+  @spudly/ui's package-root widget exports; the genuinely reused RecipeRow stays
+  behind the @spudly/ui root export. Web's UnifiedLandingPage host now imports
+  the page from @eciperay/client, so the DS original and its export can be
+  deleted on the DS side. No behavior change.
+- ce64282: Migrate AdminPage from @spudly/ui into @eciperay/client (#1023, DS
+  #1137 page-migration program): the page's full implementation is copied from
+  the DS page source into packages/client, composed from @spudly/ui's
+  package-root widget exports, with its fixtures, stories, and test beside it.
+  Web's AdminPage route page — the local host page that imported the view from
+  @spudly/ui — now imports the page from @eciperay/client, completing the
+  switch-over, so the DS original and its export can be deleted on the DS side.
+  No behavior change — the copy renders the same admin nav and section link
+  cards as the DS page.
+- 663b0ae: Adopt the shared native nav model in the app (#1057, design-system
+  #1178 split 2): the tab navigator now renders inside AppShellPage with the
+  library tab bar hidden, passing its sections as tabBar data (id + DS-owned
+  section type + label), so the design system renders the one bottom bar — its
+  glyphs and theme ink included — and the per-tab `tabBarIconForKind` wiring and
+  theme tint options are retired. Conditional sections (Feedback) are
+  present/absent in the tab array. Stack drill surfaces (recipe / meal / plan
+  detail and edit, the import funnel, shopping list, tags, admin users) take the
+  DS contextual header (back + title as data) instead of per-screen library
+  titles, and CookingMode / MealCookingMode (plus the discovery deck, which
+  already modeled itself the same way) become the shell's immersive presentation
+  — no tab selected, no tab bar, exit through the surface's own callbacks. The
+  signed-out flow stays a separate tree outside the shell (RootNavigator
+  unchanged). Two scope elements wait on the DS contract rather than a host
+  workaround: the tab data carries no badge (the @spudly/ui 18 TabBarView tab
+  shape has no badge member), and the Recipes list keeps its library header for
+  now because its expanding header search and discovery-deck toggle have no
+  native shell slot (AppShellPage's search renders only in the standard top bar
+  the native shell does not render). @eciperay/client re-exports the shell's
+  tab-bar presentation type for the app package.
+- 4caf881: Repair missing ingredients and missing steps in the same AI pass
+  (#1083): deterministic `missing-step` detection joins the recipe warnings (a
+  preparation-class ingredient no step references, or a step referencing a
+  preparation no step performs, carrying the implicated ingredient/step IDs);
+  the consolidated linking pass now runs repair FIRST — reparse the source URL
+  for imports (recovered source data wins), then AI completion in the same pass
+  (missing ingredient with a sensible quantity, or the missing preparation step,
+  flagged AI-added and validated) — and linking/collective/rewording run on the
+  completed data (order: repair → link/collective → reword). When repair fails
+  on a missing ingredient, linking stays disabled (#1075) and the pass reports
+  the failure. Editor and Admin Data Quality surfaces apply repairs as
+  author/admin-accepted proposals, never silently.
+- e69d665: Fix warm-start shares opening Home instead of the matching import
+  screen (#1097): MainActivity is singleTask, so a share into an already-running
+  app arrives via onNewIntent without recreating the activity — and
+  expo-share-intent only stores the launch intent in its onCreate lifecycle
+  listener, so the warm intent was never stored in the singleton its
+  getShareIntent reads and the share was silently dropped. MainActivity now
+  mirrors that store in onNewIntent, so a warm share is picked up by the same JS
+  refresh path (AppState-active getShareIntent) that delivers cold-start shares.
+  Because the module can also report the same warm share through its own
+  OnNewIntent handler, ShareIntentRouter now treats an identical payload
+  delivered again inside a short window as the same share, so one warm share is
+  never routed or recorded twice.
+- 4512f9e: Fix the fatal Android crash after AI recipe generation (and after
+  imports) (#1152): the app died with
+  `IllegalViewOperationException: Can't find ViewManager 'RNCAndroidDropdownPicker'`
+  when the ImportReview screen — the screen both flows land on — rendered the
+  design-system SelectField's native Picker. `@react-native-picker/picker` was
+  only a transitive dependency of `@spudly/ui`, and React Native autolinking
+  registers native modules only for the host app's direct dependencies, so the
+  ViewManager was never linked into the build. The app now declares
+  `@react-native-picker/picker` as a direct dependency (verified:
+  `react-native config` now lists it with its Android source dir and iOS
+  podspec), with a manifest regression test guarding the declaration.
+- 5f9da71: Adopt @spudly/ui 19's photo-forward DiscoveryCard on the discovery
+  surfaces (#794 tranche 4, DS #1205): bump @spudly/ui from ^18.0.0 to ^19.0.0,
+  stop composing author/rating/nutrition subtitles into discovery tiles (photo
+  on top, title below, nothing else as text), and rewire the per-card actions to
+  the new toggle contract — every action now carries a DS icon name (save =
+  bookmark, not interested = thumbsDown, show less = trash, follow = profile)
+  and a pressed state derived from the viewer's saved, hidden, show-less, and
+  following lists, which the DS renders as ghost icon buttons overlaid in the
+  photo's bottom-right corner.
+- 85dafee: Migrate AppShellPage from @spudly/ui into @eciperay/client (#995, DS
+  #1137 page-migration program): the page's full implementation is copied from
+  the last published @spudly/ui 18 page source into packages/client, composed
+  from @spudly/ui's package-root exports (BigFooterShell, AppTopBar,
+  ContextualTopBar, Row, ScreenContainer, Button, LazySlot, StatusMessage,
+  ConsentBannerView, FeedbackBubbleView, InstallBannerView, and TabBarView all
+  stay behind the DS root export — each is genuinely reused by other
+  pages/views, so none is copied into the host), with its fixtures, stories, and
+  test beside it. The module's public API is unchanged — the AppShellPage
+  component and all AppShellPage* types remain exported from @eciperay/client
+  with the same shapes — so web's AppShell, the app's TabNavigator, and the
+  server's SSR shell keep compiling unchanged, and eciperay can bump to
+  @spudly/ui 19 (which removed the DS original) once this lands. No behavior
+  change — the copy renders the same shell, including the immersive tab-bar
+  presentation, as the DS page.
+- Updated dependencies [534d444]
+- Updated dependencies [dd13139]
+- Updated dependencies [5320f52]
+- Updated dependencies [a981649]
+- Updated dependencies [a91532f]
+- Updated dependencies [4f7e4cd]
+- Updated dependencies [ba94820]
+- Updated dependencies [6821aed]
+- Updated dependencies [76db681]
+- Updated dependencies [56c767a]
+- Updated dependencies [ce64282]
+- Updated dependencies [ce64282]
+- Updated dependencies [fcd0cba]
+- Updated dependencies [ce64282]
+- Updated dependencies [ce64282]
+- Updated dependencies [8aa4308]
+- Updated dependencies [663b0ae]
+- Updated dependencies [5a60de2]
+- Updated dependencies [3ce2802]
+- Updated dependencies [4caf881]
+- Updated dependencies [d27f731]
+- Updated dependencies [5f9da71]
+- Updated dependencies [acda6a3]
+- Updated dependencies [85dafee]
+  - @eciperay/client@1.37.4
+  - @eciperay/types@1.37.4
+
 ## 1.37.2
 
 ### Patch Changes

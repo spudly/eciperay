@@ -1,5 +1,161 @@
 # @eciperay/server
 
+## 1.37.4
+
+### Patch Changes
+
+- 8aa4308: Add the #1051 data-quality matching-confirmation flow and the UI
+  flagging / Open Food Facts attribution surfaces. Below-threshold USDA / Open
+  Food Facts candidates the lookup proposes for an ingredient are now persisted
+  (migration 041) instead of discarded, and the admin Data Quality page gains a
+  "Nutrition matches to confirm" section — inside the existing DQ queue, not a
+  parallel flow — where each unconfirmed AI estimate can be confirmed onto a
+  proposed source entry (the stored values upgrade in place to that entry's
+  real-source values, healing every recipe and meal that uses the ingredient) or
+  kept as an estimate (the settled row is not re-proposed). New admin endpoints
+  `POST /admin/data-quality/nutrition-matches/:nutritionId/confirm` and
+  `/reject` back the section, and the DQ payload carries the pending matches.
+  For flagging/attribution: the recipe nutrition disclaimer now explicitly flags
+  AI-estimated values as estimates (never measured data) and carries the Open
+  Food Facts ODbL attribution when OFF values contributed; meal and meal-plan
+  totals now receive the stored per-recipe / per-ingredient provenance flags
+  through the meal/plan loaders (previously dropped) and the shared summary line
+  appends "includes AI-estimated values" and/or "includes Open Food Facts data
+  (ODbL)" wherever it renders. No bulk backfill: existing recipes and meals keep
+  their stored values and disclaimers until their next edit or refresh.
+- 5a60de2: Add the component/sub-recipe model (#1063 tranche 1 of 3): an
+  ingredient row can now be a third kind, 'recipe', referencing another recipe
+  through `componentRecipeId` (migration 042 — no new table; the reference rides
+  the existing ingredients storage and versioning, and deleting a component sets
+  it null so parents degrade gracefully). The row's quantity is its reference
+  servings — how many servings of the component the parent uses — with unit null
+  and name a save-time snapshot of the component's title. One shared expansion
+  function, `expandRecipeIngredients` in @eciperay/client's componentExpansion
+  (re-exported for the server), resolves recipe rows into the component's
+  ingredients scaled exactly once via componentScale = parentScale ×
+  (referenceServings ÷ componentServings) — nested components recurse with a
+  depth cap of 5, and a deleted, inaccessible, or cyclic component expands to a
+  graceful placeholder instead of an error. Server save paths validate that each
+  component is readable by the recipe's owner (own + public recipes), reject
+  references that would create a cycle (direct or transitive, depth-capped walk)
+  and recipe rows that name no component, and normalize recipe rows (snapshot
+  name, null unit) on save. Display/editor, shopping-list, nutrition, and
+  cook-mode integration follow in tranches 2 and 3.
+
+  Tranche 2 (display, editor model, shopping, nutrition): a component row now
+  renders on the recipe detail view-model as its servings-anchored line ("2
+  servings Yogurt Ranch Dressing") with the component's href carried alongside,
+  and as plain text in print and schema.org output; a deleted component renders
+  "(recipe unavailable)" from its snapshot name. The recipe form model gains the
+  component-reference row builder and picker candidate filtering. Shopping lists
+  expand component references into the component's actual ingredients — scaled
+  exactly once through the same expansion function, grouped with the parent's
+  own ingredients, with the component title carried as source provenance.
+  Nutrition counts the component's expanded ingredients instead of skipping the
+  reference, and editing a component marks its referencing parents' nutrition
+  pending. The recipe detail response carries "Used in" (the readable parents
+  referencing a component), and deleting a referenced recipe warns with the
+  parent count in the confirmation. Cook-mode integration follows in tranche 3.
+
+- 3ce2802: Run recipe warnings during import and repair before save (#1068):
+  URL, text, image, and bulk imports now compute recipe warnings on the
+  extracted recipe before it is saved — generating ingredient references in the
+  shared import path so the full warning set applies — expand collective
+  mentions ("add the spices") to the named ingredients via the AI linking pass's
+  rewording where it can, and include the warnings that remain in the import
+  response so the importer sees them at import time instead of discovering them
+  on a later view. Bulk import results carry each created recipe's warnings, and
+  the client import API types expose them (`ImportResult.warnings`).
+- 4caf881: Repair missing ingredients and missing steps in the same AI pass
+  (#1083): deterministic `missing-step` detection joins the recipe warnings (a
+  preparation-class ingredient no step references, or a step referencing a
+  preparation no step performs, carrying the implicated ingredient/step IDs);
+  the consolidated linking pass now runs repair FIRST — reparse the source URL
+  for imports (recovered source data wins), then AI completion in the same pass
+  (missing ingredient with a sensible quantity, or the missing preparation step,
+  flagged AI-added and validated) — and linking/collective/rewording run on the
+  completed data (order: repair → link/collective → reword). When repair fails
+  on a missing ingredient, linking stays disabled (#1075) and the pass reports
+  the failure. Editor and Admin Data Quality surfaces apply repairs as
+  author/admin-accepted proposals, never silently.
+- ee78876: Fall back to page body text when a URL import finds no structured
+  recipe data (#1222): pages that publish the recipe as ordinary post text only
+  — no Recipe JSON-LD and no usable recipe text in the meta description — now
+  extract the main article content from the fetched page (boilerplate,
+  navigation, headers/footers, and script/style payloads stripped, capped at the
+  text-import plain-text maximum) and run it through the same Claude parsing
+  pipeline the text-import route uses, instead of returning 422. Successful
+  fallback imports record the same `import_url` provenance with the source URL
+  as a structured-data import; pages whose body yields no recipe text keep the
+  existing 422 and message, and the structured-data path is unchanged.
+- 7161580: Fix production nutrition computation failing for every new and edited
+  recipe (#1235). `ingredients.quantity` is a Postgres `numeric` column, which
+  node-pg returns as a string; `fetchVersionIngredients` cast it to `number`
+  without coercing, so `unitToGrams`' `Number.isFinite` guard rejected every
+  ingredient's quantity, the per-ingredient sum had zero contributing
+  ingredients, and the refresh marked the recipe `nutritionStatus: failed`.
+  `fetchVersionIngredients` now coerces the quantity to a real number
+  (non-numeric values become null, i.e. non-contributing) at the database
+  boundary where the declared row type becomes true.
+- acda6a3: Full-app SSR (#984, tranche T1): the web provider stack moves out of
+  the client entry into a shared `AppProviders` tree that takes its
+  environment-specific instances as props (usable server-side), and the route
+  definitions become a single `routes` tree. The router module exports the
+  environment-appropriate router — a browser router in the browser, React
+  Router's static handler on the server — and the Express server renders every
+  page through that static handler (`packages/web/src/ssrEntry.tsx`, bundled as
+  the one `renderApp.mjs` SSR bundle): there is no per-route SSR table and no
+  page is excluded from server rendering. The render is a complete HTML document
+  produced by the React tree — per-page title, meta, canonical, and JSON-LD
+  included — streamed straight to the response; the client entry hydrates it
+  with the session and query cache the server rendered with, both carried in the
+  document. The recipe route's loader supplies the server render's data, answers
+  the canonical-slug redirect itself (the bare-ID form included), and gives
+  missing or private recipes their real 404/403 status. There is now ONE recipe
+  route: the canonical `/recipe/:id/:slug?` permalink renders the unified recipe
+  page, and `/recipes/:recipeId/:slug?` only redirects to it. No visible change
+  beyond that redirect.
+- cb9d720: Retire the SPA document fallback (#984, tranche R5 — the final SSR
+  tranche): `staticWeb` now serves static assets only, so the built `index.html`
+  is never served as a page again and the consent page's `noindex` string
+  substitution it carried is gone (the SSR document already renders that head
+  via `StaticPageHead`). The SSR gate is renamed from `SSR_PUBLIC_RECIPE` to
+  `SSR_ENABLED` in the server and all three Fly configs, since SSR now covers
+  every route. A renderer bundle that fails to load, or a built document whose
+  assets are unavailable, is now a loud non-cacheable 500 instead of a silent
+  fall-through to the SPA shell (Stephen's Q3 Option A). Cache/perf pass
+  (original T8): anonymous SSR HTML keeps the `public, max-age=60` policy with
+  credentialed responses `private, no-store`, SSR documents keep streaming via
+  `onShellReady`, and hashed bundle assets under `assets/` are now served with a
+  one-year immutable cache while other dist files keep the default cache.
+- Updated dependencies [534d444]
+- Updated dependencies [dd13139]
+- Updated dependencies [5320f52]
+- Updated dependencies [a981649]
+- Updated dependencies [a91532f]
+- Updated dependencies [4f7e4cd]
+- Updated dependencies [ba94820]
+- Updated dependencies [6821aed]
+- Updated dependencies [76db681]
+- Updated dependencies [56c767a]
+- Updated dependencies [ce64282]
+- Updated dependencies [ce64282]
+- Updated dependencies [fcd0cba]
+- Updated dependencies [ce64282]
+- Updated dependencies [ce64282]
+- Updated dependencies [8aa4308]
+- Updated dependencies [663b0ae]
+- Updated dependencies [5a60de2]
+- Updated dependencies [3ce2802]
+- Updated dependencies [4caf881]
+- Updated dependencies [d27f731]
+- Updated dependencies [5f9da71]
+- Updated dependencies [acda6a3]
+- Updated dependencies [85dafee]
+  - @eciperay/client@1.37.4
+  - @eciperay/types@1.37.4
+  - @eciperay/mcp-server@1.37.4
+
 ## 1.37.2
 
 ### Patch Changes
