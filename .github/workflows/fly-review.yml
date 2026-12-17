@@ -97,10 +97,12 @@ jobs:
           # the npm ci that fetches @spudly/ui from GitHub Packages — the
           # same PACKAGES_READ_TOKEN secret the release workflow uses.
           build_secrets: NODE_AUTH_TOKEN=${{ secrets.PACKAGES_READ_TOKEN }}
-          # CRAWLBASE_TOKEN is optional: without the repository secret the
-          # value is empty, the server treats it as unset, and the URL-import
-          # Crawlbase fallback is skipped — with it, review apps can exercise
-          # the fallback pre-merge (#497).
+          # CRAWLBASE_TOKEN and USDA_FDC_API_KEY are optional: without the
+          # repository secret the value is empty, the server treats it as
+          # unset, and the feature is skipped — with CRAWLBASE_TOKEN, review
+          # apps can exercise the URL-import Crawlbase fallback pre-merge
+          # (#497); with USDA_FDC_API_KEY, they can exercise the USDA
+          # nutrition tier (#1241).
           secrets: >-
             DATABASE_URL=${{ secrets.PREVIEW_DATABASE_URL }} SUPABASE_URL=${{
             secrets.PREVIEW_SUPABASE_URL }} SUPABASE_SECRET_KEY=${{
@@ -110,7 +112,8 @@ jobs:
             }} POSTHOG_HOST=https://a.eciperay.com PADDLE_API_KEY=${{
             secrets.PADDLE_API_KEY }} PADDLE_WEBHOOK_SECRET=${{
             secrets.PADDLE_WEBHOOK_SECRET }} PADDLE_ENVIRONMENT=sandbox
-            CRAWLBASE_TOKEN=${{ secrets.CRAWLBASE_TOKEN }}
+            CRAWLBASE_TOKEN=${{ secrets.CRAWLBASE_TOKEN }} USDA_FDC_API_KEY=${{
+            secrets.USDA_FDC_API_KEY }}
 
       # The deploy action reports success once machines update, even if
       # the app then crash-loops — so verify the preview actually serves

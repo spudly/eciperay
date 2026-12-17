@@ -106,6 +106,7 @@ jobs:
           POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
           PADDLE_API_KEY: ${{ secrets.PADDLE_API_KEY }}
           PADDLE_WEBHOOK_SECRET: ${{ secrets.PADDLE_WEBHOOK_SECRET }}
+          USDA_FDC_API_KEY: ${{ secrets.USDA_FDC_API_KEY }}
         run: |
           flyctl secrets set --app "$PREVIEW_APP" --stage \
             "DATABASE_URL=$DATABASE_URL" \
@@ -117,6 +118,7 @@ jobs:
             "POSTHOG_HOST=https://a.eciperay.com" \
             "PADDLE_API_KEY=$PADDLE_API_KEY" \
             "PADDLE_WEBHOOK_SECRET=$PADDLE_WEBHOOK_SECRET" \
+            "USDA_FDC_API_KEY=$USDA_FDC_API_KEY" \
             "PADDLE_ENVIRONMENT=sandbox"
 
       # Build args mirror fly-deploy.yml with the preview values swapped
