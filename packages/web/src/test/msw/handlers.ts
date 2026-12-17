@@ -842,7 +842,6 @@ export const handlers = [
     () => new HttpResponse(null, {status: 204}),
   ),
   http.get(`${API}/api/discovery/saved`, () => HttpResponse.json([])),
-  http.get(`${API}/api/discovery/show-less`, () => HttpResponse.json([])),
   http.delete(`${API}/api/discovery/recipes/:id/show-less`, () =>
     HttpResponse.json(null, {status: 204}),
   ),
