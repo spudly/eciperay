@@ -18,6 +18,9 @@ import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
 import {RouteErrorView} from '../components/RouteErrorView.js';
 import {eciperay} from '../lib/api.js';
 
+/* c8 ignore next -- the loading and no-planId views render no checkable rows (skeleton rows / the empty state), so this noop toggle never fires */
+const noopToggleLine = () => undefined;
+
 type ContentProps = {
   planId: string;
   userId: string;
@@ -213,7 +216,7 @@ export const ShoppingListPage = () => {
   // (#1229 constraint: no gated suspense queries).
   if (planId.length === 0) {
     return (
-      <ShoppingListPageView loading={false} lines={[]} onToggleLine={() => undefined} />
+      <ShoppingListPageView loading={false} lines={[]} onToggleLine={noopToggleLine} />
     );
   }
   return (
@@ -233,7 +236,7 @@ export const ShoppingListPage = () => {
               <ShoppingListPageView
                 loading
                 lines={[]}
-                onToggleLine={() => undefined}
+                onToggleLine={noopToggleLine}
               />
             }
           >

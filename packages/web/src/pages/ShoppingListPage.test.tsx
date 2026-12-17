@@ -63,6 +63,17 @@ describe('ShoppingListPage', () => {
     expect(screen.getByText('Shopping list')).toBeInTheDocument();
   });
 
+  test('renders the empty list view when the route carries no planId', async () => {
+    await renderWithProviders(
+      <Routes>
+        <Route path="/shopping-list" element={<ShoppingListPage />} />
+      </Routes>,
+      {route: '/shopping-list'},
+    );
+    expect(screen.getByText('Shopping list')).toBeInTheDocument();
+    expect(screen.getByText('No items on this list.')).toBeInTheDocument();
+  });
+
   test('toggles checked items', async () => {
     await renderWithProviders(
       <Routes>
