@@ -112,8 +112,8 @@ jobs:
             }} POSTHOG_HOST=https://a.eciperay.com PADDLE_API_KEY=${{
             secrets.PADDLE_API_KEY }} PADDLE_WEBHOOK_SECRET=${{
             secrets.PADDLE_WEBHOOK_SECRET }} PADDLE_ENVIRONMENT=sandbox
-            CRAWLBASE_TOKEN=${{ secrets.CRAWLBASE_TOKEN }}
-            USDA_FDC_API_KEY=${{ secrets.USDA_FDC_API_KEY }}
+            CRAWLBASE_TOKEN=${{ secrets.CRAWLBASE_TOKEN }} USDA_FDC_API_KEY=${{
+            secrets.USDA_FDC_API_KEY }}
 
       # The deploy action reports success once machines update, even if
       # the app then crash-loops — so verify the preview actually serves
