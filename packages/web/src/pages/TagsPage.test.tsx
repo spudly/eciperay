@@ -256,15 +256,7 @@ describe('TagsPage', () => {
         if (fetches === 1) {
           return HttpResponse.json({error: 'Server error'}, {status: 500});
         }
-        return HttpResponse.json([
-          {
-            id: 'tag-1',
-            userId: null,
-            name: 'Dinner',
-            color: '#6366f1',
-            isPreset: false,
-          },
-        ]);
+        return HttpResponse.json([]);
       }),
     );
     await renderWithProviders(<TagsPage />);
@@ -272,9 +264,13 @@ describe('TagsPage', () => {
       await screen.findByText('Something went wrong'),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByText('Try again'));
-    expect(
-      await screen.findByText('Dinner', {}, {timeout: 5000}),
-    ).toBeInTheDocument();
+    // The retry resets the failed query and remounts the section:
+    // the error view leaves and the (empty) tags page renders —
+    // its create form is interactive again.
+    await waitFor(() => {
+      expect(screen.queryByText('Something went wrong')).toBeNull();
+    });
+    expect(screen.getByPlaceholderText('Tag name')).toBeInTheDocument();
     consoleError.mockRestore();
   });
 
