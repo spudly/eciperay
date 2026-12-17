@@ -1224,6 +1224,22 @@ describe('POST /api/account/entitlement/refresh', () => {
         fetchUrls.push(urlStr);
         if (urlStr.includes('/subscriptions?')) {
           listCalls += 1;
+          // Explicit billing periods pin the candidate ranking:
+          // sub_a must rank ahead of sub_b in both passes. The
+          // paddleSub defaults stamp each subscription with its own
+          // wall-clock period end, so an omitted period lets a
+          // millisecond boundary between the two constructions rank
+          // sub_b first — its stale outcome then ends pass one
+          // before sub_a is tried, and its cancellation is the one
+          // persisted in pass two (the intermittent CI failure).
+          const periodA = {
+            starts_at: '2026-10-18T00:00:00.000Z',
+            ends_at: '2026-11-18T00:00:00.000Z',
+          };
+          const periodB = {
+            starts_at: '2026-10-17T00:00:00.000Z',
+            ends_at: '2026-11-17T00:00:00.000Z',
+          };
           const payload =
             listCalls === 1
               ? {
@@ -1232,10 +1248,12 @@ describe('POST /api/account/entitlement/refresh', () => {
                       id: 'sub_a',
                       items: [{price: {id: 'pri_unseeded'}}],
                       updated_at: '2026-10-18T00:00:00.000Z',
+                      current_billing_period: periodA,
                     }),
                     paddleSub({
                       id: 'sub_b',
                       updated_at: '2026-10-18T00:00:00.000Z',
+                      current_billing_period: periodB,
                     }),
                   ],
                 }
@@ -1245,11 +1263,13 @@ describe('POST /api/account/entitlement/refresh', () => {
                       id: 'sub_a',
                       status: 'canceled',
                       updated_at: '2026-10-20T00:00:00.000Z',
+                      current_billing_period: periodA,
                     }),
                     paddleSub({
                       id: 'sub_b',
                       status: 'canceled',
                       updated_at: '2026-10-20T00:00:00.000Z',
+                      current_billing_period: periodB,
                     }),
                   ],
                 };
