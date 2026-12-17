@@ -11,26 +11,12 @@ import {unitToGrams} from './nutrition/unitToGrams.js';
 type QueryFn = typeof defaultQuery;
 
 /**
- * Per-ingredient nutrition contributions for #1275: the recipe detail
- * shows each ingredient's calories and net carbs so a wrong or partial
- * total is visible at a glance. Computed from the SAME inputs the
- * totals pipeline uses — the ingredient's linked `ingredient_nutrition`
- * per-100g cache row (#1051) scaled by unitToGrams(quantity, unit) —
- * divided by the version's servings, so a row's numbers are on exactly
- * the basis the stored per-serving totals are presented on, rounded
- * with the #1271 label rounding.
- *
- * An ingredient the totals pipeline would skip (no linked cache row,
- * no gram conversion, or missing calories/carbs) is returned with
- * counted:false — the detail must mark it "not counted" rather than
- * silently showing nothing or 0 (#1276). When fiber is unknown the
- * ingredient still counts for calories, but netCarbsG is null: net
- * carbs are unknown, never silently equated with total carbs.
- *
- * Heading rows carry no nutrition and component ('recipe') rows are
- * omitted: a component's contribution enters the totals through its
- * expanded ingredients, not through the reference row itself, so
- * labelling the reference row either way would misstate it.
+ * Per-ingredient contributions for #1275, from the SAME inputs the
+ * totals pipeline uses: the linked `ingredient_nutrition` per-100g
+ * row (#1051) scaled by unitToGrams, divided by servings, rounded
+ * per #1271. Skipped ingredients return counted:false (marked "not
+ * counted", never 0); unknown fiber returns netCarbsG null (unknown,
+ * not total carbs). Heading/component rows are omitted.
  */
 export type PerIngredientRow = {
   id: string;
@@ -91,7 +77,7 @@ export const computePerIngredientNutrition = (
   return result;
 };
 
-export const GET_PER_INGREDIENT_NUTRITION_SQL = `
+const GET_PER_INGREDIENT_NUTRITION_SQL = `
   select i.id, i.kind, i.name, i.quantity, i.unit,
          n.calories_kcal as "caloriesKcal",
          n.carbs_g as "carbsG",

@@ -81,16 +81,13 @@ const componentDetailIngredient = (
 };
 
 /**
- * The per-ingredient nutrition suffix for a detail row (#1275): the
+ * Per-ingredient nutrition suffix for a detail row (#1275): the
  * ingredient's per-serving calories and net carbs, on the same basis
- * as the recipe total beside it. An ingredient that was not counted
- * in the totals is marked as not counted — never shown as 0 or left
- * blank — and net carbs read as unknown when fiber is unknown (the
- * server returns netCarbsG null for a counted ingredient only then).
- * The DS ingredient row carries only its label, so the suffix rides
- * in the label text. Per-serving values do not scale with the servings
- * control: scaling multiplies both the ingredient quantity and the
- * serving count, leaving the per-serving contribution unchanged.
+ * as the recipe total. Not-counted ingredients are marked as such
+ * (never 0 or blank); net carbs read as unknown when fiber is
+ * unknown. The DS row carries only its label, so the suffix rides in
+ * the label text. Per-serving values do not scale with the servings
+ * control (quantity and serving count scale together).
  */
 export const formatIngredientNutritionSuffix = (
   nutrition: IngredientNutrition,
@@ -135,6 +132,7 @@ const toRecipeDetailIngredient = (
   };
 };
 
+/* eslint-disable @typescript-eslint/max-params -- positional view-model API consumed by the app/web/guest hosts; an options-object signature is a breaking change for a follow-up */
 export const toRecipeDetailIngredients = (
   ingredients: Ingredient[],
   instructions: Instruction[],
@@ -155,3 +153,5 @@ export const toRecipeDetailIngredients = (
       ),
   );
 };
+
+/* eslint-enable @typescript-eslint/max-params -- end of the positional view-model API exemption above */
