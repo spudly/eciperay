@@ -3,8 +3,11 @@ name: CI
 on:
   push:
     branches: [master]
+  # No base-branch filter on pull_request: stacked PRs are based on their
+  # parent branch, not master, and they still need ci-gate on their head —
+  # a branches:[master] filter left them with no required checks at all and
+  # made full-stack merges impossible (issue #1255).
   pull_request:
-    branches: [master]
     types: [opened, synchronize, reopened]
 
 permissions:
