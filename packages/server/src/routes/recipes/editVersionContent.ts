@@ -35,6 +35,7 @@ import {
   insertIngredients,
   insertInstructions,
   linkTags,
+  remapIngredientIdsForNewVersion,
 } from './queries.js';
 import {
   getNextVersionNumber,
@@ -255,14 +256,19 @@ export const editVersionContent = async (
         if (!newVersionId) {
           throw new Error('Failed to create version');
         }
-        const branchedIngredients = await prepareComponentReferenceRows(
+        const preparedBranched = await prepareComponentReferenceRows(
           recipeId,
           input.ingredients,
           req.userId,
           q,
         );
+        // #1274: fresh ingredient IDs for the branched version, for
+        // the same ingredients_pkey reason as in
+        // saveRecipeContentAsNewVersion.
+        const {ingredients: branchedIngredients, instructions: branchedInstructions} =
+          remapIngredientIdsForNewVersion(preparedBranched, input.instructions);
         await insertIngredients(newVersionId, branchedIngredients, q);
-        await insertInstructions(newVersionId, input.instructions, q);
+        await insertInstructions(newVersionId, branchedInstructions, q);
         await linkTags(newVersionId, input.tagIds, q);
         if (activate) {
           await setActiveVersion(recipeId, newVersionId, q);

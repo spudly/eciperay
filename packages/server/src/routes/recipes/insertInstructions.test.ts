@@ -1,4 +1,8 @@
-import {insertIngredients, insertInstructions} from './queries.js';
+import {
+  insertIngredients,
+  insertInstructions,
+  remapIngredientIdsForNewVersion,
+} from './queries.js';
 import {cloneVersionChildren} from './versionQueries.js';
 
 type RecordedCall = {sql: string; params: unknown[]};
@@ -268,6 +272,50 @@ describe('insertInstructions heading rows and step titles (#896)', () => {
     expect(
       calls.some(c => c.sql.startsWith('insert into instructions')),
     ).toBe(false);
+  });
+});
+
+describe('remapIngredientIdsForNewVersion (#1274 regression)', () => {
+  const ingredient = {
+    sortOrder: 0,
+    name: 'Flour',
+    quantity: 2,
+    unit: 'cups',
+    notes: null,
+    isOptional: false,
+  };
+  test('assigns fresh IDs and remaps instruction references through them', () => {
+    const {ingredients, instructions} = remapIngredientIdsForNewVersion(
+      [{...ingredient, id: 'ingredient-uuid-1'}],
+      [
+        {
+          stepNumber: 1,
+          body: 'Mix the flour.',
+          ingredientReferences: ['ingredient-uuid-1'],
+        },
+      ],
+    );
+    const newId = ingredients[0]?.id;
+    expect(newId).toBeTruthy();
+    expect(newId).not.toBe('ingredient-uuid-1');
+    expect(instructions[0]?.ingredientReferences).toEqual([newId]);
+  });
+
+  test('leaves ID-less ingredients and unknown references untouched', () => {
+    const {ingredients, instructions} = remapIngredientIdsForNewVersion(
+      [{...ingredient}],
+      [
+        {
+          stepNumber: 1,
+          body: 'Add the saffron.',
+          ingredientReferences: ['ing-999'],
+        },
+      ],
+    );
+    expect(ingredients[0]?.id).toBeUndefined();
+    // Unknown references stay as-is so insertInstructions still
+    // rejects them as dangling instead of silently dropping them.
+    expect(instructions[0]?.ingredientReferences).toEqual(['ing-999']);
   });
 });
 

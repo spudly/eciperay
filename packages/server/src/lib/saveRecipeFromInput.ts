@@ -15,6 +15,7 @@ import {
   insertIngredients,
   insertInstructions,
   linkTags,
+  remapIngredientIdsForNewVersion,
 } from '../routes/recipes/queries.js';
 import {
   buildVersionOptions,
@@ -370,14 +371,22 @@ export const saveRecipeContentAsNewVersion = async (
     if (!createdId) {
       throw new Error('Failed to create version');
     }
-    const ingredients = await prepareComponentReferenceRows(
+    const prepared = await prepareComponentReferenceRows(
       opts.recipeId,
       input.ingredients,
       opts.userId,
       q,
     );
+    // #1274: the new version's ingredients need fresh IDs — the
+    // input carries the source version's IDs, whose rows still
+    // exist, so re-inserting them violates ingredients_pkey.
+    // References are remapped to the fresh IDs in the same pass.
+    const {ingredients, instructions} = remapIngredientIdsForNewVersion(
+      prepared,
+      input.instructions,
+    );
     await insertIngredients(createdId, ingredients, q);
-    await insertInstructions(createdId, input.instructions, q);
+    await insertInstructions(createdId, instructions, q);
     await linkTags(createdId, input.tagIds, q);
     await setActiveVersion(opts.recipeId, createdId, q);
     // #1081: a new-version content save either applies an accepted
