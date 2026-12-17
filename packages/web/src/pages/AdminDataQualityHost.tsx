@@ -385,7 +385,7 @@ const AdminDataQualityContent = ({
     queryFn: () => eciperay.admin.dataQuality(),
   });
 
-  const rows: AdminDataQualityRow[] = (data?.items ?? []).map(item => ({
+  const rows: AdminDataQualityRow[] = data.items.map(item => ({
     recipeId: item.recipeId,
     versionId: item.versionId,
     title: item.title,
@@ -437,7 +437,7 @@ const AdminDataQualityContent = ({
     })),
   }));
 
-  const noImageCount = (data?.items ?? []).filter(item =>
+  const noImageCount = data.items.filter(item =>
     item.issues.includes('no-image'),
   ).length;
 
@@ -446,7 +446,7 @@ const AdminDataQualityContent = ({
   // the row's last issue and patched it out of the queue, in which
   // case the generic fallback title shows instead.
   const linkingTitle =
-    (data?.items ?? []).find(
+    data.items.find(
       item => item.recipeId === linkingResolutions?.recipeId,
     )?.title ?? 'Recipe';
 
