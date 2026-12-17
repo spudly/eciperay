@@ -34,11 +34,7 @@ import {attachSeoRoutes} from './routes/seo/attachSeoRoutes.js';
 import {attachSsrRoutes} from './routes/ssr/attachSsrRoutes.js';
 import {createTagsRouter} from './routes/tags/router.js';
 import {createAdminRouter} from './routes/admin/router.js';
-import {
-  attachWebStatic,
-  attachWebStaticAssets,
-  isWebDistAvailable,
-} from './staticWeb.js';
+import {attachWebStaticAssets, isWebDistAvailable} from './staticWeb.js';
 
 const DEFAULT_PORT = 8080;
 const DEFAULT_CORS_ORIGINS = 'http://localhost:8081';
@@ -111,22 +107,17 @@ export const createApp = ({
   });
   app.use(API_PREFIX, api);
   attachSeoRoutes(app, queryFn);
-  // Serving order for document requests (#984): the built assets
-  // first (a JS/CSS request is answered by the file server, never
-  // rendered as a page), then the SSR handler (an enabled SSR render
-  // wins over the SPA catch-all), then the SPA fallback for whatever
-  // SSR did not answer. attachWebStatic re-registers the asset
-  // middleware ahead of its fallback; the first registration already
-  // ended asset responses, so the second is inert.
+  // Serving order for document requests (#984, R5): the built
+  // assets first (a JS/CSS request is answered by the file server,
+  // never rendered as a page), then the SSR handler, which answers
+  // every document request. There is no SPA document fallback after
+  // it: a request SSR cannot serve is its loud 500, and anything
+  // else unmatched is a 404.
   if (serveWeb) {
     attachWebStaticAssets(app);
   }
   attachSsrRoutes(app);
   app.use(handleUnexpectedError);
-
-  if (serveWeb) {
-    attachWebStatic(app);
-  }
 
   return app;
 };

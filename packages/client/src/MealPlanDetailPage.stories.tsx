@@ -1,5 +1,6 @@
 /* eslint-disable max-lines, max-lines-per-function/max-lines-per-function -- single component's story catalog is one cohesive demo unit; splitting it across files would scatter the stories Chromatic and reviewers browse together (#902 T4) */
 import type {Meta, StoryObj} from '@storybook/react-vite';
+import type {FC} from 'react';
 
 import {eciperayFooterFixture} from './feedbackFixtures.js';
 import {mealPlanDetailFixture} from './mealPlanDetailFixtures.js';
@@ -103,7 +104,9 @@ export const WeekView: Story = {
   ),
 };
 
-function WeekViewTruncatedStory() {
+type WeekViewTruncatedStoryProps = Record<string, never>;
+
+const WeekViewTruncatedStory: FC<WeekViewTruncatedStoryProps> = () => {
   return (
     <>
       <MealPlanDetailPage
@@ -133,7 +136,7 @@ function WeekViewTruncatedStory() {
       />
     </>
   );
-}
+};
 
 export const WeekViewTruncated: Story = {
   // Tranche 2 (#941): Monday carries six entries — the grid
@@ -160,7 +163,9 @@ export const NonSevenDay: Story = {
   ),
 };
 
-function EmptyDayStory() {
+type EmptyDayStoryProps = Record<string, never>;
+
+const EmptyDayStory: FC<EmptyDayStoryProps> = () => {
   return (
     <>
       <MealPlanDetailPage
@@ -197,7 +202,7 @@ function EmptyDayStory() {
       />
     </>
   );
-}
+};
 
 export const EmptyDay: Story = {
   // A supplied day with no entries still gets its column, with
@@ -661,7 +666,9 @@ export const MonthViewLongTitles: Story = {
   ),
 };
 
-function DragAndDropStory() {
+type DragAndDropStoryProps = Record<string, never>;
+
+const DragAndDropStory: FC<DragAndDropStoryProps> = () => {
   return (
     <>
       <MealPlanDetailPage
@@ -689,7 +696,7 @@ function DragAndDropStory() {
       />
     </>
   );
-}
+};
 
 export const DragAndDrop: Story = {
   // Tranche 4 of eciperay #646 (DS #965): the drag-and-drop
@@ -704,7 +711,9 @@ export const DragAndDrop: Story = {
   render: () => <DragAndDropStory />,
 };
 
-function MonthViewDraggableStory() {
+type MonthViewDraggableStoryProps = Record<string, never>;
+
+const MonthViewDraggableStory: FC<MonthViewDraggableStoryProps> = () => {
   return (
     <>
       <MealPlanDetailPage
@@ -717,7 +726,7 @@ function MonthViewDraggableStory() {
       />
     </>
   );
-}
+};
 
 export const MonthViewDraggable: Story = {
   // Draggable month entries (#1121): every month entry is a

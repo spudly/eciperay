@@ -340,7 +340,7 @@ page components, `packages/server` recipe routes,
 `packages/server/src/routes/ssr/**`,
 `packages/server/src/lib/renderPublicRecipe.tsx`,
 `packages/server/src/lib/loadPublicRecipe.ts`, the SSR route registration in
-`packages/server/src/server.ts` / `createApp`, the `SSR_PUBLIC_RECIPE` and
+`packages/server/src/server.ts` / `createApp`, the `SSR_ENABLED` and
 `SSR_RENDERER_BUNDLE_PATH` settings, `fly.toml`, `Dockerfile`, and the SSR
 bundle build (`packages/server/scripts/buildSsrBundle.ts`),
 `packages/server/src/lib/autoGenerateRecipeImage.ts`,
@@ -1011,7 +1011,7 @@ rotation route),
 `packages/server/src/routes/ssr/**`,
 `packages/server/src/lib/renderPublicRecipe.tsx`,
 `packages/server/src/lib/loadPublicRecipe.ts`, the SSR route registration in
-`packages/server/src/server.ts` / `createApp`, the `SSR_PUBLIC_RECIPE` and
+`packages/server/src/server.ts` / `createApp`, the `SSR_ENABLED` and
 `SSR_RENDERER_BUNDLE_PATH` settings, `fly.toml`, `Dockerfile`, and the SSR
 bundle build (`packages/server/scripts/buildSsrBundle.ts`).
 

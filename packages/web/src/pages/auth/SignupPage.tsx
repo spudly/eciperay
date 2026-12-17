@@ -55,7 +55,17 @@ export const SignupPage = () => {
       const {data, error: signUpError} = await supabase.auth.signUp({
         email,
         password,
-        options: {data: {display_name: displayName}},
+        options: {
+          data: {display_name: displayName},
+          // With email confirmation on (#1110), Supabase falls back to the
+          // project's Site URL when no redirect is given, which need not be
+          // this origin. Land the confirmation link on /login on this
+          // origin instead (the ForgotPasswordPage pattern): the web
+          // client detects the session in the URL there, and LoginPage
+          // bounces an already-signed-in user home; a user who confirms
+          // on another device simply signs in.
+          emailRedirectTo: `${window.location.origin}/login`,
+        },
       });
       if (signUpError) {
         throw signUpError;

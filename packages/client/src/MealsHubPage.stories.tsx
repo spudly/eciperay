@@ -1,6 +1,6 @@
 /* eslint-disable max-lines -- single component's story catalog is one cohesive demo unit; splitting it across files would scatter the stories Chromatic and reviewers browse together (#902 T4) */
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {useState} from 'react';
+import {useState, type FC} from 'react';
 
 import {eciperayFooterFixture} from './feedbackFixtures.js';
 import {mealsHubFixture} from './mealsHubFixtures.js';
@@ -44,7 +44,9 @@ const noop = () => {
   /* noop */
 };
 
-function Hub({initialTab}: {initialTab: MealsHubPageTab}) {
+type HubProps = {initialTab: MealsHubPageTab};
+
+const Hub: FC<HubProps> = ({initialTab}) => {
   const [activeTab, setActiveTab] = useState<MealsHubPageTab>(initialTab);
   return (
     <MealsHubPage
@@ -60,7 +62,7 @@ function Hub({initialTab}: {initialTab: MealsHubPageTab}) {
       onDeletePlan={noop}
     />
   );
-}
+};
 
 export const Default: Story = {
   render: () => <Hub initialTab="meals" />,
