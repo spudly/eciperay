@@ -16,6 +16,7 @@ import {
   resolveIngredientNutrition,
   type ResolvedIngredientNutrition,
 } from './nutrition/ingredientNutritionCache.js';
+import {roundNutritionValues} from './nutrition/roundNutrition.js';
 import {unitToGrams} from './nutrition/unitToGrams.js';
 import {
   fetchVersionIngredients,
@@ -178,16 +179,32 @@ export const refreshRecipeNutrition = async (
       totals.hasOff,
     );
 
+    // Store label-rounded values (#1271), not the raw float sums, so
+    // every surface reading the stored row agrees.
+    const perServing = roundNutritionValues({
+      calories: totals.calories / version.servings,
+      proteinG: totals.proteinG / version.servings,
+      carbsG: totals.carbsG / version.servings,
+      fatG: totals.fatG / version.servings,
+      fiberG:
+        totals.fiberG === null ? null : totals.fiberG / version.servings,
+      sugarG:
+        totals.sugarG === null ? null : totals.sugarG / version.servings,
+      sodiumMg:
+        totals.sodiumMg === null ? null : totals.sodiumMg / version.servings,
+      preparedWeightG: totals.preparedWeightG,
+    });
+
     await queryFn(UPDATE_VERSION_NUTRITION_SQL, [
       versionId,
-      totals.calories / version.servings,
-      totals.proteinG / version.servings,
-      totals.carbsG / version.servings,
-      totals.fatG / version.servings,
-      totals.fiberG === null ? null : totals.fiberG / version.servings,
-      totals.sugarG === null ? null : totals.sugarG / version.servings,
-      totals.sodiumMg === null ? null : totals.sodiumMg / version.servings,
-      totals.preparedWeightG,
+      perServing.calories,
+      perServing.proteinG,
+      perServing.carbsG,
+      perServing.fatG,
+      perServing.fiberG,
+      perServing.sugarG,
+      perServing.sodiumMg,
+      perServing.preparedWeightG,
       satiety.score,
       disclaimer,
       totals.hasAiEstimate,

@@ -132,6 +132,73 @@ describe('refreshRecipeNutrition', () => {
     );
   });
 
+  test('stores label-rounded per-serving values, not raw floats (#1271)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([versionRow()]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {
+            id: 'ing-1',
+            kind: 'ingredient',
+            nutrition_id: null,
+            name: 'Broth',
+            quantity: 100,
+            unit: 'g',
+          },
+        ]),
+      )
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          versionRow({
+            calories: 35,
+            protein_g: 8.6,
+            carbs_g: 0.1,
+            fat_g: 0,
+            fiber_g: 1.3,
+            sugar_g: 2.4,
+            sodium_mg: 67,
+            prepared_weight_g: 100,
+            satiety_score: 70,
+            nutrition_status: 'ready',
+            nutrition_disclaimer: 'x',
+            nutrition_updated_at: '2024-01-01T00:00:00.000Z',
+            nutrition_has_ai_estimate: false,
+          }),
+        ]),
+      );
+
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {
+      resolve: async () => ({
+        row: storedRow({
+          caloriesKcal: 70.6,
+          proteinG: 17.28,
+          carbsG: 0.15,
+          fatG: 0.00125,
+          fiberG: 2.52,
+          sugarG: 4.898,
+          sodiumMg: 134.89375,
+        }),
+        origin: 'cache' as const,
+        sourceErrors: [],
+      }),
+    });
+
+    // 100 g at the per-100g values above, 2 servings: raw per-serving
+    // floats (35.3 kcal, 0.000625 g fat, 67.446875 mg sodium) are
+    // stored rounded — calories/sodium/weight whole, macros 1 decimal.
+    const updateCall = mockQuery.mock.calls.find(([sql]) =>
+      (sql as string).includes('set calories'),
+    );
+    expect(updateCall?.[1]).toEqual(
+      expect.arrayContaining(['version-1', 35, 8.6, 0.1, 0, 1.3, 2.4, 67, 100]),
+    );
+    expect(result).toMatchObject({calories: 35, fatG: 0, sodiumMg: 67});
+  });
+
   test('computes nutrition when pg delivers quantity as a numeric string (#1235)', async () => {
     const mockQuery = createMockQuery();
     mockQuery

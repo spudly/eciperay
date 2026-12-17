@@ -4,6 +4,7 @@ import type {
   MealPlanNutrition,
 } from '@eciperay/types';
 
+import {roundNutritionValues} from './nutrition/roundNutrition.js';
 import {calculateSatiety} from './satiety.js';
 
 export type RecipePortionNutritionInput = {
@@ -173,8 +174,13 @@ const toAggregatedNutrition = (
   status: AggregatedNutritionStatus,
 ): AggregatedNutrition => {
   const {fiberKnownG: _fiberKnownG, ...publicTotals} = totals;
+  // Portion scaling re-multiplies stored per-serving values, so round
+  // the aggregate output too (#1271) — otherwise meal/plan totals
+  // reintroduce the raw floats the recipe values were rounded of.
+  // Satiety is computed from the unrounded totals, as before.
   return {
     ...publicTotals,
+    ...roundNutritionValues(publicTotals),
     satietyScore: status === 'unavailable' ? null : satietyForTotals(totals),
     status,
   };

@@ -57,6 +57,31 @@ describe('mapRowToNutritionInfo', () => {
     ).toBeNull();
     expect(mapRowToNutritionInfo({...readyRow(), calories: null})).toBeNull();
   });
+
+  test('rounds raw stored floats to label precision (#1271)', () => {
+    expect(
+      mapRowToNutritionInfo({
+        ...readyRow(),
+        calories: 35.3,
+        protein_g: 8.64,
+        carbs_g: 0.075,
+        fat_g: 0.000625,
+        fiber_g: 1.26,
+        sugar_g: 2.449,
+        sodium_mg: 67.446875,
+        prepared_weight_g: 2008.954,
+      }),
+    ).toMatchObject({
+      calories: 35,
+      proteinG: 8.6,
+      carbsG: 0.1,
+      fatG: 0,
+      fiberG: 1.3,
+      sugarG: 2.4,
+      sodiumMg: 67,
+      preparedWeightG: 2009,
+    });
+  });
 });
 
 describe('nutrition query helpers', () => {
