@@ -216,12 +216,10 @@ export const DiscoveryDeckView = ({
           detail opens through the explicit View button below —
           which is also what marks the card as detail-opened for
           the screen's interest signal. */}
-      <DiscoveryCard
-        title={item.title}
-        subtitle={item.subtitle}
-        imageUrl={item.imageUrl}
-        href={item.href}
-      />
+      {/* @spudly/ui 19's DiscoveryCard (#1205) carries no subtitle:
+          the tile is photo + title only, so the deck item's meta line
+          is no longer passed to the card. */}
+      <DiscoveryCard title={item.title} imageUrl={item.imageUrl} href={item.href} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={viewLabel}

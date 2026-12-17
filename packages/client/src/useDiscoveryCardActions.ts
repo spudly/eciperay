@@ -103,6 +103,8 @@ const useDiscoveryCardMutations = (
 type DiscoveryLists = {
   savedRecipes: Awaited<ReturnType<EciperayClient['discovery']['listSaved']>>;
   savedRecipeIds: Set<string>;
+  hiddenRecipeIds: Set<string>;
+  showLessRecipeIds: Set<string>;
   followingIds: Set<string>;
 };
 
@@ -121,12 +123,37 @@ const useDiscoveryLists = (
     queryFn: () => client.discovery.listFollowing(),
     enabled,
   });
+  // The tile toggles' pressed states (#794 tranche 4, DS #1205): the
+  // hidden and show-less lists are what make Not interested and Show
+  // less render pressed, the same way the saved list drives Save.
+  const hiddenQuery = useQuery({
+    queryKey: queryKeys.hiddenRecipes(userId),
+    queryFn: () => client.discovery.listHidden({limit: 100}),
+    enabled,
+  });
+  const showLessQuery = useQuery({
+    queryKey: queryKeys.showLess(userId),
+    queryFn: () => client.discovery.listShowLess(),
+    enabled,
+  });
   const savedRecipes = savedQuery.data ?? [];
   const savedRecipeIds = new Set(savedRecipes.map(saved => saved.recipeId));
+  const hiddenRecipeIds = new Set(
+    (hiddenQuery.data ?? []).map(hidden => hidden.recipeId),
+  );
+  const showLessRecipeIds = new Set(
+    (showLessQuery.data ?? []).map(item => item.sourceRecipeId),
+  );
   const followingIds = new Set(
     (followingQuery.data ?? []).map(follow => follow.followeeId),
   );
-  return {savedRecipes, savedRecipeIds, followingIds};
+  return {
+    savedRecipes,
+    savedRecipeIds,
+    hiddenRecipeIds,
+    showLessRecipeIds,
+    followingIds,
+  };
 };
 
 /**
@@ -157,12 +184,16 @@ export const useDiscoveryCardActions = ({
       labels,
       userId,
       savedRecipeIds: lists.savedRecipeIds,
+      hiddenRecipeIds: lists.hiddenRecipeIds,
+      showLessRecipeIds: lists.showLessRecipeIds,
       followingIds: lists.followingIds,
       handlers,
     });
   return {
     savedRecipes: lists.savedRecipes,
     savedRecipeIds: lists.savedRecipeIds,
+    hiddenRecipeIds: lists.hiddenRecipeIds,
+    showLessRecipeIds: lists.showLessRecipeIds,
     followingIds: lists.followingIds,
     actionsFor,
   };
