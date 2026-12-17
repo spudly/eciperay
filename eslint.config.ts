@@ -70,6 +70,7 @@ export default [
     ignores: [
       '**/node_modules/**',
       '**/dist/**',
+      '**/dist-ssr/**', // Generated SSR bundle output (packages/server, gitignored)
       '**/dist-e2e*/**', // Playwright e2e build output (packages/web/playwright.config.ts)
       '**/test-results/**', // Playwright traces/reports
       'packages/app/ios/**',
