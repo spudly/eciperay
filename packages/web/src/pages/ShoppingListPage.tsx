@@ -6,10 +6,16 @@ import {
   useAuth,
   writeShoppingListCheckedKeys,
 } from '@eciperay/client';
-import {useQuery, useQueryClient} from '@tanstack/react-query';
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {
+  QueryErrorResetBoundary,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
+import {Suspense, useCallback, useEffect, useRef, useState} from 'react';
 import {useParams} from 'react-router-dom';
 
+import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
+import {RouteErrorView} from '../components/RouteErrorView.js';
 import {eciperay} from '../lib/api.js';
 
 type ContentProps = {
@@ -47,12 +53,20 @@ const ShoppingListPageContent = ({
     [userId, planId],
   );
 
-  const {data, dataUpdatedAt, isLoading} = useQuery({
+  // The page's one read, converted to `useSuspenseQuery` (#1229
+  // tranche 2). The old `enabled: planId.length > 0` gate is
+  // restructured, not swapped: the host renders this content
+  // component only when the route carries a planId (a conditionally
+  // rendered child), so the hook itself is ungated. The
+  // shopping-list SSR loader prefetches the same key, so a
+  // server-rendered arrival settles from the dehydrated cache
+  // without suspending, and a failure throws to the section's
+  // QueryErrorBoundary in the host.
+  const {data, dataUpdatedAt} = useSuspenseQuery({
     queryKey: queryKeys.mealPlanShoppingList(planId),
     queryFn: () => eciperay.mealPlans.shoppingList(planId),
-    enabled: planId.length > 0,
   });
-  const lines = data ?? [];
+  const lines = data;
 
   const checkedKeysRef = useRef(checkedKeys);
   // Synced in an effect (not during render, which React may discard or
@@ -91,7 +105,6 @@ const ShoppingListPageContent = ({
       queryClient.getQueryState(queryKeys.mealPlanShoppingList(planId))
         ?.dataUpdateCount ?? 0;
     if (
-      !data ||
       dataUpdateCount <= initialDataUpdateCount ||
       lastPrunedAtRef.current === dataUpdatedAt
     ) {
@@ -125,7 +138,7 @@ const ShoppingListPageContent = ({
 
   return (
     <ShoppingListPageView
-      loading={isLoading}
+      loading={false}
       lines={lines.map(line => ({
         key: line.key,
         name: line.name,
@@ -189,12 +202,45 @@ export const ShoppingListPage = () => {
           ?.dataUpdateCount ?? 0,
     });
   }
+  // No planId, no read: the old query's `enabled` gate rendered
+  // the empty list view, and the restructured form keeps that —
+  // the suspense content below is rendered only with a planId
+  // (#1229 constraint: no gated suspense queries).
+  if (planId.length === 0) {
+    return (
+      <ShoppingListPageView loading={false} lines={[]} onToggleLine={() => undefined} />
+    );
+  }
   return (
-    <ShoppingListPageContent
-      key={storageKey}
-      planId={planId}
-      userId={userId}
-      initialDataUpdateCount={baseline.count}
-    />
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={retry => (
+            <RouteErrorView
+              isNotFound={false}
+              action={{label: 'Try again', onPress: retry}}
+            />
+          )}
+        >
+          <Suspense
+            fallback={
+              <ShoppingListPageView
+                loading
+                lines={[]}
+                onToggleLine={() => undefined}
+              />
+            }
+          >
+            <ShoppingListPageContent
+              key={storageKey}
+              planId={planId}
+              userId={userId}
+              initialDataUpdateCount={baseline.count}
+            />
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
   );
 };
