@@ -307,7 +307,12 @@ export const StaticAppRouter = ({
 }: {
   context: StaticHandlerContext;
 }): ReactElement => (
+  // hydrate={false} for the same reason as the SSR entry's provider
+  // (see ssrEntry.tsx): the router hydration script renders inside
+  // the tree and breaks document hydration (#418); the app's SSR
+  // data travels in its own state element instead.
   <StaticRouterProvider
+    hydrate={false}
     router={createAppStaticRouter(context)}
     context={context}
   />
