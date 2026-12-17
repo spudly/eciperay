@@ -30,7 +30,22 @@ const loadNoAssets: SsrDocumentAssetsLoader = () => Promise.resolve(null);
 
 const fakeRenderer: AppSsrRenderer = {
   query: request => {
-    if (request.url.includes('/recipes/')) {
+    // The public recipe detail paths (/recipes/<id> and
+    // /recipes/<id>/<slug>) canonical-redirect; the interactive
+    // sub-paths the R4 cases exercise (/recipes/<id>/edit,
+    // /versions/…, /tweak-ai, /cook) serve.
+    const segments = new URL(request.url).pathname
+      .split('/')
+      .filter(Boolean);
+    const lastSegment = segments[segments.length - 1] ?? '';
+    const isInteractivePath =
+      segments.includes('versions') ||
+      ['cook', 'edit', 'tweak-ai'].includes(lastSegment);
+    if (
+      segments[0] === 'recipes' &&
+      segments.length >= 2 &&
+      !isInteractivePath
+    ) {
       return Promise.resolve({
         redirectLocation: '/recipe/abc-123/some-slug',
         statusCode: 302,

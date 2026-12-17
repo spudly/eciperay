@@ -724,6 +724,16 @@ export const handlers = [
       createdAt: '2024-01-01T00:00:00.000Z',
     }),
   ),
+  // The admin queues (#831, #978): empty by default — the #984 R4
+  // SSR loaders prefetch both endpoints, so the shared handlers
+  // must answer them; suites that exercise the pages override
+  // these with populated fixtures.
+  http.get(`${API}/api/admin/data-quality`, () =>
+    HttpResponse.json({items: [], nutritionMatches: []}),
+  ),
+  http.get(`${API}/api/admin/users`, () =>
+    HttpResponse.json({users: [], total: 0, page: 1, pageSize: 1000}),
+  ),
   http.get(`${API}/api/account/export`, () =>
     HttpResponse.json({
       formatVersion: 1,
