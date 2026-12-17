@@ -64,9 +64,17 @@ await run('npx', ['vite', 'build'], {
 // Build the SSR renderer bundle the server loads in the Fly topology
 // (#984): with the SPA document fallback retired (R5), a server
 // without the bundle enabled can serve assets but no page at all.
+// The bundle bakes the same VITE_* values the web build got (the
+// Dockerfile exports them as ENV before its build:ssr step): without
+// them the renderer's Supabase client is built from undefined values
+// and every render fails.
 await run('npx', ['tsx', 'scripts/buildSsrBundle.ts'], {
   cwd: serverDir,
-  env: {...process.env},
+  env: {
+    ...process.env,
+    VITE_SUPABASE_URL: process.env['PREVIEW_VITE_SUPABASE_URL'],
+    VITE_SUPABASE_ANON_KEY: process.env['PREVIEW_VITE_SUPABASE_ANON_KEY'],
+  },
 });
 
 const server = spawn('npx', ['tsx', 'src/server.ts'], {
