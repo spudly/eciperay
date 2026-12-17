@@ -726,6 +726,9 @@ export const RecipeDetailView = ({
         displayRecipe.instructions,
         scaleFactor,
         missingIds,
+        // #1275: per-ingredient calories/net carbs from the nutrition
+        // query (same version basis as the totals panel).
+        nutrition?.perIngredient,
       ),
       onIngredientPress: toggleMissing,
       loadingSubstitutions: isLoadingSubstitutions,
