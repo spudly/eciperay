@@ -1,4 +1,4 @@
-import {unitToGrams} from './unitToGrams.js';
+import {resolveIngredientGrams, unitToGrams} from './unitToGrams.js';
 
 describe('unitToGrams', () => {
   test('converts weight units exactly', () => {
@@ -31,5 +31,64 @@ describe('unitToGrams', () => {
     expect(unitToGrams(null, 'g')).toBeNull();
     expect(unitToGrams(0, 'g')).toBeNull();
     expect(unitToGrams(-1, 'g')).toBeNull();
+  });
+});
+
+describe('unitToGrams with source portions (#1279)', () => {
+  test('resolves slices from the matched branded entry portion (Sola bread case)', () => {
+    expect(
+      unitToGrams(2, 'slices', 'Sola bread', [{label: '1 slice', grams: 28}]),
+    ).toBe(56);
+    expect(
+      unitToGrams(2, 'slice', 'Sola bread', [
+        {label: '1 slice (28 g)', grams: 28},
+      ]),
+    ).toBe(56);
+  });
+
+  test('resolves garlic cloves from USDA portion data', () => {
+    expect(
+      unitToGrams(3, 'cloves', 'Garlic', [
+        {label: '1 clove', grams: 3},
+        {label: '1 tsp', grams: 2.8},
+      ]),
+    ).toBe(9);
+  });
+
+  test('comma-qualified labels match their head word', () => {
+    expect(
+      unitToGrams(2, 'slices', 'Bread', [{label: 'slice, large', grams: 32}]),
+    ).toBe(64);
+  });
+
+  test('a unit-less line uses the portion named for the ingredient', () => {
+    expect(
+      unitToGrams(2, null, 'Egg', [{label: '1 egg', grams: 50}]),
+    ).toBe(100);
+  });
+
+  test('source portions win over the egg backstop', () => {
+    expect(
+      unitToGrams(1, null, 'Egg', [{label: '1 egg', grams: 44}]),
+    ).toBe(44);
+  });
+
+  test('still returns null when no portion matches the unit', () => {
+    expect(
+      unitToGrams(3, 'cloves', 'Garlic', [{label: '1 head', grams: 50}]),
+    ).toBeNull();
+    expect(unitToGrams(3, 'cloves', 'Garlic', [])).toBeNull();
+  });
+
+  test('resolveIngredientGrams flags AI-estimated portions', () => {
+    expect(
+      resolveIngredientGrams(2, 'slices', 'Bread', [{label: '1 slice', grams: 25}], true),
+    ).toEqual({grams: 50, usedAiPortion: true});
+    expect(
+      resolveIngredientGrams(2, 'slices', 'Bread', [{label: '1 slice', grams: 25}], false),
+    ).toEqual({grams: 50, usedAiPortion: false});
+    expect(
+      resolveIngredientGrams(100, 'g', 'Bread', [{label: '1 slice', grams: 25}], true),
+    ).toEqual({grams: 100, usedAiPortion: false});
   });
 });

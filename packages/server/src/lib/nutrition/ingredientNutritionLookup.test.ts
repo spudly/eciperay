@@ -165,6 +165,8 @@ describe('toIngredientNutritionRow', () => {
       sourceBrand: null,
       matchStatus: 'auto',
       matchedName: 'Chicken breast',
+      portions: [],
+      portionsAreAiEstimate: false,
       lastCheckedAt: '2026-12-11T00:00:00.000Z',
     });
   });

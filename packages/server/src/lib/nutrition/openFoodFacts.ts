@@ -17,7 +17,12 @@
 
 import {scoreNameMatch} from './matching.js';
 import type {NutritionConfig} from './nutritionConfig.js';
-import type {FetchFn, NutritionCandidate, Per100gValues} from './types.js';
+import type {
+  FetchFn,
+  NutritionCandidate,
+  NutritionPortion,
+  Per100gValues,
+} from './types.js';
 
 export const OPEN_FOOD_FACTS_ATTRIBUTION =
   'Data from Open Food Facts contributors (ODbL)';
@@ -29,6 +34,10 @@ export type OffProduct = {
   product_name?: string;
   brands?: string;
   nutriments?: OffNutriments;
+  /** Free-text serving ("1 slice (28 g)", "28 g"); #1279 portions. */
+  serving_size?: string;
+  /** Serving weight in grams when OFF provides it numerically. */
+  serving_quantity?: number | string;
 };
 
 type OffSearchResponse = {
@@ -70,6 +79,30 @@ const mapOffProductValues = (
   sugarG: finiteOrNull(nutriments['sugars_100g']),
 });
 
+/**
+ * The product's own serving as a count portion (#1279): the numeric
+ * serving_quantity is the gram weight; serving_size names it
+ * ("1 slice (28 g)"). With no numeric quantity, a bare gram weight
+ * in serving_size ("28 g") still yields a "serving" portion.
+ */
+const mapOffPortions = (product: OffProduct): NutritionPortion[] => {
+  const quantity =
+    typeof product.serving_quantity === 'string'
+      ? Number(product.serving_quantity)
+      : product.serving_quantity;
+  if (quantity !== undefined && Number.isFinite(quantity) && quantity > 0) {
+    return [{label: product.serving_size ?? 'serving', grams: quantity}];
+  }
+  const bare = product.serving_size?.match(/^\s*(\d+(?:\.\d+)?)\s*g\s*$/i);
+  if (bare?.[1]) {
+    const grams = Number(bare[1]);
+    if (Number.isFinite(grams) && grams > 0) {
+      return [{label: 'serving', grams}];
+    }
+  }
+  return [];
+};
+
 const hasAnyValue = (values: Per100gValues): boolean =>
   Object.values(values).some(value => value !== null);
 
@@ -93,6 +126,7 @@ export const mapOffProduct = (product: OffProduct): NutritionCandidate | null =>
     sourceBrand: product.brands ?? null,
     matchedName: product.product_name,
     values,
+    portions: mapOffPortions(product),
     score: 0,
   };
 };
@@ -124,7 +158,7 @@ export const searchOpenFoodFacts = async (
   const fetchFn = deps.fetchFn ?? globalThis.fetch;
   const params = new URLSearchParams({
     search_terms: query,
-    fields: 'code,product_name,nutriments,brands',
+    fields: 'code,product_name,nutriments,brands,serving_size,serving_quantity',
     page_size: '25',
     json: '1',
   });

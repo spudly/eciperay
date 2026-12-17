@@ -20,6 +20,8 @@ export type IngredientNutritionContribution = {
   values: Per100gValues;
   grams: number | null;
   provenance: IngredientNutritionProvenance;
+  /** The grams came from an AI-estimated portion (#1279 tier 4). */
+  usedAiPortion?: boolean;
 };
 
 export type SummedNutrition = {
@@ -65,7 +67,7 @@ export const sumIngredientNutrition = (
   let sugarUnknown = false;
   let sodiumUnknown = false;
 
-  for (const {values, grams, provenance} of contributions) {
+  for (const {values, grams, provenance, usedAiPortion} of contributions) {
     if (
       grams === null ||
       values.caloriesKcal === null ||
@@ -97,7 +99,7 @@ export const sumIngredientNutrition = (
       totals.sodiumMg = (totals.sodiumMg ?? 0) + values.sodiumMg * scale;
     }
     totals.preparedWeightG += grams;
-    totals.hasAiEstimate ||= provenance === 'ai-estimate';
+    totals.hasAiEstimate ||= provenance === 'ai-estimate' || usedAiPortion === true;
     totals.hasOff ||= provenance === 'open_food_facts';
     totals.contributingCount += 1;
   }

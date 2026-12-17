@@ -164,5 +164,7 @@ export const toIngredientNutritionRow = (
   sourceBrand: candidate.sourceBrand,
   matchStatus,
   matchedName: candidate.matchedName,
+  portions: candidate.portions ?? [],
+  portionsAreAiEstimate: false,
   lastCheckedAt: now.toISOString(),
 });

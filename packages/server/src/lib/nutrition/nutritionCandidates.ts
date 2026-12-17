@@ -19,6 +19,7 @@ import {query as defaultQuery} from '../../db/query.js';
 import type {
   IngredientNutritionProvenance,
   NutritionCandidate,
+  NutritionPortion,
   Per100gValues,
   UsdaDataset,
 } from './types.js';
@@ -42,19 +43,21 @@ type CandidateDbRow = {
   fat_g: number | null;
   sodium_mg: number | null;
   sugar_g: number | null;
+  portions: unknown;
 };
 
 const CANDIDATE_COLUMNS = `
   id, provenance, source_ref, source_dataset, source_brand, matched_name,
-  score, calories_kcal, protein_g, carbs_g, fiber_g, fat_g, sodium_mg, sugar_g
+  score, calories_kcal, protein_g, carbs_g, fiber_g, fat_g, sodium_mg, sugar_g,
+  portions
 `;
 
 const INSERT_CANDIDATE_SQL = `
   insert into ingredient_nutrition_candidates (
     nutrition_id, provenance, source_ref, source_dataset, source_brand,
     matched_name, score, calories_kcal, protein_g, carbs_g, fiber_g,
-    fat_g, sodium_mg, sugar_g
-  ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+    fat_g, sodium_mg, sugar_g, portions
+  ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
   on conflict (nutrition_id, provenance, source_ref) do nothing
 `;
 
@@ -82,7 +85,8 @@ const CONFIRM_CANDIDATE_SQL = `
       fiber_g = $6, fat_g = $7, sodium_mg = $8, sugar_g = $9,
       provenance = $10, source_ref = $11, source_dataset = $12,
       source_brand = $13, match_status = 'confirmed', matched_name = $14,
-      last_checked_at = $15, updated_at = now()
+      last_checked_at = $15, portions = $16, portions_ai_estimate = false,
+      updated_at = now()
   where id = $1
   returning id
 `;
@@ -99,6 +103,20 @@ const REJECT_CANDIDATES_SQL = `
   returning id
 `;
 
+const parsePortions = (value: unknown): NutritionPortion[] => {
+  const list: unknown = typeof value === 'string' ? JSON.parse(value) : value;
+  if (!Array.isArray(list)) {
+    return [];
+  }
+  return list.filter(
+    (portion): portion is NutritionPortion =>
+      typeof portion === 'object' &&
+      portion !== null &&
+      typeof (portion as {label?: unknown}).label === 'string' &&
+      typeof (portion as {grams?: unknown}).grams === 'number',
+  );
+};
+
 const mapCandidateDbRow = (
   row: CandidateDbRow,
 ): StoredNutritionCandidate => ({
@@ -109,6 +127,7 @@ const mapCandidateDbRow = (
   sourceBrand: row.source_brand,
   matchedName: row.matched_name,
   score: row.score,
+  portions: parsePortions(row.portions),
   values: {
     caloriesKcal: row.calories_kcal,
     proteinG: row.protein_g,
@@ -138,6 +157,7 @@ const candidateParams = (
   candidate.values.fatG,
   candidate.values.sodiumMg,
   candidate.values.sugarG,
+  JSON.stringify(candidate.portions ?? []),
 ];
 
 /**
@@ -208,6 +228,7 @@ export const confirmNutritionCandidate = async (
     candidate.sourceBrand,
     candidate.matchedName,
     now.toISOString(),
+    JSON.stringify(candidate.portions ?? []),
   ]);
   if (updated.rows.length === 0) {
     return {outcome: 'not-found'};

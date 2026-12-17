@@ -557,3 +557,41 @@ describe('refreshRecipeNutrition partial totals (#1276)', () => {
     expect(updateCall?.[1]?.at(-1)).toBe('ready');
   });
 });
+
+describe('refreshRecipeNutrition portion resolution (#1279)', () => {
+  test('counts 2 slices of Sola bread from the matched entry slice portion', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([versionRow({servings: 1})]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {id: 'ing-1', kind: 'ingredient', nutrition_id: null, name: 'Sola bread', quantity: 2, unit: 'slices'},
+        ]),
+      )
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          versionRow({
+            servings: 1, calories: 140, protein_g: 6.72, carbs_g: 11.2, fat_g: 5.6,
+            fiber_g: 0, sugar_g: 0.56, sodium_mg: 112, prepared_weight_g: 56,
+            satiety_score: 70, nutrition_status: 'ready', nutrition_disclaimer: 'x',
+            nutrition_updated_at: '2024-01-01T00:00:00.000Z', nutrition_has_ai_estimate: false,
+          }),
+        ]),
+      );
+    const breadRow = storedRow({
+      caloriesKcal: 250, proteinG: 12, carbsG: 20, fatG: 10, sodiumMg: 200, sugarG: 1,
+      portions: [{label: '1 slice', grams: 28}],
+    });
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {
+      resolve: async () => ({row: breadRow, origin: 'cache' as const, sourceErrors: []}),
+    });
+    expect(result?.status).toBe('ready');
+    const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
+    // 2 slices x 28 g = 56 g at 250 kcal per 100 g -> 140 kcal counted.
+    expect(updateCall?.[1]?.[1]).toBeCloseTo(140);
+    expect(updateCall?.[1]?.at(-1)).toBe('ready');
+  });
+});
