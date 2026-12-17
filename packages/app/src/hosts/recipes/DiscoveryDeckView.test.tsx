@@ -42,13 +42,15 @@ describe('DiscoveryDeckToggle (#794 tranche 5)', () => {
 });
 
 describe('DiscoveryDeckView (#794 tranche 5)', () => {
-  test('renders the current card with its title and meta line', async () => {
-    const {getByText} = await renderWithProviders(
+  test('renders the current card with its title only (#794 T4)', async () => {
+    const {getByText, queryByText} = await renderWithProviders(
       <DiscoveryDeckView item={item} isLoading={false} errorMessage={null} {...handlers()} />,
     );
 
     expect(getByText('Pasta')).toBeTruthy();
-    expect(getByText('By Pat Public · ★ 4.5')).toBeTruthy();
+    // @spudly/ui 19's DiscoveryCard carries no subtitle: the deck
+    // item's meta line no longer renders on the card.
+    expect(queryByText('By Pat Public · ★ 4.5')).toBeNull();
   });
 
   test('Save fires onLike and Not interested fires onDislike', async () => {

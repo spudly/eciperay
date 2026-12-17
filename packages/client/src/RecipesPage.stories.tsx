@@ -216,12 +216,24 @@ export const DiscoveryWithActions: Story = {
       ownRecipes={[]}
       discoveryRecipes={recipesPageDiscoveryItems.map((item) => ({
         ...item,
-        // The pinned @spudly/ui's action shape is id / label /
-        // onSelect only (the DS main stories' icon / pressed
-        // fields postdate the pinned release).
+        // The @spudly/ui 19 action shape (#794 T4): id / label /
+        // icon / pressed / onSelect — icons follow Stephen's tile
+        // mapping (hide = thumbs down, show less = trash).
         actions: [
-          {id: 'hide', label: 'Hide this recipe', onSelect: noop},
-          {id: 'show-less', label: 'Show less like this', onSelect: noop},
+          {
+            id: 'hide',
+            label: 'Hide this recipe',
+            icon: 'thumbsDown',
+            pressed: false,
+            onSelect: noop,
+          },
+          {
+            id: 'show-less',
+            label: 'Show less like this',
+            icon: 'trash',
+            pressed: false,
+            onSelect: noop,
+          },
         ],
       }))}
     />

@@ -89,19 +89,19 @@ const discoveryAuthorId = (recipe: PublicRecipeDiscoveryItem): string | null =>
     ? recipe.authorId
     : null;
 
-// One discovery-section row, composed exactly as the signed-out
-// Discover host composes its rows (author byline, when there is one,
-// plus the discovery meta line; the DS page only renders the string).
+// One discovery-section tile (#794 tranche 4, Stephen's 2026-12-12
+// tile spec, DS #1205 in @spudly/ui 19): photo-forward masonry — the
+// photo on top at full width and the title below it, and nothing else
+// as text. The host therefore no longer composes the author byline or
+// the rating/nutrition/satiety meta line for discovery items; those
+// segments still compose the own/shared/saved rows below.
 const toDiscoveryItem = (
   recipe: PublicRecipeDiscoveryItem,
-  authorByline: (authorName: string) => string,
   actions?: DiscoveryCardActionData[],
 ): RecipesPageDiscoveryItem => {
-  const authorName = resolveRecipeBylineAuthor(recipe);
   return {
     id: recipe.id,
     title: recipe.title,
-    subtitle: `${authorName ? authorByline(authorName) : ''}${formatDiscoveryListMeta(recipe)}`,
     imageUrl: resizedImageUrl(recipe.imageUrl, 400),
     href: `/recipe/${recipe.id}/${recipe.slug}`,
     ...(actions && actions.length > 0 ? {actions} : {}),
@@ -882,12 +882,6 @@ const SignedInRecipesPage = () => {
         discoveryRecipes={discoveryRecipes.map(recipe =>
           toDiscoveryItem(
             recipe,
-            authorName =>
-              i18n._({
-                id: 'recipes.authorByline',
-                message: 'By {authorName} · ',
-                values: {authorName},
-              }),
             // Signed-in discovery items carry the four card actions
             // (#794 tranche 2); feed items also carry their author's
             // id, which is what enables the Follow/Unfollow action —
@@ -990,15 +984,12 @@ const SignedInRecipesPage = () => {
 // Public-feed bylines use the same provenance resolution (#1132) as
 // the signed-in discovery rows above.
 
-const toPublicItem = (
-  recipe: PublicRecipeDiscoveryItem,
-  noRatingsLabel: string,
-) => {
-  const authorName = resolveRecipeBylineAuthor(recipe);
+// The signed-out discovery tile follows the same #1205 tile spec as
+// the signed-in one: photo + title only, no author/nutrition subtitle.
+const toPublicItem = (recipe: PublicRecipeDiscoveryItem) => {
   return {
     id: recipe.id,
     title: recipe.title,
-    subtitle: `${authorName ? `By ${authorName} \u00b7 ` : ''}${formatDiscoveryListMeta(recipe, noRatingsLabel)}`,
     imageUrl: resizedImageUrl(recipe.imageUrl, 400),
     href: `/recipe/${recipe.id}/${recipe.slug}`,
   };
@@ -1090,12 +1081,7 @@ const PublicRecipesPage = () => {
               })
             : null
         }
-        recipes={recipes.map(recipe =>
-          toPublicItem(
-            recipe,
-            i18n._({id: 'discover.noRatingsLabel', message: 'No ratings yet'}),
-          ),
-        )}
+        recipes={recipes.map(recipe => toPublicItem(recipe))}
         loading={isLoading}
         isFetchingNextPage={isFetchingNextPage}
         onLoadMore={() => {

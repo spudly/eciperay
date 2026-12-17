@@ -2,7 +2,7 @@ import type {Voice} from '@spudly/ui';
 
 import {voiceWidgetRecipes} from './voiceWidgetRecipes.js';
 
-export const voiceWidgets: Pick<Voice, 'common' | 'commentItem' | 'ratingsCard' | 'backLink' | 'prevNextNav' | 'bulkSelectToolbar' | 'accessTokensPanel' | 'accountDataView' | 'feedbackPreferenceView' | 'authorDisplayView' | 'familySharingView' | 'recipeImageView' | 'recipeIngredientListView' | 'recipeIngredientRowView' | 'recipeInstructionListView' | 'recipeInstructionRowView' | 'recipeTipsEditorView' | 'recipePendingImageView' | 'recipeImageCropView' | 'recipeIngredientLinksView' | 'recipeIngredientLinkingView' | 'recipeTipRowView'> = {
+export const voiceWidgets: Pick<Voice, 'common' | 'commentItem' | 'ratingsCard' | 'backLink' | 'prevNextNav' | 'bulkSelectToolbar' | 'accessTokensPanel' | 'accountDataView' | 'feedbackPreferenceView' | 'authorDisplayView' | 'familySharingView' | 'recipeImageView' | 'recipeIngredientListView' | 'recipeIngredientRowView' | 'recipeInstructionListView' | 'recipeInstructionRowView' | 'recipeTipsEditorView' | 'recipePendingImageView' | 'recipeImageCropView' | 'recipeIngredientLinksView' | 'recipeIngredientLinkingView' | 'recipeTipRowView' | 'recipeReferencePickerView'> = {
   common: {
     cancelLabel: 'Cancel',
     saveLabel: 'Save',
