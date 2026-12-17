@@ -507,6 +507,48 @@ describe('interactive and admin SSR loaders (#984 R4)', () => {
     ).toBeUndefined();
   });
 
+  test('importReviewSsrLoader tolerates a missing recipe param', async () => {
+    stubApi();
+    const context = signedInContext();
+
+    await expect(
+      callLoader(
+        importReviewSsrLoader,
+        context,
+        'http://localhost/import/review/',
+      ),
+    ).resolves.toBeNull();
+
+    expect(context.statusCodeOverride).toBe(404);
+  });
+
+  test('versionEditSsrLoader tolerates missing recipe and version params', async () => {
+    const fetchMock = stubApi();
+    const context = signedInContext();
+
+    await expect(
+      callLoader(
+        versionEditSsrLoader,
+        context,
+        'http://localhost/recipes//versions//edit',
+      ),
+    ).resolves.toBeNull();
+
+    expect(context.statusCodeOverride).toBe(404);
+    expect(fetchUrls(fetchMock)).toEqual([`${API_BASE}/recipes//versions/`]);
+  });
+
+  test('mealEditSsrLoader tolerates a missing meal param', async () => {
+    const fetchMock = stubApi();
+    const context = signedInContext();
+
+    await expect(
+      callLoader(mealEditSsrLoader, context, 'http://localhost/meals//edit'),
+    ).resolves.toBeNull();
+
+    expect(fetchUrls(fetchMock)).toEqual([`${API_BASE}/meals/`]);
+  });
+
   test('adminUsersSsrLoader prefetches the current user and the users list at the host page size', async () => {
     const fetchMock = stubApi();
     const context = signedInContext();
