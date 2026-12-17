@@ -12,6 +12,10 @@
  * weight to whole grams. Tiny values round to 0 (0.000625 g fat -> 0).
  */
 
+// Rounding can produce -0 (e.g. Math.round(-0.4) is -0), and -0 fails
+// Object.is equality against 0 and can surface as "-0" to callers, so
+// zero results are normalized to +0 — `-0 === 0` is true, which makes
+// returning the literal 0 here do exactly that conversion.
 const normalizeZero = (value: number): number => (value === 0 ? 0 : value);
 
 export const roundNutritionWhole = (value: number): number =>
