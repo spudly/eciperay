@@ -4,17 +4,51 @@ import {
   warmHarvestTagColors,
   type TagColorName,
 } from '@spudly/ui';
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import {useState} from 'react';
+import {
+  QueryErrorResetBoundary,
+  useMutation,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
+import {Suspense, useState} from 'react';
 
+import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
+import {RouteErrorView} from '../components/RouteErrorView.js';
 import {eciperay} from '../lib/api.js';
 import {
   TAG_COLOR_NAME_OPTIONS,
   TagsPage as TagsPageView,
+  type TagsPageProps,
   type TagsPageTag,
 } from '@eciperay/client';
 
 import {buildAdminNav} from './adminNav.js';
+
+/**
+ * The tags list section (#1229 tranche 1): the page's one read,
+ * converted to `useSuspenseQuery`. The query is an ungated read —
+ * the `/tags` SSR loader prefetches the same key, so a
+ * server-rendered arrival settles from the dehydrated cache
+ * without suspending — and a failure throws to the section's
+ * QueryErrorBoundary in the host instead of the old silent empty
+ * list. Mutations and form state stay in the host (reads only
+ * convert); this component receives every other view prop and
+ * supplies the tags.
+ */
+const TagsContent = (props: Omit<TagsPageProps, 'loading' | 'tags'>) => {
+  const {data: tags} = useSuspenseQuery({
+    queryKey: queryKeys.tags(),
+    queryFn: () => eciperay.tags.list(),
+  });
+
+  return (
+    <TagsPageView
+      {...props}
+      tags={tags.map(tag => ({...tag, color: tagColorNameForHex(tag.color)}))}
+      loading={false}
+    />
+  );
+};
 
 export const TagsPage = () => {
   const [name, setName] = useState('');
@@ -43,11 +77,6 @@ export const TagsPage = () => {
   const editNameChanged = editName !== editOriginalName;
   const editColorChanged = editColor !== editOriginalColor;
   const queryClient = useQueryClient();
-
-  const {data: tags = [], isLoading} = useQuery({
-    queryKey: queryKeys.tags(),
-    queryFn: () => eciperay.tags.list(),
-  });
 
   const createMutation = useMutation({
     mutationFn: () => eciperay.tags.create(name, warmHarvestTagColors[color]),
@@ -141,35 +170,53 @@ export const TagsPage = () => {
     }
   };
 
+  const viewProps: Omit<TagsPageProps, 'loading' | 'tags'> = {
+    adminNav: buildAdminNav('tags'),
+    colorOptions: TAG_COLOR_NAME_OPTIONS,
+    name,
+    color,
+    onNameChange: setName,
+    onColorChange: setColor,
+    onCreate: handleCreate,
+    onDelete: async id => {
+      try {
+        await deleteMutation.mutateAsync(id);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    isCreating: createMutation.isPending,
+    editingTagId,
+    editName,
+    editColor,
+    onStartEdit: handleStartEdit,
+    onEditNameChange: setEditName,
+    onEditColorChange: setEditColor,
+    onSaveEdit: handleSaveEdit,
+    onCancelEdit: handleCancelEdit,
+    isUpdating: updateMutation.isPending,
+  };
+
   return (
-    <TagsPageView
-      adminNav={buildAdminNav('tags')}
-      colorOptions={TAG_COLOR_NAME_OPTIONS}
-      tags={tags.map(tag => ({...tag, color: tagColorNameForHex(tag.color)}))}
-      loading={isLoading}
-      name={name}
-      color={color}
-      onNameChange={setName}
-      onColorChange={setColor}
-      onCreate={handleCreate}
-      onDelete={async id => {
-        try {
-          await deleteMutation.mutateAsync(id);
-          return true;
-        } catch {
-          return false;
-        }
-      }}
-      isCreating={createMutation.isPending}
-      editingTagId={editingTagId}
-      editName={editName}
-      editColor={editColor}
-      onStartEdit={handleStartEdit}
-      onEditNameChange={setEditName}
-      onEditColorChange={setEditColor}
-      onSaveEdit={handleSaveEdit}
-      onCancelEdit={handleCancelEdit}
-      isUpdating={updateMutation.isPending}
-    />
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={retry => (
+            <RouteErrorView
+              isNotFound={false}
+              action={{label: 'Try again', onPress: retry}}
+            />
+          )}
+        >
+          <Suspense
+            fallback={<TagsPageView {...viewProps} tags={[]} loading />}
+          >
+            <TagsContent {...viewProps} />
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
   );
 };

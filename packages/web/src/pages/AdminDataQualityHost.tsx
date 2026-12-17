@@ -1,6 +1,7 @@
 import {
   AdminDataQualityPage,
   queryKeys,
+  type AdminDataQualityPageProps,
   type AdminDataQualityNutritionMatch,
   type AdminDataQualityProvenance,
   type AdminDataQualityRow,
@@ -11,12 +12,29 @@ import type {
   AdminDataQualityItem,
   AdminDataQualityResponse,
 } from '@eciperay/types';
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import {useState} from 'react';
+import {
+  QueryErrorResetBoundary,
+  useMutation,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
+import {Suspense, useState} from 'react';
 
+import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
+import {RouteErrorView} from '../components/RouteErrorView.js';
 import {eciperay} from '../lib/api.js';
 
 import {buildAdminNav} from './adminNav.js';
+
+type LinkingResolutions = {
+  recipeId: string;
+  collectives: NonNullable<
+    Awaited<ReturnType<typeof eciperay.admin.runLinking>>['resolvedCollectives']
+  >;
+  rewordedSteps: NonNullable<
+    Awaited<ReturnType<typeof eciperay.admin.runLinking>>['rewordedSteps']
+  >;
+};
 
 /**
  * Admin data-quality host (#842): feeds the @eciperay/client
@@ -58,11 +76,6 @@ import {buildAdminNav} from './adminNav.js';
  */
 export const AdminDataQualityHost = () => {
   const queryClient = useQueryClient();
-
-  const {data, isLoading} = useQuery({
-    queryKey: queryKeys.adminDataQuality(),
-    queryFn: () => eciperay.admin.dataQuality(),
-  });
 
   const invalidateQueue = () =>
     queryClient.invalidateQueries({queryKey: queryKeys.adminDataQuality()});
@@ -117,15 +130,8 @@ export const AdminDataQualityHost = () => {
   // the pass expanded (term, step, ingredients) without opening
   // the recipe. Replaced on every linking run — a run that resolved
   // none clears the previous run's list.
-  const [linkingResolutions, setLinkingResolutions] = useState<{
-    recipeId: string;
-    collectives: NonNullable<
-      Awaited<ReturnType<typeof eciperay.admin.runLinking>>['resolvedCollectives']
-    >;
-    rewordedSteps: NonNullable<
-      Awaited<ReturnType<typeof eciperay.admin.runLinking>>['rewordedSteps']
-    >;
-  } | null>(null);
+  const [linkingResolutions, setLinkingResolutions] =
+    useState<LinkingResolutions | null>(null);
   const runLinkingMutation = useMutation({
     mutationFn: (recipeId: string) => eciperay.admin.runLinking(recipeId),
     // A successful linking pass (or the already-linked skip)
@@ -276,6 +282,109 @@ export const AdminDataQualityHost = () => {
     }
   };
 
+  const pageProps: AdminDataQualityContentProps['pageProps'] = {
+    onGenerateImage: recipeId =>
+      runAction(() => generateImageMutation.mutateAsync(recipeId)),
+    onRunLinking: recipeId =>
+      runAction(() => runLinkingMutation.mutateAsync(recipeId)),
+    onSetProvenance: (recipeId, provenance) =>
+      runAction(() =>
+        setProvenanceMutation.mutateAsync({recipeId, provenance}),
+      ),
+    onReword: recipeId =>
+      runAction(() => rewordMutation.mutateAsync(recipeId)),
+    onMakePublic: recipeId =>
+      runAction(() => makePublicMutation.mutateAsync(recipeId)),
+    onConfirmNutritionMatch: (nutritionId, candidateId) =>
+      runAction(() =>
+        confirmNutritionMatchMutation.mutateAsync({
+          nutritionId,
+          candidateId,
+        }),
+      ),
+    onRejectNutritionMatch: nutritionId =>
+      runAction(() => rejectNutritionMatchMutation.mutateAsync(nutritionId)),
+  };
+
+  const contentProps: Omit<AdminDataQualityContentProps, 'pageProps'> = {
+    linkingNotice,
+    linkingResolutions,
+    backfillResults,
+    backfillFailed,
+    backfillPending: backfillAllMutation.isPending,
+    onBackfillAll: () => {
+      backfillAllMutation.mutate();
+    },
+  };
+
+  return (
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={retry => (
+            <RouteErrorView
+              isNotFound={false}
+              action={{label: 'Try again', onPress: retry}}
+            />
+          )}
+        >
+          <Suspense
+            fallback={
+              <AdminDataQualityPage
+                {...pageProps}
+                adminNav={buildAdminNav('data-quality')}
+                rows={[]}
+                loading
+                nutritionMatches={[]}
+              />
+            }
+          >
+            <AdminDataQualityContent {...contentProps} pageProps={pageProps} />
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
+  );
+};
+
+/**
+ * The queue section (#1229 tranche 1): the host's one read, converted
+ * to `useSuspenseQuery`. The query is an ungated read — the
+ * `/admin/data-quality` SSR loader prefetches the same key, so a
+ * server-rendered arrival settles from the dehydrated cache without
+ * suspending — and a failure throws to the section's
+ * QueryErrorBoundary in the host. Mutations and the linking/backfill
+ * state stay in the host (reads only convert); this component
+ * receives them as props and supplies the queue data.
+ */
+type AdminDataQualityContentProps = {
+  linkingNotice: string | null;
+  linkingResolutions: LinkingResolutions | null;
+  backfillResults: AdminDataQualityImageBackfillResult[] | null;
+  backfillFailed: boolean;
+  backfillPending: boolean;
+  onBackfillAll: () => void;
+  pageProps: Omit<
+    AdminDataQualityPageProps,
+    'adminNav' | 'loading' | 'nutritionMatches' | 'rows'
+  >;
+};
+
+const AdminDataQualityContent = ({
+  linkingNotice,
+  linkingResolutions,
+  backfillResults,
+  backfillFailed,
+  backfillPending,
+  onBackfillAll,
+  pageProps,
+}: AdminDataQualityContentProps) => {
+  const {data} = useSuspenseQuery({
+    queryKey: queryKeys.adminDataQuality(),
+    queryFn: () => eciperay.admin.dataQuality(),
+  });
+
   const rows: AdminDataQualityRow[] = (data?.items ?? []).map(item => ({
     recipeId: item.recipeId,
     versionId: item.versionId,
@@ -389,12 +498,10 @@ export const AdminDataQualityHost = () => {
           </p>
           <button
             type="button"
-            disabled={backfillAllMutation.isPending || noImageCount === 0}
-            onClick={() => {
-              backfillAllMutation.mutate();
-            }}
+            disabled={backfillPending || noImageCount === 0}
+            onClick={onBackfillAll}
           >
-            {backfillAllMutation.isPending
+            {backfillPending
               ? 'Backfilling images…'
               : 'Backfill all missing images'}
           </button>
@@ -419,38 +526,11 @@ export const AdminDataQualityHost = () => {
         </section>
       )}
       <AdminDataQualityPage
-      adminNav={buildAdminNav('data-quality')}
-      rows={rows}
-      loading={isLoading}
-      onGenerateImage={recipeId =>
-        runAction(() => generateImageMutation.mutateAsync(recipeId))
-      }
-      onRunLinking={recipeId =>
-        runAction(() => runLinkingMutation.mutateAsync(recipeId))
-      }
-      onSetProvenance={(recipeId, provenance) =>
-        runAction(() =>
-          setProvenanceMutation.mutateAsync({recipeId, provenance}),
-        )
-      }
-      onReword={recipeId =>
-        runAction(() => rewordMutation.mutateAsync(recipeId))
-      }
-      onMakePublic={recipeId =>
-        runAction(() => makePublicMutation.mutateAsync(recipeId))
-      }
-      nutritionMatches={nutritionMatchRows}
-      onConfirmNutritionMatch={(nutritionId, candidateId) =>
-        runAction(() =>
-          confirmNutritionMatchMutation.mutateAsync({
-            nutritionId,
-            candidateId,
-          }),
-        )
-      }
-      onRejectNutritionMatch={nutritionId =>
-        runAction(() => rejectNutritionMatchMutation.mutateAsync(nutritionId))
-      }
+        {...pageProps}
+        adminNav={buildAdminNav('data-quality')}
+        rows={rows}
+        loading={false}
+        nutritionMatches={nutritionMatchRows}
       />
     </>
   );
