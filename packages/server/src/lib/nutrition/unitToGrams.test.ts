@@ -73,6 +73,16 @@ describe('unitToGrams with source portions (#1279)', () => {
     ).toBe(44);
   });
 
+  test('skips portions without a usable gram weight', () => {
+    expect(
+      unitToGrams(2, 'slices', 'Bread', [
+        {label: '1 slice', grams: 0},
+        {label: '1 slice', grams: Number.NaN},
+        {label: '1 slice', grams: 30},
+      ]),
+    ).toBe(60);
+  });
+
   test('still returns null when no portion matches the unit', () => {
     expect(
       unitToGrams(3, 'cloves', 'Garlic', [{label: '1 head', grams: 50}]),
