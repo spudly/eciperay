@@ -128,3 +128,24 @@ describe('estimateMealIngredientNutrition non-positive servings (#1285 tranche 5
     expect(resolveCalls).toBe(0);
   });
 });
+
+describe('estimateMealIngredientNutrition unknown sugar/sodium (#1285 tranche 6)', () => {
+  test('keeps sugar/sodium/fiber null per serving when the row lacks them', async () => {
+    const result = await estimateMealIngredientNutrition(
+      {name: 'Rice', quantity: 100, unit: 'g', servings: 2},
+      createMockQuery(),
+      {
+        resolve: async () => ({
+          row: storedRow({sugarG: null, sodiumMg: null, fiberG: null}),
+          origin: 'cache' as const,
+          sourceErrors: [],
+        }),
+      },
+    );
+    expect(result.nutritionStatus).toBe('ready');
+    expect(result.sugarG).toBeNull();
+    expect(result.sodiumMg).toBeNull();
+    expect(result.fiberG).toBeNull();
+    expect(result.calories).toBe(65);
+  });
+});
