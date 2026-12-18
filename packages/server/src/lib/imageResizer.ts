@@ -70,7 +70,7 @@ export type ResizeFn = (
 
 /** Quality for resized variants: photographic recipe images at WebP
  * q80 land in the low hundreds of KB at hero widths (#1334). */
-export const RESIZED_IMAGE_QUALITY = 80;
+const RESIZED_IMAGE_QUALITY = 80;
 
 export const sharpResize: ResizeFn = async (buffer, width) => {
   // Always re-encode to WebP: preserving the source format kept
