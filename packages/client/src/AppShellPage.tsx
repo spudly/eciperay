@@ -92,12 +92,15 @@ export type AppShellPageProps = {
  * immersive tab-bar presentation) into @eciperay/client, so the DS
  * original (already deleted in @spudly/ui 19, design-system #1162) is
  * no longer needed and eciperay can bump to ui19.
- *
+ */
+/**
  * Dependent views, per the issue's scope step 2 — every one stays
  * behind the @spudly/ui package-root export (all verified root
  * exports in @spudly/ui 18, and none is AppShellPage itself):
  * - BigFooterShell, AppTopBar, ContextualTopBar, Row, ScreenContainer,
  *   Button: DS widgets, composed from the root export.
+ */
+/**
  * - LazySlot, StatusMessage, ConsentBannerView, FeedbackBubbleView,
  *   InstallBannerView, TabBarView: DS shared views, composed from
  *   the root export (the DS's own root-export exceptions for the
