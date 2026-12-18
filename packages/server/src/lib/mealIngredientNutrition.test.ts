@@ -110,3 +110,21 @@ describe('estimateMealIngredientNutrition (#362, #1051 calc)', () => {
     expect(result.calories).toBeNull();
   });
 });
+
+describe('estimateMealIngredientNutrition non-positive servings (#1285 tranche 5)', () => {
+  test('returns the failed nutrition shape without resolving when servings is zero', async () => {
+    let resolveCalls = 0;
+    const resolve = async () => {
+      resolveCalls += 1;
+      return resolveRice();
+    };
+    const result = await estimateMealIngredientNutrition(
+      {name: 'Rice', quantity: 2, unit: 'cups', servings: 0},
+      createMockQuery(),
+      {resolve},
+    );
+    expect(result.nutritionStatus).toBe('failed');
+    expect(result.calories).toBeNull();
+    expect(resolveCalls).toBe(0);
+  });
+});

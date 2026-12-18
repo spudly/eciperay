@@ -348,3 +348,19 @@ describe('upsertUserRecord', () => {
     expect(mockQuery).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('upsertUserRecord non-object upsert failures (#1285 tranche 5)', () => {
+  test('propagates a non-object error thrown by the upsert without a fallback lookup', async () => {
+    const mockQuery = createMockQuery();
+    // Initial lookup: no existing row, so the upsert runs.
+    mockQuery.mockResolvedValueOnce(makeQueryResult([]));
+    // Upsert throws a bare string (a non-pg failure shape): it is neither
+    // pool saturation nor a users_pkey violation, so it must propagate.
+    mockQuery.mockRejectedValueOnce('upsert exploded');
+
+    await expect(upsertUserRecord(input, mockQuery)).rejects.toBe(
+      'upsert exploded',
+    );
+    expect(mockQuery).toHaveBeenCalledTimes(2);
+  });
+});

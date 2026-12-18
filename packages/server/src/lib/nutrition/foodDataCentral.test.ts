@@ -187,3 +187,19 @@ describe('mapFdcFood portions (#1279)', () => {
     expect(candidate?.portions).toEqual([{label: '1 slice', grams: 28}]);
   });
 });
+
+describe('mapFdcFood portion label fallbacks (#1285 tranche 5)', () => {
+  test('labels a portion from its measure unit name when no description or modifier is present', () => {
+    const candidate = mapFdcFood({
+      ...foundationChicken,
+      foodPortions: [
+        {amount: 1, gramWeight: 50, measureUnit: {name: 'cup'}},
+      ],
+    });
+    expect(candidate?.portions).toEqual([{label: 'cup', grams: 50}]);
+  });
+
+  test('returns null for a food with no dataType', () => {
+    expect(mapFdcFood({fdcId: 7, description: 'Mystery food'})).toBeNull();
+  });
+});
