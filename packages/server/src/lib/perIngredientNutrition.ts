@@ -14,9 +14,10 @@ type QueryFn = typeof defaultQuery;
  * Per-ingredient contributions for #1275, from the SAME inputs the
  * totals pipeline uses: the linked `ingredient_nutrition` per-100g
  * row (#1051) scaled by unitToGrams, divided by servings, rounded
- * per #1271. Skipped ingredients return counted:false (marked "not
- * counted", never 0); unknown fiber returns netCarbsG null (unknown,
- * not total carbs). Heading/component rows are omitted.
+ * per #1271. Skipped ingredients return counted:false (the detail
+ * row renders no suffix for them, never 0); unknown fiber returns
+ * netCarbsG null (unknown, not total carbs). Heading/component rows
+ * are omitted.
  */
 export type PerIngredientRow = {
   id: string;

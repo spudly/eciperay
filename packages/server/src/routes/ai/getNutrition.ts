@@ -37,8 +37,8 @@ export const getNutrition = async (
   }
 
   // #1275: per-ingredient contributions ride along with the totals so
-  // the recipe detail can show each ingredient's calories and net
-  // carbs (and mark the ones that were not counted). A failure here
+  // the recipe detail can show each counted ingredient's calories and
+  // net carbs (not-counted rows render no suffix). A failure here
   // must not take the totals down with it — the panel still renders.
   const withPerIngredient = async (
     info: NonNullable<ReturnType<typeof mapRowToNutritionInfo>>,

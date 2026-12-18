@@ -172,7 +172,7 @@ describe('toRecipeDetailIngredients per-ingredient nutrition (#1275)', () => {
     expect(rows[0]?.label).toBe('2 cups Flour — 182 cal · 36.5g net carbs');
   });
 
-  test('marks a not-counted ingredient visibly instead of showing 0', () => {
+  test('renders no suffix for a not-counted ingredient (Stephen, 2026-12-17)', () => {
     const rows = toRecipeDetailIngredients(
       [ingredient({id: 'i-1'})],
       [],
@@ -180,9 +180,7 @@ describe('toRecipeDetailIngredients per-ingredient nutrition (#1275)', () => {
       new Set(),
       [{ingredientId: 'i-1', counted: false, calories: null, netCarbsG: null}],
     );
-    expect(rows[0]?.label).toBe(
-      '2 cups Flour — not counted in nutrition totals',
-    );
+    expect(rows[0]?.label).toBe('2 cups Flour');
   });
 
   test('shows net carbs as unknown when fiber is unknown', () => {

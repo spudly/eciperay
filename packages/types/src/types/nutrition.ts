@@ -4,10 +4,11 @@ export type NutritionStatus = 'pending' | 'ready' | 'partial' | 'failed';
  * One ingredient's contribution to a recipe's nutrition (#1275), on the
  * same per-serving basis as NutritionInfo. `counted` is false when the
  * ingredient could not be counted in the totals (no nutrition source
- * match, no gram conversion, or missing core values) — the row must be
- * visibly marked not counted, never shown as 0. When counted but fiber
- * is unknown, `netCarbsG` is null: net carbs are unknown, not equal to
- * total carbs.
+ * match, no gram conversion, or missing core values) — the detail row
+ * renders no nutrition suffix for it (Stephen's ruling, 2026-12-17:
+ * no "not counted" text) and it is never shown as 0. When counted but
+ * fiber is unknown, `netCarbsG` is null: net carbs are unknown, not
+ * equal to total carbs.
  */
 export type IngredientNutrition = {
   ingredientId: string;

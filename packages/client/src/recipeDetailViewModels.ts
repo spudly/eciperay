@@ -83,8 +83,11 @@ const componentDetailIngredient = (
 /**
  * Per-ingredient nutrition suffix for a detail row (#1275): the
  * ingredient's per-serving calories and net carbs, on the same basis
- * as the recipe total. Not-counted ingredients are marked as such
- * (never 0 or blank); net carbs read as unknown when fiber is
+ * as the recipe total. Not-counted ingredients render NO suffix at
+ * all (Stephen's ruling, 2026-12-17 — no "not counted" text; the
+ * aggregate partial-totals disclaimer in the nutrition panel is what
+ * surfaces uncounted ingredients, and a not-counted row is never
+ * shown as 0 either). Net carbs read as unknown when fiber is
  * unknown. The DS row carries only its label, so the suffix rides in
  * the label text. Per-serving values do not scale with the servings
  * control (quantity and serving count scale together).
@@ -93,7 +96,7 @@ export const formatIngredientNutritionSuffix = (
   nutrition: IngredientNutrition,
 ): string => {
   if (!nutrition.counted) {
-    return ' — not counted in nutrition totals';
+    return '';
   }
   const netCarbs =
     nutrition.netCarbsG === null
