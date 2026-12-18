@@ -1206,4 +1206,30 @@ describe('parseSchemaOrg yield and WPRM group edges (#1285)', () => {
       ['ingredient', 'flour'],
     ]);
   });
+
+  test('uses a WPRM group element own text as its heading when it has no name or heading element (#1285 tranche 6)', () => {
+    const html = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Plain Text Group","recipeYield":"4",
+"recipeIngredient":["1 cup flour"],
+"recipeInstructions":[{"text":"Mix."}]}
+</script></head><body>
+<div class="wprm-recipe-container">
+<ul class="wprm-recipe-ingredients">
+<li class="wprm-recipe-ingredient-group">For the topping</li>
+<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-unit">cup</span> <span class="wprm-recipe-ingredient-name">flour</span></li>
+</ul>
+</div>
+</body></html>`;
+    const result = parseSchemaOrg(load(html));
+    expect(
+      result?.ingredients.map(ingredient => [
+        ingredient.kind ?? 'ingredient',
+        ingredient.name,
+      ]),
+    ).toEqual([
+      ['heading', 'For the topping'],
+      ['ingredient', 'flour'],
+    ]);
+  });
 });

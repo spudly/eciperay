@@ -502,6 +502,38 @@ describe('nutritionFromMembers', () => {
     expect(nutrition.calories).toBeGreaterThan(0);
   });
 
+  test('falls back to eaten servings, then one, when nothing is cooked (#1285 tranche 6)', () => {
+    const base = {
+      name: 'Rice',
+      quantity: 2,
+      unit: 'cups',
+      sortOrder: 0,
+      satietyScore: 60,
+      nutritionStatus: 'ready' as const,
+      calories: 200,
+      proteinG: 4,
+      carbsG: 44,
+      fatG: 1,
+      fiberG: 1,
+      sugarG: 0,
+      sodiumMg: 5,
+      preparedWeightG: 300,
+    };
+    // Cook 0 / eat 2: the eaten count is the portion's recipe servings.
+    expect(
+      nutritionFromMembers([], new Map(), [
+        {...base, servingsToCook: 0, servingsToEat: 2},
+      ]).calories,
+    ).toBe(400);
+    // Cook 0 / eat 0: the recipe-servings basis falls back to a single
+    // serving, and with nothing eaten the contribution is zero.
+    expect(
+      nutritionFromMembers([], new Map(), [
+        {...base, servingsToCook: 0, servingsToEat: 0},
+      ]).calories,
+    ).toBe(0);
+  });
+
   test('scales direct ingredients by their own entry-level servings', () => {
     const nutrition = nutritionFromMembers([], new Map(), [
       {

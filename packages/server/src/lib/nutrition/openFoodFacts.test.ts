@@ -131,6 +131,17 @@ describe('mapOffProduct portions (#1279)', () => {
     expect(candidate?.portions).toEqual([{label: 'serving', grams: 40}]);
   });
 
+  test('a string serving_quantity is parsed as grams (#1285 tranche 6)', () => {
+    const candidate = mapOffProduct({
+      ...oats,
+      serving_size: '1 slice (28 g)',
+      serving_quantity: '28',
+    });
+    expect(candidate?.portions).toEqual([
+      {label: '1 slice (28 g)', grams: 28},
+    ]);
+  });
+
   test('no serving data means no portions', () => {
     expect(mapOffProduct(oats)?.portions).toEqual([]);
   });

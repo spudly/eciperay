@@ -18,6 +18,18 @@ describe('extractPageBodyText', () => {
     );
   });
 
+  test('keeps the first article when a later article is shorter (#1285 tranche 6)', () => {
+    const $ = load(
+      `<html><body>
+<article><p>The longest article carries the full recipe body text here.</p></article>
+<article><p>Short.</p></article>
+</body></html>`,
+    );
+    expect(extractPageBodyText($)).toBe(
+      'The longest article carries the full recipe body text here.',
+    );
+  });
+
   test('strips site chrome and script/style payloads', () => {
     const $ = load(
       `<html><head><style>.nav { color: red; }</style></head><body>
