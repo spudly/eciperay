@@ -175,7 +175,10 @@ jobs:
 
   chromatic-rn-ios:
     name: Build RN Storybook artifact (iOS)
-    runs-on: macos-15
+    # macos-26 for its Xcode 26 default: the project's SPM
+    # dependency posthog-ios declares Swift tools 6.2, which
+    # Xcode 16 (macos-15) refuses at package resolution.
+    runs-on: macos-26
     timeout-minutes: 60
     concurrency:
       group: chromatic-rn-ios-${{ github.event.pull_request.number || github.ref }}
