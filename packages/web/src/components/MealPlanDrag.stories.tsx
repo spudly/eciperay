@@ -1,6 +1,6 @@
 import {DndContext} from '@dnd-kit/core';
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {Text} from 'tamagui';
+import {Text} from '@spudly/ui';
 
 import {
   MealPlanDayDropTarget,
