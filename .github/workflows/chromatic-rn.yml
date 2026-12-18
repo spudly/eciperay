@@ -102,7 +102,12 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       github.event.pull_request.head.repo.full_name == github.repository
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # PACKAGES_READ_TOKEN, not GITHUB_TOKEN: installs in this
+      # workflow began 403ing on the cross-repo @spudly/ui package
+      # with GITHUB_TOKEN (2026-12-18, repo-wide — every PR's
+      # Chromatic jobs), while ci.yml's PACKAGES_READ_TOKEN installs
+      # the same lockfile fine.
+      NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -168,7 +173,9 @@ jobs:
       contents: read
       checks: read
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Same token choice as the build job above (and ci.yml):
+      # GITHUB_TOKEN installs 403 on @spudly/ui.
+      NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
