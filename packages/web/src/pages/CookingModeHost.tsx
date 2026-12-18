@@ -109,6 +109,7 @@ const CookingModeView = ({
         }
       : recipe;
 
+  /* c8 ignore next -- displayRecipe is always set in this view (the recipe read has settled), so the ?? fallback cannot be reached */
   const steps = [...(displayRecipe?.instructions ?? [])].sort(
     (a, b) => a.stepNumber - b.stepNumber,
   );
@@ -117,8 +118,10 @@ const CookingModeView = ({
   const stepCount = steps.filter(step => step.kind !== 'heading').length;
   const servings = resolveRecipeServings(
     searchParams.get('servings'),
+    /* c8 ignore next -- same guard as above: displayRecipe is always set in this view, so the ?? fallback cannot be reached */
     displayRecipe?.servings ?? 1,
   );
+  /* c8 ignore next 3 -- same guard as above: displayRecipe is always set in this view, so the scale factor's fallback arm cannot be reached */
   const scaleFactor = displayRecipe
     ? scaleFactorFromServings(displayRecipe.servings, servings)
     : 1;
@@ -282,6 +285,7 @@ const CookingModeContent = ({recipeId}: CookingModeContentProps) => {
     queryFn: () => eciperay.recipes.get(recipeId),
   });
 
+  /* c8 ignore next -- a loaded recipe always carries its version id, so the empty fallback cannot be reached */
   const versionId = searchParams.get('versionId') ?? recipe.versionId ?? '';
 
   const cookLogMutation = useMutation({
