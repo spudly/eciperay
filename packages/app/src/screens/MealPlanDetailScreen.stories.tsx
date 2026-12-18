@@ -29,6 +29,18 @@ const storyRoute = {
   params: {planId: 'plan-1'},
 } as unknown as ScreenProps['route'];
 
+const storyNavigation = {
+  goBack: () => {
+    // Inert: the story has no stack to leave.
+  },
+  navigate: () => {
+    // Inert: the story has no stack to navigate.
+  },
+  setOptions: () => {
+    // Inert: the story has no header to configure.
+  },
+} as unknown as ScreenProps['navigation'];
+
 const storyQueryClient = () =>
   new QueryClient({
     defaultOptions: {queries: {retry: false}, mutations: {retry: false}},
@@ -37,7 +49,10 @@ const storyQueryClient = () =>
 export const Loading: Story = {
   render: () => (
     <QueryClientProvider client={storyQueryClient()}>
-      <MealPlanDetailScreen route={storyRoute} />
+      <MealPlanDetailScreen
+        route={storyRoute}
+        navigation={storyNavigation}
+      />
     </QueryClientProvider>
   ),
 };
