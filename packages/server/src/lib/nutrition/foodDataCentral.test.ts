@@ -203,3 +203,91 @@ describe('mapFdcFood portion label fallbacks (#1285 tranche 5)', () => {
     expect(mapFdcFood({fdcId: 7, description: 'Mystery food'})).toBeNull();
   });
 });
+
+describe('mapFdcFood portion and brand fallbacks (#1285 tranche 7)', () => {
+  test('labels a portion from its modifier when no description is present', () => {
+    const candidate = mapFdcFood({
+      ...foundationChicken,
+      foodPortions: [{amount: 1, gramWeight: 30, modifier: 'heaped'}],
+    });
+    expect(candidate?.portions).toEqual([{label: 'heaped', grams: 30}]);
+  });
+
+  test('labels a portion plainly when it carries no label fields at all', () => {
+    const candidate = mapFdcFood({
+      ...foundationChicken,
+      foodPortions: [{amount: 2, gramWeight: 80}],
+    });
+    expect(candidate?.portions).toEqual([{label: 'portion', grams: 40}]);
+  });
+
+  test('serving fallback uses the generic label and no unit when neither is stated', () => {
+    const candidate = mapFdcFood({
+      ...brandedChicken,
+      servingSize: 45,
+      servingSizeUnit: undefined,
+      householdServingFullText: undefined,
+    });
+    expect(candidate?.portions).toEqual([{label: 'serving', grams: 45}]);
+  });
+
+  test('serving fallback accepts the spelled-out gram unit', () => {
+    const candidate = mapFdcFood({
+      ...brandedChicken,
+      servingSize: 45,
+      servingSizeUnit: 'Gram',
+      householdServingFullText: '1 pack',
+    });
+    expect(candidate?.portions).toEqual([{label: '1 pack', grams: 45}]);
+  });
+
+  test('serving fallback rejects a non-gram serving unit', () => {
+    const candidate = mapFdcFood({
+      ...brandedChicken,
+      servingSize: 45,
+      servingSizeUnit: 'oz',
+    });
+    expect(candidate?.portions).toEqual([]);
+  });
+
+  test('brand falls back to the brand owner, then to null', () => {
+    expect(
+      mapFdcFood({...brandedChicken, brandName: undefined, brandOwner: 'Acme Foods'})
+        ?.sourceBrand,
+    ).toBe('Acme Foods');
+    expect(
+      mapFdcFood({...brandedChicken, brandName: undefined, brandOwner: undefined})
+        ?.sourceBrand,
+    ).toBeNull();
+  });
+
+  test('ranking treats a missing dataset as branded on both sides of the sort', () => {
+    const bare = (matchedName: string) => ({
+      provenance: 'usda_fdc' as const,
+      sourceRef: '1',
+      sourceDataset: null,
+      sourceBrand: null,
+      matchedName,
+      values: {
+        caloriesKcal: 100,
+        proteinG: 10,
+        carbsG: 0,
+        fiberG: 0,
+        fatG: 2,
+        sodiumMg: 10,
+        sugarG: 0,
+      },
+      portions: [],
+      score: 0,
+    });
+    const ranked = rankUsdaCandidates('chicken breast', [
+      bare('Chicken breast raw'),
+      bare('Chicken breast'),
+    ]);
+    expect(ranked).toHaveLength(2);
+    expect(ranked.map(candidate => candidate.matchedName).sort()).toEqual([
+      'Chicken breast',
+      'Chicken breast raw',
+    ]);
+  });
+});

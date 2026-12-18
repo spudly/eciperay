@@ -146,3 +146,27 @@ describe('mapOffProduct portions (#1279)', () => {
     expect(mapOffProduct(oats)?.portions).toEqual([]);
   });
 });
+
+describe('Open Food Facts fallbacks (#1285 tranche 7)', () => {
+  test('a serving_quantity without a serving_size labels the portion generically', () => {
+    const candidate = mapOffProduct({...oats, serving_quantity: 33});
+    expect(candidate?.portions).toEqual([{label: 'serving', grams: 33}]);
+  });
+
+  test('search drops products that cannot be mapped', async () => {
+    await expect(
+      searchOpenFoodFacts('oats', {
+        config,
+        fetchFn: fetchReturning({products: [{code: '1'}]}),
+      }),
+    ).resolves.toEqual([]);
+  });
+
+  test('search without an injected fetch uses the global fetch and rejects on a dead base URL', async () => {
+    await expect(
+      searchOpenFoodFacts('oats', {
+        config: {...config, offBaseUrl: 'http://127.0.0.1:1'},
+      }),
+    ).rejects.toThrow();
+  });
+});

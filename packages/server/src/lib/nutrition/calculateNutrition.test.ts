@@ -1,5 +1,6 @@
 import {
   buildNutritionDisclaimer,
+  buildPartialNutritionDisclaimer,
   sumIngredientNutrition,
   type IngredientNutritionContribution,
 } from './calculateNutrition.js';
@@ -126,5 +127,16 @@ describe('AI portion flag (#1279)', () => {
     expect(totals.contributingCount).toBe(1);
     expect(totals.hasAiEstimate).toBe(true);
     expect(totals.calories).toBe(50);
+  });
+});
+
+describe('buildPartialNutritionDisclaimer (#1285 tranche 7)', () => {
+  test('uses the singular form for exactly one skipped ingredient', () => {
+    expect(buildPartialNutritionDisclaimer(false, false, 1)).toContain(
+      '1 ingredient could not be counted',
+    );
+    expect(buildPartialNutritionDisclaimer(false, false, 2)).toContain(
+      '2 ingredients could not be counted',
+    );
   });
 });
