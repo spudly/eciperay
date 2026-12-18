@@ -70,6 +70,14 @@ vi.mock('posthog-js', () => ({
   },
 }));
 
+const flushPostHogLoad = async () => {
+  // The SDK now loads through a dynamic import (#1337); a macrotask turn
+  // lets the mocked module resolve and the queued adapter calls land.
+  await new Promise<void>(resolve => {
+    setTimeout(resolve, 0);
+  });
+};
+
 describe('createWebAnalytics', () => {
   beforeEach(() => {
     posthogInit.mockClear();
@@ -94,6 +102,7 @@ describe('createWebAnalytics', () => {
   test('initializes PostHog with replay, flags, errors, and logs', async () => {
     const client = createWebAnalytics('phc_test', 'https://us.i.posthog.com');
     client.track('recipe_deleted', {recipe_id: 'recipe-1'});
+    await flushPostHogLoad();
     expect(posthogInit).toHaveBeenCalledWith(
       'phc_test',
       expect.objectContaining({
@@ -159,9 +168,30 @@ describe('createWebAnalytics', () => {
     );
   });
 
-  test('uses the default PostHog host when host is empty', () => {
+  test('delivers events captured while the SDK chunk is still loading', async () => {
+    const client = createWebAnalytics('phc_test', 'https://us.i.posthog.com');
+    // Fired synchronously after adapter creation — before the dynamic
+    // import can have resolved — and must still arrive, after init.
+    client.track('recipe_deleted', {recipe_id: 'recipe-early'});
+    client.identifyUser('user-early', {email: 'chef@example.com'});
+    await flushPostHogLoad();
+    expect(posthogInit).toHaveBeenCalledTimes(1);
+    expect(posthogCapture).toHaveBeenCalledWith('recipe_deleted', {
+      recipe_id: 'recipe-early',
+      platform: 'web',
+    });
+    expect(posthogIdentify).toHaveBeenCalledWith('user-early', {
+      email: 'chef@example.com',
+    });
+    expect(posthogInit.mock.invocationCallOrder[0]).toBeLessThan(
+      posthogCapture.mock.invocationCallOrder[0] ?? Infinity,
+    );
+  });
+
+  test('uses the default PostHog host when host is empty', async () => {
     const client = createWebAnalytics('phc_test', '');
     client.track('recipe_deleted', {recipe_id: 'recipe-1'});
+    await flushPostHogLoad();
     expect(posthogInit).toHaveBeenCalledWith(
       'phc_test',
       expect.objectContaining({
@@ -171,8 +201,9 @@ describe('createWebAnalytics', () => {
     );
   });
 
-  test('scrubs sensitive properties in before_send', () => {
+  test('scrubs sensitive properties in before_send', async () => {
     createWebAnalytics('phc_test', 'https://us.i.posthog.com');
+    await flushPostHogLoad();
     const {before_send} = posthogInit.mock.calls[0]![1] as {
       before_send: (
         event: {properties?: Record<string, unknown>} | null,
