@@ -509,7 +509,7 @@ describe('nutritionFromMembers', () => {
       unit: 'cups',
       sortOrder: 0,
       satietyScore: 60,
-      nutritionStatus: 'ready',
+      nutritionStatus: 'ready' as const,
       calories: 200,
       proteinG: 4,
       carbsG: 44,
