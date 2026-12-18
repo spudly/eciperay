@@ -437,3 +437,91 @@ describe('AI portion fallback (#1279)', () => {
     expect(result.row.portionsAreAiEstimate).toBe(false);
   });
 });
+
+describe('resolveIngredientNutrition storage edge cases (#1285 tranche 3)', () => {
+  test('cache hit with a Date last_checked_at serializes to ISO', async () => {
+    const {mockQuery} = makeCacheQuery([dbRow({last_checked_at: NOW})]);
+    const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
+      lookup: lookupFn(matched(usdaCandidate)),
+      estimateAi: estimateFn(),
+      estimatePortionsAi: jest.fn(async () => []),
+      now,
+    });
+    expect(result.origin).toBe('cache');
+    expect(result.row.lastCheckedAt).toBe(NOW.toISOString());
+  });
+
+  const makeSequencedQuery = (
+    selectResults: DbRow[][],
+    writeRows: DbRow[],
+  ) => {
+    const mockQuery = createMockQuery();
+    let selectCount = 0;
+    const impl = (async (sql: string) => {
+      if (sql.includes('select')) {
+        const rows = selectResults[selectCount] ?? [];
+        selectCount += 1;
+        return makeQueryResult(rows as QueryResultRow[]);
+      }
+      return makeQueryResult(writeRows as QueryResultRow[]);
+    }) as unknown as (
+      text: string,
+      params?: unknown[],
+    ) => Promise<QueryResult<QueryResultRow>>;
+    mockQuery.mockImplementation(impl as typeof mockQuery);
+    return mockQuery;
+  };
+
+  test('insert race: empty insert result falls back to the winning row', async () => {
+    const mockQuery = makeSequencedQuery(
+      [[], [dbRow({id: 'winner-row'})]],
+      [],
+    );
+    const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
+      lookup: lookupFn(matched(usdaCandidate)),
+      estimateAi: estimateFn(),
+      estimatePortionsAi: jest.fn(async () => []),
+      now,
+    });
+    expect(result.origin).toBe('lookup');
+    expect(result.row.id).toBe('winner-row');
+  });
+
+  test('insert race with no winning row throws', async () => {
+    const mockQuery = makeSequencedQuery([[], []], []);
+    await expect(
+      resolveIngredientNutrition('Chicken Breast', mockQuery, {
+        lookup: lookupFn(matched(usdaCandidate)),
+        estimateAi: estimateFn(),
+        estimatePortionsAi: jest.fn(async () => []),
+        now,
+      }),
+    ).rejects.toThrow(
+      'ingredient_nutrition insert returned no row for "chicken breast"',
+    );
+  });
+
+  test('self-upgrade whose update returns no row throws', async () => {
+    const mockQuery = createMockQuery();
+    const impl = (async (sql: string) => {
+      if (sql.includes('select')) {
+        return makeQueryResult([aiEstimateDbRow()] as QueryResultRow[]);
+      }
+      return makeQueryResult([]);
+    }) as unknown as (
+      text: string,
+      params?: unknown[],
+    ) => Promise<QueryResult<QueryResultRow>>;
+    mockQuery.mockImplementation(impl as typeof mockQuery);
+    await expect(
+      resolveIngredientNutrition('Chicken Breast', mockQuery, {
+        lookup: lookupFn(matched(usdaCandidate)),
+        estimateAi: estimateFn(),
+        estimatePortionsAi: jest.fn(async () => []),
+        now,
+      }),
+    ).rejects.toThrow(
+      'ingredient_nutrition upgrade returned no row for "chicken breast"',
+    );
+  });
+});

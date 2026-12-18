@@ -469,3 +469,24 @@ describe('findDuplicateRecipe', () => {
     ).resolves.toBeNull();
   });
 });
+
+describe('findDuplicateRecipe candidate instructions (#1285 tranche 3)', () => {
+  test('matches a candidate whose stored instructions need sanitizing', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(
+      makeQueryResult([
+        candidateRow({
+          instructions: [
+            {kind: 'step', body: 'Boil the pasta.'},
+            'not-an-object',
+            null,
+            {kind: 7, body: null},
+          ],
+        }),
+      ]),
+    );
+    await expect(
+      findDuplicateRecipe('user-uuid-1', input, mockQuery),
+    ).resolves.toEqual({recipeId: 'recipe-uuid-9', title: 'Pasted Pasta'});
+  });
+});
