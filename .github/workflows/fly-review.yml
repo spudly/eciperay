@@ -42,7 +42,9 @@ jobs:
     # PRs are also skipped: Dependabot runs cannot read the PREVIEW_*
     # Actions secrets, so this job can only fail there — skipping it keeps
     # Dependabot PRs mergeable on their remaining checks.
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
+    if:
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
     concurrency:
       group: pr-${{ github.event.number }}
     environment:
