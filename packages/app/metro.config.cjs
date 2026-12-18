@@ -52,7 +52,52 @@ const config = mergeConfig(getDefaultConfig(projectRoot), {
   },
 });
 
-module.exports = withExpoSerializers({
+// Storybook CI builds (.github/workflows/chromatic-rn.yml) set
+// STORYBOOK_ENABLED=true in the gradle step's environment, which the
+// bundling process inherits. The two adjustments at the bottom of
+// this file apply only to those builds; app bundling is untouched.
+const isStorybookBuild = process.env.STORYBOOK_ENABLED === 'true';
+
+// Production bundles normally receive EXPO_PUBLIC_* values from
+// babel-preset-expo's inlining, but this app uses
+// @react-native/babel-preset, and @expo/metro-config's serializer env
+// plugin deliberately skips production builds — so in a release
+// bundle Storybook.tsx's process.env.EXPO_PUBLIC_STORYBOOK_* reads
+// would all be undefined and Chromatic could not drive the Storybook
+// over websockets. Instead, wrap the serializer and append the
+// assignments to the React Native prelude module (which creates
+// process.env and runs before every other module) — the same net
+// effect as @expo/metro-config's dev-bundle env injection.
+const storybookEnvAssignments = () => {
+  const assignments = [];
+  for (const key of Object.keys(process.env)) {
+    if (key.startsWith('EXPO_PUBLIC_STORYBOOK_')) {
+      const assignment = `process.env[${JSON.stringify(key)}]=${JSON.stringify(process.env[key])};`;
+      assignments.push(assignment);
+    }
+  }
+  return assignments.join('');
+};
+
+const wrapSerializerWithStorybookEnv = customSerializer => {
+  const assignments = storybookEnvAssignments();
+  if (assignments === '') {
+    return customSerializer;
+  }
+  return (entryPoint, preModules, graph, options) => {
+    const prelude = preModules.find(
+      module => module.path === '__prelude__',
+    );
+    if (prelude) {
+      // Append without a newline so the prelude's declared lineCount
+      // stays accurate.
+      prelude.output[0].data.code += assignments;
+    }
+    return customSerializer(entryPoint, preModules, graph, options);
+  };
+};
+
+const exportedConfig = withExpoSerializers({
   ...config,
   transformer: {
     ...config.transformer,
@@ -77,3 +122,18 @@ module.exports = withExpoSerializers({
     ],
   },
 });
+
+if (isStorybookBuild) {
+  // .rnstorybook/storybook.requires.ts loads the stories through
+  // require.context, which Metro only transforms when this flag is
+  // enabled (its default is false). The app entry never uses
+  // require.context, so enabling it for Storybook bundles only
+  // leaves app bundling unchanged.
+  exportedConfig.transformer.unstable_allowRequireContext = true;
+  exportedConfig.serializer.customSerializer =
+    wrapSerializerWithStorybookEnv(
+      exportedConfig.serializer.customSerializer,
+    );
+}
+
+module.exports = exportedConfig;
