@@ -132,13 +132,11 @@ const toRecipeDetailIngredient = (
     return componentDetailIngredient(ingredient, scaleFactor);
   }
   const nutrition = nutritionByIngredientId?.get(ingredient.id);
-  const trailingNote = nutrition
-    ? formatIngredientNutritionSuffix(nutrition)
-    : '';
+  const suffix = nutrition ? formatIngredientNutritionSuffix(nutrition) : '';
   return {
     id: ingredient.id,
     label: formatScaledIngredientLine(ingredient, scaleFactor),
-    ...(trailingNote === '' ? {} : {trailingNote}),
+    ...(suffix === '' ? {} : {trailingNote: suffix}),
     kind: 'ingredient' as const,
     isOptional: ingredient.isOptional,
     isMissing: missingIds.has(ingredient.id),
