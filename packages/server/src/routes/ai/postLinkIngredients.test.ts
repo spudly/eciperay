@@ -66,7 +66,7 @@ describe('POST /recipes/:id/ai/link-ingredients', () => {
       .set('Authorization', 'Bearer <redacted>')
       .send({
         ...BODY,
-        repairSignals: [{kind: 'missing-ingredient', ingredientName: 'garlic'}],
+        repairSignals: [null, {kind: 'missing-ingredient', ingredientName: 'garlic'}],
       });
     expect(res.status).toBe(200);
     expect(responseBody(res).repairs.source).toBe('ai');
@@ -301,5 +301,49 @@ describe('POST /recipes/:id/ai/link-ingredients reparse source (#1285 tranche 8)
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+});
+
+describe('POST /recipes/:id/ai/link-ingredients bare repair signals (#1285 tranche 9)', () => {
+  test('repairs a missing ingredient whose signal carries no instruction id', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nockAnthropicMessage(
+      JSON.stringify({
+        addedIngredients: [{name: 'garlic', quantityText: '2 cloves'}],
+        addedSteps: [],
+      }),
+    );
+    nockAnthropicMessage(AI_RESPONSE);
+    mockBillingMetered(mockQuery, 'plus');
+    const res = await request(getApp())
+      .post('/api/recipes/recipe-uuid-1/ai/link-ingredients')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({
+        ...BODY,
+        repairSignals: [null, {kind: 'missing-ingredient', ingredientName: 'garlic'}],
+      });
+    expect(res.status).toBe(200);
+    expect(responseBody(res).repairs.addedIngredients).toHaveLength(1);
+  });
+
+  test('repairs a missing step whose signal carries only the preparation term', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nockAnthropicMessage(
+      JSON.stringify({
+        addedIngredients: [],
+        addedSteps: [{body: 'Simmer the onion into a sauce.'}],
+      }),
+    );
+    nockAnthropicMessage(AI_RESPONSE);
+    mockBillingMetered(mockQuery, 'plus');
+    const res = await request(getApp())
+      .post('/api/recipes/recipe-uuid-1/ai/link-ingredients')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({
+        ...BODY,
+        repairSignals: [{kind: 'missing-step', preparationTerm: 'sauce'}],
+      });
+    expect(res.status).toBe(200);
+    expect(responseBody(res).repairs.addedSteps).toHaveLength(1);
   });
 });

@@ -458,3 +458,48 @@ describe('attachSsrRoutes request origins', () => {
     expect(seen[0]?.url).toBe('http://localhost:9999/privacy');
   });
 });
+
+describe('attachSsrRoutes requestUrl header shapes (#1285 tranche 9)', () => {
+  const buildShapedApp = (
+    shape: (headers: Record<string, unknown>) => void,
+    seen: string[],
+  ) => {
+    const app = express();
+    app.use((req, _res, next) => {
+      shape(req.headers as Record<string, unknown>);
+      next();
+    });
+    const capturing: AppSsrRenderer = {
+      query: (request) => {
+        seen.push(request.url);
+        return Promise.resolve({redirectLocation: null, statusCode: 200});
+      },
+      render: (_request, options) =>
+        Promise.resolve(
+          renderToPipeableStream(createElement('h1', null, 'App page'), options),
+        ),
+    };
+    attachSsrRoutes(app, loadAssets, capturing);
+    return app;
+  };
+
+  test('uses the first entry when x-forwarded-proto arrives as an array', async () => {
+    const seen: string[] = [];
+    const app = buildShapedApp((headers) => {
+      headers['x-forwarded-proto'] = ['https', 'http'];
+    }, seen);
+    const res = await request(app).get('/privacy');
+    expect(res.status).toBe(200);
+    expect(seen[0]).toMatch(/^https:\/\//);
+  });
+
+  test('falls back to localhost when the request carries no Host header', async () => {
+    const seen: string[] = [];
+    const app = buildShapedApp((headers) => {
+      delete headers['host'];
+    }, seen);
+    const res = await request(app).get('/privacy');
+    expect(res.status).toBe(200);
+    expect(seen[0]).toContain('://localhost/');
+  });
+});
