@@ -30,8 +30,5 @@
   "packages/web/src/pages/TweakAiPage.tsx",
   "packages/web/src/pages/UnifiedLandingPage.tsx",
   "packages/web/src/pages/auth/AuthConfirmation.tsx",
-  "packages/web/src/pages/auth/ForgotPasswordPage.tsx",
-  "packages/web/src/pages/auth/LoginPage.tsx",
-  "packages/web/src/pages/auth/ResetPasswordPage.tsx",
-  "packages/web/src/pages/auth/SignupPage.tsx"
+  "packages/web/src/pages/auth/ForgotPasswordPage.tsx"
 ]
