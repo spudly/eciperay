@@ -603,6 +603,17 @@ describe('getAuthUser route fallbacks (#1285 tranche 8)', () => {
     );
   });
 
+  test('missing-token route is empty when url is explicitly undefined', async () => {
+    mockServerLog.mockClear();
+    const req = makeReq({}, {method: 'GET'});
+    (req as unknown as {url: string | undefined}).url = undefined;
+    await expect(lookupAuthUserFromRequest(req)).resolves.toEqual({status: 'invalid'});
+    const attrs = mockServerLog.mock.calls.find(
+      call => call[1] === 'Auth session rejected',
+    )?.[2] as Record<string, unknown>;
+    expect(attrs).not.toHaveProperty('route');
+  });
+
   test('missing-token route is empty when neither originalUrl nor url is present', async () => {
     mockServerLog.mockClear();
     const req = makeReq({}, {method: 'GET'});
