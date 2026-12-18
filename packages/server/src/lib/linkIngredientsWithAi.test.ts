@@ -530,3 +530,101 @@ describe('linkIngredientsWithAi repair pass (#1083)', () => {
     expect(anthropicCreateSpy).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('linkIngredientsWithAi repair response edges (#1285)', () => {
+  const repairIngredients = [
+    {id: 'ing-onion', name: 'yellow onion'},
+    {id: 'ing-tomato', name: 'tomatoes'},
+  ];
+  const repairInstructions = [
+    {id: 'step-1', body: 'Chop the onion.'},
+    {id: 'step-2', body: 'Stir in the garlic and pour the sauce over.'},
+  ];
+
+  it('treats a non-text repair response as a failed repair', async () => {
+    anthropicCreateSpy.mockResolvedValueOnce({
+      content: [{type: 'tool_use', id: 'tool-1', name: 'x', input: {}}],
+      stop_reason: 'tool_use',
+    } as unknown as Parameters<typeof anthropicCreateSpy.mockResolvedValueOnce>[0]);
+    const proposal = await linkIngredientsWithAi(
+      repairIngredients,
+      repairInstructions,
+      {
+        repairSignals: [
+          {kind: 'missing-ingredient', ingredientName: 'saffron'},
+        ],
+      },
+    );
+    expect(proposal.repairFailed).toBe(true);
+    expect(proposal.links).toEqual([]);
+    expect(anthropicCreateSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats a max_tokens repair response as a failed repair', async () => {
+    anthropicCreateSpy.mockResolvedValueOnce({
+      content: [{type: 'text', text: '{"addedIngredients": []}'}],
+      stop_reason: 'max_tokens',
+    } as unknown as Parameters<typeof anthropicCreateSpy.mockResolvedValueOnce>[0]);
+    const proposal = await linkIngredientsWithAi(
+      repairIngredients,
+      repairInstructions,
+      {
+        repairSignals: [
+          {kind: 'missing-ingredient', ingredientName: 'saffron'},
+        ],
+      },
+    );
+    expect(proposal.repairFailed).toBe(true);
+    expect(proposal.links).toEqual([]);
+    expect(anthropicCreateSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('AI completion after a reparse does not duplicate the reparsed additions', async () => {
+    // Reparse recovers garlic; AI completion adds saffron for the
+    // remaining signal. The validate pass receives the reparsed
+    // additions in its existing-ingredients list.
+    nockAnthropicMessage(
+      JSON.stringify({
+        addedIngredients: [{name: 'saffron', quantityText: '1 pinch'}],
+        addedSteps: [],
+      }),
+    );
+    nockAnthropicMessage(
+      JSON.stringify({
+        links: [
+          {instructionId: 'step-1', ingredientIds: ['ing-onion']},
+          {instructionId: 'step-2', ingredientIds: ['repair-1', 'repair-2']},
+        ],
+      }),
+    );
+    let counter = 0;
+    const proposal = await linkIngredientsWithAi(
+      repairIngredients,
+      repairInstructions,
+      {
+        repairSignals: [
+          {kind: 'missing-ingredient', ingredientName: 'garlic'},
+          {kind: 'missing-ingredient', ingredientName: 'saffron'},
+        ],
+        reparseSource: async () => ({
+          ingredients: ['yellow onion', 'tomatoes', 'garlic'],
+          instructions: ['Chop the onion.', 'Stir in the garlic.'],
+        }),
+        makeRepairId: () => `repair-${++counter}`,
+      },
+    );
+    expect(proposal.repairFailed).toBeUndefined();
+    expect(proposal.repairs?.addedIngredients).toHaveLength(2);
+    expect(proposal.repairs?.addedIngredients[0]).toMatchObject({
+      id: 'repair-1',
+      name: 'garlic',
+      aiAdded: false,
+    });
+    expect(proposal.repairs?.addedIngredients[1]).toMatchObject({
+      id: 'repair-2',
+      name: 'saffron',
+      aiAdded: true,
+    });
+    expect(anthropicCreateSpy).toHaveBeenCalledTimes(2);
+  });
+});
