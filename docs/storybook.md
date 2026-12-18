@@ -49,20 +49,22 @@ Two workflows mirror the design system's pair. Trigger model
 (Stephen, 2026-12-17): every PR publishes its Storybook build to
 Chromatic, publish-only — the job exits once the build uploads, so a
 viewable Storybook exists for every change. Snapshot comparisons run
-only on the Version Packages PR while a release is being finalized
-(and on manual `workflow_dispatch` runs for RN). TurboSnap scopes the
-web snapshot runs:
+only on finalization PRs — the Version Packages PR
+(`changeset-release/*`) and the release branch PR (`release/*`) —
+while a release is being finalized (and on manual
+`workflow_dispatch` runs for RN). TurboSnap scopes the web snapshot
+runs:
 
 - `.github/workflows/chromatic.yml` — web. Publishes `packages/web`'s
   Storybook via chromaui/action with `onlyChanged: true` on every PR;
-  regular PRs pass `exitOnceUploaded`, and the Version Packages PR's
-  run runs the full snapshot flow and carries the visual verdict.
+  regular PRs pass `exitOnceUploaded`, and a finalization PR's run
+  runs the full snapshot flow and carries the visual verdict.
 - `.github/workflows/chromatic-rn.yml` — React Native. Two jobs: build
   the Storybook APK with `chromatic react-native-build`, then publish
   the prebuilt artifact with `chromatic --storybook-build-dir` from
   `packages/app` (which carries `chromatic.config.json` →
   `.rnstorybook`). Regular PRs publish with `--exit-once-uploaded`;
-  the Version Packages PR and manual runs run the full snapshot flow.
+  finalization PRs and manual runs run the full snapshot flow.
 
 ### One-time setup (Stephen)
 

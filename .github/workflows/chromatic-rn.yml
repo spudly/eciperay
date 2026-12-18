@@ -19,7 +19,9 @@ name: React Native storybook (Chromatic)
 #   build is uploaded instead of waiting on snapshot results. No
 #   label, no gates.
 # - Releases being finalized: a PR whose head branch is the
-#   Version Packages branch (changeset-release/*) runs the FULL
+#   Version Packages branch (changeset-release/*) or a release
+#   finalization branch (release/* — branch-based finalization
+#   supersedes the Version Packages PR) runs the FULL
 #   snapshot flow — its run is the release's visual check under
 #   the finalization battery. TurboSnap is NOT supported for
 #   React Native, so a finalization build snapshots the full story
@@ -180,12 +182,12 @@ jobs:
           # field. The CLI reads chromatic.config.json in this
           # directory.
           publish_flags=(--exit-zero-on-changes)
-          if [[ "${{ github.event_name }}" == "pull_request" && "${{ github.event.pull_request.head.ref }}" != changeset-release/* ]]; then
+          if [[ "${{ github.event_name }}" == "pull_request" && "${{ github.event.pull_request.head.ref }}" != changeset-release/* && "${{ github.event.pull_request.head.ref }}" != release/* ]]; then
             # Regular PR: publish-only — exit once the build is
             # uploaded instead of waiting on the snapshot pass.
-            # The Version Packages PR and manual dispatch runs
-            # keep the full snapshot flow (see the header's
-            # trigger model).
+            # Finalization PRs (changeset-release/*, release/*)
+            # and manual dispatch runs keep the full snapshot
+            # flow (see the header's trigger model).
             publish_flags+=(--exit-once-uploaded)
           fi
           npx --yes chromatic --project-token "$CHROMATIC_RN_PROJECT_TOKEN" --ci "${publish_flags[@]}" --storybook-build-dir storybook-static
