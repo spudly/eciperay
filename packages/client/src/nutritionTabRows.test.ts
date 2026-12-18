@@ -98,6 +98,18 @@ describe('nutritionFacts', () => {
     ]);
   });
 
+  test('renders zero net carbs when fiber equals carbs', () => {
+    const facts = nutritionFacts({
+      ...baseNutrition(),
+      carbsG: 5,
+      fiberG: 5,
+    });
+    expect(facts.nutrients).toContainEqual({
+      kind: 'netCarbs',
+      amountLabel: '0g',
+    });
+  });
+
   test('rounds net carbs to one decimal instead of leaking float artifacts', () => {
     const facts = nutritionFacts({
       ...baseNutrition(),
