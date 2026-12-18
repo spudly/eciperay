@@ -27,7 +27,6 @@ const POSTHOG_UI_HOST = 'https://us.posthog.com';
  */
 let loadedPostHog: PostHog | null = null;
 let postHogLoad: Promise<PostHog> | null = null;
-let postHogInitialized = false;
 
 const loadPostHog = (): Promise<PostHog> => {
   postHogLoad ??= import('posthog-js').then(module => {
@@ -95,7 +94,6 @@ const initWebPostHog = (
       return event;
     },
   });
-  postHogInitialized = true;
   // A previous disableWebPostHog() in this page session opted the SDK out;
   // init alone does not undo that, so opt back in explicitly.
   posthogClient.opt_in_capturing();
@@ -129,11 +127,10 @@ const applyDisableWebPostHog = (posthogClient: PostHog) => {
  * init, so the final state still matches the latest consent choice.
  */
 export const disableWebPostHog = () => {
-  whenPostHogLoaded(posthogClient => {
-    if (postHogInitialized) {
-      applyDisableWebPostHog(posthogClient);
-    }
-  });
+  // The load only ever starts alongside an adapter creation whose init
+  // registered on the same promise first, so by the time this runs the
+  // SDK is initialized and the opt-out applies to a live SDK.
+  whenPostHogLoaded(applyDisableWebPostHog);
 };
 
 /**
@@ -143,9 +140,7 @@ export const disableWebPostHog = () => {
  */
 export const resumeWebSessionRecording = () => {
   whenPostHogLoaded(posthogClient => {
-    if (postHogInitialized) {
-      posthogClient.startSessionRecording();
-    }
+    posthogClient.startSessionRecording();
   });
 };
 

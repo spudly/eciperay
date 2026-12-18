@@ -1,6 +1,10 @@
 import {beforeEach, describe, expect, test, vi} from 'vitest';
 
-import {createWebAnalytics} from './createWebAnalytics.js';
+import {
+  createPostHogAdapter,
+  createWebAnalytics,
+  disableWebPostHog,
+} from './createWebAnalytics.js';
 
 const {
   posthogInit,
@@ -19,6 +23,8 @@ const {
   posthogOnFeatureFlags,
   posthogStartSessionRecording,
   posthogOptInCapturing,
+  posthogOptOutCapturing,
+  posthogStopSessionRecording,
   posthogGetSessionId,
   posthogGetSessionReplayUrl,
 } = vi.hoisted(() => ({
@@ -41,6 +47,8 @@ const {
   posthogOnFeatureFlags: vi.fn(() => vi.fn()),
   posthogStartSessionRecording: vi.fn(),
   posthogOptInCapturing: vi.fn(),
+  posthogOptOutCapturing: vi.fn(),
+  posthogStopSessionRecording: vi.fn(),
   posthogGetSessionId: vi.fn(() => 'session-web-1'),
   posthogGetSessionReplayUrl: vi.fn(() => 'https://posthog.example/replay'),
 }));
@@ -58,6 +66,8 @@ vi.mock('posthog-js', () => ({
     captureException: posthogCaptureException,
     startSessionRecording: posthogStartSessionRecording,
     opt_in_capturing: posthogOptInCapturing,
+    opt_out_capturing: posthogOptOutCapturing,
+    stopSessionRecording: posthogStopSessionRecording,
     get_session_id: posthogGetSessionId,
     get_session_replay_url: posthogGetSessionReplayUrl,
     logger: {
@@ -89,6 +99,8 @@ describe('createWebAnalytics', () => {
     posthogCaptureException.mockClear();
     posthogLoggerInfo.mockClear();
     posthogOnFeatureFlags.mockClear();
+    posthogOptOutCapturing.mockClear();
+    posthogStopSessionRecording.mockClear();
   });
 
   test('returns a noop client when PostHog key is unset', () => {
@@ -186,6 +198,63 @@ describe('createWebAnalytics', () => {
     expect(posthogInit.mock.invocationCallOrder[0]).toBeLessThan(
       posthogCapture.mock.invocationCallOrder[0] ?? Infinity,
     );
+  });
+
+  test('answers sync reads as unavailable until the SDK loads, then forwards them', async () => {
+    const adapter = createPostHogAdapter(
+      'phc_test',
+      'https://us.i.posthog.com',
+    );
+    // The dynamic import has not resolved yet in this tick.
+    expect(adapter.isFeatureEnabled?.('flag-a')).toBe(false);
+    expect(adapter.getFeatureFlag?.('flag-a')).toBeUndefined();
+    expect(adapter.getFeatureFlagPayload?.('flag-a')).toBeUndefined();
+    expect(adapter.getSessionId?.()).toBeUndefined();
+    expect(adapter.getSessionReplayUrl?.()).toBeUndefined();
+    adapter.log?.('info', 'queued while loading');
+    const unsubscribe = adapter.onFeatureFlags?.(() => {});
+    // Cancelling before the SDK arrives unregisters on arrival instead
+    // of leaving a live subscription behind.
+    unsubscribe?.();
+    await flushPostHogLoad();
+    expect(posthogLoggerInfo).toHaveBeenCalledWith(
+      'queued while loading',
+      undefined,
+    );
+    expect(adapter.getSessionId?.()).toBe('session-web-1');
+    expect(adapter.getSessionReplayUrl?.()).toBe(
+      'https://posthog.example/replay',
+    );
+    // The mocked SDK registration returns an unsubscribe function; the
+    // pre-load cancellation must have invoked it on arrival.
+    const registeredUnsubscribe = posthogOnFeatureFlags.mock.results.at(-1)
+      ?.value as (() => void) | undefined;
+    expect(registeredUnsubscribe).toHaveBeenCalled();
+  });
+
+  test('tolerates an SDK onFeatureFlags that returns no unsubscribe', async () => {
+    posthogOnFeatureFlags.mockImplementationOnce(
+      () => undefined as unknown as () => void,
+    );
+    const adapter = createPostHogAdapter(
+      'phc_test',
+      'https://us.i.posthog.com',
+    );
+    const unsubscribe = adapter.onFeatureFlags?.(() => {});
+    await flushPostHogLoad();
+    expect(() => unsubscribe?.()).not.toThrow();
+  });
+
+  test('applies a disable requested while the SDK chunk is in flight', async () => {
+    createPostHogAdapter('phc_test', 'https://us.i.posthog.com');
+    disableWebPostHog();
+    await flushPostHogLoad();
+    // Init registered on the load promise before the disable, so the
+    // opt-out lands after init, on a live SDK.
+    expect(posthogInit).toHaveBeenCalled();
+    expect(posthogOptOutCapturing).toHaveBeenCalledTimes(2);
+    expect(posthogReset).toHaveBeenCalledTimes(1);
+    expect(posthogStopSessionRecording).toHaveBeenCalledTimes(1);
   });
 
   test('uses the default PostHog host when host is empty', async () => {
