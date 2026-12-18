@@ -181,7 +181,8 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 60
     concurrency:
-      group: chromatic-rn-ios-${{ github.event.pull_request.number || github.ref }}
+      group:
+        chromatic-rn-ios-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read
