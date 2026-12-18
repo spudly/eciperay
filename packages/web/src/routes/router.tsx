@@ -313,7 +313,14 @@ export const staticHandler = createStaticHandler(routes);
 export const createAppStaticRouter = (
   context: StaticHandlerContext,
 ): ReturnType<typeof createStaticRouter> =>
-  createStaticRouter(routes, context);
+  // The static router must be built from the handler's dataRoutes,
+  // not the raw routes: query() resolves a matched route's lazy()
+  // onto the handler's own converted route objects, so a router
+  // rebuilt from `routes` would see the page routes still
+  // unresolved (no Component/element) and render an empty outlet —
+  // the SSR document would carry no page and no <title>, and the
+  // client would then hydrate against a different tree (#418).
+  createStaticRouter(staticHandler.dataRoutes, context);
 
 export const StaticAppRouter = ({
   context,

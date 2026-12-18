@@ -79,14 +79,29 @@ describe('unified route tree (#984)', () => {
     expect('navigate' in router).toBe(true);
   });
 
-  test('exactly one route in the tree renders the recipe page', () => {
-    const rendering = flattenRoutes(routes).filter(
-      route =>
-        isValidElement(route.element) &&
-        route.element.type === RecipeDetailPage,
+  test('exactly one route in the tree renders the recipe page', async () => {
+    // Since #1325 the recipe page loads through route-level lazy(),
+    // so the rendering route is the one whose lazy() resolves to
+    // RecipeDetailPage — there must be exactly one such route.
+    const candidates = flattenRoutes(routes).filter(
+      route => route.lazy !== undefined || route.element !== undefined,
     );
+    const rendering: string[] = [];
+    for (const route of candidates) {
+      if (
+        isValidElement(route.element) &&
+        route.element.type === RecipeDetailPage
+      ) {
+        rendering.push(route.path ?? '');
+      } else if (typeof route.lazy === 'function') {
+        const resolved = await route.lazy();
+        if (resolved.Component === RecipeDetailPage) {
+          rendering.push(route.path ?? '');
+        }
+      }
+    }
 
-    expect(rendering.map(route => route.path)).toEqual(['/recipe/:id/:slug?']);
+    expect(rendering).toEqual(['/recipe/:id/:slug?']);
   });
 
   test('the app recipe path answers with a redirect to the one recipe route', async () => {
