@@ -74,7 +74,16 @@ export default defineConfig(({mode}) => {
     envDir: '../..',
     oxc: {target: noLoweringTarget},
     optimizeDeps: {rolldownOptions: {transform: {target: noLoweringTarget}}},
-    build: {sourcemap: mode === 'production'},
+    build: {
+      sourcemap: mode === 'production',
+      // The web app ships as a single SSR bundle chunk (~2,273 kB), so
+      // Vite's default 500 kB chunk-size warning fires on every build.
+      // That size is accepted for the unified SSR route tree — there is
+      // no lazy boundary to split at today — so raise the limit just
+      // above the current chunk size to silence the warning (#1137).
+      // Revisit code-splitting separately if the chunk grows materially.
+      chunkSizeWarningLimit: 2300,
+    },
     server: {port, proxy: {'/api': createApiProxy(apiTarget)}},
     resolve: {
       // @spudly/ui is deduped for the same reason as react: it is installed
