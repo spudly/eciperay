@@ -509,4 +509,48 @@ describe('adminRunLinking (#1285)', () => {
     };
     expect(typeof linkOptions.reparseSource).toBe('function');
   });
+
+  it('falls back to the recipe sourceUrl for the reparse callback when provenance is not a URL import (#1285 tranche 9)', async () => {
+    const detail = makeDetail({
+      provenance: {source: 'import_text', detail: null},
+      sourceUrl: 'https://example.com/pasted-recipe',
+      instructions: [
+        {
+          id: 'step-1',
+          kind: 'step',
+          stepNumber: 1,
+          title: null,
+          body: 'Pour the sauce over the pasta.',
+          ingredientReferences: [],
+        },
+      ],
+      ingredients: [
+        {
+          id: 'ing-pasta',
+          kind: 'ingredient',
+          sortOrder: 0,
+          name: 'pasta',
+          quantity: null,
+          unit: null,
+          notes: null,
+          isOptional: false,
+        },
+      ],
+    });
+    mockLoadContext.mockResolvedValue(makeContext({detail}));
+    mockLink.mockResolvedValue(plainProposal);
+    mockReparse.mockResolvedValue(null);
+    const res = makeRes();
+    await adminRunLinking(makeReq(RECIPE_ID), res as never, makeQueryFn());
+    const linkOptions = mockLink.mock.calls[0]?.[2] as unknown as {
+      reparseSource?: () => Promise<unknown>;
+    };
+    expect(typeof linkOptions.reparseSource).toBe('function');
+    // The callback reparses the recipe's own sourceUrl — the
+    // provenance detail was not a URL, so it cannot be the target.
+    await linkOptions.reparseSource?.();
+    expect(mockReparse).toHaveBeenCalledWith(
+      'https://example.com/pasted-recipe',
+    );
+  });
 });

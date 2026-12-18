@@ -340,6 +340,24 @@ describe('saveRecipeContentAsNewVersion (#1106)', () => {
     ).rejects.toThrow(RecipeNotFoundError);
   });
 
+  test('throws when the new-version insert returns no id (#1285 tranche 9)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([{max: 1}]))
+      .mockResolvedValueOnce(makeQueryResult([]));
+    await expect(
+      saveRecipeContentAsNewVersion(
+        {
+          userId: 'user-uuid-1',
+          input: makeRecipeInput(),
+          recipeId: 'recipe-uuid-1',
+          versionId: 'version-uuid-1',
+        },
+        mockQuery,
+      ),
+    ).rejects.toThrow('Failed to create version');
+  });
+
   // #1274 regression: the input carries the source version's
   // ingredient IDs, whose rows still exist — inserting them into the
   // new version violated ingredients_pkey and every content edit
