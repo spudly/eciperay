@@ -45,17 +45,27 @@ name: React Native storybook (Chromatic)
 #
 # Build/publish split (from the DS's #302 seeding fix): the run is
 # TWO jobs, per Chromatic's React Native CI docs. The first job
-# builds the Storybook .apk itself with the CLI's
-# `react-native-build` sub-command (Expo prebuild + gradle
-# assembleRelease for x86_64, with the STORYBOOK_*/EXPO_PUBLIC_
-# websocket variables the Storybook.tsx wiring consumes set by the
-# CLI); the second job publishes the prebuilt artifact directory
-# with `chromatic --storybook-build-dir`. The single-step form
+# builds the Storybook .apk with a direct gradle assembleRelease of
+# the committed packages/app/android project (x86_64, with the
+# STORYBOOK_*/EXPO_PUBLIC_ websocket variables the Storybook.tsx
+# wiring consumes set on the step); the second job publishes the
+# prebuilt artifact directory with
+# `chromatic --storybook-build-dir`. The single-step form
 # (`npx chromatic` alone) fails at "Collecting Storybook metadata"
 # on the CLI's WEB Storybook path; the prebuilt-artifact flow is the
 # documented shape and skips it. Manifest generation loads
 # .rnstorybook/main.ts via Storybook Core's loadStorybook, which is
 # why that config carries a `framework` field.
+#
+# The build job does NOT use the CLI's `react-native-build`
+# sub-command (#1294): it unconditionally runs
+# `npx expo prebuild --platform android`, and this repo's Expo CLI
+# defaults prebuild to --clean, which deletes and regenerates the
+# committed android/ project — destroying the customizations the
+# build depends on (settings.gradle repository mirroring, the AGP
+# pin, app/build.gradle's PostHog wiring) — so CI ended up building
+# a different, broken template project. Building the committed
+# project directly, the way android-build.yml does, is the fix.
 
 on:
   # No push trigger: master pushes never run Chromatic RN. Every
@@ -105,32 +115,42 @@ jobs:
         with:
           skip-install-on-cache-hit: 'true'
 
-      - name: Setup Java (gradle build)
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-read-only: false
+      - name: Setup Android build environment
+        uses: ./.github/actions/android-build-setup
 
       - name: Build RN Storybook artifact
-        working-directory: packages/app
+        working-directory: packages/app/android
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true
+          # The exact variables the Chromatic CLI's react-native
+          # build sets: STORYBOOK_ENABLED switches app/build.gradle's
+          # bundle entry to index.storybook.js, and Storybook.tsx
+          # consumes the EXPO_PUBLIC_ websocket variables so
+          # Chromatic's hosted emulator can drive the Storybook.
+          STORYBOOK_ENABLED: 'true'
+          EXPO_PUBLIC_STORYBOOK_ENABLED: 'true'
+          EXPO_PUBLIC_STORYBOOK_DISABLE_UI: 'true'
+          EXPO_PUBLIC_STORYBOOK_WEBSOCKET_HOST: react-native.capture.chromatic.com
+          EXPO_PUBLIC_STORYBOOK_WEBSOCKET_PORT: '7007'
+          EXPO_PUBLIC_STORYBOOK_WEBSOCKET_SECURED: 'true'
         run: |
-          # Chromatic's documented Expo CI build step: builds the
-          # Storybook .apk itself (expo prebuild + gradle
-          # assembleRelease, x86_64 — the Chromatic emulator arch)
-          # and writes it to build/storybook.apk, with the
-          # STORYBOOK_*/EXPO_PUBLIC_ websocket variables set. The
-          # app declares the android platform in app.json, so only
-          # the android artifact is built. The build must bundle
-          # the Storybook entry (index.storybook.js), not the app
-          # entry — see the setup note in docs/storybook.md.
-          npx --yes chromatic react-native-build --platform=android --output-dir=build
+          # Direct gradle build of the committed android/ project —
+          # NOT `chromatic react-native-build`, whose unconditional
+          # expo prebuild --clean regenerates android/ and destroys
+          # its customizations (#1294; see the header note). x86_64
+          # is the Chromatic emulator arch. The init script disables
+          # PostHog source-map upload tasks, as in android-build.yml:
+          # uploading is a publishing concern and must not fail CI.
+          # With no keystore env present, app/build.gradle falls
+          # back to the debug signing config, which is all the
+          # emulator capture needs.
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 \
+            -I "$GITHUB_WORKSPACE/.github/scripts/disable-posthog-upload.init.gradle"
+          # The publish job and upload step below expect the .apk at
+          # packages/app/build/storybook.apk (the CLI build's old
+          # output path) — copy the gradle output there unchanged.
+          mkdir -p ../build
+          cp app/build/outputs/apk/release/app-release.apk ../build/storybook.apk
 
       - name: Upload RN Storybook artifact
         uses: actions/upload-artifact@v7
