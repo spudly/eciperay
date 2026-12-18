@@ -595,3 +595,75 @@ describe('refreshRecipeNutrition portion resolution (#1279)', () => {
     expect(updateCall?.[1]?.at(-1)).toBe('ready');
   });
 });
+
+describe('refreshRecipeNutrition missing owner (#1285 tranche 8)', () => {
+  test('drops component rows but still counts plain ingredients when the recipe owner row is gone', async () => {
+    const mockQuery = createMockQuery();
+    const resolvedNames: string[] = [];
+    mockQuery.mockImplementation(((sql: string) => {
+      if (sql.includes('from recipe_versions rv')) {
+        return Promise.resolve(
+          makeQueryResult([
+            versionRow({
+              servings: 4,
+              calories: 15,
+              protein_g: 1.25,
+              carbs_g: 0.5,
+              fat_g: 0.25,
+              fiber_g: 0,
+              sugar_g: 0.25,
+              sodium_mg: 100,
+              prepared_weight_g: 120,
+              satiety_score: 50,
+              nutrition_status: 'ready',
+              nutrition_disclaimer: 'x',
+              nutrition_updated_at: '2024-01-01T00:00:00.000Z',
+            }),
+          ]),
+        );
+      }
+      if (sql.includes('select user_id from recipes')) {
+        return Promise.resolve(makeQueryResult([]));
+      }
+      if (sql.includes('component_recipe_id')) {
+        return Promise.resolve(
+          makeQueryResult([
+            {
+              id: 'row-1',
+              kind: 'recipe',
+              nutrition_id: null,
+              name: 'Yogurt Ranch Dressing',
+              quantity: 2,
+              unit: null,
+              component_recipe_id: 'dressing-1',
+              sort_order: 0,
+            },
+            {
+              id: 'row-2',
+              kind: 'ingredient',
+              nutrition_id: null,
+              name: 'Flour',
+              quantity: 100,
+              unit: 'g',
+              component_recipe_id: null,
+              sort_order: 1,
+            },
+          ]),
+        );
+      }
+      return Promise.resolve(makeQueryResult([]));
+    }) as typeof mockQuery);
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {
+      resolve: async (name: string) => {
+        resolvedNames.push(name);
+        return {
+          row: storedRow({normalizedName: 'flour'}),
+          origin: 'cache' as const,
+          sourceErrors: [],
+        };
+      },
+    });
+    expect(result).not.toBeNull();
+    expect(resolvedNames).toEqual(['Flour']);
+  });
+});

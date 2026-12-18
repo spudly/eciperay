@@ -685,3 +685,26 @@ describe('buildMealCookPlan uncovered paths (#1285 tranche 5)', () => {
     });
   });
 });
+
+describe('buildMealCookPlan inaccessible member (#1285 tranche 8)', () => {
+  test('returns 409 when a meal member recipe is no longer accessible', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation(((sql: string) => {
+      if (sql.includes('from meals') && sql.includes('where id =')) {
+        return Promise.resolve(makeQueryResult([mealRow]));
+      }
+      if (sql.includes('from meal_recipes')) {
+        return Promise.resolve(makeQueryResult([mealRecipeRow]));
+      }
+      if (sql.includes('from recipes r')) {
+        return Promise.resolve(makeQueryResult([]));
+      }
+      return Promise.resolve(makeQueryResult([]));
+    }) as typeof mockQuery);
+    const result = await buildMealCookPlan(MEAL_ID, USER_ID, mockQuery);
+    expect(result).toEqual({
+      error: 'One or more recipes in this meal are no longer accessible',
+      status: 409,
+    });
+  });
+});

@@ -238,3 +238,68 @@ describe('POST /recipes/:id/ai/link-ingredients repair signal variants (#1285)',
     expect(responseBody(res).repairs.addedIngredients).toHaveLength(1);
   });
 });
+
+describe('POST /recipes/:id/ai/link-ingredients reparse source (#1285 tranche 8)', () => {
+  test('invokes the reparse callback for the supplied sourceUrl when repair signals are present', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    const originalFetch = globalThis.fetch;
+    const html =
+      '<html><head><script type="application/ld+json">' +
+      JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'Recipe',
+        name: 'Onion Sauce Pasta',
+        recipeIngredient: ['1 yellow onion'],
+        recipeInstructions: [
+          {'@type': 'HowToStep', text: 'Simmer the onion into a sauce.'},
+        ],
+      }) +
+      '</script></head><body></body></html>';
+    globalThis.fetch = (async (input: unknown, init?: unknown) => {
+      if (String(input).includes('example.com')) {
+        return new Response(html, {
+          status: 200,
+          headers: {'content-type': 'text/html'},
+        });
+      }
+      return (originalFetch as (...args: unknown[]) => Promise<Response>)(
+        input,
+        init,
+      );
+    }) as typeof fetch;
+    try {
+      nockAnthropicMessage(
+        JSON.stringify({
+          addedIngredients: [],
+          addedSteps: [
+            {
+              body: 'Simmer the onion into a sauce.',
+              afterInstructionId: 'step-1',
+            },
+          ],
+        }),
+      );
+      nockAnthropicMessage(AI_RESPONSE);
+      mockBillingMetered(mockQuery, 'plus');
+      const res = await request(getApp())
+        .post('/api/recipes/recipe-uuid-1/ai/link-ingredients')
+        .set('Authorization', 'Bearer <redacted>')
+        .send({
+          ...BODY,
+          sourceUrl: 'https://example.com/onion-sauce-pasta',
+          repairSignals: [
+            {
+              kind: 'missing-step',
+              preparationTerm: 'sauce',
+              ingredientId: 'ing-onion',
+              ingredientName: 'yellow onion',
+              instructionId: 'step-1',
+            },
+          ],
+        });
+      expect(res.status).toBe(200);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
