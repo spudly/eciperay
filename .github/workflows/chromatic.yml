@@ -108,4 +108,7 @@ jobs:
           # is uploaded. Finalization PRs (changeset-release/* and
           # release/*) run the full snapshot flow — that run is the
           # release's visual check (see the header's trigger model).
-          exitOnceUploaded: ${{ !(startsWith(github.event.pull_request.head.ref, 'changeset-release/') || startsWith(github.event.pull_request.head.ref, 'release/')) }}
+          exitOnceUploaded:
+            ${{ !(startsWith(github.event.pull_request.head.ref,
+            'changeset-release/') ||
+            startsWith(github.event.pull_request.head.ref, 'release/')) }}

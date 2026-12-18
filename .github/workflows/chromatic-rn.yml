@@ -171,6 +171,8 @@ jobs:
         working-directory: packages/app
         env:
           CHROMATIC_RN_PROJECT_TOKEN: ${{ secrets.CHROMATIC_RN_PROJECT_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           # Prebuilt-artifact publish (Chromatic's React Native CI
           # docs): --storybook-build-dir points the CLI at the
@@ -182,7 +184,7 @@ jobs:
           # field. The CLI reads chromatic.config.json in this
           # directory.
           publish_flags=(--exit-zero-on-changes)
-          if [[ "${{ github.event_name }}" == "pull_request" && "${{ github.event.pull_request.head.ref }}" != changeset-release/* && "${{ github.event.pull_request.head.ref }}" != release/* ]]; then
+          if [[ "$EVENT_NAME" == "pull_request" && "$HEAD_REF" != changeset-release/* && "$HEAD_REF" != release/* ]]; then
             # Regular PR: publish-only — exit once the build is
             # uploaded instead of waiting on the snapshot pass.
             # Finalization PRs (changeset-release/*, release/*)
