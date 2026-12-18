@@ -502,7 +502,12 @@ describe('component map and parent helpers (#1285 tranche 7)', () => {
 
 describe('expandComponentIngredients nullish edges (#1285 tranche 8)', () => {
   test('prepareComponentReferenceRows passes a kind-less row through alongside a recipe row', async () => {
-    const kindless = {...recipeRow(), kind: null, name: 'Salt', componentRecipeId: null};
+    const kindless = {
+      ...recipeRow(),
+      kind: null as unknown as IngredientInput['kind'],
+      name: 'Salt',
+      componentRecipeId: null,
+    };
     const rows = await prepareComponentReferenceRows(
       'parent',
       [recipeRow(), kindless],
@@ -524,7 +529,7 @@ describe('expandComponentIngredients nullish edges (#1285 tranche 8)', () => {
   });
 
   test('prepareComponentReferenceRows tolerates a graph result with no rows array', async () => {
-    const query = (async (sql: string, params: unknown[]) => {
+    const query = (async (sql: string) => {
       if (sql.includes('owner_user_id')) {
         return {rows: [ownDressing]};
       }
