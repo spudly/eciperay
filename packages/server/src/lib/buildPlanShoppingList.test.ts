@@ -92,6 +92,100 @@ describe('buildPlanShoppingList', () => {
     expect(result.lines[0]?.name).toBe('Flour');
   });
 
+  test('skips heading lines when expanding a component recipe (#1285 tranche 9)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation(((sql: string) => {
+      if (sql.includes('from meal_plans') && sql.includes('where id =')) {
+        return Promise.resolve(makeQueryResult([mealPlanRow]));
+      }
+      if (sql.includes('from meal_plan_entries')) {
+        return Promise.resolve(makeQueryResult([
+          {
+            id: 'entry-1',
+            meal_plan_id: PLAN_ID,
+            sort_order: 0,
+            quantity: 1,
+            meal_id: null,
+            recipe_id: RECIPE_ID,
+            servings: 4,
+          },
+        ]));
+      }
+      // The component-recipe load joins ingredients onto the recipe's
+      // active version — it must be matched before the plain
+      // accessible-recipe check below, which shares the 'from recipes r'
+      // prefix.
+      if (sql.includes('left join ingredients')) {
+        return Promise.resolve(makeQueryResult([
+          {
+            recipe_id: 'component-1',
+            title: 'Sauce',
+            servings: 4,
+            ingredient_id: 'comp-heading',
+            sort_order: 0,
+            kind: 'heading',
+            name: 'For the sauce',
+            quantity: null,
+            unit: null,
+            notes: null,
+            is_optional: false,
+            component_recipe_id: null,
+          },
+          {
+            recipe_id: 'component-1',
+            title: 'Sauce',
+            servings: 4,
+            ingredient_id: 'comp-garlic',
+            sort_order: 1,
+            kind: 'ingredient',
+            name: 'Garlic',
+            quantity: 3,
+            unit: 'cloves',
+            notes: null,
+            is_optional: false,
+            component_recipe_id: null,
+          },
+        ]));
+      }
+      if (sql.includes('from recipes r')) {
+        return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
+      }
+      if (sql.includes('share_grants')) {
+        return Promise.resolve(emptyShareGrant);
+      }
+      if (sql.includes('goal_calories')) {
+        return Promise.resolve(
+          makeQueryResult([nutritionGoalsRowForShopping]),
+        );
+      }
+      if (sql.includes('from ingredients')) {
+        return Promise.resolve(makeQueryResult([
+          {
+            id: 'row-ref',
+            name: 'Sauce',
+            quantity: 4,
+            unit: null,
+            is_optional: false,
+            kind: 'recipe',
+            component_recipe_id: 'component-1',
+            sort_order: 0,
+          },
+        ]));
+      }
+      return Promise.resolve(makeQueryResult([]));
+    }) as typeof mockQuery);
+
+    const result = await buildPlanShoppingList(PLAN_ID, USER_ID, mockQuery);
+    if ('error' in result) {
+      throw new Error(result.error);
+    }
+    // The component's real ingredient is bought; its heading buys
+    // nothing and never appears as a shopping line.
+    expect(result.lines).toEqual([
+      expect.objectContaining({name: 'Garlic', quantity: 3}),
+    ]);
+  });
+
   test('scales recipe entries by servings-to-cook, not servings-to-eat (#363)', async () => {
     const mockQuery = createMockQuery();
     mockQuery.mockImplementation(((sql: string) => {

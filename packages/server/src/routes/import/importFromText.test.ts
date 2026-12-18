@@ -85,6 +85,32 @@ describe('POST /recipes/import/text', () => {
     expect(responseBody(res).title).toBe('Pasted Pasta');
   });
 
+  test('completes the import when a source-declared tag matches no existing tag (#1285 tranche 9)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    // The parsed recipe declares a 'weeknight' source tag; the tag
+    // query in mockSaveFlow returns no tags, so the name is dropped
+    // through the route's onDroppedSourceTagNames callback (collected
+    // for the post-save drop log) and the import still completes.
+    nockAnthropicMessage(
+      JSON.stringify({
+        ...JSON.parse(CLAUDE_RESPONSE),
+        sourceTagNames: ['weeknight'],
+      }),
+    );
+    mockSaveFlow();
+    const res = await request(getApp())
+      .post('/api/recipes/import/text')
+      .set('Authorization', 'Bearer valid-token')
+      .send({text: 'Pasta\n\nIngredients:\n200g pasta\n\nBoil pasta.'});
+    expect(res.status).toBe(201);
+    expect(responseBody(res).title).toBe('Pasted Pasta');
+    // No tag was linked: the only declared name matched nothing.
+    const tagLinkCall = mockQuery.mock.calls.find(args =>
+      args[0].includes('insert into recipe_tags'),
+    );
+    expect(tagLinkCall).toBeUndefined();
+  });
+
   test('persists sourceUrl with URL-import provenance when supplied (#1056)', async () => {
     nockSupabaseGetUser('user-uuid-1');
     nockAnthropicMessage(CLAUDE_RESPONSE);
