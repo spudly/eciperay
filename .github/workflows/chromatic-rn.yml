@@ -216,6 +216,20 @@ jobs:
           # versions that break this project's build).
           bundle install
           cd ios && bundle exec pod install
+          # The committed project's 'Upload PostHog dSYM' phase
+          # invokes Pods/PostHog/build-tools/upload-symbols.sh
+          # unconditionally, but the posthog-ios 4.x pod no longer
+          # ships that script, so the phase fails the build.
+          # Symbol upload is a publishing concern and must not fail
+          # CI (the same rationale as android-build.yml's
+          # disable-posthog-upload init script): when the installed
+          # pod lacks the script, stub it as a no-op.
+          upload_script="Pods/PostHog/build-tools/upload-symbols.sh"
+          if [ ! -f "$upload_script" ]; then
+            mkdir -p "$(dirname "$upload_script")"
+            printf '#!/bin/sh\nexit 0\n' > "$upload_script"
+            chmod +x "$upload_script"
+          fi
 
       - name: Build RN Storybook artifact (iOS)
         working-directory: packages/app/ios
