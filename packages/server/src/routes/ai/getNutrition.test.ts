@@ -335,3 +335,20 @@ describe('GET /recipes/:id/ai/nutrition per-ingredient failure (#1285 tranche 8)
     expect('perIngredient' in responseBody(res)).toBe(false);
   });
 });
+
+describe('GET /recipes/:id/ai/nutrition per-ingredient success (#1285 tranche 7)', () => {
+  test('attaches per-ingredient contributions when the lookup succeeds', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    mockBillingPlan(mockQuery, 'plus');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([makeRecipeDetailRow()]))
+      .mockResolvedValueOnce(makeQueryResult([readyNutritionRow]))
+      .mockResolvedValueOnce(makeQueryResult([]));
+    const res = await request(getApp())
+      .get('/api/recipes/recipe-uuid-1/ai/nutrition')
+      .set('Authorization', 'Bearer <redacted>');
+    expect(res.status).toBe(200);
+    expect(responseBody(res)).toMatchObject({calories: 350, status: 'ready'});
+    expect(responseBody(res).perIngredient).toEqual([]);
+  });
+});

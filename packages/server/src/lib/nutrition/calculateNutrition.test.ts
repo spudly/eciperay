@@ -140,3 +140,17 @@ describe('buildPartialNutritionDisclaimer (#1285 tranche 7)', () => {
     );
   });
 });
+
+describe('sumIngredientNutrition mixed known/unknown sugar+sodium (#1285 tranche 6)', () => {
+  test('accumulates onto a null running total when a later ingredient knows sugar/sodium', () => {
+    const result = sumIngredientNutrition([
+      contribution({values: values({sugarG: null, sodiumMg: null})}),
+      contribution(),
+    ]);
+    // Final totals stay unknown (one contributor lacked them), but the
+    // accumulation branch must still run for the known contributor.
+    expect(result.contributingCount).toBe(2);
+    expect(result.sugarG).toBeNull();
+    expect(result.sodiumMg).toBeNull();
+  });
+});

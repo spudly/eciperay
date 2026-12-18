@@ -6,7 +6,9 @@ import {
   ComponentReferenceMissingError,
   expandRecipeIngredients,
   findComponentCycle,
+  loadComponentParents,
   loadComponentRecipeMap,
+  markReferencingParentsNutritionPending,
   prepareComponentReferenceRows,
   scheduleReferencingParentsNutritionPending,
   resolverFromComponentMap,
@@ -446,5 +448,54 @@ describe('expandComponentIngredients coverage edges (#1285)', () => {
         process.env['JEST_WORKER_ID'] = originalWorkerId;
       }
     }
+  });
+});
+
+describe('component map and parent helpers (#1285 tranche 7)', () => {
+  test('loadComponentRecipeMap skips a component whose recipe row is gone', async () => {
+    const query = (async () => ({rows: []})) as never;
+    const map = await loadComponentRecipeMap(
+      [{componentRecipeId: 'gone'}],
+      'owner-1',
+      query,
+    );
+    expect(map.size).toBe(0);
+  });
+
+  test('loadComponentParents maps the parent rows', async () => {
+    const query = (async () => ({
+      rows: [
+        {recipe_id: 'parent-1', title: 'Tacos'},
+        {recipe_id: 'parent-2', title: 'Bowls'},
+      ],
+    })) as never;
+    await expect(
+      loadComponentParents('dressing', 'owner-1', query),
+    ).resolves.toEqual([
+      {recipeId: 'parent-1', title: 'Tacos'},
+      {recipeId: 'parent-2', title: 'Bowls'},
+    ]);
+  });
+
+  test('markReferencingParentsNutritionPending runs the stale-marking update', async () => {
+    const seen: unknown[][] = [];
+    const query = (async (sql: string, params: unknown[]) => {
+      seen.push([sql, params]);
+      return {rows: []};
+    }) as never;
+    await markReferencingParentsNutritionPending('dressing', query);
+    expect(seen).toHaveLength(1);
+    expect(String(seen[0]?.[0])).toContain('nutrition_status');
+    expect(seen[0]?.[1]).toEqual(['dressing']);
+  });
+
+  test('scheduleReferencingParentsNutritionPending is a no-op under Jest', () => {
+    let calls = 0;
+    const query = (async () => {
+      calls += 1;
+      return {rows: []};
+    }) as never;
+    scheduleReferencingParentsNutritionPending('dressing', query);
+    expect(calls).toBe(0);
   });
 });

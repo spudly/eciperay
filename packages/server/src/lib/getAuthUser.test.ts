@@ -542,3 +542,51 @@ describe('lookupAuthUserFromCookie', () => {
     });
   });
 });
+
+describe('getAuthUser uncovered branches (#1285 tranche 6)', () => {
+  test('hasSessionCookie matches a bare cookie name with no = value', () => {
+    const req = makeReq({cookie: 'theme=dark; sb-proj-auth-token'});
+    expect(hasSessionCookie(req)).toBe(true);
+  });
+
+  test('reports unavailable when Supabase getUser throws', async () => {
+    mockGetUser.mockRejectedValueOnce(new Error('network down'));
+    await expect(lookupAuthUserFromRequest(authedReq)).resolves.toEqual({
+      status: 'unavailable',
+    });
+    await expect(getAuthUserFromRequest(authedReq)).resolves.toBeNull();
+  });
+
+  test('missing-token route falls back to originalUrl over url', async () => {
+    mockServerLog.mockClear();
+    const req = makeReq({}, {method: 'GET', url: '/other?x=1'});
+    (req as unknown as {originalUrl: string}).originalUrl = '/orig?y=2';
+    await expect(lookupAuthUserFromRequest(req)).resolves.toEqual({
+      status: 'invalid',
+    });
+    expect(mockServerLog).toHaveBeenCalledWith(
+      'warn',
+      'Auth session rejected',
+      expect.objectContaining({route: '/orig'}) as Record<string, unknown>,
+    );
+  });
+
+  test('missing-token route uses the route template when baseUrl is absent', async () => {
+    mockServerLog.mockClear();
+    const req = makeReq({}, {method: 'GET', url: '/api/recipes/abc?x=1'});
+    (req as unknown as {route: {path: string}}).route = {
+      path: '/recipes/:id',
+    };
+    await expect(lookupAuthUserFromRequest(req)).resolves.toEqual({
+      status: 'invalid',
+    });
+    expect(mockServerLog).toHaveBeenCalledWith(
+      'warn',
+      'Auth session rejected',
+      expect.objectContaining({route: '/recipes/:id'}) as Record<
+        string,
+        unknown
+      >,
+    );
+  });
+});

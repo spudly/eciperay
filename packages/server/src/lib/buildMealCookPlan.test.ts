@@ -708,3 +708,43 @@ describe('buildMealCookPlan inaccessible member (#1285 tranche 8)', () => {
     });
   });
 });
+
+describe('buildMealCookPlan first member load (#1285 tranche 7)', () => {
+  test('returns 409 when the member recipe is already gone at the cook plan first load', async () => {
+    const mockQuery = createMockQuery();
+    let recipeLoads = 0;
+    mockQuery.mockImplementation(((sql: string) => {
+      if (sql.includes('from meals') && sql.includes('where id =')) {
+        return Promise.resolve(makeQueryResult([mealRow]));
+      }
+      if (sql.includes('from meal_recipes')) {
+        return Promise.resolve(makeQueryResult([mealRecipeRow]));
+      }
+      if (sql.includes('from meal_ingredients')) {
+        return Promise.resolve(makeQueryResult([]));
+      }
+      if (sql.includes('from recipes r')) {
+        recipeLoads += 1;
+        // Load (1) is the meal-detail member load and succeeds; load
+        // (2) is buildMealCookPlan's own first load of the member and
+        // finds the recipe already gone — the L199-204 guard.
+        return Promise.resolve(
+          recipeLoads < 2
+            ? makeQueryResult([accessibleRecipeRow])
+            : makeQueryResult([]),
+        );
+      }
+      if (sql.includes('share_grants')) {
+        return Promise.resolve(emptyShareGrant);
+      }
+      return Promise.resolve(makeQueryResult([]));
+    }) as typeof mockQuery);
+
+    const result = await buildMealCookPlan(MEAL_ID, USER_ID, mockQuery);
+    expect(result).toEqual({
+      error: 'One or more recipes in this meal are no longer accessible',
+      status: 409,
+    });
+    expect(recipeLoads).toBe(2);
+  });
+});
