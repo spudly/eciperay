@@ -29,6 +29,14 @@ export type RecipeDetailInstructionViewModel = {
 export type RecipeDetailIngredientViewModel = {
   id: string;
   label: string;
+  /**
+   * Muted trailing note (#1296, @spudly/ui 19.1.0): the row's
+   * per-ingredient nutrition, carried separately from the label so
+   * RecipeDetailPage renders it in the muted text color. Present
+   * only when the ingredient has counted nutrition; rows without
+   * nutrition info carry no note at all.
+   */
+  trailingNote?: string;
   // 'recipe' component rows (#1063) cross with their servings-anchored
   // component line as the label and the component link carried
   // alongside; @spudly/ui 19's detail page has a recipe-row kind
@@ -81,14 +89,16 @@ const componentDetailIngredient = (
 };
 
 /**
- * Per-ingredient nutrition suffix for a detail row (#1275): the
- * ingredient's per-serving calories and net carbs, on the same basis
- * as the recipe total. Not-counted ingredients render NO suffix at
- * all (Stephen's ruling, 2026-12-17 — no "not counted" text and never
- * shown as 0; the panel's partial-totals disclaimer surfaces them).
- * Net carbs read as unknown when fiber is unknown. The DS row carries
- * only its label, so the suffix rides in the label text; per-serving
- * values do not scale with the servings control.
+ * Per-ingredient nutrition note for a detail row (#1275, moved to
+ * the muted trailingNote in #1296): the ingredient's per-serving
+ * calories and net carbs, on the same basis as the recipe total.
+ * Not-counted ingredients render NO note at all (Stephen's ruling,
+ * 2026-12-17 — no "not counted" text and never shown as 0; the
+ * panel's partial-totals disclaimer surfaces them). Net carbs read
+ * as unknown when fiber is unknown. @spudly/ui 19.1.0's
+ * RecipeDetailPageIngredient carries the note as `trailingNote`,
+ * rendered in the muted text color; per-serving values do not scale
+ * with the servings control.
  */
 export const formatIngredientNutritionSuffix = (
   nutrition: IngredientNutrition,
@@ -100,7 +110,7 @@ export const formatIngredientNutritionSuffix = (
     nutrition.netCarbsG === null
       ? 'net carbs unknown'
       : `${nutrition.netCarbsG}g net carbs`;
-  return ` — ${nutrition.calories} cal · ${netCarbs}`;
+  return `${nutrition.calories} cal · ${netCarbs}`;
 };
 
 const toRecipeDetailIngredient = (
@@ -122,11 +132,11 @@ const toRecipeDetailIngredient = (
     return componentDetailIngredient(ingredient, scaleFactor);
   }
   const nutrition = nutritionByIngredientId?.get(ingredient.id);
+  const suffix = nutrition ? formatIngredientNutritionSuffix(nutrition) : '';
   return {
     id: ingredient.id,
-    label:
-      formatScaledIngredientLine(ingredient, scaleFactor) +
-      (nutrition ? formatIngredientNutritionSuffix(nutrition) : ''),
+    label: formatScaledIngredientLine(ingredient, scaleFactor),
+    ...(suffix === '' ? {} : {trailingNote: suffix}),
     kind: 'ingredient' as const,
     isOptional: ingredient.isOptional,
     isMissing: missingIds.has(ingredient.id),

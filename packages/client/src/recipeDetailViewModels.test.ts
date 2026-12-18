@@ -160,8 +160,8 @@ describe('toRecipeDetailIngredients (#896 tranche 3)', () => {
   });
 });
 
-describe('toRecipeDetailIngredients per-ingredient nutrition (#1275)', () => {
-  test('appends per-serving calories and net carbs to a counted row', () => {
+describe('toRecipeDetailIngredients per-ingredient nutrition (#1275, #1296)', () => {
+  test('carries per-serving calories and net carbs as the muted trailingNote, not the label', () => {
     const rows = toRecipeDetailIngredients(
       [ingredient({id: 'i-1'})],
       [],
@@ -169,10 +169,11 @@ describe('toRecipeDetailIngredients per-ingredient nutrition (#1275)', () => {
       new Set(),
       [{ingredientId: 'i-1', counted: true, calories: 182, netCarbsG: 36.5}],
     );
-    expect(rows[0]?.label).toBe('2 cups Flour — 182 cal · 36.5g net carbs');
+    expect(rows[0]?.label).toBe('2 cups Flour');
+    expect(rows[0]?.trailingNote).toBe('182 cal · 36.5g net carbs');
   });
 
-  test('renders no suffix for a not-counted ingredient (Stephen, 2026-12-17)', () => {
+  test('renders no note for a not-counted ingredient (Stephen, 2026-12-17)', () => {
     const rows = toRecipeDetailIngredients(
       [ingredient({id: 'i-1'})],
       [],
@@ -181,6 +182,7 @@ describe('toRecipeDetailIngredients per-ingredient nutrition (#1275)', () => {
       [{ingredientId: 'i-1', counted: false, calories: null, netCarbsG: null}],
     );
     expect(rows[0]?.label).toBe('2 cups Flour');
+    expect(rows[0]?.trailingNote).toBeUndefined();
   });
 
   test('shows net carbs as unknown when fiber is unknown', () => {
@@ -191,7 +193,8 @@ describe('toRecipeDetailIngredients per-ingredient nutrition (#1275)', () => {
       new Set(),
       [{ingredientId: 'i-1', counted: true, calories: 133, netCarbsG: null}],
     );
-    expect(rows[0]?.label).toBe('2 cups Flour — 133 cal · net carbs unknown');
+    expect(rows[0]?.label).toBe('2 cups Flour');
+    expect(rows[0]?.trailingNote).toBe('133 cal · net carbs unknown');
   });
 
   test('leaves rows untouched when no per-ingredient data is supplied', () => {
@@ -202,5 +205,6 @@ describe('toRecipeDetailIngredients per-ingredient nutrition (#1275)', () => {
       new Set(),
     );
     expect(rows[0]?.label).toBe('2 cups Flour');
+    expect(rows[0]?.trailingNote).toBeUndefined();
   });
 });
