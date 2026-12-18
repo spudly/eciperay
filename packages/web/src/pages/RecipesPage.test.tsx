@@ -1959,6 +1959,39 @@ describe('RecipesPage (signed-out public browse)', () => {
     });
   });
 
+  test('does not seed the first render from location state, but applies it on mount (#1317)', async () => {
+    // Hydration (#1317): location state is history-entry data a
+    // server request cannot carry, so the first render must use
+    // server-visible inputs only — the saved filters apply in a
+    // mount effect instead. Observable here as the request order:
+    // the first list request goes out unfiltered (the render the
+    // server would have produced), then the mount-applied saved
+    // search drives a second, filtered request.
+    const searches: (string | null)[] = [];
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes', ({request}) => {
+        const search = new URL(request.url).searchParams.get('search');
+        searches.push(search);
+        return HttpResponse.json([
+          makeDiscoveryItem({title: search ? `Shared ${search}` : 'Shared Pasta'}),
+        ]);
+      }),
+    );
+    await renderWithProviders(<RecipesPage />, {
+      withAuth: false,
+      routerProps: {
+        initialEntries: [
+          {pathname: '/recipes', state: {recipeListFilters: {search: 'Test'}}},
+        ],
+      },
+    });
+    await waitFor(() => {
+      expect(screen.getByText('Shared Test')).toBeInTheDocument();
+    });
+    expect(searches[0]).toBeNull();
+    expect(searches).toContain('Test');
+  });
+
   test('lists public recipes linking to public pages', async () => {
     await renderWithProviders(<RecipesPage />, {withAuth: false});
     await waitFor(() => {
