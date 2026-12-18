@@ -86,25 +86,14 @@ export type AppShellPageProps = {
 };
 
 /**
- * AppShellPage (#995, DS #1137 migration): the routed app shell and its
- * ONLY host module — the full implementation is copied from the DS page
- * source (the last published @spudly/ui 18 source, including the #1181
- * immersive tab-bar presentation) into @eciperay/client, so the DS
- * original (already deleted in @spudly/ui 19, design-system #1162) is
- * no longer needed and eciperay can bump to ui19.
- *
- * Dependent views, per the issue's scope step 2 — every one stays
- * behind the @spudly/ui package-root export (all verified root
- * exports in @spudly/ui 18, and none is AppShellPage itself):
- * - BigFooterShell, AppTopBar, ContextualTopBar, Row, ScreenContainer,
- *   Button: DS widgets, composed from the root export.
- * - LazySlot, StatusMessage, ConsentBannerView, FeedbackBubbleView,
- *   InstallBannerView, TabBarView: DS shared views, composed from
- *   the root export (the DS's own root-export exceptions for the
- *   views its pages render).
- * No dependent view is copied into the host: each is genuinely
- * reused by other pages/views, so per step 2 it stays behind the
- * DS export.
+ * AppShellPage (#995, DS #1137): the routed app shell, copied in full
+ * from the DS page source (last @spudly/ui 18, incl. #1181 immersive
+ * tab-bar) into @eciperay/client as its ONLY host module, so the DS
+ * original (deleted in @spudly/ui 19, #1162) is no longer needed.
+ * Dependent views stay behind the @spudly/ui root export, none copied:
+ * BigFooterShell, AppTopBar, ContextualTopBar, Row, ScreenContainer,
+ * Button, LazySlot, StatusMessage, ConsentBannerView, FeedbackBubbleView,
+ * InstallBannerView, TabBarView.
  */
 export const AppShellPage: FC<AppShellPageProps> = ({
   brand,

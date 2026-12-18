@@ -52,7 +52,7 @@ const createPostHogSourceMapPlugin = (mode: string) => {
   });
 };
 
-export default defineConfig(({mode}) => {
+export default defineConfig(({mode, isSsrBuild}) => {
   const env = loadEnv(mode, monoRoot, '');
   const port = Number(env['VITE_PORT'] ?? 8081);
   const apiPort = env['PORT'] ?? '8080';
@@ -74,7 +74,20 @@ export default defineConfig(({mode}) => {
     envDir: '../..',
     oxc: {target: noLoweringTarget},
     optimizeDeps: {rolldownOptions: {transform: {target: noLoweringTarget}}},
-    build: {sourcemap: mode === 'production'},
+    build: {
+      sourcemap: mode === 'production',
+      // Only an SSR build may use the raised limit: a server bundle is
+      // loaded once by Node, so a single ~2,273 kB chunk is accepted
+      // for the unified SSR route tree (no lazy boundary to split at
+      // today). The client build must NOT inherit this — its chunks are
+      // downloaded by browsers, so it keeps Vite's default 500 kB
+      // limit and the warning stays visible until the client bundle is
+      // code-split (#1137). Note the production SSR bundle itself is
+      // built by esbuild (packages/server/scripts/buildSsrBundle.ts),
+      // not Vite; this scoping covers any Vite SSR build and, more
+      // importantly, stops the raised limit leaking to the client.
+      chunkSizeWarningLimit: isSsrBuild ? 2300 : 500,
+    },
     server: {port, proxy: {'/api': createApiProxy(apiTarget)}},
     resolve: {
       // @spudly/ui is deduped for the same reason as react: it is installed
