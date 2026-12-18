@@ -1,18 +1,1 @@
-[
-  "packages/web/src/pages/PayPage.tsx",
-  "packages/web/src/pages/PrivacyPolicyPage.tsx",
-  "packages/web/src/pages/ProfilePage.tsx",
-  "packages/web/src/pages/RecipeDetailHost.tsx",
-  "packages/web/src/pages/RecipeDetailPage.tsx",
-  "packages/web/src/pages/RecipeFormHost.tsx",
-  "packages/web/src/pages/RecipeGuestHost.tsx",
-  "packages/web/src/pages/RecipesPage.tsx",
-  "packages/web/src/pages/RouteErrorPage.tsx",
-  "packages/web/src/pages/ShoppingListPage.tsx",
-  "packages/web/src/pages/TagsPage.tsx",
-  "packages/web/src/pages/TermsOfServicePage.tsx",
-  "packages/web/src/pages/TweakAiPage.tsx",
-  "packages/web/src/pages/UnifiedLandingPage.tsx",
-  "packages/web/src/pages/auth/AuthConfirmation.tsx",
-  "packages/web/src/pages/auth/ForgotPasswordPage.tsx"
-]
+[]
