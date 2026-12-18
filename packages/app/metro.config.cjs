@@ -64,45 +64,36 @@ const isStorybookBuild = process.env.STORYBOOK_ENABLED === 'true';
 // plugin deliberately skips production builds — so in a release
 // bundle Storybook.tsx's process.env.EXPO_PUBLIC_STORYBOOK_* reads
 // would all be undefined and Chromatic could not drive the Storybook
-// over websockets. Inject the values as a virtual prelude module
-// instead (the same mechanism @expo/metro-config uses for dev
-// bundles): wrap the serializer and splice the module in right after
-// the React Native prelude that creates process.env.
-const wrapSerializerWithStorybookEnv = customSerializer => {
-  const storybookEnv = {};
+// over websockets. Instead, wrap the serializer and append the
+// assignments to the React Native prelude module (which creates
+// process.env and runs before every other module) — the same net
+// effect as @expo/metro-config's dev-bundle env injection.
+const storybookEnvAssignments = () => {
+  const assignments = [];
   for (const key of Object.keys(process.env)) {
     if (key.startsWith('EXPO_PUBLIC_STORYBOOK_')) {
-      storybookEnv[key] = process.env[key];
+      const assignment = `process.env[${JSON.stringify(key)}]=${JSON.stringify(process.env[key])};`;
+      assignments.push(assignment);
     }
   }
-  if (Object.keys(storybookEnv).length === 0) {
+  return assignments.join('');
+};
+
+const wrapSerializerWithStorybookEnv = customSerializer => {
+  const assignments = storybookEnvAssignments();
+  if (assignments === '') {
     return customSerializer;
   }
-  const {default: CountingSet} = require('metro/src/lib/CountingSet');
-  // The injected code must stay on one line: Metro's serializer
-  // accounting assumes the virtual module's declared lineCount.
-  const code =
-    'process.env=Object.defineProperties(process.env, {' +
-    Object.entries(storybookEnv)
-      .map(
-        ([key, value]) =>
-          `${JSON.stringify(key)}: {value: ${JSON.stringify(value)}}`,
-      )
-      .join(',') +
-    '});';
-  const storybookEnvModule = {
-    dependencies: new Map(),
-    getSource: () => Buffer.from(code),
-    inverseDependencies: new CountingSet(),
-    path: '\0eciperay:storybook-env',
-    output: [
-      {type: 'js/script/virtual', data: {code, lineCount: 1, map: []}},
-    ],
-  };
-  return async (entryPoint, preModules, graph, options) => {
-    const injected = [...preModules];
-    injected.splice(1, 0, storybookEnvModule);
-    return customSerializer(entryPoint, injected, graph, options);
+  return (entryPoint, preModules, graph, options) => {
+    const prelude = preModules.find(
+      module => module.path === '__prelude__',
+    );
+    if (prelude) {
+      // Append without a newline so the prelude's declared lineCount
+      // stays accurate.
+      prelude.output[0].data.code += assignments;
+    }
+    return customSerializer(entryPoint, preModules, graph, options);
   };
 };
 
