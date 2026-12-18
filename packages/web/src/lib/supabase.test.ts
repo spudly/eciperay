@@ -1,15 +1,38 @@
 describe('supabase', () => {
-  test('creates client with cookie-mirroring storage and detectSessionInUrl', async () => {
+  test('does not create the client on import, even with empty env', async () => {
     const createSupabaseClient = vi
       .fn()
       .mockReturnValue({auth: {getSession: vi.fn()}});
     vi.doMock('@eciperay/client', () => ({createSupabaseClient}));
+    vi.doUnmock('./supabase.js');
+    vi.doMock('./env.js', () => ({
+      SUPABASE_URL: '',
+      SUPABASE_ANON_KEY: '',
+    }));
+    vi.resetModules();
+    // Importing must not throw 'supabaseUrl is required' (#1315): web
+    // Storybook's Chromatic build supplies no VITE_SUPABASE_* values, so
+    // any import graph reaching this module used to die at load.
+    await import('./supabase.js');
+    expect(createSupabaseClient).not.toHaveBeenCalled();
+  });
+
+  test('creates client lazily on first use with cookie-mirroring storage and detectSessionInUrl', async () => {
+    const createSupabaseClient = vi
+      .fn()
+      .mockReturnValue({auth: {getSession: vi.fn()}});
+    vi.doMock('@eciperay/client', () => ({createSupabaseClient}));
+    vi.doUnmock('./supabase.js');
     vi.doMock('./env.js', () => ({
       SUPABASE_URL: 'https://test.supabase.co',
       SUPABASE_ANON_KEY: 'test-key',
     }));
     vi.resetModules();
-    await import('./supabase.js');
+    const {supabase} = await import('./supabase.js');
+    expect(createSupabaseClient).not.toHaveBeenCalled();
+    // First actual use constructs the client; later uses reuse it.
+    expect(supabase.auth).toBeDefined();
+    expect(supabase.auth).toBeDefined();
     expect(createSupabaseClient).toHaveBeenCalledTimes(1);
     const options = createSupabaseClient.mock.calls[0]?.[0] as {
       url: string;
