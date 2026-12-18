@@ -171,3 +171,23 @@ describe('toIngredientNutritionRow', () => {
     });
   });
 });
+
+describe('lookupIngredientNutrition default search functions (#1285 tranche 7)', () => {
+  test('runs the default USDA and OFF searches when no search functions are injected', async () => {
+    const deadEndConfig = {
+      ...getNutritionConfig({}),
+      usdaApiKey: undefined,
+      offBaseUrl: 'http://127.0.0.1:1',
+    };
+    const result = await lookupIngredientNutrition('Chicken breast', {
+      config: deadEndConfig,
+    });
+    // USDA is skipped for lack of a key (its default search returns []
+    // without a call); the OFF default search fails against the dead
+    // base URL and is recorded as a source error instead of throwing.
+    expect(result.kind).toBe('no_match');
+    expect(result.sourceErrors.some(error => error.startsWith('off:'))).toBe(
+      true,
+    );
+  });
+});

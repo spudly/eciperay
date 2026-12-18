@@ -102,3 +102,24 @@ describe('unitToGrams with source portions (#1279)', () => {
     ).toEqual({grams: 100, usedAiPortion: false});
   });
 });
+
+describe('resolveIngredientGrams portion-label edges (#1285 tranche 7)', () => {
+  test('a portion label that is only a parenthetical carries no unit key and is skipped', () => {
+    expect(
+      resolveIngredientGrams(2, 'slices', 'Bread', [
+        {label: '(large)', grams: 10},
+        {label: '1 slice', grams: 25},
+      ]),
+    ).toEqual({grams: 50, usedAiPortion: false});
+  });
+
+  test('a unit-less line whose sole portion has no grams resolves to null', () => {
+    const portion = {label: '1 wedge'} as unknown as {
+      label: string;
+      grams: number;
+    };
+    expect(
+      resolveIngredientGrams(1, null, 'Melon', [portion]),
+    ).toEqual({grams: null, usedAiPortion: false});
+  });
+});

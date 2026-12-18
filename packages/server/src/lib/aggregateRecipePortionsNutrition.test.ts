@@ -195,3 +195,23 @@ describe('aggregateRecipePortionsNutrition satiety', () => {
     expect(result.satietyScore).toBeNull();
   });
 });
+
+describe('aggregatePlanNutrition aggregated entries (#1285 tranche 7)', () => {
+  test('defaults provenance flags and known fiber when an aggregated entry omits them', () => {
+    const base = aggregateRecipePortionsNutrition([readyPortion]);
+    const nutrition = {
+      ...base,
+      containsAiEstimate: undefined,
+      containsOffValues: undefined,
+      fiberG: null,
+    } as unknown as typeof base;
+    const result = aggregatePlanNutrition(
+      [{kind: 'aggregated', nutrition, quantity: 2}],
+      1,
+    );
+    expect(result.status).toBe('ready');
+    expect(result.containsAiEstimate).toBe(false);
+    expect(result.containsOffValues).toBe(false);
+    expect(result.calories).toBe(400);
+  });
+});
