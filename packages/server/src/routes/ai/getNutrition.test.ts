@@ -332,6 +332,6 @@ describe('GET /recipes/:id/ai/nutrition per-ingredient failure (#1285 tranche 8)
       .set('Authorization', 'Bearer <redacted>');
     expect(res.status).toBe(200);
     expect(responseBody(res)).toMatchObject({calories: 350, status: 'ready'});
-    expect(responseBody(res).perIngredient).toBeUndefined();
+    expect('perIngredient' in responseBody(res)).toBe(false);
   });
 });
