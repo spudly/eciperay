@@ -92,7 +92,7 @@ react {
     // STORYBOOK_ENABLED=true: bundle the Storybook entry instead of the
     // app entry. Nothing else sets it, so release bundling is unchanged.
     if (System.getenv("STORYBOOK_ENABLED") == "true") {
-        entryFile = file("../index.storybook.js")
+        entryFile = file("../../index.storybook.js")
     }
     //
     //   A list of extra flags to pass to the 'bundle' commands.
