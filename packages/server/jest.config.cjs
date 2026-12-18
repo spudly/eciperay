@@ -28,6 +28,8 @@ module.exports = {
     '!**/*.test.ts',
     '!**/*.test.tsx',
     '!**/test/**',
+    '!src/**/*.d.ts', // declaration files hold no executable code
+    '!src/lib/nutrition/types.ts', // type declarations only; nothing to execute
     '!src/loadEnv.ts', // env setup side-effect only
     '!src/db/migrate.ts', // CLI script, DB-dependent
     '!src/db/pool.ts', // pg.Pool constructor only

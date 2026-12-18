@@ -1,6 +1,8 @@
 import {
   isVersionContentLocked,
   isVersionEditable,
+  versionContentLockedError,
+  versionEditBlockedError,
 } from './isVersionEditable.js';
 
 const draftVersion = {
@@ -25,6 +27,15 @@ describe('isVersionEditable', () => {
       isVersionContentLocked({...draftVersion, derivedRole: 'active'}),
     ).toBe(true);
     expect(isVersionContentLocked(draftVersion)).toBe(false);
+  });
+
+  test('exposes the blocked-edit and locked-content messages', () => {
+    expect(versionEditBlockedError()).toBe(
+      'This version can no longer be edited',
+    );
+    expect(versionContentLockedError()).toBe(
+      'Ingredients and instructions are locked on this version',
+    );
   });
 
   test('blocks versions with cook logs or children', () => {
