@@ -319,6 +319,26 @@ describe('lookupAuthUserFromRequest', () => {
     expect(logged).not.toContain('query-secret');
   });
 
+  test('logs the matched route template on a missing token (#1285 tranche 6)', async () => {
+    mockServerLog.mockClear();
+    const req = makeReq({}, {method: 'GET', url: '/api/recipes/abc?x=1'});
+    (req as unknown as {route: {path: string}}).route = {
+      path: '/recipes/:id',
+    };
+    (req as unknown as {baseUrl: string}).baseUrl = '/api';
+    await expect(lookupAuthUserFromRequest(req)).resolves.toEqual({
+      status: 'invalid',
+    });
+    expect(mockServerLog).toHaveBeenCalledWith(
+      'warn',
+      'Auth session rejected',
+      expect.objectContaining({route: '/api/recipes/:id'}) as Record<
+        string,
+        unknown
+      >,
+    );
+  });
+
   test('logs bearer_empty shape for a Bearer header with no token (#951)', async () => {
     mockServerLog.mockClear();
     const req = makeReq({authorization: 'Bearer'});

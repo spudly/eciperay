@@ -42,6 +42,16 @@ describe('mapRowToRecipeDetail', () => {
     });
   });
 
+  test('maps reworded-at and change summary when the row carries them (#1285 tranche 6)', () => {
+    const mapped = mapRowToRecipeDetail({
+      ...makeRecipeDetailRow(),
+      instructions_reworded_at: '2026-12-01T00:00:00.000Z',
+      change_summary: 'Fixed the seasoning',
+    });
+    expect(mapped.instructionsRewordedAt).toBe('2026-12-01T00:00:00.000Z');
+    expect(mapped.activeVersionChangeSummary).toBe('Fixed the seasoning');
+  });
+
   test('returns the stored slug verbatim, suffix included (#498)', () => {
     // The stored slug is the canonical slug (the same value Discover
     // and the sitemap serve): the detail DTO must not re-derive,
