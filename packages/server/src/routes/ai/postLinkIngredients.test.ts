@@ -171,3 +171,70 @@ describe('POST /recipes/:id/ai/link-ingredients', () => {
     expect(res.status).toBe(500);
   });
 });
+
+describe('POST /recipes/:id/ai/link-ingredients repair signal variants (#1285)', () => {
+  test('repairs a missing step when the signal carries every optional id', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nockAnthropicMessage(
+      JSON.stringify({
+        addedIngredients: [],
+        addedSteps: [
+          {
+            body: 'Simmer the onion into a sauce.',
+            afterInstructionId: 'step-1',
+          },
+        ],
+      }),
+    );
+    nockAnthropicMessage(AI_RESPONSE);
+    mockBillingMetered(mockQuery, 'plus');
+    const res = await request(getApp())
+      .post('/api/recipes/recipe-uuid-1/ai/link-ingredients')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({
+        ...BODY,
+        repairSignals: [
+          {
+            kind: 'missing-step',
+            preparationTerm: 'sauce',
+            ingredientId: 'ing-onion',
+            ingredientName: 'yellow onion',
+            instructionId: 'step-1',
+          },
+        ],
+      });
+    expect(res.status).toBe(200);
+    expect(responseBody(res).repairs.addedSteps).toHaveLength(1);
+    expect(responseBody(res).repairs.addedSteps[0]).toMatchObject({
+      body: 'Simmer the onion into a sauce.',
+      aiAdded: true,
+    });
+  });
+
+  test('repairs a missing ingredient named with its instruction id', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nockAnthropicMessage(
+      JSON.stringify({
+        addedIngredients: [{name: 'garlic', quantityText: '2 cloves'}],
+        addedSteps: [],
+      }),
+    );
+    nockAnthropicMessage(AI_RESPONSE);
+    mockBillingMetered(mockQuery, 'plus');
+    const res = await request(getApp())
+      .post('/api/recipes/recipe-uuid-1/ai/link-ingredients')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({
+        ...BODY,
+        repairSignals: [
+          {
+            kind: 'missing-ingredient',
+            ingredientName: 'garlic',
+            instructionId: 'step-2',
+          },
+        ],
+      });
+    expect(res.status).toBe(200);
+    expect(responseBody(res).repairs.addedIngredients).toHaveLength(1);
+  });
+});

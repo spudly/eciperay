@@ -1468,3 +1468,83 @@ describe('POST /recipes/import/url Crawlbase original-status parsing', () => {
     }
   });
 });
+
+describe('POST /recipes/import/url coverage edges (#1285)', () => {
+  test('imports a schema.org recipe whose source tag names match no user tag', async () => {
+    const htmlWithCategory = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Pasta","recipeYield":"4",
+"recipeCategory":"Weeknight Dinner","keywords":"pasta, easy",
+"recipeIngredient":["200g pasta"],
+"recipeInstructions":[{"text":"Boil water"}]}
+</script></head></html>`;
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com')
+      .get('/tagged')
+      .reply(200, htmlWithCategory);
+    mockSaveFlow();
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({url: 'https://recipe.example.com/tagged'});
+    expect(res.status).toBe(201);
+    expect(responseBody(res).title).toBe('Pasta');
+  });
+
+  test('saves a schema.org import whose steps all parse to empty text, logging the empty import', async () => {
+    const htmlEmptySteps = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Pasta","recipeYield":"4",
+"recipeIngredient":["200g pasta"],
+"recipeInstructions":[{"text":""}]}
+</script></head></html>`;
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com')
+      .get('/empty-steps')
+      .reply(200, htmlEmptySteps);
+    mockSaveFlow();
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({url: 'https://recipe.example.com/empty-steps'});
+    expect(res.status).toBe(201);
+  });
+
+  test('returns 422 and creates nothing when the parsed title is an AI refusal', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com').get('/plain').reply(200, PLAIN_HTML);
+    nockAnthropicMessage(
+      JSON.stringify({
+        title: "I'm sorry, but I can't do that.",
+        description: 'A simple pasta dish.',
+        servings: 2,
+        prepTimeMin: null,
+        cookTimeMin: null,
+        totalTimeMin: null,
+        sourceUrl: 'https://recipe.example.com/plain',
+        ingredients: [
+          {
+            sortOrder: 0,
+            name: 'pasta',
+            quantity: 100,
+            unit: 'g',
+            notes: null,
+            isOptional: false,
+          },
+        ],
+        instructions: [{stepNumber: 1, body: 'Cook pasta'}],
+      }),
+    );
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery.mockResolvedValueOnce(makeQueryResult([]));
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({url: 'https://recipe.example.com/plain'});
+    expect(res.status).toBe(422);
+    const insertCall = mockQuery.mock.calls.find(args =>
+      args[0].includes('insert into recipes'),
+    );
+    expect(insertCall).toBeUndefined();
+  });
+});
