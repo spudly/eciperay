@@ -152,6 +152,14 @@ export const nutritionFacts = (data: NutritionInfo): NutritionFacts => {
     data.servings > 0 && data.preparedWeightG > 0
       ? Math.round(data.preparedWeightG / data.servings)
       : null;
+  // Net carbs is derived here from the label-rounded carbs and fiber
+  // (#1271), and the subtraction can reintroduce float artifacts
+  // (14.2 - 2.4 = 11.799999999999999) — round it to one decimal like
+  // every other macro on the label. Zero results normalize to +0
+  // (Math.round can produce -0), mirroring roundNutrition.
+  const net = netCarbsG(data);
+  const roundedNet = net === null ? null : Math.round(net * 10) / 10;
+  const netCarbs = roundedNet === 0 ? 0 : roundedNet;
   return {
     servingSizeLabel:
       perServingWeightG === null
@@ -169,7 +177,7 @@ export const nutritionFacts = (data: NutritionInfo): NutritionFacts => {
       ...fact('totalCarbohydrate', data.carbsG, 'g'),
       ...fact('dietaryFiber', data.fiberG, 'g'),
       ...fact('totalSugars', data.sugarG, 'g'),
-      ...fact('netCarbs', netCarbsG(data), 'g'),
+      ...fact('netCarbs', netCarbs, 'g'),
       ...fact('protein', data.proteinG, 'g'),
     ],
   };

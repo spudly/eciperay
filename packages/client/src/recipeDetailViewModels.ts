@@ -1,4 +1,8 @@
-import type {Ingredient, Instruction} from '@eciperay/types';
+import type {
+  Ingredient,
+  IngredientNutrition,
+  Instruction,
+} from '@eciperay/types';
 
 import {
   formatComponentReferenceLine,
@@ -76,10 +80,34 @@ const componentDetailIngredient = (
   };
 };
 
+/**
+ * Per-ingredient nutrition suffix for a detail row (#1275): the
+ * ingredient's per-serving calories and net carbs, on the same basis
+ * as the recipe total. Not-counted ingredients render NO suffix at
+ * all (Stephen's ruling, 2026-12-17 — no "not counted" text and never
+ * shown as 0; the panel's partial-totals disclaimer surfaces them).
+ * Net carbs read as unknown when fiber is unknown. The DS row carries
+ * only its label, so the suffix rides in the label text; per-serving
+ * values do not scale with the servings control.
+ */
+export const formatIngredientNutritionSuffix = (
+  nutrition: IngredientNutrition,
+): string => {
+  if (!nutrition.counted) {
+    return '';
+  }
+  const netCarbs =
+    nutrition.netCarbsG === null
+      ? 'net carbs unknown'
+      : `${nutrition.netCarbsG}g net carbs`;
+  return ` — ${nutrition.calories} cal · ${netCarbs}`;
+};
+
 const toRecipeDetailIngredient = (
   ingredient: Ingredient,
   scaleFactor: number,
   missingIds: ReadonlySet<string>,
+  nutritionByIngredientId?: ReadonlyMap<string, IngredientNutrition>,
 ): RecipeDetailIngredientViewModel => {
   if (ingredient.kind === 'heading') {
     return {
@@ -93,21 +121,38 @@ const toRecipeDetailIngredient = (
   if (ingredient.kind === 'recipe') {
     return componentDetailIngredient(ingredient, scaleFactor);
   }
+  const nutrition = nutritionByIngredientId?.get(ingredient.id);
   return {
     id: ingredient.id,
-    label: formatScaledIngredientLine(ingredient, scaleFactor),
+    label:
+      formatScaledIngredientLine(ingredient, scaleFactor) +
+      (nutrition ? formatIngredientNutritionSuffix(nutrition) : ''),
     kind: 'ingredient' as const,
     isOptional: ingredient.isOptional,
     isMissing: missingIds.has(ingredient.id),
   };
 };
 
+/* eslint-disable @typescript-eslint/max-params -- positional view-model API consumed by the app/web/guest hosts; an options-object signature is a breaking change for a follow-up */
 export const toRecipeDetailIngredients = (
   ingredients: Ingredient[],
   instructions: Instruction[],
   scaleFactor: number,
   missingIds: ReadonlySet<string>,
-): RecipeDetailIngredientViewModel[] =>
-  sortIngredientsByInstructionUse(ingredients, instructions).map(ingredient =>
-    toRecipeDetailIngredient(ingredient, scaleFactor, missingIds),
+  perIngredient?: readonly IngredientNutrition[],
+): RecipeDetailIngredientViewModel[] => {
+  const nutritionByIngredientId = perIngredient
+    ? new Map(perIngredient.map(entry => [entry.ingredientId, entry]))
+    : undefined;
+  return sortIngredientsByInstructionUse(ingredients, instructions).map(
+    ingredient =>
+      toRecipeDetailIngredient(
+        ingredient,
+        scaleFactor,
+        missingIds,
+        nutritionByIngredientId,
+      ),
   );
+};
+
+/* eslint-enable @typescript-eslint/max-params -- end of the positional view-model API exemption above */

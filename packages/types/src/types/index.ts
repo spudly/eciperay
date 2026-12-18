@@ -72,6 +72,7 @@ export type {
   CreateAiSessionStartResult,
 } from './createAiSession.js';
 export type {
+  IngredientNutrition,
   NutritionInfo,
   NutritionStatus,
   RecipeNutritionSummary,

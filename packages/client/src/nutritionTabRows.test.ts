@@ -97,6 +97,30 @@ describe('nutritionFacts', () => {
       'protein',
     ]);
   });
+
+  test('renders zero net carbs when fiber equals carbs', () => {
+    const facts = nutritionFacts({
+      ...baseNutrition(),
+      carbsG: 5,
+      fiberG: 5,
+    });
+    expect(facts.nutrients).toContainEqual({
+      kind: 'netCarbs',
+      amountLabel: '0g',
+    });
+  });
+
+  test('rounds net carbs to one decimal instead of leaking float artifacts', () => {
+    const facts = nutritionFacts({
+      ...baseNutrition(),
+      carbsG: 14.2,
+      fiberG: 2.4,
+    });
+    expect(facts.nutrients).toContainEqual({
+      kind: 'netCarbs',
+      amountLabel: '11.8g',
+    });
+  });
 });
 
 describe('nutritionFacts without a usable per-serving weight (#779 coverage)', () => {

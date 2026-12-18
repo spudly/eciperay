@@ -550,9 +550,9 @@ describe('refreshRecipeNutrition partial totals (#1276)', () => {
     });
     expect(result?.status).toBe('ready');
     const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
-    // 1 egg = 50 g at 143 kcal / 12.6 g protein per 100 g; calories
-    // are stored label-rounded to a whole number (#1271).
-    expect(updateCall?.[1]?.[1]).toBeCloseTo(72);
+    // 1 egg = 50 g at 143 kcal / 12.6 g protein per 100 g = 71.5 kcal,
+    // stored label-rounded to a whole number per #1271.
+    expect(updateCall?.[1]?.[1]).toBe(72);
     expect(updateCall?.[1]?.[2]).toBeCloseTo(6.3);
     expect(updateCall?.[1]?.at(-1)).toBe('ready');
   });
