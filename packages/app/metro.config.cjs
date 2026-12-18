@@ -52,7 +52,61 @@ const config = mergeConfig(getDefaultConfig(projectRoot), {
   },
 });
 
-module.exports = withExpoSerializers({
+// Storybook CI builds (.github/workflows/chromatic-rn.yml) set
+// STORYBOOK_ENABLED=true in the gradle step's environment, which the
+// bundling process inherits. The two adjustments at the bottom of
+// this file apply only to those builds; app bundling is untouched.
+const isStorybookBuild = process.env.STORYBOOK_ENABLED === 'true';
+
+// Production bundles normally receive EXPO_PUBLIC_* values from
+// babel-preset-expo's inlining, but this app uses
+// @react-native/babel-preset, and @expo/metro-config's serializer env
+// plugin deliberately skips production builds — so in a release
+// bundle Storybook.tsx's process.env.EXPO_PUBLIC_STORYBOOK_* reads
+// would all be undefined and Chromatic could not drive the Storybook
+// over websockets. Inject the values as a virtual prelude module
+// instead (the same mechanism @expo/metro-config uses for dev
+// bundles): wrap the serializer and splice the module in right after
+// the React Native prelude that creates process.env.
+const wrapSerializerWithStorybookEnv = customSerializer => {
+  const storybookEnv = {};
+  for (const key of Object.keys(process.env)) {
+    if (key.startsWith('EXPO_PUBLIC_STORYBOOK_')) {
+      storybookEnv[key] = process.env[key];
+    }
+  }
+  if (Object.keys(storybookEnv).length === 0) {
+    return customSerializer;
+  }
+  const {default: CountingSet} = require('metro/src/lib/CountingSet');
+  // The injected code must stay on one line: Metro's serializer
+  // accounting assumes the virtual module's declared lineCount.
+  const code =
+    'process.env=Object.defineProperties(process.env, {' +
+    Object.entries(storybookEnv)
+      .map(
+        ([key, value]) =>
+          `${JSON.stringify(key)}: {value: ${JSON.stringify(value)}}`,
+      )
+      .join(',') +
+    '});';
+  const storybookEnvModule = {
+    dependencies: new Map(),
+    getSource: () => Buffer.from(code),
+    inverseDependencies: new CountingSet(),
+    path: '\0eciperay:storybook-env',
+    output: [
+      {type: 'js/script/virtual', data: {code, lineCount: 1, map: []}},
+    ],
+  };
+  return async (entryPoint, preModules, graph, options) => {
+    const injected = [...preModules];
+    injected.splice(1, 0, storybookEnvModule);
+    return customSerializer(entryPoint, injected, graph, options);
+  };
+};
+
+const exportedConfig = withExpoSerializers({
   ...config,
   transformer: {
     ...config.transformer,
@@ -77,3 +131,18 @@ module.exports = withExpoSerializers({
     ],
   },
 });
+
+if (isStorybookBuild) {
+  // .rnstorybook/storybook.requires.ts loads the stories through
+  // require.context, which Metro only transforms when this flag is
+  // enabled (its default is false). The app entry never uses
+  // require.context, so enabling it for Storybook bundles only
+  // leaves app bundling unchanged.
+  exportedConfig.transformer.unstable_allowRequireContext = true;
+  exportedConfig.serializer.customSerializer =
+    wrapSerializerWithStorybookEnv(
+      exportedConfig.serializer.customSerializer,
+    );
+}
+
+module.exports = exportedConfig;
