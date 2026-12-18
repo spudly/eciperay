@@ -46,3 +46,13 @@ describe('recipeContent (#1058)', () => {
     expect(hasRecipeContent({})).toBe(false);
   });
 });
+
+describe('recipe content nullish names (#1285 tranche 8)', () => {
+  test('an ingredient row with a null or missing name is not content', () => {
+    expect(hasIngredientContent([{kind: 'ingredient', name: null}])).toBe(false);
+    expect(hasIngredientContent([{kind: 'ingredient'}])).toBe(false);
+    expect(hasRecipeContent({ingredients: [{name: null}], instructions: []})).toBe(false);
+    expect(hasInstructionContent([{kind: 'step', body: null}])).toBe(false);
+    expect(hasInstructionContent([{kind: 'step'}])).toBe(false);
+  });
+});
