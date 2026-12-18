@@ -152,3 +152,54 @@ describe('combineRepairs + applyRepairsToRecipe (#1083)', () => {
     ]);
   });
 });
+
+describe('repairsFromReparse / applyRepairsToRecipe uncovered paths (#1285 tranche 5)', () => {
+  it('leaves a missing-step signal unrecovered when no reparsed step mentions the term', () => {
+    const signals: RepairSignal[] = [
+      {kind: 'missing-step', preparationTerm: 'sauce'},
+    ];
+    const {repairs, remaining} = repairsFromReparse(
+      signals,
+      {ingredients: ['pasta'], instructions: ['Boil the pasta.']},
+      ingredients,
+      instructions,
+      makeId,
+    );
+    expect(repairs.addedSteps).toEqual([]);
+    expect(repairs.source).toBe('none');
+    expect(remaining).toEqual(signals);
+  });
+
+  it('appends an added step with no anchor at the end of the instructions', () => {
+    const merged = applyRepairsToRecipe(ingredients, instructions, {
+      addedIngredients: [],
+      addedSteps: [{id: 'r-9', body: 'Rest the pasta.', aiAdded: true}],
+      source: 'ai',
+    });
+    expect(merged.instructions.map(i => i.id)).toEqual([
+      'step-1',
+      'step-2',
+      'r-9',
+    ]);
+  });
+
+  it('appends an added step whose anchor id no longer exists', () => {
+    const merged = applyRepairsToRecipe(ingredients, instructions, {
+      addedIngredients: [],
+      addedSteps: [
+        {
+          id: 'r-10',
+          body: 'Rest the pasta.',
+          afterInstructionId: 'step-gone',
+          aiAdded: true,
+        },
+      ],
+      source: 'ai',
+    });
+    expect(merged.instructions.map(i => i.id)).toEqual([
+      'step-1',
+      'step-2',
+      'r-10',
+    ]);
+  });
+});

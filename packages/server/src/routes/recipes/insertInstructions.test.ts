@@ -365,3 +365,48 @@ describe('insertIngredients heading rows (#896)', () => {
     ).rejects.toThrow('ingredient heading rows must have non-empty name text');
   });
 });
+
+describe('insertIngredients component rows (#1285 tranche 5)', () => {
+  test('persists the component recipe id for a recipe-kind row', async () => {
+    const {calls, queryFn} = makeQueryFn([]);
+    await insertIngredients(
+      'version-1',
+      [
+        {
+          sortOrder: 0,
+          kind: 'recipe',
+          name: 'Marinara sauce',
+          quantity: null,
+          unit: null,
+          notes: null,
+          isOptional: false,
+          componentRecipeId: 'recipe-sauce',
+        },
+      ],
+      queryFn,
+    );
+    const insert = calls.find(c => c.sql.startsWith('insert into ingredients'));
+    expect(insert?.params).toContain('recipe-sauce');
+  });
+
+  test('rejects a recipe-kind row that names no component recipe', async () => {
+    const {queryFn} = makeQueryFn([]);
+    expect(() =>
+      insertIngredients(
+        'version-1',
+        [
+          {
+            sortOrder: 0,
+            kind: 'recipe',
+            name: 'Marinara sauce',
+            quantity: null,
+            unit: null,
+            notes: null,
+            isOptional: false,
+          },
+        ],
+        queryFn,
+      ),
+    ).toThrow('recipe ingredient rows must name a component recipe');
+  });
+});
