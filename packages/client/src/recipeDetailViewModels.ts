@@ -89,16 +89,14 @@ const componentDetailIngredient = (
 };
 
 /**
- * Per-ingredient nutrition note for a detail row (#1275, moved to
- * the muted trailingNote in #1296): the ingredient's per-serving
- * calories and net carbs, on the same basis as the recipe total.
- * Not-counted ingredients render NO note at all (Stephen's ruling,
- * 2026-12-17 — no "not counted" text and never shown as 0; the
- * panel's partial-totals disclaimer surfaces them). Net carbs read
- * as unknown when fiber is unknown. @spudly/ui 19.1.0's
- * RecipeDetailPageIngredient carries the note as `trailingNote`,
- * rendered in the muted text color; per-serving values do not scale
- * with the servings control.
+ * Per-ingredient nutrition note (#1275, moved to the muted
+ * trailingNote in #1296): per-serving calories and net carbs, on
+ * the same basis as the recipe total. Not-counted ingredients
+ * render NO note (Stephen, 2026-12-17 — no "not counted" text,
+ * never 0; the panel's partial-totals disclaimer surfaces them).
+ * Net carbs read unknown when fiber is unknown. @spudly/ui
+ * 19.1.0 carries the note as `trailingNote` in muted text;
+ * per-serving values do not scale with the servings control.
  */
 export const formatIngredientNutritionSuffix = (
   nutrition: IngredientNutrition,
