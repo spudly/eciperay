@@ -591,3 +591,19 @@ describe('DELETE /admin/users/:userId (#1052)', () => {
     expect(deleteCalls(calls)).toHaveLength(1);
   });
 });
+
+describe('DELETE /admin/users/:userId auth-delete failure shapes (#1285 tranche 8)', () => {
+  test('a non-Error auth deletion failure answers 502 with the fallback message', async () => {
+    nockSupabaseGetUser(CALLER_ID);
+    const target = makeUser({is_internal_test: true});
+    routeQueries({target});
+    mockDeleteAuthUser.mockRejectedValueOnce('auth service exploded');
+    const res = await request(getApp())
+      .delete(`/api/admin/users/${TARGET_ID}`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(502);
+    expect(responseBody(res).error).toBe(
+      'Failed to delete authentication account',
+    );
+  });
+});

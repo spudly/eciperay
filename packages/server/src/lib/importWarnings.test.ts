@@ -257,3 +257,57 @@ describe('finalizeImportedRecipeInput (#1068)', () => {
     } satisfies RecipeWarning);
   });
 });
+
+describe('finalizeImportedRecipeInput reparse source fallback (#1285 tranche 8)', () => {
+  it('falls back to the input sourceUrl for reparse when the provenance detail is not a URL, and the callback reparses it', async () => {
+    const originalFetch = globalThis.fetch;
+    const html =
+      '<html><head><script type="application/ld+json">' +
+      JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'Recipe',
+        name: 'Tomato Pasta',
+        recipeIngredient: ['200 g pasta'],
+        recipeInstructions: [
+          {'@type': 'HowToStep', text: 'Boil the pasta.'},
+        ],
+      }) +
+      '</script></head><body></body></html>';
+    globalThis.fetch = (async () =>
+      new Response(html, {
+        status: 200,
+        headers: {'content-type': 'text/html'},
+      })) as typeof fetch;
+    try {
+      let seenOptions:
+        | {reparseSource?: () => Promise<unknown>}
+        | undefined;
+      const linkFn = jest.fn(
+        async (
+          _ingredients: {id: string; name: string}[],
+          _instructions: {id: string; body: string}[],
+          options?: {reparseSource?: () => Promise<unknown>},
+        ) => {
+          seenOptions = options;
+          return proposal({});
+        },
+      );
+      const input = {
+        ...baseInput(
+          [{name: 'Tomato sauce'}, {name: 'Pasta'}],
+          [{body: 'Boil the pasta in salted water.'}],
+        ),
+        sourceUrl: 'https://example.com/tomato-pasta',
+        provenance: {source: 'import_url', detail: 'a cookbook scan'} as never,
+      };
+      const result = await finalizeImportedRecipeInput(input, linkFn);
+      expect(linkFn).toHaveBeenCalledTimes(1);
+      expect(typeof seenOptions?.reparseSource).toBe('function');
+      const reparsed = await seenOptions?.reparseSource?.();
+      expect(reparsed).not.toBeNull();
+      expect(result.aiLinkPassRan).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
