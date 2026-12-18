@@ -1233,3 +1233,85 @@ describe('parseSchemaOrg yield and WPRM group edges (#1285)', () => {
     ]);
   });
 });
+
+describe('parseSchemaOrg coverage edges (#1285 tranche 7)', () => {
+  test('falls back to the default servings when the yield text starts with zero', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Pasta',
+        'recipeYield': '0 servings',
+        'recipeIngredient': ['200g pasta'],
+        'recipeInstructions': [{text: 'Boil water'}],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result).not.toBeNull();
+    expect(result?.servings).toBe(4);
+  });
+
+  test('falls back to the default servings for a zero recipeYield', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Pasta',
+        'recipeYield': '0',
+        'recipeIngredient': ['200g pasta'],
+        'recipeInstructions': [{text: 'Boil water'}],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result).not.toBeNull();
+    expect(result?.servings).toBe(4);
+    expect(result?.yieldText).toBeNull();
+  });
+
+  test('reads a WPRM instruction written as bare element text', () => {
+    const html = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Guacamole","recipeYield":"4",
+"recipeIngredient":["1 avocado"],
+"recipeInstructions":[{"text":"Mash everything"}]}
+</script></head><body>
+<div class="wprm-recipe-container">
+<h2 class="wprm-recipe-name">Guacamole</h2>
+<ul class="wprm-recipe-ingredients">
+<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-name">avocado</span></li>
+</ul>
+<ul class="wprm-recipe-instructions">
+<li class="wprm-recipe-instruction-group"><h4 class="wprm-recipe-instruction-group-name">Prep</h4></li>
+<li class="wprm-recipe-instruction">Mash everything together.</li>
+</ul>
+</div>
+</body></html>`;
+    const result = parseSchemaOrg(load(html));
+    expect(result).not.toBeNull();
+    expect(result?.instructions.map(step => step.body)).toContain(
+      'Mash everything together.',
+    );
+  });
+
+  test('ignores a WPRM instruction list with headings but no steps', () => {
+    const html = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Guacamole","recipeYield":"4",
+"recipeIngredient":["1 avocado"],
+"recipeInstructions":[{"text":"Mash everything"}]}
+</script></head><body>
+<div class="wprm-recipe-container">
+<h2 class="wprm-recipe-name">Guacamole</h2>
+<ul class="wprm-recipe-ingredients">
+<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-name">avocado</span></li>
+</ul>
+<ul class="wprm-recipe-instructions">
+<li class="wprm-recipe-instruction-group"><h4 class="wprm-recipe-instruction-group-name">Prep</h4></li>
+</ul>
+</div>
+</body></html>`;
+    const result = parseSchemaOrg(load(html));
+    expect(result).not.toBeNull();
+    expect(result?.instructions.map(step => step.body)).toEqual([
+      'Mash everything',
+    ]);
+  });
+});
