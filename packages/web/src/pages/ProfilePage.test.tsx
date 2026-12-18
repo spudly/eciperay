@@ -1361,6 +1361,14 @@ describe('ProfilePage hidden recipes section (#794 R1)', () => {
     });
   });
 
+  test('the default MSW handler answers DELETE /discovery/hidden/:id', async () => {
+    // No spy on unhide: the real client hits the default MSW handler
+    // added beside the show-less delete handler (#794 R1).
+    await expect(
+      eciperay.discovery.unhide('recipe-uuid-9'),
+    ).resolves.toBeUndefined();
+  });
+
   test('shows the unhiding state while an unhide is pending', async () => {
     vi.spyOn(eciperay.discovery, 'listHidden').mockResolvedValue([entry]);
     let resolveUnhide!: (value: undefined) => void;
