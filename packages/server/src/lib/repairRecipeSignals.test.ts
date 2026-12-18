@@ -48,7 +48,7 @@ describe('missingStepSignalsForRecipe (#1285)', () => {
       ],
     );
     expect(signals).toHaveLength(1);
-    expect(signals[0]?.preparationTerm).toBe('sauce');
+    expect(signals[0]).toMatchObject({preparationTerm: 'sauce'});
   });
 
   it('does not flag a preparation ingredient that a step references', () => {

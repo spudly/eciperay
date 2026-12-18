@@ -12,8 +12,10 @@ import {jest} from '@jest/globals';
 const mockLoadContext = jest.fn<() => Promise<unknown>>();
 const mockIsNeverLinked = jest.fn<() => boolean>();
 const mockAutoGenerate = jest.fn<() => Promise<string>>();
-const mockLink = jest.fn<() => Promise<unknown>>();
-const mockSaveNewVersion = jest.fn<() => Promise<{versionId: string}>>();
+const mockLink = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+const mockSaveNewVersion = jest.fn<
+  (...args: unknown[]) => Promise<{versionId: string}>
+>();
 const mockReparse = jest.fn<() => Promise<unknown>>();
 
 jest.unstable_mockModule('./shared.js', () => ({
@@ -487,7 +489,7 @@ describe('adminRunLinking (#1285)', () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({outcome: 'linked-and-repaired'}),
     );
-    const saveArgs = mockSaveNewVersion.mock.calls[0]?.[0] as {
+    const saveArgs = mockSaveNewVersion.mock.calls[0]?.[0] as unknown as {
       input: {
         ingredients: {name: string}[];
         instructions: {body: string; stepNumber: number}[];
@@ -502,7 +504,9 @@ describe('adminRunLinking (#1285)', () => {
     expect(saveArgs.input.instructions.map(i => i.stepNumber)).toEqual([1, 2, 3]);
     // Repair signals exist (a sauce step with no making step), so the
     // linking pass receives the reparse callback for the source URL.
-    const linkOptions = mockLink.mock.calls[0]?.[2] as {reparseSource?: unknown};
+    const linkOptions = mockLink.mock.calls[0]?.[2] as unknown as {
+      reparseSource?: unknown;
+    };
     expect(typeof linkOptions.reparseSource).toBe('function');
   });
 });

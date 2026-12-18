@@ -27,6 +27,13 @@ const {reparseRecipeSource} = await import('./reparseRecipeSource.js');
 
 const originalFetch = globalThis.fetch;
 
+type FetchInit = {headers: Record<string, string>};
+const makeFetchMock = () =>
+  jest.fn<(url: string, init?: FetchInit) => Promise<unknown>>();
+const setFetch = (mock: ReturnType<typeof makeFetchMock>) => {
+  globalThis.fetch = mock as unknown as typeof fetch;
+};
+
 const okResponse = (html: string) => ({
   ok: true,
   status: 200,
@@ -66,9 +73,7 @@ afterAll(() => {
 
 describe('reparseRecipeSource (#1285)', () => {
   it('returns the schema.org extraction, dropping headings and blanks', async () => {
-    globalThis.fetch = jest
-      .fn<() => Promise<unknown>>()
-      .mockResolvedValue(okResponse('<html><body>recipe</body></html>'));
+    setFetch(makeFetchMock().mockResolvedValue(okResponse('<html><body>recipe</body></html>')));
     mockParseSchemaOrg.mockReturnValue(schemaRecipe);
     await expect(
       reparseRecipeSource('https://example.com/recipe'),
@@ -80,36 +85,29 @@ describe('reparseRecipeSource (#1285)', () => {
   });
 
   it('retries with browser headers after a bot-refusal status', async () => {
-    const fetchMock = jest
-      .fn<() => Promise<unknown>>()
+    const fetchMock = makeFetchMock()
       .mockResolvedValueOnce(refusalResponse(403))
       .mockResolvedValueOnce(okResponse('<html><body>recipe</body></html>'));
-    globalThis.fetch = fetchMock;
+    setFetch(fetchMock);
     mockParseSchemaOrg.mockReturnValue(schemaRecipe);
     const result = await reparseRecipeSource('https://example.com/recipe');
     expect(result?.ingredients).toEqual(['pasta', 'tomatoes']);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    const retryInit = fetchMock.mock.calls[1]?.[1] as {
-      headers: Record<string, string>;
-    };
+    const retryInit = fetchMock.mock.calls[1]?.[1] as FetchInit;
     expect(retryInit.headers['User-Agent']).toContain('Mozilla');
   });
 
   it('returns null when the retry after a bot refusal also fails', async () => {
-    globalThis.fetch = jest
-      .fn<() => Promise<unknown>>()
-      .mockResolvedValueOnce(refusalResponse(429))
-      .mockResolvedValueOnce(refusalResponse(503));
+    setFetch(makeFetchMock().mockResolvedValueOnce(refusalResponse(429))
+      .mockResolvedValueOnce(refusalResponse(503)));
     await expect(
       reparseRecipeSource('https://example.com/recipe'),
     ).resolves.toBeNull();
   });
 
   it('returns null on a hard fetch failure without retrying', async () => {
-    const fetchMock = jest
-      .fn<() => Promise<unknown>>()
-      .mockResolvedValue(refusalResponse(500));
-    globalThis.fetch = fetchMock;
+    const fetchMock = makeFetchMock().mockResolvedValue(refusalResponse(500));
+    setFetch(fetchMock);
     await expect(
       reparseRecipeSource('https://example.com/recipe'),
     ).resolves.toBeNull();
@@ -117,20 +115,18 @@ describe('reparseRecipeSource (#1285)', () => {
   });
 
   it('returns null when fetch itself rejects', async () => {
-    globalThis.fetch = jest
-      .fn<() => Promise<unknown>>()
-      .mockRejectedValue(new Error('network down'));
+    setFetch(makeFetchMock().mockRejectedValue(new Error('network down')));
     await expect(
       reparseRecipeSource('https://example.com/recipe'),
     ).resolves.toBeNull();
   });
 
   it('falls back to Claude over the description and body text', async () => {
-    globalThis.fetch = jest
-      .fn<() => Promise<unknown>>()
-      .mockResolvedValue(
+    setFetch(
+      makeFetchMock().mockResolvedValue(
         okResponse('<html><body><p>Boil the pasta in salted water.</p></body></html>'),
-      );
+      ),
+    );
     mockParseSchemaOrg.mockReturnValue(null);
     mockExtractPageDescription.mockReturnValue('A weeknight pasta.');
     mockParseWithClaude.mockResolvedValue({
@@ -150,9 +146,7 @@ describe('reparseRecipeSource (#1285)', () => {
   });
 
   it('returns null when the page has no usable text for Claude', async () => {
-    globalThis.fetch = jest
-      .fn<() => Promise<unknown>>()
-      .mockResolvedValue(okResponse('<html><body>   </body></html>'));
+    setFetch(makeFetchMock().mockResolvedValue(okResponse('<html><body>   </body></html>')));
     mockParseSchemaOrg.mockReturnValue(null);
     mockExtractPageDescription.mockReturnValue(null);
     await expect(
@@ -162,9 +156,7 @@ describe('reparseRecipeSource (#1285)', () => {
   });
 
   it('returns null when the extraction yields no ingredients or steps', async () => {
-    globalThis.fetch = jest
-      .fn<() => Promise<unknown>>()
-      .mockResolvedValue(okResponse('<html><body>recipe</body></html>'));
+    setFetch(makeFetchMock().mockResolvedValue(okResponse('<html><body>recipe</body></html>')));
     mockParseSchemaOrg.mockReturnValue({ingredients: [], instructions: []});
     await expect(
       reparseRecipeSource('https://example.com/recipe'),
@@ -172,11 +164,11 @@ describe('reparseRecipeSource (#1285)', () => {
   });
 
   it('returns null when the Claude fallback throws', async () => {
-    globalThis.fetch = jest
-      .fn<() => Promise<unknown>>()
-      .mockResolvedValue(
+    setFetch(
+      makeFetchMock().mockResolvedValue(
         okResponse('<html><body><p>Some recipe text here.</p></body></html>'),
-      );
+      ),
+    );
     mockParseSchemaOrg.mockReturnValue(null);
     mockParseWithClaude.mockRejectedValue(new Error('claude down'));
     await expect(
