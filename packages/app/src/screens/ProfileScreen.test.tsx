@@ -40,6 +40,8 @@ const mockDeleteFamilySharing = eciperay.account
   .deleteFamilySharing as jest.Mock;
 const mockListShowLess = eciperay.discovery.listShowLess as jest.Mock;
 const mockUndoShowLess = eciperay.discovery.undoShowLess as jest.Mock;
+const mockListHidden = eciperay.discovery.listHidden as jest.Mock;
+const mockUnhide = eciperay.discovery.unhide as jest.Mock;
 const mockMe = eciperay.auth.me as jest.Mock;
 
 const renderProfileScreen = async () =>
@@ -95,6 +97,8 @@ describe('ProfileScreen', () => {
     mockDeleteFamilySharing.mockResolvedValue(undefined);
     mockListShowLess.mockResolvedValue([]);
     mockUndoShowLess.mockResolvedValue(undefined);
+    mockListHidden.mockResolvedValue([]);
+    mockUnhide.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -269,6 +273,63 @@ describe('ProfileScreen', () => {
     await waitFor(() => {
       expect(mockUndoShowLess).toHaveBeenCalledWith('recipe-1');
     });
+  });
+
+  test('lists hidden recipes and unhides one through the data prop, and the entry disappears', async () => {
+    mockListHidden
+      .mockResolvedValueOnce([
+        {
+          userId: 'user-uuid-1',
+          recipeId: 'recipe-9',
+          createdAt: '2026-11-20T00:00:00.000Z',
+          title: 'Hidden Stew',
+        },
+      ])
+      .mockResolvedValue([]);
+    mockUnhide.mockResolvedValue(undefined);
+    const {findByText, queryByText} = await renderProfileScreen();
+    expect(await findByText('Hidden Stew')).toBeTruthy();
+    await fireEvent.press(await findByText('Unhide'));
+    await waitFor(() => {
+      expect(mockUnhide).toHaveBeenCalledWith('recipe-9');
+      expect(queryByText('Hidden Stew')).toBeNull();
+    });
+  });
+
+  test('shows the hidden-recipes unhide error, then clears it on a successful unhide', async () => {
+    mockListHidden.mockResolvedValue([
+      {
+        userId: 'user-uuid-1',
+        recipeId: 'recipe-9',
+        createdAt: '2026-11-20T00:00:00.000Z',
+        title: 'Hidden Stew',
+      },
+    ]);
+    mockUnhide.mockRejectedValueOnce(new Error('Unhide failed'));
+    const {findByText, queryByText} = await renderProfileScreen();
+    expect(await findByText('Hidden Stew')).toBeTruthy();
+    await fireEvent.press(await findByText('Unhide'));
+    expect(await findByText('Unhide failed')).toBeTruthy();
+
+    await fireEvent.press(await findByText('Unhide'));
+    await waitFor(() => {
+      expect(mockUnhide).toHaveBeenCalledTimes(2);
+      expect(queryByText('Unhide failed')).toBeNull();
+    });
+  });
+
+  test('shows an error when the hidden list fails to load', async () => {
+    mockListHidden.mockRejectedValue(new Error('hidden offline'));
+    const {findByText} = await renderProfileScreen();
+    expect(
+      await findByText(/Could not load your hidden recipes: hidden offline/),
+    ).toBeTruthy();
+  });
+
+  test('shows the empty state when no recipes are hidden', async () => {
+    mockListHidden.mockResolvedValue([]);
+    const {findByText} = await renderProfileScreen();
+    expect(await findByText(/hidden any recipes yet/)).toBeTruthy();
   });
 
   test('shows the author display save error, then clears it on a successful save', async () => {
