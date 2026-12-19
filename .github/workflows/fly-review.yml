@@ -38,8 +38,13 @@ jobs:
       contents: read
       pull-requests: write
     # Same-repo PRs only: fork PRs receive no secrets, and preview deploys
-    # must never run untrusted code with an org token present.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # must never run untrusted code with an org token present. Dependabot
+    # PRs are also skipped: Dependabot runs cannot read the PREVIEW_*
+    # Actions secrets, so this job can only fail there — skipping it keeps
+    # Dependabot PRs mergeable on their remaining checks.
+    if:
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
     concurrency:
       group: pr-${{ github.event.number }}
     environment:
