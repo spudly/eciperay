@@ -104,6 +104,151 @@ describe('saveRecipeFromInput', () => {
     );
   });
 
+  // #1274 recurrence (2026-12-18, production): the in-place save
+  // deletes only this version's ingredient rows, so an incoming ID
+  // owned by a DIFFERENT version still violated ingredients_pkey and
+  // the save 500ed — the #1277 remap covered only the new-version
+  // path. Foreign IDs must be remapped to fresh IDs on the in-place
+  // path too, with instruction references following the remap.
+  test('remaps ingredient IDs owned by another version on in-place save (#1274 recurrence)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation((async (
+      sql: string,
+      params?: unknown[],
+    ) => {
+      if (sql.includes('update recipe_versions')) {
+        return {...makeQueryResult([{id: 'version-uuid-1'}]), rowCount: 1};
+      }
+      if (sql.includes('recipe_version_id from ingredients')) {
+        return makeQueryResult([
+          {id: 'ingredient-uuid-1', recipe_version_id: 'version-uuid-other'},
+        ]);
+      }
+      if (sql.startsWith('select id from ingredients')) {
+        return makeQueryResult(
+          ((params?.[1] ?? []) as string[]).map(id => ({id})),
+        );
+      }
+      return makeQueryResult([makeRecipeDetailRow()]);
+    }) as typeof mockQuery);
+    await saveRecipeFromInput(
+      {
+        userId: 'user-uuid-1',
+        input: makeRecipeInput({
+          ingredients: [
+            {
+              sortOrder: 0,
+              kind: 'ingredient',
+              name: 'Flour',
+              quantity: 2,
+              unit: 'cups',
+              notes: 'changed note',
+              isOptional: false,
+              id: 'ingredient-uuid-1',
+            },
+          ],
+          instructions: [
+            {
+              stepNumber: 1,
+              body: 'Mix the flour.',
+              ingredientReferences: ['ingredient-uuid-1'],
+            },
+          ],
+        }),
+        recipeId: 'recipe-uuid-1',
+        versionId: 'version-uuid-1',
+      },
+      mockQuery,
+    );
+    const ingredientCall = mockQuery.mock.calls.find(([sql]) =>
+      (sql as string).includes('insert into ingredients'),
+    );
+    const freshId = ingredientCall?.[1]?.[7];
+    expect(freshId).toEqual(expect.any(String));
+    expect(freshId).not.toBe('ingredient-uuid-1');
+    const instructionCall = mockQuery.mock.calls.find(([sql]) =>
+      (sql as string).includes('insert into instructions'),
+    );
+    expect(instructionCall?.[1]?.[5]).toBe(JSON.stringify([freshId]));
+  });
+
+  // #1274: a payload that duplicates one ingredient ID would insert
+  // the same primary key twice in one save — the second occurrence
+  // must get a fresh ID while references keep pointing at the first.
+  test('remaps a duplicated ingredient ID within one in-place save (#1274)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation((async (
+      sql: string,
+      params?: unknown[],
+    ) => {
+      if (sql.includes('update recipe_versions')) {
+        return {...makeQueryResult([{id: 'version-uuid-1'}]), rowCount: 1};
+      }
+      if (sql.includes('recipe_version_id from ingredients')) {
+        return makeQueryResult([]);
+      }
+      if (sql.startsWith('select id from ingredients')) {
+        return makeQueryResult(
+          ((params?.[1] ?? []) as string[]).map(id => ({id})),
+        );
+      }
+      return makeQueryResult([makeRecipeDetailRow()]);
+    }) as typeof mockQuery);
+    await saveRecipeFromInput(
+      {
+        userId: 'user-uuid-1',
+        input: makeRecipeInput({
+          ingredients: [
+            {
+              sortOrder: 0,
+              kind: 'ingredient',
+              name: 'Flour',
+              quantity: 2,
+              unit: 'cups',
+              notes: null,
+              isOptional: false,
+              id: 'ingredient-uuid-1',
+            },
+            {
+              sortOrder: 1,
+              kind: 'ingredient',
+              name: 'Flour (second bag)',
+              quantity: 1,
+              unit: 'cups',
+              notes: null,
+              isOptional: false,
+              id: 'ingredient-uuid-1',
+            },
+          ],
+          instructions: [
+            {
+              stepNumber: 1,
+              body: 'Mix the flour.',
+              ingredientReferences: ['ingredient-uuid-1'],
+            },
+          ],
+        }),
+        recipeId: 'recipe-uuid-1',
+        versionId: 'version-uuid-1',
+      },
+      mockQuery,
+    );
+    const ingredientCalls = mockQuery.mock.calls.filter(([sql]) =>
+      (sql as string).includes('insert into ingredients'),
+    );
+    expect(ingredientCalls).toHaveLength(2);
+    const insertedIds = ingredientCalls.map(call => call[1]?.[7]);
+    expect(insertedIds[0]).toBe('ingredient-uuid-1');
+    expect(insertedIds[1]).toEqual(expect.any(String));
+    expect(insertedIds[1]).not.toBe('ingredient-uuid-1');
+    const instructionCall = mockQuery.mock.calls.find(([sql]) =>
+      (sql as string).includes('insert into instructions'),
+    );
+    expect(instructionCall?.[1]?.[5]).toBe(
+      JSON.stringify(['ingredient-uuid-1']),
+    );
+  });
+
   // Regression for #394: an editable-version save changes what meal
   // detail reads for each member meal, so it must advance those meals'
   // updated_at (their ETag token) as part of the save — the metadata-only

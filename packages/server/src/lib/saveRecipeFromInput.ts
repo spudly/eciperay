@@ -16,6 +16,7 @@ import {
   insertInstructions,
   linkTags,
   remapIngredientIdsForNewVersion,
+  remapIngredientIdsForReplace,
 } from '../routes/recipes/queries.js';
 import {
   buildVersionOptions,
@@ -101,16 +102,63 @@ export class RecipeNotFoundError extends Error {
   }
 }
 
+const FOREIGN_INGREDIENT_IDS_SQL = `
+  select id, recipe_version_id from ingredients where id = any($1)
+`;
+
 const replaceVersionChildren = async (
   versionId: string,
   input: RecipeInput,
   queryFn: QueryFn,
 ) => {
+  // #1274 recurrence: the deletes below only clear THIS version's
+  // rows, so re-inserting the input's ingredient IDs verbatim still
+  // violates ingredients_pkey when an incoming ID is owned by a
+  // different version — e.g. a payload built from another version's
+  // detail (the 2026-12-18 production recurrence on the in-place
+  // saveRecipeFromInput path, which the #1277 new-version remap did
+  // not cover), or when the payload duplicates an ID. Find foreign
+  // IDs BEFORE the delete and remap those (plus duplicates) to
+  // fresh IDs; this version's own IDs are preserved, as before.
+  const incomingIds = [
+    ...new Set(
+      input.ingredients.flatMap(ingredient =>
+        ingredient.id ? [ingredient.id] : [],
+      ),
+    ),
+  ];
+  let foreignIds = new Set<string>();
+  if (incomingIds.length > 0) {
+    const existing = await queryFn<{
+      id: string;
+      recipe_version_id: string;
+    }>(FOREIGN_INGREDIENT_IDS_SQL, [incomingIds]);
+    // Same result-shape normalization as assertReferencesBelongToVersion
+    // (#738): {rows} or a bare rows array; anything else yields no rows.
+    const rawRows = Array.isArray(existing) ? existing : existing.rows;
+    const rows: {id: string; recipe_version_id: string}[] = Array.isArray(
+      rawRows,
+    )
+      ? rawRows
+      : [];
+    foreignIds = new Set(
+      rows
+        .filter(
+          row => row.recipe_version_id !== versionId && incomingIds.includes(row.id),
+        )
+        .map(row => row.id),
+    );
+  }
+  const {ingredients, instructions} = remapIngredientIdsForReplace(
+    input.ingredients,
+    input.instructions,
+    foreignIds,
+  );
   await deleteIngredientsByVersionId(versionId, queryFn);
   await deleteInstructionsByVersionId(versionId, queryFn);
   await deleteRecipeTagsByVersionId(versionId, queryFn);
-  await insertIngredients(versionId, input.ingredients, queryFn);
-  await insertInstructions(versionId, input.instructions, queryFn);
+  await insertIngredients(versionId, ingredients, queryFn);
+  await insertInstructions(versionId, instructions, queryFn);
   await linkTags(versionId, input.tagIds, queryFn);
 };
 
