@@ -4,6 +4,7 @@ import type {
   RecipeExportBundle,
 } from '@eciperay/types';
 import {
+  classifyRecipeImportFailure,
   errorMessage,
   queryKeys,
   useAccessTokensProps,
@@ -395,12 +396,23 @@ export const ProfilePage = () => {
       await queryClient.invalidateQueries({queryKey: queryKeys.recipeLists()});
       setImportSummary(formatImportSummary(i18n, result));
       if (result.errors.length > 0) {
+        // Per-recipe server rejections in a bulk result are import
+        // failures (#1341): one event for the attempt, classified as
+        // validation — the server rejected those recipes' content.
+        analytics.track('recipe_import_failed', {
+          source: 'bulk',
+          failure_kind: 'validation_error',
+        });
         const details = result.errors
           .map(error => `${error.title}: ${error.message}`)
           .join('; ');
         setTransferError(details);
       }
     } catch (error) {
+      analytics.track('recipe_import_failed', {
+        source: 'bulk',
+        failure_kind: classifyRecipeImportFailure(error),
+      });
       setTransferError(
         error instanceof Error
           ? error.message

@@ -1,4 +1,5 @@
 import {
+  classifyRecipeImportFailure,
   ImportUrlPage,
   isDuplicateRecipeError,
   useAnalytics,
@@ -42,6 +43,12 @@ export const ImportUrlScreen = ({navigation, route}: Props) => {
     } catch (error_) {
       if (isDuplicateRecipeError(error_)) {
         setDuplicateWarnedUrl(url);
+      } else {
+        analytics.track('recipe_import_failed', {
+          source: 'url',
+          failure_kind: classifyRecipeImportFailure(error_),
+          attempted_url: url,
+        });
       }
       setError(error_ instanceof Error ? error_.message : i18n._({id: 'import.failed', message: 'Import failed'}));
     } finally {

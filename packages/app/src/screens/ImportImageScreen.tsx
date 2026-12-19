@@ -1,4 +1,5 @@
 import {
+  classifyRecipeImportFailure,
   ImportImagePage,
   isDuplicateRecipeError,
   useAnalytics,
@@ -56,6 +57,10 @@ export const ImportImageScreen = ({navigation, route}: Props) => {
       // this capture — a camera capture may not be re-creatable.
       setDuplicateWarnedCapture(null);
     } catch (error_) {
+      analytics.track('recipe_import_failed', {
+        source: 'image',
+        failure_kind: classifyRecipeImportFailure(error_),
+      });
       const message = error_ instanceof Error ? error_.message : i18n._({id: 'import.failed', message: 'Import failed'});
       setError(message);
       Alert.alert(i18n._({id: 'import.failed', message: 'Import failed'}), message);
@@ -105,6 +110,10 @@ export const ImportImageScreen = ({navigation, route}: Props) => {
           setDuplicateWarnedCapture(sharedBase64);
           return;
         }
+        analytics.track('recipe_import_failed', {
+          source: 'image',
+          failure_kind: classifyRecipeImportFailure(error_),
+        });
         Alert.alert(i18n._({id: 'import.failed', message: 'Import failed'}), message);
       } finally {
         if (!cancelled) {
@@ -175,6 +184,10 @@ export const ImportImageScreen = ({navigation, route}: Props) => {
         // capture), rather than the failure alert.
         return;
       }
+      analytics.track('recipe_import_failed', {
+        source: 'image',
+        failure_kind: classifyRecipeImportFailure(error_),
+      });
       Alert.alert(i18n._({id: 'import.failed', message: 'Import failed'}), message);
     } finally {
       setLoading(false);
