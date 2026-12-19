@@ -228,6 +228,7 @@ export const confirmNutritionCandidate = async (
     candidate.sourceBrand,
     candidate.matchedName,
     now.toISOString(),
+    /* c8 ignore next -- this candidate comes from mapCandidateDbRow, whose portions come from parsePortions and are always an array */
     JSON.stringify(candidate.portions ?? []),
   ]);
   if (updated.rows.length === 0) {

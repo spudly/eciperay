@@ -36,3 +36,25 @@ describe('instructionsOrIngredientsChanged (#1081 trigger condition)', () => {
     expect(instructionsOrIngredientsChanged(base, fewer)).toBe(true);
   });
 });
+
+describe('instructionsOrIngredientsChanged nullish fields (#1285 tranche 8)', () => {
+  it('treats missing name, quantity, and body as their fallbacks on both sides', () => {
+    const sparse = {
+      ingredients: [{unit: null, notes: null}],
+      instructions: [{}],
+    };
+    expect(instructionsOrIngredientsChanged(sparse, structuredClone(sparse))).toBe(false);
+  });
+
+  it('fires when a nullish field gains a value', () => {
+    const sparse = {
+      ingredients: [{name: null, quantity: null}],
+      instructions: [{body: null}],
+    };
+    const filled = {
+      ingredients: [{name: 'carrots', quantity: 2}],
+      instructions: [{body: 'Simmer.'}],
+    };
+    expect(instructionsOrIngredientsChanged(sparse, filled)).toBe(true);
+  });
+});
