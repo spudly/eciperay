@@ -372,3 +372,39 @@ describe('finalizeImportedRecipeInput reparse source from provenance detail (#12
     }
   });
 });
+
+describe('finalizeImportedRecipeInput heading instructions and failure shapes (#1285 tranche 8)', () => {
+  it('keeps a heading instruction reference-less through the warning and repair-signal projections', async () => {
+    const linkFn = jest.fn(async () => proposal({source: 'matcher-only', notice: 'no AI'}));
+    const input = baseInput(
+      [{name: 'Cumin'}, {name: 'Paprika'}],
+      [{body: 'Add the spices and stir.'}],
+    );
+    input.instructions.push({
+      stepNumber: 2,
+      body: 'For the dressing',
+      kind: 'heading',
+    } as never);
+    const result = await finalizeImportedRecipeInput(input, linkFn);
+    expect(linkFn).toHaveBeenCalledTimes(1);
+    expect(result.input.instructions[1]?.kind).toBe('heading');
+  });
+
+  it('surfaces warnings unrepaired when the linking pass throws a non-Error value', async () => {
+    const linkFn = jest.fn(async () => {
+      throw 'linking exploded';
+    });
+    const result = await finalizeImportedRecipeInput(
+      baseInput(
+        [{name: 'Cumin'}, {name: 'Paprika'}],
+        [{body: 'Add the spices and stir.'}],
+      ),
+      linkFn as never,
+    );
+    expect(result.repaired).toBe(false);
+    expect(result.aiLinkPassRan).toBe(true);
+    expect(result.warnings).toContainEqual(
+      expect.objectContaining({kind: 'collective-mention', term: 'spices'}),
+    );
+  });
+});

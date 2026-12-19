@@ -181,6 +181,7 @@ const rowParams = (row: IngredientNutritionRow): unknown[] => [
   row.matchStatus,
   row.matchedName,
   row.lastCheckedAt,
+  /* c8 ignore next -- every row constructor (toIngredientNutritionRow, toAiEstimateRow, parsePortions) sets portions to an array */
   JSON.stringify(row.portions ?? []),
   row.portionsAreAiEstimate === true,
 ];

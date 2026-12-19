@@ -748,3 +748,50 @@ describe('buildMealCookPlan first member load (#1285 tranche 7)', () => {
     expect(recipeLoads).toBe(2);
   });
 });
+
+describe('buildMealCookPlan unreferenced-panel branches (#1285 tranche 9)', () => {
+  test('tolerates an instruction whose ingredient_references is null', async () => {
+    const mockQuery = cookPlanQuery({
+      instructions: [
+        {
+          id: 'step-1',
+          step_number: 1,
+          body: 'Season the flour.',
+          estimated_duration_min: 5,
+          ingredient_references: ['ing-flour'],
+        },
+        {
+          id: 'step-2',
+          step_number: 2,
+          body: 'Rest the dough.',
+          estimated_duration_min: 10,
+          ingredient_references: null as unknown as string[],
+        },
+      ],
+      ingredients: [
+        {
+          id: 'ing-flour',
+          name: 'flour',
+          quantity: 2,
+          unit: 'cups',
+          sort_order: 0,
+          kind: 'ingredient',
+        },
+        {
+          id: 'ing-salt',
+          name: 'salt',
+          quantity: 1,
+          unit: 'tsp',
+          sort_order: 1,
+          kind: 'ingredient',
+        },
+      ],
+    });
+    const result = await buildMealCookPlan(MEAL_ID, USER_ID, mockQuery);
+    if ('error' in result) {
+      throw new Error(result.error);
+    }
+    expect(result.plan.steps).toHaveLength(2);
+    expect(result.plan.steps[1]).toHaveProperty('ingredients', null);
+  });
+});

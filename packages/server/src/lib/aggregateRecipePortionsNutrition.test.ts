@@ -215,3 +215,13 @@ describe('aggregatePlanNutrition aggregated entries (#1285 tranche 7)', () => {
     expect(result.calories).toBe(400);
   });
 });
+
+describe('aggregateRecipePortionsNutrition partial portions (#1285 tranche 8)', () => {
+  test('a contributing partial portion makes the aggregate partial', () => {
+    const result = aggregateRecipePortionsNutrition([
+      {...readyPortion, nutritionStatus: 'partial'},
+    ]);
+    expect(result.status).toBe('partial');
+    expect(result.calories).toBe(200);
+  });
+});

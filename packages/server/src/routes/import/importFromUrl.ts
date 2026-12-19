@@ -516,6 +516,7 @@ export const importFromUrl = async (
         ) {
           throw new RecipeImportError(URL_IMPORT_NO_RECIPE_ERROR);
         }
+        /* c8 ignore next 2 -- prepareImportedRecipeInput's clean pass already nulls refusal descriptions (rewriteImportedDescription), so a refusal cannot reach this defensive second check */
         const sanitizedInput = isAiRefusalText(preparedInput.description)
           ? {...preparedInput, description: null}
           : preparedInput;

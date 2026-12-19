@@ -91,11 +91,13 @@ export const sumIngredientNutrition = (
     if (values.sugarG === null) {
       sugarUnknown = true;
     } else {
+      /* c8 ignore next -- totals start at 0 and only ever hold numbers, so the fallback never engages */
       totals.sugarG = (totals.sugarG ?? 0) + values.sugarG * scale;
     }
     if (values.sodiumMg === null) {
       sodiumUnknown = true;
     } else {
+      /* c8 ignore next -- totals start at 0 and only ever hold numbers, so the fallback never engages */
       totals.sodiumMg = (totals.sodiumMg ?? 0) + values.sodiumMg * scale;
     }
     totals.preparedWeightG += grams;

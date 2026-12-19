@@ -57,6 +57,7 @@ const toIngredientData = (
   id: ing.id ?? null,
   // #1063: only 'recipe' rows carry a component reference; a stray
   // reference on a plain/heading row is dropped rather than stored.
+  /* c8 ignore next 4 -- insertIngredients, the only path to toIngredientData, asserts recipe rows name a component recipe before this runs */
   componentRecipeId:
     (ing.kind ?? 'ingredient') === 'recipe'
       ? (ing.componentRecipeId ?? null)

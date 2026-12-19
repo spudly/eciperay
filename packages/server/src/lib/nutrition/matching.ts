@@ -14,6 +14,7 @@ export const normalizeIngredientName = (name: string): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
+/* c8 ignore next 2 -- scoreNameMatch, the only caller, returns early for empty names, so tokensOf never sees an empty string */
 const tokensOf = (normalized: string): string[] =>
   normalized.length === 0 ? [] : normalized.split(' ');
 

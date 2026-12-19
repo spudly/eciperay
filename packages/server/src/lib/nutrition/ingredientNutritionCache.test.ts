@@ -525,3 +525,55 @@ describe('resolveIngredientNutrition storage edge cases (#1285 tranche 3)', () =
     );
   });
 });
+
+describe('resolveIngredientNutrition default deps and nullish rows (#1285 tranche 8)', () => {
+  test('a cache hit with no deps injected uses the default lookup and clock', async () => {
+    const {mockQuery, calls} = makeCacheQuery([dbRow()]);
+    const result = await resolveIngredientNutrition('Chicken Breast', mockQuery);
+    expect(result.origin).toBe('cache');
+    expect(calls).toHaveLength(1);
+  });
+
+  test('a cache row with a null last_checked_at maps to an empty timestamp', async () => {
+    const {mockQuery} = makeCacheQuery([dbRow({last_checked_at: null})]);
+    const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
+      lookup: lookupFn(matched(offCandidate)),
+      estimateAi: estimateFn(),
+      estimatePortionsAi: jest.fn(async () => []),
+      now,
+    });
+    expect(result.origin).toBe('cache');
+    expect(result.row.lastCheckedAt).toBe('');
+  });
+
+  test('a matched candidate with no portions stores an empty portions list', async () => {
+    const {mockQuery, calls} = makeCacheQuery([]);
+    const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
+      lookup: lookupFn(matched({...usdaCandidate, portions: undefined as never})),
+      estimateAi: estimateFn(),
+      estimatePortionsAi: jest.fn(async () => []),
+      now,
+    });
+    expect(result.origin).toBe('lookup');
+    const insert = calls.find(c => c.sql.includes('insert'));
+    expect(insert?.params[16]).toBe('[]');
+  });
+});
+
+describe('resolveIngredientNutrition default lookup invocation (#1285 tranche 8)', () => {
+  test('a cache miss with no lookup or clock injected runs the default lookup and clock', async () => {
+    const {mockQuery} = makeCacheQuery([]);
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      ({ok: true, status: 200, json: async () => ({products: []})}) as never) as typeof fetch;
+    try {
+      const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
+        estimateAi: estimateFn(),
+        estimatePortionsAi: jest.fn(async () => []),
+      });
+      expect(result.origin).toBe('ai-estimate');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});

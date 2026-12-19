@@ -191,3 +191,14 @@ describe('lookupIngredientNutrition default search functions (#1285 tranche 7)',
     );
   });
 });
+
+describe('lookupIngredientNutrition default config (#1285 tranche 8)', () => {
+  test('reads the nutrition config from the environment when none is injected', async () => {
+    const result = await lookupIngredientNutrition('Chicken breast', {
+      searchUsda: async () => [],
+      searchOff: async () => [],
+    });
+    expect(result.kind).toBe('no_match');
+    expect(result.normalizedName).toBe('chicken breast');
+  });
+});
