@@ -78,12 +78,8 @@ const USER_AGENT_MAX_LENGTH = 200;
  * or a query string (which can carry shared-link secrets).
  */
 const missingTokenRequestAttributes = (
-  req: Request | undefined,
+  req: Request,
 ): Record<string, string | boolean> => {
-  /* c8 ignore next 3 -- every caller passes a request; the undefined case is defensive */
-  if (!req) {
-    return {};
-  }
   const rawRoutePath: unknown = (req.route as {path?: unknown} | undefined)
     ?.path;
   const routePath = typeof rawRoutePath === 'string' ? rawRoutePath : undefined;
@@ -174,7 +170,7 @@ const supabaseErrorAttributes = (
 
 const lookupAuthUserFromToken = async (
   token: string | null,
-  req?: Request,
+  req: Request,
 ): Promise<AuthUserLookup> => {
   if (!token) {
     serverLog('warn', 'Auth session rejected', {
