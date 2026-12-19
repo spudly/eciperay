@@ -1315,3 +1315,29 @@ describe('parseSchemaOrg coverage edges (#1285 tranche 7)', () => {
     ]);
   });
 });
+
+describe('parseSchemaOrg WPRM group heading fallbacks (#1285 tranche 9)', () => {
+  test('uses the group element text when the heading lives in a child span', () => {
+    const html = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Grouped Steps","recipeYield":"4",
+"recipeIngredient":["1 cup flour"],
+"recipeInstructions":[{"text":"JSON-LD fallback step"}]}
+</script></head><body>
+<div class="wprm-recipe-container">
+<ul class="wprm-recipe-ingredients">
+<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-unit">cup</span> <span class="wprm-recipe-ingredient-name">flour</span></li>
+</ul>
+<ul class="wprm-recipe-instructions">
+<li class="wprm-recipe-instruction-group"><span>Make the dough</span></li>
+<li class="wprm-recipe-instruction"><span class="wprm-recipe-instruction-text">Mix the flour and water.</span></li>
+</ul>
+</div>
+</body></html>`;
+    const result = parseSchemaOrg(load(html));
+    expect(result?.instructions).toEqual([
+      {stepNumber: 1, kind: 'heading', body: 'Make the dough'},
+      {stepNumber: 2, body: 'Mix the flour and water.'},
+    ]);
+  });
+});

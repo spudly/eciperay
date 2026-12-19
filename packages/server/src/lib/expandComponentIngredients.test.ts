@@ -499,3 +499,66 @@ describe('component map and parent helpers (#1285 tranche 7)', () => {
     expect(calls).toBe(0);
   });
 });
+
+describe('expandComponentIngredients nullish edges (#1285 tranche 8)', () => {
+  test('prepareComponentReferenceRows passes a kind-less row through alongside a recipe row', async () => {
+    const kindless = {
+      ...recipeRow(),
+      kind: null as unknown as IngredientInput['kind'],
+      name: 'Salt',
+      componentRecipeId: null,
+    };
+    const rows = await prepareComponentReferenceRows(
+      'parent',
+      [recipeRow(), kindless],
+      'owner-1',
+      fakeQuery({dressing: ownDressing}),
+    );
+    expect(rows[1]).toEqual(kindless);
+    expect(rows[0]).toMatchObject({name: 'Yogurt Ranch Dressing', unit: null});
+  });
+
+  test('prepareComponentReferenceRows keeps the snapshot name when the component title is null', async () => {
+    const rows = await prepareComponentReferenceRows(
+      'parent',
+      [recipeRow()],
+      'owner-1',
+      fakeQuery({dressing: {...ownDressing, title: null}}),
+    );
+    expect(rows[0]).toMatchObject({name: 'stale snapshot name', unit: null});
+  });
+
+  test('prepareComponentReferenceRows tolerates a graph result with no rows array', async () => {
+    const query = (async (sql: string) => {
+      if (sql.includes('owner_user_id')) {
+        return {rows: [ownDressing]};
+      }
+      return {rows: 'not-an-array'};
+    }) as never;
+    const rows = await prepareComponentReferenceRows('parent', [recipeRow()], 'owner-1', query);
+    expect(rows[0]).toMatchObject({name: 'Yogurt Ranch Dressing'});
+  });
+
+  test('loadComponentRecipeMap maps a null ingredient name to an empty string', async () => {
+    const query = (async () => ({
+      rows: [
+        {
+          recipe_id: 'comp-1',
+          title: 'Comp',
+          servings: 2,
+          ingredient_id: 'ing-1',
+          sort_order: 0,
+          kind: 'ingredient',
+          name: null,
+          quantity: 1,
+          unit: null,
+          notes: null,
+          is_optional: false,
+          component_recipe_id: null,
+        },
+      ],
+    })) as never;
+    const map = await loadComponentRecipeMap([{componentRecipeId: 'comp-1'}], 'owner-1', query);
+    expect(map.get('comp-1')?.ingredients[0]?.name).toBe('');
+  });
+});

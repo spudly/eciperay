@@ -132,3 +132,20 @@ describe('isUsableDescriptionText', () => {
     expect(isUsableDescriptionText(undefined)).toBe(false);
   });
 });
+
+describe('extractPageDescription embedded-script branches (#1285 tranche 9)', () => {
+  test('skips external scripts while scanning embedded descriptions', () => {
+    const blob = JSON.stringify({
+      data: {desc: 'A bright weeknight soup with lemon, herbs, and a squeeze of citrus to finish.'},
+    });
+    const $ = load(
+      '<html><head>' +
+        '<script src="https://example.com/embed.js"></script>' +
+        `<script type="application/json">${blob}</script>` +
+        '</head><body></body></html>',
+    );
+    expect(extractPageDescription($)).toBe(
+      'A bright weeknight soup with lemon, herbs, and a squeeze of citrus to finish.',
+    );
+  });
+});

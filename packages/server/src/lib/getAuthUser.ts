@@ -80,6 +80,7 @@ const USER_AGENT_MAX_LENGTH = 200;
 const missingTokenRequestAttributes = (
   req: Request | undefined,
 ): Record<string, string | boolean> => {
+  /* c8 ignore next 3 -- every caller passes a request; the undefined case is defensive */
   if (!req) {
     return {};
   }

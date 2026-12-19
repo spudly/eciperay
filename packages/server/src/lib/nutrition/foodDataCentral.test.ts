@@ -291,3 +291,30 @@ describe('mapFdcFood portion and brand fallbacks (#1285 tranche 7)', () => {
     ]);
   });
 });
+
+describe('foodDataCentral nullish edges (#1285 tranche 8)', () => {
+  test('mapFdcFood treats a food with no nutrient list as all-unknown values', () => {
+    const candidate = mapFdcFood({
+      fdcId: 42,
+      description: 'Mystery food',
+      dataType: 'Foundation',
+      foodNutrients: undefined,
+    });
+    // Every value unknown makes the food unusable, so it maps to null —
+    // the nutrient-list fallback is what produces those unknowns.
+    expect(candidate).toBeNull();
+  });
+
+  test('searchFoodDataCentral falls back to the global fetch when no fetchFn is injected', async () => {
+    const fetchFn = fetchReturning({foods: [foundationChicken]});
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = fetchFn as never;
+    try {
+      const results = await searchFoodDataCentral('chicken breast', {config: configWithKey});
+      expect(results).toHaveLength(1);
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
