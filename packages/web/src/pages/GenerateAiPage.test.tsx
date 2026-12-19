@@ -153,6 +153,55 @@ describe('GenerateAiPage', () => {
     });
   });
 
+  test('tracks recipe_import_failed when saving the generated recipe fails (#1341)', async () => {
+    mockStart.mockResolvedValue({session, plan: 'Plan for cookies'});
+    mockApprovePlan.mockResolvedValue({
+      session: {
+        ...session,
+        phase: 'preview_ready',
+        proposedRecipe: {
+          title: 'Cookies',
+          servings: 12,
+          ingredients: [],
+          instructions: [],
+          tagIds: [],
+        },
+      },
+      changeSummary: 'Generated recipe',
+      preview: {
+        title: 'Cookies',
+        servings: 12,
+        ingredients: [],
+        instructions: [],
+      },
+    });
+    mockCreateRecipe.mockRejectedValue(
+      Object.assign(new Error('Network error: /recipes'), {
+        code: 'network_error',
+        status: 0,
+      }),
+    );
+    const user = userEvent.setup();
+    await renderWithProviders(<GenerateAiPage />);
+    await user.type(
+      screen.getByPlaceholderText(/quick weeknight vegetarian pasta/i),
+      'simple chocolate chip cookies for 12',
+    );
+    await user.click(screen.getByRole('button', {name: 'Start planning'}));
+    await user.click(await screen.findByRole('button', {name: 'Approve plan'}));
+    await user.click(await screen.findByRole('button', {name: 'Save recipe'}));
+    await waitFor(() => {
+      expect(mockTrack).toHaveBeenCalledWith('recipe_import_failed', {
+        source: 'ai',
+        failure_kind: 'network_error',
+      });
+    });
+    expect(mockTrack).not.toHaveBeenCalledWith(
+      'recipe_imported',
+      expect.anything(),
+    );
+  });
+
   test('persists the active session id and restores the session on remount', async () => {
     mockStart.mockResolvedValue({session, plan: 'Plan for cookies'});
     mockGet.mockResolvedValue({session});

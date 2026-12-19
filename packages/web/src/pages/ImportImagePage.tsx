@@ -1,4 +1,5 @@
 import {
+  classifyRecipeImportFailure,
   ImportImagePage as ImportImagePageView,
   isDuplicateRecipeError,
   useAnalytics,
@@ -58,6 +59,11 @@ export const ImportImagePage = () => {
     } catch (error_) {
       if (base64 !== null && isDuplicateRecipeError(error_)) {
         duplicateWarnedImageRef.current = base64;
+      } else {
+        analytics.track('recipe_import_failed', {
+          source: 'image',
+          failure_kind: classifyRecipeImportFailure(error_),
+        });
       }
       setError(error_ instanceof Error ? error_.message : i18n._({id: 'import.failed', message: 'Import failed'}));
     } finally {
