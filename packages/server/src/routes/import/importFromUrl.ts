@@ -85,7 +85,7 @@ const BOT_REFUSAL_STATUSES = new Set([401, 403, 429]);
 // fetch simply never saw it, so these classify as the #297 blocked
 // fetch, never as the #873 no-recipe case. Detection runs on the
 // fetched HTML before any extraction or AI spend.
-export const BLOCKED_BY_SITE_ERROR_CODE = 'blocked_by_site';
+const BLOCKED_BY_SITE_ERROR_CODE = 'blocked_by_site';
 const CHALLENGE_TARGET_MARKERS = [
   'sgcaptcha',
   '/cdn-cgi/challenge-platform',
@@ -99,7 +99,7 @@ const CHALLENGE_TEXT_MARKERS = [
 // redirect is an interstitial stub, never page content.
 const MAX_CHALLENGE_STUB_LENGTH = 1024;
 
-export const isBotChallengePage = (html: string): boolean => {
+const isBotChallengePage = (html: string): boolean => {
   const lower = html.toLowerCase();
   if (
     CHALLENGE_TARGET_MARKERS.some(marker => lower.includes(marker)) ||

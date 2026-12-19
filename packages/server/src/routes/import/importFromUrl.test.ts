@@ -993,7 +993,7 @@ describe('POST /recipes/import/url', () => {
     // The reproduced glowingfoodie.com shape: HTTP 202 with a tiny
     // body that is only a meta-refresh to the sgcaptcha interstitial.
     const SITEGROUND_CHALLENGE =
-      '<html><head><meta http-equiv="refresh" content="0;url=https://glowingfoodie.example.com/.well-known/sgcaptcha/?r=abc123"></head><body></body></html>';
+      '<html><head><title>Robot Challenge Screen</title><meta http-equiv="refresh" content="0;url=https://glowingfoodie.example.com/.well-known/sgcaptcha/?r=abc123"></head><body></body></html>';
     nockSupabaseGetUser('user-uuid-1');
     mockBillingPlan(mockQuery, 'plus');
     nock('https://glowingfoodie.example.com')
@@ -1048,6 +1048,23 @@ describe('POST /recipes/import/url', () => {
       .post('/api/recipes/import/url')
       .set('Authorization', 'Bearer valid-token')
       .send({url: 'https://recipe.example.com/captcha-wall'});
+    expect(res.status).toBe(422);
+    expect(responseBody(res).error).toBe('blocked_by_site');
+    expect(anthropicCreateSpy.mock.calls).toHaveLength(0);
+  });
+
+  test('returns 422 blocked_by_site when a small stub body is only a challenge script (#1352)', async () => {
+    const CHALLENGE_STUB =
+      '<html><body><script>window.__challengeCheck = true;</script><p>Please wait while we verify your connection.</p></body></html>';
+    nockSupabaseGetUser('user-uuid-1');
+    mockBillingPlan(mockQuery, 'plus');
+    nock('https://recipe.example.com')
+      .get('/stub-wall')
+      .reply(200, CHALLENGE_STUB);
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://recipe.example.com/stub-wall'});
     expect(res.status).toBe(422);
     expect(responseBody(res).error).toBe('blocked_by_site');
     expect(anthropicCreateSpy.mock.calls).toHaveLength(0);
