@@ -185,7 +185,7 @@ describe('toRecipeDetailIngredients per-ingredient nutrition (#1275, #1296)', ()
     expect(rows[0]?.trailingNote).toBeUndefined();
   });
 
-  test('shows net carbs as unknown when fiber is unknown', () => {
+  test('omits net carbs when fiber is unknown, showing only calories (#1353)', () => {
     const rows = toRecipeDetailIngredients(
       [ingredient({id: 'i-1'})],
       [],
@@ -194,7 +194,31 @@ describe('toRecipeDetailIngredients per-ingredient nutrition (#1275, #1296)', ()
       [{ingredientId: 'i-1', counted: true, calories: 133, netCarbsG: null}],
     );
     expect(rows[0]?.label).toBe('2 cups Flour');
-    expect(rows[0]?.trailingNote).toBe('133 cal · net carbs unknown');
+    expect(rows[0]?.trailingNote).toBe('133 cal');
+  });
+
+  test('omits calories when unknown, showing only net carbs (#1353)', () => {
+    const rows = toRecipeDetailIngredients(
+      [ingredient({id: 'i-1'})],
+      [],
+      1,
+      new Set(),
+      [{ingredientId: 'i-1', counted: true, calories: null, netCarbsG: 12}],
+    );
+    expect(rows[0]?.label).toBe('2 cups Flour');
+    expect(rows[0]?.trailingNote).toBe('12g net carbs');
+  });
+
+  test('renders no note when every counted value is unknown (#1353)', () => {
+    const rows = toRecipeDetailIngredients(
+      [ingredient({id: 'i-1'})],
+      [],
+      1,
+      new Set(),
+      [{ingredientId: 'i-1', counted: true, calories: null, netCarbsG: null}],
+    );
+    expect(rows[0]?.label).toBe('2 cups Flour');
+    expect(rows[0]?.trailingNote).toBeUndefined();
   });
 
   test('leaves rows untouched when no per-ingredient data is supplied', () => {
