@@ -94,9 +94,11 @@ const componentDetailIngredient = (
  * the same basis as the recipe total. Not-counted ingredients
  * render NO note (Stephen, 2026-12-17 — no "not counted" text,
  * never 0; the panel's partial-totals disclaimer surfaces them).
- * Net carbs read unknown when fiber is unknown. @spudly/ui
- * 19.1.0 carries the note as `trailingNote` in muted text;
- * per-serving values do not scale with the servings control.
+ * Unknown values are omitted rather than rendered (Stephen,
+ * 2026-12-19, #1353): only segments whose values are known are
+ * included, and if no segment is known there is no note at all.
+ * @spudly/ui 19.1.0 carries the note as `trailingNote` in muted
+ * text; per-serving values do not scale with the servings control.
  */
 export const formatIngredientNutritionSuffix = (
   nutrition: IngredientNutrition,
@@ -104,11 +106,14 @@ export const formatIngredientNutritionSuffix = (
   if (!nutrition.counted) {
     return '';
   }
-  const netCarbs =
-    nutrition.netCarbsG === null
-      ? 'net carbs unknown'
-      : `${nutrition.netCarbsG}g net carbs`;
-  return `${nutrition.calories} cal · ${netCarbs}`;
+  const segments: string[] = [];
+  if (nutrition.calories !== null) {
+    segments.push(`${nutrition.calories} cal`);
+  }
+  if (nutrition.netCarbsG !== null) {
+    segments.push(`${nutrition.netCarbsG}g net carbs`);
+  }
+  return segments.join(' · ');
 };
 
 const toRecipeDetailIngredient = (
