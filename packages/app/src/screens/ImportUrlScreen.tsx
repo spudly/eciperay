@@ -1,6 +1,7 @@
 import {
   ImportUrlPage,
   isDuplicateRecipeError,
+  isNetworkError,
   useAnalytics,
 } from '@eciperay/client';
 import {useLingui} from '@lingui/react';
@@ -43,7 +44,20 @@ export const ImportUrlScreen = ({navigation, route}: Props) => {
       if (isDuplicateRecipeError(error_)) {
         setDuplicateWarnedUrl(url);
       }
-      setError(error_ instanceof Error ? error_.message : i18n._({id: 'import.failed', message: 'Import failed'}));
+      // A no-response failure carries only the raw request path in its
+      // message (#1336) — never show that; explain what likely happened
+      // and invite a retry instead.
+      setError(
+        isNetworkError(error_)
+          ? i18n._({
+              id: 'import.networkFailed',
+              message:
+                "I couldn't reach the server to import that recipe. It may have taken too long or the connection dropped — please check your connection and try again.",
+            })
+          : error_ instanceof Error
+            ? error_.message
+            : i18n._({id: 'import.failed', message: 'Import failed'}),
+      );
     } finally {
       setLoading(false);
     }
