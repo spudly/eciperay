@@ -175,6 +175,29 @@ describe('ImportUrlPage', () => {
     );
   });
 
+  test('shows human copy, never the raw path, on a network failure (#1336)', async () => {
+    vi.spyOn(eciperay.import, 'importUrl').mockRejectedValueOnce(
+      Object.assign(new Error('Network error: /recipes/import/url'), {
+        code: 'network_error',
+        status: 0,
+      }),
+    );
+    await renderWithProviders(<ImportUrlPage />, {route: '/add/url'});
+    await userEvent.type(
+      screen.getByPlaceholderText('https://example.com/recipe'),
+      'https://example.com/recipe',
+    );
+    await userEvent.click(screen.getByText('Import'));
+    await waitFor(() => {
+      expect(
+        screen.getByText(/couldn't reach the server to import that recipe/),
+      ).toBeInTheDocument();
+    });
+    expect(
+      screen.queryByText(/Network error: \/recipes\/import\/url/),
+    ).not.toBeInTheDocument();
+  });
+
   test('shows generic error for non-Error throws', async () => {
     vi.spyOn(eciperay.import, 'importUrl').mockRejectedValueOnce('nope');
     await renderWithProviders(<ImportUrlPage />, {route: '/add/url'});
