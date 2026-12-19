@@ -63,6 +63,17 @@ describe('ShoppingListPage', () => {
     expect(screen.getByText('Shopping list')).toBeInTheDocument();
   });
 
+  test('renders the empty list view when the route carries no planId', async () => {
+    await renderWithProviders(
+      <Routes>
+        <Route path="/shopping-list" element={<ShoppingListPage />} />
+      </Routes>,
+      {route: '/shopping-list'},
+    );
+    expect(screen.getByText('Shopping list')).toBeInTheDocument();
+    expect(screen.getByText('No items on this list.')).toBeInTheDocument();
+  });
+
   test('toggles checked items', async () => {
     await renderWithProviders(
       <Routes>
@@ -286,9 +297,16 @@ describe('ShoppingListPage', () => {
     );
     expect(await screen.findByText('Flour')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', {name: 'Other plan'}));
-    const checkbox = await screen.findByRole('checkbox', {name: /Flour/});
+    // Re-query inside waitFor (#1229 tranche 2): under Suspense the
+    // navigation keeps the old plan's row on screen until the new
+    // plan's list settles, so a checkbox element captured up front
+    // can be the outgoing plan's row, which is replaced — never
+    // updated — when the new list commits.
     await waitFor(() => {
-      expect(checkbox).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByRole('checkbox', {name: /Flour/})).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
     });
     await waitFor(() => {
       expect(localStorage.getItem(otherStorageKey)).toBe(
@@ -307,5 +325,38 @@ describe('ShoppingListPage', () => {
     await waitFor(() => {
       expect(localStorage.getItem(STORAGE_KEY)).toBe(JSON.stringify(['flour']));
     });
+  });
+});
+
+describe('ShoppingListPage suspense error contract (#1229 tranche 2)', () => {
+  test('a failed shopping-list fetch shows the error view, and Try again recovers', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    let fetches = 0;
+    server.use(
+      http.get(
+        'http://localhost:8080/api/meal-plans/:id/shopping-list',
+        () => {
+          fetches += 1;
+          if (fetches === 1) {
+            return HttpResponse.json({error: 'Server error'}, {status: 500});
+          }
+          return HttpResponse.json([
+            {key: 'flour', name: 'Flour', quantity: 2, unit: 'cups', isOptional: false},
+          ]);
+        },
+      ),
+    );
+    await renderPage();
+    expect(
+      await screen.findByText('Something went wrong'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Try again'));
+    await waitFor(() => {
+      expect(screen.queryByText('Something went wrong')).toBeNull();
+    });
+    expect(await screen.findByText('Flour')).toBeInTheDocument();
+    consoleError.mockRestore();
   });
 });

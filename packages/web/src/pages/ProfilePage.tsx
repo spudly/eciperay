@@ -493,6 +493,43 @@ export const ProfilePage = () => {
     },
   });
 
+  // --- Hidden recipes (the page's `hiddenRecipes` data prop, #794 R1) ---
+  // The reversal surface for a hard hide (#622): each entry is a
+  // recipe the user hid with "Not interested"; Unhide removes the
+  // entry and restores the recipe to discovery.
+  const [hiddenError, setHiddenError] = useState<string | null>(null);
+
+  const {
+    data: hiddenEntries = [],
+    isLoading: hiddenLoading,
+    isError: hiddenLoadFailed,
+    error: hiddenLoadError,
+  } = useQuery({
+    queryKey: queryKeys.hiddenRecipes(userId),
+    queryFn: () => eciperay.discovery.listHidden(),
+  });
+
+  const unhideMutation = useMutation({
+    mutationFn: (recipeId: string) => eciperay.discovery.unhide(recipeId),
+    onSuccess: () => {
+      setHiddenError(null);
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.hiddenRecipes(userId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.savedRecipes(userId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.discoveryFeed(userId),
+      });
+      // The unhide restores the recipe to discovery surfaces.
+      void queryClient.invalidateQueries({queryKey: ['publicRecipeDiscovery']});
+    },
+    onError: error => {
+      setHiddenError(errorMessage(error));
+    },
+  });
+
   // --- Family sharing (the page's `familySharing` data prop, #666) ---
   // The owner designates another Eciperay account by email (#617);
   // while the designation stands, that person automatically sees the
@@ -596,6 +633,25 @@ export const ProfilePage = () => {
           error: showLessError,
           onUndo: sourceRecipeId => {
             undoShowLessMutation.mutate(sourceRecipeId);
+          },
+        }}
+        hiddenRecipes={{
+          entries: hiddenEntries.map(entry => ({
+            recipeId: entry.recipeId,
+            title: entry.title,
+          })),
+          loading: hiddenLoading,
+          loadFailed: hiddenLoadFailed,
+          loadFailedMessage: hiddenLoadFailed
+            ? `Could not load your hidden recipes: ${errorMessage(hiddenLoadError)}. Reload the page to try again.`
+            : undefined,
+          /* c8 ignore next 3 -- a pending unhide always carries the recipe id passed to mutate, so the ?? null fallback cannot occur */
+          unhidingId: unhideMutation.isPending
+            ? (unhideMutation.variables ?? null)
+            : null,
+          error: hiddenError,
+          onUnhide: recipeId => {
+            unhideMutation.mutate(recipeId);
           },
         }}
         authorDisplay={{

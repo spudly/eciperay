@@ -1314,3 +1314,119 @@ describe('ProfilePage show-less section (#666)', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('ProfilePage hidden recipes section (#794 R1)', () => {
+  beforeEach(() => {
+    mockUseAuth.mockReturnValue({
+      session: {user: {email: 'test@example.com'}},
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const entry = {
+    userId: 'user-uuid-1',
+    recipeId: 'recipe-uuid-9',
+    createdAt: '2026-11-20T00:00:00.000Z',
+    title: 'Hidden Stew',
+  };
+
+  test('unhides a hidden entry through DELETE /discovery/hidden/:id and the entry disappears', async () => {
+    let hidden = [entry];
+    const deletedIds: string[] = [];
+    server.use(
+      http.get('http://localhost:8080/api/discovery/hidden', () =>
+        HttpResponse.json(hidden),
+      ),
+      http.delete(
+        'http://localhost:8080/api/discovery/hidden/:id',
+        ({params}) => {
+          deletedIds.push(String(params['id']));
+          hidden = hidden.filter(item => item.recipeId !== params['id']);
+          return HttpResponse.json(null, {status: 204});
+        },
+      ),
+    );
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+
+    expect(await screen.findByText('Hidden Stew')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Unhide Hidden Stew'}),
+    );
+    await waitFor(() => {
+      expect(deletedIds).toEqual(['recipe-uuid-9']);
+      expect(screen.queryByText('Hidden Stew')).not.toBeInTheDocument();
+    });
+  });
+
+  test('the default MSW handler answers DELETE /discovery/hidden/:id', async () => {
+    // No spy on unhide: the real client hits the default MSW handler
+    // added beside the show-less delete handler (#794 R1).
+    await expect(
+      eciperay.discovery.unhide('recipe-uuid-9'),
+    ).resolves.toBeUndefined();
+  });
+
+  test('shows the unhiding state while an unhide is pending', async () => {
+    vi.spyOn(eciperay.discovery, 'listHidden').mockResolvedValue([entry]);
+    let resolveUnhide!: (value: undefined) => void;
+    vi.spyOn(eciperay.discovery, 'unhide').mockImplementation(
+      () =>
+        new Promise<undefined>(resolve => {
+          resolveUnhide = resolve;
+        }),
+    );
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+
+    expect(await screen.findByText('Hidden Stew')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Unhide Hidden Stew'}),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', {name: 'Unhide Hidden Stew'}),
+      ).toBeDisabled();
+    });
+    await act(async () => {
+      resolveUnhide(undefined);
+    });
+  });
+
+  test('shows an error when unhiding a hidden entry fails', async () => {
+    vi.spyOn(eciperay.discovery, 'listHidden').mockResolvedValue([entry]);
+    vi.spyOn(eciperay.discovery, 'unhide').mockRejectedValue(
+      new Error('Unhide failed'),
+    );
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+
+    expect(await screen.findByText('Hidden Stew')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', {name: 'Unhide Hidden Stew'}),
+    );
+    expect(await screen.findByText('Unhide failed')).toBeInTheDocument();
+  });
+
+  test('shows an error when the hidden list fails to load', async () => {
+    vi.spyOn(eciperay.discovery, 'listHidden').mockRejectedValue(
+      new Error('hidden offline'),
+    );
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+
+    expect(
+      await screen.findByText(
+        /Could not load your hidden recipes: hidden offline/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  test('shows the empty state when no recipes are hidden', async () => {
+    vi.spyOn(eciperay.discovery, 'listHidden').mockResolvedValue([]);
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+
+    expect(
+      await screen.findByText(/hidden any recipes yet/),
+    ).toBeInTheDocument();
+  });
+});

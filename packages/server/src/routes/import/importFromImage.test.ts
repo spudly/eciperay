@@ -61,6 +61,42 @@ describe('POST /recipes/import/image', () => {
     expect(responseBody(res).servings).toBe(8);
   });
 
+  test('completes the import when a source-declared tag matches no existing tag (#1285 tranche 9)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    // The scanned recipe declares a 'weeknight' source tag; the tag
+    // query below returns no tags, so the name is dropped through the
+    // route's onDroppedSourceTagNames callback (collected for the
+    // post-save drop log) and the import still completes.
+    nockAnthropicMessage(
+      JSON.stringify({
+        ...JSON.parse(RECIPE_JSON),
+        sourceTagNames: ['weeknight'],
+      }),
+    );
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([]))
+      // Duplicate check (#296): no candidates in the user's library.
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockResolvedValue(
+        makeQueryResult([
+          makeRecipeDetailRow({title: 'Scanned Cake', servings: 8}),
+        ]),
+      );
+    const res = await request(getApp())
+      .post('/api/recipes/import/image')
+      .set('Authorization', 'Bearer valid-token')
+      .send({imageBase64: 'base64encodedimage=='});
+    expect(res.status).toBe(201);
+    expect(responseBody(res).title).toBe('Scanned Cake');
+    // No tag was linked: the only declared name matched nothing.
+    const tagLinkCall = mockQuery.mock.calls.find(args =>
+      args[0].includes('insert into recipe_tags'),
+    );
+    expect(tagLinkCall).toBeUndefined();
+  });
+
   test('returns 409 with the duplicate warning when the recipe already exists (#296)', async () => {
     nockSupabaseGetUser('user-uuid-1');
     nockAnthropicMessage(RECIPE_JSON);

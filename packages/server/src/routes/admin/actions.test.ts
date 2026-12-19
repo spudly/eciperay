@@ -509,4 +509,105 @@ describe('adminRunLinking (#1285)', () => {
     };
     expect(typeof linkOptions.reparseSource).toBe('function');
   });
+
+  it('falls back to the recipe sourceUrl for the reparse callback when provenance is not a URL import (#1285 tranche 9)', async () => {
+    const detail = makeDetail({
+      provenance: {source: 'import_text', detail: null},
+      sourceUrl: 'https://example.com/pasted-recipe',
+      instructions: [
+        {
+          id: 'step-1',
+          kind: 'step',
+          stepNumber: 1,
+          title: null,
+          body: 'Pour the sauce over the pasta.',
+          ingredientReferences: [],
+        },
+      ],
+      ingredients: [
+        {
+          id: 'ing-pasta',
+          kind: 'ingredient',
+          sortOrder: 0,
+          name: 'pasta',
+          quantity: null,
+          unit: null,
+          notes: null,
+          isOptional: false,
+        },
+      ],
+    });
+    mockLoadContext.mockResolvedValue(makeContext({detail}));
+    mockLink.mockResolvedValue(plainProposal);
+    mockReparse.mockResolvedValue(null);
+    const res = makeRes();
+    await adminRunLinking(makeReq(RECIPE_ID), res as never, makeQueryFn());
+    const linkOptions = mockLink.mock.calls[0]?.[2] as unknown as {
+      reparseSource?: () => Promise<unknown>;
+    };
+    expect(typeof linkOptions.reparseSource).toBe('function');
+    // The callback reparses the recipe's own sourceUrl — the
+    // provenance detail was not a URL, so it cannot be the target.
+    await linkOptions.reparseSource?.();
+    expect(mockReparse).toHaveBeenCalledWith(
+      'https://example.com/pasted-recipe',
+    );
+  });
 });
+
+describe('adminRunLinking sparse stored detail (#1285 tranche 9)', () => {
+  it('runs the pass when provenance, tips, and instruction references are absent', async () => {
+    mockLoadContext.mockResolvedValue(
+      makeContext({
+        detail: makeDetail({
+          provenance: undefined,
+          tips: undefined,
+          sourceUrl: 'https://example.com/pasta',
+          instructions: [
+            {
+              id: 'step-1',
+              kind: 'step',
+              stepNumber: 1,
+              title: null,
+              body: 'Boil the pasta.',
+            },
+            {
+              id: 'step-2',
+              kind: 'step',
+              stepNumber: 2,
+              title: null,
+              body: 'Add the tomatoes.',
+            },
+          ],
+        }),
+      }),
+    );
+    mockLink.mockResolvedValue({
+      links: [
+        {instructionId: 'step-2', ingredientIds: ['ing-tomato']},
+        {instructionId: 'step-ghost', ingredientIds: ['ing-pasta']},
+      ],
+      resolvedCollectives: [],
+      source: 'ai',
+      repairs: {
+        addedIngredients: [{id: 'repair-1', name: 'garlic', aiAdded: true}],
+        addedSteps: [],
+        source: 'ai',
+      },
+    });
+    const res = makeRes();
+    await adminRunLinking(makeReq(RECIPE_ID), res as never, makeQueryFn());
+    expect(mockSaveNewVersion).toHaveBeenCalledTimes(1);
+    const savedInput = mockSaveNewVersion.mock.calls[0]?.[0] as {
+      input: {
+        tips: unknown;
+        ingredients: {notes: unknown}[];
+        instructions: {ingredientReferences: unknown}[];
+      };
+    };
+    expect(savedInput.input.tips).toEqual([]);
+    expect(savedInput.input.ingredients.at(-1)?.notes).toBeNull();
+    expect(res.status).toHaveBeenCalledWith(201);
+  });
+});
+

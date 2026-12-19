@@ -628,3 +628,63 @@ describe('linkIngredientsWithAi repair response edges (#1285)', () => {
     expect(anthropicCreateSpy).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('linkIngredientsWithAi / mergeAiIngredientLinks tranche 9 branches (#1285)', () => {
+  it('orders collective members that came from a ghost seed id as position 0', () => {
+    const seed = new Map<string, string[]>([
+      ['step-1', ['ing-ghost-seed', 'ing-garlic']],
+      ['step-2', ['ing-garlic', 'ing-ghost-seed']],
+      ['step-3', []],
+    ]);
+    const proposal = mergeAiIngredientLinks(ingredients, instructions, seed, [], [
+      {
+        instructionId: 'step-1',
+        term: 'the aromatics',
+        ingredientIds: ['ing-ghost-seed', 'ing-garlic'],
+      },
+      {
+        instructionId: 'step-2',
+        term: 'the aromatics',
+        ingredientIds: ['ing-garlic', 'ing-ghost-seed'],
+      },
+    ]);
+    expect(proposal.resolvedCollectives).toHaveLength(2);
+    expect(proposal.resolvedCollectives[0]?.ingredientIds).toContain(
+      'ing-ghost-seed',
+    );
+  });
+
+  it('flags repairFailed on a successful pass when a missing step could not be repaired', async () => {
+    nockAnthropicMessage(
+      JSON.stringify({addedIngredients: [], addedSteps: []}),
+    );
+    nockAnthropicMessage(
+      JSON.stringify({
+        links: [
+          {instructionId: 'step-1', ingredientIds: ['ing-onion']},
+          {instructionId: 'step-2', ingredientIds: []},
+          {instructionId: 'step-3', ingredientIds: []},
+        ],
+      }),
+    );
+    const proposal = await linkIngredientsWithAi(ingredients, instructions, {
+      repairSignals: [{kind: 'missing-step', preparationTerm: 'sauce'}],
+    });
+    expect(proposal.source).toBe('ai');
+    expect(proposal.repairFailed).toBe(true);
+  });
+
+  it('flags repairFailed on the matcher-only fallback when a missing step could not be repaired', async () => {
+    nockAnthropicMessage(
+      JSON.stringify({addedIngredients: [], addedSteps: []}),
+    );
+    anthropicCreateSpy.mockRejectedValueOnce(
+      new Anthropic.APIError(529, undefined, 'Overloaded', undefined),
+    );
+    const proposal = await linkIngredientsWithAi(ingredients, instructions, {
+      repairSignals: [{kind: 'missing-step', preparationTerm: 'sauce'}],
+    });
+    expect(proposal.source).toBe('matcher-only');
+    expect(proposal.repairFailed).toBe(true);
+  });
+});

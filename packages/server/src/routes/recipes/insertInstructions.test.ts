@@ -410,3 +410,21 @@ describe('insertIngredients component rows (#1285 tranche 5)', () => {
     ).toThrow('recipe ingredient rows must name a component recipe');
   });
 });
+
+describe('remapIngredientIdsForNewVersion unknown references (#1285 tranche 9)', () => {
+  it('leaves references to ids outside the ingredient list unchanged', () => {
+    const {instructions: remapped} = remapIngredientIdsForNewVersion(
+      [{id: 'ing-1', name: 'flour', sortOrder: 0} as never],
+      [
+        {
+          id: 'step-1',
+          body: 'Mix.',
+          ingredientReferences: ['ing-1', 'ing-external'],
+        } as never,
+      ],
+    );
+    expect(remapped[0]?.ingredientReferences).toHaveLength(2);
+    expect(remapped[0]?.ingredientReferences).toContain('ing-external');
+    expect(remapped[0]?.ingredientReferences).not.toContain('ing-1');
+  });
+});

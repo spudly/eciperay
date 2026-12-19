@@ -1,5 +1,6 @@
 import {
   buildNutritionDisclaimer,
+  buildPartialNutritionDisclaimer,
   sumIngredientNutrition,
   type IngredientNutritionContribution,
 } from './calculateNutrition.js';
@@ -126,5 +127,30 @@ describe('AI portion flag (#1279)', () => {
     expect(totals.contributingCount).toBe(1);
     expect(totals.hasAiEstimate).toBe(true);
     expect(totals.calories).toBe(50);
+  });
+});
+
+describe('buildPartialNutritionDisclaimer (#1285 tranche 7)', () => {
+  test('uses the singular form for exactly one skipped ingredient', () => {
+    expect(buildPartialNutritionDisclaimer(false, false, 1)).toContain(
+      '1 ingredient could not be counted',
+    );
+    expect(buildPartialNutritionDisclaimer(false, false, 2)).toContain(
+      '2 ingredients could not be counted',
+    );
+  });
+});
+
+describe('sumIngredientNutrition mixed known/unknown sugar+sodium (#1285 tranche 6)', () => {
+  test('accumulates onto a null running total when a later ingredient knows sugar/sodium', () => {
+    const result = sumIngredientNutrition([
+      contribution({values: values({sugarG: null, sodiumMg: null})}),
+      contribution(),
+    ]);
+    // Final totals stay unknown (one contributor lacked them), but the
+    // accumulation branch must still run for the known contributor.
+    expect(result.contributingCount).toBe(2);
+    expect(result.sugarG).toBeNull();
+    expect(result.sodiumMg).toBeNull();
   });
 });

@@ -78,6 +78,7 @@ export type ResponseBody = {
   page: ResponseBody;
   pageSize: ResponseBody;
   path: ResponseBody;
+  perIngredient: ResponseBody;
   periodEndsAt: ResponseBody;
   phase: ResponseBody;
   plan: ResponseBody;

@@ -5,9 +5,9 @@ name: React Native storybook (Chromatic)
 # for visual snapshot diffs. This is a direct adaptation of
 # spudly/design-system's chromatic-rn.yml, with host differences: the
 # Storybook lives in the existing app package (packages/app) rather
-# than a dedicated storybook app. Chromatic captures the stories on its
-# hosted Android Emulator and diffs them against the accepted
-# baseline. Android only, matching the DS's RN setup.
+# than a dedicated storybook app. Chromatic captures the stories on
+# its hosted iOS Simulator and Android Emulator and diffs them
+# against the accepted baseline.
 #
 # Trigger model (Stephen, 2026-12-17 — mirrors the web model in
 # chromatic.yml, replacing the 2026-11-06 label-requested model):
@@ -44,18 +44,37 @@ name: React Native storybook (Chromatic)
 # baselines himself in Chromatic's UI.
 #
 # Build/publish split (from the DS's #302 seeding fix): the run is
-# TWO jobs, per Chromatic's React Native CI docs. The first job
-# builds the Storybook .apk itself with the CLI's
-# `react-native-build` sub-command (Expo prebuild + gradle
-# assembleRelease for x86_64, with the STORYBOOK_*/EXPO_PUBLIC_
-# websocket variables the Storybook.tsx wiring consumes set by the
-# CLI); the second job publishes the prebuilt artifact directory
-# with `chromatic --storybook-build-dir`. The single-step form
+# THREE jobs, per Chromatic's React Native CI docs. The first job
+# builds the Storybook .apk with a direct gradle assembleRelease of
+# the committed packages/app/android project (x86_64, with the
+# STORYBOOK_*/EXPO_PUBLIC_ websocket variables the Storybook.tsx
+# wiring consumes set on the step); the second job publishes the
+# prebuilt artifact directory with
+# `chromatic --storybook-build-dir`. The single-step form
 # (`npx chromatic` alone) fails at "Collecting Storybook metadata"
 # on the CLI's WEB Storybook path; the prebuilt-artifact flow is the
 # documented shape and skips it. Manifest generation loads
 # .rnstorybook/main.ts via Storybook Core's loadStorybook, which is
 # why that config carries a `framework` field.
+#
+# The Chromatic project is configured server-side for iOS +
+# Android, and the publish validation requires BOTH artifacts.
+# There is no way to make the project Android-only: the dashboard
+# has no platform toggle in the live UI and the config-file schema
+# has no platform option (both verified 2026-12-18). Stephen
+# directed building iOS too (2026-12-18): a second build job builds
+# the committed packages/app/ios project with xcodebuild on a
+# macOS runner, and the publish job downloads both artifacts.
+#
+# The build job does NOT use the CLI's `react-native-build`
+# sub-command (#1294): it unconditionally runs
+# `npx expo prebuild --platform android`, and this repo's Expo CLI
+# defaults prebuild to --clean, which deletes and regenerates the
+# committed android/ project — destroying the customizations the
+# build depends on (settings.gradle repository mirroring, the AGP
+# pin, app/build.gradle's PostHog wiring) — so CI ended up building
+# a different, broken template project. Building the committed
+# project directly, the way android-build.yml does, is the fix.
 
 on:
   # No push trigger: master pushes never run Chromatic RN. Every
@@ -92,7 +111,12 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       github.event.pull_request.head.repo.full_name == github.repository
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # PACKAGES_READ_TOKEN, not GITHUB_TOKEN: installs in this
+      # workflow began 403ing on the cross-repo @spudly/ui package
+      # with GITHUB_TOKEN (2026-12-18, repo-wide — every PR's
+      # Chromatic jobs), while ci.yml's PACKAGES_READ_TOKEN installs
+      # the same lockfile fine.
+      NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -105,32 +129,42 @@ jobs:
         with:
           skip-install-on-cache-hit: 'true'
 
-      - name: Setup Java (gradle build)
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-read-only: false
+      - name: Setup Android build environment
+        uses: ./.github/actions/android-build-setup
 
       - name: Build RN Storybook artifact
-        working-directory: packages/app
+        working-directory: packages/app/android
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true
+          # The exact variables the Chromatic CLI's react-native
+          # build sets: STORYBOOK_ENABLED switches app/build.gradle's
+          # bundle entry to index.storybook.js, and Storybook.tsx
+          # consumes the EXPO_PUBLIC_ websocket variables so
+          # Chromatic's hosted emulator can drive the Storybook.
+          STORYBOOK_ENABLED: 'true'
+          EXPO_PUBLIC_STORYBOOK_ENABLED: 'true'
+          EXPO_PUBLIC_STORYBOOK_DISABLE_UI: 'true'
+          EXPO_PUBLIC_STORYBOOK_WEBSOCKET_HOST: react-native.capture.chromatic.com
+          EXPO_PUBLIC_STORYBOOK_WEBSOCKET_PORT: '7007'
+          EXPO_PUBLIC_STORYBOOK_WEBSOCKET_SECURED: 'true'
         run: |
-          # Chromatic's documented Expo CI build step: builds the
-          # Storybook .apk itself (expo prebuild + gradle
-          # assembleRelease, x86_64 — the Chromatic emulator arch)
-          # and writes it to build/storybook.apk, with the
-          # STORYBOOK_*/EXPO_PUBLIC_ websocket variables set. The
-          # app declares the android platform in app.json, so only
-          # the android artifact is built. The build must bundle
-          # the Storybook entry (index.storybook.js), not the app
-          # entry — see the setup note in docs/storybook.md.
-          npx --yes chromatic react-native-build --platform=android --output-dir=build
+          # Direct gradle build of the committed android/ project —
+          # NOT `chromatic react-native-build`, whose unconditional
+          # expo prebuild --clean regenerates android/ and destroys
+          # its customizations (#1294; see the header note). x86_64
+          # is the Chromatic emulator arch. The init script disables
+          # PostHog source-map upload tasks, as in android-build.yml:
+          # uploading is a publishing concern and must not fail CI.
+          # With no keystore env present, app/build.gradle falls
+          # back to the debug signing config, which is all the
+          # emulator capture needs.
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 \
+            -I "$GITHUB_WORKSPACE/.github/scripts/disable-posthog-upload.init.gradle"
+          # The publish job and upload step below expect the .apk at
+          # packages/app/build/storybook.apk (the CLI build's old
+          # output path) — copy the gradle output there unchanged.
+          mkdir -p ../build
+          cp app/build/outputs/apk/release/app-release.apk ../build/storybook.apk
 
       - name: Upload RN Storybook artifact
         uses: actions/upload-artifact@v7
@@ -139,16 +173,120 @@ jobs:
           path: packages/app/build/
           retention-days: 1
 
+  chromatic-rn-ios:
+    name: Build RN Storybook artifact (iOS)
+    # macos-26 for its Xcode 26 default: the project's SPM
+    # dependency posthog-ios declares Swift tools 6.2, which
+    # Xcode 16 (macos-15) refuses at package resolution.
+    runs-on: macos-26
+    timeout-minutes: 60
+    concurrency:
+      group:
+        chromatic-rn-ios-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+      checks: read
+      issues: write
+      pull-requests: write
+    # Same admission rule as the Android build job above.
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      # Same token choice as the Android build job (see its note).
+      NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Setup and install
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+
+      - name: Install Pods
+        working-directory: packages/app
+        run: |
+          # The committed ios/ project has no Pods/ or .xcworkspace
+          # checked in, so pod install generates them. CocoaPods
+          # comes from the app package's Gemfile (its pins exclude
+          # versions that break this project's build).
+          bundle install
+          cd ios && bundle exec pod install
+          # The committed project's 'Upload PostHog dSYM' phase
+          # invokes Pods/PostHog/build-tools/upload-symbols.sh
+          # unconditionally, but the posthog-ios 4.x pod no longer
+          # ships that script, so the phase fails the build.
+          # Symbol upload is a publishing concern and must not fail
+          # CI (the same rationale as android-build.yml's
+          # disable-posthog-upload init script): when the installed
+          # pod lacks the script, stub it as a no-op.
+          upload_script="Pods/PostHog/build-tools/upload-symbols.sh"
+          if [ ! -f "$upload_script" ]; then
+            mkdir -p "$(dirname "$upload_script")"
+            printf '#!/bin/sh\nexit 0\n' > "$upload_script"
+            chmod +x "$upload_script"
+          fi
+
+      - name: Build RN Storybook artifact (iOS)
+        working-directory: packages/app/ios
+        env:
+          # Same Storybook variables as the Android build step;
+          # ENTRY_FILE is the iOS counterpart of build.gradle's
+          # entry switch — react-native-xcode.sh bundles the
+          # Storybook entry when it is set.
+          STORYBOOK_ENABLED: 'true'
+          EXPO_PUBLIC_STORYBOOK_ENABLED: 'true'
+          EXPO_PUBLIC_STORYBOOK_DISABLE_UI: 'true'
+          EXPO_PUBLIC_STORYBOOK_WEBSOCKET_HOST: react-native.capture.chromatic.com
+          EXPO_PUBLIC_STORYBOOK_WEBSOCKET_PORT: '7007'
+          EXPO_PUBLIC_STORYBOOK_WEBSOCKET_SECURED: 'true'
+          ENTRY_FILE: index.storybook.js
+        run: |
+          # Direct xcodebuild of the committed ios/ project — NOT
+          # `chromatic react-native-build`, whose unconditional
+          # expo prebuild --clean would regenerate ios/ the same
+          # way it destroys android/ (#1294; see the header note).
+          # Simulator build with signing disabled: Chromatic
+          # captures on its hosted iOS Simulator, which needs no
+          # signing identity.
+          xcodebuild build \
+            -workspace Eciperay.xcworkspace \
+            -scheme Eciperay \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/derived-data \
+            CODE_SIGNING_ALLOWED=NO
+          # The publish step expects the artifact named
+          # storybook.app in packages/app/build/ (the CLI build's
+          # output naming, as with storybook.apk).
+          mkdir -p ../build
+          cp -R build/derived-data/Build/Products/Release-iphonesimulator/Eciperay.app ../build/storybook.app
+
+      - name: Upload RN Storybook artifact (iOS)
+        uses: actions/upload-artifact@v7
+        with:
+          name: rn-storybook-build-ios
+          path: packages/app/build/
+          retention-days: 1
+
   publish-chromatic-rn:
     name: Publish RN Storybook to Chromatic
-    needs: chromatic-rn
+    needs: [chromatic-rn, chromatic-rn-ios]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
       checks: read
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Same token choice as the build job above (and ci.yml):
+      # GITHUB_TOKEN installs 403 on @spudly/ui.
+      NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -167,6 +305,12 @@ jobs:
           name: rn-storybook-build
           path: packages/app/storybook-static
 
+      - name: Download RN Storybook artifact (iOS)
+        uses: actions/download-artifact@v8
+        with:
+          name: rn-storybook-build-ios
+          path: packages/app/storybook-static
+
       - name: Publish RN Storybook to Chromatic
         working-directory: packages/app
         env:
@@ -176,9 +320,9 @@ jobs:
         run: |
           # Prebuilt-artifact publish (Chromatic's React Native CI
           # docs): --storybook-build-dir points the CLI at the
-          # artifact built by the previous job, so it generates the
-          # story manifest from .rnstorybook and uploads the .apk
-          # WITHOUT the web Storybook build path. Manifest
+          # artifact built by the previous jobs, so it generates
+          # the story manifest from .rnstorybook and uploads the
+          # .apk and .app WITHOUT the web Storybook build path. Manifest
           # generation loads .rnstorybook/main.ts through Storybook
           # Core, which is why that config carries a `framework`
           # field. The CLI reads chromatic.config.json in this

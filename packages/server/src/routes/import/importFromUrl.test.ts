@@ -1548,3 +1548,70 @@ describe('POST /recipes/import/url coverage edges (#1285)', () => {
     expect(insertCall).toBeUndefined();
   });
 });
+
+describe('POST /recipes/import/url AI quota and refusal edges (#1285 tranche 7)', () => {
+  test('returns 402 with the import message when the AI quota is exhausted on a markup-free page', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com').get('/plain').reply(200, PLAIN_HTML);
+    mockBillingPlan(mockQuery, 'plus');
+    mockQuery.mockResolvedValueOnce(
+      makeQueryResult([
+        {calls: 999, period_start: '2026-10-01', allowed: false},
+      ]),
+    );
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({url: 'https://recipe.example.com/plain'});
+    expect(res.status).toBe(402);
+    expect(responseBody(res).error).toBe('ai_quota_exhausted');
+    expect(responseBody(res).message).toContain(
+      'Pages with recipe markup still import for free',
+    );
+  });
+
+  test('saves a null description when the reworded description is an AI refusal', async () => {
+    const htmlWithProse = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Pasta","description":"A family pasta.",
+"recipeYield":"4","recipeIngredient":["200g pasta"],
+"recipeInstructions":[{"text":"Boil water"}]}
+</script></head></html>`;
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com')
+      .get('/refusal-desc')
+      .reply(200, htmlWithProse);
+    // Reword pass returns a refusal as the description; the title and
+    // content survive, so the import saves with the description nulled
+    // by the sanitizer instead of persisting the refusal text.
+    nockAnthropicMessage(
+      JSON.stringify({
+        title: 'Pasta',
+        description: "I'm sorry, but I can't help with that.",
+        servings: 4,
+        prepTimeMin: null,
+        cookTimeMin: null,
+        totalTimeMin: null,
+        ingredients: [
+          {sortOrder: 0, name: 'pasta', quantity: 200, unit: 'g', notes: null, isOptional: false},
+        ],
+        instructions: [{stepNumber: 1, body: 'Boil water'}],
+      }),
+    );
+    nockAnthropicMessage("I'm sorry, but I can't help with that.");
+    mockSaveFlow();
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({url: 'https://recipe.example.com/refusal-desc'});
+    expect(res.status).toBe(201);
+    const versionInsert = mockQuery.mock.calls.find(args =>
+      args[0].includes('insert into recipe_versions'),
+    );
+    const params = versionInsert?.[1];
+    if (!params) {
+      throw new Error('expected recipe_versions insert params');
+    }
+    expect(params[3]).toBeNull();
+  });
+});
