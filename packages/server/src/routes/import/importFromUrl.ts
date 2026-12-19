@@ -516,13 +516,12 @@ export const importFromUrl = async (
         ) {
           throw new RecipeImportError(URL_IMPORT_NO_RECIPE_ERROR);
         }
-        /* c8 ignore next 2 -- prepareImportedRecipeInput's clean pass already nulls refusal descriptions (rewriteImportedDescription), so a refusal cannot reach this defensive second check */
-        const sanitizedInput = isAiRefusalText(preparedInput.description)
-          ? {...preparedInput, description: null}
-          : preparedInput;
+        // prepareImportedRecipeInput's clean pass already nulls
+        // refusal descriptions (rewriteImportedDescription), so no
+        // second refusal check is needed here.
         const input = rewordAttempt.reworded
-          ? sanitizedInput
-          : {...sanitizedInput, visibility: 'private' as const};
+          ? preparedInput
+          : {...preparedInput, visibility: 'private' as const};
         // An import whose steps all came back empty used to save
         // silently (#871); count it as a handled failure so the
         // data-quality signal exists even though the recipe itself saves.
