@@ -1,5 +1,43 @@
 # @eciperay/client
 
+## 1.37.5
+
+### Patch Changes
+
+- 5bad73f: Admin Data Quality queue rows now load their thumbnails through the
+  image resize API at the 64px row-thumbnail width instead of downloading each
+  recipe's full-size image (#1270). Non-bucket and missing images behave as
+  before.
+- fa106ad: Recipe detail now shows each ingredient's per-serving calories and
+  net carbs (#1275), computed server-side from the same per-ingredient nutrition
+  values as the recipe totals. Ingredients that could not be counted are visibly
+  marked "not counted in nutrition totals" instead of silently showing nothing,
+  and net carbs read as unknown when an ingredient's fiber is unknown.
+- 26ff4c0: Fix nutrition totals silently excluding unmatched ingredients
+  (#1276): a refresh that skips any ingredient now stores status 'partial' with
+  a disclaimer stating the totals are partial instead of presenting them as
+  complete ('ready'), a standard large egg (50 g) counts for count-unit egg
+  lines so an egg can no longer drop out of the totals, meal/plan aggregation
+  contributes partial portions while inheriting the 'partial' status, and recipe
+  cards label partial satiety as 'Satiety partial'.
+- 70c9323: Recipe detail now renders each ingredient's per-serving calories and
+  net carbs as a muted trailing note beside the ingredient line (#1296,
+  @spudly/ui 19.1.0's `trailingNote` on `RecipeDetailPageIngredient`) instead of
+  appending the values to the ingredient label text. Ingredients without counted
+  nutrition render no note.
+- 5f9da71: Adopt @spudly/ui 19's photo-forward DiscoveryCard on the discovery
+  surfaces (#794 tranche 4, DS #1205): bump @spudly/ui from ^18.0.0 to ^19.0.0,
+  stop composing author/rating/nutrition subtitles into discovery tiles (photo
+  on top, title below, nothing else as text), and rewire the per-card actions to
+  the new toggle contract — every action now carries a DS icon name (save =
+  bookmark, not interested = thumbsDown, show less = trash, follow = profile)
+  and a pressed state derived from the viewer's saved, hidden, show-less, and
+  following lists, which the DS renders as ghost icon buttons overlaid in the
+  photo's bottom-right corner.
+- Updated dependencies [fa106ad]
+- Updated dependencies [26ff4c0]
+  - @eciperay/types@1.37.5
+
 ## 1.37.4
 
 ### Patch Changes

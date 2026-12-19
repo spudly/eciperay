@@ -1,5 +1,22 @@
 # @eciperay/types
 
+## 1.37.5
+
+### Patch Changes
+
+- fa106ad: Recipe detail now shows each ingredient's per-serving calories and
+  net carbs (#1275), computed server-side from the same per-ingredient nutrition
+  values as the recipe totals. Ingredients that could not be counted are visibly
+  marked "not counted in nutrition totals" instead of silently showing nothing,
+  and net carbs read as unknown when an ingredient's fiber is unknown.
+- 26ff4c0: Fix nutrition totals silently excluding unmatched ingredients
+  (#1276): a refresh that skips any ingredient now stores status 'partial' with
+  a disclaimer stating the totals are partial instead of presenting them as
+  complete ('ready'), a standard large egg (50 g) counts for count-unit egg
+  lines so an egg can no longer drop out of the totals, meal/plan aggregation
+  contributes partial portions while inheriting the 'partial' status, and recipe
+  cards label partial satiety as 'Satiety partial'.
+
 ## 1.37.4
 
 ### Patch Changes
