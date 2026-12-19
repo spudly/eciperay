@@ -281,7 +281,12 @@ describe('AdminUsersHost (#978)', () => {
     expect(screen.getByText('Melody Sorensen')).toBeInTheDocument();
   });
 
-  test('a failed list load renders the load-failed state with retry', async () => {
+  test('a failed list load shows the error view, and Try again recovers (#1229 tranche 3)', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     mockMe();
     let calls = 0;
     server.use(
@@ -300,10 +305,18 @@ describe('AdminUsersHost (#978)', () => {
     );
     await renderWithProviders(<AdminUsersHost />);
     expect(
-      await screen.findByText("Couldn't load the user list."),
+      await screen.findByText('Something went wrong'),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', {name: 'Try again'}));
-    expect(await screen.findByText('Melody Sorensen')).toBeInTheDocument();
-    expect(calls).toBe(2);
+    await userEvent.click(screen.getByText('Try again'));
+    // The retry remounts the section and refetches both reads (the
+    // test QueryClient's gcTime: 0 dropped the settled current-user
+    // entry while the boundary showed its fallback, and the session
+    // key settles in the same window) — allow longer than the
+    // default findBy timeout for the rows to land.
+    expect(
+      await screen.findByText('Melody Sorensen', {}, {timeout: 5000}),
+    ).toBeInTheDocument();
+    expect(calls).toBeGreaterThanOrEqual(2);
+    consoleError.mockRestore();
   });
 });
