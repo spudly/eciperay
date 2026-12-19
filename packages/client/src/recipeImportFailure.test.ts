@@ -48,6 +48,14 @@ describe('classifyRecipeImportFailure (#1341)', () => {
     );
   });
 
+  test('maps the server blocked_by_site code to blocked_by_site, outranking its 422 status (#1352)', () => {
+    expect(
+      classifyRecipeImportFailure(
+        apiError({code: 'blocked_by_site', status: 422}),
+      ),
+    ).toBe('blocked_by_site');
+  });
+
   test('maps untyped failures to unknown_error without leaking raw strings', () => {
     expect(classifyRecipeImportFailure(new Error('Failed to read file'))).toBe(
       'unknown_error',
