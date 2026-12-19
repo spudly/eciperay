@@ -85,22 +85,27 @@ const selectExistingUserWithRetry = async (
   queryFn: QueryFn,
   supabaseUid: string,
   originalError: unknown,
-) => {
-  // The loop always returns or throws: once the retry delays are
-  // exhausted, delayMs is undefined and the original error is thrown.
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await queryFn(SELECT_USER_BY_SUPABASE_UID_SQL, [supabaseUid]);
-    } catch (selectError) {
-      if (!isPoolSaturationError(selectError)) {
-        throw selectError;
-      }
-      const delayMs = FALLBACK_SELECT_RETRY_DELAYS_MS[attempt];
-      if (delayMs === undefined) {
-        throw originalError;
-      }
-      await wait(delayMs);
+  attempt = 0,
+): ReturnType<QueryFn> => {
+  try {
+    return await queryFn(SELECT_USER_BY_SUPABASE_UID_SQL, [supabaseUid]);
+  } catch (selectError) {
+    if (!isPoolSaturationError(selectError)) {
+      throw selectError;
     }
+    // Once the retry delays are exhausted, the original upsert
+    // error propagates instead of another select attempt.
+    const delayMs = FALLBACK_SELECT_RETRY_DELAYS_MS[attempt];
+    if (delayMs === undefined) {
+      throw originalError;
+    }
+    await wait(delayMs);
+    return selectExistingUserWithRetry(
+      queryFn,
+      supabaseUid,
+      originalError,
+      attempt + 1,
+    );
   }
 };
 
