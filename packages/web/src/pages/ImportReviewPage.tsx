@@ -12,21 +12,41 @@ import {
   resolveImportReviewProvenance,
   type ImportReviewProvenanceSelection,
 } from '@eciperay/client';
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import {useState} from 'react';
+import {
+  QueryErrorResetBoundary,
+  useMutation,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
+import {Suspense, useState} from 'react';
 import {useNavigate, useParams} from 'react-router-dom';
 
+import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
+import {RouteErrorView} from '../components/RouteErrorView.js';
 import {eciperay} from '../lib/api.js';
 
-export const ImportReviewPage = () => {
-  const {recipeId = ''} = useParams();
+type ImportReviewContentProps = {
+  recipeId: string;
+};
+
+/**
+ * The import review section (#1229 tranche 4): the recipe read,
+ * converted to `useSuspenseQuery`. The old `enabled: recipeId`
+ * gate is restructured, not swapped: the host renders this content
+ * component only when the route carries a recipe id (a
+ * conditionally rendered child), so the hook itself is ungated. A
+ * failure throws to the section's QueryErrorBoundary in the host
+ * instead of the old render-nothing-forever state. The provenance
+ * selection state and the confirm mutations stay in this component
+ * (interactive state does not convert).
+ */
+const ImportReviewContent = ({recipeId}: ImportReviewContentProps) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const {data: recipe, isLoading} = useQuery({
+  const {data: recipe} = useSuspenseQuery({
     queryKey: queryKeys.recipe(recipeId),
     queryFn: () => eciperay.recipes.get(recipeId),
-    enabled: recipeId.length > 0,
   });
 
   // #609: provenance is declared on the review step and saved on
@@ -39,7 +59,7 @@ export const ImportReviewPage = () => {
       value: '',
     });
   const [seededFor, setSeededFor] = useState<string | null>(null);
-  if (recipe && seededFor !== recipeId) {
+  if (seededFor !== recipeId) {
     setSeededFor(recipeId);
     setSelection(
       initialImportReviewProvenance(recipe.provenance, recipe.sourceUrl),
@@ -50,14 +70,14 @@ export const ImportReviewPage = () => {
     // Provenance the creation path already determined (e.g. a text
     // import) needs no declaration — unless the user actively picked
     // a type in the form, which is then resolved normally below.
-    if (!selection.typeId && isServerDerivedProvenance(recipe?.provenance)) {
+    if (!selection.typeId && isServerDerivedProvenance(recipe.provenance)) {
       return;
     }
     const resolved = resolveImportReviewProvenance(selection);
     if ('error' in resolved) {
       throw new Error(resolved.error);
     }
-    if (!isSameProvenance(resolved.provenance, recipe?.provenance)) {
+    if (!isSameProvenance(resolved.provenance, recipe.provenance)) {
       await eciperay.recipes.patchProvenance(recipeId, resolved.provenance);
     }
   };
@@ -94,13 +114,6 @@ export const ImportReviewPage = () => {
       ? errorMessage(acceptMutation.error ?? startEditsMutation.error)
       : null;
 
-  // #667: the DS ImportReviewPage carries no `loading` prop and its
-  // preview comes from the loaded recipe, so render nothing while it
-  // loads instead of the retired local spinner gate.
-  if (isLoading || !recipe) {
-    return null;
-  }
-
   const preview = recipeDetailToInput(recipe);
   const versionLabel = recipe.versionNumber ? `v${recipe.versionNumber}` : 'v1';
 
@@ -129,5 +142,41 @@ export const ImportReviewPage = () => {
         setSelection(current => ({...current, value}));
       }}
     />
+  );
+};
+
+export const ImportReviewPage = () => {
+  const {recipeId = ''} = useParams();
+
+  // No recipe id in the route: nothing can load, so render nothing
+  // (the old disabled query's state) and the suspense content below
+  // is rendered only with a recipe id (#1229 constraint: no gated
+  // suspense queries).
+  if (recipeId.length === 0) {
+    return null;
+  }
+
+  return (
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={retry => (
+            <RouteErrorView
+              isNotFound={false}
+              action={{label: 'Try again', onPress: retry}}
+            />
+          )}
+        >
+          {/* #667: the DS ImportReviewPage carries no `loading` prop
+              and its preview comes from the loaded recipe, so the
+              Suspense fallback renders nothing while the read is in
+              flight, as the old loading gate did. */}
+          <Suspense fallback={null}>
+            <ImportReviewContent recipeId={recipeId} />
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
   );
 };
