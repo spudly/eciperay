@@ -29,6 +29,40 @@ describe('computePerIngredientNutrition (#1275)', () => {
     ]);
   });
 
+  test('counts whole-fruit lines from the backstop (#1354 blender cake)', () => {
+    // 1 whole navel orange at the 140 g reference portion and
+    // 0.5 orange at 70 g, USDA orange values per 100 g.
+    const rows = computePerIngredientNutrition(
+      [
+        {
+          id: 'i-orange-whole',
+          kind: 'ingredient',
+          name: 'whole Navel orange',
+          quantity: 1,
+          unit: null,
+          caloriesKcal: 47,
+          carbsG: 12,
+          fiberG: 2,
+        },
+        {
+          id: 'i-orange-half',
+          kind: 'ingredient',
+          name: 'orange',
+          quantity: 0.5,
+          unit: null,
+          caloriesKcal: 47,
+          carbsG: 12,
+          fiberG: 2,
+        },
+      ],
+      1,
+    );
+    expect(rows).toEqual([
+      {ingredientId: 'i-orange-whole', counted: true, calories: 66, netCarbsG: 14},
+      {ingredientId: 'i-orange-half', counted: true, calories: 33, netCarbsG: 7},
+    ]);
+  });
+
   test('divides by the recipe servings basis', () => {
     const rows = computePerIngredientNutrition(
       [

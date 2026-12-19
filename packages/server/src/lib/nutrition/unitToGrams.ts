@@ -8,9 +8,11 @@
  * units (cloves, slices, pieces) resolve from the matched source
  * entry's own portion data when the caller supplies it (#1279:
  * USDA foodPortions / branded serving, OFF serving size, or the
- * stored AI portion fallback); with no portion match they return
- * null and the caller treats the ingredient as non-contributing
- * (surfaced as partial, per #1276) rather than inventing a weight.
+ * stored AI portion fallback); with no portion match they fall to
+ * the staple backstops (#1276 egg, #1354 whole fruits/vegetables),
+ * and only a genuine miss returns null and the caller treats the
+ * ingredient as non-contributing (surfaced as partial, per #1276)
+ * rather than inventing a weight.
  */
 
 import type {NutritionPortion} from './types.js';
@@ -68,6 +70,197 @@ const normalizeUnit = (unit: string): string => {
  */
 const COUNT_UNIT_GRAMS: Record<string, number> = {
   egg: 50,
+};
+
+type WholeItemSize = 'small' | 'medium' | 'large';
+
+type WholeItemGrams = {
+  defaultGrams: number;
+  sizes?: Partial<Record<WholeItemSize, number>>;
+};
+
+/**
+ * Whole-item backstop for common fruits and vegetables (#1354):
+ * grams for ONE whole item at its USDA reference portion, keyed by
+ * the item's plain name. `defaultGrams` is the medium/reference
+ * portion; `sizes` carries the reference portions for the size
+ * qualifiers real recipes put in the name ("large onion"). Like
+ * COUNT_UNIT_GRAMS this is a staple backstop under the #1279 layered
+ * resolution: source portions are consulted first, and a name with
+ * no entry here still returns null (partial) rather than inventing
+ * a weight.
+ */
+const WHOLE_ITEM_GRAMS: Record<string, WholeItemGrams> = {
+  apple: {defaultGrams: 182, sizes: {small: 149, medium: 182, large: 223}},
+  avocado: {defaultGrams: 150, sizes: {small: 130, medium: 150, large: 200}},
+  banana: {defaultGrams: 118, sizes: {small: 101, medium: 118, large: 136}},
+  beet: {defaultGrams: 82},
+  'bell pepper': {
+    defaultGrams: 119,
+    sizes: {medium: 119, large: 164},
+  },
+  cantaloupe: {defaultGrams: 552},
+  carrot: {defaultGrams: 61, sizes: {medium: 61, large: 72}},
+  clementine: {defaultGrams: 74},
+  corn: {defaultGrams: 90, sizes: {small: 73, medium: 90, large: 118}},
+  cucumber: {defaultGrams: 301, sizes: {medium: 201, large: 301}},
+  eggplant: {defaultGrams: 458},
+  grapefruit: {
+    defaultGrams: 246,
+    sizes: {small: 200, medium: 246, large: 308},
+  },
+  kiwi: {defaultGrams: 69},
+  kiwifruit: {defaultGrams: 69},
+  lemon: {defaultGrams: 58, sizes: {medium: 58, large: 84}},
+  lime: {defaultGrams: 67},
+  mango: {defaultGrams: 336},
+  nectarine: {defaultGrams: 142, sizes: {small: 129, medium: 142, large: 156}},
+  onion: {defaultGrams: 110, sizes: {small: 70, medium: 110, large: 150}},
+  orange: {defaultGrams: 140, sizes: {small: 96, medium: 140, large: 184}},
+  peach: {defaultGrams: 150, sizes: {small: 130, medium: 150, large: 175}},
+  pear: {defaultGrams: 178, sizes: {small: 148, medium: 178, large: 230}},
+  pepper: {defaultGrams: 119, sizes: {medium: 119, large: 164}},
+  plum: {defaultGrams: 66},
+  potato: {defaultGrams: 173, sizes: {small: 148, medium: 173, large: 299}},
+  strawberry: {defaultGrams: 12, sizes: {medium: 12, large: 18}},
+  'sweet potato': {
+    defaultGrams: 130,
+    sizes: {medium: 130, large: 180},
+  },
+  tangerine: {defaultGrams: 88},
+  tomato: {defaultGrams: 123, sizes: {small: 91, medium: 123, large: 182}},
+  zucchini: {defaultGrams: 196, sizes: {small: 118, medium: 196, large: 323}},
+};
+
+const SIZE_WORDS: Record<string, WholeItemSize> = {
+  small: 'small',
+  medium: 'medium',
+  med: 'medium',
+  large: 'large',
+  big: 'large',
+};
+
+/** Filler words that describe a whole item without naming it. */
+const NAME_FILLER_WORDS = new Set([
+  'whole',
+  'fresh',
+  'ripe',
+  'raw',
+  'organic',
+]);
+
+const singularizeWord = (word: string): string => {
+  if (word.endsWith('ies') && word.length > 3) {
+    return `${word.slice(0, -3)}y`;
+  }
+  if (word.endsWith('oes')) {
+    return word.slice(0, -2);
+  }
+  if (word.endsWith('s') && !word.endsWith('ss')) {
+    return word.slice(0, -1);
+  }
+  return word;
+};
+
+const nameTokens = (text: string): string[] =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z\s-]/g, ' ')
+    .split(/[\s-]+/)
+    .filter(Boolean)
+    .map(singularizeWord);
+
+const sizeFromTokens = (tokens: string[]): WholeItemSize | null => {
+  for (const token of tokens) {
+    const size = SIZE_WORDS[token];
+    if (size) {
+      return size;
+    }
+  }
+  return null;
+};
+
+/**
+ * Grams for ONE whole item named by a count line, or null when the
+ * name carries no backstop entry. The name is matched by its longest
+ * known phrase ("sweet potato" beats "potato"; "navel orange" finds
+ * "orange"), and a size qualifier in the name or unit selects the
+ * matching reference portion where the table carries sizes.
+ */
+const wholeItemGrams = (
+  name: string | null | undefined,
+  unit?: string | null,
+): number | null => {
+  if (!name) {
+    return null;
+  }
+  const nameTokenList = nameTokens(name);
+  const unitTokens = unit ? nameTokens(unit) : [];
+  const size =
+    sizeFromTokens(nameTokenList) ?? sizeFromTokens(unitTokens);
+  const contentTokens = nameTokenList.filter(
+    token => !NAME_FILLER_WORDS.has(token) && !SIZE_WORDS[token],
+  );
+  // Longest phrase wins; on a tie the later phrase (the head noun in
+  // "navel orange" / "yellow onion") wins.
+  for (const phraseLength of [2, 1]) {
+    for (let start = contentTokens.length - phraseLength; start >= 0; start--) {
+      const phrase = contentTokens
+        .slice(start, start + phraseLength)
+        .join(' ');
+      const entry = WHOLE_ITEM_GRAMS[phrase];
+      if (entry) {
+        return (size ? entry.sizes?.[size] : undefined) ?? entry.defaultGrams;
+      }
+    }
+  }
+  return null;
+};
+
+/** Backstop grams for one count item: egg table, then whole items. */
+const countBackstopGrams = (
+  name: string | null | undefined,
+  unit?: string | null,
+): number | null => {
+  if (name) {
+    const exact = COUNT_UNIT_GRAMS[normalizeUnit(name)];
+    if (exact !== undefined) {
+      return exact;
+    }
+  }
+  return wholeItemGrams(name, unit);
+};
+
+/** Units that describe a whole item rather than a part of one. */
+const WHOLE_COUNT_UNITS = new Set([
+  'whole',
+  'piece',
+  'each',
+  'fruit',
+  'item',
+  'count',
+]);
+
+/**
+ * Whole-item backstop for a line that carries a unit: only whole-item
+ * units ("whole", "piece", or the item itself as the unit, as in
+ * "2 oranges") may use it — a part unit ("slice", "wedge", "half")
+ * must not be priced as a whole fruit.
+ */
+const wholeItemGramsForUnit = (
+  name: string | null | undefined,
+  unit: string,
+): number | null => {
+  const unitPhrase = nameTokens(unit)
+    .filter(token => !NAME_FILLER_WORDS.has(token) && !SIZE_WORDS[token])
+    .join(' ');
+  if (WHOLE_ITEM_GRAMS[unitPhrase]) {
+    return wholeItemGrams(unit);
+  }
+  if (WHOLE_COUNT_UNITS.has(unitPhrase)) {
+    return wholeItemGrams(name, unit);
+  }
+  return null;
 };
 
 /**
@@ -142,12 +335,17 @@ export const resolveIngredientGrams = (
         usedAiPortion: portionsAreAiEstimate === true,
       };
     }
-    // A count unit can also be the ingredient name itself ("2 eggs").
+    // A count unit can also be the ingredient name itself ("2 eggs"),
+    // and a whole-item line may carry its item only in the name
+    // ("1 whole Navel orange" with unit "whole", #1354).
     const countWeight =
       COUNT_UNIT_GRAMS[key] ??
-      (name ? COUNT_UNIT_GRAMS[normalizeUnit(name)] : undefined);
+      (name ? COUNT_UNIT_GRAMS[normalizeUnit(name)] : undefined) ??
+      wholeItemGramsForUnit(name, unit);
     return {
-      grams: countWeight === undefined ? null : quantity * countWeight,
+      grams: countWeight === undefined || countWeight === null
+        ? null
+        : quantity * countWeight,
       usedAiPortion: false,
     };
   }
@@ -164,8 +362,8 @@ export const resolveIngredientGrams = (
         usedAiPortion: portionsAreAiEstimate === true,
       };
     }
-    const countWeight = COUNT_UNIT_GRAMS[nameKey];
-    if (countWeight !== undefined) {
+    const countWeight = countBackstopGrams(name);
+    if (countWeight !== null) {
       return {grams: quantity * countWeight, usedAiPortion: false};
     }
   }
