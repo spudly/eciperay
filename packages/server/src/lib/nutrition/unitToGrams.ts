@@ -79,8 +79,8 @@ const COUNT_UNIT_GRAMS: Record<string, number> = {
 const portionLabelKey = (label: string): string => {
   const withoutParens = label.replace(/\([^)]*\)/g, ' ');
   const withoutAmount = withoutParens.replace(/^\s*\d+(?:\.\d+)?\s*/, '');
-  /* c8 ignore next -- split always returns at least one segment, so [0] is always a string */
-  const head = (withoutAmount.split(',')[0] ?? '').trim();
+  // Split always returns at least one segment, so [0] is always a string.
+  const head = withoutAmount.split(',')[0]!.trim();
   return head ? normalizeUnit(head) : '';
 };
 

@@ -86,11 +86,9 @@ const selectExistingUserWithRetry = async (
   supabaseUid: string,
   originalError: unknown,
 ) => {
-  for (
-    let attempt = 0;
-    attempt <= FALLBACK_SELECT_RETRY_DELAYS_MS.length;
-    attempt += 1
-  ) {
+  // The loop always returns or throws: once the retry delays are
+  // exhausted, delayMs is undefined and the original error is thrown.
+  for (let attempt = 0; ; attempt += 1) {
     try {
       return await queryFn(SELECT_USER_BY_SUPABASE_UID_SQL, [supabaseUid]);
     } catch (selectError) {
@@ -103,10 +101,7 @@ const selectExistingUserWithRetry = async (
       }
       await wait(delayMs);
     }
-  /* c8 ignore next 5 -- the retry loop always returns or throws, so exiting it and reaching the post-loop throw is unreachable */
   }
-  // Unreachable: the loop either returns a result or throws.
-  throw originalError;
 };
 
 type ExistingUserRow = {
