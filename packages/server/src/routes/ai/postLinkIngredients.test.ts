@@ -50,6 +50,23 @@ describe('POST /recipes/:id/ai/link-ingredients', () => {
     expect(responseBody(res).unreferencedIngredientIds).toEqual([]);
   });
 
+  test('reads the provenance source from the stored recipe row (#1285 tranche 10)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nockAnthropicMessage(AI_RESPONSE);
+    mockBillingMetered(mockQuery, 'plus');
+    // The query after the metered billing calls is the provenance
+    // lookup: this recipe row carries a stored provenance source.
+    mockQuery.mockResolvedValueOnce(
+      makeQueryResult([{provenance_source: 'original'}]),
+    );
+    const res = await request(getApp())
+      .post('/api/recipes/recipe-uuid-1/ai/link-ingredients')
+      .set('Authorization', 'Bearer <redacted>')
+      .send(BODY);
+    expect(res.status).toBe(200);
+    expect(responseBody(res).links).toHaveLength(2);
+  });
+
   test('repairs a missing ingredient before linking when repair signals ride along (#1083)', async () => {
     nockSupabaseGetUser('user-uuid-1');
     // First call: AI repair completion. Second call: linking.

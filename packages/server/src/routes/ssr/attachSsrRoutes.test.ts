@@ -503,3 +503,47 @@ describe('attachSsrRoutes requestUrl header shapes (#1285 tranche 9)', () => {
     expect(seen[0]).toContain('://localhost/');
   });
 });
+
+describe('attachSsrRoutes unavailable guard (#1285 tranche 10)', () => {
+  test('does not write a 500 when headers are already sent', async () => {
+    type Handler = (
+      req: unknown,
+      res: unknown,
+      next: (error?: unknown) => void,
+    ) => void;
+    let handler: Handler | undefined;
+    const app = {
+      use: (h: Handler) => {
+        handler = h;
+      },
+    };
+    attachSsrRoutes(app as never, loadNoAssets, fakeRenderer);
+    const calls: string[] = [];
+    const res = {
+      headersSent: true,
+      set: () => {
+        calls.push('set');
+      },
+      status: () => {
+        calls.push('status');
+        return res;
+      },
+      type: () => {
+        calls.push('type');
+        return res;
+      },
+      send: () => {
+        calls.push('send');
+      },
+    };
+    const req = {method: 'GET', headers: {}, url: '/privacy'};
+    handler?.(req, res, () => {
+      calls.push('next');
+    });
+    // The handler floats its async run; let it settle.
+    await new Promise(resolve => {
+      setTimeout(resolve, 20);
+    });
+    expect(calls).toEqual([]);
+  });
+});

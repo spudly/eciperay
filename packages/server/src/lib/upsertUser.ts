@@ -103,6 +103,7 @@ const selectExistingUserWithRetry = async (
       }
       await wait(delayMs);
     }
+  /* c8 ignore next 5 -- the retry loop always returns or throws, so exiting it and reaching the post-loop throw is unreachable */
   }
   // Unreachable: the loop either returns a result or throws.
   throw originalError;
