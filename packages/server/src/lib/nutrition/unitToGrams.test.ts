@@ -35,6 +35,10 @@ describe('unitToGrams', () => {
     expect(unitToGrams(1, null, 'lemon')).toBe(58);
     expect(unitToGrams(1, null, 'lime')).toBe(67);
     expect(unitToGrams(1, null, 'yellow onion')).toBe(110);
+    // Plural spellings singularize onto the same entries.
+    expect(unitToGrams(3, null, 'strawberries')).toBe(36);
+    expect(unitToGrams(2, null, 'tomatoes')).toBe(246);
+    expect(unitToGrams(1, null, 'potatoes')).toBe(173);
   });
 
   test('size qualifiers select the matching reference portion (#1354)', () => {
