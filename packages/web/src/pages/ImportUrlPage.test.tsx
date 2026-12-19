@@ -78,6 +78,7 @@ describe('ImportUrlPage', () => {
       expect(mockTrack).toHaveBeenCalledWith('recipe_import_failed', {
         source: 'url',
         failure_kind: 'http_error',
+        attempted_url: 'https://example.com/recipe',
       });
     });
   });
@@ -100,6 +101,7 @@ describe('ImportUrlPage', () => {
       expect(mockTrack).toHaveBeenCalledWith('recipe_import_failed', {
         source: 'url',
         failure_kind: 'network_error',
+        attempted_url: 'https://example.com/recipe',
       });
     });
   });

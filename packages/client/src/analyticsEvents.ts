@@ -47,6 +47,14 @@ export type AnalyticsEventProperties = {
   recipe_import_failed: {
     source: RecipeImportSource;
     failure_kind: RecipeImportFailureKind;
+    /**
+     * The URL the user attempted to import, present only for
+     * `source: 'url'` failures (Stephen's review on PR #1342) — without
+     * it a failed URL import cannot be reproduced or diagnosed from
+     * analytics. It is the user's own input, never a raw error string
+     * or an API endpoint path.
+     */
+    attempted_url?: string;
   };
   import_review_opened: {recipe_id: string};
   share_intent_received: {

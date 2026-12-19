@@ -44,7 +44,11 @@ describe('analyticsEvents', () => {
       recipe_created: {recipe_id: 'recipe-1', source: 'manual'},
       recipe_deleted: {recipe_id: 'recipe-1'},
       recipe_imported: {recipe_id: 'recipe-1', source: 'url'},
-      recipe_import_failed: {source: 'url', failure_kind: 'network_error'},
+      recipe_import_failed: {
+        source: 'url',
+        failure_kind: 'network_error',
+        attempted_url: 'https://example.com/recipe',
+      },
       import_review_opened: {recipe_id: 'recipe-1'},
       share_intent_received: {
         kind: 'url',
