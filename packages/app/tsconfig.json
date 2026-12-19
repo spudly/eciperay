@@ -2,7 +2,7 @@
   "extends": "@react-native/typescript-config",
   "compilerOptions": {
     "lib": ["ES2022", "DOM"],
-    "types": ["jest"],
+    "types": ["jest", "node"],
     "noEmit": true
   },
   "include": ["**/*.ts", "**/*.tsx"],
