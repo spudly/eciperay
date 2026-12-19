@@ -75,6 +75,7 @@ describe('analyticsEvents', () => {
       'parse_error',
       'validation_error',
       'unknown_error',
+      'blocked_by_site',
     ]);
   });
 });

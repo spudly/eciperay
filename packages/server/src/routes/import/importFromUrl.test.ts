@@ -989,6 +989,70 @@ describe('POST /recipes/import/url', () => {
     });
   });
 
+  test('returns 422 blocked_by_site when a SiteGround challenge page answers 202 (#1352)', async () => {
+    // The reproduced glowingfoodie.com shape: HTTP 202 with a tiny
+    // body that is only a meta-refresh to the sgcaptcha interstitial.
+    const SITEGROUND_CHALLENGE =
+      '<html><head><meta http-equiv="refresh" content="0;url=https://glowingfoodie.example.com/.well-known/sgcaptcha/?r=abc123"></head><body></body></html>';
+    nockSupabaseGetUser('user-uuid-1');
+    mockBillingPlan(mockQuery, 'plus');
+    nock('https://glowingfoodie.example.com')
+      .get('/cranberry-orange-cake/')
+      .reply(202, SITEGROUND_CHALLENGE);
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://glowingfoodie.example.com/cranberry-orange-cake/'});
+    expect(res.status).toBe(422);
+    expect(responseBody(res)).toEqual({
+      error: 'blocked_by_site',
+      message:
+        "We couldn't fetch that page — the site may be blocking imports. Try pasting the recipe text instead.",
+    });
+    // No parse call is spent on a page the fetch never really saw.
+    expect(anthropicCreateSpy.mock.calls).toHaveLength(0);
+  });
+
+  test('returns 422 blocked_by_site when a Cloudflare challenge page answers 200 (#1352)', async () => {
+    const CLOUDFLARE_CHALLENGE = `<html><head><title>Just a moment...</title></head>
+<body><p>Checking the site connection security</p>
+<script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script>
+</body></html>`;
+    nockSupabaseGetUser('user-uuid-1');
+    mockBillingPlan(mockQuery, 'plus');
+    nock('https://recipe.example.com')
+      .get('/challenged')
+      .reply(200, CLOUDFLARE_CHALLENGE);
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://recipe.example.com/challenged'});
+    expect(res.status).toBe(422);
+    expect(responseBody(res)).toEqual({
+      error: 'blocked_by_site',
+      message:
+        "We couldn't fetch that page — the site may be blocking imports. Try pasting the recipe text instead.",
+    });
+    expect(anthropicCreateSpy.mock.calls).toHaveLength(0);
+  });
+
+  test('returns 422 blocked_by_site when a small stub refreshes to a captcha host (#1352)', async () => {
+    const CAPTCHA_STUB =
+      '<html><head><meta http-equiv="refresh" content="0;url=https://captcha.mysitearea.com/challenge"></head></html>';
+    nockSupabaseGetUser('user-uuid-1');
+    mockBillingPlan(mockQuery, 'plus');
+    nock('https://recipe.example.com')
+      .get('/captcha-wall')
+      .reply(200, CAPTCHA_STUB);
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://recipe.example.com/captcha-wall'});
+    expect(res.status).toBe(422);
+    expect(responseBody(res).error).toBe('blocked_by_site');
+    expect(anthropicCreateSpy.mock.calls).toHaveLength(0);
+  });
+
   test('cancels both response bodies when the browser-header retry also fails (#400)', async () => {
     nockSupabaseGetUser('user-uuid-1');
     mockBillingPlan(mockQuery, 'plus');

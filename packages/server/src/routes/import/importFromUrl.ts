@@ -77,6 +77,51 @@ const BROWSER_HEADERS = {
 };
 const BOT_REFUSAL_STATUSES = new Set([401, 403, 429]);
 
+// Bot-challenge interstitials (#1352): some sites answer a fetch with
+// HTTP 200/202 and a challenge page instead of a refusal status —
+// SiteGround's "Robot Challenge Screen" (a tiny meta-refresh body to
+// /.well-known/sgcaptcha/), Cloudflare's "Just a moment" page, captcha
+// interstitial hosts. The recipe may well exist behind the wall; the
+// fetch simply never saw it, so these classify as the #297 blocked
+// fetch, never as the #873 no-recipe case. Detection runs on the
+// fetched HTML before any extraction or AI spend.
+export const BLOCKED_BY_SITE_ERROR_CODE = 'blocked_by_site';
+const CHALLENGE_TARGET_MARKERS = [
+  'sgcaptcha',
+  '/cdn-cgi/challenge-platform',
+] as const;
+const CHALLENGE_TEXT_MARKERS = [
+  'robot challenge',
+  'just a moment',
+  'checking the site connection security',
+] as const;
+// A body this small whose only content is a challenge script or
+// redirect is an interstitial stub, never page content.
+const MAX_CHALLENGE_STUB_LENGTH = 1024;
+
+export const isBotChallengePage = (html: string): boolean => {
+  const lower = html.toLowerCase();
+  if (
+    CHALLENGE_TARGET_MARKERS.some(marker => lower.includes(marker)) ||
+    CHALLENGE_TEXT_MARKERS.some(marker => lower.includes(marker))
+  ) {
+    return true;
+  }
+  // A meta-refresh (the interstitial's only move) pointing at a
+  // captcha host, e.g. captcha.mysitearea.com.
+  if (
+    lower.includes('http-equiv="refresh"') &&
+    lower.includes('captcha')
+  ) {
+    return true;
+  }
+  return (
+    html.length < MAX_CHALLENGE_STUB_LENGTH &&
+    (lower.includes('captcha') || lower.includes('challenge')) &&
+    (lower.includes('refresh') || lower.includes('<script'))
+  );
+};
+
 // Token-free fetch telemetry (#497): every URL-import fetch failure used
 // to be indistinguishable from every other — fetchPage swallowed the
 // Crawlbase outcome entirely, which is how the #476 fallback shipped
@@ -439,6 +484,30 @@ export const importFromUrl = async (
     html = await fetchPage(url);
   } catch {
     res.status(422).json({error: URL_IMPORT_FETCH_ERROR});
+    return;
+  }
+  // #1352: a challenge/interstitial body is a blocked fetch, not a
+  // page with no recipe — answer with the #297 fetch-failure copy,
+  // carrying the machine-readable code so the client analytics can
+  // classify it as blocked_by_site (#1341) instead of a generic 422.
+  if (isBotChallengePage(html)) {
+    logger.warn(
+      {event: 'url_import_fetch', host: hostOf(url), outcome: 'blocked_by_site'},
+      'URL import fetch was answered with a bot-challenge page',
+    );
+    serverLog('warn', 'URL import fetch was answered with a bot-challenge page', {
+      event: 'url_import_fetch',
+      host: hostOf(url),
+      outcome: 'blocked_by_site',
+    });
+    recordHandledFailure('recipe_import', 'blocked_by_site', {
+      event: 'url_import_fetch',
+      host: hostOf(url),
+    });
+    res.status(422).json({
+      error: BLOCKED_BY_SITE_ERROR_CODE,
+      message: URL_IMPORT_FETCH_ERROR,
+    });
     return;
   }
   // The schema.org path is free; only the Claude fallback burns AI quota.

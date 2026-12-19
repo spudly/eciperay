@@ -24,13 +24,17 @@ export const RECIPE_CREATE_SOURCES = [
  * 'network_error' / status 0), `parse_error` a malformed body
  * (SyntaxError), `validation_error` an HTTP 400/422, `http_error` any
  * other HTTP failure status, `unknown_error` anything else.
+ * `blocked_by_site` is the server's bot-challenge classification
+ * (#1352): the site answered the URL fetch with a challenge page, so
+ * the import never saw the recipe page at all.
  */
 export type RecipeImportFailureKind =
   | 'network_error'
   | 'http_error'
   | 'parse_error'
   | 'validation_error'
-  | 'unknown_error';
+  | 'unknown_error'
+  | 'blocked_by_site';
 
 export const RECIPE_IMPORT_FAILURE_KINDS = [
   'network_error',
@@ -38,6 +42,7 @@ export const RECIPE_IMPORT_FAILURE_KINDS = [
   'parse_error',
   'validation_error',
   'unknown_error',
+  'blocked_by_site',
 ] as const satisfies readonly RecipeImportFailureKind[];
 
 export type AnalyticsEventProperties = {
