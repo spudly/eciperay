@@ -145,6 +145,12 @@ const envDefine: Record<string, string> = {
   // the first render grew the server by ~550MB RSS (#1266). Defining it
   // at bundle time lets esbuild drop the dev branches entirely.
   'process.env.NODE_ENV': '"production"',
+  // The Tamagui configuration CSS is served as the static
+  // @spudly/ui/styles.css file (#1327), so the SSR render must not
+  // inline that block into every document; this define is the switch
+  // that makes TamaguiProvider skip it. The Vite client config sets
+  // the same define so hydration matches the server render.
+  'process.env.TAMAGUI_DID_OUTPUT_CSS': '"1"',
   'import.meta.env.MODE': '"production"',
   'import.meta.env.DEV': 'false',
   'import.meta.env.PROD': 'true',
