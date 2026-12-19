@@ -85,6 +85,7 @@ const loadViaVmModule = async (
       ) => SourceTextModuleLike;
     }
   ).SourceTextModule;
+  /* c8 ignore next 3 -- SourceTextModule is absent only without --experimental-vm-modules, and Jest's own ESM loader depends on it, so the absence cannot be simulated inside the test process; the fallback it triggers is covered via attachSsrRoutes. */
   if (SourceTextModule === undefined) {
     throw new Error('vm.SourceTextModule unavailable');
   }
