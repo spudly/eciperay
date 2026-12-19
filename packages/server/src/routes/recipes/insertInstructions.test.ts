@@ -2,6 +2,7 @@ import {
   insertIngredients,
   insertInstructions,
   remapIngredientIdsForNewVersion,
+  remapIngredientIdsForReplace,
 } from './queries.js';
 import {cloneVersionChildren} from './versionQueries.js';
 
@@ -316,6 +317,69 @@ describe('remapIngredientIdsForNewVersion (#1274 regression)', () => {
     // Unknown references stay as-is so insertInstructions still
     // rejects them as dangling instead of silently dropping them.
     expect(instructions[0]?.ingredientReferences).toEqual(['ing-999']);
+  });
+});
+
+describe('remapIngredientIdsForReplace (#1274 in-place recurrence)', () => {
+  const ingredient = {
+    sortOrder: 0,
+    name: 'Flour',
+    quantity: 2,
+    unit: 'cups',
+    notes: null,
+    isOptional: false,
+  };
+  test('remaps foreign IDs and their references; preserves own IDs', () => {
+    const {ingredients, instructions} = remapIngredientIdsForReplace(
+      [
+        {...ingredient, id: 'foreign-1'},
+        {...ingredient, id: 'own-1'},
+        {...ingredient},
+      ],
+      [
+        {
+          stepNumber: 1,
+          body: 'Mix.',
+          ingredientReferences: ['foreign-1', 'own-1', 'unknown-1'],
+        },
+        {stepNumber: 2, body: 'Rest.'},
+        {stepNumber: 3, body: 'Serve.', ingredientReferences: []},
+      ],
+      new Set(['foreign-1']),
+    );
+    expect(ingredients[0]?.id).not.toBe('foreign-1');
+    expect(ingredients[1]?.id).toBe('own-1');
+    expect(ingredients[2]?.id).toBeUndefined();
+    expect(instructions[0]?.ingredientReferences).toEqual([
+      ingredients[0]?.id,
+      'own-1',
+      'unknown-1',
+    ]);
+    expect(instructions[1]?.ingredientReferences).toBeUndefined();
+    expect(instructions[2]?.ingredientReferences).toEqual([]);
+  });
+
+  test('a duplicated foreign ID gets two fresh IDs; references follow the first', () => {
+    const {ingredients, instructions} = remapIngredientIdsForReplace(
+      [
+        {...ingredient, id: 'foreign-1'},
+        {...ingredient, id: 'foreign-1'},
+      ],
+      [
+        {
+          stepNumber: 1,
+          body: 'Mix.',
+          ingredientReferences: ['foreign-1'],
+        },
+      ],
+      new Set(['foreign-1']),
+    );
+    expect(ingredients[0]?.id).not.toBe('foreign-1');
+    expect(ingredients[1]?.id).not.toBe('foreign-1');
+    expect(ingredients[1]?.id).not.toBe(ingredients[0]?.id);
+    expect(instructions[0]?.ingredientReferences).toEqual([
+      ingredients[0]?.id,
+    ]);
   });
 });
 

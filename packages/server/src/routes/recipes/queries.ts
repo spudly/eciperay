@@ -114,6 +114,54 @@ export const remapIngredientIdsForNewVersion = (
   return {ingredients: remappedIngredients, instructions: remappedInstructions};
 };
 
+/**
+ * In-place variant of the #1274 remap, for replace-in-place saves
+ * (replaceVersionChildren): the delete that precedes the insert only
+ * clears THIS version's rows, so an incoming ingredient ID owned by a
+ * DIFFERENT version still collides on `ingredients_pkey` — as does an
+ * ID duplicated within the payload itself. IDs that belong to this
+ * version (or to no row) are preserved verbatim, keeping the #643
+ * behavior for the normal case; foreign and duplicate IDs get fresh
+ * ones. Instruction references are rewritten to the first occurrence's
+ * final ID, so they still resolve to this version's own ingredients.
+ */
+export const remapIngredientIdsForReplace = (
+  ingredients: RecipeInput['ingredients'],
+  instructions: RecipeInput['instructions'],
+  foreignIds: ReadonlySet<string>,
+): {
+  ingredients: RecipeInput['ingredients'];
+  instructions: RecipeInput['instructions'];
+} => {
+  const idMap = new Map<string, string>();
+  const seen = new Set<string>();
+  const remappedIngredients = ingredients.map(ingredient => {
+    if (!ingredient.id) return ingredient;
+    const isDuplicate = seen.has(ingredient.id);
+    seen.add(ingredient.id);
+    const isForeign = foreignIds.has(ingredient.id);
+    if (!isForeign && !isDuplicate) return ingredient;
+    const newId = randomUUID();
+    if (isForeign && !idMap.has(ingredient.id)) {
+      idMap.set(ingredient.id, newId);
+    }
+    return {...ingredient, id: newId};
+  });
+  if (idMap.size === 0) {
+    return {ingredients: remappedIngredients, instructions};
+  }
+  const remappedInstructions = instructions.map(instruction => {
+    if (!instruction.ingredientReferences?.length) return instruction;
+    return {
+      ...instruction,
+      ingredientReferences: instruction.ingredientReferences.map(
+        id => idMap.get(id) ?? id,
+      ),
+    };
+  });
+  return {ingredients: remappedIngredients, instructions: remappedInstructions};
+};
+
 export const insertIngredients = (
   versionId: string,
   ingredients: RecipeInput['ingredients'],
