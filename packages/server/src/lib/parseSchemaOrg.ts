@@ -288,6 +288,7 @@ const parseWprmIngredients = (
       }
     }
     items = candidate;
+    /* c8 ignore next -- cardItems is built by mapping containers, so the index is always in bounds here */
     matchedContainer = container ?? null;
     break;
   }

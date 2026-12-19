@@ -661,3 +661,30 @@ describe('nutritionFromMembers', () => {
     });
   });
 });
+
+describe('listMealsForUser memberless meals (#1285 tranche 8)', () => {
+  test('a meal with ingredients but no member recipes still lists', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation(((sql: string) => {
+      if (sql.includes('from meal_recipes')) {
+        return Promise.resolve(makeQueryResult([]));
+      }
+      if (sql.includes('from meal_ingredients')) {
+        return Promise.resolve(makeQueryResult([mealIngredientRow]));
+      }
+      if (sql.includes('from meals')) {
+        return Promise.resolve(makeQueryResult([mealRow]));
+      }
+      if (sql.includes('from recipes r')) {
+        return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
+      }
+      if (sql.includes('share_grants')) {
+        return Promise.resolve(emptyShareGrant);
+      }
+      return Promise.resolve(makeQueryResult([]));
+    }) as typeof mockQuery);
+    const meals = await listMealsForUser(USER_ID, mockQuery);
+    expect(meals).toHaveLength(1);
+    expect(meals[0]?.title).toBe('Sunday Dinner');
+  });
+});
