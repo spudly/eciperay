@@ -18,8 +18,16 @@ export type ImageStorage = {
   remove: (keys: string[]) => Promise<void>;
 };
 
+/**
+ * Resized variants are always WebP (see sharpResize). The variant key
+ * carries the format so variants cached before the WebP conversion —
+ * stored under the bare `__w<width>` key in the source format (PNG for
+ * AI-generated photos, multi-MB at hero widths, #1334) — are never
+ * served again; they are orphaned in storage and still matched by
+ * deleteResizedVariants' `__w` prefix listing.
+ */
 export const variantKeyFor = (key: string, width: number): string =>
-  `${key}__w${width}`;
+  `${key}__w${width}.webp`;
 
 export const parseImageWidth = (raw?: unknown): number | null => {
   if (typeof raw !== 'string' || !/^\d+$/.test(raw)) {
@@ -60,12 +68,21 @@ export type ResizeFn = (
   width: number,
 ) => Promise<{buffer: Buffer; contentType: string}>;
 
+/** Quality for resized variants: photographic recipe images at WebP
+ * q80 land in the low hundreds of KB at hero widths (#1334). */
+const RESIZED_IMAGE_QUALITY = 80;
+
 export const sharpResize: ResizeFn = async (buffer, width) => {
-  const {data, info} = await sharp(buffer)
+  // Always re-encode to WebP: preserving the source format kept
+  // AI-generated PNG photos at multiple MB even after resizing to the
+  // display width (#1334 — the w=1200 hero variant was 2,360 KiB of
+  // PNG; the same pixels as WebP q80 are ~110 KiB).
+  const {data} = await sharp(buffer)
     .autoOrient()
     .resize({width, withoutEnlargement: true})
+    .webp({quality: RESIZED_IMAGE_QUALITY})
     .toBuffer({resolveWithObject: true});
-  return {buffer: data, contentType: contentTypeForFormat(info.format)};
+  return {buffer: data, contentType: contentTypeForFormat('webp')};
 };
 
 /* c8 ignore start -- live Supabase adapter; route/lib tests inject a fake */

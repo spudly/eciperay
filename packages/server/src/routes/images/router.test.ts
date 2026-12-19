@@ -12,7 +12,7 @@ const resized = {buffer: Buffer.from('resized-bytes'), contentType: 'image/jpeg'
 
 const makeStorage = (overrides: Partial<ImageStorage> = {}): ImageStorage => ({
   download: key =>
-    Promise.resolve(key.endsWith('__w400') ? null : original),
+    Promise.resolve(key.endsWith('__w400.webp') ? null : original),
   upload: () => Promise.resolve(),
   list: () => Promise.resolve([]),
   remove: () => Promise.resolve(),
@@ -28,7 +28,7 @@ describe('GET /api/images/resize', () => {
     const upload = jest.fn(() => Promise.resolve());
     const storage = makeStorage({
       download: key =>
-        Promise.resolve(key.endsWith('__w400')
+        Promise.resolve(key.endsWith('__w400.webp')
           ? {buffer: Buffer.from('cached'), contentType: 'image/png'}
           : original),
       upload,
@@ -57,7 +57,7 @@ describe('GET /api/images/resize', () => {
     // The response is sent before the cache upload, so wait a tick for it.
     await new Promise(resolve => { setImmediate(resolve); });
     expect(upload).toHaveBeenCalledWith(
-      'user-1/recipe-1__w400',
+      'user-1/recipe-1__w400.webp',
       resized.buffer,
       'image/jpeg',
     );
@@ -89,7 +89,7 @@ describe('GET /api/images/resize', () => {
     let current = original;
     const storage = makeStorage({
       download: key =>
-        Promise.resolve(key.endsWith('__w400') ? null : current),
+        Promise.resolve(key.endsWith('__w400.webp') ? null : current),
       upload,
     });
     const resize = () => {
@@ -110,7 +110,7 @@ describe('GET /api/images/resize', () => {
     let originalDownloads = 0;
     const storage = makeStorage({
       download: key => {
-        if (key.endsWith('__w400')) {
+        if (key.endsWith('__w400.webp')) {
           return Promise.resolve(null);
         }
         originalDownloads += 1;
@@ -189,7 +189,7 @@ describe('GET /api/images/resize', () => {
   test('download failure of original returns 404, variant download failure still resizes', async () => {
     const throwing = makeStorage({
       download: key => {
-        if (key.endsWith('__w400')) return Promise.reject( new Error('cache down'));
+        if (key.endsWith('__w400.webp')) return Promise.reject( new Error('cache down'));
         return Promise.resolve(original);
       },
     });

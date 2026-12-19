@@ -24,7 +24,7 @@ describe('parseImageWidth', () => {
 
 describe('helpers', () => {
   test('variant key and validation and format mapping', () => {
-    expect(variantKeyFor('u/r', 400)).toBe('u/r__w400');
+    expect(variantKeyFor('u/r', 400)).toBe('u/r__w400.webp');
     expect(isValidImageKey('u/r')).toBe(true);
     expect(isValidImageKey('../x')).toBe(false);
     expect(isValidImageKey('')).toBe(false);
@@ -35,7 +35,7 @@ describe('helpers', () => {
     expect(contentTypeForFormat('unknown')).toBe('image/jpeg');
   });
 
-  test('sharpResize resizes a real png without enlargement', async () => {
+  test('sharpResize resizes a real png without enlargement, re-encoding to WebP', async () => {
     const sharpModule = await import('sharp');
     const sharp = sharpModule.default;
     const input = await sharp({
@@ -44,12 +44,33 @@ describe('helpers', () => {
       .png()
       .toBuffer();
     const out = await sharpResize(input, 50);
-    expect(out.contentType).toBe('image/png');
+    expect(out.contentType).toBe('image/webp');
     const meta = await sharp(out.buffer).metadata();
+    expect(meta.format).toBe('webp');
     expect(meta.width).toBe(50);
     const notEnlarged = await sharpResize(input, 1600);
     const notEnlargedMeta = await sharp(notEnlarged.buffer).metadata();
     expect(notEnlargedMeta.width).toBe(100);
+  });
+
+  test('sharpResize shrinks a photo-like PNG to a fraction of its bytes (#1334)', async () => {
+    const sharpModule = await import('sharp');
+    const sharp = sharpModule.default;
+    // Random-noise pixels stand in for a photographic PNG: PNG cannot
+    // compress them, WebP q80 compresses them hard — the same gap that
+    // made the served w=1200 hero variant 2,360 KiB of PNG vs ~110 KiB
+    // of WebP on the live recipe page.
+    const width = 400;
+    const height = 267;
+    const raw = Buffer.alloc(width * height * 3);
+    for (let i = 0; i < raw.length; i += 1) {
+      raw[i] = Math.floor(Math.random() * 256);
+    }
+    const input = await sharp(raw, {raw: {width, height, channels: 3}})
+      .png()
+      .toBuffer();
+    const out = await sharpResize(input, width);
+    expect(out.buffer.length).toBeLessThan(input.length / 2);
   });
 
   test('sharpResize applies EXIF orientation before resizing', async () => {
@@ -88,13 +109,14 @@ return Promise.resolve();
   };
 
   test('lists by prefix and removes only variants', async () => {
-    const storage = makeStorage(['u/r__w400', 'u/r__w800', 'u/other__w400']);
+    const storage = makeStorage(['u/r__w400', 'u/r__w800.webp', 'u/other__w400']);
     // list mock returns names as full keys here; filter keeps u/r__w*
+    // (both legacy bare-width keys and current .webp keys)
     await expect(deleteResizedVariants('u/r', storage)).resolves.toEqual([
       'u/r__w400',
-      'u/r__w800',
+      'u/r__w800.webp',
     ]);
-    expect(storage.removed).toEqual([['u/r__w400', 'u/r__w800']]);
+    expect(storage.removed).toEqual([['u/r__w400', 'u/r__w800.webp']]);
   });
 
   test('no variants removes nothing', async () => {
