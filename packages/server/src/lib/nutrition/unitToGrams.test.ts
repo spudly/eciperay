@@ -24,6 +24,46 @@ describe('unitToGrams', () => {
     expect(unitToGrams(1, null, 'Broth')).toBeNull();
   });
 
+  test('counts whole fruits and vegetables from the backstop (#1354)', () => {
+    // The blender-cake lines: a qualified name, and a bare fruit name.
+    expect(unitToGrams(1, null, 'whole Navel orange')).toBe(140);
+    expect(unitToGrams(1.5, null, 'Navel orange')).toBe(210);
+    expect(unitToGrams(0.5, null, 'orange')).toBe(70);
+    expect(unitToGrams(1, 'whole', 'Navel orange')).toBe(140);
+    expect(unitToGrams(2, null, 'bananas')).toBe(236);
+    expect(unitToGrams(1, null, 'Hass avocado')).toBe(150);
+    expect(unitToGrams(1, null, 'lemon')).toBe(58);
+    expect(unitToGrams(1, null, 'lime')).toBe(67);
+    expect(unitToGrams(1, null, 'yellow onion')).toBe(110);
+    // Plural spellings singularize onto the same entries.
+    expect(unitToGrams(3, null, 'strawberries')).toBe(36);
+    expect(unitToGrams(2, null, 'tomatoes')).toBe(246);
+    expect(unitToGrams(1, null, 'potatoes')).toBe(173);
+  });
+
+  test('size qualifiers select the matching reference portion (#1354)', () => {
+    expect(unitToGrams(1, null, 'large orange')).toBe(184);
+    expect(unitToGrams(1, null, 'small orange')).toBe(96);
+    expect(unitToGrams(1, null, 'medium orange')).toBe(140);
+    expect(unitToGrams(1, null, 'large onion')).toBe(150);
+    expect(unitToGrams(2, null, 'large apples')).toBe(446);
+    // The longest phrase wins: a sweet potato is not a potato.
+    expect(unitToGrams(1, null, 'sweet potato')).toBe(130);
+    expect(unitToGrams(1, null, 'large sweet potato')).toBe(180);
+  });
+
+  test('a part unit is not priced as a whole fruit (#1354)', () => {
+    expect(unitToGrams(1, 'slice', 'orange')).toBeNull();
+    expect(unitToGrams(1, 'wedge', 'orange')).toBeNull();
+    expect(unitToGrams(2, 'oranges', 'orange')).toBe(280);
+  });
+
+  test('a whole item with no backstop entry still returns null (#1354)', () => {
+    expect(unitToGrams(1, null, 'dragon fruit')).toBeNull();
+    expect(unitToGrams(1, 'whole', 'starfruit')).toBeNull();
+    expect(unitToGrams(1, null, 'Broth')).toBeNull();
+  });
+
   test('returns null for count units, missing data, and bad quantities', () => {
     expect(unitToGrams(3, 'cloves')).toBeNull();
     expect(unitToGrams(1, 'piece')).toBeNull();
@@ -65,6 +105,14 @@ describe('unitToGrams with source portions (#1279)', () => {
     expect(
       unitToGrams(2, null, 'Egg', [{label: '1 egg', grams: 50}]),
     ).toBe(100);
+  });
+
+  test('source portions win over the whole-fruit backstop (#1354)', () => {
+    expect(
+      unitToGrams(1, null, 'Navel orange', [
+        {label: '1 orange', grams: 131},
+      ]),
+    ).toBe(131);
   });
 
   test('source portions win over the egg backstop', () => {
