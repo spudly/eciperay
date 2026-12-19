@@ -64,6 +64,14 @@ vi.mock('posthog-js', () => ({
   },
 }));
 
+const flushPostHogLoad = async () => {
+  // The SDK now loads through a dynamic import (#1337); a macrotask turn
+  // lets the mocked module resolve and the queued adapter calls land.
+  await new Promise<void>(resolve => {
+    setTimeout(resolve, 0);
+  });
+};
+
 describe('createDeferredWebAnalytics', () => {
   beforeEach(() => {
     posthogInit.mockClear();
@@ -77,7 +85,7 @@ describe('createDeferredWebAnalytics', () => {
     posthogLoggerWarn.mockClear();
   });
 
-  test('defers PostHog init until enabled', () => {
+  test('defers PostHog init until enabled', async () => {
     const {analytics: deferred, enablePostHog} = createDeferredWebAnalytics(
       'phc_test',
       'https://us.i.posthog.com',
@@ -94,6 +102,7 @@ describe('createDeferredWebAnalytics', () => {
     deferred.track('recipe_deleted', {recipe_id: 'recipe-1'});
     expect(posthogInit).not.toHaveBeenCalled();
     enablePostHog();
+    await flushPostHogLoad();
     deferred.track('recipe_deleted', {recipe_id: 'recipe-2'});
     deferred.reloadFeatureFlags();
     deferred.captureException(new Error('after'));
@@ -107,7 +116,7 @@ describe('createDeferredWebAnalytics', () => {
     expect(posthogInit).toHaveBeenCalledTimes(1);
   });
 
-  test('replays log lines buffered before enable and emits the pipeline-ready line (#944)', () => {
+  test('replays log lines buffered before enable and emits the pipeline-ready line (#944)', async () => {
     const {analytics: deferred, enablePostHog} = createDeferredWebAnalytics(
       'phc_test',
       'https://us.i.posthog.com',
@@ -120,6 +129,7 @@ describe('createDeferredWebAnalytics', () => {
     expect(posthogLoggerWarn).not.toHaveBeenCalled();
 
     enablePostHog();
+    await flushPostHogLoad();
     expect(posthogLoggerWarn).toHaveBeenCalledWith(
       'auth.session_restore_failed',
       {failure: 'returned_error'},
@@ -134,9 +144,10 @@ describe('createDeferredWebAnalytics', () => {
     expect(posthogLoggerWarn).toHaveBeenCalledWith('after', undefined);
   });
 
-  test('uses the default PostHog host when deferred analytics enables', () => {
+  test('uses the default PostHog host when deferred analytics enables', async () => {
     const {enablePostHog} = createDeferredWebAnalytics('phc_test', '');
     enablePostHog();
+    await flushPostHogLoad();
     expect(posthogInit).toHaveBeenCalledWith(
       'phc_test',
       expect.objectContaining({
@@ -159,7 +170,7 @@ describe('createDeferredWebAnalytics', () => {
     expect(posthogOptOutCapturing).not.toHaveBeenCalled();
   });
 
-  test('disable stops forwarding, opts the SDK out, and re-enable restores it', () => {
+  test('disable stops forwarding, opts the SDK out, and re-enable restores it', async () => {
     const {
       analytics: deferred,
       enablePostHog,
@@ -170,6 +181,7 @@ describe('createDeferredWebAnalytics', () => {
     expect(posthogOptOutCapturing).not.toHaveBeenCalled();
 
     enablePostHog();
+    await flushPostHogLoad();
     deferred.track('recipe_deleted', {recipe_id: 'recipe-1'});
     expect(posthogCapture).toHaveBeenCalledTimes(1);
     expect(posthogOptInCapturing).toHaveBeenCalledTimes(1);
@@ -198,6 +210,7 @@ describe('createDeferredWebAnalytics', () => {
     expect(posthogCapture).not.toHaveBeenCalled();
 
     enablePostHog();
+    await flushPostHogLoad();
     deferred.track('recipe_deleted', {recipe_id: 'recipe-3'});
     expect(posthogCapture).toHaveBeenCalledTimes(1);
     expect(posthogOptInCapturing).toHaveBeenCalledTimes(2);
