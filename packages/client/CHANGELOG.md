@@ -1,5 +1,11 @@
 # @eciperay/client
 
+## 1.37.6
+
+### Patch Changes
+
+- @eciperay/types@1.37.6
+
 ## 1.37.5
 
 ### Patch Changes
