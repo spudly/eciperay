@@ -61,6 +61,7 @@
     "prepare": "husky",
     "i18n:dedupe": "tsx scripts/i18nDedupeCatalogs.ts",
     "check:i18n-catalogs": "tsx scripts/checkI18nCatalogs.ts",
+    "check:stories-inventory": "tsx scripts/checkStoriesInventory.ts",
     "check-new-warnings": "spudly-tooling check-new-warnings"
   },
   "lint-staged": {

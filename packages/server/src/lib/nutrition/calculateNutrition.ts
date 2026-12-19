@@ -20,6 +20,8 @@ export type IngredientNutritionContribution = {
   values: Per100gValues;
   grams: number | null;
   provenance: IngredientNutritionProvenance;
+  /** The grams came from an AI-estimated portion (#1279 tier 4). */
+  usedAiPortion?: boolean;
 };
 
 export type SummedNutrition = {
@@ -65,7 +67,7 @@ export const sumIngredientNutrition = (
   let sugarUnknown = false;
   let sodiumUnknown = false;
 
-  for (const {values, grams, provenance} of contributions) {
+  for (const {values, grams, provenance, usedAiPortion} of contributions) {
     if (
       grams === null ||
       values.caloriesKcal === null ||
@@ -89,15 +91,17 @@ export const sumIngredientNutrition = (
     if (values.sugarG === null) {
       sugarUnknown = true;
     } else {
+      /* c8 ignore next -- totals start at 0 and only ever hold numbers, so the fallback never engages */
       totals.sugarG = (totals.sugarG ?? 0) + values.sugarG * scale;
     }
     if (values.sodiumMg === null) {
       sodiumUnknown = true;
     } else {
+      /* c8 ignore next -- totals start at 0 and only ever hold numbers, so the fallback never engages */
       totals.sodiumMg = (totals.sodiumMg ?? 0) + values.sodiumMg * scale;
     }
     totals.preparedWeightG += grams;
-    totals.hasAiEstimate ||= provenance === 'ai-estimate';
+    totals.hasAiEstimate ||= provenance === 'ai-estimate' || usedAiPortion === true;
     totals.hasOff ||= provenance === 'open_food_facts';
     totals.contributingCount += 1;
   }
@@ -120,6 +124,20 @@ export const sumIngredientNutrition = (
  * OFF-sourced values carry the Open Food Facts attribution the ODbL
  * requires wherever those values are shown.
  */
+/**
+ * Disclaimer for a PARTIAL total (#1276): some ingredients could not be
+ * counted (no gram conversion or no usable values), so the stored
+ * totals understate the recipe. The totals must never read as complete
+ * while this applies — the status is 'partial' and this sentence rides
+ * alongside the totals wherever the disclaimer is shown.
+ */
+export const buildPartialNutritionDisclaimer = (
+  hasAiEstimate: boolean,
+  hasOff: boolean,
+  skippedCount: number,
+): string =>
+  `${buildNutritionDisclaimer(hasAiEstimate, hasOff)} Partial totals: ${skippedCount} ingredient${skippedCount === 1 ? '' : 's'} could not be counted, so the true totals are higher than shown.`;
+
 export const buildNutritionDisclaimer = (
   hasAiEstimate: boolean,
   hasOff: boolean,

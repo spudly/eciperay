@@ -78,6 +78,7 @@ export const withDeterministicIngredientLinks = <T extends LinkableInput>(
   );
   const instructions = input.instructions.map((instruction, index) => {
     if ((instruction.kind ?? 'step') === 'heading') return instruction;
+    /* c8 ignore next -- matchInstructionIngredients sets an entry for every instruction, so the get always hits */
     const matched = referencesByInstructionId.get(String(index)) ?? [];
     const merged = [...(instruction.ingredientReferences ?? [])];
     for (const id of matched) {

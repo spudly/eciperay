@@ -845,6 +845,9 @@ export const handlers = [
   http.delete(`${API}/api/discovery/recipes/:id/show-less`, () =>
     HttpResponse.json(null, {status: 204}),
   ),
+  http.delete(`${API}/api/discovery/hidden/:id`, () =>
+    HttpResponse.json(null, {status: 204}),
+  ),
   http.get(`${API}/api/account/family-sharing`, () => HttpResponse.json([])),
   http.post(`${API}/api/account/family-sharing`, async ({request}) => {
     const body = (await request.json()) as {email?: string};

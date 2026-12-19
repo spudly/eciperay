@@ -600,3 +600,198 @@ describe('buildMealCookPlan', () => {
     expect(result.plan.steps).toHaveLength(2);
   });
 });
+
+describe('buildMealCookPlan uncovered paths (#1285 tranche 5)', () => {
+  test('returns 409 when a meal recipe is no longer accessible', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation(((sql: string) => {
+      if (sql.includes('from meals') && sql.includes('where id =')) {
+        return Promise.resolve(makeQueryResult([mealRow]));
+      }
+      if (sql.includes('from meal_recipes')) {
+        return Promise.resolve(makeQueryResult([mealRecipeRow]));
+      }
+      // No accessible recipe row and no share grant: the member's recipe
+      // is gone for this user.
+      return Promise.resolve(makeQueryResult([]));
+    }) as typeof mockQuery);
+
+    const result = await buildMealCookPlan(MEAL_ID, USER_ID, mockQuery);
+    expect(result).toEqual({
+      error: 'One or more recipes in this meal are no longer accessible',
+      status: 409,
+    });
+  });
+
+  test('uses an unscaled panel when the refreshed recipe reports zero servings', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation(((sql: string) => {
+      if (sql.includes('from meals') && sql.includes('where id =')) {
+        return Promise.resolve(makeQueryResult([mealRow]));
+      }
+      if (sql.includes('from meal_recipes')) {
+        return Promise.resolve(makeQueryResult([mealRecipeRow]));
+      }
+      if (sql.includes('from meal_ingredients')) {
+        return Promise.resolve(makeQueryResult([]));
+      }
+      if (sql.includes('from recipes r')) {
+        return Promise.resolve(
+          makeQueryResult([{...accessibleRecipeRow, servings: 0}]),
+        );
+      }
+      if (sql.includes('share_grants')) {
+        return Promise.resolve(emptyShareGrant);
+      }
+      if (sql.includes('from instructions')) {
+        return Promise.resolve(
+          makeQueryResult([
+            {
+              id: 'instr-1',
+              step_number: 1,
+              kind: 'step',
+              body: 'Mix dry ingredients',
+              estimated_duration_min: 10,
+              ingredient_references: ['ing-flour'],
+            },
+          ]),
+        );
+      }
+      if (sql.includes('from ingredients')) {
+        return Promise.resolve(
+          makeQueryResult([
+            {
+              id: 'ing-flour',
+              name: 'Flour',
+              quantity: 2,
+              unit: 'cups',
+              sort_order: 0,
+              kind: 'ingredient',
+            },
+          ]),
+        );
+      }
+      return Promise.resolve(makeQueryResult([]));
+    }) as typeof mockQuery);
+
+    const result = await buildMealCookPlan(MEAL_ID, USER_ID, mockQuery);
+    if ('error' in result) {
+      throw new Error(result.error);
+    }
+    // Servings 0 would divide by zero: the panel stays at recipe scale.
+    expect(result.plan.steps[0]?.ingredients).toEqual({
+      heading: 'For this step',
+      lines: ['2 cups Flour'],
+    });
+  });
+});
+
+describe('buildMealCookPlan inaccessible member (#1285 tranche 8)', () => {
+  test('returns 409 when a meal member recipe is no longer accessible', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation(((sql: string) => {
+      if (sql.includes('from meals') && sql.includes('where id =')) {
+        return Promise.resolve(makeQueryResult([mealRow]));
+      }
+      if (sql.includes('from meal_recipes')) {
+        return Promise.resolve(makeQueryResult([mealRecipeRow]));
+      }
+      if (sql.includes('from recipes r')) {
+        return Promise.resolve(makeQueryResult([]));
+      }
+      return Promise.resolve(makeQueryResult([]));
+    }) as typeof mockQuery);
+    const result = await buildMealCookPlan(MEAL_ID, USER_ID, mockQuery);
+    expect(result).toEqual({
+      error: 'One or more recipes in this meal are no longer accessible',
+      status: 409,
+    });
+  });
+});
+
+describe('buildMealCookPlan first member load (#1285 tranche 7)', () => {
+  test('returns 409 when the member recipe is already gone at the cook plan first load', async () => {
+    const mockQuery = createMockQuery();
+    let recipeLoads = 0;
+    mockQuery.mockImplementation(((sql: string) => {
+      if (sql.includes('from meals') && sql.includes('where id =')) {
+        return Promise.resolve(makeQueryResult([mealRow]));
+      }
+      if (sql.includes('from meal_recipes')) {
+        return Promise.resolve(makeQueryResult([mealRecipeRow]));
+      }
+      if (sql.includes('from meal_ingredients')) {
+        return Promise.resolve(makeQueryResult([]));
+      }
+      if (sql.includes('from recipes r')) {
+        recipeLoads += 1;
+        // Load (1) is the meal-detail member load and succeeds; load
+        // (2) is buildMealCookPlan's own first load of the member and
+        // finds the recipe already gone — the L199-204 guard.
+        return Promise.resolve(
+          recipeLoads < 2
+            ? makeQueryResult([accessibleRecipeRow])
+            : makeQueryResult([]),
+        );
+      }
+      if (sql.includes('share_grants')) {
+        return Promise.resolve(emptyShareGrant);
+      }
+      return Promise.resolve(makeQueryResult([]));
+    }) as typeof mockQuery);
+
+    const result = await buildMealCookPlan(MEAL_ID, USER_ID, mockQuery);
+    expect(result).toEqual({
+      error: 'One or more recipes in this meal are no longer accessible',
+      status: 409,
+    });
+    expect(recipeLoads).toBe(2);
+  });
+});
+
+describe('buildMealCookPlan unreferenced-panel branches (#1285 tranche 9)', () => {
+  test('tolerates an instruction whose ingredient_references is null', async () => {
+    const mockQuery = cookPlanQuery({
+      instructions: [
+        {
+          id: 'step-1',
+          step_number: 1,
+          body: 'Season the flour.',
+          estimated_duration_min: 5,
+          ingredient_references: ['ing-flour'],
+        },
+        {
+          id: 'step-2',
+          step_number: 2,
+          body: 'Rest the dough.',
+          estimated_duration_min: 10,
+          ingredient_references: null as unknown as string[],
+        },
+      ],
+      ingredients: [
+        {
+          id: 'ing-flour',
+          name: 'flour',
+          quantity: 2,
+          unit: 'cups',
+          sort_order: 0,
+          kind: 'ingredient',
+        },
+        {
+          id: 'ing-salt',
+          name: 'salt',
+          quantity: 1,
+          unit: 'tsp',
+          sort_order: 1,
+          kind: 'ingredient',
+        },
+      ],
+    });
+    const result = await buildMealCookPlan(MEAL_ID, USER_ID, mockQuery);
+    if ('error' in result) {
+      throw new Error(result.error);
+    }
+    expect(result.plan.steps).toHaveLength(2);
+    expect(result.plan.steps[1]).toHaveProperty('ingredients', null);
+  });
+});

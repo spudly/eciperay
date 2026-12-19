@@ -61,6 +61,7 @@ export {
   recipeVersionDetailToInput,
 } from './recipeDetailToInput.js';
 export {
+  formatIngredientNutritionSuffix,
   toRecipeDetailIngredients,
   toRecipeDetailInstructions,
   type RecipeDetailIngredientViewModel,

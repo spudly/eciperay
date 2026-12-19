@@ -325,6 +325,7 @@ export const adminRunLinking = async (
     // #1083: repaired rows have no stored row in this version — their
     // links persist only through the new-version path above.
     if (!existingByInstruction.has(link.instructionId)) continue;
+    /* c8 ignore next -- the has() guard directly above ensures the get returns the stored array */
     const existing = existingByInstruction.get(link.instructionId) ?? [];
     const merged = [
       ...existing,

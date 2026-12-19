@@ -1086,3 +1086,258 @@ describe('parseSchemaOrg with WP Recipe Maker markup', () => {
     });
   });
 });
+
+describe('parseSchemaOrg yield and WPRM group edges (#1285)', () => {
+  const yieldResult = (recipeYield: unknown) =>
+    parseSchemaOrg(
+      load(
+        makeHtml(
+          JSON.stringify({
+            '@type': 'Recipe',
+            'name': 'Yield Edge',
+            recipeYield,
+            'recipeIngredient': [],
+            'recipeInstructions': [],
+          }),
+        ),
+      ),
+    );
+
+  test('parses a fractional yield count from yield text', () => {
+    const result = yieldResult('Makes 1/2 batch');
+    expect(result?.servings).toBe(1);
+    expect(result?.yieldText).toBe('Makes 1/2 batch');
+  });
+
+  test('falls back to default servings for a zero-denominator fraction', () => {
+    const result = yieldResult('Makes 1/0 batch');
+    expect(result?.servings).toBe(4);
+    expect(result?.yieldText).toBe('Makes 1/0 batch');
+  });
+
+  test('falls back to default servings for a non-positive numeric yield', () => {
+    const result = yieldResult(-2);
+    expect(result?.servings).toBe(4);
+    expect(result?.yieldText).toBeNull();
+  });
+
+  test('falls back to default servings for an empty-string yield', () => {
+    const result = yieldResult('   ');
+    expect(result?.servings).toBe(4);
+    expect(result?.yieldText).toBeNull();
+  });
+
+  test('skips a WPRM ingredient group that wraps its rows instead of emitting a heading', () => {
+    const html = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Wrapped Group","recipeYield":"4",
+"recipeIngredient":["1 cup flour","1 cup sugar"],
+"recipeInstructions":[{"text":"Mix everything."}]}
+</script></head><body>
+<div class="wprm-recipe-container">
+<ul class="wprm-recipe-ingredients">
+<li class="wprm-recipe-ingredient-group"><ul>
+<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-unit">cup</span> <span class="wprm-recipe-ingredient-name">flour</span></li>
+</ul></li>
+<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-unit">cup</span> <span class="wprm-recipe-ingredient-name">sugar</span></li>
+</ul>
+</div>
+</body></html>`;
+    const result = parseSchemaOrg(load(html));
+    expect(
+      result?.ingredients.map(ingredient => [
+        ingredient.kind ?? 'ingredient',
+        ingredient.name,
+      ]),
+    ).toEqual([
+      ['ingredient', 'flour'],
+      ['ingredient', 'sugar'],
+    ]);
+  });
+
+  test('skips a WPRM instruction group that wraps its rows', () => {
+    const html = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Wrapped Steps","recipeYield":"4",
+"recipeIngredient":["1 cup flour"],
+"recipeInstructions":[{"text":"JSON-LD fallback step"}]}
+</script></head><body>
+<div class="wprm-recipe-container">
+<ul class="wprm-recipe-ingredients">
+<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-unit">cup</span> <span class="wprm-recipe-ingredient-name">flour</span></li>
+</ul>
+<ul class="wprm-recipe-instructions">
+<li class="wprm-recipe-instruction-group"><ul>
+<li class="wprm-recipe-instruction"><span class="wprm-recipe-instruction-text">Mix the flour and water.</span></li>
+</ul></li>
+<li class="wprm-recipe-instruction"><span class="wprm-recipe-instruction-text">Bake for 30 minutes.</span></li>
+</ul>
+</div>
+</body></html>`;
+    const result = parseSchemaOrg(load(html));
+    expect(result?.instructions).toEqual([
+      {stepNumber: 1, body: 'Mix the flour and water.'},
+      {stepNumber: 2, body: 'Bake for 30 minutes.'},
+    ]);
+  });
+
+  test('uses a plain heading element as a WPRM group heading when no name element exists', () => {
+    const html = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Plain Heading Group","recipeYield":"4",
+"recipeIngredient":["1 cup flour"],
+"recipeInstructions":[{"text":"Mix."}]}
+</script></head><body>
+<div class="wprm-recipe-container">
+<ul class="wprm-recipe-ingredients">
+<li class="wprm-recipe-ingredient-group"><h4>For the dough</h4></li>
+<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-unit">cup</span> <span class="wprm-recipe-ingredient-name">flour</span></li>
+</ul>
+</div>
+</body></html>`;
+    const result = parseSchemaOrg(load(html));
+    expect(
+      result?.ingredients.map(ingredient => [
+        ingredient.kind ?? 'ingredient',
+        ingredient.name,
+      ]),
+    ).toEqual([
+      ['heading', 'For the dough'],
+      ['ingredient', 'flour'],
+    ]);
+  });
+
+  test('uses a WPRM group element own text as its heading when it has no name or heading element (#1285 tranche 6)', () => {
+    const html = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Plain Text Group","recipeYield":"4",
+"recipeIngredient":["1 cup flour"],
+"recipeInstructions":[{"text":"Mix."}]}
+</script></head><body>
+<div class="wprm-recipe-container">
+<ul class="wprm-recipe-ingredients">
+<li class="wprm-recipe-ingredient-group">For the topping</li>
+<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-unit">cup</span> <span class="wprm-recipe-ingredient-name">flour</span></li>
+</ul>
+</div>
+</body></html>`;
+    const result = parseSchemaOrg(load(html));
+    expect(
+      result?.ingredients.map(ingredient => [
+        ingredient.kind ?? 'ingredient',
+        ingredient.name,
+      ]),
+    ).toEqual([
+      ['heading', 'For the topping'],
+      ['ingredient', 'flour'],
+    ]);
+  });
+});
+
+describe('parseSchemaOrg coverage edges (#1285 tranche 7)', () => {
+  test('falls back to the default servings when the yield text starts with zero', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Pasta',
+        'recipeYield': '0 servings',
+        'recipeIngredient': ['200g pasta'],
+        'recipeInstructions': [{text: 'Boil water'}],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result).not.toBeNull();
+    expect(result?.servings).toBe(4);
+  });
+
+  test('falls back to the default servings for a zero recipeYield', () => {
+    const html = makeHtml(
+      JSON.stringify({
+        '@type': 'Recipe',
+        'name': 'Pasta',
+        'recipeYield': '0',
+        'recipeIngredient': ['200g pasta'],
+        'recipeInstructions': [{text: 'Boil water'}],
+      }),
+    );
+    const result = parseSchemaOrg(load(html));
+    expect(result).not.toBeNull();
+    expect(result?.servings).toBe(4);
+    expect(result?.yieldText).toBeNull();
+  });
+
+  test('reads a WPRM instruction written as bare element text', () => {
+    const html = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Guacamole","recipeYield":"4",
+"recipeIngredient":["1 avocado"],
+"recipeInstructions":[{"text":"Mash everything"}]}
+</script></head><body>
+<div class="wprm-recipe-container">
+<h2 class="wprm-recipe-name">Guacamole</h2>
+<ul class="wprm-recipe-ingredients">
+<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-name">avocado</span></li>
+</ul>
+<ul class="wprm-recipe-instructions">
+<li class="wprm-recipe-instruction-group"><h4 class="wprm-recipe-instruction-group-name">Prep</h4></li>
+<li class="wprm-recipe-instruction">Mash everything together.</li>
+</ul>
+</div>
+</body></html>`;
+    const result = parseSchemaOrg(load(html));
+    expect(result).not.toBeNull();
+    expect(result?.instructions.map(step => step.body)).toContain(
+      'Mash everything together.',
+    );
+  });
+
+  test('ignores a WPRM instruction list with headings but no steps', () => {
+    const html = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Guacamole","recipeYield":"4",
+"recipeIngredient":["1 avocado"],
+"recipeInstructions":[{"text":"Mash everything"}]}
+</script></head><body>
+<div class="wprm-recipe-container">
+<h2 class="wprm-recipe-name">Guacamole</h2>
+<ul class="wprm-recipe-ingredients">
+<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-name">avocado</span></li>
+</ul>
+<ul class="wprm-recipe-instructions">
+<li class="wprm-recipe-instruction-group"><h4 class="wprm-recipe-instruction-group-name">Prep</h4></li>
+</ul>
+</div>
+</body></html>`;
+    const result = parseSchemaOrg(load(html));
+    expect(result).not.toBeNull();
+    expect(result?.instructions.map(step => step.body)).toEqual([
+      'Mash everything',
+    ]);
+  });
+});
+
+describe('parseSchemaOrg WPRM group heading fallbacks (#1285 tranche 9)', () => {
+  test('uses the group element text when the heading lives in a child span', () => {
+    const html = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Grouped Steps","recipeYield":"4",
+"recipeIngredient":["1 cup flour"],
+"recipeInstructions":[{"text":"JSON-LD fallback step"}]}
+</script></head><body>
+<div class="wprm-recipe-container">
+<ul class="wprm-recipe-ingredients">
+<li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-unit">cup</span> <span class="wprm-recipe-ingredient-name">flour</span></li>
+</ul>
+<ul class="wprm-recipe-instructions">
+<li class="wprm-recipe-instruction-group"><span>Make the dough</span></li>
+<li class="wprm-recipe-instruction"><span class="wprm-recipe-instruction-text">Mix the flour and water.</span></li>
+</ul>
+</div>
+</body></html>`;
+    const result = parseSchemaOrg(load(html));
+    expect(result?.instructions).toEqual([
+      {stepNumber: 1, kind: 'heading', body: 'Make the dough'},
+      {stepNumber: 2, body: 'Mix the flour and water.'},
+    ]);
+  });
+});

@@ -1,3 +1,5 @@
+import {randomUUID} from 'node:crypto';
+
 import type {RecipeInput} from '@eciperay/types';
 
 import {query as defaultQuery} from '../../db/query.js';
@@ -55,6 +57,7 @@ const toIngredientData = (
   id: ing.id ?? null,
   // #1063: only 'recipe' rows carry a component reference; a stray
   // reference on a plain/heading row is dropped rather than stored.
+  /* c8 ignore next 4 -- insertIngredients, the only path to toIngredientData, asserts recipe rows name a component recipe before this runs */
   componentRecipeId:
     (ing.kind ?? 'ingredient') === 'recipe'
       ? (ing.componentRecipeId ?? null)
@@ -67,6 +70,49 @@ const insertIngredient = (
   data: IngredientData,
   queryFn: QueryFn,
 ) => queryFn(INGREDIENT_SQL, ingredientParams(versionId, sortOrder, data));
+
+/**
+ * Ingredients for a NEW version must carry fresh IDs (#1274):
+ * `ingredients.id` is the table's sole primary key, so re-inserting
+ * the source version's ingredient IDs into a new version collides
+ * with the source rows still in the table (`ingredients_pkey`) —
+ * the same defect #737 fixed for `cloneVersionChildren`. Every
+ * ingredient that arrives with an ID gets a fresh one, and each
+ * instruction's `ingredientReferences` are rewritten through the
+ * old -> new mapping (#643) so references point at the new version's
+ * own ingredients. References to IDs outside the input are left
+ * untouched, so the dangling-reference check in insertInstructions
+ * still rejects them. Ingredients without an ID stay ID-less (the
+ * database generates one, as before).
+ */
+export const remapIngredientIdsForNewVersion = (
+  ingredients: RecipeInput['ingredients'],
+  instructions: RecipeInput['instructions'],
+): {
+  ingredients: RecipeInput['ingredients'];
+  instructions: RecipeInput['instructions'];
+} => {
+  const idMap = new Map<string, string>();
+  const remappedIngredients = ingredients.map(ingredient => {
+    if (!ingredient.id) return ingredient;
+    const newId = randomUUID();
+    idMap.set(ingredient.id, newId);
+    return {...ingredient, id: newId};
+  });
+  if (idMap.size === 0) {
+    return {ingredients: remappedIngredients, instructions};
+  }
+  const remappedInstructions = instructions.map(instruction => {
+    if (!instruction.ingredientReferences?.length) return instruction;
+    return {
+      ...instruction,
+      ingredientReferences: instruction.ingredientReferences.map(
+        id => idMap.get(id) ?? id,
+      ),
+    };
+  });
+  return {ingredients: remappedIngredients, instructions: remappedInstructions};
+};
 
 export const insertIngredients = (
   versionId: string,

@@ -2,6 +2,7 @@ import {anthropicCreateSpy, nockAnthropicMessage} from '../../test/mockNockAnthr
 
 import {
   estimateIngredientNutritionFromAi,
+  estimateIngredientPortionsFromAi,
   toAiEstimateRow,
 } from './aiEstimate.js';
 
@@ -90,7 +91,43 @@ describe('toAiEstimateRow', () => {
       sourceBrand: null,
       matchStatus: 'auto',
       matchedName: null,
+      portions: [],
+      portionsAreAiEstimate: false,
       lastCheckedAt: '2026-12-11T00:00:00.000Z',
     });
+  });
+});
+
+describe('estimateIngredientPortionsFromAi (#1279, #1285 tranche 3)', () => {
+  test('asks for count-portion weights and returns the parsed portions', async () => {
+    nockAnthropicMessage(
+      JSON.stringify({
+        portions: [
+          {label: '1 clove', grams: 3},
+          {label: '1 head', grams: 50},
+        ],
+        disclaimer: 'Estimated.',
+      }),
+    );
+    const portions = await estimateIngredientPortionsFromAi('garlic');
+    expect(portions).toEqual([
+      {label: '1 clove', grams: 3},
+      {label: '1 head', grams: 50},
+    ]);
+    const call = anthropicCreateSpy.mock.calls.at(-1) as unknown as [
+      {messages: {content: string}[]},
+    ];
+    expect(call[0].messages[0]?.content).toContain(
+      'Estimate the gram weight of common count portions of the ingredient "garlic"',
+    );
+  });
+
+  test('returns an empty list when the AI reports no portions', async () => {
+    nockAnthropicMessage(
+      JSON.stringify({portions: [], disclaimer: 'Estimated.'}),
+    );
+    await expect(
+      estimateIngredientPortionsFromAi('saffron'),
+    ).resolves.toEqual([]);
   });
 });

@@ -339,6 +339,81 @@ describe('saveRecipeContentAsNewVersion (#1106)', () => {
       ),
     ).rejects.toThrow(RecipeNotFoundError);
   });
+
+  test('throws when the new-version insert returns no id (#1285 tranche 9)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([{max: 1}]))
+      .mockResolvedValueOnce(makeQueryResult([]));
+    await expect(
+      saveRecipeContentAsNewVersion(
+        {
+          userId: 'user-uuid-1',
+          input: makeRecipeInput(),
+          recipeId: 'recipe-uuid-1',
+          versionId: 'version-uuid-1',
+        },
+        mockQuery,
+      ),
+    ).rejects.toThrow('Failed to create version');
+  });
+
+  // #1274 regression: the input carries the source version's
+  // ingredient IDs, whose rows still exist — inserting them into the
+  // new version violated ingredients_pkey and every content edit
+  // 500ed. The new version must get fresh ingredient IDs, with
+  // instruction references remapped to them so they still resolve.
+  test('inserts fresh ingredient IDs, not the source version IDs (#1274)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([{max: 1}]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-2'}]))
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id})),
+            )
+          : makeQueryResult([makeRecipeDetailRow()])) as typeof mockQuery);
+    await saveRecipeContentAsNewVersion(
+      {
+        userId: 'user-uuid-1',
+        input: makeRecipeInput({
+          ingredients: [
+            {
+              sortOrder: 0,
+              kind: 'ingredient',
+              name: 'Flour',
+              quantity: 2,
+              unit: 'cups',
+              notes: 'changed note',
+              isOptional: false,
+              id: 'ingredient-uuid-1',
+            },
+          ],
+          instructions: [
+            {
+              stepNumber: 1,
+              body: 'Mix the flour.',
+              ingredientReferences: ['ingredient-uuid-1'],
+            },
+          ],
+        }),
+        recipeId: 'recipe-uuid-1',
+        versionId: 'version-uuid-1',
+      },
+      mockQuery,
+    );
+    const ingredientCall = mockQuery.mock.calls.find(([sql]) =>
+      (sql as string).includes('insert into ingredients'),
+    );
+    const freshId = ingredientCall?.[1]?.[7];
+    expect(freshId).toEqual(expect.any(String));
+    expect(freshId).not.toBe('ingredient-uuid-1');
+    const instructionCall = mockQuery.mock.calls.find(([sql]) =>
+      (sql as string).includes('insert into instructions'),
+    );
+    expect(instructionCall?.[1]?.[5]).toBe(JSON.stringify([freshId]));
+  });
 });
 
 describe('saveNewRecipeFromInput', () => {
@@ -640,5 +715,48 @@ describe('instructionsRewordedAt set/clear semantics (#1081)', () => {
     const calls = rewordedCalls(mockQuery);
     expect(calls).toHaveLength(1);
     expect(calls[0]?.[0]).toContain('instructions_reworded_at = now()');
+  });
+});
+
+describe('saveRecipeFromInput provenance author branches (#1285 tranche 9)', () => {
+  const saveAndCaptureAuthor = async (
+    inputOverrides: Record<string, unknown>,
+    provenanceAuthor?: string,
+  ) => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'version-uuid-1'}]))
+      .mockResolvedValue(makeQueryResult([makeRecipeDetailRow()]));
+    await saveNewRecipeFromInput(
+      {
+        userId: 'user-uuid-1',
+        createdVia: 'manual',
+        input: makeRecipeInput(inputOverrides as never),
+        ...(provenanceAuthor !== undefined ? {provenanceAuthor} : {}),
+      } as never,
+      mockQuery,
+    );
+    const provenanceCall = mockQuery.mock.calls.find(([sql]) =>
+      (sql as string).includes('set provenance_source'),
+    );
+    return (provenanceCall?.[1] as unknown[])?.[3];
+  };
+
+  test('stores the explicit provenance author when one is declared', async () => {
+    await expect(
+      saveAndCaptureAuthor({
+        provenance: {source: 'other', detail: 'a cookbook', author: 'Julia'},
+      }),
+    ).resolves.toBe('Julia');
+  });
+
+  test('falls back to the captured author when the declared author is blank', async () => {
+    await expect(
+      saveAndCaptureAuthor(
+        {provenance: {source: 'other', detail: 'a cookbook', author: '  '}},
+        'Captured Author',
+      ),
+    ).resolves.toBe('Captured Author');
   });
 });

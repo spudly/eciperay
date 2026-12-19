@@ -6,11 +6,20 @@ import {
   useAuth,
   writeShoppingListCheckedKeys,
 } from '@eciperay/client';
-import {useQuery, useQueryClient} from '@tanstack/react-query';
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {
+  QueryErrorResetBoundary,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
+import {Suspense, useCallback, useEffect, useRef, useState} from 'react';
 import {useParams} from 'react-router-dom';
 
+import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
+import {RouteErrorView} from '../components/RouteErrorView.js';
 import {eciperay} from '../lib/api.js';
+
+/* c8 ignore next -- the loading and no-planId views render no checkable rows (skeleton rows / the empty state), so this noop toggle never fires */
+const noopToggleLine = () => undefined;
 
 type ContentProps = {
   planId: string;
@@ -47,12 +56,20 @@ const ShoppingListPageContent = ({
     [userId, planId],
   );
 
-  const {data, dataUpdatedAt, isLoading} = useQuery({
+  // The page's one read, converted to `useSuspenseQuery` (#1229
+  // tranche 2). The old `enabled: planId.length > 0` gate is
+  // restructured, not swapped: the host renders this content
+  // component only when the route carries a planId (a conditionally
+  // rendered child), so the hook itself is ungated. The
+  // shopping-list SSR loader prefetches the same key, so a
+  // server-rendered arrival settles from the dehydrated cache
+  // without suspending, and a failure throws to the section's
+  // QueryErrorBoundary in the host.
+  const {data, dataUpdatedAt} = useSuspenseQuery({
     queryKey: queryKeys.mealPlanShoppingList(planId),
     queryFn: () => eciperay.mealPlans.shoppingList(planId),
-    enabled: planId.length > 0,
   });
-  const lines = data ?? [];
+  const lines = data;
 
   const checkedKeysRef = useRef(checkedKeys);
   // Synced in an effect (not during render, which React may discard or
@@ -91,7 +108,6 @@ const ShoppingListPageContent = ({
       queryClient.getQueryState(queryKeys.mealPlanShoppingList(planId))
         ?.dataUpdateCount ?? 0;
     if (
-      !data ||
       dataUpdateCount <= initialDataUpdateCount ||
       lastPrunedAtRef.current === dataUpdatedAt
     ) {
@@ -125,7 +141,7 @@ const ShoppingListPageContent = ({
 
   return (
     <ShoppingListPageView
-      loading={isLoading}
+      loading={false}
       lines={lines.map(line => ({
         key: line.key,
         name: line.name,
@@ -173,28 +189,66 @@ export const ShoppingListPage = () => {
   // storage key settles: the baseline must predate any fetch the first
   // content mount starts, even if that mount is replaced before the
   // fetch lands. Rebased if the route's plan changes under a mounted
-  // page (the render-phase setState pattern).
+  // page. The capture lives in a ref, not render-phase state (#1229
+  // tranche 2): under Suspense, the render that first sees a new
+  // planId suspends in the content below and is discarded and
+  // replayed once the fetch lands — a render-phase setState replays
+  // with it and would capture the POST-fetch count as the baseline
+  // (the new plan's first fetch would never count as a fetch, and
+  // its stale checks would never prune). A ref write from that first
+  // render survives on this outer instance, which never unmounts
+  // across the replay, and the planId guard keeps the replay from
+  // overwriting it.
   const queryClient = useQueryClient();
-  const [baseline, setBaseline] = useState(() => ({
-    planId,
-    count:
-      queryClient.getQueryState(queryKeys.mealPlanShoppingList(planId))
-        ?.dataUpdateCount ?? 0,
-  }));
-  if (baseline.planId !== planId) {
-    setBaseline({
+  const baselineRef = useRef<{planId: string; count: number} | null>(null);
+  if (!baselineRef.current || baselineRef.current.planId !== planId) {
+    baselineRef.current = {
       planId,
       count:
         queryClient.getQueryState(queryKeys.mealPlanShoppingList(planId))
           ?.dataUpdateCount ?? 0,
-    });
+    };
+  }
+  const baseline = baselineRef.current;
+  // No planId, no read: the old query's `enabled` gate rendered
+  // the empty list view, and the restructured form keeps that —
+  // the suspense content below is rendered only with a planId
+  // (#1229 constraint: no gated suspense queries).
+  if (planId.length === 0) {
+    return (
+      <ShoppingListPageView loading={false} lines={[]} onToggleLine={noopToggleLine} />
+    );
   }
   return (
-    <ShoppingListPageContent
-      key={storageKey}
-      planId={planId}
-      userId={userId}
-      initialDataUpdateCount={baseline.count}
-    />
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={retry => (
+            <RouteErrorView
+              isNotFound={false}
+              action={{label: 'Try again', onPress: retry}}
+            />
+          )}
+        >
+          <Suspense
+            fallback={
+              <ShoppingListPageView
+                loading
+                lines={[]}
+                onToggleLine={noopToggleLine}
+              />
+            }
+          >
+            <ShoppingListPageContent
+              key={storageKey}
+              planId={planId}
+              userId={userId}
+              initialDataUpdateCount={baseline.count}
+            />
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
   );
 };

@@ -1,4 +1,5 @@
-import {eciperayTamaguiConfig, eciperayVoice} from '@eciperay/client';
+import {eciperayTamaguiConfig} from '@eciperay/client/tamaguiConfig';
+import {eciperayVoice} from '@eciperay/client/voice';
 import {I18nProvider} from '@lingui/react';
 import {VoiceProvider} from '@spudly/ui';
 import type {Preview} from '@storybook/react-native';
@@ -11,6 +12,15 @@ import {createI18n} from '../src/i18n/i18n';
 // (i18n → voice → Tamagui), minus the app-only providers (navigation,
 // auth, analytics, react-query). The Tamagui config is the hosts'
 // single config from @eciperay/client (#673).
+//
+// The config and voice are imported through the @eciperay/client
+// subpath exports, NOT the package barrel (#1321): the barrel pulls
+// every page, fixture, and the Supabase client graph into the bundle
+// graph that must execute before Storybook's websocket channel is
+// created, and Chromatic gives the app 15 seconds to connect — the
+// barrel graph was the boot cost that timed both RouteErrorPage
+// stories out. The subpaths load only the leaf modules the preview
+// actually uses.
 const i18n = createI18n('en-US');
 
 const preview: Preview = {

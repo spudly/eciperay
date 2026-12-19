@@ -502,6 +502,38 @@ describe('nutritionFromMembers', () => {
     expect(nutrition.calories).toBeGreaterThan(0);
   });
 
+  test('falls back to eaten servings, then one, when nothing is cooked (#1285 tranche 6)', () => {
+    const base = {
+      name: 'Rice',
+      quantity: 2,
+      unit: 'cups',
+      sortOrder: 0,
+      satietyScore: 60,
+      nutritionStatus: 'ready' as const,
+      calories: 200,
+      proteinG: 4,
+      carbsG: 44,
+      fatG: 1,
+      fiberG: 1,
+      sugarG: 0,
+      sodiumMg: 5,
+      preparedWeightG: 300,
+    };
+    // Cook 0 / eat 2: the eaten count is the portion's recipe servings.
+    expect(
+      nutritionFromMembers([], new Map(), [
+        {...base, servingsToCook: 0, servingsToEat: 2},
+      ]).calories,
+    ).toBe(400);
+    // Cook 0 / eat 0: the recipe-servings basis falls back to a single
+    // serving, and with nothing eaten the contribution is zero.
+    expect(
+      nutritionFromMembers([], new Map(), [
+        {...base, servingsToCook: 0, servingsToEat: 0},
+      ]).calories,
+    ).toBe(0);
+  });
+
   test('scales direct ingredients by their own entry-level servings', () => {
     const nutrition = nutritionFromMembers([], new Map(), [
       {
@@ -627,5 +659,32 @@ describe('nutritionFromMembers', () => {
       preparedWeightG: 75,
       status: 'ready',
     });
+  });
+});
+
+describe('listMealsForUser memberless meals (#1285 tranche 8)', () => {
+  test('a meal with ingredients but no member recipes still lists', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation(((sql: string) => {
+      if (sql.includes('from meal_recipes')) {
+        return Promise.resolve(makeQueryResult([]));
+      }
+      if (sql.includes('from meal_ingredients')) {
+        return Promise.resolve(makeQueryResult([mealIngredientRow]));
+      }
+      if (sql.includes('from meals')) {
+        return Promise.resolve(makeQueryResult([mealRow]));
+      }
+      if (sql.includes('from recipes r')) {
+        return Promise.resolve(makeQueryResult([accessibleRecipeRow]));
+      }
+      if (sql.includes('share_grants')) {
+        return Promise.resolve(emptyShareGrant);
+      }
+      return Promise.resolve(makeQueryResult([]));
+    }) as typeof mockQuery);
+    const meals = await listMealsForUser(USER_ID, mockQuery);
+    expect(meals).toHaveLength(1);
+    expect(meals[0]?.title).toBe('Sunday Dinner');
   });
 });

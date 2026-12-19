@@ -1,4 +1,4 @@
-import {RouteErrorPage} from '@eciperay/client';
+import {RouteErrorPage} from '@eciperay/client/RouteErrorPage';
 import type {Meta, StoryObj} from '@storybook/react-native';
 
 /**

@@ -51,3 +51,16 @@ describe('generateRecipeDescription', () => {
     ).rejects.toThrow('Unexpected Claude response');
   });
 });
+
+describe('generateRecipeDescription timing branches (#1285 tranche 9)', () => {
+  test('includes the total time when only totalTimeMin is supplied', async () => {
+    nockAnthropicMessage('A weeknight traybake, ready in half an hour.');
+    const description = await generateRecipeDescription({
+      title: 'Traybake',
+      ingredients: ['potatoes'],
+      instructions: ['Roast everything'],
+      totalTimeMin: 30,
+    });
+    expect(description).toBe('A weeknight traybake, ready in half an hour.');
+  });
+});

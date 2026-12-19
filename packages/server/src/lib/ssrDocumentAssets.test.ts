@@ -75,6 +75,15 @@ describe('loadSsrDocumentAssets', () => {
     });
   });
 
+  test('falls back to the default dist path when no template path is set (#1285 tranche 6)', async () => {
+    delete process.env['SSR_DOCUMENT_TEMPLATE_PATH'];
+    resetSsrDocumentAssetsCache();
+
+    // No web dist build exists in the test environment, so the default
+    // path is unreadable and the loader answers null.
+    await expect(loadSsrDocumentAssets()).resolves.toBeNull();
+  });
+
   test('returns null when the document cannot be read', async () => {
     process.env['SSR_DOCUMENT_TEMPLATE_PATH'] = fileURLToPath(
       new URL('../test/fixtures/does-not-exist.html', import.meta.url),

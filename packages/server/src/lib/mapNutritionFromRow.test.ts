@@ -61,6 +61,28 @@ describe('mapNutritionSummary', () => {
       fiberG: null,
     });
   });
+
+  test('rounds raw stored floats to label precision (#1271)', () => {
+    expect(
+      mapNutritionSummary({
+        calories: 35.3,
+        protein_g: 8.64,
+        carbs_g: 0.075,
+        fat_g: 0.000625,
+        fiber_g: 1.26,
+        satiety_score: 50,
+        nutrition_status: 'ready',
+      }),
+    ).toEqual({
+      satietyScore: 50,
+      nutritionStatus: 'ready',
+      calories: 35,
+      proteinG: 8.6,
+      carbsG: 0.1,
+      fatG: 0,
+      fiberG: 1.3,
+    });
+  });
 });
 
 describe('mapNutritionInfoFromDetailRow', () => {

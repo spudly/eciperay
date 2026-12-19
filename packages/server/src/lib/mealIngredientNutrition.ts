@@ -11,7 +11,7 @@ import {
   resolveIngredientNutrition,
   type ResolvedIngredientNutrition,
 } from './nutrition/ingredientNutritionCache.js';
-import {unitToGrams} from './nutrition/unitToGrams.js';
+import {resolveIngredientGrams} from './nutrition/unitToGrams.js';
 import {calculateSatiety} from './satiety.js';
 
 type QueryFn = typeof defaultQuery;
@@ -91,14 +91,19 @@ export const estimateMealIngredientNutrition = async (
     }
     const resolve = deps.resolve ?? resolveIngredientNutrition;
     const resolved = await resolve(ingredient.name, queryFn);
+    const resolution = resolveIngredientGrams(
+      ingredient.quantity ?? null,
+      ingredient.unit ?? null,
+      ingredient.name,
+      resolved.row.portions,
+      resolved.row.portionsAreAiEstimate,
+    );
     const totals = sumIngredientNutrition([
       {
         values: resolved.row,
-        grams: unitToGrams(
-          ingredient.quantity ?? null,
-          ingredient.unit ?? null,
-        ),
+        grams: resolution.grams,
         provenance: resolved.row.provenance,
+        usedAiPortion: resolution.usedAiPortion,
       },
     ]);
     if (totals.contributingCount === 0) {

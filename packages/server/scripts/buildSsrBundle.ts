@@ -138,6 +138,13 @@ const viteEnvKeys = [
   'VITE_APP_VERSION',
 ];
 const envDefine: Record<string, string> = {
+  // Without this, every `process.env.NODE_ENV` check in the bundled graph
+  // stays a runtime lookup that is unset when the server loads the bundle,
+  // so React (and other libraries with dev/prod branches) load their
+  // development builds alongside — or instead of — the production ones:
+  // the first render grew the server by ~550MB RSS (#1266). Defining it
+  // at bundle time lets esbuild drop the dev branches entirely.
+  'process.env.NODE_ENV': '"production"',
   'import.meta.env.MODE': '"production"',
   'import.meta.env.DEV': 'false',
   'import.meta.env.PROD': 'true',

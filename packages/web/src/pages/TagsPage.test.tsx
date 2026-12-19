@@ -243,6 +243,37 @@ describe('TagsPage', () => {
     expect(screen.queryByDisplayValue('Supper')).not.toBeInTheDocument();
   });
 
+  test('a failed tags fetch shows the error view, and Try again recovers (#1229)', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    let fetches = 0;
+    server.use(
+      http.get(`${API}/api/tags`, () => {
+        fetches += 1;
+        if (fetches === 1) {
+          return HttpResponse.json({error: 'Server error'}, {status: 500});
+        }
+        return HttpResponse.json([]);
+      }),
+    );
+    await renderWithProviders(<TagsPage />);
+    expect(
+      await screen.findByText('Something went wrong'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Try again'));
+    // The retry resets the failed query and remounts the section:
+    // the error view leaves and the (empty) tags page renders —
+    // its create form is interactive again.
+    await waitFor(() => {
+      expect(screen.queryByText('Something went wrong')).toBeNull();
+    });
+    expect(screen.getByPlaceholderText('Tag name')).toBeInTheDocument();
+    consoleError.mockRestore();
+  });
+
   test('a failed create shows the page error and keeps the typed name', async () => {
     server.use(
       http.post(`${API}/api/tags`, () =>

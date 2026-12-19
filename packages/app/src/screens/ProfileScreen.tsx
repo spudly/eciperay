@@ -116,6 +116,41 @@ export const ProfileScreen = () => {
     },
   });
 
+  // --- Hidden recipes (#794 R1) ---
+  const hiddenUserId = session?.user?.id ?? 'anonymous';
+  const [hiddenError, setHiddenError] = useState<string | null>(null);
+
+  const {
+    data: hiddenEntries = [],
+    isLoading: hiddenLoading,
+    isError: hiddenLoadFailed,
+    error: hiddenLoadError,
+  } = useQuery({
+    queryKey: queryKeys.hiddenRecipes(hiddenUserId),
+    queryFn: () => eciperay.discovery.listHidden(),
+  });
+
+  const unhideMutation = useMutation({
+    mutationFn: (recipeId: string) => eciperay.discovery.unhide(recipeId),
+    onSuccess: () => {
+      setHiddenError(null);
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.hiddenRecipes(hiddenUserId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.savedRecipes(hiddenUserId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.discoveryFeed(hiddenUserId),
+      });
+      // The unhide restores the recipe to discovery surfaces.
+      void queryClient.invalidateQueries({queryKey: ['publicRecipeDiscovery']});
+    },
+    onError: error => {
+      setHiddenError(errorMessage(error));
+    },
+  });
+
   // --- Family sharing (#617) ---
   const familySharingUserId = session?.user?.id ?? 'anonymous';
   const [familyEmail, setFamilyEmail] = useState('');
@@ -245,6 +280,24 @@ export const ProfileScreen = () => {
         error: showLessError,
         onUndo: sourceRecipeId => {
           undoShowLessMutation.mutate(sourceRecipeId);
+        },
+      }}
+      hiddenRecipes={{
+        entries: hiddenEntries.map(entry => ({
+          recipeId: entry.recipeId,
+          title: entry.title,
+        })),
+        loading: hiddenLoading,
+        loadFailed: hiddenLoadFailed,
+        loadFailedMessage: hiddenLoadFailed
+          ? `Could not load your hidden recipes: ${errorMessage(hiddenLoadError)}. Reload the page to try again.`
+          : undefined,
+        unhidingId: unhideMutation.isPending
+          ? unhideMutation.variables
+          : null,
+        error: hiddenError,
+        onUnhide: recipeId => {
+          unhideMutation.mutate(recipeId);
         },
       }}
       familySharing={{

@@ -302,3 +302,34 @@ describe('MealsHubPage', () => {
     });
   });
 });
+
+describe('MealsHubPage suspense error contract (#1229 tranche 2)', () => {
+  test('a failed hub fetch shows the error view, and Try again recovers', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    let fetches = 0;
+    server.use(
+      http.get('http://localhost:8080/api/meals', () => {
+        fetches += 1;
+        if (fetches === 1) {
+          return HttpResponse.json({error: 'Server error'}, {status: 500});
+        }
+        return HttpResponse.json([makeMealSummary()]);
+      }),
+      http.get('http://localhost:8080/api/meal-plans', () =>
+        HttpResponse.json([makeMealPlanSummary()]),
+      ),
+    );
+    await renderWithProviders(<MealsHubPage />);
+    expect(
+      await screen.findByText('Something went wrong'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Try again'));
+    await waitFor(() => {
+      expect(screen.queryByText('Something went wrong')).toBeNull();
+    });
+    expect(await screen.findByText('Sunday Dinner')).toBeInTheDocument();
+    consoleError.mockRestore();
+  });
+});

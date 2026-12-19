@@ -1,4 +1,4 @@
-import {unitToGrams} from './unitToGrams.js';
+import {resolveIngredientGrams, unitToGrams} from './unitToGrams.js';
 
 describe('unitToGrams', () => {
   test('converts weight units exactly', () => {
@@ -18,6 +18,12 @@ describe('unitToGrams', () => {
     expect(unitToGrams(1, 'l')).toBe(1000);
   });
 
+  test('counts a standard large egg at 50 g for count lines (#1276)', () => {
+    expect(unitToGrams(1, null, 'Egg')).toBe(50);
+    expect(unitToGrams(2, 'eggs', 'Eggs')).toBe(100);
+    expect(unitToGrams(1, null, 'Broth')).toBeNull();
+  });
+
   test('returns null for count units, missing data, and bad quantities', () => {
     expect(unitToGrams(3, 'cloves')).toBeNull();
     expect(unitToGrams(1, 'piece')).toBeNull();
@@ -25,5 +31,95 @@ describe('unitToGrams', () => {
     expect(unitToGrams(null, 'g')).toBeNull();
     expect(unitToGrams(0, 'g')).toBeNull();
     expect(unitToGrams(-1, 'g')).toBeNull();
+  });
+});
+
+describe('unitToGrams with source portions (#1279)', () => {
+  test('resolves slices from the matched branded entry portion (Sola bread case)', () => {
+    expect(
+      unitToGrams(2, 'slices', 'Sola bread', [{label: '1 slice', grams: 28}]),
+    ).toBe(56);
+    expect(
+      unitToGrams(2, 'slice', 'Sola bread', [
+        {label: '1 slice (28 g)', grams: 28},
+      ]),
+    ).toBe(56);
+  });
+
+  test('resolves garlic cloves from USDA portion data', () => {
+    expect(
+      unitToGrams(3, 'cloves', 'Garlic', [
+        {label: '1 clove', grams: 3},
+        {label: '1 tsp', grams: 2.8},
+      ]),
+    ).toBe(9);
+  });
+
+  test('comma-qualified labels match their head word', () => {
+    expect(
+      unitToGrams(2, 'slices', 'Bread', [{label: 'slice, large', grams: 32}]),
+    ).toBe(64);
+  });
+
+  test('a unit-less line uses the portion named for the ingredient', () => {
+    expect(
+      unitToGrams(2, null, 'Egg', [{label: '1 egg', grams: 50}]),
+    ).toBe(100);
+  });
+
+  test('source portions win over the egg backstop', () => {
+    expect(
+      unitToGrams(1, null, 'Egg', [{label: '1 egg', grams: 44}]),
+    ).toBe(44);
+  });
+
+  test('skips portions without a usable gram weight', () => {
+    expect(
+      unitToGrams(2, 'slices', 'Bread', [
+        {label: '1 slice', grams: 0},
+        {label: '1 slice', grams: Number.NaN},
+        {label: '1 slice', grams: 30},
+      ]),
+    ).toBe(60);
+  });
+
+  test('still returns null when no portion matches the unit', () => {
+    expect(
+      unitToGrams(3, 'cloves', 'Garlic', [{label: '1 head', grams: 50}]),
+    ).toBeNull();
+    expect(unitToGrams(3, 'cloves', 'Garlic', [])).toBeNull();
+  });
+
+  test('resolveIngredientGrams flags AI-estimated portions', () => {
+    expect(
+      resolveIngredientGrams(2, 'slices', 'Bread', [{label: '1 slice', grams: 25}], true),
+    ).toEqual({grams: 50, usedAiPortion: true});
+    expect(
+      resolveIngredientGrams(2, 'slices', 'Bread', [{label: '1 slice', grams: 25}], false),
+    ).toEqual({grams: 50, usedAiPortion: false});
+    expect(
+      resolveIngredientGrams(100, 'g', 'Bread', [{label: '1 slice', grams: 25}], true),
+    ).toEqual({grams: 100, usedAiPortion: false});
+  });
+});
+
+describe('resolveIngredientGrams portion-label edges (#1285 tranche 7)', () => {
+  test('a portion label that is only a parenthetical carries no unit key and is skipped', () => {
+    expect(
+      resolveIngredientGrams(2, 'slices', 'Bread', [
+        {label: '(large)', grams: 10},
+        {label: '1 slice', grams: 25},
+      ]),
+    ).toEqual({grams: 50, usedAiPortion: false});
+  });
+
+  test('a unit-less line whose sole portion has no grams resolves to null', () => {
+    const portion = {label: '1 wedge'} as unknown as {
+      label: string;
+      grams: number;
+    };
+    expect(
+      resolveIngredientGrams(1, null, 'Melon', [portion]),
+    ).toEqual({grams: null, usedAiPortion: false});
   });
 });

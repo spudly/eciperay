@@ -181,22 +181,23 @@ const SignedInRecipesPage = () => {
   // Filter persistence across back-navigation (#468, Stephen's spec):
   // the browse entry's location state carries the filter values, so
   // leaving for a recipe and pressing Back returns to this entry —
-  // and this mount — with its state intact. Capture the saved values
-  // once, at mount, and seed the filter state from them; later mounts
-  // of this same entry (Back) re-read the then-current state.
-  const [initialFilterValues] = useState(() =>
-    parseRecipeListFilterValues(location.state),
-  );
-  const {filters, controls, values} = useRecipeListFilters({
-    initialValues: initialFilterValues,
-  });
-  // Own-library browse mode (#794 tranche 3 host adoption): seeded
-  // from the same location-state entry as the filters (#468 — the
-  // mode rides alongside them under its own key, parsed by the
-  // client's defensive parser) and written back with them below.
-  const [browseMode, setBrowseMode] = useState<RecipeBrowseMode>(
-    () => parseRecipeBrowseMode(location.state) ?? 'all',
-  );
+  // and this mount — with its state intact. The saved values are
+  // applied by the mount effect below, NOT seeded into the first
+  // render: location state is history-entry data a server request
+  // cannot carry, so a document load on an entry carrying saved
+  // filters would hydrate with state the server never rendered
+  // (#1317, React error #418 — the #1268 pattern). The first render
+  // uses server-visible inputs only (defaults, plus `q` via the
+  // seeding effect below); the mount effect then applies any saved
+  // values, and later mounts of this same entry (Back) re-read the
+  // then-current state.
+  const {filters, controls, values} = useRecipeListFilters();
+  // Own-library browse mode (#794 tranche 3 host adoption): it rides
+  // in the same location-state entry as the filters (#468, under its
+  // own key, parsed by the client's defensive parser), so it follows
+  // the same rule — first render is the server-visible default, and
+  // the mount effect below applies any saved mode.
+  const [browseMode, setBrowseMode] = useState<RecipeBrowseMode>('all');
   const browseModeRef = useRef(browseMode);
   useEffect(() => {
     browseModeRef.current = browseMode;
@@ -219,6 +220,43 @@ const SignedInRecipesPage = () => {
   useEffect(() => {
     controlsRef.current = controls;
   });
+  // Apply this entry's saved filter values + browse mode once, on
+  // mount (#1317): they were deliberately kept out of the first
+  // render above so server and client agree at hydration; this
+  // effect runs only on the client, after hydration. The entry's
+  // state at mount is captured in a ref so later navigations (which
+  // have their own seeding/restore effects below) never re-apply it.
+  const mountLocationStateRef = useRef(location.state);
+  useEffect(() => {
+    const saved = parseRecipeListFilterValues(mountLocationStateRef.current);
+    const savedMode = parseRecipeBrowseMode(mountLocationStateRef.current);
+    if (savedMode) {
+      setBrowseMode(savedMode);
+    }
+    if (!saved) {
+      return;
+    }
+    const restored: RecipeListFilterValues = {
+      search: '',
+      ingredient: '',
+      minCalories: '',
+      maxCalories: '',
+      minSatiety: '',
+      maxSatiety: '',
+      sort: 'newest',
+      sortDir: 'desc',
+      ...saved,
+    };
+    const c = controlsRef.current;
+    c.onSearchChange(restored.search);
+    c.onIngredientChange(restored.ingredient);
+    c.onMinCaloriesChange(restored.minCalories);
+    c.onMaxCaloriesChange(restored.maxCalories);
+    c.onMinSatietyChange(restored.minSatiety);
+    c.onMaxSatietyChange(restored.maxSatiety);
+    c.onSortChange(restored.sort);
+    c.onSortDirChange(restored.sortDir);
+  }, []);
   // Seed on every navigation (location.key), not only when the term
   // changes: re-submitting the same header term after editing the
   // page search must re-apply it, and clearing the header search
@@ -998,17 +1036,18 @@ const toPublicItem = (recipe: PublicRecipeDiscoveryItem) => {
 const PublicRecipesPage = () => {
   const {i18n} = useLingui();
   const location = useLocation();
-  // Saved filter state (#468) seeds the public host the same way it
-  // seeds the signed-in host: non-search filters have no page UI
-  // (#806), so location state is their only arrival path — without
-  // this seeding the filter empty-message below could never render
-  // for a signed-out viewer (#845).
-  const [initialFilterValues] = useState(() =>
-    parseRecipeListFilterValues(location.state),
-  );
+  // Saved filter state (#468) reaches the public host the same way
+  // it reaches the signed-in host: non-search filters have no page
+  // UI (#806), so location state is their only arrival path —
+  // without it the filter empty-message below could never render
+  // for a signed-out viewer (#845). Like the signed-in host, the
+  // saved values are applied by a mount effect, NOT seeded into
+  // the first render: location state is history-entry data a
+  // server request cannot carry, so seeding it would hydrate with
+  // state the server never rendered (#1317, React error #418 —
+  // the #1268 pattern).
   const {filters, controls} = useRecipeListFilters({
     defaultSort: 'newest',
-    initialValues: initialFilterValues,
   });
   // Seed the search from the header search's `q` param (#806): the
   // shell renders its search for signed-out viewers too, and its
@@ -1025,6 +1064,42 @@ const PublicRecipesPage = () => {
   useEffect(() => {
     onSearchChangeRef.current(headerSearch);
   }, [headerSearch]);
+  // Apply this entry's saved filter values once, on mount (#1317 —
+  // see the seeding note above). Defined after the `q` seeding
+  // effect so the entry's saved values, search included, win on
+  // mount over the header term, exactly as the first-render
+  // seeding they replace did.
+  const controlsRef = useRef(controls);
+  useEffect(() => {
+    controlsRef.current = controls;
+  });
+  const mountLocationStateRef = useRef(location.state);
+  useEffect(() => {
+    const saved = parseRecipeListFilterValues(mountLocationStateRef.current);
+    if (!saved) {
+      return;
+    }
+    const restored: RecipeListFilterValues = {
+      search: '',
+      ingredient: '',
+      minCalories: '',
+      maxCalories: '',
+      minSatiety: '',
+      maxSatiety: '',
+      sort: 'newest',
+      sortDir: 'desc',
+      ...saved,
+    };
+    const c = controlsRef.current;
+    c.onSearchChange(restored.search);
+    c.onIngredientChange(restored.ingredient);
+    c.onMinCaloriesChange(restored.minCalories);
+    c.onMaxCaloriesChange(restored.maxCalories);
+    c.onMinSatietyChange(restored.minSatiety);
+    c.onMaxSatietyChange(restored.maxSatiety);
+    c.onSortChange(restored.sort);
+    c.onSortDirChange(restored.sortDir);
+  }, []);
 
   const {
     data,

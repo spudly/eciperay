@@ -6,7 +6,11 @@ import {
   ComponentReferenceMissingError,
   expandRecipeIngredients,
   findComponentCycle,
+  loadComponentParents,
+  loadComponentRecipeMap,
+  markReferencingParentsNutritionPending,
   prepareComponentReferenceRows,
+  scheduleReferencingParentsNutritionPending,
   resolverFromComponentMap,
   type ComponentRecipeLike,
 } from './expandComponentIngredients.js';
@@ -327,5 +331,234 @@ describe('server expansion — shared vectors with the client suite', () => {
       name: 'Yogurt Ranch Dressing',
       reason: 'missing',
     });
+  });
+});
+
+describe('expandComponentIngredients coverage edges (#1285)', () => {
+  test('prepareComponentReferenceRows passes plain rows through alongside a recipe row', async () => {
+    const plain: IngredientInput = {
+      sortOrder: 1,
+      kind: 'ingredient',
+      name: 'Salt',
+      quantity: 1,
+      unit: 'tsp',
+      notes: null,
+      isOptional: false,
+      componentRecipeId: null,
+    };
+    const rows = await prepareComponentReferenceRows(
+      'parent',
+      [recipeRow(), plain],
+      'owner-1',
+      fakeQuery({dressing: ownDressing}),
+    );
+    expect(rows[1]).toEqual(plain);
+    expect(rows[0]).toMatchObject({name: 'Yogurt Ranch Dressing', unit: null});
+  });
+
+  test('prepareComponentReferenceRows accepts a bare-array graph query result', async () => {
+    const arrayQuery = (async (sql: string, params: unknown[]) => {
+      const id = params[0] as string;
+      if (sql.includes('owner_user_id')) {
+        const row = {dressing: ownDressing}[id];
+        return {rows: row ? [row] : []};
+      }
+      // rowsOf must also accept a driver result shaped as a bare array.
+      return [];
+    }) as never;
+    const rows = await prepareComponentReferenceRows(
+      'parent',
+      [recipeRow()],
+      'owner-1',
+      arrayQuery,
+    );
+    expect(rows[0]).toMatchObject({name: 'Yogurt Ranch Dressing'});
+  });
+
+  test('loadComponentRecipeMap loads nested components once and skips already-loaded ids', async () => {
+    const componentRow = (
+      recipeId: string,
+      title: string,
+      nestedId: string | null,
+    ) => ({
+      recipe_id: recipeId,
+      title,
+      servings: 2,
+      ingredient_id: `${recipeId}-ing`,
+      sort_order: 0,
+      kind: 'recipe',
+      name: title,
+      quantity: 1,
+      unit: null,
+      notes: null,
+      is_optional: false,
+      component_recipe_id: nestedId,
+    });
+    const data: Record<string, Record<string, unknown>[]> = {
+      // A nests B; B nests C. Roots already include B, so the second
+      // frontier visit to B must be skipped, and C loads exactly once.
+      a: [componentRow('a', 'A', 'b')],
+      b: [componentRow('b', 'B', 'c')],
+      c: [
+        {
+          ...componentRow('c', 'C', null),
+          kind: 'ingredient',
+          component_recipe_id: null,
+        },
+      ],
+    };
+    const counts: Record<string, number> = {};
+    const query = (async (_sql: string, params: unknown[]) => {
+      const id = params[0] as string;
+      counts[id] = (counts[id] ?? 0) + 1;
+      return {rows: data[id] ?? []};
+    }) as never;
+    const map = await loadComponentRecipeMap(
+      [{componentRecipeId: 'a'}, {componentRecipeId: 'b'}],
+      'owner-1',
+      query,
+    );
+    expect([...map.keys()].sort()).toEqual(['a', 'b', 'c']);
+    expect(counts).toEqual({a: 1, b: 1, c: 1});
+  });
+
+  test('scheduleReferencingParentsNutritionPending swallows a failed stale-marking outside Jest', async () => {
+    const originalWorkerId = process.env['JEST_WORKER_ID'];
+    delete process.env['JEST_WORKER_ID'];
+    const originalSetImmediate = global.setImmediate;
+    let deferred: (() => void) | undefined;
+    global.setImmediate = ((callback: () => void) => {
+      deferred = callback;
+      return 0;
+    }) as never;
+    try {
+      const failingQuery = (async () => {
+        throw new Error('db down');
+      }) as never;
+      scheduleReferencingParentsNutritionPending('dressing', failingQuery);
+      expect(deferred).toBeDefined();
+      deferred?.();
+      // Let the rejected promise settle into the catch handler.
+      await new Promise(resolve => {
+        originalSetImmediate(resolve);
+      });
+    } finally {
+      global.setImmediate = originalSetImmediate;
+      if (originalWorkerId !== undefined) {
+        process.env['JEST_WORKER_ID'] = originalWorkerId;
+      }
+    }
+  });
+});
+
+describe('component map and parent helpers (#1285 tranche 7)', () => {
+  test('loadComponentRecipeMap skips a component whose recipe row is gone', async () => {
+    const query = (async () => ({rows: []})) as never;
+    const map = await loadComponentRecipeMap(
+      [{componentRecipeId: 'gone'}],
+      'owner-1',
+      query,
+    );
+    expect(map.size).toBe(0);
+  });
+
+  test('loadComponentParents maps the parent rows', async () => {
+    const query = (async () => ({
+      rows: [
+        {recipe_id: 'parent-1', title: 'Tacos'},
+        {recipe_id: 'parent-2', title: 'Bowls'},
+      ],
+    })) as never;
+    await expect(
+      loadComponentParents('dressing', 'owner-1', query),
+    ).resolves.toEqual([
+      {recipeId: 'parent-1', title: 'Tacos'},
+      {recipeId: 'parent-2', title: 'Bowls'},
+    ]);
+  });
+
+  test('markReferencingParentsNutritionPending runs the stale-marking update', async () => {
+    const seen: unknown[][] = [];
+    const query = (async (sql: string, params: unknown[]) => {
+      seen.push([sql, params]);
+      return {rows: []};
+    }) as never;
+    await markReferencingParentsNutritionPending('dressing', query);
+    expect(seen).toHaveLength(1);
+    expect(String(seen[0]?.[0])).toContain('nutrition_status');
+    expect(seen[0]?.[1]).toEqual(['dressing']);
+  });
+
+  test('scheduleReferencingParentsNutritionPending is a no-op under Jest', () => {
+    let calls = 0;
+    const query = (async () => {
+      calls += 1;
+      return {rows: []};
+    }) as never;
+    scheduleReferencingParentsNutritionPending('dressing', query);
+    expect(calls).toBe(0);
+  });
+});
+
+describe('expandComponentIngredients nullish edges (#1285 tranche 8)', () => {
+  test('prepareComponentReferenceRows passes a kind-less row through alongside a recipe row', async () => {
+    const kindless = {
+      ...recipeRow(),
+      kind: null as unknown as IngredientInput['kind'],
+      name: 'Salt',
+      componentRecipeId: null,
+    };
+    const rows = await prepareComponentReferenceRows(
+      'parent',
+      [recipeRow(), kindless],
+      'owner-1',
+      fakeQuery({dressing: ownDressing}),
+    );
+    expect(rows[1]).toEqual(kindless);
+    expect(rows[0]).toMatchObject({name: 'Yogurt Ranch Dressing', unit: null});
+  });
+
+  test('prepareComponentReferenceRows keeps the snapshot name when the component title is null', async () => {
+    const rows = await prepareComponentReferenceRows(
+      'parent',
+      [recipeRow()],
+      'owner-1',
+      fakeQuery({dressing: {...ownDressing, title: null}}),
+    );
+    expect(rows[0]).toMatchObject({name: 'stale snapshot name', unit: null});
+  });
+
+  test('prepareComponentReferenceRows tolerates a graph result with no rows array', async () => {
+    const query = (async (sql: string) => {
+      if (sql.includes('owner_user_id')) {
+        return {rows: [ownDressing]};
+      }
+      return {rows: 'not-an-array'};
+    }) as never;
+    const rows = await prepareComponentReferenceRows('parent', [recipeRow()], 'owner-1', query);
+    expect(rows[0]).toMatchObject({name: 'Yogurt Ranch Dressing'});
+  });
+
+  test('loadComponentRecipeMap maps a null ingredient name to an empty string', async () => {
+    const query = (async () => ({
+      rows: [
+        {
+          recipe_id: 'comp-1',
+          title: 'Comp',
+          servings: 2,
+          ingredient_id: 'ing-1',
+          sort_order: 0,
+          kind: 'ingredient',
+          name: null,
+          quantity: 1,
+          unit: null,
+          notes: null,
+          is_optional: false,
+          component_recipe_id: null,
+        },
+      ],
+    })) as never;
+    const map = await loadComponentRecipeMap([{componentRecipeId: 'comp-1'}], 'owner-1', query);
+    expect(map.get('comp-1')?.ingredients[0]?.name).toBe('');
   });
 });

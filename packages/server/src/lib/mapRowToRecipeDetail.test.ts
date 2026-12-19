@@ -42,6 +42,16 @@ describe('mapRowToRecipeDetail', () => {
     });
   });
 
+  test('maps reworded-at and change summary when the row carries them (#1285 tranche 6)', () => {
+    const mapped = mapRowToRecipeDetail({
+      ...makeRecipeDetailRow(),
+      instructions_reworded_at: '2026-12-01T00:00:00.000Z',
+      change_summary: 'Fixed the seasoning',
+    });
+    expect(mapped.instructionsRewordedAt).toBe('2026-12-01T00:00:00.000Z');
+    expect(mapped.activeVersionChangeSummary).toBe('Fixed the seasoning');
+  });
+
   test('returns the stored slug verbatim, suffix included (#498)', () => {
     // The stored slug is the canonical slug (the same value Discover
     // and the sitemap serve): the detail DTO must not re-derive,
@@ -231,5 +241,34 @@ describe('mapRowToPublicRecipeDiscoveryItem provenance (#1132)', () => {
     // The owner name still rides the payload (it is the byline only
     // for original provenance); the host-side resolution drops it here.
     expect(mapped.authorDisplayName).toBe('Stephen Sorensen');
+  });
+});
+
+describe('mapRowToPublicRecipeDiscoveryItem nullish provenance fields (#1285 tranche 8)', () => {
+  test('a discovery row with no provenance detail or author maps both to null', () => {
+    const mapped = mapRowToPublicRecipeDiscoveryItem({
+      id: 'recipe-imported-2',
+      slug: 'plain-import',
+      visibility: 'public',
+      title: 'Plain Import',
+      description: null,
+      servings: 1,
+      prep_time_min: null,
+      cook_time_min: null,
+      total_time_min: null,
+      image_url: null,
+      updated_at: '2024-01-01T00:00:00.000Z',
+      author_display_name: 'Stephen Sorensen',
+      provenance_source: 'import_url',
+      provenance_detail: undefined,
+      provenance_author: undefined,
+      tags: [],
+      ...emptyNutritionColumns,
+      satiety_score: null,
+      nutrition_status: 'ready',
+      community_rating_average: null,
+      community_rating_count: 0,
+    });
+    expect(mapped.provenance).toEqual({source: 'import_url', detail: null, author: null});
   });
 });

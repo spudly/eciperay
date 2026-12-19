@@ -35,6 +35,9 @@ describe('recipeListDisplay', () => {
     expect(formatSatietyLabel(72, 'ready')).toBe('Satiety 72');
     // #278: pending is spelled out — 'Satiety…' read as a truncated value.
     expect(formatSatietyLabel(null, 'pending')).toBe('Satiety pending');
+    // #1276: partial totals must not read as a complete satiety value.
+    expect(formatSatietyLabel(null, 'partial')).toBe('Satiety partial');
+    expect(formatSatietyLabel(undefined, 'partial')).toBe('Satiety partial');
     expect(formatSatietyLabel(null, null)).toBe('Satiety —');
     expect(formatDisplayRatingLabel({})).toBe(DISCOVER_NO_RATINGS_LABEL);
     expect(

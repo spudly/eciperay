@@ -9,6 +9,7 @@ import {
 } from './expandComponentIngredients.js';
 import {
   buildNutritionDisclaimer,
+  buildPartialNutritionDisclaimer,
   sumIngredientNutrition,
   type IngredientNutritionContribution,
 } from './nutrition/calculateNutrition.js';
@@ -16,7 +17,8 @@ import {
   resolveIngredientNutrition,
   type ResolvedIngredientNutrition,
 } from './nutrition/ingredientNutritionCache.js';
-import {unitToGrams} from './nutrition/unitToGrams.js';
+import {roundNutritionValues} from './nutrition/roundNutrition.js';
+import {resolveIngredientGrams} from './nutrition/unitToGrams.js';
 import {
   fetchVersionIngredients,
   fetchVersionNutrition,
@@ -149,10 +151,18 @@ export const refreshRecipeNutrition = async (
       if (ingredient.id && ingredient.nutrition_id !== resolved.row.id) {
         await linkIngredientNutrition(ingredient.id, resolved.row.id, queryFn);
       }
+      const resolution = resolveIngredientGrams(
+        ingredient.quantity,
+        ingredient.unit,
+        ingredient.name,
+        resolved.row.portions,
+        resolved.row.portionsAreAiEstimate,
+      );
       contributions.push({
         values: resolved.row,
-        grams: unitToGrams(ingredient.quantity, ingredient.unit),
+        grams: resolution.grams,
         provenance: resolved.row.provenance,
+        usedAiPortion: resolution.usedAiPortion,
       });
     }
 
@@ -173,25 +183,49 @@ export const refreshRecipeNutrition = async (
       sodium: totals.sodiumMg ?? 0,
       weight: totals.preparedWeightG,
     });
-    const disclaimer = buildNutritionDisclaimer(
-      totals.hasAiEstimate,
-      totals.hasOff,
-    );
+    // #1276: any skipped ingredient means the sum understates the
+    // recipe — persist 'partial' (never 'ready') with a disclaimer
+    // that says so, instead of presenting a confident wrong total.
+    const isPartial = totals.skippedCount > 0;
+    const disclaimer = isPartial
+      ? buildPartialNutritionDisclaimer(
+          totals.hasAiEstimate,
+          totals.hasOff,
+          totals.skippedCount,
+        )
+      : buildNutritionDisclaimer(totals.hasAiEstimate, totals.hasOff);
+
+    // Store label-rounded values (#1271), not the raw float sums, so
+    // every surface reading the stored row agrees.
+    const perServing = roundNutritionValues({
+      calories: totals.calories / version.servings,
+      proteinG: totals.proteinG / version.servings,
+      carbsG: totals.carbsG / version.servings,
+      fatG: totals.fatG / version.servings,
+      fiberG:
+        totals.fiberG === null ? null : totals.fiberG / version.servings,
+      sugarG:
+        totals.sugarG === null ? null : totals.sugarG / version.servings,
+      sodiumMg:
+        totals.sodiumMg === null ? null : totals.sodiumMg / version.servings,
+      preparedWeightG: totals.preparedWeightG,
+    });
 
     await queryFn(UPDATE_VERSION_NUTRITION_SQL, [
       versionId,
-      totals.calories / version.servings,
-      totals.proteinG / version.servings,
-      totals.carbsG / version.servings,
-      totals.fatG / version.servings,
-      totals.fiberG === null ? null : totals.fiberG / version.servings,
-      totals.sugarG === null ? null : totals.sugarG / version.servings,
-      totals.sodiumMg === null ? null : totals.sodiumMg / version.servings,
-      totals.preparedWeightG,
+      perServing.calories,
+      perServing.proteinG,
+      perServing.carbsG,
+      perServing.fatG,
+      perServing.fiberG,
+      perServing.sugarG,
+      perServing.sodiumMg,
+      perServing.preparedWeightG,
       satiety.score,
       disclaimer,
       totals.hasAiEstimate,
       totals.hasOff,
+      isPartial ? 'partial' : 'ready',
     ]);
 
     const updated = await fetchVersionNutrition(versionId, queryFn);

@@ -12,6 +12,7 @@ import {
   fetchVersionNutrition,
   mapRowToNutritionInfo,
 } from '../../lib/nutritionQueries.js';
+import {fetchPerIngredientNutrition} from '../../lib/perIngredientNutrition.js';
 import {fetchRecipeDetail} from '../../lib/recipeQueries.js';
 import {refreshRecipeNutrition} from '../../lib/refreshRecipeNutrition.js';
 
@@ -35,13 +36,32 @@ export const getNutrition = async (
     return;
   }
 
+  // #1275: per-ingredient contributions ride along with the totals so
+  // the recipe detail can show each counted ingredient's calories and
+  // net carbs (not-counted rows render no suffix). A failure here
+  // must not take the totals down with it — the panel still renders.
+  const withPerIngredient = async (
+    info: NonNullable<ReturnType<typeof mapRowToNutritionInfo>>,
+  ) => {
+    try {
+      const perIngredient = await fetchPerIngredientNutrition(
+        recipe.versionId,
+        info.servings,
+        queryFn,
+      );
+      return {...info, perIngredient};
+    } catch {
+      return info;
+    }
+  };
+
   const forceRefresh = parseForceRefresh(req.query['refresh']);
   if (!forceRefresh) {
     const stored = await fetchVersionNutrition(recipe.versionId, queryFn);
     const info = stored ? mapRowToNutritionInfo(stored) : null;
     if (info) {
       // Cached nutrition is free — no quota consumed.
-      res.json(info);
+      res.json(await withPerIngredient(info));
       return;
     }
   }
@@ -64,7 +84,7 @@ export const getNutrition = async (
       res.status(404).json({error: 'Recipe not found'});
       return;
     }
-    res.json(refreshed);
+    res.json(await withPerIngredient(refreshed));
   } catch {
     await refundAiCall(req.userId, queryFn, quota.periodStart);
     res.status(502).json({error: 'Failed to estimate nutrition'});

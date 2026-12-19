@@ -36,6 +36,30 @@ describe('aggregateRecipePortionsNutrition', () => {
     expect(result.satietyScore).not.toBeNull();
   });
 
+  test('rounds scaled totals to label precision (#1271)', () => {
+    // A fractional portion re-multiplies the stored per-serving
+    // values; the aggregate must not hand back raw floats.
+    const result = aggregateRecipePortionsNutrition([
+      {
+        ...readyPortion,
+        servings: 1.5,
+        recipeServings: 3,
+        calories: 35,
+        proteinG: 8.6,
+        carbsG: 0.1,
+        fatG: 0.3,
+        fiberG: 1.3,
+        sugarG: 2.4,
+        sodiumMg: 67,
+        preparedWeightG: 301,
+      },
+    ]);
+    expect(result.calories).toBe(53);
+    expect(result.proteinG).toBe(12.9);
+    expect(result.sodiumMg).toBe(101);
+    expect(result.preparedWeightG).toBe(151);
+  });
+
   test('a portion matching the recipe servings totals the whole recipe', () => {
     const result = aggregateRecipePortionsNutrition([
       {...readyPortion, servings: 4},
@@ -169,5 +193,35 @@ describe('aggregateRecipePortionsNutrition satiety', () => {
     expect(result.status).toBe('ready');
     expect(result.calories).toBe(0);
     expect(result.satietyScore).toBeNull();
+  });
+});
+
+describe('aggregatePlanNutrition aggregated entries (#1285 tranche 7)', () => {
+  test('defaults provenance flags and known fiber when an aggregated entry omits them', () => {
+    const base = aggregateRecipePortionsNutrition([readyPortion]);
+    const nutrition = {
+      ...base,
+      containsAiEstimate: undefined,
+      containsOffValues: undefined,
+      fiberG: null,
+    } as unknown as typeof base;
+    const result = aggregatePlanNutrition(
+      [{kind: 'aggregated', nutrition, quantity: 2}],
+      1,
+    );
+    expect(result.status).toBe('ready');
+    expect(result.containsAiEstimate).toBe(false);
+    expect(result.containsOffValues).toBe(false);
+    expect(result.calories).toBe(400);
+  });
+});
+
+describe('aggregateRecipePortionsNutrition partial portions (#1285 tranche 8)', () => {
+  test('a contributing partial portion makes the aggregate partial', () => {
+    const result = aggregateRecipePortionsNutrition([
+      {...readyPortion, nutritionStatus: 'partial'},
+    ]);
+    expect(result.status).toBe('partial');
+    expect(result.calories).toBe(200);
   });
 });
