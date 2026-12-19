@@ -825,7 +825,14 @@ small set of known inputs so results are comparable across runs).
    `CRAWLBASE_TOKEN` configured; a `failure` outcome's proxy/original statuses
    name the failing hop — when both statuses are absent, as on a timeout or
    network failure, inspect `proxyErrorClass` to identify the cause).
-   4c. **URL import from a body-text-only page.** Submit the URL of a recipe
+   4d. **URL import from a bot-challenged site.** Submit the URL of a recipe
+   page on a site that answers the importer's fetch with a bot-challenge
+   interstitial instead of the page (e.g. glowingfoodie.com, whose fetch
+   returns a SiteGround "Robot Challenge" / sgcaptcha meta-refresh, issue
+   #1352). **Expected:** the case-4 fetch-failure message ("couldn't fetch
+   that page — the site may be blocking imports"), NOT the "couldn't find a
+   recipe on that page" message — the recipe exists; the site blocked the
+   fetch before the importer could see it. 4c. **URL import from a body-text-only page.** Submit the URL of a recipe
    page that carries no structured recipe data and no recipe text in its
    description — the recipe exists only as ordinary post text (e.g.
    lilsipper.com's 2-ingredient cauliflower fudge, issue #1222). **Expected:**
