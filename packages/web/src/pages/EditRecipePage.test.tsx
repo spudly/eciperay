@@ -229,6 +229,16 @@ describe('EditRecipePage', () => {
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
   });
 
+  test('renders nothing when the route carries no recipe id (#1229 tranche 4)', async () => {
+    const {container} = await renderWithProviders(
+      <Routes>
+        <Route path="/recipes/edit" element={<EditRecipePage />} />
+      </Routes>,
+      {route: '/recipes/edit'},
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
   test('a failed recipe fetch shows the error view, and Try again recovers (#1229 tranche 4)', async () => {
     // React logs the boundary-caught error; the repo's test setup
     // fails on console.error, so suppress it for this test.
