@@ -1,4 +1,5 @@
 import {
+  classifyRecipeImportFailure,
   ImportTextPage as ImportTextPageView,
   isDuplicateRecipeError,
   useAnalytics,
@@ -46,6 +47,11 @@ export const ImportTextPage = () => {
     } catch (error_) {
       if (isDuplicateRecipeError(error_)) {
         setDuplicateWarnedText(text);
+      } else {
+        analytics.track('recipe_import_failed', {
+          source: 'text',
+          failure_kind: classifyRecipeImportFailure(error_),
+        });
       }
       setError(error_ instanceof Error ? error_.message : i18n._({id: 'import.failed', message: 'Import failed'}));
     } finally {

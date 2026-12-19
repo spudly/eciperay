@@ -1,4 +1,9 @@
-import {invalidateRecipeQueries, useAnalytics, useAuth} from '@eciperay/client';
+import {
+  classifyRecipeImportFailure,
+  invalidateRecipeQueries,
+  useAnalytics,
+  useAuth,
+} from '@eciperay/client';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
 import {useQueryClient} from '@tanstack/react-query';
@@ -131,6 +136,12 @@ export const GenerateAiPage = () => {
       }}
       onCancelSuccess={() => {
         void navigate(-1);
+      }}
+      onFinalizeFailure={error_ => {
+        analytics.track('recipe_import_failed', {
+          source: 'ai',
+          failure_kind: classifyRecipeImportFailure(error_),
+        });
       }}
       onFinalizeSuccess={async result => {
         const {recipeId, versionId, recipe} = result as CreateAiRecipeResult;

@@ -1,4 +1,8 @@
-import {invalidateRecipeQueries, useAnalytics} from '@eciperay/client';
+import {
+  classifyRecipeImportFailure,
+  invalidateRecipeQueries,
+  useAnalytics,
+} from '@eciperay/client';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -115,6 +119,12 @@ export const GenerateAiScreen = ({navigation}: Props) => {
       }}
       onCancelSuccess={() => {
         navigation.goBack();
+      }}
+      onFinalizeFailure={error_ => {
+        analytics.track('recipe_import_failed', {
+          source: 'ai',
+          failure_kind: classifyRecipeImportFailure(error_),
+        });
       }}
       onFinalizeSuccess={async result => {
         const {recipeId, versionId} = result as CreateAiRecipeResult;

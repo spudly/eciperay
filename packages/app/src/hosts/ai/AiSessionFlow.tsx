@@ -43,6 +43,13 @@ type Props = {
   api: AiSessionFlowApi;
   onEmptyCancel: () => void;
   onFinalizeSuccess: (result: unknown) => void | Promise<void>;
+  /**
+   * Optional: notified when the finalize call fails, so flows whose
+   * finalize creates a recipe (AI generation) can track the failed
+   * import (#1341). Tweak flows leave it unset — their finalize edits
+   * an existing recipe and is not an import.
+   */
+  onFinalizeFailure?: (error: unknown) => void;
   onCancelSuccess: () => void;
 };
 
@@ -60,6 +67,7 @@ export const AiSessionFlow = ({
   api,
   onEmptyCancel,
   onFinalizeSuccess,
+  onFinalizeFailure,
   onCancelSuccess,
 }: Props) => {
   const [prompt, setPrompt] = useState('');
@@ -109,6 +117,7 @@ export const AiSessionFlow = ({
       await onFinalizeSuccess(result);
     },
     onError: error_ => {
+      onFinalizeFailure?.(error_);
       setError(errorMessage(error_));
     },
   });

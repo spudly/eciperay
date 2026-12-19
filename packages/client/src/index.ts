@@ -589,12 +589,15 @@ export {
   type AnalyticsLogger,
 } from './useAnalyticsLogger.js';
 export {
+  RECIPE_IMPORT_FAILURE_KINDS,
   type AnalyticsEventName,
   type AnalyticsEventProperties,
   type AnalyticsPlatform,
   type RecipeCreateSource,
+  type RecipeImportFailureKind,
   type RecipeImportSource,
 } from './analyticsEvents.js';
+export {classifyRecipeImportFailure} from './recipeImportFailure.js';
 export {identifyAnalyticsUser} from './identifyAnalyticsUser.js';
 export {
   ANALYTICS_CONSENT_STORAGE_KEY,

@@ -1,4 +1,5 @@
 import {
+  classifyRecipeImportFailure,
   ImportUrlPage,
   isDuplicateRecipeError,
   isNetworkError,
@@ -43,6 +44,12 @@ export const ImportUrlScreen = ({navigation, route}: Props) => {
     } catch (error_) {
       if (isDuplicateRecipeError(error_)) {
         setDuplicateWarnedUrl(url);
+      } else {
+        analytics.track('recipe_import_failed', {
+          source: 'url',
+          failure_kind: classifyRecipeImportFailure(error_),
+          attempted_url: url,
+        });
       }
       // A no-response failure carries only the raw request path in its
       // message (#1336) — never show that; explain what likely happened

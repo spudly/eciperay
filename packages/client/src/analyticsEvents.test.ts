@@ -1,6 +1,7 @@
 import {
   ANALYTICS_EVENT_NAMES,
   RECIPE_CREATE_SOURCES,
+  RECIPE_IMPORT_FAILURE_KINDS,
   RECIPE_IMPORT_SOURCES,
   type AnalyticsEventProperties,
 } from './analyticsEvents.js';
@@ -11,6 +12,7 @@ describe('analyticsEvents', () => {
       'recipe_created',
       'recipe_deleted',
       'recipe_imported',
+      'recipe_import_failed',
       'import_review_opened',
       'share_intent_received',
       'share_intent_held',
@@ -42,6 +44,11 @@ describe('analyticsEvents', () => {
       recipe_created: {recipe_id: 'recipe-1', source: 'manual'},
       recipe_deleted: {recipe_id: 'recipe-1'},
       recipe_imported: {recipe_id: 'recipe-1', source: 'url'},
+      recipe_import_failed: {
+        source: 'url',
+        failure_kind: 'network_error',
+        attempted_url: 'https://example.com/recipe',
+      },
       import_review_opened: {recipe_id: 'recipe-1'},
       share_intent_received: {
         kind: 'url',
@@ -59,5 +66,15 @@ describe('analyticsEvents', () => {
       },
     };
     expect(payloads.recipe_created.source).toBe('manual');
+  });
+
+  test('defines the import failure kind vocabulary (#1341)', () => {
+    expect(RECIPE_IMPORT_FAILURE_KINDS).toEqual([
+      'network_error',
+      'http_error',
+      'parse_error',
+      'validation_error',
+      'unknown_error',
+    ]);
   });
 });
