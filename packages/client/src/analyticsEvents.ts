@@ -20,13 +20,10 @@ export const RECIPE_CREATE_SOURCES = [
 /**
  * Why a recipe import attempt failed (#1341), keyed on the API client's
  * typed error classification — never a raw error string or endpoint
- * path, so the values stay a small, stable analytics vocabulary:
- * `network_error` is the client's typed network failure (code
- * 'network_error' / status 0), `parse_error` a malformed response or
- * file body (SyntaxError), `validation_error` an HTTP 400/422 the
- * server rejected as invalid input, `http_error` any other HTTP
- * failure status, and `unknown_error` anything the typed errors do
- * not distinguish.
+ * path: `network_error` is the typed network failure (code
+ * 'network_error' / status 0), `parse_error` a malformed body
+ * (SyntaxError), `validation_error` an HTTP 400/422, `http_error` any
+ * other HTTP failure status, `unknown_error` anything else.
  */
 export type RecipeImportFailureKind =
   | 'network_error'

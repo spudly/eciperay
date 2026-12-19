@@ -54,6 +54,7 @@ describe('classifyRecipeImportFailure (#1341)', () => {
     );
     expect(classifyRecipeImportFailure('nope')).toBe('unknown_error');
     expect(classifyRecipeImportFailure(null)).toBe('unknown_error');
-    expect(classifyRecipeImportFailure(undefined)).toBe('unknown_error');
+    const missing: unknown = undefined;
+    expect(classifyRecipeImportFailure(missing)).toBe('unknown_error');
   });
 });
