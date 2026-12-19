@@ -77,7 +77,7 @@
     "@react-native/metro-config": "0.88.1",
     "@react-native/typescript-config": "0.88.1",
     "@storybook/addon-ondevice-actions": "^11.0.1",
-    "@storybook/addon-ondevice-backgrounds": "^10.7.3",
+    "@storybook/addon-ondevice-backgrounds": "^11.0.1",
     "@storybook/addon-ondevice-controls": "^10.7.3",
     "@storybook/addon-ondevice-notes": "^10.7.3",
     "@storybook/react-native": "^10.7.3",
