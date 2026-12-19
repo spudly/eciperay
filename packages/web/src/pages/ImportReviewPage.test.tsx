@@ -455,7 +455,9 @@ describe('ImportReviewPage', () => {
       </Routes>,
       {route: '/import/review'},
     );
-    expect(container).toBeEmptyDOMElement();
+    // The providers render Tamagui theme spans into the container,
+    // so assert the page itself contributed no text.
+    expect(container.textContent).toBe('');
   });
 
   test('a failed recipe fetch shows the error view, and Try again recovers (#1229 tranche 4)', async () => {
