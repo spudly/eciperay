@@ -249,6 +249,98 @@ describe('saveRecipeFromInput', () => {
     );
   });
 
+  // #1274: an ID owned by THIS version is preserved verbatim (the
+  // delete clears its row first) — and the ownership lookup tolerates
+  // a bare-array query result (#738 shape).
+  test('preserves ingredient IDs owned by this version on in-place save (#1274)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation((async (
+      sql: string,
+      params?: unknown[],
+    ) => {
+      if (sql.includes('update recipe_versions')) {
+        return {...makeQueryResult([{id: 'version-uuid-1'}]), rowCount: 1};
+      }
+      if (sql.includes('recipe_version_id from ingredients')) {
+        return [
+          {id: 'ingredient-uuid-1', recipe_version_id: 'version-uuid-1'},
+        ];
+      }
+      if (sql.startsWith('select id from ingredients')) {
+        return makeQueryResult(
+          ((params?.[1] ?? []) as string[]).map(id => ({id})),
+        );
+      }
+      return makeQueryResult([makeRecipeDetailRow()]);
+    }) as typeof mockQuery);
+    await saveRecipeFromInput(
+      {
+        userId: 'user-uuid-1',
+        input: makeRecipeInput({
+          ingredients: [
+            {
+              sortOrder: 0,
+              kind: 'ingredient',
+              name: 'Flour',
+              quantity: 2,
+              unit: 'cups',
+              notes: 'changed note',
+              isOptional: false,
+              id: 'ingredient-uuid-1',
+            },
+          ],
+          instructions: [
+            {
+              stepNumber: 1,
+              body: 'Mix the flour.',
+              ingredientReferences: ['ingredient-uuid-1'],
+            },
+          ],
+        }),
+        recipeId: 'recipe-uuid-1',
+        versionId: 'version-uuid-1',
+      },
+      mockQuery,
+    );
+    const ingredientCall = mockQuery.mock.calls.find(([sql]) =>
+      (sql as string).includes('insert into ingredients'),
+    );
+    expect(ingredientCall?.[1]?.[7]).toBe('ingredient-uuid-1');
+  });
+
+  // #1274: an ownership lookup result with no rows array (#738
+  // defensive shape) reads as "no foreign IDs" and the save proceeds.
+  test('tolerates an ownership lookup result with no rows on in-place save (#1274)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation((async (
+      sql: string,
+      params?: unknown[],
+    ) => {
+      if (sql.includes('update recipe_versions')) {
+        return {...makeQueryResult([{id: 'version-uuid-1'}]), rowCount: 1};
+      }
+      if (sql.includes('recipe_version_id from ingredients')) {
+        return {};
+      }
+      if (sql.startsWith('select id from ingredients')) {
+        return makeQueryResult(
+          ((params?.[1] ?? []) as string[]).map(id => ({id})),
+        );
+      }
+      return makeQueryResult([makeRecipeDetailRow()]);
+    }) as typeof mockQuery);
+    const result = await saveRecipeFromInput(
+      {
+        userId: 'user-uuid-1',
+        input: makeRecipeInput(),
+        recipeId: 'recipe-uuid-1',
+        versionId: 'version-uuid-1',
+      },
+      mockQuery,
+    );
+    expect(result.title).toBe('Test Recipe');
+  });
+
   // Regression for #394: an editable-version save changes what meal
   // detail reads for each member meal, so it must advance those meals'
   // updated_at (their ETag token) as part of the save — the metadata-only

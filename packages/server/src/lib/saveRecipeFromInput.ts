@@ -120,35 +120,32 @@ const replaceVersionChildren = async (
   // not cover), or when the payload duplicates an ID. Find foreign
   // IDs BEFORE the delete and remap those (plus duplicates) to
   // fresh IDs; this version's own IDs are preserved, as before.
+  // saveRecipe runs withDeterministicIngredientLinks first, so every
+  // ingredient here carries an ID.
   const incomingIds = [
-    ...new Set(
-      input.ingredients.flatMap(ingredient =>
-        ingredient.id ? [ingredient.id] : [],
-      ),
-    ),
+    ...new Set(input.ingredients.map(ingredient => ingredient.id as string)),
   ];
-  let foreignIds = new Set<string>();
-  if (incomingIds.length > 0) {
-    const existing = await queryFn<{
-      id: string;
-      recipe_version_id: string;
-    }>(FOREIGN_INGREDIENT_IDS_SQL, [incomingIds]);
-    // Same result-shape normalization as assertReferencesBelongToVersion
-    // (#738): {rows} or a bare rows array; anything else yields no rows.
-    const rawRows = Array.isArray(existing) ? existing : existing.rows;
-    const rows: {id: string; recipe_version_id: string}[] = Array.isArray(
-      rawRows,
-    )
-      ? rawRows
-      : [];
-    foreignIds = new Set(
-      rows
-        .filter(
-          row => row.recipe_version_id !== versionId && incomingIds.includes(row.id),
-        )
-        .map(row => row.id),
-    );
-  }
+  const existing = await queryFn<{
+    id: string;
+    recipe_version_id: string;
+  }>(FOREIGN_INGREDIENT_IDS_SQL, [incomingIds]);
+  // Same result-shape normalization as assertReferencesBelongToVersion
+  // (#738): {rows} or a bare rows array; anything else yields no rows.
+  const rawRows = Array.isArray(existing) ? existing : existing.rows;
+  const rows: {id: string; recipe_version_id: string}[] = Array.isArray(
+    rawRows,
+  )
+    ? rawRows
+    : [];
+  const foreignIds = new Set(
+    rows
+      .filter(
+        row =>
+          row.recipe_version_id !== versionId &&
+          incomingIds.includes(row.id),
+      )
+      .map(row => row.id),
+  );
   const {ingredients, instructions} = remapIngredientIdsForReplace(
     input.ingredients,
     input.instructions,
