@@ -294,6 +294,10 @@ msgid "import.failed"
 msgstr "Import failed"
 
 #. js-lingui-explicit-id
+msgid "import.networkFailed"
+msgstr "I couldn't reach the server to import that recipe. It may have taken too long or the connection dropped — please check your connection and try again."
+
+#. js-lingui-explicit-id
 #: src/pages/AddPage.tsx:32
 msgid "add.importImageLabel"
 msgstr "Import from image"

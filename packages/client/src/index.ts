@@ -558,6 +558,7 @@ export {
   type AuthSessionSupabase,
   type ClearStoredSession,
 } from './authSessionLifecycle.js';
+export {isNetworkError} from './authSessionErrors.js';
 export {AnalyticsErrorBoundaryProvider} from './AnalyticsErrorBoundary.js';
 export {AnalyticsProvider, useAnalytics} from './AnalyticsProvider.js';
 export {
