@@ -133,7 +133,7 @@ export const postLinkIngredients = async (
       getParam(req, 'id'),
     ]);
     const provenanceSource =
-      (provenanceRows.rows[0] as {provenance_source?: string | null} | undefined)
+      (provenanceRows?.rows[0] as {provenance_source?: string | null} | undefined)
         ?.provenance_source ?? null;
     // #1083: repair runs first in the pass when the client detected
     // missing data — reparse the source URL when one is supplied

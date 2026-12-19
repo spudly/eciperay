@@ -179,6 +179,9 @@ const applySsrCachePolicy = (req: Request, res: Response): void => {
  * served client shell.
  */
 const failSsrUnavailable = (res: Response): void => {
+  if (res.headersSent) {
+    return;
+  }
   res.set('Cache-Control', 'no-store');
   res.status(500).type('text/html');
   res.send('<h1>Something went wrong</h1>');
