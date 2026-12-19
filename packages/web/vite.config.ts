@@ -67,6 +67,12 @@ export default defineConfig(({mode, isSsrBuild}) => {
       // Tamagui and its dependencies reference process.env at runtime.
       // Vite does not polyfill process by default, so provide a minimal stub.
       'process.env': {},
+      // The Tamagui configuration CSS is output as the static
+      // @spudly/ui/styles.css file imported by the entry (#1327), so
+      // TamaguiProvider must not also emit it inline in the client.
+      // The specific key wins over the process.env stub above (the
+      // Storybook config relies on the same precedence).
+      'process.env.TAMAGUI_DID_OUTPUT_CSS': JSON.stringify('1'),
       // The web package version (kept in sync across the monorepo) is the
       // app version attached to analytics context such as feedback events.
       'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion),
