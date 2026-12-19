@@ -1,0 +1,260 @@
+import {makeQueryResult} from '../test/fixtures/queryResult.js';
+import {createMockQuery} from '../test/mockQuery.js';
+
+import {
+  computePerIngredientNutrition,
+  fetchPerIngredientNutrition,
+} from './perIngredientNutrition.js';
+
+describe('computePerIngredientNutrition (#1275)', () => {
+  test('computes per-serving calories and net carbs from per-100g values', () => {
+    // 1 large egg: count-unit gram weight 50g (#1276), USDA egg values.
+    const rows = computePerIngredientNutrition(
+      [
+        {
+          id: 'i-egg',
+          kind: 'ingredient',
+          name: 'egg',
+          quantity: 1,
+          unit: null,
+          caloriesKcal: 143,
+          carbsG: 1.1,
+          fiberG: 0,
+        },
+      ],
+      1,
+    );
+    expect(rows).toEqual([
+      {ingredientId: 'i-egg', counted: true, calories: 72, netCarbsG: 0.6},
+    ]);
+  });
+
+  test('divides by the recipe servings basis', () => {
+    const rows = computePerIngredientNutrition(
+      [
+        {
+          id: 'i-flour',
+          kind: 'ingredient',
+          name: 'Flour',
+          quantity: 200,
+          unit: 'g',
+          caloriesKcal: 364,
+          carbsG: 76,
+          fiberG: 3,
+        },
+      ],
+      4,
+    );
+    expect(rows).toEqual([
+      {ingredientId: 'i-flour', counted: true, calories: 182, netCarbsG: 36.5},
+    ]);
+  });
+
+  test('marks an unmatched ingredient not counted instead of 0', () => {
+    const rows = computePerIngredientNutrition(
+      [
+        {
+          id: 'i-mystery',
+          kind: 'ingredient',
+          name: 'Mystery powder',
+          quantity: 1,
+          unit: 'tbsp',
+          caloriesKcal: null,
+          carbsG: null,
+          fiberG: null,
+        },
+      ],
+      2,
+    );
+    expect(rows).toEqual([
+      {ingredientId: 'i-mystery', counted: false, calories: null, netCarbsG: null},
+    ]);
+  });
+
+  test('marks an ingredient with no gram conversion not counted', () => {
+    const rows = computePerIngredientNutrition(
+      [
+        {
+          id: 'i-cloves',
+          kind: 'ingredient',
+          name: 'Garlic',
+          quantity: 3,
+          unit: 'cloves',
+          caloriesKcal: 149,
+          carbsG: 33,
+          fiberG: 2,
+        },
+      ],
+      2,
+    );
+    expect(rows[0]?.counted).toBe(false);
+  });
+
+  test('shows net carbs as unknown when fiber is unknown', () => {
+    const rows = computePerIngredientNutrition(
+      [
+        {
+          id: 'i-oil',
+          kind: 'ingredient',
+          name: 'Olive oil',
+          quantity: 1,
+          unit: 'tbsp',
+          caloriesKcal: 884,
+          carbsG: 0,
+          fiberG: null,
+        },
+      ],
+      1,
+    );
+    expect(rows).toEqual([
+      {ingredientId: 'i-oil', counted: true, calories: 133, netCarbsG: null},
+    ]);
+  });
+
+  test('omits heading and component rows', () => {
+    const rows = computePerIngredientNutrition(
+      [
+        {
+          id: 'i-h',
+          kind: 'heading',
+          name: 'For the sauce',
+          quantity: null,
+          unit: null,
+          caloriesKcal: null,
+          carbsG: null,
+          fiberG: null,
+        },
+        {
+          id: 'i-r',
+          kind: 'recipe',
+          name: 'Ranch dressing',
+          quantity: 1,
+          unit: null,
+          caloriesKcal: null,
+          carbsG: null,
+          fiberG: null,
+        },
+      ],
+      2,
+    );
+    expect(rows).toEqual([]);
+  });
+});
+
+describe('computePerIngredientNutrition edge cases (#1285)', () => {
+  test('returns no rows when servings is not positive', () => {
+    expect(
+      computePerIngredientNutrition(
+        [
+          {
+            id: 'i-egg',
+            kind: 'ingredient',
+            name: 'egg',
+            quantity: 1,
+            unit: null,
+            caloriesKcal: 143,
+            carbsG: 1.1,
+            fiberG: 0,
+          },
+        ],
+        0,
+      ),
+    ).toEqual([]);
+  });
+
+  test('marks an ingredient with a null quantity not counted', () => {
+    const rows = computePerIngredientNutrition(
+      [
+        {
+          id: 'i-salt',
+          kind: 'ingredient',
+          name: 'Salt',
+          quantity: null,
+          unit: null,
+          caloriesKcal: 0,
+          carbsG: 0,
+          fiberG: 0,
+        },
+      ],
+      2,
+    );
+    expect(rows).toEqual([
+      {ingredientId: 'i-salt', counted: false, calories: null, netCarbsG: null},
+    ]);
+  });
+
+  test('marks an ingredient with a non-numeric quantity not counted', () => {
+    const rows = computePerIngredientNutrition(
+      [
+        {
+          id: 'i-herb',
+          kind: 'ingredient',
+          name: 'Herbs',
+          quantity: 'a pinch',
+          unit: null,
+          caloriesKcal: 10,
+          carbsG: 1,
+          fiberG: 0,
+        },
+      ],
+      1,
+    );
+    expect(rows).toEqual([
+      {ingredientId: 'i-herb', counted: false, calories: null, netCarbsG: null},
+    ]);
+  });
+});
+
+describe('fetchPerIngredientNutrition (#1285)', () => {
+  test('maps node-pg lowercased aliases and string quantities', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(
+      makeQueryResult([
+        {
+          id: 'i-egg',
+          kind: 'ingredient',
+          name: 'egg',
+          quantity: '1',
+          unit: null,
+          calorieskcal: 143,
+          carbsg: 1.1,
+          fiberg: 0,
+        },
+      ] as never),
+    );
+    const rows = await fetchPerIngredientNutrition(
+      'version-1',
+      1,
+      mockQuery as never,
+    );
+    expect(rows).toEqual([
+      {ingredientId: 'i-egg', counted: true, calories: 72, netCarbsG: 0.6},
+    ]);
+  });
+
+  test('reads camelCase aliases when the driver preserves them', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(
+      makeQueryResult([
+        {
+          id: 'i-flour',
+          kind: 'ingredient',
+          name: 'Flour',
+          quantity: 200,
+          unit: 'g',
+          caloriesKcal: 364,
+          carbsG: 76,
+          fiberG: 3,
+        },
+      ] as never),
+    );
+    const rows = await fetchPerIngredientNutrition(
+      'version-1',
+      4,
+      mockQuery as never,
+    );
+    expect(rows).toEqual([
+      {ingredientId: 'i-flour', counted: true, calories: 182, netCarbsG: 36.5},
+    ]);
+  });
+});

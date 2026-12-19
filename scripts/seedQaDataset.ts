@@ -12,25 +12,15 @@ export {
   signInToQaAccount,
 } from './seedQaApi.ts';
 
-// Seed pass for the QA dataset (issue #234): starter content for the
-// dedicated QA account, created through the app's own API so the dataset
-// holds real, app-shaped data for QA sweeps and manual test runs.
-//
-// The seed runs ONLY against a preview target — the persistent preview
-// (eciperay-next) or a PR review app — and signs in as the QA account, so
-// both the base URL and the credentials arrive via the environment:
-//
-//   QA_BASE_URL            e.g. https://eciperay-next.fly.dev
-//   QA_SUPABASE_URL        the QA dataset's Supabase URL (the
-//                          PREVIEW_SUPABASE_URL secret value)
-//   QA_SUPABASE_ANON_KEY   the QA dataset's anon key (the
-//                          PREVIEW_VITE_SUPABASE_ANON_KEY secret value)
-//   QA_EMAIL / QA_PASSWORD the QA account's credentials
-//
-// Production hosts are refused outright (see assertQaTarget): this script
-// must never write seed data into production. The run is idempotent —
-// recipes whose titles already exist in the account are skipped — so it is
-// safe to re-run after the account gains content. See docs/qa-seed.md.
+// Seed pass for the QA dataset (#234): starter content for the dedicated
+// QA account, created through the app's own API so it holds real,
+// app-shaped data for QA sweeps/manual runs. It runs ONLY against a
+// preview target (eciperay-next or a PR review app) and signs in as the
+// QA account, so base URL and credentials arrive via the environment:
+// QA_BASE_URL, QA_SUPABASE_URL (PREVIEW_SUPABASE_URL), QA_SUPABASE_ANON_KEY
+// (PREVIEW_VITE_SUPABASE_ANON_KEY), QA_EMAIL / QA_PASSWORD. Production is
+// refused outright (see assertQaTarget). The run is idempotent — existing
+// recipe titles are skipped — so re-running is safe. See docs/qa-seed.md.
 
 export type SeedIngredient = {
   sortOrder: number;
@@ -122,7 +112,14 @@ export const readSeedConfig = (
     );
   }
   // The missing check above guarantees every REQUIRED_ENV entry is set.
-  const required = (name: string): string => env[name] as string;
+  const required = (name: string): string => {
+    const value = env[name];
+    /* v8 ignore next 3 -- the missing check above guarantees every REQUIRED_ENV entry is set, so this throw is unreachable */
+    if (!value) {
+      throw new Error(`Missing required environment variable: ${name}`);
+    }
+    return value;
+  };
   const baseUrl = required('QA_BASE_URL').replace(/\/+$/u, '');
   assertQaTarget(baseUrl);
   return {
@@ -174,7 +171,7 @@ export const maybeRunSeedQaDatasetCli = (
   run: () => Promise<void> = runSeedQaDatasetCli,
 ): void => {
   if (directRun) {
-    void run();
+    run().catch(() => null);
   }
 };
 

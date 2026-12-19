@@ -6,15 +6,13 @@ import type {
 } from './AiSessionPage.js';
 
 /**
- * Story fixtures for the migrated AiSessionPage (#994), copied
- * from spudly/design-system `main` (src/pages/shared/fixtures/):
- * the generate flow's config strings are app content, the session
- * fixtures are view-models in the shape the host supplies (the
- * phase resolved to its label, the stage booleans derived), and
- * the footer fixture carries the Legal column convention
- * (Privacy, Terms, and "Do Not Sell or Share My Personal
- * Information", #408) as caller data. Hrefs are root-relative
- * story destinations.
+ * Story fixtures for the migrated AiSessionPage (#994), copied from
+ * design-system `main`: the generate config strings are app content,
+ * the session fixtures are view-models in the host-supplied shape
+ * (phase resolved to its label, stage booleans derived), and the
+ * footer carries the Legal column convention (Privacy, Terms, and
+ * "Do Not Sell or Share My Personal Information", #408) as caller
+ * data. Hrefs are root-relative story destinations.
  */
 export const aiSessionGenerateConfigFixture: AiSessionPageConfig = {
   title: 'Generate',

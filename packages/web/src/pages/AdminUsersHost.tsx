@@ -2,15 +2,75 @@ import {
   AdminUsersPage,
   queryKeys,
   useAuth,
+  type AdminUsersPageProps,
   type AdminUsersRole,
   type AdminUsersUser,
 } from '@eciperay/client';
 import type {AdminUsersResponse} from '@eciperay/types';
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {
+  QueryErrorResetBoundary,
+  useMutation,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
+import {Suspense} from 'react';
 
+import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
+import {RouteErrorView} from '../components/RouteErrorView.js';
 import {eciperay} from '../lib/api.js';
 
 import {buildAdminNav} from './adminNav.js';
+
+type AdminUsersHandlers = Pick<
+  AdminUsersPageProps,
+  'onDeleteUser' | 'onToggleRole'
+>;
+
+/**
+ * The users section (#1229 tranche 3): the host's two reads — the
+ * current user (for the own-row marking) and the users list —
+ * converted to `useSuspenseQuery`. Both queries are ungated reads
+ * and the `/admin/users` SSR loader prefetches the exact same keys,
+ * so a server-rendered arrival settles from the dehydrated cache
+ * without suspending; the AdminGuard above this host has already
+ * settled the same current-user query before the host renders. A
+ * failure throws to the section's QueryErrorBoundary in the host
+ * instead of the old load-failed page state. Mutations stay in the
+ * host (reads only convert); this component receives the toggle /
+ * delete handlers as props and supplies the users.
+ */
+const AdminUsersContent = ({onDeleteUser, onToggleRole}: AdminUsersHandlers) => {
+  const {session} = useAuth();
+
+  const {data: me} = useSuspenseQuery({
+    queryKey: queryKeys.currentUser(session?.user?.id ?? 'anonymous'),
+    queryFn: () => eciperay.auth.me(),
+  });
+
+  const {data} = useSuspenseQuery({
+    queryKey: queryKeys.adminUsers(),
+    queryFn: () => eciperay.admin.users({pageSize: 1000}),
+  });
+
+  const users: AdminUsersUser[] = data.users.map(user => ({
+    id: user.id,
+    email: user.email,
+    displayName: user.displayName,
+    isAdmin: user.isAdmin,
+    isQa: user.isInternalTest,
+    ...(user.id === me.id ? {isCurrentUser: true, canDelete: false} : {}),
+  }));
+
+  return (
+    <AdminUsersPage
+      adminNav={buildAdminNav('users')}
+      users={users}
+      loading={false}
+      onToggleRole={onToggleRole}
+      onDeleteUser={onDeleteUser}
+    />
+  );
+};
 
 /**
  * Admin users host (#978): feeds the @eciperay/client
@@ -52,22 +112,6 @@ import {buildAdminNav} from './adminNav.js';
  */
 export const AdminUsersHost = () => {
   const queryClient = useQueryClient();
-  const {session} = useAuth();
-
-  const {data: me} = useQuery({
-    queryKey: queryKeys.currentUser(session?.user?.id ?? 'anonymous'),
-    queryFn: () => eciperay.auth.me(),
-  });
-
-  const {
-    data,
-    isLoading,
-    isError,
-    refetch,
-  } = useQuery({
-    queryKey: queryKeys.adminUsers(),
-    queryFn: () => eciperay.admin.users({pageSize: 1000}),
-  });
 
   const toggleMutation = useMutation({
     mutationFn: ({
@@ -121,44 +165,55 @@ export const AdminUsersHost = () => {
     },
   });
 
-  const users: AdminUsersUser[] = (data?.users ?? []).map(user => ({
-    id: user.id,
-    email: user.email,
-    displayName: user.displayName,
-    isAdmin: user.isAdmin,
-    isQa: user.isInternalTest,
-    ...(user.id === me?.id ? {isCurrentUser: true, canDelete: false} : {}),
-  }));
+  const handlers: AdminUsersHandlers = {
+    onToggleRole: async (userId, role, next) => {
+      try {
+        await toggleMutation.mutateAsync({userId, role, next});
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    onDeleteUser: async userId => {
+      try {
+        await deleteMutation.mutateAsync(userId);
+        return true;
+      } catch {
+        // Includes the endpoint's 409 real-content refusal: the
+        // account was not deleted, so report failure (the DS
+        // page renders its delete failure toast) rather than
+        // retrying with confirmRealContent.
+        return false;
+      }
+    },
+  };
 
   return (
-    <AdminUsersPage
-      adminNav={buildAdminNav('users')}
-      users={users}
-      loading={isLoading}
-      loadFailed={isError}
-      onRetry={() => {
-        void refetch();
-      }}
-      onToggleRole={async (userId, role, next) => {
-        try {
-          await toggleMutation.mutateAsync({userId, role, next});
-          return true;
-        } catch {
-          return false;
-        }
-      }}
-      onDeleteUser={async userId => {
-        try {
-          await deleteMutation.mutateAsync(userId);
-          return true;
-        } catch {
-          // Includes the endpoint's 409 real-content refusal: the
-          // account was not deleted, so report failure (the DS
-          // page renders its delete failure toast) rather than
-          // retrying with confirmRealContent.
-          return false;
-        }
-      }}
-    />
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={retry => (
+            <RouteErrorView
+              isNotFound={false}
+              action={{label: 'Try again', onPress: retry}}
+            />
+          )}
+        >
+          <Suspense
+            fallback={
+              <AdminUsersPage
+                {...handlers}
+                adminNav={buildAdminNav('users')}
+                users={[]}
+                loading
+              />
+            }
+          >
+            <AdminUsersContent {...handlers} />
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
   );
 };

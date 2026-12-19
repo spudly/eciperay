@@ -10,6 +10,7 @@ import {
   isActiveScaleMultiplier,
   nutritionFacts,
   queryKeys,
+  RecipeDetailPage,
   RECIPE_SCALE_MULTIPLIERS,
   recipeAttribution,
   recipeCategoryLabel,
@@ -24,6 +25,7 @@ import {
   useDeleteRecipe,
   useRecipeCommentsProps,
   useRecipeSharingProps,
+  type RecipeDetailPageNutritionProps,
   type RecipeScaleMultiplier,
 } from '@eciperay/client';
 import type {
@@ -32,11 +34,7 @@ import type {
   RecipeRatingSummary,
   RecipeVersionSummary,
 } from '@eciperay/types';
-import {
-  RecipeDetailPage,
-  tagColorNameForHex,
-  type RecipeDetailPageNutritionProps,
-} from '@spudly/ui';
+import {tagColorNameForHex} from '@spudly/ui';
 import {useLingui} from '@lingui/react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useRef, useState} from 'react';
@@ -44,6 +42,7 @@ import {useNavigate} from 'react-router-dom';
 
 import {PrintRecipeSheet} from '../components/PrintRecipeSheet.js';
 import {eciperay} from '../lib/api.js';
+import {useDocumentOrigin} from '../lib/documentOrigin.js';
 import {printRecipe} from '../lib/printRecipe.js';
 import {recipeViewHistoryStorage} from '../lib/recipeViewHistoryStorage.js';
 import {shareRecipe} from '../lib/shareRecipe.js';
@@ -136,6 +135,7 @@ export const RecipeDetailHost = ({
     i18n._({id: 'recipeDetail.pleaseTryAgain', message: 'Please try again.'});
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const origin = useDocumentOrigin();
   const {session} = useAuth();
   // The app user id from /auth/me: a recipe's `userId` is a
   // `users.id`, not the session's Supabase auth uid (#877), so
@@ -191,7 +191,7 @@ export const RecipeDetailHost = ({
     displayRecipe,
     showActionMessage,
     {
-      baseUrl: window.location.origin,
+      baseUrl: origin,
       // The web share actions write to the clipboard; the hook
       // confirms through the action message ("Share link copied" /
       // "Permalink copied") and surfaces rejected mutations the same
@@ -808,6 +808,9 @@ export const RecipeDetailHost = ({
           displayRecipe.instructions,
           scaleFactor,
           missingIds,
+          // #1275: per-ingredient calories/net carbs from the nutrition
+          // query (same version basis as the totals panel).
+          nutrition?.perIngredient,
         ),
         onIngredientPress: toggleMissing,
         loadingSubstitutions: isLoadingSubstitutions,
@@ -886,11 +889,27 @@ export const RecipeDetailHost = ({
           id: 'recipeDetail.deleteRecipeTitle',
           message: 'Delete recipe',
         }),
-        description: i18n._({
-          id: 'recipeDetail.deleteRecipeDescription',
-          message: 'Delete "{title}"?',
-          values: {title: displayRecipe.title},
-        }),
+        // Deleting a component is allowed (#1063 §9): the parents
+        // degrade to an unavailable line, and the confirmation says
+        // so with the parent count before the user commits to it.
+        description: displayRecipe.usedIn?.length
+          ? i18n._({
+              id: 'recipeDetail.deleteRecipeComponentDescription',
+              message:
+                'Delete "{title}"? It is used as a component in {count} recipe(s): {parents}. Those recipes will show it as unavailable.',
+              values: {
+                title: displayRecipe.title,
+                count: displayRecipe.usedIn.length,
+                parents: displayRecipe.usedIn
+                  .map(parent => parent.title)
+                  .join(', '),
+              },
+            })
+          : i18n._({
+              id: 'recipeDetail.deleteRecipeDescription',
+              message: 'Delete "{title}"?',
+              values: {title: displayRecipe.title},
+            }),
         error: recipeDeleteError,
         confirmLabel: i18n._({
           id: 'recipeDetail.confirmDeleteLabel',

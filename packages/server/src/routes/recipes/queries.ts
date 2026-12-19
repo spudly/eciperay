@@ -1,3 +1,5 @@
+import {randomUUID} from 'node:crypto';
+
 import type {RecipeInput} from '@eciperay/types';
 
 import {query as defaultQuery} from '../../db/query.js';
@@ -55,10 +57,11 @@ const toIngredientData = (
   id: ing.id ?? null,
   // #1063: only 'recipe' rows carry a component reference; a stray
   // reference on a plain/heading row is dropped rather than stored.
+  // insertIngredients, the only path to toIngredientData, asserts
+  // recipe rows name a component recipe before this runs, so a
+  // 'recipe' row's componentRecipeId is always present here.
   componentRecipeId:
-    (ing.kind ?? 'ingredient') === 'recipe'
-      ? (ing.componentRecipeId ?? null)
-      : null,
+    (ing.kind ?? 'ingredient') === 'recipe' ? ing.componentRecipeId! : null,
 });
 
 const insertIngredient = (
@@ -67,6 +70,97 @@ const insertIngredient = (
   data: IngredientData,
   queryFn: QueryFn,
 ) => queryFn(INGREDIENT_SQL, ingredientParams(versionId, sortOrder, data));
+
+/**
+ * Ingredients for a NEW version must carry fresh IDs (#1274):
+ * `ingredients.id` is the table's sole primary key, so re-inserting
+ * the source version's ingredient IDs into a new version collides
+ * with the source rows still in the table (`ingredients_pkey`) —
+ * the same defect #737 fixed for `cloneVersionChildren`. Every
+ * ingredient that arrives with an ID gets a fresh one, and each
+ * instruction's `ingredientReferences` are rewritten through the
+ * old -> new mapping (#643) so references point at the new version's
+ * own ingredients. References to IDs outside the input are left
+ * untouched, so the dangling-reference check in insertInstructions
+ * still rejects them. Ingredients without an ID stay ID-less (the
+ * database generates one, as before).
+ */
+export const remapIngredientIdsForNewVersion = (
+  ingredients: RecipeInput['ingredients'],
+  instructions: RecipeInput['instructions'],
+): {
+  ingredients: RecipeInput['ingredients'];
+  instructions: RecipeInput['instructions'];
+} => {
+  const idMap = new Map<string, string>();
+  const remappedIngredients = ingredients.map(ingredient => {
+    if (!ingredient.id) return ingredient;
+    const newId = randomUUID();
+    idMap.set(ingredient.id, newId);
+    return {...ingredient, id: newId};
+  });
+  if (idMap.size === 0) {
+    return {ingredients: remappedIngredients, instructions};
+  }
+  const remappedInstructions = instructions.map(instruction => {
+    if (!instruction.ingredientReferences?.length) return instruction;
+    return {
+      ...instruction,
+      ingredientReferences: instruction.ingredientReferences.map(
+        id => idMap.get(id) ?? id,
+      ),
+    };
+  });
+  return {ingredients: remappedIngredients, instructions: remappedInstructions};
+};
+
+/**
+ * In-place variant of the #1274 remap, for replace-in-place saves
+ * (replaceVersionChildren): the delete that precedes the insert only
+ * clears THIS version's rows, so an incoming ingredient ID owned by a
+ * DIFFERENT version still collides on `ingredients_pkey` — as does an
+ * ID duplicated within the payload itself. IDs that belong to this
+ * version (or to no row) are preserved verbatim, keeping the #643
+ * behavior for the normal case; foreign and duplicate IDs get fresh
+ * ones. Instruction references are rewritten to the first occurrence's
+ * final ID, so they still resolve to this version's own ingredients.
+ */
+export const remapIngredientIdsForReplace = (
+  ingredients: RecipeInput['ingredients'],
+  instructions: RecipeInput['instructions'],
+  foreignIds: ReadonlySet<string>,
+): {
+  ingredients: RecipeInput['ingredients'];
+  instructions: RecipeInput['instructions'];
+} => {
+  const idMap = new Map<string, string>();
+  const seen = new Set<string>();
+  const remappedIngredients = ingredients.map(ingredient => {
+    if (!ingredient.id) return ingredient;
+    const isDuplicate = seen.has(ingredient.id);
+    seen.add(ingredient.id);
+    const isForeign = foreignIds.has(ingredient.id);
+    if (!isForeign && !isDuplicate) return ingredient;
+    const newId = randomUUID();
+    if (isForeign && !idMap.has(ingredient.id)) {
+      idMap.set(ingredient.id, newId);
+    }
+    return {...ingredient, id: newId};
+  });
+  if (idMap.size === 0) {
+    return {ingredients: remappedIngredients, instructions};
+  }
+  const remappedInstructions = instructions.map(instruction => {
+    if (!instruction.ingredientReferences?.length) return instruction;
+    return {
+      ...instruction,
+      ingredientReferences: instruction.ingredientReferences.map(
+        id => idMap.get(id) ?? id,
+      ),
+    };
+  });
+  return {ingredients: remappedIngredients, instructions: remappedInstructions};
+};
 
 export const insertIngredients = (
   versionId: string,
@@ -151,7 +245,7 @@ const assertHeadingRowsHaveText = (
  * component was deleted after the row was written — the FK sets it
  * null and readers render a placeholder); it is never valid input.
  * Cycle rejection needs the parent recipe id and lives in the save
- * paths (lib/componentRecipeReferences.assertComponentReferencesValid).
+ * paths (lib/expandComponentIngredients.prepareComponentReferenceRows).
  */
 const assertRecipeRowsHaveComponent = (
   ingredients: RecipeInput['ingredients'],

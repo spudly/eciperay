@@ -28,7 +28,9 @@ test.describe('signed out', () => {
     await page.goto('/recipes');
 
     await expect(page.getByText('E2E Public Pancakes')).toBeVisible();
-    await expect(page.getByText(/By E2E Chef/)).toBeVisible();
+    // Photo-forward discovery tiles (#794 T4): no author line on the
+    // tile — the title is its only text.
+    await expect(page.getByText(/By E2E Chef/)).toHaveCount(0);
     expect(pageErrors).toEqual([]);
   });
 

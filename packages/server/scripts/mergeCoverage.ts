@@ -2,6 +2,7 @@ import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+import {transformSync} from '@swc/core';
 import libCoverage from 'istanbul-lib-coverage';
 import libReport from 'istanbul-lib-report';
 import reports from 'istanbul-reports';
@@ -22,6 +23,35 @@ const thresholds = {
   functions: 100,
   statements: 100,
 } as const;
+
+// A file no shard loaded keeps the placeholder entry jest generates for
+// collectCoverageFrom: `all: true` plus a single "(empty-report)" function
+// whose statement map spans every source line, so each line counts as
+// uncovered. That is only a real coverage gap when the file actually
+// contains executable code.
+export const isEmptyReport = (coverage: libCoverage.FileCoverage): boolean =>
+  (coverage.toJSON() as {all?: boolean}).all === true;
+
+// Type declarations erase at compile time, so a type-only module compiles
+// to nothing but comments; anything left after compiling and stripping
+// comments is executable code a placeholder entry must keep counting.
+export const sourceHasExecutableCode = (
+  source: string,
+  filename: string,
+): boolean => {
+  const {code} = transformSync(source, {
+    jsc: {
+      parser: {syntax: 'typescript', tsx: filename.endsWith('.tsx')},
+    },
+    module: {type: 'es6'},
+  });
+  const withoutComments = code
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/[^\n]*/g, '')
+    // The empty-module marker swc emits for a file with no runtime exports.
+    .replace(/\bexport\s*\{\s*\}\s*;?/g, '');
+  return withoutComments.trim().length > 0;
+};
 
 export const mergeServerCoverage = (coverageRoot: string): string[] => {
   const errors: string[] = [];
@@ -46,6 +76,21 @@ export const mergeServerCoverage = (coverageRoot: string): string[] => {
     );
     return errors;
   }
+
+  // Drop placeholder entries for files that compile to no executable code
+  // (type-only modules, .d.ts declarations): their lines are not coverable.
+  // A placeholder whose source cannot be read or does compile to code
+  // stays, so a genuinely untested file still fails the thresholds.
+  map.filter((file) => {
+    if (!isEmptyReport(map.fileCoverageFor(file))) {
+      return true;
+    }
+    try {
+      return sourceHasExecutableCode(readFileSync(file, 'utf8'), file);
+    } catch {
+      return true;
+    }
+  });
 
   const mergedDir = join(coverageRoot, 'merged');
   const context = libReport.createContext({dir: mergedDir, coverageMap: map});

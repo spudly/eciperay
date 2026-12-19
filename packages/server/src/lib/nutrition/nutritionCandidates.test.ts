@@ -106,6 +106,7 @@ describe('listNutritionCandidates', () => {
         sourceBrand: 'Nutella',
         matchedName: 'Hazelnut spread',
         score: 0.5,
+        portions: [],
         values: {
           caloriesKcal: 539,
           proteinG: 6.3,
@@ -173,5 +174,42 @@ describe('rejectNutritionCandidates', () => {
     const {mockQuery} = makeCandidateQuery([], []);
     const result = await rejectNutritionCandidates('nutrition-x', mockQuery);
     expect(result).toEqual({outcome: 'not-found'});
+  });
+});
+
+describe('nutritionCandidates coverage edges (#1285)', () => {
+  test('list filters malformed portions out of the stored JSON', async () => {
+    const row = {
+      ...candidateDbRow,
+      portions: JSON.stringify([
+        {label: '1 tbsp', grams: 15},
+        {label: 'missing grams'},
+        {grams: 10},
+        'not-an-object',
+        null,
+        {label: '1 cup', grams: 240},
+      ]),
+    };
+    const {mockQuery} = makeCandidateQuery([row]);
+    const result = await listNutritionCandidates('nutrition-1', mockQuery);
+    expect(result[0]?.portions).toEqual([
+      {label: '1 tbsp', grams: 15},
+      {label: '1 cup', grams: 240},
+    ]);
+  });
+
+  test('confirm reports not-found when the upgrade update matches no row', async () => {
+    const {mockQuery, calls} = makeCandidateQuery([candidateDbRow], []);
+    const result = await confirmNutritionCandidate(
+      'nutrition-1',
+      'candidate-1',
+      mockQuery,
+    );
+    expect(result).toEqual({outcome: 'not-found'});
+    expect(
+      calls.some(c =>
+        c.sql.includes('delete from ingredient_nutrition_candidates'),
+      ),
+    ).toBe(false);
   });
 });

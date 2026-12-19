@@ -113,3 +113,60 @@ describe('searchOpenFoodFacts', () => {
     ).resolves.toEqual([]);
   });
 });
+
+describe('mapOffProduct portions (#1279)', () => {
+  test('captures the serving size as a portion', () => {
+    const candidate = mapOffProduct({
+      ...oats,
+      serving_size: '1 slice (28 g)',
+      serving_quantity: 28,
+    });
+    expect(candidate?.portions).toEqual([
+      {label: '1 slice (28 g)', grams: 28},
+    ]);
+  });
+
+  test('a bare gram serving_size yields a serving portion', () => {
+    const candidate = mapOffProduct({...oats, serving_size: '40 g'});
+    expect(candidate?.portions).toEqual([{label: 'serving', grams: 40}]);
+  });
+
+  test('a string serving_quantity is parsed as grams (#1285 tranche 6)', () => {
+    const candidate = mapOffProduct({
+      ...oats,
+      serving_size: '1 slice (28 g)',
+      serving_quantity: '28',
+    });
+    expect(candidate?.portions).toEqual([
+      {label: '1 slice (28 g)', grams: 28},
+    ]);
+  });
+
+  test('no serving data means no portions', () => {
+    expect(mapOffProduct(oats)?.portions).toEqual([]);
+  });
+});
+
+describe('Open Food Facts fallbacks (#1285 tranche 7)', () => {
+  test('a serving_quantity without a serving_size labels the portion generically', () => {
+    const candidate = mapOffProduct({...oats, serving_quantity: 33});
+    expect(candidate?.portions).toEqual([{label: 'serving', grams: 33}]);
+  });
+
+  test('search drops products that cannot be mapped', async () => {
+    await expect(
+      searchOpenFoodFacts('oats', {
+        config,
+        fetchFn: fetchReturning({products: [{code: '1'}]}),
+      }),
+    ).resolves.toEqual([]);
+  });
+
+  test('search without an injected fetch uses the global fetch and rejects on a dead base URL', async () => {
+    await expect(
+      searchOpenFoodFacts('oats', {
+        config: {...config, offBaseUrl: 'http://127.0.0.1:1'},
+      }),
+    ).rejects.toThrow();
+  });
+});

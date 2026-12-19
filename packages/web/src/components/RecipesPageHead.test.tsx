@@ -49,10 +49,10 @@ describe('RecipesPageHead', () => {
 
     await waitFor(() => {
       expect(
-        document.head.querySelector('script[type="application/ld+json"]'),
+        document.querySelector('script[type="application/ld+json"]'),
       ).not.toBeNull();
     });
-    const jsonLd = document.head.querySelector(
+    const jsonLd = document.querySelector(
       'script[type="application/ld+json"]',
     );
     const parsed = JSON.parse(jsonLd?.textContent ?? '{}') as {
@@ -81,7 +81,7 @@ describe('RecipesPageHead', () => {
     );
 
     expect(
-      document.head.querySelector('script[type="application/ld+json"]'),
+      document.querySelector('script[type="application/ld+json"]'),
     ).toBeNull();
   });
 
@@ -91,7 +91,7 @@ describe('RecipesPageHead', () => {
     });
 
     expect(
-      document.head.querySelector('script[type="application/ld+json"]'),
+      document.querySelector('script[type="application/ld+json"]'),
     ).toBeNull();
   });
 });

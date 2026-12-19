@@ -12,6 +12,7 @@ import {
   makeRecipeVersionSummary,
   nutritionFacts,
   queryKeys,
+  RecipeDetailPage,
   RECIPE_SCALE_MULTIPLIERS,
   recipeAttribution,
   recipeCategoryLabel,
@@ -24,6 +25,7 @@ import {
   useRecipeCommentsProps,
   useRecipeSharingProps,
   WEB_APP_BASE_URL,
+  type RecipeDetailPageNutritionProps,
   type RecipeScaleMultiplier,
 } from '@eciperay/client';
 import type {
@@ -32,11 +34,7 @@ import type {
   RecipeRatingSummary,
   RecipeVersionSummary,
 } from '@eciperay/types';
-import {
-  RecipeDetailPage,
-  tagColorNameForHex,
-  type RecipeDetailPageNutritionProps,
-} from '@spudly/ui';
+import {tagColorNameForHex} from '@spudly/ui';
 import {useLingui} from '@lingui/react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useState} from 'react';
@@ -728,6 +726,9 @@ export const RecipeDetailView = ({
         displayRecipe.instructions,
         scaleFactor,
         missingIds,
+        // #1275: per-ingredient calories/net carbs from the nutrition
+        // query (same version basis as the totals panel).
+        nutrition?.perIngredient,
       ),
       onIngredientPress: toggleMissing,
       loadingSubstitutions: isLoadingSubstitutions,

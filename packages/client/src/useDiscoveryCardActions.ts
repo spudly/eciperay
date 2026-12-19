@@ -1,4 +1,4 @@
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useMutation, useQueryClient} from '@tanstack/react-query';
 
 import type {EciperayClient} from './createEciperayClient.js';
 import {
@@ -16,6 +16,7 @@ import {
 } from './invalidateDiscoveryQueries.js';
 import {queryKeys} from './queryKeys.js';
 import {useAnalyticsLogger} from './useAnalyticsLogger.js';
+import {useDiscoveryLists} from './useDiscoveryLists.js';
 
 export type {
   DiscoveryActionItem,
@@ -100,35 +101,6 @@ const useDiscoveryCardMutations = (
   return {...saveHide, ...follow};
 };
 
-type DiscoveryLists = {
-  savedRecipes: Awaited<ReturnType<EciperayClient['discovery']['listSaved']>>;
-  savedRecipeIds: Set<string>;
-  followingIds: Set<string>;
-};
-
-const useDiscoveryLists = (
-  client: EciperayClient,
-  userId: string,
-  enabled: boolean,
-): DiscoveryLists => {
-  const savedQuery = useQuery({
-    queryKey: queryKeys.savedRecipes(userId),
-    queryFn: () => client.discovery.listSaved({limit: 100}),
-    enabled,
-  });
-  const followingQuery = useQuery({
-    queryKey: queryKeys.following(userId),
-    queryFn: () => client.discovery.listFollowing(),
-    enabled,
-  });
-  const savedRecipes = savedQuery.data ?? [];
-  const savedRecipeIds = new Set(savedRecipes.map(saved => saved.recipeId));
-  const followingIds = new Set(
-    (followingQuery.data ?? []).map(follow => follow.followeeId),
-  );
-  return {savedRecipes, savedRecipeIds, followingIds};
-};
-
 /**
  * Discovery card actions (#794 tranche 2): Save/Unsave, Not interested,
  * Show less like this, and Follow/Unfollow, wired once so hosts pass
@@ -157,13 +129,10 @@ export const useDiscoveryCardActions = ({
       labels,
       userId,
       savedRecipeIds: lists.savedRecipeIds,
+      hiddenRecipeIds: lists.hiddenRecipeIds,
+      showLessRecipeIds: lists.showLessRecipeIds,
       followingIds: lists.followingIds,
       handlers,
     });
-  return {
-    savedRecipes: lists.savedRecipes,
-    savedRecipeIds: lists.savedRecipeIds,
-    followingIds: lists.followingIds,
-    actionsFor,
-  };
+  return {...lists, actionsFor};
 };

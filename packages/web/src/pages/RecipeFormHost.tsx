@@ -23,6 +23,7 @@ import {
   parentInstructionsInput,
   parentTagIds,
   queryKeys,
+  RecipeFormPage,
   revertVersionScalar,
   stripImageCacheKey,
   withImageCacheKey,
@@ -30,10 +31,12 @@ import {
   toRecipeInputInstructions,
   uploadRecipeImage,
   useAuth,
+  useSupabaseClient,
   validateRecipeImageFile,
   type FormIngredientRow,
   type FormInstructionRow,
   type RecipeFormInitial,
+  type RecipeFormPageField,
   type ResolvedCollectiveDisplay,
   type VersionScalarField,
 } from '@eciperay/client';
@@ -44,7 +47,6 @@ import type {
 } from '@eciperay/types';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
-import {RecipeFormPage, type RecipeFormPageField} from '@spudly/ui';
 import {
   DndContext,
   KeyboardSensor,
@@ -76,7 +78,6 @@ import {
   getImageFileFromDataTransfer,
   shouldIgnoreImagePaste,
 } from '../lib/recipeImageInput.js';
-import {supabase} from '../lib/supabase.js';
 
 import {SortableDragHandle} from '../components/recipe/SortableDragHandle.js';
 import {handleKeyedDragEnd} from '../components/recipe/sortableDrag.js';
@@ -227,6 +228,7 @@ export const RecipeFormHost = ({
 }: Props) => {
   const {i18n} = useLingui();
   const {session} = useAuth();
+  const supabase = useSupabaseClient();
   const [title, setTitle] = useState(initial.title);
   const [description, setDescription] = useState(initial.description ?? '');
   const [servings, setServings] = useState(String(initial.servings));

@@ -9,6 +9,16 @@ import {renderWithProviders} from '../test/testUtils.js';
 
 import {ImportUrlPage} from './ImportUrlPage.js';
 
+const {mockTrack} = vi.hoisted(() => ({mockTrack: vi.fn()}));
+
+vi.mock('@eciperay/client', async importOriginal => {
+  const actual = await importOriginal<typeof import('@eciperay/client')>();
+  return {
+    ...actual,
+    useAnalytics: () => ({track: mockTrack, platform: 'web'}),
+  };
+});
+
 describe('ImportUrlPage', () => {
   test('imports from url', async () => {
     await renderWithProviders(
@@ -48,6 +58,51 @@ describe('ImportUrlPage', () => {
     await userEvent.click(screen.getByText('Import'));
     await waitFor(() => {
       expect(screen.getByText('bad')).toBeInTheDocument();
+    });
+  });
+
+  test('tracks recipe_import_failed with http_error on a server failure (#1341)', async () => {
+    mockTrack.mockReset();
+    server.use(
+      http.post('http://localhost:8080/api/recipes/import/url', () =>
+        HttpResponse.json({error: 'bad'}, {status: 500}),
+      ),
+    );
+    await renderWithProviders(<ImportUrlPage />, {route: '/add/url'});
+    await userEvent.type(
+      screen.getByPlaceholderText('https://example.com/recipe'),
+      'https://example.com/recipe',
+    );
+    await userEvent.click(screen.getByText('Import'));
+    await waitFor(() => {
+      expect(mockTrack).toHaveBeenCalledWith('recipe_import_failed', {
+        source: 'url',
+        failure_kind: 'http_error',
+        attempted_url: 'https://example.com/recipe',
+      });
+    });
+  });
+
+  test('tracks recipe_import_failed with network_error on the typed network failure (#1341, #1336)', async () => {
+    mockTrack.mockReset();
+    vi.spyOn(eciperay.import, 'importUrl').mockRejectedValueOnce(
+      Object.assign(new Error('Network error: /recipes/import/url'), {
+        code: 'network_error',
+        status: 0,
+      }),
+    );
+    await renderWithProviders(<ImportUrlPage />, {route: '/add/url'});
+    await userEvent.type(
+      screen.getByPlaceholderText('https://example.com/recipe'),
+      'https://example.com/recipe',
+    );
+    await userEvent.click(screen.getByText('Import'));
+    await waitFor(() => {
+      expect(mockTrack).toHaveBeenCalledWith('recipe_import_failed', {
+        source: 'url',
+        failure_kind: 'network_error',
+        attempted_url: 'https://example.com/recipe',
+      });
     });
   });
 
@@ -173,6 +228,29 @@ describe('ImportUrlPage', () => {
       'https://example.com/recipe',
       {allowDuplicate: true},
     );
+  });
+
+  test('shows human copy, never the raw path, on a network failure (#1336)', async () => {
+    vi.spyOn(eciperay.import, 'importUrl').mockRejectedValueOnce(
+      Object.assign(new Error('Network error: /recipes/import/url'), {
+        code: 'network_error',
+        status: 0,
+      }),
+    );
+    await renderWithProviders(<ImportUrlPage />, {route: '/add/url'});
+    await userEvent.type(
+      screen.getByPlaceholderText('https://example.com/recipe'),
+      'https://example.com/recipe',
+    );
+    await userEvent.click(screen.getByText('Import'));
+    await waitFor(() => {
+      expect(
+        screen.getByText(/couldn't reach the server to import that recipe/),
+      ).toBeInTheDocument();
+    });
+    expect(
+      screen.queryByText(/Network error: \/recipes\/import\/url/),
+    ).not.toBeInTheDocument();
   });
 
   test('shows generic error for non-Error throws', async () => {

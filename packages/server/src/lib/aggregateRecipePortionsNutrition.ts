@@ -4,6 +4,7 @@ import type {
   MealPlanNutrition,
 } from '@eciperay/types';
 
+import {roundNutritionValues} from './nutrition/roundNutrition.js';
 import {calculateSatiety} from './satiety.js';
 
 export type RecipePortionNutritionInput = {
@@ -57,7 +58,11 @@ const emptyTotals = (): MacroTotals => ({
 
 const isReadyPortion = (portion: RecipePortionNutritionInput): boolean =>
   !portion.accessLost &&
-  portion.nutritionStatus === 'ready' &&
+  // #1276: a 'partial' portion has real (understated) totals — it
+  // contributes them, and the aggregate inherits 'partial' below
+  // instead of dropping the portion or presenting it as complete.
+  (portion.nutritionStatus === 'ready' ||
+    portion.nutritionStatus === 'partial') &&
   typeof portion.calories === 'number' &&
   typeof portion.proteinG === 'number' &&
   typeof portion.carbsG === 'number' &&
@@ -173,8 +178,13 @@ const toAggregatedNutrition = (
   status: AggregatedNutritionStatus,
 ): AggregatedNutrition => {
   const {fiberKnownG: _fiberKnownG, ...publicTotals} = totals;
+  // Portion scaling re-multiplies stored per-serving values, so round
+  // the aggregate output too (#1271) — otherwise meal/plan totals
+  // reintroduce the raw floats the recipe values were rounded of.
+  // Satiety is computed from the unrounded totals, as before.
   return {
     ...publicTotals,
+    ...roundNutritionValues(publicTotals),
     satietyScore: status === 'unavailable' ? null : satietyForTotals(totals),
     status,
   };
@@ -198,17 +208,20 @@ export const aggregateRecipePortionsNutrition = (
   portions: RecipePortionNutritionInput[],
 ): AggregatedNutrition => {
   let contributing = 0;
+  let anyPartial = false;
   let totals = emptyTotals();
   for (const portion of portions) {
     if (!isReadyPortion(portion)) {
       continue;
     }
     contributing += 1;
+    anyPartial ||= portion.nutritionStatus === 'partial';
     totals = addTotals(totals, scalePortion(portion));
   }
+  const status = resolveStatus(portions.length, contributing);
   return toAggregatedNutrition(
     totals,
-    resolveStatus(portions.length, contributing),
+    anyPartial && status === 'ready' ? 'partial' : status,
   );
 };
 

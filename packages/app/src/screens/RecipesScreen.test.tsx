@@ -710,10 +710,9 @@ describe('RecipesScreen unified browse (#412)', () => {
     ]);
     const {findByLabelText} = await renderWithProviders(<RecipesScreen />);
 
-    // The discovery card's accessible name is its composite label
-    // ("title, subtitle"), so both are asserted through it.
+    // Photo-forward tiles (#794 T4): the discovery card's accessible
+    // name is its title alone — no author byline rides along.
     expect(await findByLabelText(/^Public Pie/)).toBeTruthy();
-    expect(await findByLabelText(/By Pat Public/)).toBeTruthy();
     expect(mockListViewProps?.discoveryRecipes).toHaveLength(1);
     expect(mockListViewProps?.discoveryErrorMessage).toBeNull();
   });

@@ -29,6 +29,20 @@ const scrollWindowToEnd = async () => {
   });
 };
 
+// The discovery tile's Save toggle (#794 T4) shares the accessible
+// name 'Save' with the cook-log form's submit; the toggle carries
+// aria-pressed, the form's submit does not.
+const formSaveButton = () => {
+  const candidates = screen.getAllByRole('button', {name: 'Save'});
+  const formSave = candidates.find(
+    candidate => candidate.getAttribute('aria-pressed') === null,
+  );
+  if (!formSave) {
+    throw new Error('cook-log form Save button not found');
+  }
+  return formSave;
+};
+
 const resetWindowScroll = () => {
   Object.defineProperty(window, 'scrollY', {
     value: 0,
@@ -340,7 +354,7 @@ describe('RecipesPage', () => {
       ),
       'Weeknight favorite',
     );
-    await userEvent.click(screen.getByRole('button', {name: 'Save'}));
+    await userEvent.click(formSaveButton());
     await waitFor(() => {
       expect(screen.queryByText('How did it go?')).not.toBeInTheDocument();
     });
@@ -484,7 +498,7 @@ describe('RecipesPage', () => {
     await userEvent.click(
       screen.getByRole('radio', {name: 'Rate 4 out of 5 stars'}),
     );
-    await userEvent.click(screen.getByRole('button', {name: 'Save'}));
+    await userEvent.click(formSaveButton());
     // The row leaves (its pending form unmounts with it) and returns.
     await userEvent.click(
       screen.getByRole('button', {name: 'Header search'}),
@@ -550,7 +564,7 @@ describe('RecipesPage', () => {
     await userEvent.click(
       screen.getByRole('radio', {name: 'Rate 4 out of 5 stars'}),
     );
-    await userEvent.click(screen.getByRole('button', {name: 'Save'}));
+    await userEvent.click(formSaveButton());
     // Let the save get fully in flight (the create handler is
     // gated on the promise above), then try to skip out of it.
     await act(async () => {
@@ -621,14 +635,13 @@ describe('RecipesPage', () => {
     expect(screen.queryByText('Shared')).not.toBeInTheDocument();
   });
 
-  test('renders own title and author byline from the en-XA Lingui catalog (#465)', async () => {
+  test('renders own title from the en-XA Lingui catalog (#465)', async () => {
     await renderWithProviders(<RecipesPage />, {locale: 'en-XA'});
     await waitFor(() => {
       expect(screen.getByText('Your recipes~')).toBeInTheDocument();
     });
-    await waitFor(() => {
-      expect(screen.getByText(/By Chef Alex · ~/)).toBeInTheDocument();
-    });
+    // Discovery tiles carry no byline in any locale (#794 T4).
+    expect(screen.queryByText(/By Chef Alex/)).not.toBeInTheDocument();
   });
 
   test('omits the byline on discovery rows whose author has no display name (#498)', async () => {
@@ -1722,10 +1735,8 @@ describe('RecipesPage discovery actions + saved merge (#794 tranche 2)', () => {
       // pattern the other signed-in tests in this file follow).
       expect(screen.getAllByText('Shared Pasta').length).toBeGreaterThan(0);
     });
-    // The DS card renders an overflow-menu trigger named for the card.
-    await userEvent.click(
-      screen.getByRole('button', {name: 'Actions for Shared Pasta'}),
-    );
+    // The DS card renders its actions directly as toggle buttons
+    // named by their labels (#1205) — no overflow menu.
     await waitFor(() => {
       expect(
         screen.getByRole('button', {name: 'Save'}),
@@ -1747,7 +1758,7 @@ describe('RecipesPage discovery actions + saved merge (#794 tranche 2)', () => {
     });
   });
 
-  test('a saved discovery item reads Unsave in its actions menu', async () => {
+  test('a saved discovery item reads Unsave on its Save toggle', async () => {
     server.use(
       http.get('http://localhost:8080/api/discovery/saved', () =>
         HttpResponse.json([
@@ -1780,14 +1791,6 @@ describe('RecipesPage discovery actions + saved merge (#794 tranche 2)', () => {
       ),
     );
     await renderWithProviders(<RecipesPage />);
-    await waitFor(() => {
-      expect(
-        screen.getByRole('button', {name: 'Actions for Shared Pasta'}),
-      ).toBeInTheDocument();
-    });
-    await userEvent.click(
-      screen.getByRole('button', {name: 'Actions for Shared Pasta'}),
-    );
     await waitFor(() => {
       expect(
         screen.getByRole('button', {name: 'Unsave'}),
@@ -1924,7 +1927,7 @@ describe('RecipesPage (signed-out public browse)', () => {
     ...overrides,
   });
 
-  test('renders title and no-ratings label from the en-XA Lingui catalog (#465)', async () => {
+  test('renders title from the en-XA Lingui catalog (#465)', async () => {
     await renderWithProviders(<RecipesPage />, {
       locale: 'en-XA',
       withAuth: false,
@@ -1933,7 +1936,8 @@ describe('RecipesPage (signed-out public browse)', () => {
       expect(screen.getByText('Shared Pasta')).toBeInTheDocument();
     });
     expect(screen.getByText('Discover recipes~')).toBeInTheDocument();
-    expect(screen.getByText(/No ratings yet~/)).toBeInTheDocument();
+    // Photo-forward tiles (#794 T4) carry no ratings line either.
+    expect(screen.queryByText(/No ratings yet/)).not.toBeInTheDocument();
   });
 
   test('renders the empty-feed message from the en-XA Lingui catalog (#465, #616)', async () => {
@@ -1955,6 +1959,39 @@ describe('RecipesPage (signed-out public browse)', () => {
     });
   });
 
+  test('does not seed the first render from location state, but applies it on mount (#1317)', async () => {
+    // Hydration (#1317): location state is history-entry data a
+    // server request cannot carry, so the first render must use
+    // server-visible inputs only — the saved filters apply in a
+    // mount effect instead. Observable here as the request order:
+    // the first list request goes out unfiltered (the render the
+    // server would have produced), then the mount-applied saved
+    // search drives a second, filtered request.
+    const searches: (string | null)[] = [];
+    server.use(
+      http.get('http://localhost:8080/api/public/recipes', ({request}) => {
+        const search = new URL(request.url).searchParams.get('search');
+        searches.push(search);
+        return HttpResponse.json([
+          makeDiscoveryItem({title: search ? `Shared ${search}` : 'Shared Pasta'}),
+        ]);
+      }),
+    );
+    await renderWithProviders(<RecipesPage />, {
+      withAuth: false,
+      routerProps: {
+        initialEntries: [
+          {pathname: '/recipes', state: {recipeListFilters: {search: 'Test'}}},
+        ],
+      },
+    });
+    await waitFor(() => {
+      expect(screen.getByText('Shared Test')).toBeInTheDocument();
+    });
+    expect(searches[0]).toBeNull();
+    expect(searches).toContain('Test');
+  });
+
   test('lists public recipes linking to public pages', async () => {
     await renderWithProviders(<RecipesPage />, {withAuth: false});
     await waitFor(() => {
@@ -1965,7 +2002,8 @@ describe('RecipesPage (signed-out public browse)', () => {
       'href',
       '/recipe/public-recipe-1/shared-pasta',
     );
-    expect(screen.getByText(/By Chef Alex/)).toBeInTheDocument();
+    // Photo-forward tiles (#794 T4): no author line on the tile.
+    expect(screen.queryByText(/By Chef Alex/)).not.toBeInTheDocument();
   });
 
   test('omits the author byline when the author has no display name (#498)', async () => {
@@ -1982,7 +2020,7 @@ describe('RecipesPage (signed-out public browse)', () => {
     expect(screen.queryByText(/^By /)).not.toBeInTheDocument();
   });
 
-  test('credits the provenance author, never the importer, on an imported recipe tile (#1132)', async () => {
+  test('credits no one on an imported recipe tile — neither provenance author nor importer (#1132, #794 T4)', async () => {
     server.use(
       http.get('http://localhost:8080/api/public/recipes', () =>
         HttpResponse.json([
@@ -2001,7 +2039,10 @@ describe('RecipesPage (signed-out public browse)', () => {
     await waitFor(() => {
       expect(screen.getByText('Shared Pasta')).toBeInTheDocument();
     });
-    expect(screen.getByText(/By Lilsipper/)).toBeInTheDocument();
+    // Photo-forward tiles (#794 T4) carry no author line at all, so
+    // the tile credits neither the provenance author nor — as #1132
+    // requires — the importer.
+    expect(screen.queryByText(/By Lilsipper/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Stephen Sorensen/)).not.toBeInTheDocument();
   });
 

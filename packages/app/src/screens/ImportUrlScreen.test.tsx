@@ -113,6 +113,26 @@ describe('ImportUrlScreen', () => {
     expect(await findByText('Import failed~')).toBeTruthy();
   });
 
+  test('shows human copy, never the raw path, on a network failure (#1336)', async () => {
+    mockImportUrl.mockRejectedValue(
+      Object.assign(new Error('Network error: /recipes/import/url'), {
+        code: 'network_error',
+        status: 0,
+      }),
+    );
+    const {getByPlaceholderText, getByText, findByText, queryByText} =
+      await renderWithProviders(<ImportUrlScreen {...stackProps} />);
+    await fireEvent.changeText(
+      getByPlaceholderText('https://example.com/recipe'),
+      'https://example.com/recipe',
+    );
+    await fireEvent.press(getByText('Import'));
+    expect(
+      await findByText(/couldn't reach the server to import that recipe/),
+    ).toBeTruthy();
+    expect(queryByText(/Network error: \/recipes\/import\/url/)).toBeNull();
+  });
+
   test('shows generic error on non-Error failure', async () => {
     mockImportUrl.mockRejectedValue('nope');
     const {getByPlaceholderText, getByText, findByText} =

@@ -1146,6 +1146,17 @@ describe('POST /api/account/entitlement/refresh', () => {
     // sub_a's cancellation is persisted; carried over, every
     // canceled candidate would be skipped and the stored active
     // entitlement would wrongly survive.
+    // Both candidates in each list share ONE billing period: the
+    // refresh ranks status ties by latest period end, and the
+    // paddleSub default stamps each call with its own futureDate(),
+    // so unpinned fixtures let wall-clock construction order (a
+    // millisecond straddle between the two calls) silently rank
+    // sub_b first and persist it instead. Pinning the period makes
+    // the tie real, so list order decides as the scenario intends.
+    const sharedPeriod = {
+      starts_at: '2026-10-01T00:00:00.000Z',
+      ends_at: futureDate(),
+    };
     storedSub = {
       plan: 'plus',
       status: 'active',
@@ -1232,10 +1243,12 @@ describe('POST /api/account/entitlement/refresh', () => {
                       id: 'sub_a',
                       items: [{price: {id: 'pri_unseeded'}}],
                       updated_at: '2026-10-18T00:00:00.000Z',
+                      current_billing_period: sharedPeriod,
                     }),
                     paddleSub({
                       id: 'sub_b',
                       updated_at: '2026-10-18T00:00:00.000Z',
+                      current_billing_period: sharedPeriod,
                     }),
                   ],
                 }
@@ -1245,11 +1258,13 @@ describe('POST /api/account/entitlement/refresh', () => {
                       id: 'sub_a',
                       status: 'canceled',
                       updated_at: '2026-10-20T00:00:00.000Z',
+                      current_billing_period: sharedPeriod,
                     }),
                     paddleSub({
                       id: 'sub_b',
                       status: 'canceled',
                       updated_at: '2026-10-20T00:00:00.000Z',
+                      current_billing_period: sharedPeriod,
                     }),
                   ],
                 };

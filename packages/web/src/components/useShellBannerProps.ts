@@ -32,10 +32,18 @@ export const useShellBannerProps = (): {
   installBanner: AppShellPageInstallBanner | null;
 } => {
   const {session} = useAuth();
-  const [consentVisible, setConsentVisible] = useState(shouldPromptForConsent);
-  const [installVisible, setInstallVisible] = useState(
-    shouldShowMobileAppInstallPrompt,
-  );
+  // Both banners key off browser-only stored state (localStorage),
+  // which does not exist during a server render — and a stored value
+  // read in a useState initializer would also disagree with the
+  // server's render at hydration. First render is always banner-free
+  // (server and client agree); the stored state applies on mount.
+  const [consentVisible, setConsentVisible] = useState(false);
+  const [installVisible, setInstallVisible] = useState(false);
+
+  useEffect(() => {
+    setConsentVisible(shouldPromptForConsent());
+    setInstallVisible(shouldShowMobileAppInstallPrompt());
+  }, []);
 
   // A withdraw/reset from another surface (Profile, the consent
   // preferences page) returns this browser to undecided in the same

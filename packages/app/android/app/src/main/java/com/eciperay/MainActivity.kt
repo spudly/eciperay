@@ -1,11 +1,13 @@
 package com.eciperay
 
+import android.content.Intent
 import android.os.Bundle
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 import expo.modules.ReactActivityDelegateWrapper
+import expo.modules.shareintent.ExpoShareIntentSingleton
 
 class MainActivity : ReactActivity() {
 
@@ -18,6 +20,28 @@ class MainActivity : ReactActivity() {
    */
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(null)
+  }
+
+  /**
+   * Warm-start shares (#1097): MainActivity is singleTask, so a share into
+   * an already-running app arrives here instead of recreating the activity.
+   * expo-share-intent's lifecycle listener stores the launch intent only in
+   * onCreate, and its module reads that singleton in getShareIntent — the
+   * call the JS hook makes when the app returns to the foreground. Without
+   * this override a warm share is never stored, getShareIntent finds
+   * nothing, and the app just resumes on whatever screen it was left on
+   * (verified on v1.37.3: warm shares produced zero share_intent_* events
+   * while a cold-start share on the same build was received + delivered).
+   * Mirror the listener's onCreate store here so the warm path goes
+   * through the same singleton the cold path uses.
+   */
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    if (intent.type != null) {
+      ExpoShareIntentSingleton.intent = intent
+      ExpoShareIntentSingleton.isPending = true
+    }
   }
 
   /**

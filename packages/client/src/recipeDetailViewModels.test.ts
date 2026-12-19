@@ -107,7 +107,7 @@ describe('toRecipeDetailIngredients (#896 tranche 3)', () => {
     ]);
   });
 
-  test('component recipe rows cross as plain ingredient rows (#1063)', () => {
+  test('component recipe rows cross with the servings-anchored line (#1063 tranche 2)', () => {
     const rows = toRecipeDetailIngredients(
       [
         ingredient({
@@ -126,11 +126,85 @@ describe('toRecipeDetailIngredients (#896 tranche 3)', () => {
     expect(rows).toEqual([
       {
         id: 'i-r',
-        label: '1 batch Ranch dressing',
-        kind: 'ingredient',
+        label: '1 serving Ranch dressing',
+        kind: 'recipe',
         isOptional: false,
         isMissing: false,
+        componentRecipeId: 'dressing-1',
+        componentHref: '/recipes/dressing-1',
       },
     ]);
+  });
+
+  test('a deleted component crosses with the unavailable label and no href (#1063 tranche 2)', () => {
+    const rows = toRecipeDetailIngredients(
+      [
+        ingredient({
+          id: 'i-r',
+          kind: 'recipe',
+          name: 'Yogurt Ranch Dressing',
+          quantity: 2,
+          unit: null,
+          componentRecipeId: null,
+        }),
+      ],
+      [],
+      1,
+      new Set(['i-r']),
+    );
+    expect(rows[0]?.label).toBe('Yogurt Ranch Dressing (recipe unavailable)');
+    expect(rows[0]?.componentHref).toBeUndefined();
+    expect(rows[0]?.componentRecipeId).toBeUndefined();
+    expect(rows[0]?.kind).toBe('recipe');
+    expect(rows[0]?.isMissing).toBe(false);
+  });
+});
+
+describe('toRecipeDetailIngredients per-ingredient nutrition (#1275, #1296)', () => {
+  test('carries per-serving calories and net carbs as the muted trailingNote, not the label', () => {
+    const rows = toRecipeDetailIngredients(
+      [ingredient({id: 'i-1'})],
+      [],
+      1,
+      new Set(),
+      [{ingredientId: 'i-1', counted: true, calories: 182, netCarbsG: 36.5}],
+    );
+    expect(rows[0]?.label).toBe('2 cups Flour');
+    expect(rows[0]?.trailingNote).toBe('182 cal · 36.5g net carbs');
+  });
+
+  test('renders no note for a not-counted ingredient (Stephen, 2026-12-17)', () => {
+    const rows = toRecipeDetailIngredients(
+      [ingredient({id: 'i-1'})],
+      [],
+      1,
+      new Set(),
+      [{ingredientId: 'i-1', counted: false, calories: null, netCarbsG: null}],
+    );
+    expect(rows[0]?.label).toBe('2 cups Flour');
+    expect(rows[0]?.trailingNote).toBeUndefined();
+  });
+
+  test('shows net carbs as unknown when fiber is unknown', () => {
+    const rows = toRecipeDetailIngredients(
+      [ingredient({id: 'i-1'})],
+      [],
+      1,
+      new Set(),
+      [{ingredientId: 'i-1', counted: true, calories: 133, netCarbsG: null}],
+    );
+    expect(rows[0]?.label).toBe('2 cups Flour');
+    expect(rows[0]?.trailingNote).toBe('133 cal · net carbs unknown');
+  });
+
+  test('leaves rows untouched when no per-ingredient data is supplied', () => {
+    const rows = toRecipeDetailIngredients(
+      [ingredient({id: 'i-1'})],
+      [],
+      1,
+      new Set(),
+    );
+    expect(rows[0]?.label).toBe('2 cups Flour');
+    expect(rows[0]?.trailingNote).toBeUndefined();
   });
 });

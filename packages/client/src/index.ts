@@ -3,8 +3,11 @@ export {scaleQuantity} from './scaleQuantity.js';
 export {reorderListItem, reorderRowsByKey} from './reorderList.js';
 export {createFormRowKey} from './createFormRowKey.js';
 export {
+  createComponentReferenceRow,
   ensureIngredientRowKeys,
   ensureInstructionRowKeys,
+  filterComponentRecipeCandidates,
+  type ComponentRecipeCandidate,
   type FormIngredientRow,
   type FormInstructionRow,
   type RecipeFormInitial,
@@ -12,14 +15,17 @@ export {
   toRecipeInputInstructions,
 } from './recipeFormRows.js';
 export {
-  componentBatchMultiplier,
-  expandComponentReferences,
+  componentScaleFactor,
+  expandRecipeIngredients,
+  expansionIsPartial,
+  formatComponentReferenceLine,
   formatScaleMultiplierLabel,
   formatScaledIngredientLine,
   isActiveScaleMultiplier,
   MAX_COMPONENT_EXPANSION_DEPTH,
   RECIPE_SCALE_MULTIPLIERS,
   type ComponentIngredientLike,
+  type ComponentProvenance,
   type ComponentRecipeLike,
   type ComponentRecipeResolver,
   type ComponentUnavailableLine,
@@ -55,6 +61,7 @@ export {
   recipeVersionDetailToInput,
 } from './recipeDetailToInput.js';
 export {
+  formatIngredientNutritionSuffix,
   toRecipeDetailIngredients,
   toRecipeDetailInstructions,
   type RecipeDetailIngredientViewModel,
@@ -290,6 +297,10 @@ export {
   useAuth,
 } from './AuthProvider.js';
 export {
+  SupabaseClientProvider,
+  useSupabaseClient,
+} from './SupabaseClientProvider.js';
+export {
   AddRecipeMenuPage,
   type AddRecipeMenuPageOption,
   type AddRecipeMenuPageProps,
@@ -416,6 +427,126 @@ export {
   type MealCookingModePageReadyProps,
   type MealCookingModePageStep,
 } from './MealCookingModePage.js';
+export {
+  MealPlanFormPage,
+  type MealPlanFormPageEntryOption,
+  type MealPlanFormPageProps,
+} from './MealPlanFormPage.js';
+export {
+  RecipeDetailPage,
+  type RecipeDetailPageAttribution,
+  type RecipeDetailPageComments,
+  type RecipeDetailPageConfirmation,
+  type RecipeDetailPageCookLog,
+  type RecipeDetailPageCookLogForm,
+  type RecipeDetailPageCookLogFormValues,
+  type RecipeDetailPageGuestOverviewProps,
+  type RecipeDetailPageGuestReadyProps,
+  type RecipeDetailPageHistoryProps,
+  type RecipeDetailPageIngredient,
+  type RecipeDetailPageIngredientsProps,
+  type RecipeDetailPageInstruction,
+  type RecipeDetailPageInstructionsProps,
+  type RecipeDetailPageLifecycle,
+  type RecipeDetailPageNutritionFact,
+  type RecipeDetailPageNutritionFactKind,
+  type RecipeDetailPageNutritionProps,
+  type RecipeDetailPageOverviewProps,
+  type RecipeDetailPageProps,
+  type RecipeDetailPageRatings,
+  type RecipeDetailPageReadyProps,
+  type RecipeDetailPageSharing,
+  type RecipeDetailPageSharingConsentSpan,
+  type RecipeDetailPageSubstitution,
+  type RecipeDetailPageTag,
+  type RecipeDetailPageVersionHistoryEntry,
+  type RecipeDetailPageVersionHistoryProps,
+  type RecipeDetailPageWarnings,
+} from './RecipeDetailPage.js';
+export {
+  RecipesPage,
+  type RecipeBrowseModeLabels,
+  type RecipeBrowseModeValue,
+  type RecipesPageCookLogForm,
+  type RecipesPageCookLogFormValues,
+  type RecipesPageDiscoveryItem,
+  type RecipesPageIngredientPicker,
+  type RecipesPageItem,
+  type RecipesPageOwnSection,
+  type RecipesPageProps,
+  type RecipesPageSearchProps,
+} from './RecipesPage.js';
+export {
+  PayPage,
+  type PayPageProps,
+  type PayPageStatus,
+} from './PayPage.js';
+export {
+  MealPlanDetailPage,
+  type MealPlanDetailPageDay,
+  type MealPlanDetailPageEntry,
+  type MealPlanDetailPageMonthView,
+  type MealPlanDetailPageMoveTrigger,
+  type MealPlanDetailPageNutritionGoals,
+  type MealPlanDetailPagePicker,
+  type MealPlanDetailPagePickerOption,
+  type MealPlanDetailPageProps,
+  type MealPlanDetailPageUndoNotice,
+  type MealPlanDetailPageWeekView,
+  type MealPlanDetailPageWeeklyTotals,
+} from './MealPlanDetailPage.js';
+export {
+  RecipeFormPage,
+  type RecipeFormPageField,
+  type RecipeFormPageOption,
+  type RecipeFormPageProps,
+} from './RecipeFormPage.js';
+export {
+  MealsHubPage,
+  type MealPlansPageItem,
+  type MealsHubPageMeal,
+  type MealsHubPageProps,
+  type MealsHubPageTab,
+} from './MealsHubPage.js';
+export {
+  MealFormPage,
+  type MealFormPageProps,
+  type MealFormPageRecipeOption,
+} from './MealFormPage.js';
+export {
+  RouteErrorPage,
+  type RouteErrorPageProps,
+  type RouteErrorPageVariant,
+} from './RouteErrorPage.js';
+export {
+  ShoppingListPage,
+  type ShoppingListPageLine,
+  type ShoppingListPageProps,
+} from './ShoppingListPage.js';
+export {
+  AdminPage,
+  type AdminPageProps,
+  type AdminPageSection,
+} from './AdminPage.js';
+export {
+  UnifiedLandingPage,
+  type UnifiedLandingPageConsentBanner,
+  type UnifiedLandingPageCta,
+  type UnifiedLandingPageFeature,
+  type UnifiedLandingPageFeatureComparison,
+  type UnifiedLandingPageFeatureExample,
+  type UnifiedLandingPageFeatureImageSide,
+  type UnifiedLandingPageInstallBanner,
+  type UnifiedLandingPageMealPlan,
+  type UnifiedLandingPageMealPlanEntry,
+  type UnifiedLandingPageProps,
+  type UnifiedLandingPageRecipeRailItem,
+} from './UnifiedLandingPage.js';
+export {
+  MealDetailPage,
+  type MealDetailPageMember,
+  type MealDetailPageProps,
+} from './MealDetailPage.js';
 export type {AuthSessionRejectedError} from './AuthProvider.js';
 export {
   createAuthSessionLifecycle,
@@ -427,6 +558,7 @@ export {
   type AuthSessionSupabase,
   type ClearStoredSession,
 } from './authSessionLifecycle.js';
+export {isNetworkError} from './authSessionErrors.js';
 export {AnalyticsErrorBoundaryProvider} from './AnalyticsErrorBoundary.js';
 export {AnalyticsProvider, useAnalytics} from './AnalyticsProvider.js';
 export {
@@ -457,12 +589,15 @@ export {
   type AnalyticsLogger,
 } from './useAnalyticsLogger.js';
 export {
+  RECIPE_IMPORT_FAILURE_KINDS,
   type AnalyticsEventName,
   type AnalyticsEventProperties,
   type AnalyticsPlatform,
   type RecipeCreateSource,
+  type RecipeImportFailureKind,
   type RecipeImportSource,
 } from './analyticsEvents.js';
+export {classifyRecipeImportFailure} from './recipeImportFailure.js';
 export {identifyAnalyticsUser} from './identifyAnalyticsUser.js';
 export {
   ANALYTICS_CONSENT_STORAGE_KEY,

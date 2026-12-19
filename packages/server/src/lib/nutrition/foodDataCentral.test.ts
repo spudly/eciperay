@@ -159,3 +159,162 @@ describe('searchFoodDataCentral', () => {
     ).resolves.toEqual([]);
   });
 });
+
+describe('mapFdcFood portions (#1279)', () => {
+  test('captures foodPortions normalized to one portion', () => {
+    const candidate = mapFdcFood({
+      ...foundationChicken,
+      foodPortions: [
+        {amount: 1, gramWeight: 3, portionDescription: '1 clove'},
+        {amount: 2, gramWeight: 100, portionDescription: '2 pieces'},
+        {amount: 1, gramWeight: 0, portionDescription: 'bad'},
+        {gramWeight: 10, portionDescription: 'no amount'},
+      ],
+    });
+    expect(candidate?.portions).toEqual([
+      {label: '1 clove', grams: 3},
+      {label: '2 pieces', grams: 50},
+    ]);
+  });
+
+  test('branded serving size becomes a portion when foodPortions are absent', () => {
+    const candidate = mapFdcFood({
+      ...brandedChicken,
+      servingSize: 28,
+      servingSizeUnit: 'g',
+      householdServingFullText: '1 slice',
+    });
+    expect(candidate?.portions).toEqual([{label: '1 slice', grams: 28}]);
+  });
+});
+
+describe('mapFdcFood portion label fallbacks (#1285 tranche 5)', () => {
+  test('labels a portion from its measure unit name when no description or modifier is present', () => {
+    const candidate = mapFdcFood({
+      ...foundationChicken,
+      foodPortions: [
+        {amount: 1, gramWeight: 50, measureUnit: {name: 'cup'}},
+      ],
+    });
+    expect(candidate?.portions).toEqual([{label: 'cup', grams: 50}]);
+  });
+
+  test('returns null for a food with no dataType', () => {
+    expect(mapFdcFood({fdcId: 7, description: 'Mystery food'})).toBeNull();
+  });
+});
+
+describe('mapFdcFood portion and brand fallbacks (#1285 tranche 7)', () => {
+  test('labels a portion from its modifier when no description is present', () => {
+    const candidate = mapFdcFood({
+      ...foundationChicken,
+      foodPortions: [{amount: 1, gramWeight: 30, modifier: 'heaped'}],
+    });
+    expect(candidate?.portions).toEqual([{label: 'heaped', grams: 30}]);
+  });
+
+  test('labels a portion plainly when it carries no label fields at all', () => {
+    const candidate = mapFdcFood({
+      ...foundationChicken,
+      foodPortions: [{amount: 2, gramWeight: 80}],
+    });
+    expect(candidate?.portions).toEqual([{label: 'portion', grams: 40}]);
+  });
+
+  test('serving fallback uses the generic label and no unit when neither is stated', () => {
+    const candidate = mapFdcFood({
+      ...brandedChicken,
+      servingSize: 45,
+      servingSizeUnit: undefined,
+      householdServingFullText: undefined,
+    });
+    expect(candidate?.portions).toEqual([{label: 'serving', grams: 45}]);
+  });
+
+  test('serving fallback accepts the spelled-out gram unit', () => {
+    const candidate = mapFdcFood({
+      ...brandedChicken,
+      servingSize: 45,
+      servingSizeUnit: 'Gram',
+      householdServingFullText: '1 pack',
+    });
+    expect(candidate?.portions).toEqual([{label: '1 pack', grams: 45}]);
+  });
+
+  test('serving fallback rejects a non-gram serving unit', () => {
+    const candidate = mapFdcFood({
+      ...brandedChicken,
+      servingSize: 45,
+      servingSizeUnit: 'oz',
+    });
+    expect(candidate?.portions).toEqual([]);
+  });
+
+  test('brand falls back to the brand owner, then to null', () => {
+    expect(
+      mapFdcFood({...brandedChicken, brandName: undefined, brandOwner: 'Acme Foods'})
+        ?.sourceBrand,
+    ).toBe('Acme Foods');
+    expect(
+      mapFdcFood({...brandedChicken, brandName: undefined, brandOwner: undefined})
+        ?.sourceBrand,
+    ).toBeNull();
+  });
+
+  test('ranking treats a missing dataset as branded on both sides of the sort', () => {
+    const bare = (matchedName: string) => ({
+      provenance: 'usda_fdc' as const,
+      sourceRef: '1',
+      sourceDataset: null,
+      sourceBrand: null,
+      matchedName,
+      values: {
+        caloriesKcal: 100,
+        proteinG: 10,
+        carbsG: 0,
+        fiberG: 0,
+        fatG: 2,
+        sodiumMg: 10,
+        sugarG: 0,
+      },
+      portions: [],
+      score: 0,
+    });
+    const ranked = rankUsdaCandidates('chicken breast', [
+      bare('Chicken breast raw'),
+      bare('Chicken breast'),
+    ]);
+    expect(ranked).toHaveLength(2);
+    expect(ranked.map(candidate => candidate.matchedName).sort()).toEqual([
+      'Chicken breast',
+      'Chicken breast raw',
+    ]);
+  });
+});
+
+describe('foodDataCentral nullish edges (#1285 tranche 8)', () => {
+  test('mapFdcFood treats a food with no nutrient list as all-unknown values', () => {
+    const candidate = mapFdcFood({
+      fdcId: 42,
+      description: 'Mystery food',
+      dataType: 'Foundation',
+      foodNutrients: undefined,
+    });
+    // Every value unknown makes the food unusable, so it maps to null —
+    // the nutrient-list fallback is what produces those unknowns.
+    expect(candidate).toBeNull();
+  });
+
+  test('searchFoodDataCentral falls back to the global fetch when no fetchFn is injected', async () => {
+    const fetchFn = fetchReturning({foods: [foundationChicken]});
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = fetchFn as never;
+    try {
+      const results = await searchFoodDataCentral('chicken breast', {config: configWithKey});
+      expect(results).toHaveLength(1);
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});

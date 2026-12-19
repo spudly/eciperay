@@ -1,4 +1,9 @@
-import {insertIngredients, insertInstructions} from './queries.js';
+import {
+  insertIngredients,
+  insertInstructions,
+  remapIngredientIdsForNewVersion,
+  remapIngredientIdsForReplace,
+} from './queries.js';
 import {cloneVersionChildren} from './versionQueries.js';
 
 type RecordedCall = {sql: string; params: unknown[]};
@@ -271,6 +276,113 @@ describe('insertInstructions heading rows and step titles (#896)', () => {
   });
 });
 
+describe('remapIngredientIdsForNewVersion (#1274 regression)', () => {
+  const ingredient = {
+    sortOrder: 0,
+    name: 'Flour',
+    quantity: 2,
+    unit: 'cups',
+    notes: null,
+    isOptional: false,
+  };
+  test('assigns fresh IDs and remaps instruction references through them', () => {
+    const {ingredients, instructions} = remapIngredientIdsForNewVersion(
+      [{...ingredient, id: 'ingredient-uuid-1'}],
+      [
+        {
+          stepNumber: 1,
+          body: 'Mix the flour.',
+          ingredientReferences: ['ingredient-uuid-1'],
+        },
+      ],
+    );
+    const newId = ingredients[0]?.id;
+    expect(newId).toBeTruthy();
+    expect(newId).not.toBe('ingredient-uuid-1');
+    expect(instructions[0]?.ingredientReferences).toEqual([newId]);
+  });
+
+  test('leaves ID-less ingredients and unknown references untouched', () => {
+    const {ingredients, instructions} = remapIngredientIdsForNewVersion(
+      [{...ingredient}],
+      [
+        {
+          stepNumber: 1,
+          body: 'Add the saffron.',
+          ingredientReferences: ['ing-999'],
+        },
+      ],
+    );
+    expect(ingredients[0]?.id).toBeUndefined();
+    // Unknown references stay as-is so insertInstructions still
+    // rejects them as dangling instead of silently dropping them.
+    expect(instructions[0]?.ingredientReferences).toEqual(['ing-999']);
+  });
+});
+
+describe('remapIngredientIdsForReplace (#1274 in-place recurrence)', () => {
+  const ingredient = {
+    sortOrder: 0,
+    name: 'Flour',
+    quantity: 2,
+    unit: 'cups',
+    notes: null,
+    isOptional: false,
+  };
+  test('remaps foreign IDs and their references; preserves own IDs', () => {
+    const {ingredients, instructions} = remapIngredientIdsForReplace(
+      [
+        {...ingredient, id: 'foreign-1'},
+        {...ingredient, id: 'own-1'},
+        {...ingredient},
+      ],
+      [
+        {
+          stepNumber: 1,
+          body: 'Mix.',
+          ingredientReferences: ['foreign-1', 'own-1', 'unknown-1'],
+        },
+        {stepNumber: 2, body: 'Rest.'},
+        {stepNumber: 3, body: 'Serve.', ingredientReferences: []},
+      ],
+      new Set(['foreign-1']),
+    );
+    expect(ingredients[0]?.id).not.toBe('foreign-1');
+    expect(ingredients[1]?.id).toBe('own-1');
+    expect(ingredients[2]?.id).toBeUndefined();
+    expect(instructions[0]?.ingredientReferences).toEqual([
+      ingredients[0]?.id,
+      'own-1',
+      'unknown-1',
+    ]);
+    expect(instructions[1]?.ingredientReferences).toBeUndefined();
+    expect(instructions[2]?.ingredientReferences).toEqual([]);
+  });
+
+  test('a duplicated foreign ID gets two fresh IDs; references follow the first', () => {
+    const {ingredients, instructions} = remapIngredientIdsForReplace(
+      [
+        {...ingredient, id: 'foreign-1'},
+        {...ingredient, id: 'foreign-1'},
+      ],
+      [
+        {
+          stepNumber: 1,
+          body: 'Mix.',
+          ingredientReferences: ['foreign-1'],
+        },
+      ],
+      new Set(['foreign-1']),
+    );
+    expect(ingredients[0]?.id).not.toBe('foreign-1');
+    expect(ingredients[1]?.id).not.toBe('foreign-1');
+    expect(ingredients[1]?.id).not.toBe(ingredients[0]?.id);
+    expect(instructions[0]?.ingredientReferences).toEqual([
+      ingredients[0]?.id,
+    ]);
+  });
+});
+
 describe('insertIngredients heading rows (#896)', () => {
   test('persists the heading kind with the heading text in name', async () => {
     const {calls, queryFn} = makeQueryFn([]);
@@ -315,5 +427,68 @@ describe('insertIngredients heading rows (#896)', () => {
           queryFn,
         ))(),
     ).rejects.toThrow('ingredient heading rows must have non-empty name text');
+  });
+});
+
+describe('insertIngredients component rows (#1285 tranche 5)', () => {
+  test('persists the component recipe id for a recipe-kind row', async () => {
+    const {calls, queryFn} = makeQueryFn([]);
+    await insertIngredients(
+      'version-1',
+      [
+        {
+          sortOrder: 0,
+          kind: 'recipe',
+          name: 'Marinara sauce',
+          quantity: null,
+          unit: null,
+          notes: null,
+          isOptional: false,
+          componentRecipeId: 'recipe-sauce',
+        },
+      ],
+      queryFn,
+    );
+    const insert = calls.find(c => c.sql.startsWith('insert into ingredients'));
+    expect(insert?.params).toContain('recipe-sauce');
+  });
+
+  test('rejects a recipe-kind row that names no component recipe', async () => {
+    const {queryFn} = makeQueryFn([]);
+    expect(() =>
+      insertIngredients(
+        'version-1',
+        [
+          {
+            sortOrder: 0,
+            kind: 'recipe',
+            name: 'Marinara sauce',
+            quantity: null,
+            unit: null,
+            notes: null,
+            isOptional: false,
+          },
+        ],
+        queryFn,
+      ),
+    ).toThrow('recipe ingredient rows must name a component recipe');
+  });
+});
+
+describe('remapIngredientIdsForNewVersion unknown references (#1285 tranche 9)', () => {
+  it('leaves references to ids outside the ingredient list unchanged', () => {
+    const {instructions: remapped} = remapIngredientIdsForNewVersion(
+      [{id: 'ing-1', name: 'flour', sortOrder: 0} as never],
+      [
+        {
+          id: 'step-1',
+          body: 'Mix.',
+          ingredientReferences: ['ing-1', 'ing-external'],
+        } as never,
+      ],
+    );
+    expect(remapped[0]?.ingredientReferences).toHaveLength(2);
+    expect(remapped[0]?.ingredientReferences).toContain('ing-external');
+    expect(remapped[0]?.ingredientReferences).not.toContain('ing-1');
   });
 });

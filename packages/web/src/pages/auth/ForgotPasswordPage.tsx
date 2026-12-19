@@ -1,11 +1,16 @@
-import {errorMessage, validateAuthEmail} from '@eciperay/client';
+import {
+  errorMessage,
+  useSupabaseClient,
+  validateAuthEmail,
+} from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import {useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 
 import {ForgotPasswordPage as ForgotPasswordPageView} from '@spudly/ui';
 
-import {supabase} from '../../lib/supabase.js';
+
+import {AuthenticatedPageHead} from '../../components/AuthenticatedPageHead.js';
 
 import {AuthConfirmation} from './AuthConfirmation.js';
 
@@ -17,6 +22,7 @@ import {AuthConfirmation} from './AuthConfirmation.js';
 export const ForgotPasswordPage = () => {
   const {i18n} = useLingui();
   const navigate = useNavigate();
+  const supabase = useSupabaseClient();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,40 +56,46 @@ export const ForgotPasswordPage = () => {
 
   if (sent) {
     return (
-      <AuthConfirmation
-        title={i18n._({
-          id: 'forgotPassword.confirmationTitle',
-          message: 'Email sent',
-        })}
-        body={i18n._({
-          id: 'forgotPassword.confirmationBody',
-          message: 'Check your inbox — a password reset link is on its way.',
-        })}
-        backLabel={i18n._({
-          id: 'forgotPassword.backLabel',
-          message: 'Back to sign in',
-        })}
-        onBackPress={() => {
-          void navigate('/login');
-        }}
-      />
+      <>
+        <AuthenticatedPageHead pageTitle="Forgot password" />
+        <AuthConfirmation
+          title={i18n._({
+            id: 'forgotPassword.confirmationTitle',
+            message: 'Email sent',
+          })}
+          body={i18n._({
+            id: 'forgotPassword.confirmationBody',
+            message: 'Check your inbox — a password reset link is on its way.',
+          })}
+          backLabel={i18n._({
+            id: 'forgotPassword.backLabel',
+            message: 'Back to sign in',
+          })}
+          onBackPress={() => {
+            void navigate('/login');
+          }}
+        />
+      </>
     );
   }
 
   return (
-    <ForgotPasswordPageView
-      email={email}
-      onEmailChange={value => {
-        setEmail(value);
-        setEmailError(null);
-      }}
-      loading={loading}
-      error={error}
-      emailError={emailError}
-      onSubmit={() => {
-        void handleSubmit();
-      }}
-      signInHref="/login"
-    />
+    <>
+      <AuthenticatedPageHead pageTitle="Forgot password" />
+      <ForgotPasswordPageView
+        email={email}
+        onEmailChange={value => {
+          setEmail(value);
+          setEmailError(null);
+        }}
+        loading={loading}
+        error={error}
+        emailError={emailError}
+        onSubmit={() => {
+          void handleSubmit();
+        }}
+        signInHref="/login"
+      />
+    </>
   );
 };

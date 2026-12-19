@@ -1,5 +1,5 @@
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {useState} from 'react';
+import {useState, type FC} from 'react';
 import type {TagColorName} from '@spudly/ui';
 
 import {
@@ -10,23 +10,13 @@ import {
 import {TagsPage, type TagsPageTag} from './TagsPage.js';
 
 /**
- * Stories for the migrated TagsPage (#1021, DS #1137),
- * adapted from spudly/design-system `main`
- * (src/pages/eciperay/TagsPage.stories.tsx) beside the page
- * copy; they run in the web host's Storybook, which globs
- * @eciperay/client stories since the pages moved there
- * (#1033). The DS stories' states carry over — WithTags,
- * Editing, FailingSaves, and Loading — because the page is
- * fully controlled: the tag list and both form drafts are
- * story-supplied data and the create/save/delete actions are
- * bare intents, exactly as a host supplies them.
- *
- * One adaptation: the DS LoadingOverlay story, which
- * composes the DS-internal SkeletonOverlayFrame to verify
- * the skeleton reproduces the loaded shape, has no host
- * equivalent and is not carried over — the Loading story
- * below covers the skeleton state (the HomePage #1001
- * precedent).
+ * Stories for the migrated TagsPage (#1021, DS #1137), adapted from
+ * design-system `main` beside the page copy; they run in the web
+ * host's Storybook (#1033). States carry over — WithTags, Editing,
+ * FailingSaves, Loading — because the page is fully controlled
+ * (tag list/drafts are story-supplied, actions are bare intents).
+ * The DS LoadingOverlay story has no host equivalent and is not
+ * carried over; the Loading story below covers the skeleton state.
  */
 const meta: Meta<typeof TagsPage> = {
   title: 'Pages/TagsPage',
@@ -57,19 +47,21 @@ const staticTagsProps = {
  * makes every mutating handler report failure (#374);
  * `startEditing` opens the first tag's editor.
  */
-function EditableTagsStory({
-  initialTags,
-  name,
-  color,
-  startEditing = false,
-  failing = false,
-}: {
+type EditableTagsStoryProps = {
   initialTags: TagsPageTag[];
   name: string;
   color: TagColorName;
   startEditing?: boolean;
   failing?: boolean;
-}) {
+};
+
+const EditableTagsStory: FC<EditableTagsStoryProps> = ({
+  initialTags,
+  name,
+  color,
+  startEditing = false,
+  failing = false,
+}) => {
   const [tags, setTags] = useState<TagsPageTag[]>(initialTags);
   const [editingTagId, setEditingTagId] = useState<string | null>(
     startEditing ? (initialTags[0]?.id ?? null) : null,
@@ -120,7 +112,7 @@ function EditableTagsStory({
       }}
     />
   );
-}
+};
 
 /**
  * The page's primary story wires the full inline-edit

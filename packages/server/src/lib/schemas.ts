@@ -392,6 +392,17 @@ export const AiIngredientNutritionResponseSchema = z.object({
   disclaimer: z.string(),
 });
 
+/** Count-portion gram weights for ONE ingredient — the #1279 AI portion fallback. */
+export const AiIngredientPortionsResponseSchema = z.object({
+  portions: z.array(
+    z.object({
+      label: z.string().min(1),
+      grams: z.number().positive(),
+    }),
+  ),
+  disclaimer: z.string(),
+});
+
 export const AiNutritionResponseSchema = z.object({
   calories: z.number().nonnegative(),
   proteinG: z.number().nonnegative(),

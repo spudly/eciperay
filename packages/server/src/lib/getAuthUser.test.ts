@@ -319,6 +319,26 @@ describe('lookupAuthUserFromRequest', () => {
     expect(logged).not.toContain('query-secret');
   });
 
+  test('logs the matched route template on a missing token (#1285 tranche 6)', async () => {
+    mockServerLog.mockClear();
+    const req = makeReq({}, {method: 'GET', url: '/api/recipes/abc?x=1'});
+    (req as unknown as {route: {path: string}}).route = {
+      path: '/recipes/:id',
+    };
+    (req as unknown as {baseUrl: string}).baseUrl = '/api';
+    await expect(lookupAuthUserFromRequest(req)).resolves.toEqual({
+      status: 'invalid',
+    });
+    expect(mockServerLog).toHaveBeenCalledWith(
+      'warn',
+      'Auth session rejected',
+      expect.objectContaining({route: '/api/recipes/:id'}) as Record<
+        string,
+        unknown
+      >,
+    );
+  });
+
   test('logs bearer_empty shape for a Bearer header with no token (#951)', async () => {
     mockServerLog.mockClear();
     const req = makeReq({authorization: 'Bearer'});
@@ -520,5 +540,87 @@ describe('lookupAuthUserFromCookie', () => {
     await expect(lookupAuthUserFromCookie(req)).resolves.toEqual({
       status: 'unavailable',
     });
+  });
+});
+
+describe('getAuthUser uncovered branches (#1285 tranche 6)', () => {
+  test('hasSessionCookie matches a bare cookie name with no = value', () => {
+    const req = makeReq({cookie: 'theme=dark; sb-proj-auth-token'});
+    expect(hasSessionCookie(req)).toBe(true);
+  });
+
+  test('reports unavailable when Supabase getUser throws', async () => {
+    mockGetUser.mockRejectedValueOnce(new Error('network down'));
+    await expect(lookupAuthUserFromRequest(authedReq)).resolves.toEqual({
+      status: 'unavailable',
+    });
+    await expect(getAuthUserFromRequest(authedReq)).resolves.toBeNull();
+  });
+
+  test('missing-token route falls back to originalUrl over url', async () => {
+    mockServerLog.mockClear();
+    const req = makeReq({}, {method: 'GET', url: '/other?x=1'});
+    (req as unknown as {originalUrl: string}).originalUrl = '/orig?y=2';
+    await expect(lookupAuthUserFromRequest(req)).resolves.toEqual({
+      status: 'invalid',
+    });
+    expect(mockServerLog).toHaveBeenCalledWith(
+      'warn',
+      'Auth session rejected',
+      expect.objectContaining({route: '/orig'}) as Record<string, unknown>,
+    );
+  });
+
+  test('missing-token route uses the route template when baseUrl is absent', async () => {
+    mockServerLog.mockClear();
+    const req = makeReq({}, {method: 'GET', url: '/api/recipes/abc?x=1'});
+    (req as unknown as {route: {path: string}}).route = {
+      path: '/recipes/:id',
+    };
+    await expect(lookupAuthUserFromRequest(req)).resolves.toEqual({
+      status: 'invalid',
+    });
+    expect(mockServerLog).toHaveBeenCalledWith(
+      'warn',
+      'Auth session rejected',
+      expect.objectContaining({route: '/recipes/:id'}) as Record<
+        string,
+        unknown
+      >,
+    );
+  });
+});
+
+describe('getAuthUser route fallbacks (#1285 tranche 8)', () => {
+  test('missing-token route falls back to req.url when originalUrl is absent', async () => {
+    mockServerLog.mockClear();
+    const req = makeReq({}, {method: 'GET', url: '/from-url?x=1'});
+    await expect(lookupAuthUserFromRequest(req)).resolves.toEqual({status: 'invalid'});
+    expect(mockServerLog).toHaveBeenCalledWith(
+      'warn',
+      'Auth session rejected',
+      expect.objectContaining({route: '/from-url'}) as Record<string, unknown>,
+    );
+  });
+
+  test('missing-token route is empty when url is explicitly undefined', async () => {
+    mockServerLog.mockClear();
+    const req = makeReq({}, {method: 'GET'});
+    (req as unknown as {url: string | undefined}).url = undefined;
+    await expect(lookupAuthUserFromRequest(req)).resolves.toEqual({status: 'invalid'});
+    const attrs = mockServerLog.mock.calls.find(
+      call => call[1] === 'Auth session rejected',
+    )?.[2] as Record<string, unknown>;
+    expect(attrs).not.toHaveProperty('route');
+  });
+
+  test('missing-token route is empty when neither originalUrl nor url is present', async () => {
+    mockServerLog.mockClear();
+    const req = makeReq({}, {method: 'GET'});
+    await expect(lookupAuthUserFromRequest(req)).resolves.toEqual({status: 'invalid'});
+    const attrs = mockServerLog.mock.calls.find(
+      call => call[1] === 'Auth session rejected',
+    )?.[2] as Record<string, unknown>;
+    expect(attrs).not.toHaveProperty('route');
   });
 });

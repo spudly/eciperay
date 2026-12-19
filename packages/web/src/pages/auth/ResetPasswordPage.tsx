@@ -1,11 +1,12 @@
-import {errorMessage, useAuth} from '@eciperay/client';
+import {errorMessage, useAuth, useSupabaseClient} from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import {useState} from 'react';
 import {Navigate, useNavigate} from 'react-router-dom';
 
 import {ResetPasswordPage as ResetPasswordPageView} from '@spudly/ui';
 
-import {supabase} from '../../lib/supabase.js';
+
+import {AuthenticatedPageHead} from '../../components/AuthenticatedPageHead.js';
 
 import {AuthConfirmation} from './AuthConfirmation.js';
 
@@ -17,6 +18,7 @@ import {AuthConfirmation} from './AuthConfirmation.js';
 export const ResetPasswordPage = () => {
   const {i18n} = useLingui();
   const {session, isLoading} = useAuth();
+  const supabase = useSupabaseClient();
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -53,28 +55,34 @@ export const ResetPasswordPage = () => {
 
   if (done) {
     return (
-      <AuthConfirmation
-        title={i18n._({
-          id: 'resetPassword.confirmationTitle',
-          message: 'Password updated',
-        })}
-        body={i18n._({
-          id: 'resetPassword.confirmationBody',
-          message: 'Redirecting…',
-        })}
-      />
+      <>
+        <AuthenticatedPageHead pageTitle="Reset password" />
+        <AuthConfirmation
+          title={i18n._({
+            id: 'resetPassword.confirmationTitle',
+            message: 'Password updated',
+          })}
+          body={i18n._({
+            id: 'resetPassword.confirmationBody',
+            message: 'Redirecting…',
+          })}
+        />
+      </>
     );
   }
 
   return (
-    <ResetPasswordPageView
-      password={password}
-      onPasswordChange={setPassword}
-      loading={loading}
-      error={error}
-      onSubmit={() => {
-        void handleSubmit();
-      }}
-    />
+    <>
+      <AuthenticatedPageHead pageTitle="Reset password" />
+      <ResetPasswordPageView
+        password={password}
+        onPasswordChange={setPassword}
+        loading={loading}
+        error={error}
+        onSubmit={() => {
+          void handleSubmit();
+        }}
+      />
+    </>
   );
 };

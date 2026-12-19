@@ -325,7 +325,9 @@ export const adminRunLinking = async (
     // #1083: repaired rows have no stored row in this version — their
     // links persist only through the new-version path above.
     if (!existingByInstruction.has(link.instructionId)) continue;
-    const existing = existingByInstruction.get(link.instructionId) ?? [];
+    // The has() guard directly above ensures the get returns the
+    // stored array.
+    const existing = existingByInstruction.get(link.instructionId)!;
     const merged = [
       ...existing,
       ...link.ingredientIds.filter(id => !existing.includes(id)),
@@ -414,7 +416,7 @@ export const adminSetProvenance = async (
   let provenance;
   try {
     provenance = resolveExplicitProvenance(
-      {source: body.data.source, detail: body.data.detail ?? null},
+      {source: body.data.source, detail: body.data.detail},
       {sourceUrl: context.detail.sourceUrl ?? null},
     );
   } catch (error) {

@@ -124,6 +124,53 @@ describe('GenerateAiScreen', () => {
     });
   });
 
+  test('shows an error and does not navigate when saving the generated recipe fails (#1341)', async () => {
+    mockStart.mockResolvedValue({session, plan: 'Plan for cookies'});
+    mockApprovePlan.mockResolvedValue({
+      session: {
+        ...session,
+        phase: 'preview_ready',
+        proposedRecipe: {
+          title: 'Cookies',
+          servings: 12,
+          ingredients: [],
+          instructions: [],
+          tagIds: [],
+        },
+      },
+      changeSummary: 'Generated recipe',
+      preview: {
+        title: 'Cookies',
+        servings: 12,
+        ingredients: [],
+        instructions: [],
+      },
+    });
+    mockCreateRecipe.mockRejectedValue(
+      Object.assign(new Error('Network error: /recipes'), {
+        code: 'network_error',
+        status: 0,
+      }),
+    );
+    const {getByPlaceholderText, getByText, findByText} =
+      await renderWithProviders(<GenerateAiScreen {...stackProps} />);
+    await fireEvent.changeText(
+      getByPlaceholderText(/quick weeknight vegetarian pasta/i),
+      'simple chocolate chip cookies for 12',
+    );
+    await fireEvent.press(getByText('Start planning'));
+    await waitFor(() => {
+      expect(mockStart).toHaveBeenCalled();
+    });
+    await fireEvent.press(getByText('Approve plan'));
+    await waitFor(() => {
+      expect(getByText('Save recipe')).toBeTruthy();
+    });
+    await fireEvent.press(getByText('Save recipe'));
+    expect(await findByText('Network error: /recipes')).toBeTruthy();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   test('refines plan and cancels active session', async () => {
     mockStart.mockResolvedValue({session, plan: 'Plan for cookies'});
     mockSendMessage.mockResolvedValue({

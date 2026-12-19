@@ -1,4 +1,23 @@
-export type NutritionStatus = 'pending' | 'ready' | 'failed';
+export type NutritionStatus = 'pending' | 'ready' | 'partial' | 'failed';
+
+/**
+ * One ingredient's contribution to a recipe's nutrition (#1275), on the
+ * same per-serving basis as NutritionInfo. `counted` is false when the
+ * ingredient could not be counted in the totals (no nutrition source
+ * match, no gram conversion, or missing core values) — the detail row
+ * renders no nutrition suffix for it (Stephen's ruling, 2026-12-17:
+ * no "not counted" text) and it is never shown as 0. When counted but
+ * fiber is unknown, `netCarbsG` is null: net carbs are unknown, not
+ * equal to total carbs.
+ */
+export type IngredientNutrition = {
+  ingredientId: string;
+  counted: boolean;
+  /** Per-serving calories; null when not counted. */
+  calories: number | null;
+  /** Per-serving net carbs (carbs − fiber); null when not counted or fiber unknown. */
+  netCarbsG: number | null;
+};
 
 /** Per-serving nutrition stored on a recipe version, plus whole-recipe weight. */
 export type NutritionInfo = {
@@ -19,6 +38,12 @@ export type NutritionInfo = {
   containsAiEstimate?: boolean;
   /** True when any contributing ingredient's values came from Open Food Facts (#1051). */
   containsOffValues?: boolean;
+  /**
+   * Per-ingredient contributions (#1275), present on nutrition reads
+   * that computed them (the ai/nutrition endpoint). Keyed by the
+   * ingredient row id on the recipe version the totals describe.
+   */
+  perIngredient?: IngredientNutrition[];
 };
 
 /** Nutrition fields projected onto list/detail recipe payloads. */

@@ -16,6 +16,11 @@ export const formatSatietyLabel = (
   if (typeof satietyScore === 'number') {
     return `Satiety ${satietyScore}`;
   }
+  if (nutritionStatus === 'partial') {
+    // #1276: totals exist but exclude some ingredients — never let a
+    // partial total read as a complete satiety value on cards.
+    return 'Satiety partial';
+  }
   if (nutritionStatus === 'pending') {
     // Spell the pending state out (#278): the previous 'Satiety…' read as
     // a truncated value on recipe cards — the ellipsis is the whole label

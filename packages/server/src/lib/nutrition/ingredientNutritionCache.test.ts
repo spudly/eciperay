@@ -20,6 +20,7 @@ const usdaCandidate: NutritionCandidate = {
   sourceDataset: 'foundation',
   sourceBrand: null,
   matchedName: 'Chicken breast',
+  portions: [{label: '1 piece', grams: 100}],
   values: {
     caloriesKcal: 120,
     proteinG: 22.5,
@@ -69,6 +70,8 @@ const dbRow = (overrides: DbRow = {}): DbRow => ({
   source_brand: null,
   match_status: 'auto',
   matched_name: 'Chicken breast',
+  portions: [],
+  portions_ai_estimate: false,
   last_checked_at: '2026-12-10T00:00:00.000Z',
   ...overrides,
 });
@@ -110,14 +113,14 @@ const makeCacheQuery = (selectRows: DbRow[]) => {
         normalized_name, display_name, calories_kcal, protein_g, carbs_g,
         fiber_g, fat_g, sodium_mg, sugar_g, provenance, source_ref,
         source_dataset, source_brand, match_status, matched_name,
-        last_checked_at,
-      ] = params as (string | number | null)[];
+        last_checked_at, portions, portions_ai_estimate,
+      ] = params as (string | number | boolean | null)[];
       return makeQueryResult([
         {
           id: 'new-row', normalized_name, display_name, calories_kcal,
           protein_g, carbs_g, fiber_g, fat_g, sodium_mg, sugar_g, provenance,
           source_ref, source_dataset, source_brand, match_status,
-          matched_name, last_checked_at,
+          matched_name, last_checked_at, portions, portions_ai_estimate,
         } as QueryResultRow,
       ]);
     }
@@ -125,14 +128,15 @@ const makeCacheQuery = (selectRows: DbRow[]) => {
       const [
         id, display_name, calories_kcal, protein_g, carbs_g, fiber_g, fat_g,
         sodium_mg, sugar_g, provenance, source_ref, source_dataset,
-        source_brand, match_status, matched_name, last_checked_at,
-      ] = params as (string | number | null)[];
+        source_brand, match_status, matched_name, last_checked_at, portions,
+        portions_ai_estimate,
+      ] = params as (string | number | boolean | null)[];
       return makeQueryResult([
         {
           id, normalized_name: 'chicken breast', display_name, calories_kcal,
           protein_g, carbs_g, fiber_g, fat_g, sodium_mg, sugar_g, provenance,
           source_ref, source_dataset, source_brand, match_status,
-          matched_name, last_checked_at,
+          matched_name, last_checked_at, portions, portions_ai_estimate,
         } as QueryResultRow,
       ]);
     }
@@ -196,6 +200,7 @@ describe('resolveIngredientNutrition', () => {
     const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
       lookup,
       estimateAi,
+      estimatePortionsAi: jest.fn(async () => []),
       now,
     });
     expect(result.origin).toBe('cache');
@@ -211,6 +216,7 @@ describe('resolveIngredientNutrition', () => {
     const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
       lookup: lookupFn(matched(usdaCandidate)),
       estimateAi,
+      estimatePortionsAi: jest.fn(async () => []),
       now,
     });
     expect(result.origin).toBe('lookup');
@@ -233,6 +239,7 @@ describe('resolveIngredientNutrition', () => {
     const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
       lookup: lookupFn(noMatch),
       estimateAi,
+      estimatePortionsAi: jest.fn(async () => []),
       now,
     });
     expect(result.origin).toBe('ai-estimate');
@@ -258,6 +265,7 @@ describe('resolveIngredientNutrition', () => {
     const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
       lookup: lookupFn(unconfirmed),
       estimateAi: estimateFn(),
+      estimatePortionsAi: jest.fn(async () => []),
       now,
     });
     expect(result.origin).toBe('ai-estimate');
@@ -273,6 +281,7 @@ describe('resolveIngredientNutrition', () => {
     const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
       lookup: lookupFn(matched(usdaCandidate)),
       estimateAi,
+      estimatePortionsAi: jest.fn(async () => []),
       now,
     });
     expect(result.origin).toBe('upgraded');
@@ -303,6 +312,7 @@ describe('resolveIngredientNutrition', () => {
     const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
       lookup: lookupFn(matched(offCandidate)),
       estimateAi: estimateFn(),
+      estimatePortionsAi: jest.fn(async () => []),
       now,
     });
     expect(result.origin).toBe('upgraded');
@@ -317,6 +327,7 @@ describe('resolveIngredientNutrition', () => {
     const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
       lookup: lookupFn(noMatch),
       estimateAi,
+      estimatePortionsAi: jest.fn(async () => []),
       now,
     });
     expect(result.origin).toBe('cache');
@@ -349,6 +360,7 @@ describe('resolveIngredientNutrition', () => {
     const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
       lookup: lookupFn(unconfirmed),
       estimateAi,
+      estimatePortionsAi: jest.fn(async () => []),
       now,
     });
     expect(result.origin).toBe('cache');
@@ -374,6 +386,7 @@ describe('resolveIngredientNutrition', () => {
     await resolveIngredientNutrition('Chicken Breast', mockQuery, {
       lookup: lookupFn(unconfirmed),
       estimateAi: estimateFn(),
+      estimatePortionsAi: jest.fn(async () => []),
       now,
     });
     const candidateInsert = calls.find(c =>
@@ -382,5 +395,185 @@ describe('resolveIngredientNutrition', () => {
     expect(candidateInsert?.params[0]).toBe('new-row');
     expect(candidateInsert?.params[1]).toBe('usda_fdc');
     expect(candidateInsert?.params[6]).toBe(0.5);
+  });
+});
+
+describe('AI portion fallback (#1279)', () => {
+  const portionlessCandidate: NutritionCandidate = {
+    ...usdaCandidate,
+    portions: [],
+  };
+
+  test('matched entry with no portions: AI portions stored and flagged', async () => {
+    const {mockQuery, calls} = makeCacheQuery([]);
+    const estimatePortionsAi = jest.fn(async (_name: string) => [
+      {label: '1 clove', grams: 3},
+    ]);
+    const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
+      lookup: lookupFn(matched(portionlessCandidate)),
+      estimateAi: estimateFn(),
+      estimatePortionsAi,
+      now,
+    });
+    expect(estimatePortionsAi).toHaveBeenCalledTimes(1);
+    expect(result.row.portions).toEqual([{label: '1 clove', grams: 3}]);
+    expect(result.row.portionsAreAiEstimate).toBe(true);
+    const insert = calls.find(c => c.sql.includes('insert'));
+    expect(insert?.params[17]).toBe(true);
+  });
+
+  test('AI portion failure never fails the resolution: row stores without portions', async () => {
+    const {mockQuery} = makeCacheQuery([]);
+    const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
+      lookup: lookupFn(matched(portionlessCandidate)),
+      estimateAi: estimateFn(),
+      estimatePortionsAi: jest.fn(async (_name: string) => {
+        throw new Error('ai down');
+      }),
+      now,
+    });
+    expect(result.origin).toBe('lookup');
+    expect(result.row.portions).toEqual([]);
+    expect(result.row.portionsAreAiEstimate).toBe(false);
+  });
+});
+
+describe('resolveIngredientNutrition storage edge cases (#1285 tranche 3)', () => {
+  test('cache hit with a Date last_checked_at serializes to ISO', async () => {
+    const {mockQuery} = makeCacheQuery([dbRow({last_checked_at: NOW})]);
+    const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
+      lookup: lookupFn(matched(usdaCandidate)),
+      estimateAi: estimateFn(),
+      estimatePortionsAi: jest.fn(async () => []),
+      now,
+    });
+    expect(result.origin).toBe('cache');
+    expect(result.row.lastCheckedAt).toBe(NOW.toISOString());
+  });
+
+  const makeSequencedQuery = (
+    selectResults: DbRow[][],
+    writeRows: DbRow[],
+  ) => {
+    const mockQuery = createMockQuery();
+    let selectCount = 0;
+    const impl = (async (sql: string) => {
+      if (sql.includes('select')) {
+        const rows = selectResults[selectCount] ?? [];
+        selectCount += 1;
+        return makeQueryResult(rows as QueryResultRow[]);
+      }
+      return makeQueryResult(writeRows as QueryResultRow[]);
+    }) as unknown as (
+      text: string,
+      params?: unknown[],
+    ) => Promise<QueryResult<QueryResultRow>>;
+    mockQuery.mockImplementation(impl as typeof mockQuery);
+    return mockQuery;
+  };
+
+  test('insert race: empty insert result falls back to the winning row', async () => {
+    const mockQuery = makeSequencedQuery(
+      [[], [dbRow({id: 'winner-row'})]],
+      [],
+    );
+    const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
+      lookup: lookupFn(matched(usdaCandidate)),
+      estimateAi: estimateFn(),
+      estimatePortionsAi: jest.fn(async () => []),
+      now,
+    });
+    expect(result.origin).toBe('lookup');
+    expect(result.row.id).toBe('winner-row');
+  });
+
+  test('insert race with no winning row throws', async () => {
+    const mockQuery = makeSequencedQuery([[], []], []);
+    await expect(
+      resolveIngredientNutrition('Chicken Breast', mockQuery, {
+        lookup: lookupFn(matched(usdaCandidate)),
+        estimateAi: estimateFn(),
+        estimatePortionsAi: jest.fn(async () => []),
+        now,
+      }),
+    ).rejects.toThrow(
+      'ingredient_nutrition insert returned no row for "chicken breast"',
+    );
+  });
+
+  test('self-upgrade whose update returns no row throws', async () => {
+    const mockQuery = createMockQuery();
+    const impl = (async (sql: string) => {
+      if (sql.includes('select')) {
+        return makeQueryResult([aiEstimateDbRow()] as QueryResultRow[]);
+      }
+      return makeQueryResult([]);
+    }) as unknown as (
+      text: string,
+      params?: unknown[],
+    ) => Promise<QueryResult<QueryResultRow>>;
+    mockQuery.mockImplementation(impl as typeof mockQuery);
+    await expect(
+      resolveIngredientNutrition('Chicken Breast', mockQuery, {
+        lookup: lookupFn(matched(usdaCandidate)),
+        estimateAi: estimateFn(),
+        estimatePortionsAi: jest.fn(async () => []),
+        now,
+      }),
+    ).rejects.toThrow(
+      'ingredient_nutrition upgrade returned no row for "chicken breast"',
+    );
+  });
+});
+
+describe('resolveIngredientNutrition default deps and nullish rows (#1285 tranche 8)', () => {
+  test('a cache hit with no deps injected uses the default lookup and clock', async () => {
+    const {mockQuery, calls} = makeCacheQuery([dbRow()]);
+    const result = await resolveIngredientNutrition('Chicken Breast', mockQuery);
+    expect(result.origin).toBe('cache');
+    expect(calls).toHaveLength(1);
+  });
+
+  test('a cache row with a null last_checked_at maps to an empty timestamp', async () => {
+    const {mockQuery} = makeCacheQuery([dbRow({last_checked_at: null})]);
+    const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
+      lookup: lookupFn(matched(offCandidate)),
+      estimateAi: estimateFn(),
+      estimatePortionsAi: jest.fn(async () => []),
+      now,
+    });
+    expect(result.origin).toBe('cache');
+    expect(result.row.lastCheckedAt).toBe('');
+  });
+
+  test('a matched candidate with no portions stores an empty portions list', async () => {
+    const {mockQuery, calls} = makeCacheQuery([]);
+    const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
+      lookup: lookupFn(matched({...usdaCandidate, portions: undefined as never})),
+      estimateAi: estimateFn(),
+      estimatePortionsAi: jest.fn(async () => []),
+      now,
+    });
+    expect(result.origin).toBe('lookup');
+    const insert = calls.find(c => c.sql.includes('insert'));
+    expect(insert?.params[16]).toBe('[]');
+  });
+});
+
+describe('resolveIngredientNutrition default lookup invocation (#1285 tranche 8)', () => {
+  test('a cache miss with no lookup or clock injected runs the default lookup and clock', async () => {
+    const {mockQuery} = makeCacheQuery([]);
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      ({ok: true, status: 200, json: async () => ({products: []})}) as never) as typeof fetch;
+    try {
+      const result = await resolveIngredientNutrition('Chicken Breast', mockQuery, {
+        estimateAi: estimateFn(),
+        estimatePortionsAi: jest.fn(async () => []),
+      });
+      expect(result.origin).toBe('ai-estimate');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });

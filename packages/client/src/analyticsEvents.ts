@@ -17,10 +17,45 @@ export const RECIPE_CREATE_SOURCES = [
   ...RECIPE_IMPORT_SOURCES,
 ] as const satisfies readonly RecipeCreateSource[];
 
+/**
+ * Why a recipe import attempt failed (#1341), keyed on the API client's
+ * typed error classification — never a raw error string or endpoint
+ * path: `network_error` is the typed network failure (code
+ * 'network_error' / status 0), `parse_error` a malformed body
+ * (SyntaxError), `validation_error` an HTTP 400/422, `http_error` any
+ * other HTTP failure status, `unknown_error` anything else.
+ */
+export type RecipeImportFailureKind =
+  | 'network_error'
+  | 'http_error'
+  | 'parse_error'
+  | 'validation_error'
+  | 'unknown_error';
+
+export const RECIPE_IMPORT_FAILURE_KINDS = [
+  'network_error',
+  'http_error',
+  'parse_error',
+  'validation_error',
+  'unknown_error',
+] as const satisfies readonly RecipeImportFailureKind[];
+
 export type AnalyticsEventProperties = {
   recipe_created: {recipe_id: string; source: RecipeCreateSource};
   recipe_deleted: {recipe_id: string};
   recipe_imported: {recipe_id: string; source: RecipeImportSource};
+  recipe_import_failed: {
+    source: RecipeImportSource;
+    failure_kind: RecipeImportFailureKind;
+    /**
+     * The URL the user attempted to import, present only for
+     * `source: 'url'` failures (Stephen's review on PR #1342) — without
+     * it a failed URL import cannot be reproduced or diagnosed from
+     * analytics. It is the user's own input, never a raw error string
+     * or an API endpoint path.
+     */
+    attempted_url?: string;
+  };
   import_review_opened: {recipe_id: string};
   share_intent_received: {
     kind: 'image' | 'url' | 'text' | 'none';
@@ -55,6 +90,7 @@ export const ANALYTICS_EVENT_NAMES = [
   'recipe_created',
   'recipe_deleted',
   'recipe_imported',
+  'recipe_import_failed',
   'import_review_opened',
   'share_intent_received',
   'share_intent_held',

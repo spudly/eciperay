@@ -340,7 +340,7 @@ page components, `packages/server` recipe routes,
 `packages/server/src/routes/ssr/**`,
 `packages/server/src/lib/renderPublicRecipe.tsx`,
 `packages/server/src/lib/loadPublicRecipe.ts`, the SSR route registration in
-`packages/server/src/server.ts` / `createApp`, the `SSR_PUBLIC_RECIPE` and
+`packages/server/src/server.ts` / `createApp`, the `SSR_ENABLED` and
 `SSR_RENDERER_BUNDLE_PATH` settings, `fly.toml`, `Dockerfile`, and the SSR
 bundle build (`packages/server/scripts/buildSsrBundle.ts`),
 `packages/server/src/lib/autoGenerateRecipeImage.ts`,
@@ -825,6 +825,13 @@ small set of known inputs so results are comparable across runs).
    `CRAWLBASE_TOKEN` configured; a `failure` outcome's proxy/original statuses
    name the failing hop — when both statuses are absent, as on a timeout or
    network failure, inspect `proxyErrorClass` to identify the cause).
+   4c. **URL import from a body-text-only page.** Submit the URL of a recipe
+   page that carries no structured recipe data and no recipe text in its
+   description — the recipe exists only as ordinary post text (e.g.
+   lilsipper.com's 2-ingredient cauliflower fudge, issue #1222). **Expected:**
+   the importer extracts the post body text and the recipe imports
+   successfully, reaching review like case 3, with both ingredients and the
+   method steps; the saved recipe's provenance names the source page.
 5. **Image import.** Add → Import from image (`/add/image`); upload a clear
    photo/scan of a printed recipe. **Expected:** extracted text reaches review
    in editable form; obvious misreads are correctable in review and the
@@ -847,10 +854,23 @@ small set of known inputs so results are comparable across runs).
    after completing a manual entry. **Expected:** the same fresh Add screen in
    both cases.
 
+9. **OS share intake — cold and warm start (Android app, issue #1097).**
+   Signed in on the Android app. (a) With the app fully closed, share a recipe
+   URL from Chrome via the share sheet into Eciperay. (b) Repeat with the app
+   already running in the background (warm start — the share arrives via
+   `MainActivity.onNewIntent`). Repeat both for shared plain text and for a
+   shared image of a recipe. **Expected:** every share lands on the matching
+   import screen (URL / text / image) with the shared content loaded — never
+   silently on Home — and PostHog records `share_intent_received` followed by
+   `share_intent_delivered` for each share.
+
 **Run when:**
 `packages/app/src/screens/{ImportText,ImportUrl,ImportImage,ImportReview}Screen.tsx`,
 `packages/web/src/pages/{ImportText,ImportUrl,ImportImage,ImportReview}Page.tsx`,
-`packages/server` import/extraction routes, AI extraction prompts.
+`packages/server` import/extraction routes, AI extraction prompts,
+`packages/app/android/app/src/main/java/com/eciperay/MainActivity.kt`
+(native OS share intake), `packages/app/src/navigation/ShareIntentRouter.tsx`,
+`packages/app/src/lib/shareIntent.ts`.
 
 ---
 
@@ -991,7 +1011,7 @@ rotation route),
 `packages/server/src/routes/ssr/**`,
 `packages/server/src/lib/renderPublicRecipe.tsx`,
 `packages/server/src/lib/loadPublicRecipe.ts`, the SSR route registration in
-`packages/server/src/server.ts` / `createApp`, the `SSR_PUBLIC_RECIPE` and
+`packages/server/src/server.ts` / `createApp`, the `SSR_ENABLED` and
 `SSR_RENDERER_BUNDLE_PATH` settings, `fly.toml`, `Dockerfile`, and the SSR
 bundle build (`packages/server/scripts/buildSsrBundle.ts`).
 

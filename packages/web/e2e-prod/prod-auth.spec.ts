@@ -39,7 +39,7 @@ test.describe('production smoke, signed in', () => {
     });
     expect(response.status()).toBe(200);
     // The signed-in variant is per-user HTML: it must never ride the
-    // public cache (the serveRecipesPage contract).
+    // public cache (the attachSsrRoutes contract).
     expect(response.headers()['cache-control'] ?? '').toContain('no-store');
     expect(documentContractFailures(await response.text())).toEqual([]);
   });

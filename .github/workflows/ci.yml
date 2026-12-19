@@ -3,8 +3,11 @@ name: CI
 on:
   push:
     branches: [master]
+  # No base-branch filter on pull_request: stacked PRs are based on their
+  # parent branch, not master, and they still need ci-gate on their head —
+  # a branches:[master] filter left them with no required checks at all and
+  # made full-stack merges impossible (issue #1255).
   pull_request:
-    branches: [master]
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -21,13 +24,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Two tiers: pull requests get a fast tier (affected packages only —
-# discovery already does that — server tests unsharded) for quick
-# signal; master pushes run the full suite (all packages, sharded
-# server tests, and the coverage thresholds in the merge job).
-# Package and scripts tests enforce their 100% coverage thresholds
-# on pull requests too (#787), so a coverage gap fails on the PR that
-# introduces it instead of ambushing master. Release only fires on a
-# green master run, so the full gate still guards shipping.
+# discovery already does that) for quick signal; master pushes run
+# the full suite (all packages, sharded server tests, and the
+# coverage thresholds in the merge job).
+# Package, scripts, and server tests enforce their 100% coverage
+# thresholds on pull requests too (#787; the server joined them on
+# 2026-12-18 — its gate previously ran on master pushes only, so
+# gaps landed silently and ambushed master, #1285), so a coverage
+# gap fails on the PR that introduces it instead of ambushing
+# master. Release only fires on a green master run, so the full
+# gate still guards shipping.
 
 jobs:
   setup:
@@ -242,6 +248,38 @@ jobs:
               --cache-strategy content
           done
 
+  # Issue #1148 (eslint-config#138 tranche): no new ESLint warnings
+  # on changed lines. @spudly/tooling's check-new-warnings runs
+  # ESLint with the JSON formatter, intersects the results with the
+  # PR diff hunks against the merge base of the target branch, and
+  # fails only on warnings that fall on added/changed lines —
+  # warnings on untouched lines are ignored, and errors stay with
+  # the lint job above. Part of the common check contract that
+  # check-drift enforces (the check-new-warnings script must exist
+  # in package.json). Pull requests only: there is no PR diff on a
+  # master push, and ci-gate treats a skipped job as a pass.
+  new-warnings:
+    name: new warnings
+    needs: install
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # fetch-depth 0: check-new-warnings needs the PR's merge base
+      # against its target branch, which a shallow checkout lacks.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+
+      - name: Check for new ESLint warnings on changed lines
+        run: npm run check-new-warnings
+
   test:
     name: test (${{ matrix.package }})
     needs: [install, setup]
@@ -295,36 +333,13 @@ jobs:
         env:
           CI: true
 
-  # Fast PR tier for the server: one unsharded job, no coverage.
-  # The sharded coverage run + merge gate below run on master pushes.
-  test-server-fast:
-    name: test (packages/server)
-    needs: [install, setup]
-    if:
-      github.event_name == 'pull_request' &&
-      contains(needs.setup.outputs.test-packages, 'packages/server')
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup
-        uses: ./.github/actions/ci-setup
-        with:
-          skip-install-on-cache-hit: 'true'
-
-      - name: Test without coverage
-        run: npm run test --workspace=packages/server
-        env:
-          CI: true
-
+  # The sharded coverage run + merge gate run on pull requests too,
+  # scoped by discovery to PRs that touch the server package — a
+  # coverage gap fails the PR that introduces it (#1323).
   test-server:
     name: test (packages/server, shard ${{ matrix.shard }}/3)
     needs: [install, setup]
-    if:
-      github.event_name != 'pull_request' &&
-      contains(needs.setup.outputs.test-packages, 'packages/server')
+    if: contains(needs.setup.outputs.test-packages, 'packages/server')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -432,6 +447,27 @@ jobs:
       - name: Check Lingui catalog coverage
         run: npm run check:i18n-catalogs
 
+  # Issue #1128: every React component module must have a colocated
+  # Storybook story. The inventory check fails on a missing story, with
+  # an explicit allowlist of the gaps that existed when the gate landed;
+  # backfill tranches shrink the allowlist until the gate is strict.
+  stories-inventory:
+    name: stories inventory
+    needs: install
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+
+      - name: Check stories inventory
+        run: npm run check:stories-inventory
+
   # Always-reporting gate for branch protection. The per-package test
   # matrix is discovered dynamically, so legs for unaffected packages
   # never report on narrow PRs — and a required check that never
@@ -449,13 +485,14 @@ jobs:
       - jscpd
       - typecheck
       - lint
+      - new-warnings
       - test
       - test-scripts
-      - test-server-fast
       - test-server
       - test-server-coverage
       - lockfile-versions
       - i18n-catalogs
+      - stories-inventory
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

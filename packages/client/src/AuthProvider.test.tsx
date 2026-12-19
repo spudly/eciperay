@@ -1,6 +1,6 @@
 import React from 'react';
 import {renderHook, act} from '@testing-library/react';
-import type {SupabaseClient} from '@supabase/supabase-js';
+import type {Session, SupabaseClient} from '@supabase/supabase-js';
 
 import {AnalyticsProvider} from './AnalyticsProvider.js';
 import {
@@ -41,6 +41,50 @@ describe('AuthProvider', () => {
     );
     const {result} = renderHook(() => useAuth(), {wrapper});
     expect(result.current.isLoading).toBe(true);
+  });
+
+  test('starts settled with a provided initial session (#984)', () => {
+    const {client, getSession} = makeSupabase();
+    getSession.mockReturnValue(
+      new Promise(() => {
+        // Never resolves: the initial state must not wait on it.
+      }),
+    );
+    const initialSession = {
+      access_token: 'initial-token',
+      user: {id: 'user-1'},
+    } as unknown as Session;
+    const wrapper = ({children}: {children: React.ReactNode}) => (
+      <AuthProvider
+        supabase={client}
+        initialSession={initialSession}
+      >
+        {children}
+      </AuthProvider>
+    );
+    const {result} = renderHook(() => useAuth(), {wrapper});
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.session).toEqual(initialSession);
+  });
+
+  test('starts settled signed-out when the initial session is null (#984)', () => {
+    const {client, getSession} = makeSupabase();
+    getSession.mockReturnValue(
+      new Promise(() => {
+        // Never resolves: the initial state must not wait on it.
+      }),
+    );
+    const wrapper = ({children}: {children: React.ReactNode}) => (
+      <AuthProvider
+        supabase={client}
+        initialSession={null}
+      >
+        {children}
+      </AuthProvider>
+    );
+    const {result} = renderHook(() => useAuth(), {wrapper});
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.session).toBeNull();
   });
 
   test('sets session after getSession resolves', async () => {

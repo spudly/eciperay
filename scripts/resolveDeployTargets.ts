@@ -116,20 +116,14 @@ export const packagesToDeployTargets = (
 };
 
 /**
- * Resolve deploy targets from the set of files changed in a release.
+ * Resolve deploy targets from files changed in a release.
  *
- * Paths under packages/<name>/ seed that package, and the seed set is expanded
- * through PACKAGE_DEPENDENTS, so a change to a shared package (types, client)
- * deploys everything that consumes it.
- *
- * Any path outside a known package — root package.json / package-lock.json,
- * shared tsconfig or turbo config, .github/workflows, scripts, docs — is a
- * "global" change: it can alter shared tooling or every package's build, so it
- * deploys BOTH targets. This is deliberate: a wasted build is cheaper than the
- * old scope-based behaviour, where a release whose commit subjects lacked the
- * right scopes silently skipped a deploy and left a target stale
- * (spudly/eciperay#151). A path under an unrecognised packages/<dir>/ is also
- * global, so a future package can never be skipped silently.
+ * Paths under packages/<name>/ seed that package, expanded through
+ * PACKAGE_DEPENDENTS, so shared packages (types, client) deploy their
+ * consumers. Any other path (root manifests, shared config, workflows,
+ * scripts, docs, or an unrecognised packages/<dir>/) is "global" and
+ * deploys BOTH targets — a wasted build is cheaper than the old
+ * scope-based skip that left a target stale (#151).
  */
 export const resolveDeployTargetsFromPaths = (
   paths: string[],

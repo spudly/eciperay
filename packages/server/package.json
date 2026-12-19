@@ -1,6 +1,6 @@
 {
   "name": "@eciperay/server",
-  "version": "1.37.3",
+  "version": "1.37.4",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,7 +10,8 @@
     "test:coverage:ci": "NODE_OPTIONS='--experimental-vm-modules --no-warnings --max-old-space-size=4096' jest --coverage --coverageDirectory=coverage/shard-${JEST_SHARD_INDEX} --shard=${JEST_SHARD_INDEX}/${JEST_SHARD_TOTAL}",
     "test:coverage:merge": "tsx scripts/mergeCoverage.ts",
     "build:ssr": "tsx scripts/buildSsrBundle.ts",
-    "start": "tsx src/server.ts",
+    "smoke:ssr": "tsx scripts/smokeSsrBundle.ts",
+    "start": "NODE_OPTIONS=--experimental-vm-modules tsx src/server.ts",
     "dev": "tsx watch src/server.ts",
     "migrate": "tsx src/db/migrate.ts"
   },
@@ -25,7 +26,6 @@
     "@opentelemetry/sdk-logs": "^3.1.2",
     "@spudly/ui": "^11.0.0",
     "@supabase/supabase-js": "^2.120.0",
-    "@tamagui/core": "^3.1.9",
     "cheerio": "^1.2.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
@@ -46,6 +46,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",
     "@jest/globals": "^30.5.2",
+    "@lingui/message-utils": "^6.12.0",
     "@swc/core": "^1.16.30",
     "@swc/jest": "^0.2.39",
     "@types/cors": "^2.8.19",

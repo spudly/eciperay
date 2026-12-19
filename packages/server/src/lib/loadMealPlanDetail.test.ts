@@ -192,10 +192,12 @@ describe('loadMealPlanDetail', () => {
     );
     // Recipe is 100 cal per serving: eaten total is 2 x 100 = 200, not
     // the 800 the cooked servings would give. The plan range is 7 days
-    // (2026-01-01 to 2026-01-07), so the per-day average divides by 7.
+    // (2026-01-01 to 2026-01-07), so the per-day average divides by 7 —
+    // and is label-rounded like every other nutrition value (#1271):
+    // 200 / 7 = 28.57… presents as 29.
     expect(entry?.nutrition?.calories).toBe(200);
     expect(plan?.nutrition?.calories).toBe(200);
-    expect(plan?.nutrition?.perDay?.calories).toBeCloseTo(200 / 7);
+    expect(plan?.nutrition?.perDay?.calories).toBe(29);
   });
 
   test('eat 0 contributes nothing and eat 0.5 contributes half, with pg numeric strings parsed (#541)', async () => {

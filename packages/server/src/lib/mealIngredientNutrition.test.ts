@@ -110,3 +110,42 @@ describe('estimateMealIngredientNutrition (#362, #1051 calc)', () => {
     expect(result.calories).toBeNull();
   });
 });
+
+describe('estimateMealIngredientNutrition non-positive servings (#1285 tranche 5)', () => {
+  test('returns the failed nutrition shape without resolving when servings is zero', async () => {
+    let resolveCalls = 0;
+    const resolve = async () => {
+      resolveCalls += 1;
+      return resolveRice();
+    };
+    const result = await estimateMealIngredientNutrition(
+      {name: 'Rice', quantity: 2, unit: 'cups', servings: 0},
+      createMockQuery(),
+      {resolve},
+    );
+    expect(result.nutritionStatus).toBe('failed');
+    expect(result.calories).toBeNull();
+    expect(resolveCalls).toBe(0);
+  });
+});
+
+describe('estimateMealIngredientNutrition unknown sugar/sodium (#1285 tranche 6)', () => {
+  test('keeps sugar/sodium/fiber null per serving when the row lacks them', async () => {
+    const result = await estimateMealIngredientNutrition(
+      {name: 'Rice', quantity: 100, unit: 'g', servings: 2},
+      createMockQuery(),
+      {
+        resolve: async () => ({
+          row: storedRow({sugarG: null, sodiumMg: null, fiberG: null}),
+          origin: 'cache' as const,
+          sourceErrors: [],
+        }),
+      },
+    );
+    expect(result.nutritionStatus).toBe('ready');
+    expect(result.sugarG).toBeNull();
+    expect(result.sodiumMg).toBeNull();
+    expect(result.fiberG).toBeNull();
+    expect(result.calories).toBe(65);
+  });
+});

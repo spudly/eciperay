@@ -237,3 +237,53 @@ describe('applyAiIngredientLinkProposal (#1068 single-pass reuse)', () => {
     ).resolves.toBe(false);
   });
 });
+
+describe('applyImportAiIngredientLinks provenance and failure shapes (#1285 tranche 8)', () => {
+  test('passes a present provenance source through to the AI pass', async () => {
+    mockLinkIngredientsWithAi.mockResolvedValue({
+      resolvedCollectives: [],
+      rewordedSteps: [],
+      links: [],
+      unreferencedIngredientIds: [],
+      source: 'ai',
+    });
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(makeQueryResult([]));
+    const detail = makeRecipeDetail({
+      provenance: {source: 'import_url', detail: 'https://example.com/r', author: null},
+    });
+    await expect(applyImportAiIngredientLinks(detail, mockQuery)).resolves.toBe(true);
+    expect(mockLinkIngredientsWithAi).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      {provenanceSource: 'import_url'},
+    );
+  });
+
+  test('never throws when the AI pass rejects with a non-Error value', async () => {
+    mockLinkIngredientsWithAi.mockRejectedValue('ai exploded');
+    const mockQuery = createMockQuery();
+    await expect(
+      applyImportAiIngredientLinks(makeRecipeDetail(), mockQuery),
+    ).resolves.toBe(false);
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  test('applyAiIngredientLinkProposal never throws when the persist query rejects with a non-Error value', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockRejectedValue('db exploded');
+    await expect(
+      applyAiIngredientLinkProposal(
+        makeRecipeDetail(),
+        {
+          resolvedCollectives: [],
+          rewordedSteps: [],
+          links: [{instructionId: 'instruction-uuid-1', ingredientIds: ['ingredient-uuid-1']}],
+          unreferencedIngredientIds: [],
+          source: 'ai',
+        },
+        mockQuery,
+      ),
+    ).resolves.toBe(false);
+  });
+});

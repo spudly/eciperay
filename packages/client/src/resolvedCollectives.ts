@@ -64,14 +64,12 @@ const toCollectiveDisplay = (
 
 /**
  * Turn a proposal's resolved collectives into display rows for the
- * editor surfaces (#1081 tranche 2b): each resolution gains its
- * step's 1-based number and the NAMES of the ingredients it expanded
- * to, so the author can see exactly what a collective ("the
- * vegetables") was resolved to. Callers pass the step rows only
- * (heading rows excluded), in display order, so `stepNumber` matches
- * the step numbering the form shows. Resolutions whose step is gone,
- * whose term is blank, or that resolve to fewer than two named
- * ingredients are dropped.
+ * editor surfaces (#1081 tranche 2b): each gains its step's 1-based
+ * number and the NAMES its ingredients expanded to, so the author
+ * sees what a collective ("the vegetables") resolved to. Callers
+ * pass step rows only (headings excluded), in display order.
+ * Resolutions whose step is gone, term is blank, or that resolve
+ * to fewer than two named ingredients are dropped.
  */
 export const resolvedCollectiveDisplays = (
   ingredients: FormIngredientRow[],

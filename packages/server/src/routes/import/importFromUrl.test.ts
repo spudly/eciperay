@@ -600,6 +600,129 @@ describe('POST /recipes/import/url', () => {
     expect(anthropicCreateSpy.mock.calls).toHaveLength(0);
   });
 
+  test('falls back to the extracted page body when a page has no structured data and no usable description (#1222)', async () => {
+    // Elementor-style blog page: the only JSON-LD is an Article, there
+    // is no meta description, and the recipe is ordinary body text
+    // inside the post — behind site chrome the raw body text would
+    // put ahead of it in the parser's bounded slice.
+    const BODY_ONLY_HTML = `<html><head>
+<script type="application/ld+json">{"@type":"Article","headline":"2-Ingredient Cauliflower Fudge"}</script>
+</head><body>
+<header><nav><p>SiteNavMarker Home Recipes About Contact Subscribe</p></nav></header>
+<main><article>
+<h1>2-Ingredient Cauliflower Fudge</h1>
+<p>This fudge is rich, chocolatey, and made with just two ingredients.</p>
+<h2>Ingredients</h2>
+<ul><li>1 head cauliflower</li><li>1 cup chocolate chips</li></ul>
+<h2>Instructions</h2>
+<ol><li>Steam the cauliflower until tender.</li><li>Blend with the melted chocolate chips until smooth, then chill until set.</li></ol>
+</article></main>
+<footer><p>FooterMarker Copyright and newsletter signup</p></footer>
+</body></html>`;
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com').get('/body-only').reply(200, BODY_ONLY_HTML);
+    nockAnthropicMessage(CLAUDE_RESPONSE);
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id}))
+            )
+          : makeQueryResult([makeRecipeDetailRow({title: 'AI Parsed Pasta'})])) as typeof mockQuery);
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://recipe.example.com/body-only'});
+    expect(res.status).toBe(201);
+    expect(responseBody(res).title).toBe('AI Parsed Pasta');
+    // The parser received the extracted article text — recipe lines
+    // included, site chrome stripped.
+    const parserText = JSON.stringify(anthropicCreateSpy.mock.calls);
+    expect(parserText).toContain('1 head cauliflower');
+    expect(parserText).toContain('Steam the cauliflower until tender');
+    expect(parserText).not.toContain('SiteNavMarker');
+    expect(parserText).not.toContain('FooterMarker');
+  });
+
+  test('records import_url provenance with the source URL on a body-fallback import (#1222)', async () => {
+    const BODY_ONLY_HTML = `<html><body><main><article>
+<h1>2-Ingredient Cauliflower Fudge</h1>
+<ul><li>1 head cauliflower</li><li>1 cup chocolate chips</li></ul>
+<ol><li>Steam the cauliflower until tender.</li><li>Blend with the melted chocolate chips until smooth, then chill until set.</li></ol>
+</article></main></body></html>`;
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com').get('/body-only').reply(200, BODY_ONLY_HTML);
+    nockAnthropicMessage(CLAUDE_RESPONSE);
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id}))
+            )
+          : makeQueryResult([makeRecipeDetailRow({title: 'AI Parsed Pasta'})])) as typeof mockQuery);
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://recipe.example.com/body-only'});
+    expect(res.status).toBe(201);
+    const provenanceCall = mockQuery.mock.calls.find(args =>
+      args[0].includes('set provenance_source'),
+    );
+    expect(provenanceCall?.[1]?.[1]).toBe('import_url');
+    expect(provenanceCall?.[1]?.[2]).toBe(
+      'https://recipe.example.com/body-only',
+    );
+  });
+
+  test('returns 422 with the existing no-recipe-text error when the body is only boilerplate (#1222)', async () => {
+    const BOILERPLATE_ONLY_HTML = `<html><head></head><body>
+<header><nav><p>Home Recipes About Contact</p></nav></header>
+<script>window.__data = {"page":"home"};</script>
+<footer><p>Copyright and newsletter signup</p></footer>
+</body></html>`;
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com')
+      .get('/boilerplate')
+      .reply(200, BOILERPLATE_ONLY_HTML);
+    mockBillingMetered(mockQuery, 'plus');
+    // One more response for refundAiCall's UPDATE on the failure path.
+    mockQuery.mockResolvedValueOnce(makeQueryResult([]));
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://recipe.example.com/boilerplate'});
+    expect(res.status).toBe(422);
+    expect(responseBody(res)).toEqual({
+      error:
+        "We couldn't find a recipe on that page — it has no structured recipe data and no recipe text in its description. If the recipe is in the video or post text, try pasting that text instead.",
+    });
+    // No parse call is spent on a page whose body yields no recipe text.
+    expect(anthropicCreateSpy.mock.calls).toHaveLength(0);
+  });
+
+  test('imports structured-data pages exactly as before, with no body fallback (#1222)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com').get('/').reply(200, SCHEMA_ORG_HTML);
+    mockSaveFlow();
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://recipe.example.com/'});
+    expect(res.status).toBe(201);
+    // The schema.org values (servings 4), not the Claude fixture's
+    // (servings 2): the structured path answered, the fallback never ran.
+    expect(responseBody(res).title).toBe('Pasta');
+    expect(responseBody(res).servings).toBe(4);
+  });
+
   test('returns 409 with the duplicate warning when the recipe already exists (#296)', async () => {
     nockSupabaseGetUser('user-uuid-1');
     nock('https://recipe.example.com').get('/').reply(200, SCHEMA_ORG_HTML);
@@ -1343,5 +1466,152 @@ describe('POST /recipes/import/url Crawlbase original-status parsing', () => {
         process.env['CRAWLBASE_TOKEN'] = previous;
       }
     }
+  });
+});
+
+describe('POST /recipes/import/url coverage edges (#1285)', () => {
+  test('imports a schema.org recipe whose source tag names match no user tag', async () => {
+    const htmlWithCategory = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Pasta","recipeYield":"4",
+"recipeCategory":"Weeknight Dinner","keywords":"pasta, easy",
+"recipeIngredient":["200g pasta"],
+"recipeInstructions":[{"text":"Boil water"}]}
+</script></head></html>`;
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com')
+      .get('/tagged')
+      .reply(200, htmlWithCategory);
+    mockSaveFlow();
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({url: 'https://recipe.example.com/tagged'});
+    expect(res.status).toBe(201);
+    expect(responseBody(res).title).toBe('Pasta');
+  });
+
+  test('saves a schema.org import whose steps all parse to empty text, logging the empty import', async () => {
+    const htmlEmptySteps = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Pasta","recipeYield":"4",
+"recipeIngredient":["200g pasta"],
+"recipeInstructions":[{"text":""}]}
+</script></head></html>`;
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com')
+      .get('/empty-steps')
+      .reply(200, htmlEmptySteps);
+    mockSaveFlow();
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({url: 'https://recipe.example.com/empty-steps'});
+    expect(res.status).toBe(201);
+  });
+
+  test('returns 422 and creates nothing when the parsed title is an AI refusal', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com').get('/plain').reply(200, PLAIN_HTML);
+    nockAnthropicMessage(
+      JSON.stringify({
+        title: "I'm sorry, but I can't do that.",
+        description: 'A simple pasta dish.',
+        servings: 2,
+        prepTimeMin: null,
+        cookTimeMin: null,
+        totalTimeMin: null,
+        sourceUrl: 'https://recipe.example.com/plain',
+        ingredients: [
+          {
+            sortOrder: 0,
+            name: 'pasta',
+            quantity: 100,
+            unit: 'g',
+            notes: null,
+            isOptional: false,
+          },
+        ],
+        instructions: [{stepNumber: 1, body: 'Cook pasta'}],
+      }),
+    );
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery.mockResolvedValueOnce(makeQueryResult([]));
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({url: 'https://recipe.example.com/plain'});
+    expect(res.status).toBe(422);
+    const insertCall = mockQuery.mock.calls.find(args =>
+      args[0].includes('insert into recipes'),
+    );
+    expect(insertCall).toBeUndefined();
+  });
+});
+
+describe('POST /recipes/import/url AI quota and refusal edges (#1285 tranche 7)', () => {
+  test('returns 402 with the import message when the AI quota is exhausted on a markup-free page', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com').get('/plain').reply(200, PLAIN_HTML);
+    mockBillingPlan(mockQuery, 'plus');
+    mockQuery.mockResolvedValueOnce(
+      makeQueryResult([
+        {calls: 999, period_start: '2026-10-01', allowed: false},
+      ]),
+    );
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({url: 'https://recipe.example.com/plain'});
+    expect(res.status).toBe(402);
+    expect(responseBody(res).error).toBe('ai_quota_exhausted');
+    expect(responseBody(res).message).toContain(
+      'Pages with recipe markup still import for free',
+    );
+  });
+
+  test('saves a null description when the reworded description is an AI refusal', async () => {
+    const htmlWithProse = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Pasta","description":"A family pasta.",
+"recipeYield":"4","recipeIngredient":["200g pasta"],
+"recipeInstructions":[{"text":"Boil water"}]}
+</script></head></html>`;
+    nockSupabaseGetUser('user-uuid-1');
+    nock('https://recipe.example.com')
+      .get('/refusal-desc')
+      .reply(200, htmlWithProse);
+    // Reword pass returns a refusal as the description; the title and
+    // content survive, so the import saves with the description nulled
+    // by the sanitizer instead of persisting the refusal text.
+    nockAnthropicMessage(
+      JSON.stringify({
+        title: 'Pasta',
+        description: "I'm sorry, but I can't help with that.",
+        servings: 4,
+        prepTimeMin: null,
+        cookTimeMin: null,
+        totalTimeMin: null,
+        ingredients: [
+          {sortOrder: 0, name: 'pasta', quantity: 200, unit: 'g', notes: null, isOptional: false},
+        ],
+        instructions: [{stepNumber: 1, body: 'Boil water'}],
+      }),
+    );
+    nockAnthropicMessage("I'm sorry, but I can't help with that.");
+    mockSaveFlow();
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({url: 'https://recipe.example.com/refusal-desc'});
+    expect(res.status).toBe(201);
+    const versionInsert = mockQuery.mock.calls.find(args =>
+      args[0].includes('insert into recipe_versions'),
+    );
+    const params = versionInsert?.[1];
+    if (!params) {
+      throw new Error('expected recipe_versions insert params');
+    }
+    expect(params[3]).toBeNull();
   });
 });

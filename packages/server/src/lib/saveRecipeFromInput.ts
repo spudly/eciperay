@@ -15,6 +15,8 @@ import {
   insertIngredients,
   insertInstructions,
   linkTags,
+  remapIngredientIdsForNewVersion,
+  remapIngredientIdsForReplace,
 } from '../routes/recipes/queries.js';
 import {
   buildVersionOptions,
@@ -47,7 +49,10 @@ import {
   warningsForDetail,
   type RecipeWarning,
 } from './importWarnings.js';
-import {assertComponentReferencesValid} from './componentRecipeReferences.js';
+import {
+  prepareComponentReferenceRows,
+  scheduleReferencingParentsNutritionPending,
+} from './expandComponentIngredients.js';
 import {mapRowToRecipeDetail} from './mapRowToRecipeDetail.js';
 import {scheduleNutritionRefresh} from './refreshRecipeNutrition.js';
 import {slugifyRecipeTitle} from './slugifyRecipeTitle.js';
@@ -97,16 +102,60 @@ export class RecipeNotFoundError extends Error {
   }
 }
 
+const FOREIGN_INGREDIENT_IDS_SQL = `
+  select id, recipe_version_id from ingredients where id = any($1)
+`;
+
 const replaceVersionChildren = async (
   versionId: string,
   input: RecipeInput,
   queryFn: QueryFn,
 ) => {
+  // #1274 recurrence: the deletes below only clear THIS version's
+  // rows, so re-inserting the input's ingredient IDs verbatim still
+  // violates ingredients_pkey when an incoming ID is owned by a
+  // different version — e.g. a payload built from another version's
+  // detail (the 2026-12-18 production recurrence on the in-place
+  // saveRecipeFromInput path, which the #1277 new-version remap did
+  // not cover), or when the payload duplicates an ID. Find foreign
+  // IDs BEFORE the delete and remap those (plus duplicates) to
+  // fresh IDs; this version's own IDs are preserved, as before.
+  // saveRecipe runs withDeterministicIngredientLinks first, so every
+  // ingredient here carries an ID.
+  const incomingIds = [
+    ...new Set(input.ingredients.map(ingredient => ingredient.id as string)),
+  ];
+  const existing = await queryFn<{
+    id: string;
+    recipe_version_id: string;
+  }>(FOREIGN_INGREDIENT_IDS_SQL, [incomingIds]);
+  // Same result-shape normalization as assertReferencesBelongToVersion
+  // (#738): {rows} or a bare rows array; anything else yields no rows.
+  const rawRows = Array.isArray(existing) ? existing : existing.rows;
+  const rows: {id: string; recipe_version_id: string}[] = Array.isArray(
+    rawRows,
+  )
+    ? rawRows
+    : [];
+  const foreignIds = new Set(
+    rows
+      .filter(
+        row =>
+          row.recipe_version_id !== versionId &&
+          incomingIds.includes(row.id),
+      )
+      .map(row => row.id),
+  );
+  const {ingredients, instructions} = remapIngredientIdsForReplace(
+    input.ingredients,
+    input.instructions,
+    foreignIds,
+  );
   await deleteIngredientsByVersionId(versionId, queryFn);
   await deleteInstructionsByVersionId(versionId, queryFn);
   await deleteRecipeTagsByVersionId(versionId, queryFn);
-  await insertIngredients(versionId, input.ingredients, queryFn);
-  await insertInstructions(versionId, input.instructions, queryFn);
+  await insertIngredients(versionId, ingredients, queryFn);
+  await insertInstructions(versionId, instructions, queryFn);
   await linkTags(versionId, input.tagIds, queryFn);
 };
 
@@ -197,8 +246,13 @@ const createLineageWithVersion = async (opts: {
   if (instructionsReworded) {
     await queryFn(SET_INSTRUCTIONS_REWORDED_AT_SQL, [recipeId]);
   }
-  await assertComponentReferencesValid(recipeId, input.ingredients, queryFn);
-  await insertIngredients(versionId, input.ingredients, queryFn);
+  const ingredients = await prepareComponentReferenceRows(
+    recipeId,
+    input.ingredients,
+    userId,
+    queryFn,
+  );
+  await insertIngredients(versionId, ingredients, queryFn);
   await insertInstructions(versionId, input.instructions, queryFn);
   await linkTags(versionId, input.tagIds, queryFn);
   return {recipeId, versionId};
@@ -209,6 +263,7 @@ const updateExistingVersion = async (
   versionId: string,
   input: RecipeInput,
   queryFn: QueryFn,
+  userId: string,
   preserveInstructionsReworded = false,
 ) => {
   const result = await updateVersion(
@@ -234,8 +289,13 @@ const updateExistingVersion = async (
   if (!preserveInstructionsReworded) {
     await queryFn(CLEAR_INSTRUCTIONS_REWORDED_AT_SQL, [recipeId]);
   }
-  await assertComponentReferencesValid(recipeId, input.ingredients, queryFn);
-  await replaceVersionChildren(versionId, input, queryFn);
+  const ingredients = await prepareComponentReferenceRows(
+    recipeId,
+    input.ingredients,
+    userId,
+    queryFn,
+  );
+  await replaceVersionChildren(versionId, {...input, ingredients}, queryFn);
   // An editable-version save changes what meal detail reads for each
   // member meal, so advance those meals' updated_at (their ETag token,
   // #384) inside this same transaction (#394) — the metadata-only path
@@ -261,6 +321,7 @@ const saveRecipe = async (
       opts.versionId,
       input,
       queryFn,
+      opts.userId,
       opts.preserveInstructionsReworded ?? false,
     );
     return {recipeId: opts.recipeId, versionId: opts.versionId};
@@ -283,6 +344,9 @@ export const saveRecipeFromInput = async (
 ): Promise<RecipeDetail> => {
   const ids = await runTransactional(queryFn, q => saveRecipe(opts, q));
   scheduleNutritionRefresh(ids.versionId, queryFn);
+  // A saved recipe may itself be a component (#1063): its parents'
+  // nutrition was computed from the old version and must not go stale.
+  scheduleReferencingParentsNutritionPending(ids.recipeId, queryFn);
   const detail = await queryFn(GET_RECIPE_DETAIL_SQL, [
     ids.recipeId,
     opts.userId,
@@ -352,9 +416,22 @@ export const saveRecipeContentAsNewVersion = async (
     if (!createdId) {
       throw new Error('Failed to create version');
     }
-    await assertComponentReferencesValid(opts.recipeId, input.ingredients, q);
-    await insertIngredients(createdId, input.ingredients, q);
-    await insertInstructions(createdId, input.instructions, q);
+    const prepared = await prepareComponentReferenceRows(
+      opts.recipeId,
+      input.ingredients,
+      opts.userId,
+      q,
+    );
+    // #1274: the new version's ingredients need fresh IDs — the
+    // input carries the source version's IDs, whose rows still
+    // exist, so re-inserting them violates ingredients_pkey.
+    // References are remapped to the fresh IDs in the same pass.
+    const {ingredients, instructions} = remapIngredientIdsForNewVersion(
+      prepared,
+      input.instructions,
+    );
+    await insertIngredients(createdId, ingredients, q);
+    await insertInstructions(createdId, instructions, q);
     await linkTags(createdId, input.tagIds, q);
     await setActiveVersion(opts.recipeId, createdId, q);
     // #1081: a new-version content save either applies an accepted
@@ -376,6 +453,7 @@ export const saveRecipeContentAsNewVersion = async (
     return createdId;
   });
   scheduleNutritionRefresh(newVersionId, queryFn);
+  scheduleReferencingParentsNutritionPending(opts.recipeId, queryFn);
   const detail = await queryFn(GET_RECIPE_DETAIL_SQL, [
     opts.recipeId,
     opts.userId,

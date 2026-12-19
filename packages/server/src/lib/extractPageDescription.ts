@@ -110,7 +110,9 @@ const embeddedDescriptions = ($: CheerioAPI): string[] => {
   const candidates: string[] = [];
   const budget = {remaining: MAX_VISITED_NODES};
   for (const el of $('script').toArray()) {
-    const raw = $(el).html() ?? '';
+    // Cheerio .html() returns null only for detached nodes; these
+    // scripts come from the parsed document, so it is always a string.
+    const raw = $(el).html()!;
     if (!raw.includes('desc') && !raw.includes('description')) {
       continue;
     }

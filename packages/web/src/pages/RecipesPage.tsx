@@ -21,6 +21,7 @@ import {
   recipeBrowseModeFromPageValue,
   recipeBrowseModeToPageValue,
   recipeListInfiniteQueryOptions,
+  RecipesPage as RecipesPageView,
   resizedImageUrl,
   sharedWithMeInfiniteQueryOptions,
   useAuth,
@@ -30,6 +31,8 @@ import {
   type RecipeBrowseMode,
   type RecipeListFilterValues,
   type RecipesPageBrowseModeValue,
+  type RecipesPageDiscoveryItem,
+  type RecipesPageItem,
 } from '@eciperay/client';
 import type {
   CookLogInput,
@@ -38,11 +41,6 @@ import type {
   SavedRecipeItem,
 } from '@eciperay/types';
 import {useLingui} from '@lingui/react';
-import {
-  RecipesPage as RecipesPageView,
-  type RecipesPageDiscoveryItem,
-  type RecipesPageItem,
-} from '@spudly/ui';
 import {
   useInfiniteQuery,
   useMutation,
@@ -91,19 +89,19 @@ const discoveryAuthorId = (recipe: PublicRecipeDiscoveryItem): string | null =>
     ? recipe.authorId
     : null;
 
-// One discovery-section row, composed exactly as the signed-out
-// Discover host composes its rows (author byline, when there is one,
-// plus the discovery meta line; the DS page only renders the string).
+// One discovery-section tile (#794 tranche 4, Stephen's 2026-12-12
+// tile spec, DS #1205 in @spudly/ui 19): photo-forward masonry — the
+// photo on top at full width and the title below it, and nothing else
+// as text. The host therefore no longer composes the author byline or
+// the rating/nutrition/satiety meta line for discovery items; those
+// segments still compose the own/shared/saved rows below.
 const toDiscoveryItem = (
   recipe: PublicRecipeDiscoveryItem,
-  authorByline: (authorName: string) => string,
   actions?: DiscoveryCardActionData[],
 ): RecipesPageDiscoveryItem => {
-  const authorName = resolveRecipeBylineAuthor(recipe);
   return {
     id: recipe.id,
     title: recipe.title,
-    subtitle: `${authorName ? authorByline(authorName) : ''}${formatDiscoveryListMeta(recipe)}`,
     imageUrl: resizedImageUrl(recipe.imageUrl, 400),
     href: `/recipe/${recipe.id}/${recipe.slug}`,
     ...(actions && actions.length > 0 ? {actions} : {}),
@@ -183,22 +181,23 @@ const SignedInRecipesPage = () => {
   // Filter persistence across back-navigation (#468, Stephen's spec):
   // the browse entry's location state carries the filter values, so
   // leaving for a recipe and pressing Back returns to this entry —
-  // and this mount — with its state intact. Capture the saved values
-  // once, at mount, and seed the filter state from them; later mounts
-  // of this same entry (Back) re-read the then-current state.
-  const [initialFilterValues] = useState(() =>
-    parseRecipeListFilterValues(location.state),
-  );
-  const {filters, controls, values} = useRecipeListFilters({
-    initialValues: initialFilterValues,
-  });
-  // Own-library browse mode (#794 tranche 3 host adoption): seeded
-  // from the same location-state entry as the filters (#468 — the
-  // mode rides alongside them under its own key, parsed by the
-  // client's defensive parser) and written back with them below.
-  const [browseMode, setBrowseMode] = useState<RecipeBrowseMode>(
-    () => parseRecipeBrowseMode(location.state) ?? 'all',
-  );
+  // and this mount — with its state intact. The saved values are
+  // applied by the mount effect below, NOT seeded into the first
+  // render: location state is history-entry data a server request
+  // cannot carry, so a document load on an entry carrying saved
+  // filters would hydrate with state the server never rendered
+  // (#1317, React error #418 — the #1268 pattern). The first render
+  // uses server-visible inputs only (defaults, plus `q` via the
+  // seeding effect below); the mount effect then applies any saved
+  // values, and later mounts of this same entry (Back) re-read the
+  // then-current state.
+  const {filters, controls, values} = useRecipeListFilters();
+  // Own-library browse mode (#794 tranche 3 host adoption): it rides
+  // in the same location-state entry as the filters (#468, under its
+  // own key, parsed by the client's defensive parser), so it follows
+  // the same rule — first render is the server-visible default, and
+  // the mount effect below applies any saved mode.
+  const [browseMode, setBrowseMode] = useState<RecipeBrowseMode>('all');
   const browseModeRef = useRef(browseMode);
   useEffect(() => {
     browseModeRef.current = browseMode;
@@ -221,6 +220,43 @@ const SignedInRecipesPage = () => {
   useEffect(() => {
     controlsRef.current = controls;
   });
+  // Apply this entry's saved filter values + browse mode once, on
+  // mount (#1317): they were deliberately kept out of the first
+  // render above so server and client agree at hydration; this
+  // effect runs only on the client, after hydration. The entry's
+  // state at mount is captured in a ref so later navigations (which
+  // have their own seeding/restore effects below) never re-apply it.
+  const mountLocationStateRef = useRef(location.state);
+  useEffect(() => {
+    const saved = parseRecipeListFilterValues(mountLocationStateRef.current);
+    const savedMode = parseRecipeBrowseMode(mountLocationStateRef.current);
+    if (savedMode) {
+      setBrowseMode(savedMode);
+    }
+    if (!saved) {
+      return;
+    }
+    const restored: RecipeListFilterValues = {
+      search: '',
+      ingredient: '',
+      minCalories: '',
+      maxCalories: '',
+      minSatiety: '',
+      maxSatiety: '',
+      sort: 'newest',
+      sortDir: 'desc',
+      ...saved,
+    };
+    const c = controlsRef.current;
+    c.onSearchChange(restored.search);
+    c.onIngredientChange(restored.ingredient);
+    c.onMinCaloriesChange(restored.minCalories);
+    c.onMaxCaloriesChange(restored.maxCalories);
+    c.onMinSatietyChange(restored.minSatiety);
+    c.onMaxSatietyChange(restored.maxSatiety);
+    c.onSortChange(restored.sort);
+    c.onSortDirChange(restored.sortDir);
+  }, []);
   // Seed on every navigation (location.key), not only when the term
   // changes: re-submitting the same header term after editing the
   // page search must re-apply it, and clearing the header search
@@ -884,12 +920,6 @@ const SignedInRecipesPage = () => {
         discoveryRecipes={discoveryRecipes.map(recipe =>
           toDiscoveryItem(
             recipe,
-            authorName =>
-              i18n._({
-                id: 'recipes.authorByline',
-                message: 'By {authorName} · ',
-                values: {authorName},
-              }),
             // Signed-in discovery items carry the four card actions
             // (#794 tranche 2); feed items also carry their author's
             // id, which is what enables the Follow/Unfollow action —
@@ -992,15 +1022,12 @@ const SignedInRecipesPage = () => {
 // Public-feed bylines use the same provenance resolution (#1132) as
 // the signed-in discovery rows above.
 
-const toPublicItem = (
-  recipe: PublicRecipeDiscoveryItem,
-  noRatingsLabel: string,
-) => {
-  const authorName = resolveRecipeBylineAuthor(recipe);
+// The signed-out discovery tile follows the same #1205 tile spec as
+// the signed-in one: photo + title only, no author/nutrition subtitle.
+const toPublicItem = (recipe: PublicRecipeDiscoveryItem) => {
   return {
     id: recipe.id,
     title: recipe.title,
-    subtitle: `${authorName ? `By ${authorName} \u00b7 ` : ''}${formatDiscoveryListMeta(recipe, noRatingsLabel)}`,
     imageUrl: resizedImageUrl(recipe.imageUrl, 400),
     href: `/recipe/${recipe.id}/${recipe.slug}`,
   };
@@ -1009,17 +1036,18 @@ const toPublicItem = (
 const PublicRecipesPage = () => {
   const {i18n} = useLingui();
   const location = useLocation();
-  // Saved filter state (#468) seeds the public host the same way it
-  // seeds the signed-in host: non-search filters have no page UI
-  // (#806), so location state is their only arrival path — without
-  // this seeding the filter empty-message below could never render
-  // for a signed-out viewer (#845).
-  const [initialFilterValues] = useState(() =>
-    parseRecipeListFilterValues(location.state),
-  );
+  // Saved filter state (#468) reaches the public host the same way
+  // it reaches the signed-in host: non-search filters have no page
+  // UI (#806), so location state is their only arrival path —
+  // without it the filter empty-message below could never render
+  // for a signed-out viewer (#845). Like the signed-in host, the
+  // saved values are applied by a mount effect, NOT seeded into
+  // the first render: location state is history-entry data a
+  // server request cannot carry, so seeding it would hydrate with
+  // state the server never rendered (#1317, React error #418 —
+  // the #1268 pattern).
   const {filters, controls} = useRecipeListFilters({
     defaultSort: 'newest',
-    initialValues: initialFilterValues,
   });
   // Seed the search from the header search's `q` param (#806): the
   // shell renders its search for signed-out viewers too, and its
@@ -1036,6 +1064,42 @@ const PublicRecipesPage = () => {
   useEffect(() => {
     onSearchChangeRef.current(headerSearch);
   }, [headerSearch]);
+  // Apply this entry's saved filter values once, on mount (#1317 —
+  // see the seeding note above). Defined after the `q` seeding
+  // effect so the entry's saved values, search included, win on
+  // mount over the header term, exactly as the first-render
+  // seeding they replace did.
+  const controlsRef = useRef(controls);
+  useEffect(() => {
+    controlsRef.current = controls;
+  });
+  const mountLocationStateRef = useRef(location.state);
+  useEffect(() => {
+    const saved = parseRecipeListFilterValues(mountLocationStateRef.current);
+    if (!saved) {
+      return;
+    }
+    const restored: RecipeListFilterValues = {
+      search: '',
+      ingredient: '',
+      minCalories: '',
+      maxCalories: '',
+      minSatiety: '',
+      maxSatiety: '',
+      sort: 'newest',
+      sortDir: 'desc',
+      ...saved,
+    };
+    const c = controlsRef.current;
+    c.onSearchChange(restored.search);
+    c.onIngredientChange(restored.ingredient);
+    c.onMinCaloriesChange(restored.minCalories);
+    c.onMaxCaloriesChange(restored.maxCalories);
+    c.onMinSatietyChange(restored.minSatiety);
+    c.onMaxSatietyChange(restored.maxSatiety);
+    c.onSortChange(restored.sort);
+    c.onSortDirChange(restored.sortDir);
+  }, []);
 
   const {
     data,
@@ -1092,12 +1156,7 @@ const PublicRecipesPage = () => {
               })
             : null
         }
-        recipes={recipes.map(recipe =>
-          toPublicItem(
-            recipe,
-            i18n._({id: 'discover.noRatingsLabel', message: 'No ratings yet'}),
-          ),
-        )}
+        recipes={recipes.map(recipe => toPublicItem(recipe))}
         loading={isLoading}
         isFetchingNextPage={isFetchingNextPage}
         onLoadMore={() => {

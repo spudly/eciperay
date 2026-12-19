@@ -52,7 +52,7 @@ const createPostHogSourceMapPlugin = (mode: string) => {
   });
 };
 
-export default defineConfig(({mode}) => {
+export default defineConfig(({mode, isSsrBuild}) => {
   const env = loadEnv(mode, monoRoot, '');
   const port = Number(env['VITE_PORT'] ?? 8081);
   const apiPort = env['PORT'] ?? '8080';
@@ -67,6 +67,12 @@ export default defineConfig(({mode}) => {
       // Tamagui and its dependencies reference process.env at runtime.
       // Vite does not polyfill process by default, so provide a minimal stub.
       'process.env': {},
+      // The Tamagui configuration CSS is output as the static
+      // @spudly/ui/styles.css file imported by the entry (#1327), so
+      // TamaguiProvider must not also emit it inline in the client.
+      // The specific key wins over the process.env stub above (the
+      // Storybook config relies on the same precedence).
+      'process.env.TAMAGUI_DID_OUTPUT_CSS': JSON.stringify('1'),
       // The web package version (kept in sync across the monorepo) is the
       // app version attached to analytics context such as feedback events.
       'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion),
@@ -74,7 +80,38 @@ export default defineConfig(({mode}) => {
     envDir: '../..',
     oxc: {target: noLoweringTarget},
     optimizeDeps: {rolldownOptions: {transform: {target: noLoweringTarget}}},
-    build: {sourcemap: mode === 'production'},
+    build: {
+      rolldownOptions: {
+        treeshake: {
+          // Route-level code splitting (#1325): @spudly/ui's package
+          // metadata declares no sideEffects field, so without this
+          // the bundler must assume every module behind its root
+          // barrel (which re-exports every page) has side effects and
+          // keep all of them in the entry's static graph — making
+          // per-route chunks pointless, since the shell's one root
+          // import (VoiceProvider) would drag in every page. The DS
+          // modules are component/token definitions: a module that
+          // no retained code references contributes nothing at
+          // runtime, so unused DS modules may be dropped. Modules
+          // that ARE referenced keep their top-level code exactly as
+          // before; every other package keeps the default assumption.
+          moduleSideEffects: (id: string): boolean =>
+            !id.includes('@spudly/ui/'),
+        },
+      },
+      sourcemap: mode === 'production',
+      // Only an SSR build may use the raised limit: a server bundle is
+      // loaded once by Node, so a single ~2,273 kB chunk is accepted
+      // for the unified SSR route tree (no lazy boundary to split at
+      // today). The client build must NOT inherit this — its chunks are
+      // downloaded by browsers, so it keeps Vite's default 500 kB
+      // limit and the warning stays visible until the client bundle is
+      // code-split (#1137). Note the production SSR bundle itself is
+      // built by esbuild (packages/server/scripts/buildSsrBundle.ts),
+      // not Vite; this scoping covers any Vite SSR build and, more
+      // importantly, stops the raised limit leaking to the client.
+      chunkSizeWarningLimit: isSsrBuild ? 2300 : 500,
+    },
     server: {port, proxy: {'/api': createApiProxy(apiTarget)}},
     resolve: {
       // @spudly/ui is deduped for the same reason as react: it is installed

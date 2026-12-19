@@ -1,4 +1,5 @@
 import {
+  formatComponentReferenceLine,
   formatScaleMultiplierLabel,
   formatScaledIngredientLine,
   isActiveScaleMultiplier,
@@ -171,5 +172,41 @@ describe('sortIngredientsByInstructionUse', () => {
         step(1, ['missing', 'sugar']),
       ]).map(i => i.id),
     ).toEqual(['sugar', 'flour']);
+  });
+});
+
+describe('formatComponentReferenceLine (#1063 tranche 2)', () => {
+  const row = (overrides = {}) => ({
+    name: 'Yogurt Ranch Dressing',
+    quantity: 2,
+    componentRecipeId: 'dressing-1',
+    ...overrides,
+  });
+
+  test('renders the servings-anchored amount against the snapshot title', () => {
+    expect(formatComponentReferenceLine(row(), 1)).toBe(
+      '2 servings Yogurt Ranch Dressing',
+    );
+  });
+
+  test('scales the servings amount by the parent scale factor', () => {
+    expect(formatComponentReferenceLine(row(), 2)).toBe(
+      '4 servings Yogurt Ranch Dressing',
+    );
+    expect(formatComponentReferenceLine(row(), 0.5)).toBe(
+      '1 serving Yogurt Ranch Dressing',
+    );
+  });
+
+  test('a deleted component renders as unavailable from its snapshot name', () => {
+    expect(
+      formatComponentReferenceLine(row({componentRecipeId: null}), 1),
+    ).toBe('Yogurt Ranch Dressing (recipe unavailable)');
+  });
+
+  test('a null reference quantity reads as the component name alone', () => {
+    expect(formatComponentReferenceLine(row({quantity: null}), 1)).toBe(
+      'Yogurt Ranch Dressing',
+    );
   });
 });

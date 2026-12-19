@@ -611,19 +611,40 @@ describe('RecipesListView unified sections (#412)', () => {
         recipes={[pasta]}
         discoveryRecipes={[makePublicRecipeDiscoveryItem()]}
         discoveryActionsFor={() => [
-          {id: 'save', label: 'Save', onSelect},
-          {id: 'not-interested', label: 'Not interested', onSelect},
-          {id: 'show-less', label: 'Show less like this', onSelect},
-          {id: 'follow', label: 'Follow author', onSelect},
+          {id: 'save', label: 'Save', icon: 'bookmark', pressed: false, onSelect},
+          {
+            id: 'not-interested',
+            label: 'Not interested',
+            icon: 'thumbsDown',
+            pressed: false,
+            onSelect,
+          },
+          {
+            id: 'show-less',
+            label: 'Show less like this',
+            icon: 'trash',
+            pressed: false,
+            onSelect,
+          },
+          {
+            id: 'follow',
+            label: 'Follow author',
+            icon: 'profile',
+            pressed: false,
+            onSelect,
+          },
         ]}
         isFetchingNextPage={false}
         onLoadMore={jest.fn()}
       />,
     );
 
-    // The DS card renders its overflow-menu trigger named for the
-    // card when actions are present.
-    expect(getByLabelText('Actions for Public Test Recipe')).toBeTruthy();
+    // The DS card renders one toggle button per action, each named
+    // by its action's label (#1205 toggle contract).
+    expect(getByLabelText('Save')).toBeTruthy();
+    expect(getByLabelText('Not interested')).toBeTruthy();
+    expect(getByLabelText('Show less like this')).toBeTruthy();
+    expect(getByLabelText('Follow author')).toBeTruthy();
   });
 
   // A created row's card is an href surface (#491): pressing it must
@@ -668,8 +689,8 @@ describe('RecipesListView unified sections (#412)', () => {
     });
   });
 
-  test('renders discovery rows with author and discovery meta', async () => {
-    const {getByLabelText, getByText} = await renderWithProviders(
+  test('renders discovery rows photo-forward with title only (#794 T4)', async () => {
+    const {getByLabelText, getByText, queryByText} = await renderWithProviders(
       <RecipesListView
         {...controls}
         isLoading={false}
@@ -687,16 +708,14 @@ describe('RecipesListView unified sections (#412)', () => {
     );
 
     expect(getByText('Discover')).toBeTruthy();
-    // The discovery card's accessible name is its composite label
-    // ("title, subtitle"), so the title and the author-bearing
-    // subtitle are asserted through it.
+    // Photo-forward tiles (#794 T4, Stephen's 2026-12-12 spec): the
+    // title is the tile's only text — no author byline or meta line.
     expect(getByLabelText(/^Public Pie/)).toBeTruthy();
-    expect(getByLabelText(/By Pat Public/)).toBeTruthy();
-    expect(getByText(/By Pat Public/)).toBeTruthy();
+    expect(queryByText(/By Pat Public/)).toBeNull();
   });
 
-  test('renders own title and author byline from the en-XA Lingui catalog (#465)', async () => {
-    const {getByText} = await renderWithProviders(
+  test('renders own title from the en-XA Lingui catalog (#465)', async () => {
+    const {getByText, queryByText} = await renderWithProviders(
       <RecipesListView
         {...controls}
         isLoading={false}
@@ -715,7 +734,8 @@ describe('RecipesListView unified sections (#412)', () => {
     );
 
     expect(getByText('Your recipes~')).toBeTruthy();
-    expect(getByText(/By Pat Public · ~/)).toBeTruthy();
+    // Discovery tiles carry no byline in any locale (#794 T4).
+    expect(queryByText(/By Pat Public/)).toBeNull();
   });
 
   test('omits the byline on discovery rows whose author has no display name (#498)', async () => {
