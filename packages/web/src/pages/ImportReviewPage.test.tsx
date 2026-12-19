@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import {Route, Routes, useLocation} from 'react-router-dom';
 import {beforeEach, describe, expect, test, vi} from 'vitest';
 
+import {eciperay} from '../lib/api.js';
 import {renderWithProviders} from '../test/testUtils.js';
 
 import {ImportReviewPage} from './ImportReviewPage.js';
@@ -445,5 +446,33 @@ describe('ImportReviewPage', () => {
     await waitFor(() => {
       expect(mockAcceptImport).toHaveBeenCalledWith('recipe-uuid-1');
     });
+  });
+
+  test('a failed recipe fetch shows the error view, and Try again recovers (#1229 tranche 4)', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    vi.mocked(eciperay.recipes.get).mockRejectedValueOnce(
+      new Error('Server error'),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/import/review/:recipeId"
+          element={<ImportReviewPage />}
+        />
+      </Routes>,
+      {route: '/import/review/recipe-uuid-1'},
+    );
+    expect(
+      await screen.findByText('Something went wrong'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Try again'));
+    await waitFor(() => {
+      expect(screen.getByText('Imported Pasta')).toBeInTheDocument();
+    });
+    consoleError.mockRestore();
   });
 });
