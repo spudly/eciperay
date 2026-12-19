@@ -234,7 +234,7 @@ describe('createWebAnalytics', () => {
 
   test('tolerates an SDK onFeatureFlags that returns no unsubscribe', async () => {
     posthogOnFeatureFlags.mockImplementationOnce(
-      () => undefined as unknown as () => void,
+      () => undefined as unknown as ReturnType<typeof posthogOnFeatureFlags>,
     );
     const adapter = createPostHogAdapter(
       'phc_test',

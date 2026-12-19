@@ -214,14 +214,14 @@ const createWebPostHogAdapter = (
         posthogClient.reset();
       });
     },
-    isFeatureEnabled: key => loadedPostHog?.isFeatureEnabled(key) ?? false,
+    isFeatureEnabled: key => resolvedClient?.isFeatureEnabled(key) ?? false,
     getFeatureFlag: key =>
-      loadedPostHog
-        ? getPostHogFlagResult(loadedPostHog, key)?.value
+      resolvedClient
+        ? getPostHogFlagResult(resolvedClient, key)?.value
         : undefined,
     getFeatureFlagPayload: key =>
-      loadedPostHog
-        ? getPostHogFlagResult(loadedPostHog, key)?.payload
+      resolvedClient
+        ? getPostHogFlagResult(resolvedClient, key)?.payload
         : undefined,
     onFeatureFlags: callback => {
       let unsubscribe: (() => void) | undefined;
@@ -254,9 +254,9 @@ const createWebPostHogAdapter = (
       const posthogClient = await ready;
       posthogClient.startSessionRecording(true);
     },
-    getSessionId: () => loadedPostHog?.get_session_id(),
+    getSessionId: () => resolvedClient?.get_session_id(),
     getSessionReplayUrl: () =>
-      loadedPostHog ? getWebSessionReplayUrl(loadedPostHog) : undefined,
+      resolvedClient ? getWebSessionReplayUrl(resolvedClient) : undefined,
   });
 };
 
