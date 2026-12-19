@@ -79,7 +79,7 @@
     "@storybook/addon-ondevice-actions": "^11.0.1",
     "@storybook/addon-ondevice-backgrounds": "^10.7.3",
     "@storybook/addon-ondevice-controls": "^10.7.3",
-    "@storybook/addon-ondevice-notes": "^10.7.3",
+    "@storybook/addon-ondevice-notes": "^11.0.1",
     "@storybook/react-native": "^10.7.3",
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "^30.0.0",
