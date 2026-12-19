@@ -75,6 +75,24 @@ export default defineConfig(({mode, isSsrBuild}) => {
     oxc: {target: noLoweringTarget},
     optimizeDeps: {rolldownOptions: {transform: {target: noLoweringTarget}}},
     build: {
+      rolldownOptions: {
+        treeshake: {
+          // Route-level code splitting (#1325): @spudly/ui's package
+          // metadata declares no sideEffects field, so without this
+          // the bundler must assume every module behind its root
+          // barrel (which re-exports every page) has side effects and
+          // keep all of them in the entry's static graph — making
+          // per-route chunks pointless, since the shell's one root
+          // import (VoiceProvider) would drag in every page. The DS
+          // modules are component/token definitions: a module that
+          // no retained code references contributes nothing at
+          // runtime, so unused DS modules may be dropped. Modules
+          // that ARE referenced keep their top-level code exactly as
+          // before; every other package keeps the default assumption.
+          moduleSideEffects: (id: string): boolean =>
+            !id.includes('@spudly/ui/'),
+        },
+      },
       sourcemap: mode === 'production',
       // Only an SSR build may use the raised limit: a server bundle is
       // loaded once by Node, so a single ~2,273 kB chunk is accepted

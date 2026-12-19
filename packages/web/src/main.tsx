@@ -58,6 +58,29 @@ const queryClient = new QueryClient({
 
 const root = document.getElementById('root');
 if (root) {
+  // Route-level lazy() (#1325): the browser router resolves the
+  // initial route's page chunk asynchronously. For a server-rendered
+  // document, hydrating before that resolution lands would make the
+  // client's first render a router fallback instead of the page the
+  // server rendered — a hydration mismatch (#418 class). Wait for
+  // the router to finish initializing (its initial lazy + loader
+  // pass) before hydrating; a client-only document has nothing to
+  // match, so it renders immediately as before.
+  const browserRouter = router as ReturnType<typeof createBrowserRouter>;
+  if (ssrState && root.hasChildNodes() && !browserRouter.state.initialized) {
+    await new Promise<void>(resolve => {
+      const unsubscribe = browserRouter.subscribe(state => {
+        if (state.initialized) {
+          unsubscribe();
+          resolve();
+        }
+      });
+      if (browserRouter.state.initialized) {
+        unsubscribe();
+        resolve();
+      }
+    });
+  }
   if (ssrState) {
     hydrate(queryClient, ssrState.dehydratedState);
   }

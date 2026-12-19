@@ -1,4 +1,4 @@
-import type {ReactElement} from 'react';
+import type {ComponentType, ReactElement} from 'react';
 import {
   createBrowserRouter,
   createStaticHandler,
@@ -16,41 +16,7 @@ import {AppShell} from '../components/AppShell.js';
 import {AuthGuard} from '../components/AuthGuard.js';
 import {AuthenticatedPageHead} from '../components/AuthenticatedPageHead.js';
 import {RootLayout} from '../components/RootLayout.js';
-import {AddPage} from '../pages/AddPage.js';
-import {CookingModeHost} from '../pages/CookingModeHost.js';
-import {EditRecipePage} from '../pages/EditRecipePage.js';
-import {EditVersionPage} from '../pages/EditVersionPage.js';
-import {TweakAiPage} from '../pages/TweakAiPage.js';
-import {RecipesRoute} from '../components/RecipesRoute.js';
-import {ForgotPasswordPage} from '../pages/auth/ForgotPasswordPage.js';
-import {GenerateAiPage} from '../pages/GenerateAiPage.js';
-import {HomeEntry} from '../pages/HomeEntry.js';
-import {ImportImagePage} from '../pages/ImportImagePage.js';
-import {ImportReviewPage} from '../pages/ImportReviewPage.js';
-import {ImportTextPage} from '../pages/ImportTextPage.js';
-import {ImportUrlPage} from '../pages/ImportUrlPage.js';
-import {LoginPage} from '../pages/auth/LoginPage.js';
-import {ManualEntryPage} from '../pages/ManualEntryPage.js';
-import {ConsentPreferencesHost} from '../pages/ConsentPreferencesHost.js';
-import {PrivacyPolicyPage} from '../pages/PrivacyPolicyPage.js';
-import {ProfilePage} from '../pages/ProfilePage.js';
-import {RecipeDetailPage} from '../pages/RecipeDetailPage.js';
 import {RouteErrorPage} from '../pages/RouteErrorPage.js';
-import {ResetPasswordPage} from '../pages/auth/ResetPasswordPage.js';
-import {SignupPage} from '../pages/auth/SignupPage.js';
-import {MealCookingModePage} from '../pages/MealCookingModePage.js';
-import {MealDetailPage} from '../pages/MealDetailPage.js';
-import {MealEditPage} from '../pages/MealEditPage.js';
-import {MealPlanDetailPage} from '../pages/MealPlanDetailPage.js';
-import {MealPlanEditPage} from '../pages/MealPlanEditPage.js';
-import {PayPage} from '../pages/PayPage.js';
-import {MealsHubPage} from '../pages/MealsHubPage.js';
-import {ShoppingListPage} from '../pages/ShoppingListPage.js';
-import {AdminDataQualityHost} from '../pages/AdminDataQualityHost.js';
-import {AdminUsersHost} from '../pages/AdminUsersHost.js';
-import {AdminPage} from '../pages/AdminPage.js';
-import {TagsPage} from '../pages/TagsPage.js';
-import {TermsOfServicePage} from '../pages/TermsOfServicePage.js';
 
 import {landingSsrLoader, recipesSsrLoader} from './browseLandingLoaders.js';
 import {
@@ -74,21 +40,72 @@ import {
 } from './mealsPlansProfileLoaders.js';
 import {recipeSsrLoader} from './recipeRouteLoader.js';
 
+// Route-level code splitting (#1325): every page component loads
+// through the router's route-level lazy() so the production build
+// emits one chunk per route and the initial load ships only the
+// shell + the current route's code. The loaders stay static: they
+// live in their own loader modules (not the page modules), are
+// small, and the static handler must be able to run them before it
+// knows the page. The shell, guards, and error page stay static
+// too — every route renders inside them, so splitting them out
+// would save nothing and the error page must be available even
+// when a route chunk fails to load.
+//
+// SSR/hydration: createStaticHandler resolves a matched route's
+// lazy() during query(), so the server render includes the page;
+// the client entry waits for the browser router to finish its
+// initial lazy resolution before hydrating (see main.tsx), so the
+// client's first render is the same page the server rendered —
+// no fallback-first render, no hydration mismatch (#418 class).
+const lazyPage =
+  (
+    load: () => Promise<Record<string, ComponentType | undefined>>,
+    exportName: string,
+  ): NonNullable<RouteObject['lazy']> =>
+  async () => {
+    const pageModule = await load();
+    const Component = pageModule[exportName];
+    if (!Component) {
+      throw new Error(`Route page module is missing export ${exportName}`);
+    }
+    return {Component};
+  };
+
+const lazyCookPage =
+  (
+    load: () => Promise<Record<string, ComponentType | undefined>>,
+    exportName: string,
+  ): NonNullable<RouteObject['lazy']> =>
+  async () => {
+    const pageModule = await load();
+    const Page = pageModule[exportName];
+    if (!Page) {
+      throw new Error(`Route page module is missing export ${exportName}`);
+    }
+    const CookRoute = (): ReactElement => (
+      <>
+        <AuthenticatedPageHead />
+        <Page />
+      </>
+    );
+    return {Component: CookRoute};
+  };
+
 // The signed-in routes' loaders (#984 R3/R4) supply the server
 // render's data and answer a session-less server request with the
 // handler's login redirect; in the browser they are no-ops and the
 // pages fetch as before.
 const authenticatedAppRoutes = [
-  {path: '/meals', element: <MealsHubPage />, loader: mealsHubSsrLoader},
-  {path: '/meals/new', element: <MealEditPage />, loader: shellOnlySsrLoader},
+  {path: '/meals', lazy: lazyPage(() => import('../pages/MealsHubPage.js'), 'MealsHubPage'), loader: mealsHubSsrLoader},
+  {path: '/meals/new', lazy: lazyPage(() => import('../pages/MealEditPage.js'), 'MealEditPage'), loader: shellOnlySsrLoader},
   {
     path: '/meals/:mealId',
-    element: <MealDetailPage />,
+    lazy: lazyPage(() => import('../pages/MealDetailPage.js'), 'MealDetailPage'),
     loader: mealDetailSsrLoader,
   },
   {
     path: '/meals/:mealId/edit',
-    element: <MealEditPage />,
+    lazy: lazyPage(() => import('../pages/MealEditPage.js'), 'MealEditPage'),
     loader: mealEditSsrLoader,
   },
   {
@@ -102,22 +119,22 @@ const authenticatedAppRoutes = [
   },
   {
     path: '/meal-plans/new',
-    element: <MealPlanEditPage />,
+    lazy: lazyPage(() => import('../pages/MealPlanEditPage.js'), 'MealPlanEditPage'),
     loader: mealPlanEditSsrLoader,
   },
   {
     path: '/meal-plans/:planId',
-    element: <MealPlanDetailPage />,
+    lazy: lazyPage(() => import('../pages/MealPlanDetailPage.js'), 'MealPlanDetailPage'),
     loader: mealPlanDetailSsrLoader,
   },
   {
     path: '/meal-plans/:planId/edit',
-    element: <MealPlanEditPage />,
+    lazy: lazyPage(() => import('../pages/MealPlanEditPage.js'), 'MealPlanEditPage'),
     loader: mealPlanEditSsrLoader,
   },
   {
     path: '/meal-plans/:planId/shopping-list',
-    element: <ShoppingListPage />,
+    lazy: lazyPage(() => import('../pages/ShoppingListPage.js'), 'ShoppingListPage'),
     loader: shoppingListSsrLoader,
   },
   // Shared-with-me lives on the unified Recipes browse now (#409);
@@ -133,39 +150,39 @@ const authenticatedAppRoutes = [
   },
   {
     path: '/recipes/:recipeId/edit',
-    element: <EditRecipePage />,
+    lazy: lazyPage(() => import('../pages/EditRecipePage.js'), 'EditRecipePage'),
     loader: recipeEditSsrLoader,
   },
   {
     path: '/recipes/:recipeId/versions/:versionId/edit',
-    element: <EditVersionPage />,
+    lazy: lazyPage(() => import('../pages/EditVersionPage.js'), 'EditVersionPage'),
     loader: versionEditSsrLoader,
   },
   {
     path: '/recipes/:recipeId/tweak-ai',
-    element: <TweakAiPage />,
+    lazy: lazyPage(() => import('../pages/TweakAiPage.js'), 'TweakAiPage'),
     loader: shellOnlySsrLoader,
   },
-  {path: '/add', element: <AddPage />, loader: shellOnlySsrLoader},
+  {path: '/add', lazy: lazyPage(() => import('../pages/AddPage.js'), 'AddPage'), loader: shellOnlySsrLoader},
   {
     path: '/add/manual',
-    element: <ManualEntryPage />,
+    lazy: lazyPage(() => import('../pages/ManualEntryPage.js'), 'ManualEntryPage'),
     loader: shellOnlySsrLoader,
   },
-  {path: '/add/url', element: <ImportUrlPage />, loader: shellOnlySsrLoader},
+  {path: '/add/url', lazy: lazyPage(() => import('../pages/ImportUrlPage.js'), 'ImportUrlPage'), loader: shellOnlySsrLoader},
   {
     path: '/add/image',
-    element: <ImportImagePage />,
+    lazy: lazyPage(() => import('../pages/ImportImagePage.js'), 'ImportImagePage'),
     loader: shellOnlySsrLoader,
   },
-  {path: '/add/text', element: <ImportTextPage />, loader: shellOnlySsrLoader},
-  {path: '/add/ai', element: <GenerateAiPage />, loader: shellOnlySsrLoader},
+  {path: '/add/text', lazy: lazyPage(() => import('../pages/ImportTextPage.js'), 'ImportTextPage'), loader: shellOnlySsrLoader},
+  {path: '/add/ai', lazy: lazyPage(() => import('../pages/GenerateAiPage.js'), 'GenerateAiPage'), loader: shellOnlySsrLoader},
   {
     path: '/import/review/:recipeId',
-    element: <ImportReviewPage />,
+    lazy: lazyPage(() => import('../pages/ImportReviewPage.js'), 'ImportReviewPage'),
     loader: importReviewSsrLoader,
   },
-  {path: '/profile', element: <ProfilePage />, loader: profileSsrLoader},
+  {path: '/profile', lazy: lazyPage(() => import('../pages/ProfilePage.js'), 'ProfilePage'), loader: profileSsrLoader},
 ];
 
 // Cook mode takes over the full screen (#950): both cook routes sit
@@ -181,21 +198,17 @@ const authenticatedAppRoutes = [
 const cookRoutes = [
   {
     path: '/recipes/:recipeId/cook',
-    element: (
-      <>
-        <AuthenticatedPageHead />
-        <CookingModeHost />
-      </>
+    lazy: lazyCookPage(
+      () => import('../pages/CookingModeHost.js'),
+      'CookingModeHost',
     ),
     loader: shellOnlySsrLoader,
   },
   {
     path: '/meals/:mealId/cook',
-    element: (
-      <>
-        <AuthenticatedPageHead />
-        <MealCookingModePage />
-      </>
+    lazy: lazyCookPage(
+      () => import('../pages/MealCookingModePage.js'),
+      'MealCookingModePage',
     ),
     loader: shellOnlySsrLoader,
   },
@@ -208,16 +221,16 @@ const adminRoutes = [
   {
     element: <AdminGuard />,
     children: [
-      {path: '/admin', element: <AdminPage />, loader: adminLandingSsrLoader},
-      {path: '/tags', element: <TagsPage />, loader: tagsSsrLoader},
+      {path: '/admin', lazy: lazyPage(() => import('../pages/AdminPage.js'), 'AdminPage'), loader: adminLandingSsrLoader},
+      {path: '/tags', lazy: lazyPage(() => import('../pages/TagsPage.js'), 'TagsPage'), loader: tagsSsrLoader},
       {
         path: '/admin/data-quality',
-        element: <AdminDataQualityHost />,
+        lazy: lazyPage(() => import('../pages/AdminDataQualityHost.js'), 'AdminDataQualityHost'),
         loader: adminDataQualitySsrLoader,
       },
       {
         path: '/admin/users',
-        element: <AdminUsersHost />,
+        lazy: lazyPage(() => import('../pages/AdminUsersHost.js'), 'AdminUsersHost'),
         loader: adminUsersSsrLoader,
       },
     ],
@@ -243,14 +256,14 @@ export const routes: RouteObject[] = [
     element: <RootLayout />,
     errorElement: <RouteErrorPage />,
     children: [
-      {path: '/login', element: <LoginPage />},
-      {path: '/signup', element: <SignupPage />},
-      {path: '/forgot-password', element: <ForgotPasswordPage />},
-      {path: '/reset-password', element: <ResetPasswordPage />},
-      {path: '/pay', element: <PayPage />},
-      {path: '/privacy', element: <PrivacyPolicyPage />},
-      {path: '/privacy/consent', element: <ConsentPreferencesHost />},
-      {path: '/terms', element: <TermsOfServicePage />},
+      {path: '/login', lazy: lazyPage(() => import('../pages/auth/LoginPage.js'), 'LoginPage')},
+      {path: '/signup', lazy: lazyPage(() => import('../pages/auth/SignupPage.js'), 'SignupPage')},
+      {path: '/forgot-password', lazy: lazyPage(() => import('../pages/auth/ForgotPasswordPage.js'), 'ForgotPasswordPage')},
+      {path: '/reset-password', lazy: lazyPage(() => import('../pages/auth/ResetPasswordPage.js'), 'ResetPasswordPage')},
+      {path: '/pay', lazy: lazyPage(() => import('../pages/PayPage.js'), 'PayPage')},
+      {path: '/privacy', lazy: lazyPage(() => import('../pages/PrivacyPolicyPage.js'), 'PrivacyPolicyPage')},
+      {path: '/privacy/consent', lazy: lazyPage(() => import('../pages/ConsentPreferencesHost.js'), 'ConsentPreferencesHost')},
+      {path: '/terms', lazy: lazyPage(() => import('../pages/TermsOfServicePage.js'), 'TermsOfServicePage')},
       // The ONE recipe route (#984 fix round): the canonical
       // permalink renders the unified recipe page host (#649) for
       // every viewer; the slug is optional so the bare-ID form is
@@ -258,7 +271,7 @@ export const routes: RouteObject[] = [
       // redirects here — it never renders the page.
       {
         path: '/recipe/:id/:slug?',
-        element: <RecipeDetailPage />,
+        lazy: lazyPage(() => import('../pages/RecipeDetailPage.js'), 'RecipeDetailPage'),
         // The loader supplies the server render's data and its
         // canonical redirect/status (#984); in the browser it is a
         // no-op and the page fetches as before.
@@ -267,7 +280,7 @@ export const routes: RouteObject[] = [
       {path: '/recipes/:recipeId/:slug?', loader: redirectAppRecipe},
       {
         path: '/recipes',
-        element: <RecipesRoute />,
+        lazy: lazyPage(() => import('../components/RecipesRoute.js'), 'RecipesRoute'),
         // The loader supplies the server render's browse data
         // (#984 R2); in the browser it is a no-op and the page
         // fetches as before.
@@ -275,7 +288,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: '/',
-        element: <HomeEntry />,
+        lazy: lazyPage(() => import('../pages/HomeEntry.js'), 'HomeEntry'),
         // The loader supplies the server render's landing data
         // (#984 R2); in the browser it is a no-op and the page
         // fetches as before.
@@ -300,7 +313,14 @@ export const staticHandler = createStaticHandler(routes);
 export const createAppStaticRouter = (
   context: StaticHandlerContext,
 ): ReturnType<typeof createStaticRouter> =>
-  createStaticRouter(routes, context);
+  // The static router must be built from the handler's dataRoutes,
+  // not the raw routes: query() resolves a matched route's lazy()
+  // onto the handler's own converted route objects, so a router
+  // rebuilt from `routes` would see the page routes still
+  // unresolved (no Component/element) and render an empty outlet —
+  // the SSR document would carry no page and no <title>, and the
+  // client would then hydrate against a different tree (#418).
+  createStaticRouter(staticHandler.dataRoutes, context);
 
 export const StaticAppRouter = ({
   context,
