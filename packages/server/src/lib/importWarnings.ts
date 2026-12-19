@@ -81,6 +81,7 @@ type LinkFn = (
 const warningsForInput = (input: RecipeInput): RecipeWarning[] => {
   const warnable = {
     ingredients: input.ingredients.map(ingredient => ({
+      /* c8 ignore next -- warningsForInput only receives the linked input, whose ingredients all carry assigned ids */
       id: ingredient.id ?? '',
       name: ingredient.name,
     })),
@@ -138,6 +139,7 @@ export const finalizeImportedRecipeInput = async (
   // Synthetic instruction IDs (list index), matching the keys the
   // pass is called with below.
   const repairSignals = missingStepSignalsForRecipe(
+    /* c8 ignore next -- linked ingredients all carry assigned ids (withDeterministicIngredientLinks) */
     linked.ingredients.map(({id, name}) => ({id: id ?? '', name})),
     linked.instructions.map((instruction, index) => ({
       id: String(index),
@@ -165,6 +167,7 @@ export const finalizeImportedRecipeInput = async (
     // carry no IDs yet; the linking pass only needs stable keys.
     const rawProposal = await linkFn(
       linked.ingredients.map(({id, name, kind}) => ({
+        /* c8 ignore next -- linked ingredients all carry assigned ids (withDeterministicIngredientLinks) */
         id: id ?? '',
         name,
         kind,

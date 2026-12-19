@@ -74,9 +74,11 @@ export const recordFetchStatus = (
  * not dehydrated, and the page's own fetch renders its error/empty
  * state after hydration.
  *
- * No host conversion to useSuspenseQuery (approved answer 1A): the
- * hub gates on `isLoading`, which a prefetched cache settles before
- * the render.
+ * No host conversion to useSuspenseQuery under #984 (approved
+ * answer 1A): the hub gated on `isLoading`, which a prefetched
+ * cache settles before the render. (#1229 tranche 2 later
+ * converted the hub's reads to useSuspenseQuery; the prefetched
+ * keys are unchanged, so the settled first paint is unchanged.)
  */
 export const mealsHubSsrLoader: LoaderFunction = async ({context}) => {
   const ssrContext = signedInSsrContext(context);
@@ -182,8 +184,11 @@ export const mealPlanDetailSsrLoader: LoaderFunction = async ({
 /**
  * The `/meal-plans/:planId/shopping-list` route's data loader
  * (#984 R3): prefetches the shopping list under the exact key the
- * page reads. The fetch records its API status on failure, like
- * the meal loader. The checked-off state is browser-local storage
+ * page reads. (#1229 tranche 2 later converted the page's read to
+ * useSuspenseQuery; the prefetched key is unchanged, so the
+ * settled first paint is unchanged.) The fetch records its API
+ * status on failure, like the meal loader. The checked-off state
+ * is browser-local storage
  * the page restores on the client — no server request carries it,
  * so it is not (and cannot be) part of the prefetch.
  */

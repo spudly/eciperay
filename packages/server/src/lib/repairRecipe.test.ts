@@ -203,3 +203,24 @@ describe('repairsFromReparse / applyRepairsToRecipe uncovered paths (#1285 tranc
     ]);
   });
 });
+
+describe('validateAiRepairs unknown step anchor (#1285 tranche 9)', () => {
+  it('omits afterInstructionId when the anchor step does not exist', () => {
+    const repairs = validateAiRepairs(
+      {
+        addedIngredients: [],
+        addedSteps: [
+          {
+            body: 'Simmer the tomatoes into a sauce.',
+            afterInstructionId: 'step-ghost',
+          },
+        ],
+      },
+      ingredients,
+      instructions,
+      makeId,
+    );
+    expect(repairs.addedSteps).toHaveLength(1);
+    expect(repairs.addedSteps[0]).not.toHaveProperty('afterInstructionId');
+  });
+});

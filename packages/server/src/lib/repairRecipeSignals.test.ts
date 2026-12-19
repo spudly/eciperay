@@ -185,3 +185,26 @@ describe('missingStepSignalsForRecipe (#1285)', () => {
     expect(signals[0]?.instructionId).toBeUndefined();
   });
 });
+
+describe('missingStepSignalsForRecipe reference-less instructions (#1285 tranche 9)', () => {
+  it('treats an instruction without ingredientReferences as referencing nothing', () => {
+    const signals = missingStepSignalsForRecipe(
+      [
+        {id: 'ing-pasta', name: 'pasta'},
+        {id: 'ing-sauce', name: 'tomato sauce'},
+      ],
+      [
+        {id: 'step-1', body: 'Boil the pasta.', ingredientReferences: ['ing-pasta']},
+        {id: 'step-2', body: 'Serve.'},
+      ],
+    );
+    expect(signals).toEqual([
+      {
+        kind: 'missing-step',
+        preparationTerm: 'sauce',
+        ingredientId: 'ing-sauce',
+        ingredientName: 'tomato sauce',
+      },
+    ]);
+  });
+});

@@ -554,3 +554,60 @@ describe('adminRunLinking (#1285)', () => {
     );
   });
 });
+
+describe('adminRunLinking sparse stored detail (#1285 tranche 9)', () => {
+  it('runs the pass when provenance, tips, and instruction references are absent', async () => {
+    mockLoadContext.mockResolvedValue(
+      makeContext({
+        detail: makeDetail({
+          provenance: undefined,
+          tips: undefined,
+          sourceUrl: 'https://example.com/pasta',
+          instructions: [
+            {
+              id: 'step-1',
+              kind: 'step',
+              stepNumber: 1,
+              title: null,
+              body: 'Boil the pasta.',
+            },
+            {
+              id: 'step-2',
+              kind: 'step',
+              stepNumber: 2,
+              title: null,
+              body: 'Add the tomatoes.',
+            },
+          ],
+        }),
+      }),
+    );
+    mockLink.mockResolvedValue({
+      links: [
+        {instructionId: 'step-2', ingredientIds: ['ing-tomato']},
+        {instructionId: 'step-ghost', ingredientIds: ['ing-pasta']},
+      ],
+      resolvedCollectives: [],
+      source: 'ai',
+      repairs: {
+        addedIngredients: [{id: 'repair-1', name: 'garlic', aiAdded: true}],
+        addedSteps: [],
+        source: 'ai',
+      },
+    });
+    const res = makeRes();
+    await adminRunLinking(makeReq(RECIPE_ID), res as never, makeQueryFn());
+    expect(mockSaveNewVersion).toHaveBeenCalledTimes(1);
+    const savedInput = mockSaveNewVersion.mock.calls[0]?.[0] as {
+      input: {
+        tips: unknown;
+        ingredients: {notes: unknown}[];
+        instructions: {ingredientReferences: unknown}[];
+      };
+    };
+    expect(savedInput.input.tips).toEqual([]);
+    expect(savedInput.input.ingredients.at(-1)?.notes).toBeNull();
+    expect(res.status).toHaveBeenCalledWith(201);
+  });
+});
+

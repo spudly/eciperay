@@ -8,10 +8,17 @@ import {
 import type {AggregatedNutrition, MealPlan} from '@eciperay/types';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import {useMemo, useState} from 'react';
+import {
+  QueryErrorResetBoundary,
+  useMutation,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
+import {Suspense, useState} from 'react';
 import {useSearchParams} from 'react-router-dom';
 
+import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
+import {RouteErrorView} from '../components/RouteErrorView.js';
 import {eciperay} from '../lib/api.js';
 
 /**
@@ -95,21 +102,41 @@ const formatMealPlanSubtitle = (i18n: I18n, plan: MealPlan) => {
   }${nutrition ? ` · ${nutrition}` : ''}`;
 };
 
-export const MealsHubPage = () => {
-  const {i18n} = useLingui();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const queryClient = useQueryClient();
-  const tabParam = searchParams.get('tab');
-  const [localTab, setLocalTab] = useState<MealsHubTab>('meals');
-  const activeTab: MealsHubTab =
-    tabParam === 'plans' || tabParam === 'meals' ? tabParam : localTab;
+type MealsHubContentProps = {
+  activeTab: MealsHubTab;
+  onSelectTab: (tab: MealsHubTab) => void;
+  onDeleteMeal: (id: string) => void;
+  onDeletePlan: (id: string) => void;
+};
 
-  const {data: meals = [], isLoading: mealsLoading} = useQuery({
+/**
+ * The hub's data section (#1229 tranche 2): the page's two reads —
+ * the meals list and the meal-plans list — converted to
+ * `useSuspenseQuery`. Both queries are ungated reads and the
+ * `/meals` SSR loader prefetches the exact same keys, so a
+ * server-rendered arrival settles from the dehydrated cache
+ * without suspending. A failure throws to the section's
+ * QueryErrorBoundary in the host instead of the old silent empty
+ * lists. The DS view is a single section (it switches between the
+ * two lists by tab), so both reads live in this one content
+ * component under the host's one boundary for the section.
+ * Mutations and tab state stay in the host (reads only convert);
+ * this component receives the delete callbacks as props.
+ */
+const MealsHubContent = ({
+  activeTab,
+  onSelectTab,
+  onDeleteMeal,
+  onDeletePlan,
+}: MealsHubContentProps) => {
+  const {i18n} = useLingui();
+
+  const {data: meals} = useSuspenseQuery({
     queryKey: queryKeys.meals(),
     queryFn: () => eciperay.meals.list(),
   });
 
-  const {data: plans = [], isLoading: plansLoading} = useQuery({
+  const {data: plans} = useSuspenseQuery({
     queryKey: queryKeys.mealPlans(),
     queryFn: () => eciperay.mealPlans.list(),
     // Always refetch on mount, ignoring the app-wide 30s staleTime: a
@@ -119,10 +146,48 @@ export const MealsHubPage = () => {
     refetchOnMount: 'always',
   });
 
-  const isLoading = useMemo(
-    () => (activeTab === 'meals' ? mealsLoading : plansLoading),
-    [activeTab, mealsLoading, plansLoading],
+  const planItems: MealPlansPageItem[] = plans.map(plan => ({
+    id: plan.id,
+    href: `/meal-plans/${plan.id}`,
+    title: plan.title,
+    subtitle: formatMealPlanSubtitle(i18n, plan),
+  }));
+
+  return (
+    <MealsHubPageView
+      activeTab={activeTab}
+      onSelectTab={onSelectTab}
+      meals={meals.map(meal => ({
+        id: meal.id,
+        href: `/meals/${meal.id}`,
+        title: meal.title,
+        subtitle: (() => {
+          const nutrition = formatHubNutrition(i18n, meal.nutrition);
+          return `${i18n._({
+            id: 'mealsHub.recipeCount',
+            message:
+              '{count, plural, one {{display} recipe} other {{display} recipes}}',
+            values: {count: meal.recipeCount, display: String(meal.recipeCount)},
+          })}${nutrition ? ` · ${nutrition}` : ''}`;
+        })(),
+      }))}
+      plans={planItems}
+      loading={false}
+      createMealHref="/meals/new"
+      createPlanHref="/meal-plans/new"
+      onDeleteMeal={onDeleteMeal}
+      onDeletePlan={onDeletePlan}
+    />
   );
+};
+
+export const MealsHubPage = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryClient = useQueryClient();
+  const tabParam = searchParams.get('tab');
+  const [localTab, setLocalTab] = useState<MealsHubTab>('meals');
+  const activeTab: MealsHubTab =
+    tabParam === 'plans' || tabParam === 'meals' ? tabParam : localTab;
 
   const deleteMealMutation = useMutation({
     mutationFn: (id: string) => eciperay.meals.delete(id),
@@ -146,44 +211,48 @@ export const MealsHubPage = () => {
     },
   });
 
-  const planItems: MealPlansPageItem[] = plans.map(plan => ({
-    id: plan.id,
-    href: `/meal-plans/${plan.id}`,
-    title: plan.title,
-    subtitle: formatMealPlanSubtitle(i18n, plan),
-  }));
+  const contentProps: MealsHubContentProps = {
+    activeTab,
+    onSelectTab: tab => {
+      setLocalTab(tab);
+      setSearchParams(tab === 'meals' ? {} : {tab});
+    },
+    onDeleteMeal: id => {
+      deleteMealMutation.mutate(id);
+    },
+    onDeletePlan: id => {
+      deletePlanMutation.mutate(id);
+    },
+  };
 
   return (
-    <MealsHubPageView
-      activeTab={activeTab}
-      onSelectTab={tab => {
-        setLocalTab(tab);
-        setSearchParams(tab === 'meals' ? {} : {tab});
-      }}
-      meals={meals.map(meal => ({
-        id: meal.id,
-        href: `/meals/${meal.id}`,
-        title: meal.title,
-        subtitle: (() => {
-          const nutrition = formatHubNutrition(i18n, meal.nutrition);
-          return `${i18n._({
-            id: 'mealsHub.recipeCount',
-            message:
-              '{count, plural, one {{display} recipe} other {{display} recipes}}',
-            values: {count: meal.recipeCount, display: String(meal.recipeCount)},
-          })}${nutrition ? ` · ${nutrition}` : ''}`;
-        })(),
-      }))}
-      plans={planItems}
-      loading={isLoading}
-      createMealHref="/meals/new"
-      createPlanHref="/meal-plans/new"
-      onDeleteMeal={id => {
-        deleteMealMutation.mutate(id);
-      }}
-      onDeletePlan={id => {
-        deletePlanMutation.mutate(id);
-      }}
-    />
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={retry => (
+            <RouteErrorView
+              isNotFound={false}
+              action={{label: 'Try again', onPress: retry}}
+            />
+          )}
+        >
+          <Suspense
+            fallback={
+              <MealsHubPageView
+                {...contentProps}
+                meals={[]}
+                plans={[]}
+                loading
+                createMealHref="/meals/new"
+                createPlanHref="/meal-plans/new"
+              />
+            }
+          >
+            <MealsHubContent {...contentProps} />
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
   );
 };

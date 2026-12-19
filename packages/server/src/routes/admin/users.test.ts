@@ -84,6 +84,7 @@ const routeQueries = (opts: {
   countEmpty?: boolean;
   target?: FakeUser | null;
   inventory?: FakeInventory;
+  inventoryEmpty?: boolean;
 }) => {
   const calls: {text: string; params?: unknown[]}[] = [];
   const target = opts.target === undefined ? makeUser() : opts.target;
@@ -104,7 +105,9 @@ const routeQueries = (opts: {
     }
     if (text.includes('family_share_grants')) {
       return Promise.resolve(
-        makeQueryResult([opts.inventory ?? makeInventory()]),
+        makeQueryResult(
+          opts.inventoryEmpty ? [] : [opts.inventory ?? makeInventory()],
+        ),
       );
     }
     if (text.includes('delete from users')) {
@@ -605,5 +608,32 @@ describe('DELETE /admin/users/:userId auth-delete failure shapes (#1285 tranche 
     expect(responseBody(res).error).toBe(
       'Failed to delete authentication account',
     );
+  });
+});
+
+describe('DELETE /admin/users/:userId missing inventory row (#1285 tranche 8)', () => {
+  beforeEach(() => {
+    mockDeleteAuthUser.mockReset();
+    mockDeleteAuthUser.mockResolvedValue();
+    mockServerLog.mockClear();
+  });
+
+  test('an absent inventory row deletes with a zeroed owned-data inventory', async () => {
+    nockSupabaseGetUser(CALLER_ID);
+    const {calls} = routeQueries({inventoryEmpty: true});
+    const res = await request(getApp())
+      .delete(`/api/admin/users/${TARGET_ID}`)
+      .set('Authorization', AUTH);
+    expect(res.status).toBe(200);
+    expect(responseBody(res).ownedData).toEqual({
+      recipes: 0,
+      meals: 0,
+      mealPlans: 0,
+      shareGrantsGiven: 0,
+      shareGrantsReceived: 0,
+      familyGrantsGiven: 0,
+      familyGrantsReceived: 0,
+    });
+    expect(deleteCalls(calls)).toHaveLength(1);
   });
 });

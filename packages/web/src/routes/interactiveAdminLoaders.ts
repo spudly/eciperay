@@ -19,9 +19,12 @@ import {
  * served HTML is the settled form and hydration reuses the cache.
  * No mutation-driven, picker/search, or drag-and-drop state is
  * prefetched: no server request carries that intent. No host was
- * converted to useSuspenseQuery (approved answer 1A): the hosts
- * gate on `isLoading`, which a prefetched cache settles before the
- * render.
+ * converted to useSuspenseQuery under #984 (approved answer 1A):
+ * the hosts gated on `isLoading`, which a prefetched cache settles
+ * before the render. (#1229 tranche 1 later converted the tags and
+ * admin data-quality hosts' reads to useSuspenseQuery; the
+ * prefetched keys are unchanged, so the settled first paint is
+ * unchanged.)
  */
 
 /**

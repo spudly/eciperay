@@ -243,3 +243,32 @@ describe('mapRowToPublicRecipeDiscoveryItem provenance (#1132)', () => {
     expect(mapped.authorDisplayName).toBe('Stephen Sorensen');
   });
 });
+
+describe('mapRowToPublicRecipeDiscoveryItem nullish provenance fields (#1285 tranche 8)', () => {
+  test('a discovery row with no provenance detail or author maps both to null', () => {
+    const mapped = mapRowToPublicRecipeDiscoveryItem({
+      id: 'recipe-imported-2',
+      slug: 'plain-import',
+      visibility: 'public',
+      title: 'Plain Import',
+      description: null,
+      servings: 1,
+      prep_time_min: null,
+      cook_time_min: null,
+      total_time_min: null,
+      image_url: null,
+      updated_at: '2024-01-01T00:00:00.000Z',
+      author_display_name: 'Stephen Sorensen',
+      provenance_source: 'import_url',
+      provenance_detail: undefined,
+      provenance_author: undefined,
+      tags: [],
+      ...emptyNutritionColumns,
+      satiety_score: null,
+      nutrition_status: 'ready',
+      community_rating_average: null,
+      community_rating_count: 0,
+    });
+    expect(mapped.provenance).toEqual({source: 'import_url', detail: null, author: null});
+  });
+});
