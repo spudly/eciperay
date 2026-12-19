@@ -1,5 +1,71 @@
 # @eciperay/server
 
+## 1.37.5
+
+### Patch Changes
+
+- 8a10a0f: Define `process.env.NODE_ENV` as `"production"` when building the SSR
+  bundle (#1266): the bundle previously left every NODE_ENV check in the
+  web/design-system graph as a runtime lookup, so the development branches of
+  React and other libraries shipped and loaded alongside the production ones —
+  the first SSR document render grew the server process by ~550MB RSS. With the
+  value baked in at bundle time, esbuild drops the dev branches from the bundle
+  entirely.
+- b1d7bfe: Load the SSR renderer bundle through `vm.SourceTextModule` instead of
+  a dynamic import. The production server runs under tsx, whose module loader
+  re-transforms the pre-bundled 6 MB renderer file on import and inflated the
+  first document render's footprint by ~500 MB RSS; evaluating the bundle
+  directly in V8 keeps the first-render growth to the web graph's own cost. The
+  production start script now passes `--experimental-vm-modules` so the VM
+  loader is available (with a native-import fallback where it is not).
+- 8a1fe0a: Round recipe nutrition values to nutrition-label precision at the
+  source (#1271): calories to a whole number, macros to at most one decimal,
+  sodium to whole mg, and prepared weight to whole grams. The rounding is
+  applied where refreshRecipeNutrition stores its per-serving totals and in the
+  row-mapping layer that serves stored rows, so the API, web, and app all show
+  the same label-style values (e.g. 0.000625 g fat now presents as 0) instead of
+  raw float sums; meal and meal-plan aggregate totals are rounded on output as
+  well.
+- fa106ad: Recipe detail now shows each ingredient's per-serving calories and
+  net carbs (#1275), computed server-side from the same per-ingredient nutrition
+  values as the recipe totals. Ingredients that could not be counted are visibly
+  marked "not counted in nutrition totals" instead of silently showing nothing,
+  and net carbs read as unknown when an ingredient's fiber is unknown.
+- 26ff4c0: Fix nutrition totals silently excluding unmatched ingredients
+  (#1276): a refresh that skips any ingredient now stores status 'partial' with
+  a disclaimer stating the totals are partial instead of presenting them as
+  complete ('ready'), a standard large egg (50 g) counts for count-unit egg
+  lines so an egg can no longer drop out of the totals, meal/plan aggregation
+  contributes partial portions while inheriting the 'partial' status, and recipe
+  cards label partial satiety as 'Satiety partial'.
+- 2c9473d: Resolve count-unit gram weights from the matched source entry's own
+  portion data (#1279): USDA foodPortions and branded serving sizes and Open
+  Food Facts serving sizes are captured at match time and stored on the
+  ingredient nutrition cache row, the gram conversion consults those portions
+  for count units (slices, cloves) before giving up, and when a matched entry
+  carries no usable portions a one-time AI portion estimate is stored, flagged
+  so totals built from it are marked as AI-estimated. Count lines that still
+  cannot resolve keep the #1276 partial behavior.
+- bc77349: Serve resized recipe-image variants as WebP instead of preserving the
+  source format (#1334): the resize pipeline kept AI-generated PNG photos as
+  PNG, so the recipe page's w=1200 hero variant weighed 2,360 KiB (~72% of page
+  bytes and the LCP element). Variants are now re-encoded to WebP at quality 80
+  — the same hero pixels measure ~110 KiB — and the cached-variant key carries
+  the `.webp` format suffix so pre-fix variants cached in storage under the old
+  key are never served again (they remain matched by variant deletion's `__w`
+  prefix listing).
+- Updated dependencies [5bad73f]
+- Updated dependencies [fa106ad]
+- Updated dependencies [26ff4c0]
+- Updated dependencies [70c9323]
+- Updated dependencies [61d2dbf]
+- Updated dependencies [302fd49]
+- Updated dependencies [7273333]
+- Updated dependencies [5f9da71]
+  - @eciperay/client@1.37.5
+  - @eciperay/types@1.37.5
+  - @eciperay/mcp-server@1.37.5
+
 ## 1.37.4
 
 ### Patch Changes

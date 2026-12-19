@@ -1,5 +1,55 @@
 # @eciperay/app
 
+## 1.37.5
+
+### Patch Changes
+
+- fa106ad: Recipe detail now shows each ingredient's per-serving calories and
+  net carbs (#1275), computed server-side from the same per-ingredient nutrition
+  values as the recipe totals. Ingredients that could not be counted are visibly
+  marked "not counted in nutrition totals" instead of silently showing nothing,
+  and net carbs read as unknown when an ingredient's fiber is unknown.
+- 70c9323: Recipe detail now renders each ingredient's per-serving calories and
+  net carbs as a muted trailing note beside the ingredient line (#1296,
+  @spudly/ui 19.1.0's `trailingNote` on `RecipeDetailPageIngredient`) instead of
+  appending the values to the ingredient label text. Ingredients without counted
+  nutrition render no note.
+- 61d2dbf: Adopt @spudly/ui 19.2.0's static Tamagui configuration stylesheet
+  (#1327, DS #1254): bump @spudly/ui from ^19.1.0 to ^19.2.0, import
+  `@spudly/ui/styles.css` in the web entry ahead of the app's own CSS so Vite
+  folds it into the content-hashed bundle stylesheet, and set the
+  `TAMAGUI_DID_OUTPUT_CSS` define in both the Vite client config and the esbuild
+  SSR bundle so TamaguiProvider stops inlining the configuration CSS block into
+  every server-rendered document.
+- 302fd49: URL import failures with no server response now show human copy
+  explaining that the server couldn't be reached — it may have taken too long or
+  the connection dropped — and inviting a retry, instead of the raw request path
+  (#1336). Server-returned import errors still show their own message.
+- 483a2b4: Profile now wires the Hidden recipes list in both hosts (#794 R1):
+  the web page and the native screen load the viewer's hidden recipes, pass them
+  to the design-system ProfilePage's `hiddenRecipes` prop beside Show less, and
+  Unhide removes a hard hide — invalidating the hidden list, saved and feed
+  queries, and discovery queries so the recipe returns to discovery.
+- 5f9da71: Adopt @spudly/ui 19's photo-forward DiscoveryCard on the discovery
+  surfaces (#794 tranche 4, DS #1205): bump @spudly/ui from ^18.0.0 to ^19.0.0,
+  stop composing author/rating/nutrition subtitles into discovery tiles (photo
+  on top, title below, nothing else as text), and rewire the per-card actions to
+  the new toggle contract — every action now carries a DS icon name (save =
+  bookmark, not interested = thumbsDown, show less = trash, follow = profile)
+  and a pressed state derived from the viewer's saved, hidden, show-less, and
+  following lists, which the DS renders as ghost icon buttons overlaid in the
+  photo's bottom-right corner.
+- Updated dependencies [5bad73f]
+- Updated dependencies [fa106ad]
+- Updated dependencies [26ff4c0]
+- Updated dependencies [70c9323]
+- Updated dependencies [61d2dbf]
+- Updated dependencies [302fd49]
+- Updated dependencies [7273333]
+- Updated dependencies [5f9da71]
+  - @eciperay/client@1.37.5
+  - @eciperay/types@1.37.5
+
 ## 1.37.4
 
 ### Patch Changes
