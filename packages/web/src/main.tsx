@@ -23,6 +23,13 @@ import {
 import {supabase} from './lib/supabase.js';
 import {router} from './routes/router.js';
 
+// The Tamagui configuration CSS ships as a static file from the DS
+// (#1327, DS #1254) instead of being inlined into every SSR document:
+// importing it ahead of the app's own CSS lets Vite fold it into the
+// content-hashed bundle stylesheet, and the TAMAGUI_DID_OUTPUT_CSS
+// define (vite.config.ts + the SSR bundle) stops TamaguiProvider
+// from emitting the same block inline.
+import '@spudly/ui/styles.css';
 import './index.css';
 
 // A server-rendered document carries the state the server rendered
