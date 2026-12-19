@@ -251,14 +251,15 @@ const wholeItemGramsForUnit = (
   name: string | null | undefined,
   unit: string,
 ): number | null => {
+  const rawUnitPhrase = nameTokens(unit).join(' ');
+  if (WHOLE_COUNT_UNITS.has(rawUnitPhrase)) {
+    return wholeItemGrams(name, unit);
+  }
   const unitPhrase = nameTokens(unit)
     .filter(token => !NAME_FILLER_WORDS.has(token) && !SIZE_WORDS[token])
     .join(' ');
   if (WHOLE_ITEM_GRAMS[unitPhrase]) {
     return wholeItemGrams(unit);
-  }
-  if (WHOLE_COUNT_UNITS.has(unitPhrase)) {
-    return wholeItemGrams(name, unit);
   }
   return null;
 };
