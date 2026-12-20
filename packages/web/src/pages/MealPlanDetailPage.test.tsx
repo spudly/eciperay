@@ -153,6 +153,11 @@ describe('MealPlanDetailPage', () => {
   });
 
   test('shows a not-found state for a deleted or unknown plan', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     const missingId = '00000000-0000-4000-8000-000000000099';
     server.use(
       http.get(`http://localhost:8080/api/meal-plans/${missingId}`, () =>
@@ -175,9 +180,27 @@ describe('MealPlanDetailPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Page not found')).toBeInTheDocument();
     });
+    consoleError.mockRestore();
+  });
+
+  test('shows a not-found state when the route carries no plan id', async () => {
+    await renderWithProviders(
+      <Routes>
+        <Route path="/meal-plans" element={<MealPlanDetailPage />} />
+      </Routes>,
+      {route: '/meal-plans'},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Page not found')).toBeInTheDocument();
+    });
   });
 
   test('shows a not-found state when a refetch 404s over a cached plan', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     const queryClient = makeQueryClient();
     await renderWithProviders(
       <Routes>
@@ -209,6 +232,7 @@ describe('MealPlanDetailPage', () => {
       expect(screen.getByText('Page not found')).toBeInTheDocument();
     });
     expect(screen.queryByText('This week')).not.toBeInTheDocument();
+    consoleError.mockRestore();
   });
 
   test('renders meal plan detail and links', async () => {
@@ -644,6 +668,11 @@ describe('MealPlanDetailPage', () => {
   });
 
   test('shows a generic error state when the plan fails to load', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     server.use(
       http.get(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
         HttpResponse.json({error: 'Internal error'}, {status: 500}),
@@ -662,6 +691,7 @@ describe('MealPlanDetailPage', () => {
       expect(screen.getByText('Something went wrong')).toBeInTheDocument();
     });
     expect(screen.queryByText('Page not found')).not.toBeInTheDocument();
+    consoleError.mockRestore();
   });
 
   test('shows a not-found state when the query settles with no plan and no error', async () => {
