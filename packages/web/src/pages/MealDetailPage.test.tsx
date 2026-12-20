@@ -204,6 +204,7 @@ describe('MealDetailPage', () => {
       expect(screen.getByText('Page not found')).toBeInTheDocument();
     });
     expect(screen.queryByText('Sunday Dinner')).not.toBeInTheDocument();
+    consoleError.mockRestore();
   });
 
   test('shows a not-found state for a deleted or unknown meal', async () => {
@@ -232,6 +233,7 @@ describe('MealDetailPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Page not found')).toBeInTheDocument();
     });
+    consoleError.mockRestore();
   });
 
   test('shows a not-found state when a refetch 404s over a cached meal', async () => {
@@ -269,6 +271,7 @@ describe('MealDetailPage', () => {
       expect(screen.getByText('Page not found')).toBeInTheDocument();
     });
     expect(screen.queryByText('Sunday Dinner')).not.toBeInTheDocument();
+    consoleError.mockRestore();
   });
 
   test('shows a generic error state when a refetch 500s over a cached meal', async () => {
@@ -308,6 +311,7 @@ describe('MealDetailPage', () => {
     });
     expect(screen.queryByText('Sunday Dinner')).not.toBeInTheDocument();
     expect(screen.queryByText('Page not found')).not.toBeInTheDocument();
+    consoleError.mockRestore();
   });
 
   test('shows a generic error state when the meal fails to load', async () => {
@@ -336,6 +340,7 @@ describe('MealDetailPage', () => {
       expect(screen.getByText('Something went wrong')).toBeInTheDocument();
     });
     expect(screen.queryByText('Page not found')).not.toBeInTheDocument();
+    consoleError.mockRestore();
   });
 
   test('a failed meal fetch shows the error view, and Try again recovers (#1229 tranche 6)', async () => {

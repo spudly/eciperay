@@ -10,6 +10,7 @@ import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
 import {
   QueryErrorResetBoundary,
+  useQuery,
   useQueryClient,
   useSuspenseQuery,
 } from '@tanstack/react-query';
@@ -208,6 +209,23 @@ const MealDetailContent = ({mealId}: MealDetailContentProps) => {
     queryKey: queryKeys.meal(mealId),
     queryFn: () => eciperay.meals.get(mealId),
   });
+
+  // A suspense query keeps rendering its cached meal when a
+  // background refetch fails, but the pre-conversion page let a
+  // settled refetch error win over the cached meal (a meal deleted
+  // elsewhere must not keep rendering from cache). A disabled
+  // observer on the same key fetches nothing itself; it only
+  // surfaces the shared query's settled error, which is thrown to
+  // the same boundary so the fallback's not-found distinction
+  // applies to refetch failures too.
+  const {error: refetchError} = useQuery({
+    queryKey: queryKeys.meal(mealId),
+    queryFn: () => eciperay.meals.get(mealId),
+    enabled: false,
+  });
+  if (refetchError) {
+    throw refetchError;
+  }
 
   // A settled query with no meal and no error means the meal does
   // not exist (deleted or a bad link): show a not-found state
