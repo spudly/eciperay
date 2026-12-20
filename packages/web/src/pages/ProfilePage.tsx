@@ -18,7 +18,6 @@ import {
   useQuery,
   useQueryClient,
   useSuspenseQuery,
-  type QueryKey,
 } from '@tanstack/react-query';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
@@ -125,39 +124,32 @@ const RECONCILE_OFFSETS_MS = [3000, 8000, 15_000, 30_000];
  * and the view. While the read is in flight the Suspense fallback
  * renders the rest with this section's loading prop, and when the
  * read fails the error boundary renders the rest with this
- * section's load-failed prop (reading the failed query's cached
- * error off the query cache, the tranche-7 precedent) — so one
- * section's load state or failure never suspends or errors another
- * section, exactly as the old per-section `useQuery` states behaved.
- * There is never one page-level boundary.
+ * section's load-failed prop, handing `renderError` the error the
+ * boundary caught — so one section's load state or failure never
+ * suspends or errors another section, exactly as the old
+ * per-section `useQuery` states behaved. There is never one
+ * page-level boundary.
  */
 const SectionBoundary = ({
-  queryKey,
   renderLoading,
   renderError,
   children,
 }: {
-  queryKey: QueryKey;
   renderLoading: () => ReactNode;
-  renderError: (error: unknown) => ReactNode;
+  renderError: (error: Error) => ReactNode;
   children: ReactNode;
-}) => {
-  const queryClient = useQueryClient();
-  return (
-    <QueryErrorResetBoundary>
-      {({reset}) => (
-        <QueryErrorBoundary
-          onReset={reset}
-          fallback={() =>
-            renderError(queryClient.getQueryState(queryKey)?.error)
-          }
-        >
-          <Suspense fallback={renderLoading()}>{children}</Suspense>
-        </QueryErrorBoundary>
-      )}
-    </QueryErrorResetBoundary>
-  );
-};
+}) => (
+  <QueryErrorResetBoundary>
+    {({reset}) => (
+      <QueryErrorBoundary
+        onReset={reset}
+        fallback={(_retry, error) => renderError(error)}
+      >
+        <Suspense fallback={renderLoading()}>{children}</Suspense>
+      </QueryErrorBoundary>
+    )}
+  </QueryErrorResetBoundary>
+);
 
 type SectionRender<T> = (prop: T) => ReactNode;
 
@@ -210,7 +202,7 @@ const SubscriptionContent = ({
   });
   const subscription = buildSubscriptionData(
     {
-      entitlement: entitlement ?? null,
+      entitlement,
       isLoading: false,
       isOpeningPortal,
       onManage,
@@ -266,7 +258,6 @@ const SubscriptionSection = (props: SubscriptionSectionProps) => {
     );
   return (
     <SectionBoundary
-      queryKey={queryKeys.entitlement(userId)}
       renderLoading={() =>
         renderRest(build(null, true, portalError ?? refreshError))
       }
@@ -275,9 +266,7 @@ const SubscriptionSection = (props: SubscriptionSectionProps) => {
           build(
             null,
             false,
-            portalError ??
-              refreshError ??
-              (error ? errorMessage(error) : null),
+            portalError ?? refreshError ?? errorMessage(error),
           ),
         )
       }
@@ -318,9 +307,7 @@ const AuthorContent = ({
     queryFn: () => eciperay.account.getAuthorDisplay(),
   });
   useEffect(() => {
-    if (savedAuthorSettings) {
-      onSettingsLoaded(savedAuthorSettings);
-    }
+    onSettingsLoaded(savedAuthorSettings);
   }, [savedAuthorSettings, onSettingsLoaded]);
   return (
     <>
@@ -347,7 +334,6 @@ const AuthorSection = (props: AuthorSectionProps) => {
   };
   return (
     <SectionBoundary
-      queryKey={queryKeys.authorDisplay(props.userId)}
       renderLoading={() =>
         renderRest({...base, saveDisabled: true, error: saveError})
       }
@@ -355,7 +341,7 @@ const AuthorSection = (props: AuthorSectionProps) => {
         renderRest({
           ...base,
           saveDisabled: true,
-          error: saveError ?? (error ? authorLoadMessage(error) : null),
+          error: saveError ?? authorLoadMessage(error),
         })
       }
     >
@@ -405,7 +391,6 @@ const ShowLessSection = (props: ShowLessSectionProps) => {
   const base = {undoingId, error, onUndo};
   return (
     <SectionBoundary
-      queryKey={queryKeys.showLess(props.userId)}
       renderLoading={() =>
         renderRest({
           ...base,
@@ -421,9 +406,7 @@ const ShowLessSection = (props: ShowLessSectionProps) => {
           entries: [],
           loading: false,
           loadFailed: true,
-          loadFailedMessage: loadError
-            ? `Could not load your show-less list: ${errorMessage(loadError)}. Reload the page to try again.`
-            : undefined,
+          loadFailedMessage: `Could not load your show-less list: ${errorMessage(loadError)}. Reload the page to try again.`,
         })
       }
     >
@@ -476,7 +459,6 @@ const HiddenSection = (props: HiddenSectionProps) => {
   const base = {unhidingId, error, onUnhide};
   return (
     <SectionBoundary
-      queryKey={queryKeys.hiddenRecipes(props.userId)}
       renderLoading={() =>
         renderRest({
           ...base,
@@ -492,9 +474,7 @@ const HiddenSection = (props: HiddenSectionProps) => {
           entries: [],
           loading: false,
           loadFailed: true,
-          loadFailedMessage: loadError
-            ? `Could not load your hidden recipes: ${errorMessage(loadError)}. Reload the page to try again.`
-            : undefined,
+          loadFailedMessage: `Could not load your hidden recipes: ${errorMessage(loadError)}. Reload the page to try again.`,
         })
       }
     >
@@ -573,7 +553,6 @@ const FamilySection = (props: FamilySectionProps) => {
   };
   return (
     <SectionBoundary
-      queryKey={queryKeys.familySharing(props.userId)}
       renderLoading={() =>
         renderRest({
           ...base,
@@ -589,9 +568,7 @@ const FamilySection = (props: FamilySectionProps) => {
           grants: [],
           loading: false,
           loadFailed: true,
-          loadError: loadError
-            ? `Could not load your family sharing designations: ${errorMessage(loadError)}. Reload the page to try again.`
-            : null,
+          loadError: `Could not load your family sharing designations: ${errorMessage(loadError)}. Reload the page to try again.`,
         })
       }
     >
@@ -705,7 +682,6 @@ const TransferSection = (props: TransferSectionProps) => {
   };
   return (
     <SectionBoundary
-      queryKey={['recipes', 'export-all']}
       renderLoading={() => renderRest({...emptyPicker, loading: true})}
       renderError={() =>
         // The pre-conversion picker had no load-error surface: a
