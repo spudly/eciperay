@@ -259,6 +259,88 @@ describe('EditVersionPage', () => {
     expect(submittedBody?.title).toBe('Parent title');
   });
 
+  test('a failed version fetch shows the error view, and Try again recovers (#1229 tranche 9)', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    let fetches = 0;
+    server.use(
+      http.get(
+        'http://localhost:8080/api/recipes/:id/versions/:versionId',
+        () => {
+          fetches += 1;
+          if (fetches === 1) {
+            return HttpResponse.json({error: 'Server error'}, {status: 500});
+          }
+          return HttpResponse.json(
+            makeRecipeVersionDetail({
+              id: 'version-draft-1',
+              derivedRole: 'draft',
+              isEditable: true,
+              versionNumber: 2,
+              changeSummary: 'Manual tweak',
+            }),
+          );
+        },
+      ),
+    );
+    await renderEditVersion();
+    expect(
+      await screen.findByText('Something went wrong'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Try again'));
+    await waitFor(() => {
+      expect(screen.getByText('Edit Draft (v2)')).toBeInTheDocument();
+    });
+    expect(fetches).toBe(2);
+    consoleError.mockRestore();
+  });
+
+  test('a failed parent-version fetch shows its own error view, and Try again recovers (#1229 tranche 9)', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    let parentFetches = 0;
+    server.use(
+      http.get(
+        'http://localhost:8080/api/recipes/:id/versions/:versionId',
+        ({params}) => {
+          if (params['versionId'] === 'version-draft-1') {
+            return HttpResponse.json(
+              makeRecipeVersionDetail({
+                id: 'version-draft-1',
+                derivedFromVersionId: 'version-uuid-1',
+                derivedRole: 'draft',
+                isEditable: true,
+                versionNumber: 2,
+                createdVia: 'import_review',
+              }),
+            );
+          }
+          parentFetches += 1;
+          if (parentFetches === 1) {
+            return HttpResponse.json({error: 'Server error'}, {status: 500});
+          }
+          return HttpResponse.json(
+            makeRecipeVersionDetail({id: 'version-uuid-1', versionNumber: 1}),
+          );
+        },
+      ),
+    );
+    await renderEditVersion();
+    expect(
+      await screen.findByText('Something went wrong'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Try again'));
+    expect(
+      await screen.findByText(/Editing draft \(v2\) based on imported v1/),
+    ).toBeInTheDocument();
+    expect(parentFetches).toBe(2);
+    consoleError.mockRestore();
+  });
+
   test('edits, removes and saves version tips (#635)', async () => {
     let submittedBody: {tips?: string[]} | undefined;
     server.use(
