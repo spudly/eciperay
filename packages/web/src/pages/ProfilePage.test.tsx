@@ -1430,3 +1430,25 @@ describe('ProfilePage hidden recipes section (#794 R1)', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('ProfilePage export picker load failure (#1229 tranche 8)', () => {
+  beforeEach(() => {
+    mockUseAuth.mockReturnValue({
+      session: {user: {email: 'test@example.com'}},
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test('shows the empty picker message when the recipe list fails to load', async () => {
+    vi.spyOn(eciperay.recipes, 'listAll').mockRejectedValue(
+      new Error('list offline'),
+    );
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+    expect(
+      await screen.findByText('No recipes match that search.'),
+    ).toBeInTheDocument();
+  });
+});
