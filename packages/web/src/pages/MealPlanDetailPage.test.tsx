@@ -3,7 +3,7 @@ import {
   mealPlanEntryDragId,
   queryKeys,
 } from '@eciperay/client';
-import {act, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {http, HttpResponse} from 'msw';
 import {Route, Routes} from 'react-router-dom';
@@ -153,6 +153,11 @@ describe('MealPlanDetailPage', () => {
   });
 
   test('shows a not-found state for a deleted or unknown plan', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     const missingId = '00000000-0000-4000-8000-000000000099';
     server.use(
       http.get(`http://localhost:8080/api/meal-plans/${missingId}`, () =>
@@ -175,9 +180,15 @@ describe('MealPlanDetailPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Page not found')).toBeInTheDocument();
     });
+    consoleError.mockRestore();
   });
 
   test('shows a not-found state when a refetch 404s over a cached plan', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     const queryClient = makeQueryClient();
     await renderWithProviders(
       <Routes>
@@ -209,6 +220,7 @@ describe('MealPlanDetailPage', () => {
       expect(screen.getByText('Page not found')).toBeInTheDocument();
     });
     expect(screen.queryByText('This week')).not.toBeInTheDocument();
+    consoleError.mockRestore();
   });
 
   test('renders meal plan detail and links', async () => {
@@ -644,6 +656,11 @@ describe('MealPlanDetailPage', () => {
   });
 
   test('shows a generic error state when the plan fails to load', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     server.use(
       http.get(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
         HttpResponse.json({error: 'Internal error'}, {status: 500}),
@@ -662,6 +679,43 @@ describe('MealPlanDetailPage', () => {
       expect(screen.getByText('Something went wrong')).toBeInTheDocument();
     });
     expect(screen.queryByText('Page not found')).not.toBeInTheDocument();
+    consoleError.mockRestore();
+  });
+
+  test('a failed plan fetch shows the error view, and Try again recovers (#1229 tranche 7)', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    let fetches = 0;
+    server.use(
+      http.get(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () => {
+        fetches += 1;
+        if (fetches === 1) {
+          return HttpResponse.json({error: 'Internal error'}, {status: 500});
+        }
+        return HttpResponse.json(makeMealPlanDetail());
+      }),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId"
+          element={<MealPlanDetailPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}`},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText('Try again'));
+    await waitFor(() => {
+      expect(screen.getByText('This week')).toBeInTheDocument();
+    });
+    expect(fetches).toBeGreaterThanOrEqual(2);
+    consoleError.mockRestore();
   });
 
   test('shows a not-found state when the query settles with no plan and no error', async () => {

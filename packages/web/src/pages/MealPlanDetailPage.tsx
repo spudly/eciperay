@@ -25,8 +25,13 @@ import type {
 } from '@eciperay/types';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
-import {useQuery} from '@tanstack/react-query';
-import {useState, type ReactNode} from 'react';
+import {
+  QueryErrorResetBoundary,
+  useQuery,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
+import {Suspense, useState, type ReactNode} from 'react';
 import {useParams} from 'react-router-dom';
 
 import {
@@ -46,6 +51,7 @@ import {
   MealPlanDragHandle,
   MealPlanEntryDropTarget,
 } from '../components/MealPlanDrag.js';
+import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
 import {RouteErrorView} from '../components/RouteErrorView.js';
 import {eciperay} from '../lib/api.js';
 import {
@@ -580,56 +586,123 @@ const planDetailViewProps = (
   };
 };
 
-export const MealPlanDetailPage = () => {
-  const {planId = ''} = useParams();
+// The meal-plans route answers a missing plan with 404 and
+// `{error: 'Meal plan not found'}`, which the API client throws as that
+// message (a body without an `error` field falls back to
+// `API error <status>:`); either shape reads as not found.
+const isMealPlanNotFoundError = (error: unknown): boolean =>
+  error instanceof Error &&
+  (error.message === 'Meal plan not found' ||
+    error.message.startsWith('API error 404'));
 
-  const {
-    data: plan,
-    isLoading,
-    error,
-  } = useQuery({
+type MealPlanDetailSuspenseContentProps = {
+  planId: string;
+};
+
+/**
+ * The meal plan detail section (#1229 tranche 7): the plan read,
+ * converted to `useSuspenseQuery`. The old `enabled:
+ * planId.length > 0` gate is restructured, not swapped: the host
+ * renders this content component only when the route carries a
+ * plan id (a conditionally rendered child), so the hook itself
+ * is ungated. A failure throws to the section's
+ * QueryErrorBoundary in the host instead of the old error-state
+ * branches — the boundary's fallback reads the failed query's
+ * error off the query cache (the ShoppingListPage
+ * `getQueryState` precedent) so a 404 still renders the
+ * not-found view while any other failure renders the generic
+ * error view with a retry.
+ */
+const MealPlanDetailSuspenseContent = ({
+  planId,
+}: MealPlanDetailSuspenseContentProps) => {
+  const {data: plan} = useSuspenseQuery({
     queryKey: queryKeys.mealPlan(planId),
     queryFn: () => eciperay.mealPlans.get(planId),
-    enabled: planId.length > 0,
   });
 
-  // The meal-plans route answers a missing plan with 404 and
-  // `{error: 'Meal plan not found'}`, which the API client throws as that
-  // message (a body without an `error` field falls back to
-  // `API error <status>:`); either shape reads as not found.
-  const isNotFoundError =
-    error instanceof Error &&
-    (error.message === 'Meal plan not found' ||
-      error.message.startsWith('API error 404'));
+  // A 404 wins over a cached plan: after a plan is deleted
+  // elsewhere, a detail refetch answers 404 while TanStack Query
+  // retains the cached data, so a suspense query (which keeps
+  // rendering its cached plan on a background refetch failure)
+  // would keep showing the deleted plan. A disabled observer on
+  // the same key fetches nothing itself; it only surfaces the
+  // shared query's settled error, and a not-found error is
+  // thrown to the same boundary so the fallback's not-found
+  // distinction applies to refetch failures too. Any other
+  // refetch failure keeps the cached plan, exactly as the
+  // pre-conversion page rendered it.
+  const {error: refetchError} = useQuery({
+    queryKey: queryKeys.mealPlan(planId),
+    queryFn: () => eciperay.mealPlans.get(planId),
+    enabled: false,
+  });
+  if (isMealPlanNotFoundError(refetchError)) {
+    throw refetchError;
+  }
 
-  // A 404 wins over a cached plan: after a plan is deleted elsewhere, a
-  // detail refetch answers 404 while TanStack Query retains the cached
-  // data, so gating only on `!plan` would keep showing the deleted plan.
-  if (isNotFoundError) {
+  // A settled query with no plan means the plan does not exist
+  // (deleted or a bad link): show a not-found state instead of
+  // gating on `!plan` forever, which left the page on the
+  // loading skeleton indefinitely (#260).
+  if (!plan) {
     return <RouteErrorView isNotFound />;
   }
 
-  // A settled query with no plan means the plan does not exist (deleted or
-  // a bad link): show a not-found state instead of gating on `!plan`
-  // forever, which left the page on the loading skeleton indefinitely
-  // (#260). No error at all also reads as not found; anything else is a
-  // generic load failure.
-  if (!isLoading && !plan) {
-    return <RouteErrorView isNotFound={!error} />;
+  return <MealPlanDetailContent plan={plan} planId={planId} />;
+};
+
+export const MealPlanDetailPage = () => {
+  const {planId = ''} = useParams();
+  const queryClient = useQueryClient();
+
+  // No plan id in the route: nothing can load, so it reads as
+  // not found rather than a disabled query's endless pending
+  // state — and the suspense content below is rendered only
+  // with a plan id (#1229 constraint: no gated suspense
+  // queries).
+  if (!planId) {
+    return <RouteErrorView isNotFound />;
   }
 
-  // #667: the DS page's own loading state replaces the retired local
-  // spinner gate.
-  if (isLoading) {
-    return <MealPlanDetailPageView state="loading" />;
-  }
-
-  return plan ? (
-    <MealPlanDetailContent plan={plan} planId={planId} />
-    /* c8 ignore start -- the gates above return for isLoading and for a settled query with no plan, so plan is always set here and the null alternate cannot occur */
-  ) : null
-  /* c8 ignore stop */
-  ;
+  return (
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={retry => {
+            // The boundary's fallback receives only the retry,
+            // so the not-found distinction is read off the
+            // failed query's cached error (the host owns the
+            // query key): a 404 is an answer — the plan does
+            // not exist — while any other failure is transient
+            // and offers the retry.
+            const error = queryClient.getQueryState(
+              queryKeys.mealPlan(planId),
+            )?.error;
+            if (isMealPlanNotFoundError(error)) {
+              return <RouteErrorView isNotFound />;
+            }
+            return (
+              <RouteErrorView
+                isNotFound={false}
+                action={{label: 'Try again', onPress: retry}}
+              />
+            );
+          }}
+        >
+          {/* The Suspense fallback renders the DS page in its
+              loading state (#667), exactly as the old isLoading
+              gate presented it while the read was in flight (a
+              paused offline fetch stays here too: it suspends
+              rather than settling). */}
+          <Suspense fallback={<MealPlanDetailPageView state="loading" />}>
+            <MealPlanDetailSuspenseContent planId={planId} />
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
+  );
 };
 
 /**
