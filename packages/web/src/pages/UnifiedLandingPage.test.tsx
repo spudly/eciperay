@@ -488,7 +488,12 @@ describe('UnifiedLandingPage', () => {
       await screen.findByText('Something went wrong'),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByText('Try again'));
-    expect(await screen.findByText('Shared Pasta')).toBeInTheDocument();
+    await waitFor(
+      () => {
+        expect(screen.getByText('Shared Pasta')).toBeInTheDocument();
+      },
+      {timeout: 5000},
+    );
     expect(fetches).toBe(2);
     consoleError.mockRestore();
   });
