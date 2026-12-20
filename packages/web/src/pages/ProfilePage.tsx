@@ -13,6 +13,7 @@ import {
 } from '@eciperay/client';
 import {
   QueryErrorResetBoundary,
+  skipToken,
   useMutation,
   useQuery,
   useQueryClient,
@@ -203,8 +204,9 @@ const SubscriptionContent = ({
   // the cached entitlement.
   const {error: refetchError} = useQuery({
     queryKey: queryKeys.entitlement(userId),
-    queryFn: () => eciperay.account.getEntitlement(),
-    enabled: false,
+    // skipToken: this observer never fetches (see above) — the
+    // marker replaces a queryFn that could never run.
+    queryFn: skipToken,
   });
   const subscription = buildSubscriptionData(
     {
@@ -602,6 +604,25 @@ const FamilySection = (props: FamilySectionProps) => {
 
 type ExportPicker = ProfilePageTransfer['exportPicker'];
 
+// The picker view reports bulk presses with no argument; the section
+// handlers take the affected id list, so each render path binds the
+// list its presses act on — the loaded path's filtered ids, or the
+// empty list for the loading/load-failed picker, whose presses act on
+// nothing (the pre-conversion contract: a failed list read settled as
+// an empty list).
+const bindPickerSelection = (
+  onSelectAll: (ids: string[]) => void,
+  onClearSelection: (ids: string[]) => void,
+  ids: string[],
+) => ({
+  onSelectAll: () => {
+    onSelectAll(ids);
+  },
+  onClearSelection: () => {
+    onClearSelection(ids);
+  },
+});
+
 type TransferSectionProps = {
   search: string;
   onSearchChange: (next: string) => void;
@@ -657,12 +678,11 @@ const TransferContent = (props: TransferSectionProps) => {
         search,
         items: exportItems,
         loading: false,
-        onSelectAll: () => {
-          onSelectAll(filteredExportIds);
-        },
-        onClearSelection: () => {
-          onClearSelection(filteredExportIds);
-        },
+        ...bindPickerSelection(
+          onSelectAll,
+          onClearSelection,
+          filteredExportIds,
+        ),
       })}
     </>
   );
@@ -681,12 +701,7 @@ const TransferSection = (props: TransferSectionProps) => {
     ...pickerBase,
     search,
     items: [],
-    onSelectAll: () => {
-      props.onSelectAll([]);
-    },
-    onClearSelection: () => {
-      props.onClearSelection([]);
-    },
+    ...bindPickerSelection(props.onSelectAll, props.onClearSelection, []),
   };
   return (
     <SectionBoundary
