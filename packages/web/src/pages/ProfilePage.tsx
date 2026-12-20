@@ -227,7 +227,6 @@ const SubscriptionContent = ({
 const SubscriptionSection = (props: SubscriptionSectionProps) => {
   const {i18n} = useLingui();
   const {
-    userId,
     portalError,
     refreshError,
     isOpeningPortal,
