@@ -183,6 +183,18 @@ describe('MealPlanDetailPage', () => {
     consoleError.mockRestore();
   });
 
+  test('shows a not-found state when the route carries no plan id', async () => {
+    await renderWithProviders(
+      <Routes>
+        <Route path="/meal-plans" element={<MealPlanDetailPage />} />
+      </Routes>,
+      {route: '/meal-plans'},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Page not found')).toBeInTheDocument();
+    });
+  });
+
   test('shows a not-found state when a refetch 404s over a cached plan', async () => {
     // React logs the boundary-caught error; the repo's test setup
     // fails on console.error, so suppress it for this test.
