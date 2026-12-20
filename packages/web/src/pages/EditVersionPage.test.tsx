@@ -259,6 +259,31 @@ describe('EditVersionPage', () => {
     expect(submittedBody?.title).toBe('Parent title');
   });
 
+  test('renders nothing when the route carries no version id (#1229 tranche 9)', async () => {
+    const {container} = await renderWithProviders(
+      <Routes>
+        <Route
+          path="/recipes/:recipeId/versions/edit"
+          element={<EditVersionPage />}
+        />
+      </Routes>,
+      {route: '/recipes/recipe-uuid-1/versions/edit'},
+    );
+    // The providers render Tamagui theme spans into the container,
+    // so assert the page itself contributed no text.
+    expect(container.textContent).toBe('');
+  });
+
+  test('renders nothing when the route carries no recipe id (#1229 tranche 9)', async () => {
+    const {container} = await renderWithProviders(
+      <Routes>
+        <Route path="/versions/:versionId/edit" element={<EditVersionPage />} />
+      </Routes>,
+      {route: '/versions/version-draft-1/edit'},
+    );
+    expect(container.textContent).toBe('');
+  });
+
   test('a failed version fetch shows the error view, and Try again recovers (#1229 tranche 9)', async () => {
     // React logs the boundary-caught error; the repo's test setup
     // fails on console.error, so suppress it for this test.
