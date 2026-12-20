@@ -9,6 +9,7 @@ updates:
     ignore:
       - dependency-name: "@babel/runtime"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "expo*"
     groups:
       minor-and-patch:
         patterns:
