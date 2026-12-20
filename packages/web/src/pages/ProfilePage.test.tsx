@@ -677,6 +677,26 @@ describe('ProfilePage subscription section', () => {
     consoleError.mockRestore();
   });
 
+  test('shows a refetch error alongside the cached plan when a focus refetch fails', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const getEntitlement = vi
+      .spyOn(eciperay.account, 'getEntitlement')
+      .mockResolvedValueOnce(plusEntitlement)
+      .mockRejectedValue(new Error('refetch boom'));
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+    expect(await screen.findByText('Plus plan')).toBeInTheDocument();
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(await screen.findByText('refetch boom')).toBeInTheDocument();
+    expect(screen.getByText('Plus plan')).toBeInTheDocument();
+    expect(getEntitlement.mock.calls.length).toBeGreaterThanOrEqual(2);
+    consoleError.mockRestore();
+  });
+
   test('shows an error and closes the pre-opened tab when the portal link fails', async () => {
     vi.spyOn(eciperay.account, 'getEntitlement').mockResolvedValue(
       plusEntitlement,
@@ -1485,6 +1505,30 @@ describe('ProfilePage export picker load failure (#1229 tranche 8)', () => {
     expect(
       await screen.findByText('No recipes match that search.'),
     ).toBeInTheDocument();
+    consoleError.mockRestore();
+  });
+
+  test('select all and clear in the failed-list picker act on the empty set', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    vi.spyOn(eciperay.recipes, 'listAll').mockRejectedValue(
+      new Error('list offline'),
+    );
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+    expect(
+      await screen.findByText('No recipes match that search.'),
+    ).toBeInTheDocument();
+    // The empty picker renders these buttons with pointer-events
+    // disabled, so dispatch the clicks directly.
+    fireEvent.click(screen.getByRole('button', {name: 'Select all'}));
+    expect(
+      screen.getByRole('button', {name: /Export selected \(0\)/i}),
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', {name: 'Clear selection'}));
+    expect(
+      screen.getByRole('button', {name: /Export selected \(0\)/i}),
+    ).toBeDisabled();
     consoleError.mockRestore();
   });
 });
