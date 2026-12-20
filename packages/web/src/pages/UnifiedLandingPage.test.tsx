@@ -443,6 +443,56 @@ describe('UnifiedLandingPage', () => {
     expect(screen.getByText('Second Recipe')).toBeInTheDocument();
   });
 
+  test('guest variant: a failed rail fetch shows the error view, and Try again recovers (#1229 tranche 5)', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    let fetches = 0;
+    server.use(
+      http.get(`${API}/api/public/recipes`, () => {
+        fetches += 1;
+        if (fetches === 1) {
+          return HttpResponse.json({error: 'Server error'}, {status: 500});
+        }
+        return HttpResponse.json([
+          {
+            id: 'public-recipe-1',
+            slug: 'shared-pasta',
+            title: 'Shared Pasta',
+            description: 'A public recipe',
+            servings: 4,
+            prepTimeMin: 10,
+            cookTimeMin: 25,
+            imageUrl: null,
+            visibility: 'public' as const,
+            authorDisplayName: 'Chef Alex',
+            updatedAt: '2024-01-01T00:00:00.000Z',
+            tags: [],
+            communityRating: null,
+            satietyScore: null,
+            nutritionStatus: null,
+            calories: null,
+            proteinG: null,
+            carbsG: null,
+            fatG: null,
+          },
+        ]);
+      }),
+    );
+    await renderWithProviders(<UnifiedLandingPage variant="guest" />, {
+      withAuth: false,
+    });
+    expect(
+      await screen.findByText('Something went wrong'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Try again'));
+    expect(await screen.findByText('Shared Pasta')).toBeInTheDocument();
+    expect(fetches).toBe(2);
+    consoleError.mockRestore();
+  });
+
   test('signed-in variant: Skip does not dismiss the cook log form while its save is pending', async () => {
     let resolveCreate!: (response: Response) => void;
     server.use(
