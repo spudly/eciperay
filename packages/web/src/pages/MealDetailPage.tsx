@@ -5,12 +5,18 @@ import {
   netCarbsG,
   queryKeys,
 } from '@eciperay/client';
-import type {RecipeNutritionSummary} from '@eciperay/types';
+import type {MealDetail, RecipeNutritionSummary} from '@eciperay/types';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
-import {useQuery} from '@tanstack/react-query';
+import {
+  QueryErrorResetBoundary,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
+import {Suspense} from 'react';
 import {useParams} from 'react-router-dom';
 
+import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
 import {RouteErrorView} from '../components/RouteErrorView.js';
 import {eciperay} from '../lib/api.js';
 
@@ -98,64 +104,34 @@ const servingsLabel = (
     values: {cook: servingsToCook, eat: servingsToEat},
   });
 
-export const MealDetailPage = () => {
+// The meals route answers a missing meal with 404 and
+// `{error: 'Meal not found'}`, which the API client throws as that
+// message (a body without an `error` field falls back to
+// `API error <status>:`); either shape reads as not found.
+const isMealNotFoundError = (error: unknown): boolean =>
+  error instanceof Error &&
+  (error.message === 'Meal not found' ||
+    error.message.startsWith('API error 404'));
+
+type MealDetailViewProps = {
+  meal: MealDetail | null;
+  mealId: string;
+  loading: boolean;
+};
+
+/**
+ * The meal detail view itself: copy and member/ingredient mappings
+ * over already-loaded data. The data arrives from the suspense
+ * content component below (or, while the read is in flight, from
+ * the Suspense fallback's empty + loading stand-in), so this
+ * component owns no reads.
+ */
+const MealDetailView = ({meal, mealId, loading}: MealDetailViewProps) => {
   const {i18n} = useLingui();
-  const {mealId = ''} = useParams();
-
-  const {
-    data: meal,
-    isPending,
-    error,
-  } = useQuery({
-    queryKey: queryKeys.meal(mealId),
-    queryFn: () => eciperay.meals.get(mealId),
-    enabled: mealId.length > 0,
-  });
-
-  // The meals route answers a missing meal with 404 and
-  // `{error: 'Meal not found'}`, which the API client throws as that
-  // message (a body without an `error` field falls back to
-  // `API error <status>:`); either shape reads as not found.
-  const isNotFoundError =
-    error instanceof Error &&
-    (error.message === 'Meal not found' ||
-      error.message.startsWith('API error 404'));
-
-  // A 404 wins over a cached meal: after a meal is deleted elsewhere,
-  // a detail refetch answers 404 while TanStack Query retains the cached
-  // data, so gating only on `!meal` would keep showing the deleted meal.
-  if (isNotFoundError) {
-    return <RouteErrorView isNotFound />;
-  }
-
-  // No meal id in the route: nothing can load, so it reads as not
-  // found rather than a disabled query's endless pending state.
-  if (!mealId) {
-    return <RouteErrorView isNotFound />;
-  }
-
-  // A settled non-404 error is a generic load failure — and it wins
-  // over a cached meal, just as a 404 does above: when a refetch fails
-  // (e.g. a 500), TanStack Query retains the cached data and exposes
-  // the error, so gating only on `!meal` would keep showing the stale
-  // meal instead of the error state. `isPending`, not `isLoading`: a
-  // paused (offline) fetch has isLoading false while the query is
-  // still pending, and must stay on the loading gate.
-  if (!isPending && error) {
-    return <RouteErrorView isNotFound={false} />;
-  }
-
-  // A settled query with no meal and no error means the meal does not
-  // exist (deleted or a bad link): show a not-found state instead of
-  // gating on `!meal` forever, which left the page on the loading
-  // skeleton indefinitely (#356).
-  if (!isPending && !meal) {
-    return <RouteErrorView isNotFound />;
-  }
 
   return (
     <MealDetailPageView
-      loading={isPending || !meal}
+      loading={loading}
       title={meal?.title ?? ''}
       notes={meal?.notes}
       nutritionLabel={meal ? formatSimpleNutrition(meal.nutrition) : null}
@@ -206,5 +182,92 @@ export const MealDetailPage = () => {
       cookHref={`/meals/${mealId}/cook`}
       editHref={`/meals/${mealId}/edit`}
     />
+  );
+};
+
+type MealDetailContentProps = {
+  mealId: string;
+};
+
+/**
+ * The meal detail section (#1229 tranche 6): the meal read,
+ * converted to `useSuspenseQuery`. The old `enabled: mealId.length
+ * > 0` gate is restructured, not swapped: the host renders this
+ * content component only when the route carries a meal id (a
+ * conditionally rendered child), so the hook itself is ungated. A
+ * failure throws to the section's QueryErrorBoundary in the host
+ * instead of the old error-state branches — the boundary's fallback
+ * reads the failed query's error off the query cache (the
+ * ShoppingListPage `getQueryState` precedent) so a 404 still
+ * renders the not-found view while any other failure renders the
+ * generic error view with a retry, and a refetch failure wins over
+ * a cached meal exactly as the old settled-error branches did.
+ */
+const MealDetailContent = ({mealId}: MealDetailContentProps) => {
+  const {data: meal} = useSuspenseQuery({
+    queryKey: queryKeys.meal(mealId),
+    queryFn: () => eciperay.meals.get(mealId),
+  });
+
+  // A settled query with no meal and no error means the meal does
+  // not exist (deleted or a bad link): show a not-found state
+  // instead of gating on `!meal` forever, which left the page on
+  // the loading skeleton indefinitely (#356).
+  if (!meal) {
+    return <RouteErrorView isNotFound />;
+  }
+
+  return <MealDetailView meal={meal} mealId={mealId} loading={false} />;
+};
+
+export const MealDetailPage = () => {
+  const {mealId = ''} = useParams();
+  const queryClient = useQueryClient();
+
+  // No meal id in the route: nothing can load, so it reads as not
+  // found rather than a disabled query's endless pending state —
+  // and the suspense content below is rendered only with a meal id
+  // (#1229 constraint: no gated suspense queries).
+  if (!mealId) {
+    return <RouteErrorView isNotFound />;
+  }
+
+  return (
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={retry => {
+            // The boundary's fallback receives only the retry, so
+            // the not-found distinction is read off the failed
+            // query's cached error (the host owns the query key):
+            // a 404 is an answer — the meal does not exist — while
+            // any other failure is transient and offers the retry.
+            const error = queryClient.getQueryState(queryKeys.meal(mealId))
+              ?.error;
+            if (isMealNotFoundError(error)) {
+              return <RouteErrorView isNotFound />;
+            }
+            return (
+              <RouteErrorView
+                isNotFound={false}
+                action={{label: 'Try again', onPress: retry}}
+              />
+            );
+          }}
+        >
+          {/* The Suspense fallback renders the view in its loading
+              state — empty with the loading flag on — exactly as
+              the old isPending gate presented it while the read
+              was in flight (a paused offline fetch stays here too:
+              it suspends rather than settling). */}
+          <Suspense
+            fallback={<MealDetailView meal={null} mealId={mealId} loading />}
+          >
+            <MealDetailContent mealId={mealId} />
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
   );
 };

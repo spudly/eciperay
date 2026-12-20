@@ -1,8 +1,9 @@
 import {queryKeys} from '@eciperay/client';
 import {onlineManager} from '@tanstack/react-query';
-import {act, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import {http, HttpResponse} from 'msw';
 import {Route, Routes} from 'react-router-dom';
+import {vi} from 'vitest';
 
 import {MEAL_ID} from '../test/fixtures/meal.js';
 import {server} from '../test/msw/server.js';
@@ -175,6 +176,11 @@ describe('MealDetailPage', () => {
   });
 
   test('shows a not-found state for a nonexistent meal id', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     server.use(
       http.get('http://localhost:8080/api/meals/not-a-uuid', () =>
         // Mirrors the real route since #348: a malformed meal id
@@ -201,6 +207,11 @@ describe('MealDetailPage', () => {
   });
 
   test('shows a not-found state for a deleted or unknown meal', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     const missingId = '00000000-0000-4000-8000-000000000099';
     server.use(
       http.get(`http://localhost:8080/api/meals/${missingId}`, () =>
@@ -224,6 +235,11 @@ describe('MealDetailPage', () => {
   });
 
   test('shows a not-found state when a refetch 404s over a cached meal', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     const queryClient = makeQueryClient();
     await renderWithProviders(
       <Routes>
@@ -256,6 +272,11 @@ describe('MealDetailPage', () => {
   });
 
   test('shows a generic error state when a refetch 500s over a cached meal', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     const queryClient = makeQueryClient();
     await renderWithProviders(
       <Routes>
@@ -290,6 +311,11 @@ describe('MealDetailPage', () => {
   });
 
   test('shows a generic error state when the meal fails to load', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     server.use(
       http.get(`http://localhost:8080/api/meals/${MEAL_ID}`, () =>
         HttpResponse.json({error: 'Internal error'}, {status: 500}),
@@ -310,6 +336,56 @@ describe('MealDetailPage', () => {
       expect(screen.getByText('Something went wrong')).toBeInTheDocument();
     });
     expect(screen.queryByText('Page not found')).not.toBeInTheDocument();
+  });
+
+  test('a failed meal fetch shows the error view, and Try again recovers (#1229 tranche 6)', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    let fetches = 0;
+    server.use(
+      http.get(`http://localhost:8080/api/meals/${MEAL_ID}`, () => {
+        fetches += 1;
+        if (fetches === 1) {
+          return HttpResponse.json({error: 'Internal error'}, {status: 500});
+        }
+        return HttpResponse.json({
+          id: MEAL_ID,
+          userId: 'user-uuid-1',
+          title: 'Sunday Dinner',
+          notes: null,
+          memberCount: 0,
+          recipeCount: 0,
+          nutrition: null,
+          createdAt: '2024-01-01T00:00:00.000Z',
+          updatedAt: '2024-01-01T00:00:00.000Z',
+          members: [],
+          ingredients: [],
+        });
+      }),
+    );
+
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meals/:mealId"
+          element={<MealDetailPage />}
+        />
+      </Routes>,
+      {route: `/meals/${MEAL_ID}`},
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText('Try again'));
+    await waitFor(() => {
+      expect(screen.getByText('Sunday Dinner')).toBeInTheDocument();
+    });
+    expect(fetches).toBeGreaterThanOrEqual(2);
+    consoleError.mockRestore();
   });
 
   test('stays on the DS loading state while a meal fetch is paused offline', async () => {
