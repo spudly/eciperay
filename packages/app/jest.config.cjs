@@ -63,6 +63,16 @@ module.exports = {
     // React is hoisted to the workspace root node_modules (same pattern as
     // metro.config.cjs); the app package has no local react copy.
     '^react$': '<rootDir>/../../node_modules/react',
+    // react-native-safe-area-context is a direct dependency of this
+    // package, but npm nests its copy under packages/app/node_modules
+    // while tamagui is hoisted to the workspace root — so when a root
+    // @tamagui/* module imports it, Jest's upward resolution from the
+    // root node_modules finds no copy and fails with "Cannot find
+    // module" (surfaced by the react-native 0.89 bump's install-tree
+    // reshuffle). Force every import onto the app's single copy, the
+    // same pattern as the @spudly/ui mapping above.
+    '^react-native-safe-area-context$':
+      '<rootDir>/node_modules/react-native-safe-area-context',
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
   transformIgnorePatterns: [
