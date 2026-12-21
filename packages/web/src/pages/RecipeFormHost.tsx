@@ -61,9 +61,13 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import {useQuery} from '@tanstack/react-query';
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {
+  QueryErrorResetBoundary,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
+import {Suspense, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 
+import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
 import {eciperay} from '../lib/api.js';
 import {imageBase64ToFile} from '../lib/imageBase64ToFile.js';
 import {
@@ -219,6 +223,33 @@ const parentListSummary = (
       });
 };
 
+type Tags = Awaited<ReturnType<typeof eciperay.tags.list>>;
+
+/**
+ * The tags read (#1229 tranche 14): the form's tag options,
+ * converted to `useSuspenseQuery`. The old query was an ungated
+ * read, so the hook itself stays ungated. It renders through a
+ * render prop so the host above the boundary keeps every other
+ * section — and all of the form's interactive state (field state,
+ * image staging, drag-and-drop, linking) — mounted while this read
+ * is in flight: the host's Suspense fallback is the same form with
+ * the tags section's loading flag set, exactly as the old
+ * `isLoading` flag behaved. Mutations and the form's interactive
+ * state do not convert — reads only.
+ */
+const TagsContent = ({
+  children,
+}: {
+  children: (tags: Tags) => ReactNode;
+}) => {
+  const {data: tags} = useSuspenseQuery({
+    queryKey: queryKeys.tags(),
+    queryFn: () => eciperay.tags.list(),
+  });
+
+  return <>{children(tags)}</>;
+};
+
 export const RecipeFormHost = ({
   initial,
   recipeId,
@@ -326,16 +357,11 @@ export const RecipeFormHost = ({
   >([]);
 
   // The tags query lived in the TagPicker container before the split;
-  // the DS page takes the options as view-models, so the query moves
-  // here with the rest of the form's data (the app host's pattern).
-  const {data: tags = [], isLoading: isLoadingTags} = useQuery({
-    queryKey: queryKeys.tags(),
-    queryFn: () => eciperay.tags.list(),
-  });
-  const tagOptions = useMemo(
-    () => tags.map(tag => ({value: tag.id, label: tag.name})),
-    [tags],
-  );
+  // the DS page takes the options as view-models, so the read moves
+  // here with the rest of the form's data (the app host's pattern) —
+  // as the TagsContent suspense child above (#1229 tranche 14): the
+  // form below is parameterized by the read's result (see
+  // renderPage), so its options are derived there, not here.
 
   const clearPendingImage = () => {
     if (previewUrl) {
@@ -1163,7 +1189,16 @@ export const RecipeFormHost = ({
       )
       .filter((name): name is string => Boolean(name?.trim()));
 
-  return (
+  // The form, parameterized by the tags read so the read's
+  // boundaries below can render this same form in its loading and
+  // empty states. Every hook and piece of interactive state (field
+  // state, image staging, drag-and-drop, linking) lives in this
+  // host, above those boundaries, so a suspending or failed tags
+  // lookup never unmounts them. The DS page takes the tag options
+  // as view-models, derived here from the read's result.
+  const renderPage = (tags: Tags, isLoadingTags: boolean) => {
+    const tagOptions = tags.map(tag => ({value: tag.id, label: tag.name}));
+    return (
     <div
       onPaste={handleFormPaste}
       onDragOver={e => {
@@ -1645,5 +1680,30 @@ export const RecipeFormHost = ({
         }}
       />
     </div>
+    );
+  };
+
+  // The tags read runs as the TagsContent child, under its own
+  // Suspense + error boundary pair for the tags section — never a
+  // page-level boundary in effect: both fallbacks render this same
+  // form, the Suspense fallback with the tags section's loading flag
+  // set (the old isLoading state) and the error fallback with empty
+  // tag options (the old failed query left data empty and rendered
+  // no error UI).
+  return (
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={() => renderPage([], false)}
+        >
+          <Suspense fallback={renderPage([], true)}>
+            <TagsContent>
+              {tags => renderPage(tags, false)}
+            </TagsContent>
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
   );
 };
