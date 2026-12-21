@@ -373,6 +373,33 @@ describe('RecipeFormHost (#798 tranche A)', () => {
       });
       expect(vi.mocked(onSubmit).mock.calls[0]![0].tagIds).toEqual([]);
     });
+
+    test('keeps the form rendered when the tags lookup fails', async () => {
+      // React logs the boundary-caught error; the repo's test setup
+      // fails on console.error, so suppress it for this test.
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      const spy = vi
+        .spyOn(eciperay.tags, 'list')
+        .mockRejectedValue(new Error('tags unavailable'));
+      try {
+        await renderForm();
+        // The old query left the tag options empty on failure and
+        // rendered no error UI; the suspense conversion's error
+        // boundary fallback preserves that — the form stays, with
+        // no tag options to toggle.
+        expect(
+          await screen.findByLabelText('Title'),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByRole('button', {name: 'Dinner'}),
+        ).not.toBeInTheDocument();
+      } finally {
+        spy.mockRestore();
+        consoleError.mockRestore();
+      }
+    });
   });
 
   describe('image staging (no recipe yet)', () => {
