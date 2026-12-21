@@ -211,6 +211,34 @@ describe('MealCookingModePage', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/meals');
   });
 
+  test('routes Done to the meal detail when only the cook plan 404s', async () => {
+    server.use(
+      http.get(`http://localhost:8080/api/meals/${MEAL_ID}/cook-plan`, () =>
+        HttpResponse.json({error: 'Meal not found'}, {status: 404}),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meals/:mealId/cook"
+          element={<MealCookingModePage />}
+        />
+      </Routes>,
+      {route: `/meals/${MEAL_ID}/cook`},
+    );
+    expect(
+      await screen.findByText(
+        "Couldn't load the cook plan for this meal. Please try again.",
+      ),
+    ).toBeInTheDocument();
+    // The meal itself loaded, so its title rides the error view and
+    // Done keeps the meal-detail destination (only a missing meal
+    // sends Done to the hub).
+    expect(screen.getByText('Sunday Dinner')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Done'));
+    expect(mockNavigate).toHaveBeenCalledWith(`/meals/${MEAL_ID}`);
+  });
+
   test('shows the meal error while the cook plan is still pending', async () => {
     let releaseCookPlan!: () => void;
     const cookPlanGate = new Promise<void>(resolve => {
