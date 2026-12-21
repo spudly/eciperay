@@ -26,9 +26,10 @@ on:
   pull_request:
     types: [opened, reopened, synchronize, closed]
 
-env:
-  FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-
+# NOTE: no workflow-level env — FLY_API_TOKEN is an org token that can
+# deploy production, so it is scoped to the review_app job only (below).
+# A workflow-level env would also expose it to the scope job, which
+# runs checked-out PR code (setup + npm) and never needs it.
 jobs:
   scope:
     name: Discover changed area
@@ -79,6 +80,10 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+    env:
+      # Job-scoped only (see the note above `jobs:`): the scope job
+      # must never inherit this org token.
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
     # Same-repo PRs only: fork PRs receive no secrets, and preview deploys
     # must never run untrusted code with an org token present. Dependabot
     # PRs are also skipped: Dependabot runs cannot read the PREVIEW_*

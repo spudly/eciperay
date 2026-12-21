@@ -88,10 +88,17 @@ jobs:
   e2e:
     needs: scope
     name: Playwright web e2e
-    if:
-      github.event_name != 'pull_request' ||
+    # always() + scope.result: non-PR events (manual/weekly backstops)
+    # must run even when scope discovery failed — without a status
+    # function GitHub adds an implicit success() over `needs`, so a
+    # broken classifier would silently skip the backstop too. PR runs
+    # still require a successful scope verdict of true.
+    if: |
+      always() &&
+      (github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
-      needs.scope.outputs.run-e2e == 'true')
+      needs.scope.result == 'success' &&
+      needs.scope.outputs.run-e2e == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -144,11 +151,14 @@ jobs:
     name: Playwright web e2e (live, QA dataset)
     # Dependabot PRs are skipped: this job needs the PREVIEW_* secrets,
     # which Dependabot runs cannot read, so it can only fail there.
-    if:
-      github.event_name != 'pull_request' ||
+    # Same scope-independence rule as the mocked suite above.
+    if: |
+      always() &&
+      (github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
-      needs.scope.outputs.run-e2e == 'true')
+      needs.scope.result == 'success' &&
+      needs.scope.outputs.run-e2e == 'true'))
     # Serialize the live job across ALL refs (issue #783): every run signs
     # in as the same QA account, and sign-out.spec.ts's global-scope
     # Supabase signOut revokes every session for that user — a second PR's

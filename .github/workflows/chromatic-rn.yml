@@ -148,10 +148,17 @@ jobs:
       pull-requests: write
     # Fork PRs never receive repository secrets — skip them.
     # Manual workflow_dispatch runs are admitted outright.
+    # always() + scope.result: manual workflow_dispatch runs must run
+    # even when scope discovery failed — without a status function
+    # GitHub adds an implicit success() over `needs`, so a broken
+    # classifier would silently skip the manual backstop too. PR runs
+    # still require a successful scope verdict of true.
     if: |
-      github.event_name == 'workflow_dispatch' ||
+      always() &&
+      (github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
-      needs.scope.outputs.run-visual-rn == 'true')
+      needs.scope.result == 'success' &&
+      needs.scope.outputs.run-visual-rn == 'true'))
     env:
       # PACKAGES_READ_TOKEN, not GITHUB_TOKEN: installs in this
       # workflow began 403ing on the cross-repo @spudly/ui package
@@ -233,10 +240,13 @@ jobs:
       issues: write
       pull-requests: write
     # Same admission rule as the Android build job above.
+    # Same scope-independence rule as the Android build job above.
     if: |
-      github.event_name == 'workflow_dispatch' ||
+      always() &&
+      (github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
-      needs.scope.outputs.run-visual-rn == 'true')
+      needs.scope.result == 'success' &&
+      needs.scope.outputs.run-visual-rn == 'true'))
     env:
       # Same token choice as the Android build job (see its note).
       NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
