@@ -281,3 +281,5 @@ describe('AI quota 402s', () => {
     expect(responseBody(res).error).toBe('ai_quota_exhausted');
   });
 });
+
+// Throwaway verification touch for #1331 (server-test-only shape) — not for merge.
