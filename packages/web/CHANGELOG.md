@@ -1,5 +1,162 @@
 # @eciperay/web
 
+## 1.37.7
+
+### Patch Changes
+
+- 56c62e6: Convert the meal plan edit host's reads to `useSuspenseQuery` (#1229
+  tranche 10 — the deferred Option B Suspense conversion from #984): the plan
+  and meals reads move into per-variant content components — the edit variant
+  renders only on the edit route, so the old `enabled: isEdit` gate on the plan
+  read is restructured as a conditionally rendered child and both hooks are
+  ungated, while the create variant converts only the meals read (creating a
+  plan has no plan read). The section is wrapped in `Suspense` (the fallback
+  renders the form in its loading state, as the old `planLoading` gate did) and
+  the shared `QueryErrorBoundary`; the fallback reads the failed plan query's
+  cached error so a 404 still renders the not-found view while any other failure
+  renders the generic error view with a retry. The recipe search keeps its gate
+  on the debounced text — it is an interactive picker fetch, not a page read —
+  and the form hook and save mutation are unchanged.
+- 016841b: Convert the meal edit host's meal read to `useSuspenseQuery` (#1229
+  tranche 11 — the deferred Option B Suspense conversion from #984): the meal
+  read moves into an edit-variant content component — the edit variant renders
+  only on the edit route, so the old `enabled: isEdit` gate is restructured as a
+  conditionally rendered child and the hook is ungated — while create mode has
+  no page read and renders the form directly. The edit section is wrapped in
+  `Suspense` (the fallback renders the form in its loading state, as the old
+  `mealLoading` gate did) and the shared `QueryErrorBoundary`; the fallback
+  reads the failed meal query's cached error so a 404 still renders the
+  not-found view while any other failure renders the generic error view with a
+  retry. The recipe search keeps its gate on the debounced text — it is an
+  interactive picker fetch, not a page read — and the form state, hydration
+  effect, and save mutation are unchanged.
+- 3944b91: Convert the meal cooking mode host's reads to `useSuspenseQuery`
+  (#1229 tranche 12 — the deferred Option B Suspense conversion from #984): the
+  meal and cook-plan reads move into a content component rendered only when the
+  route carries a meal id, so the old `enabled: mealId.length > 0` gates are
+  restructured as a conditionally rendered child and both hooks are ungated. The
+  section is wrapped in `Suspense` (fallback renders nothing, as the old loading
+  gate did — the DS page carries no loading state) and the shared
+  `QueryErrorBoundary`; the fallback reads the meal query's cached data and
+  error so a failed load still renders the DS error view with the meal title
+  when that read succeeded, and Done still routes to the meals hub when there is
+  no meal to return to and to the meal detail otherwise. A failed background
+  refetch does not throw (the suspense hooks throw only with no data), so the
+  cooking controls stay over a complete cached meal + plan, as before. The step
+  state stays in the host above the boundary, and no other host converts in this
+  tranche: RecipeDetail's wrapper carries an auth-decision/public/authed dual
+  fetch with polling and slug canonicalization, RecipeGuest's only query is the
+  gated interactive substitutions lookup, RecipeForm's tags read is left for a
+  later tranche, and AiSession is mutations-only.
+- 66a737c: Convert the recipe guest host's substitutions read to
+  `useSuspenseQuery` (#1229 tranche 13 — the deferred Option B Suspense
+  conversion from #984): the missing-ingredient lookup moves into a
+  conditionally rendered child component rendered only when an ingredient is
+  marked missing and a session exists, so the old
+  `enabled: missingNames.length > 0 && Boolean(session)` gate is restructured
+  rather than swapped and the hook is ungated. The child renders through a
+  render prop under its own `Suspense` + `QueryErrorBoundary` pair whose
+  fallbacks render the same guest page — the Suspense fallback with the
+  substitutions section's loading flag set (the old `isFetching` state) and the
+  error fallback with an empty section (the old failed query rendered no error
+  UI) — so no other section and none of the page's interactive state
+  (servings/scale, the missing set, comments) unmount while the lookup is in
+  flight or after it fails, and a changed missing set remounts the boundary and
+  retries. The comments read does not convert in this tranche: it lives in
+  `useRecipeCommentsProps`, a hook shared with native in `@eciperay/client`
+  whose props also carry draft state and mutations, and the #1229 constraint
+  keeps shared hooks gated unless a conversion is verified on native. No other
+  host converts in this tranche.
+- 961bf7e: Convert the recipe form host's tags read to `useSuspenseQuery` (#1229
+  tranche 14 — the deferred Option B Suspense conversion from #984): the
+  tag-options lookup moves into a `TagsContent` child component that renders
+  through a render prop under its own `Suspense` + `QueryErrorBoundary` pair,
+  whose fallbacks render the same form — the Suspense fallback with the tags
+  section's loading flag set (the old `isLoading` state) and the error fallback
+  with empty tag options (the old failed query left data empty and rendered no
+  error UI) — so no other section and none of the form's interactive state
+  (field state, image staging, drag-and-drop, linking) unmount while the lookup
+  is in flight or after it fails. The old query was ungated, so the hook stays
+  ungated; mutations and the form's interactive state do not convert — reads
+  only. No other host converts in this tranche.
+- 2cf21f8: Convert the admin route guard's profile read to `useSuspenseQuery`
+  (#1229 tranche 15 — the deferred Option B Suspense conversion from #984): the
+  `/auth/me` lookup moves into an `AdminGuardContent` child under its own
+  `Suspense` + `QueryErrorBoundary` pair, whose fallbacks preserve the guard's
+  existing behavior exactly — the Suspense fallback renders nothing (the old
+  `isLoading` branch) and the error fallback renders the same DS
+  `RouteErrorPage` profile-error surface (the old `isError` branch, which is not
+  a non-admin verdict). The query was ungated, so the hook stays ungated, and
+  its account-scoped key is unchanged; the non-admin redirect and the admin
+  outlet render are unchanged. Reads only — no other host converts in this
+  tranche. (UnifiedLanding, this tranche's first candidate, was already
+  converted in tranche 5, and AiSessionHost has no query read to convert: its
+  session restore is deliberately a mutation so a restored session never comes
+  from the shared query cache.)
+- 1815dc7: Convert the unified landing host's reads to `useSuspenseQuery` (#1229
+  tranche 5 — the deferred Option B Suspense conversion from #984): the shared
+  public recipe rail and, for signed-in viewers, the recently-viewed recipes and
+  today's meal plan reads move into per-variant content components — the old
+  `enabled: isSignedIn` gates restructured as conditionally rendered children,
+  so the hooks themselves are ungated. The section is wrapped in `Suspense` (the
+  fallback renders the page in its loading state, as the old loading gates did)
+  and the shared `QueryErrorBoundary` (a failed fetch now shows the route error
+  view with a retry instead of silently rendering empty sections). The cook-log
+  form state and mutation are untouched.
+- 1815dc7: Convert the meal detail host's read to `useSuspenseQuery` (#1229
+  tranche 6 — the deferred Option B Suspense conversion from #984): the meal
+  read moves into a content component the host renders only when the route
+  carries a meal id — the old `enabled: mealId.length > 0` gate restructured as
+  a conditionally rendered child, so the hook itself is ungated. The section is
+  wrapped in `Suspense` (the fallback renders the page in its loading state, as
+  the old `isPending` gate did) and the shared `QueryErrorBoundary`; the
+  fallback reads the failed query's cached error so a 404 still renders the
+  not-found view while any other failure renders the generic error view with a
+  retry, and a settled response with no meal still reads as not found.
+- 45516a9: Convert the meal plan detail host's read to `useSuspenseQuery` (#1229
+  tranche 7 — the deferred Option B Suspense conversion from #984): the plan
+  read moves into a content component the host renders only when the route
+  carries a plan id — the old `enabled: planId.length > 0` gate restructured as
+  a conditionally rendered child, so the hook itself is ungated. The section is
+  wrapped in `Suspense` (the fallback renders the page in its loading state, as
+  the old `isLoading` gate did) and the shared `QueryErrorBoundary`; the
+  fallback reads the failed query's cached error so a 404 still renders the
+  not-found view while any other failure renders the generic error view with a
+  retry, a refetch 404 still wins over a cached plan, and a settled response
+  with no plan still reads as not found.
+- 9752f10: Convert the profile host's reads to `useSuspenseQuery` (#1229 tranche
+  8 — the deferred Option B Suspense conversion from #984): the entitlement,
+  author-display, show-less, hidden-recipes, family-sharing, and
+  export-recipe-list reads each move into a per-section content component under
+  its own fine-grained `Suspense` + `QueryErrorBoundary` pair — never one
+  page-level boundary. Because the DS ProfilePage view is monolithic (every
+  section crosses as a data prop), each section is a continuation: while its
+  read is in flight the rest of the page renders with that section's loading
+  prop, and when it fails the rest renders with that section's existing
+  load-failed prop (the failed query's cached error read off the query cache,
+  the tranche-7 precedent), preserving every section's prior loading and "Could
+  not load…" contract. The entitlement's refetch error still surfaces alongside
+  its cached data via a disabled observer on the same key, and the export
+  picker's failed list read still settles as its empty message, as before.
+- 96917bd: Convert the edit-version host's reads to `useSuspenseQuery` (#1229
+  tranche 9 — the deferred Option B Suspense conversion from #984): the version
+  read moves into a content component under a fine-grained `Suspense` +
+  `QueryErrorBoundary` pair, with the old route-param `enabled` gate
+  restructured as a conditionally rendered child (the host renders nothing when
+  the route carries no recipe or version id), so a failed fetch now shows the
+  section's error view with a Try again retry instead of rendering nothing
+  forever. The dependent parent-version read — its id comes from the loaded
+  version's `derivedFromVersionId`, so it cannot be a gated suspense query — is
+  restructured as its own conditionally rendered child under its own
+  `Suspense` + `QueryErrorBoundary` pair (the CookingModeHost precedent),
+  rendered only when the loaded version carries a parent id; non-derived
+  versions render straight from the loaded version exactly as the old disabled
+  parent query left them.
+- Updated dependencies [324d084]
+- Updated dependencies [2eb1265]
+  - @eciperay/client@1.37.7
+  - @eciperay/types@1.37.7
+
 ## 1.37.6
 
 ### Patch Changes
