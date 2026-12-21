@@ -1,0 +1,5 @@
+---
+"@eciperay/web": patch
+---
+
+Convert the admin route guard's profile read to `useSuspenseQuery` (#1229 tranche 15 — the deferred Option B Suspense conversion from #984): the `/auth/me` lookup moves into an `AdminGuardContent` child under its own `Suspense` + `QueryErrorBoundary` pair, whose fallbacks preserve the guard's existing behavior exactly — the Suspense fallback renders nothing (the old `isLoading` branch) and the error fallback renders the same DS `RouteErrorPage` profile-error surface (the old `isError` branch, which is not a non-admin verdict). The query was ungated, so the hook stays ungated, and its account-scoped key is unchanged; the non-admin redirect and the admin outlet render are unchanged. Reads only — no other host converts in this tranche. (UnifiedLanding, this tranche's first candidate, was already converted in tranche 5, and AiSessionHost has no query read to convert: its session restore is deliberately a mutation so a restored session never comes from the shared query cache.)
