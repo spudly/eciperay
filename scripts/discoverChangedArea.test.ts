@@ -98,6 +98,11 @@ describe('classifyChangedArea', () => {
     expect(classifyChangedArea(['package-lock.json'])).toEqual(ALL_TRUE);
   });
 
+  it('runs everything for deployment-input-only diffs', () => {
+    expect(classifyChangedArea(['Dockerfile'])).toEqual(ALL_TRUE);
+    expect(classifyChangedArea(['fly.toml'])).toEqual(ALL_TRUE);
+  });
+
   it('skips everything for a docs-only diff', () => {
     expect(classifyChangedArea(['README.md', 'docs/guide.md'])).toEqual(
       ALL_FALSE,
@@ -186,9 +191,7 @@ describe('diffedChangedArea', () => {
   });
 
   it('falls back to the full suite when the diff fails', () => {
-    const warnSpy = jest
-      .spyOn(console, 'warn')
-      .mockImplementation(jest.fn());
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(jest.fn());
     const execSync = jest.fn().mockImplementation(() => {
       throw new Error('no base');
     });
@@ -232,14 +235,20 @@ describe('runDiscoverChangedAreaCli', () => {
     const stdoutSpy = jest
       .spyOn(process.stdout, 'write')
       .mockImplementation(() => true);
-    const execSync = jest.fn().mockReturnValue('packages/web/src/a.tsx\0');
+    const execSync = jest
+      .fn()
+      .mockReturnValue('packages/server/src/index.ts\0');
     runDiscoverChangedAreaCli(
       {execSync},
       ['node', 'script', '--base', 'origin/master'],
       {GITHUB_HEAD_REF: 'feat/x'},
     );
     const output = stdoutSpy.mock.calls.map(call => String(call[0])).join('');
-    expect(output).toContain('run-review-app=true');
+    expect(execSync).toHaveBeenCalledWith(
+      expect.stringContaining('origin/master..HEAD'),
+      expect.anything(),
+    );
+    expect(output).toContain('run-review-app=false');
     stdoutSpy.mockRestore();
   });
 });

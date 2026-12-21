@@ -46,6 +46,16 @@ const SELF_TOUCH_PREFIXES = [
 
 const PLAYWRIGHT_SPEC_PREFIX = 'packages/web/e2e';
 
+// Deployment inputs are exempt from affectedFiles' ignore policy:
+// the Dockerfile builds the review app and fly.toml configures it,
+// so a diff touching only one of them must still deploy (before
+// #1331 the review job admitted such PRs).
+const isDeploymentInputFile = (relPath: string): boolean =>
+  relPath === 'Dockerfile' || relPath === 'fly.toml';
+
+const isEffectiveFile = (relPath: string): boolean =>
+  !isIgnoredFile(relPath) || isDeploymentInputFile(relPath);
+
 export const isTestOnlyFile = (relPath: string): boolean => {
   // Stories are the Chromatic input — never test-only, even though
   // they sit next to tests.
@@ -93,7 +103,7 @@ export const classifyChangedArea = (
   if (changedFiles.some(file => isRootManifestFile(file))) {
     return changedAreaResult(true);
   }
-  const effective = changedFiles.filter(file => !isIgnoredFile(file));
+  const effective = changedFiles.filter(file => isEffectiveFile(file));
   if (effective.length === 0) {
     return changedAreaResult(false);
   }

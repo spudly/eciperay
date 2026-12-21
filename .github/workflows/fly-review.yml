@@ -32,6 +32,10 @@ env:
 jobs:
   scope:
     name: Discover changed area
+    # Close cleanup must not depend on scope discovery: the scope
+    # job is skipped for closed events and the review_app job's
+    # condition admits the closed path regardless of scope's result.
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -52,6 +56,11 @@ jobs:
 
       - name: Fetch base branch
         if: github.event_name == 'pull_request'
+        # Nonfatal: a failed fetch must fail open — the discover
+        # script's diff then throws and it falls back to the full
+        # suite, instead of the scope job failing and every gated
+        # job skipping (the false-skip direction).
+        continue-on-error: true
         env:
           BASE_REF: ${{ github.base_ref }}
         run:
@@ -79,11 +88,13 @@ jobs:
     # the preview serves. The closed path is NEVER scope-gated — a
     # PR that deployed on an early push must still destroy its app
     # when it closes, whatever its later pushes touched.
-    if:
+    if: |
+      always() &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
-      (github.event.action == 'closed' || needs.scope.outputs.run-review-app ==
-      'true')
+      (github.event.action == 'closed' ||
+      (needs.scope.result == 'success' &&
+      needs.scope.outputs.run-review-app == 'true'))
     concurrency:
       group: pr-${{ github.event.number }}
     environment:
