@@ -9,19 +9,42 @@ import {
   type MealFormIngredient,
 } from '@eciperay/client';
 import {useLingui} from '@lingui/react';
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import {useEffect, useRef, useState} from 'react';
+import {
+  QueryErrorResetBoundary,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
+import {Suspense, useEffect, useRef, useState} from 'react';
 import {useNavigate, useParams} from 'react-router-dom';
 
+import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
 import {RouteErrorView} from '../components/RouteErrorView.js';
 import {eciperay} from '../lib/api.js';
 
 type SelectedRecipe = {id: string; label: string; servings: number};
 
-export const MealEditPage = () => {
+type Meal = Awaited<ReturnType<typeof eciperay.meals.get>>;
+
+type MealEditFormProps = {
+  mealId: string;
+  isEdit: boolean;
+  meal: Meal | undefined;
+};
+
+/**
+ * The meal form itself: the form state, the hydration effect,
+ * the recipe search, and the save mutation stay here (mutations,
+ * forms, and interactive search have nothing to suspend on —
+ * #1229 reads only). The search query keeps its `enabled` gate
+ * on the debounced text: it is an interactive picker fetch, not
+ * a page read. Its meal arrives from the caller's settled
+ * suspense read in edit mode (undefined when creating), so the
+ * view never renders in a loading state from this component.
+ */
+const MealEditForm = ({mealId, isEdit, meal}: MealEditFormProps) => {
   const {i18n} = useLingui();
-  const {mealId = ''} = useParams();
-  const isEdit = mealId.length > 0;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -53,16 +76,6 @@ export const MealEditPage = () => {
   const [formError, setFormError] = useState<string | null>(null);
   const [searchText, setSearchText] = useState('');
   const debouncedSearch = useDebouncedValue(searchText);
-
-  const {
-    data: meal,
-    isLoading: mealLoading,
-    error: mealError,
-  } = useQuery({
-    queryKey: queryKeys.meal(mealId),
-    queryFn: () => eciperay.meals.get(mealId),
-    enabled: isEdit,
-  });
 
   const {
     data: searchResults = [],
@@ -154,25 +167,6 @@ export const MealEditPage = () => {
     }));
   };
 
-  // A failed initial load in edit mode must not leave an empty,
-  // saveable form: the save is a full replace, so submitting it would
-  // wipe the meal's stored recipes and ingredients. Show the load
-  // error instead — there is nothing safe to edit until the meal
-  // loads. (Create mode has no load and is unaffected.) A failed
-  // background refetch is different: the cached meal is still present,
-  // so keep the form (and its edits) rather than hiding it.
-  if (isEdit && mealError && !meal) {
-    return (
-      <RouteErrorView
-        isNotFound={
-          mealError instanceof Error &&
-          (mealError.message === 'Meal not found' ||
-            mealError.message.startsWith('API error 404'))
-        }
-      />
-    );
-  }
-
   const handleRemoveRecipe = (recipeId: string) => {
     setSelectedRecipes(previous =>
       previous.filter(recipe => recipe.id !== recipeId),
@@ -181,7 +175,7 @@ export const MealEditPage = () => {
 
   return (
     <MealFormPageView
-      loading={isEdit && mealLoading}
+      loading={false}
       title={title}
         notes={notes}
         searchText={searchText}
@@ -270,5 +264,122 @@ export const MealEditPage = () => {
           saveMutation.mutate();
         }}
     />
+  );
+};
+
+/* c8 ignore next -- the loading view renders only the DS page's loading skeleton, which never invokes these callbacks */
+const noopFieldChange = () => undefined;
+
+/**
+ * The form's loading state: the DS page's loading skeleton,
+ * rendered as the Suspense fallback while the meal read is in
+ * flight, exactly as the old `mealLoading` gate presented it.
+ */
+const MealEditLoadingView = () => (
+  <MealFormPageView
+    loading
+    title=""
+    notes=""
+    searchText=""
+    searchResults={[]}
+    selectedRecipes={[]}
+    servingsByRecipeId={{}}
+    ingredients={[]}
+    isSaving={false}
+    error={null}
+    onTitleChange={noopFieldChange}
+    onNotesChange={noopFieldChange}
+    onSearchTextChange={noopFieldChange}
+    onSelectRecipe={noopFieldChange}
+    onRemoveRecipe={noopFieldChange}
+    onServingsChange={noopFieldChange}
+    onAddIngredient={noopFieldChange}
+    onRemoveIngredient={noopFieldChange}
+    onIngredientChange={noopFieldChange}
+    onSubmit={noopFieldChange}
+  />
+);
+
+type MealEditEditContentProps = {
+  mealId: string;
+};
+
+/**
+ * The edit variant's data section (#1229 tranche 11): the meal
+ * read, converted to `useSuspenseQuery`. The old
+ * `enabled: isEdit` gate is restructured, not swapped: the host
+ * renders this content component only on the edit route (a
+ * conditionally rendered child), so the hook itself is ungated.
+ * A failure throws to the section's QueryErrorBoundary in the
+ * host instead of the old empty form rendering over a failed
+ * load — a failed initial load must not leave an empty, saveable
+ * form, because the save is a full replace that would wipe the
+ * meal's stored recipes and ingredients. A failed background
+ * refetch does not throw (the suspense hook throws only when
+ * the query has no data), so the form and its edits stay, as
+ * before.
+ */
+const MealEditEditContent = ({mealId}: MealEditEditContentProps) => {
+  const {data: meal} = useSuspenseQuery({
+    queryKey: queryKeys.meal(mealId),
+    queryFn: () => eciperay.meals.get(mealId),
+  });
+
+  return <MealEditForm mealId={mealId} isEdit meal={meal} />;
+};
+
+// The meals routes answer a missing meal with 404 and
+// `{error: 'Meal not found'}`, which the API client throws as
+// that message (a body without an `error` field falls back to
+// `API error <status>:`); either shape reads as not found.
+const isMealNotFoundError = (error: unknown): boolean =>
+  error instanceof Error &&
+  (error.message === 'Meal not found' ||
+    error.message.startsWith('API error 404'));
+
+export const MealEditPage = () => {
+  const {mealId = ''} = useParams();
+  const isEdit = mealId.length > 0;
+  const queryClient = useQueryClient();
+
+  // Create mode has no page read at all (the recipe search is an
+  // interactive picker fetch, kept gated in the form), so the
+  // form renders directly, with no boundary to suspend under.
+  if (!isEdit) {
+    return <MealEditForm mealId="" isEdit={false} meal={undefined} />;
+  }
+
+  return (
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={retry => {
+            // The boundary's fallback receives only the retry,
+            // so the not-found distinction is read off the
+            // failed meal query's cached error (the host owns
+            // the query key): a 404 is an answer — the meal does
+            // not exist — while any other failure is transient
+            // and offers the retry.
+            const error = queryClient.getQueryState(
+              queryKeys.meal(mealId),
+            )?.error;
+            if (isMealNotFoundError(error)) {
+              return <RouteErrorView isNotFound />;
+            }
+            return (
+              <RouteErrorView
+                isNotFound={false}
+                action={{label: 'Try again', onPress: retry}}
+              />
+            );
+          }}
+        >
+          <Suspense fallback={<MealEditLoadingView />}>
+            <MealEditEditContent mealId={mealId} />
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
   );
 };

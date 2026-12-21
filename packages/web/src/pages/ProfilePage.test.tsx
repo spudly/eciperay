@@ -664,11 +664,37 @@ describe('ProfilePage subscription section', () => {
   });
 
   test('shows an error when the entitlement fails to load', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     vi.spyOn(eciperay.account, 'getEntitlement').mockRejectedValue(
       new Error('boom'),
     );
     await renderWithProviders(<ProfilePage />, {withAuth: false});
     expect(await screen.findByText('boom')).toBeInTheDocument();
+    consoleError.mockRestore();
+  });
+
+  test('shows a refetch error alongside the cached plan when a focus refetch fails', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const getEntitlement = vi
+      .spyOn(eciperay.account, 'getEntitlement')
+      .mockResolvedValueOnce(plusEntitlement)
+      .mockRejectedValue(new Error('refetch boom'));
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+    expect(await screen.findByText('Plus plan')).toBeInTheDocument();
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(await screen.findByText('refetch boom')).toBeInTheDocument();
+    expect(screen.getByText('Plus plan')).toBeInTheDocument();
+    expect(getEntitlement.mock.calls.length).toBeGreaterThanOrEqual(2);
+    consoleError.mockRestore();
   });
 
   test('shows an error and closes the pre-opened tab when the portal link fails', async () => {
@@ -959,6 +985,11 @@ describe('ProfilePage author display section (#666)', () => {
   });
 
   test('shows an error when author display settings fail to load', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     vi.spyOn(eciperay.account, 'getAuthorDisplay').mockRejectedValue(
       new Error('author offline'),
     );
@@ -968,6 +999,7 @@ describe('ProfilePage author display section (#666)', () => {
         /Could not load your author display settings: author offline/,
       ),
     ).toBeInTheDocument();
+    consoleError.mockRestore();
   });
 
   test('toggling the checkbox is included in the saved settings', async () => {
@@ -1164,6 +1196,11 @@ describe('ProfilePage family sharing section (#666)', () => {
   });
 
   test('does not show the empty state when the initial load fails', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     vi.spyOn(eciperay.account, 'listFamilySharing').mockRejectedValue(
       new Error('offline'),
     );
@@ -1177,6 +1214,7 @@ describe('ProfilePage family sharing section (#666)', () => {
         'You have not designated anyone for family sharing yet.',
       ),
     ).not.toBeInTheDocument();
+    consoleError.mockRestore();
   });
 
   test('clears the previous error when the email is edited', async () => {
@@ -1302,6 +1340,11 @@ describe('ProfilePage show-less section (#666)', () => {
   });
 
   test('shows an error when the show-less list fails to load', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     vi.spyOn(eciperay.discovery, 'listShowLess').mockRejectedValue(
       new Error('show less offline'),
     );
@@ -1312,6 +1355,7 @@ describe('ProfilePage show-less section (#666)', () => {
         /Could not load your show-less list: show less offline/,
       ),
     ).toBeInTheDocument();
+    consoleError.mockRestore();
   });
 });
 
@@ -1409,6 +1453,11 @@ describe('ProfilePage hidden recipes section (#794 R1)', () => {
   });
 
   test('shows an error when the hidden list fails to load', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     vi.spyOn(eciperay.discovery, 'listHidden').mockRejectedValue(
       new Error('hidden offline'),
     );
@@ -1419,6 +1468,7 @@ describe('ProfilePage hidden recipes section (#794 R1)', () => {
         /Could not load your hidden recipes: hidden offline/,
       ),
     ).toBeInTheDocument();
+    consoleError.mockRestore();
   });
 
   test('shows the empty state when no recipes are hidden', async () => {
@@ -1428,5 +1478,57 @@ describe('ProfilePage hidden recipes section (#794 R1)', () => {
     expect(
       await screen.findByText(/hidden any recipes yet/),
     ).toBeInTheDocument();
+  });
+});
+
+describe('ProfilePage export picker load failure (#1229 tranche 8)', () => {
+  beforeEach(() => {
+    mockUseAuth.mockReturnValue({
+      session: {user: {email: 'test@example.com'}},
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test('shows the empty picker message when the recipe list fails to load', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    vi.spyOn(eciperay.recipes, 'listAll').mockRejectedValue(
+      new Error('list offline'),
+    );
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+    expect(
+      await screen.findByText('No recipes match that search.'),
+    ).toBeInTheDocument();
+    consoleError.mockRestore();
+  });
+
+  test('select all and clear in the failed-list picker act on the empty set', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    vi.spyOn(eciperay.recipes, 'listAll').mockRejectedValue(
+      new Error('list offline'),
+    );
+    await renderWithProviders(<ProfilePage />, {withAuth: false});
+    expect(
+      await screen.findByText('No recipes match that search.'),
+    ).toBeInTheDocument();
+    // The empty picker renders these buttons with pointer-events
+    // disabled, so dispatch the clicks directly.
+    fireEvent.click(screen.getByRole('button', {name: 'Select all'}));
+    expect(
+      screen.getByRole('button', {name: /Export selected \(0\)/i}),
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', {name: 'Clear selection'}));
+    expect(
+      screen.getByRole('button', {name: /Export selected \(0\)/i}),
+    ).toBeDisabled();
+    consoleError.mockRestore();
   });
 });

@@ -23,10 +23,14 @@ import type {
 } from '@eciperay/types';
 import {useLingui} from '@lingui/react';
 import {tagColorNameForHex} from '@spudly/ui';
-import {useQuery} from '@tanstack/react-query';
-import {useState} from 'react';
+import {
+  QueryErrorResetBoundary,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
+import {Suspense, useState, type ReactNode} from 'react';
 
 import {PrintRecipeSheet} from '../components/PrintRecipeSheet.js';
+import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
 import {eciperay} from '../lib/api.js';
 
 /**
@@ -104,6 +108,45 @@ const deriveScaleValue = (
     : String(preset);
 };
 
+type Substitutions = Awaited<
+  ReturnType<typeof eciperay.ai.substitutions>
+>;
+
+/**
+ * The substitutions read (#1229 tranche 13): the missing-ingredient
+ * lookup, converted to `useSuspenseQuery`. The old query was gated
+ * twice — `enabled: missingNames.length > 0 && Boolean(session)` —
+ * and a gated query cannot be a suspense query, so the gate is
+ * restructured, not swapped: the host renders this content
+ * component only when at least one ingredient is marked missing AND
+ * a session exists (a conditionally rendered child, following the
+ * VersionRecipeContent pattern in CookingModeHost), so the hook
+ * itself is ungated. It renders through a render prop so the host
+ * above the boundary keeps every other section — and all of the
+ * page's interactive state — mounted while this read is in flight:
+ * the host's Suspense fallback is the same page with the section's
+ * loading flag set, exactly as the old `isFetching` flag behaved.
+ */
+const SubstitutionsContent = ({
+  recipeId,
+  missingNames,
+  children,
+}: {
+  recipeId: string;
+  missingNames: string[];
+  children: (
+    substitutions: Substitutions,
+    isFetching: boolean,
+  ) => ReactNode;
+}) => {
+  const {data: substitutions, isFetching} = useSuspenseQuery({
+    queryKey: [...queryKeys.recipe(recipeId), 'substitutions', missingNames],
+    queryFn: () => eciperay.ai.substitutions(recipeId, missingNames),
+  });
+
+  return <>{children(substitutions, isFetching)}</>;
+};
+
 export const RecipeGuestHost = ({
   recipe,
   isImagePending = false,
@@ -167,15 +210,13 @@ export const RecipeGuestHost = ({
   const missingNames = recipe.ingredients
     .filter(ingredient => missingIds.has(ingredient.id))
     .map(ingredient => ingredient.name);
-  const {data: substitutions = [], isFetching: isLoadingSubstitutions} =
-    useQuery({
-      queryKey: [...queryKeys.recipe(id), 'substitutions', missingNames],
-      queryFn: () => eciperay.ai.substitutions(id, missingNames),
-      // The substitutions endpoint requires an account: a signed-out
-      // visitor can still mark ingredients missing, but the lookup
-      // stays off rather than firing a request that can only 401.
-      enabled: missingNames.length > 0 && Boolean(session),
-    });
+  // The substitutions endpoint requires an account: a signed-out
+  // visitor can still mark ingredients missing, but the lookup
+  // stays off rather than firing a request that can only 401 — the
+  // host renders SubstitutionsContent only when this holds (see its
+  // doc comment), so the suspense hook inside it stays ungated.
+  const shouldFetchSubstitutions =
+    missingNames.length > 0 && Boolean(session);
 
   const baseServings = recipe.servings;
   const currentServings = servings ?? baseServings;
@@ -198,7 +239,21 @@ export const RecipeGuestHost = ({
     personalRating: session ? (viewerRating ?? null) : null,
   };
 
-  return (
+  // The guest page, parameterized by the substitutions read so the
+  // read's boundaries below can render this same page in its
+  // loading and empty states. Every hook and piece of interactive
+  // state (servings/scale, the missing set, the comments props from
+  // the shared hook) lives in this host, above those boundaries, so
+  // a suspending or failed substitutions lookup never unmounts
+  // them. The comments read itself does not convert in this
+  // tranche: it lives in useRecipeCommentsProps, a hook shared with
+  // native in @eciperay/client whose props also carry the draft
+  // state and mutations — the #1229 constraint keeps shared hooks
+  // gated unless a conversion is verified on native.
+  const renderPage = (
+    substitutions: Substitutions,
+    isLoadingSubstitutions: boolean,
+  ) => (
     <>
       {/* Browser print (#1065): the print-only sheet, mirroring the
           owner host — Ctrl+P prints the clean recipe format instead
@@ -292,5 +347,41 @@ export const RecipeGuestHost = ({
       comments={commentsProps}
       />
     </>
+  );
+
+  // No lookup to run (nothing marked missing, or signed out): the
+  // page renders directly with an empty, settled substitutions
+  // section, as the old gated query's disabled state did.
+  if (!shouldFetchSubstitutions) {
+    return renderPage([], false);
+  }
+
+  // The lookup runs as the conditionally rendered SubstitutionsContent
+  // child, under its own Suspense + error boundary pair for the
+  // substitutions section — never a page-level boundary in effect:
+  // both fallbacks render this same page, the Suspense fallback with
+  // the section's loading flag set (the old isFetching state) and
+  // the error fallback with an empty section (the old failed query
+  // left data empty and rendered no error UI; a later change to the
+  // missing set remounts the boundary under a new key and retries
+  // with the new lookup). The boundary is keyed by the missing set
+  // for exactly that remount.
+  return (
+    <QueryErrorResetBoundary key={missingNames.join('\u0000')}>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={() => renderPage([], false)}
+        >
+          <Suspense fallback={renderPage([], true)}>
+            <SubstitutionsContent recipeId={id} missingNames={missingNames}>
+              {(substitutions, isFetching) =>
+                renderPage(substitutions, isFetching)
+              }
+            </SubstitutionsContent>
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
   );
 };

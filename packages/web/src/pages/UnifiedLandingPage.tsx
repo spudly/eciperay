@@ -18,12 +18,24 @@ import {
   UNIFIED_LANDING_TODAYS_MEAL_PLAN_TITLE,
   UnifiedLandingPage as UnifiedLandingPageView,
   useAnalyticsLogger,
+  type HomeTodaysMealPlan,
 } from '@eciperay/client';
-import type {CookLogInput, RecipeDetail} from '@eciperay/types';
+import type {
+  CookLogInput,
+  PublicRecipeDiscoveryItem,
+  RecipeDetail,
+} from '@eciperay/types';
 import {useLingui} from '@lingui/react';
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import {useEffect, useRef, useState} from 'react';
+import {
+  QueryErrorResetBoundary,
+  useMutation,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
+import {Suspense, useEffect, useRef, useState} from 'react';
 
+import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
+import {RouteErrorView} from '../components/RouteErrorView.js';
 import {StaticPageHead} from '../components/StaticPageHead.js';
 import {eciperay} from '../lib/api.js';
 import {recipeViewHistoryStorage} from '../lib/recipeViewHistoryStorage.js';
@@ -68,40 +80,33 @@ export type UnifiedLandingPageProps = {
   variant: 'guest' | 'signed-in';
 };
 
-export const UnifiedLandingPage = ({variant}: UnifiedLandingPageProps) => {
+type UnifiedLandingViewProps = UnifiedLandingPageProps & {
+  railRecipes: PublicRecipeDiscoveryItem[];
+  recentRecipes: RecipeDetail[];
+  todaysMealPlan: HomeTodaysMealPlan | null;
+  loadingRail: boolean;
+  loadingRecent: boolean;
+};
+
+/**
+ * The landing view itself: copy, item mappings, and the cook-log
+ * composition over already-loaded data. The data arrives from the
+ * suspense content components below (or, while a read is in
+ * flight, from the Suspense fallback's empty + loading stand-in),
+ * so this component owns no reads — the cook-log mutation and its
+ * open-form state stay here (interactive state does not convert,
+ * #1229).
+ */
+const UnifiedLandingView = ({
+  variant,
+  railRecipes,
+  recentRecipes,
+  todaysMealPlan,
+  loadingRail,
+  loadingRecent,
+}: UnifiedLandingViewProps) => {
   const {i18n} = useLingui();
   const isSignedIn = variant === 'signed-in';
-  const analyticsLogger = useAnalyticsLogger();
-  const logHistoryPruneFailure = (error: unknown) => {
-    analyticsLogger.warn('failed to prune a missing recipe from view history', {
-      error: error instanceof Error ? error.message : String(error),
-    });
-  };
-
-  // The shared public rail: the same fetch for both variants.
-  const {data: railRecipes = [], isLoading: railLoading} = useQuery(
-    homeRecipeRailQueryOptions(params => eciperay.recipes.listPublic(params)),
-  );
-
-  // The signed-in lead's personalized slices (never fetched for
-  // guests: both queries stay disabled in the guest variant).
-  const {data: recentRecipes = [], isLoading: recentLoading} = useQuery({
-    ...homeRecentlyViewedRecipesQueryOptions(
-      id => eciperay.recipes.get(id),
-      recipeViewHistoryStorage,
-      logHistoryPruneFailure,
-    ),
-    enabled: isSignedIn,
-  });
-  const today = new Date().toISOString().slice(0, 10);
-  const {data: todaysMealPlan = null} = useQuery({
-    ...homeTodaysMealPlanQueryOptions(
-      () => eciperay.mealPlans.list(),
-      id => eciperay.mealPlans.get(id),
-      today,
-    ),
-    enabled: isSignedIn,
-  });
 
   // The cook-log form for a recent row whose stars were pressed
   // (#532): the DS page renders the form itself (its light
@@ -208,7 +213,7 @@ export const UnifiedLandingPage = ({variant}: UnifiedLandingPageProps) => {
           rating: getDisplayRating(recipe),
           imageUrl: resizedImageUrl(recipe.imageUrl, 400),
         }))}
-        loadingRecent={recentLoading}
+        loadingRecent={loadingRecent}
         onLogCookPress={recipeId => {
           openFormSessionRef.current += 1;
           setOpenCookLogId(recipeId);
@@ -251,7 +256,7 @@ export const UnifiedLandingPage = ({variant}: UnifiedLandingPageProps) => {
         }
         recipeRailTitle={UNIFIED_LANDING_RAIL_TITLE}
         recipeRailEmptyMessage={UNIFIED_LANDING_RAIL_EMPTY_MESSAGE}
-        loadingRecipeRail={railLoading}
+        loadingRecipeRail={loadingRail}
         recipeRail={railRecipes.map(recipe => ({
           id: recipe.id,
           slug: recipe.slug,
@@ -268,5 +273,123 @@ export const UnifiedLandingPage = ({variant}: UnifiedLandingPageProps) => {
         features={UNIFIED_LANDING_FEATURES}
       />
     </>
+  );
+};
+
+/**
+ * The guest content (#1229 tranche 5): the shared public rail read,
+ * converted to `useSuspenseQuery`. Guests fetch nothing else, so
+ * this component — rendered only for the guest variant — calls the
+ * one ungated hook; the signed-in personalized reads live in their
+ * own component below. A failure throws to the section's
+ * QueryErrorBoundary in the host instead of the old silent empty
+ * rail.
+ */
+const GuestLandingContent = () => {
+  const {data: railRecipes} = useSuspenseQuery(
+    homeRecipeRailQueryOptions(params => eciperay.recipes.listPublic(params)),
+  );
+
+  return (
+    <UnifiedLandingView
+      variant="guest"
+      railRecipes={railRecipes}
+      recentRecipes={[]}
+      todaysMealPlan={null}
+      loadingRail={false}
+      loadingRecent={false}
+    />
+  );
+};
+
+/**
+ * The signed-in content (#1229 tranche 5): the shared public rail
+ * plus the personalized lead's two reads, converted to
+ * `useSuspenseQuery`. The old `enabled: isSignedIn` gates are
+ * restructured, not swapped (#1229 constraint: no gated suspense
+ * queries) — this component renders only in the signed-in variant
+ * (a conditionally rendered child), so its hooks are ungated. The
+ * recently-viewed query keeps its per-recipe pruning contract (its
+ * queryFn swallows a missing recipe's failure and prunes it from
+ * history instead of rejecting), so only a rail or meal-plan
+ * failure reaches the host's QueryErrorBoundary.
+ */
+const SignedInLandingContent = () => {
+  const analyticsLogger = useAnalyticsLogger();
+  const logHistoryPruneFailure = (error: unknown) => {
+    analyticsLogger.warn('failed to prune a missing recipe from view history', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  };
+
+  const {data: railRecipes} = useSuspenseQuery(
+    homeRecipeRailQueryOptions(params => eciperay.recipes.listPublic(params)),
+  );
+  const {data: recentRecipes} = useSuspenseQuery(
+    homeRecentlyViewedRecipesQueryOptions(
+      id => eciperay.recipes.get(id),
+      recipeViewHistoryStorage,
+      logHistoryPruneFailure,
+    ),
+  );
+  const today = new Date().toISOString().slice(0, 10);
+  const {data: todaysMealPlan} = useSuspenseQuery(
+    homeTodaysMealPlanQueryOptions(
+      () => eciperay.mealPlans.list(),
+      id => eciperay.mealPlans.get(id),
+      today,
+    ),
+  );
+
+  return (
+    <UnifiedLandingView
+      variant="signed-in"
+      railRecipes={railRecipes}
+      recentRecipes={recentRecipes}
+      todaysMealPlan={todaysMealPlan}
+      loadingRail={false}
+      loadingRecent={false}
+    />
+  );
+};
+
+export const UnifiedLandingPage = ({variant}: UnifiedLandingPageProps) => {
+  const isSignedIn = variant === 'signed-in';
+
+  return (
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={retry => (
+            <RouteErrorView
+              isNotFound={false}
+              action={{label: 'Try again', onPress: retry}}
+            />
+          )}
+        >
+          {/* The DS page is one section (it renders both variants
+              from the one view), so the host's one boundary covers
+              the section, and the Suspense fallback renders the
+              view in its loading state — empty lists with the
+              loading flags on — exactly as the old isLoading gates
+              presented it while the reads were in flight. */}
+          <Suspense
+            fallback={
+              <UnifiedLandingView
+                variant={variant}
+                railRecipes={[]}
+                recentRecipes={[]}
+                todaysMealPlan={null}
+                loadingRail
+                loadingRecent={isSignedIn}
+              />
+            }
+          >
+            {isSignedIn ? <SignedInLandingContent /> : <GuestLandingContent />}
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
   );
 };

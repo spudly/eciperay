@@ -67,9 +67,17 @@ describe('CookingModeHost', () => {
     // reachable in that window, or a submit posts to an empty-version URL.
     expect(screen.queryByText('Done')).not.toBeInTheDocument();
     expect(screen.queryByText('How did it go?')).not.toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByText('Mix dry ingredients')).toBeInTheDocument();
-    });
+    // The 500ms MSW delay above consumes half of waitFor's default 1s
+    // timeout before the recipe can render at all; under full-suite load
+    // the remaining budget is too small and this flaked on master (#1365).
+    // The product flow is correct — give the post-load render the same
+    // explicit timeout other delayed tests in this package use.
+    await waitFor(
+      () => {
+        expect(screen.getByText('Mix dry ingredients')).toBeInTheDocument();
+      },
+      {timeout: 5000},
+    );
     expect(screen.getByText('Done')).toBeInTheDocument();
   });
 

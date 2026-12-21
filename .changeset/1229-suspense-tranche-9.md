@@ -1,0 +1,5 @@
+---
+"@eciperay/web": patch
+---
+
+Convert the edit-version host's reads to `useSuspenseQuery` (#1229 tranche 9 — the deferred Option B Suspense conversion from #984): the version read moves into a content component under a fine-grained `Suspense` + `QueryErrorBoundary` pair, with the old route-param `enabled` gate restructured as a conditionally rendered child (the host renders nothing when the route carries no recipe or version id), so a failed fetch now shows the section's error view with a Try again retry instead of rendering nothing forever. The dependent parent-version read — its id comes from the loaded version's `derivedFromVersionId`, so it cannot be a gated suspense query — is restructured as its own conditionally rendered child under its own `Suspense` + `QueryErrorBoundary` pair (the CookingModeHost precedent), rendered only when the loaded version carries a parent id; non-derived versions render straight from the loaded version exactly as the old disabled parent query left them.
