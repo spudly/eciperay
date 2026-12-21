@@ -11,14 +11,14 @@ import {
 } from './affectedFiles.ts';
 
 /**
- * Changed-area classification for the expensive visual/e2e/review
- * workflows (#1331): Chromatic web, Chromatic RN, Playwright, and the
- * Fly review app. One shared verdict, exposed as four named outputs
- * so a future per-workflow rule can diverge without a new classifier.
+ * Changed-area classification for the expensive visual/e2e/review workflows
+ * (#1331): Chromatic web, Chromatic RN, Playwright, and the Fly review app. One
+ * shared verdict, exposed as four named outputs so a future per-workflow rule
+ * can diverge without a new classifier.
  *
  * Fail-open at every step: anything the classifier does not positively
- * recognise as unrenderable returns "run everything" — a false run
- * costs wall-clock, a false skip silently removes a visual check.
+ * recognise as unrenderable returns "run everything" — a false run costs
+ * wall-clock, a false skip silently removes a visual check.
  */
 
 export type ChangedAreaResult = {

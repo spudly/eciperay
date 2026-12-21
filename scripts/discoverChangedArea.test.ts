@@ -70,7 +70,10 @@ describe('classifyChangedArea', () => {
       ALL_TRUE,
     );
     expect(
-      classifyChangedArea(['packages/server/src/a.test.ts'], 'changeset-release/master'),
+      classifyChangedArea(
+        ['packages/server/src/a.test.ts'],
+        'changeset-release/master',
+      ),
     ).toEqual(ALL_TRUE);
   });
 
@@ -80,11 +83,13 @@ describe('classifyChangedArea', () => {
 
   it('runs everything when workflows, actions, or github scripts change', () => {
     expect(classifyChangedArea(['.github/workflows/ci.yml'])).toEqual(ALL_TRUE);
-    expect(classifyChangedArea(['.github/actions/ci-setup/action.yml'])).toEqual(
-      ALL_TRUE,
-    );
     expect(
-      classifyChangedArea(['.github/scripts/disable-posthog-upload.init.gradle']),
+      classifyChangedArea(['.github/actions/ci-setup/action.yml']),
+    ).toEqual(ALL_TRUE);
+    expect(
+      classifyChangedArea([
+        '.github/scripts/disable-posthog-upload.init.gradle',
+      ]),
     ).toEqual(ALL_TRUE);
   });
 

@@ -82,8 +82,8 @@ jobs:
     if:
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
-      (github.event.action == 'closed' ||
-      needs.scope.outputs.run-review-app == 'true')
+      (github.event.action == 'closed' || needs.scope.outputs.run-review-app ==
+      'true')
     concurrency:
       group: pr-${{ github.event.number }}
     environment:
