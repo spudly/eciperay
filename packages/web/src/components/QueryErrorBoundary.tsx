@@ -7,9 +7,13 @@ export type QueryErrorBoundaryProps = {
   /**
    * Rendered instead of the children after the boundary catches an
    * error (a suspense query's thrown failure, #1229). Receives the
-   * retry that clears the caught error and remounts the children.
+   * retry that clears the caught error and remounts the children,
+   * and the caught error itself — hosts that render an error prop
+   * use the error that actually tripped the boundary rather than
+   * re-reading it from the query cache, whose entry can already be
+   * gone (or never have held this throw) by fallback time.
    */
-  fallback: (retry: () => void) => React.ReactNode;
+  fallback: (retry: () => void, error: Error) => React.ReactNode;
   /**
    * Called on retry, before the children remount. Hosts pass
    * `QueryErrorResetBoundary`'s reset so the failed query is cleared
@@ -44,7 +48,7 @@ export class QueryErrorBoundary extends React.Component<
 
   override render() {
     if (this.state.error) {
-      return this.props.fallback(this.retry);
+      return this.props.fallback(this.retry, this.state.error);
     }
     return this.props.children;
   }

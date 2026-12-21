@@ -312,9 +312,13 @@ describe('AdminUsersHost (#978)', () => {
     // test QueryClient's gcTime: 0 dropped the settled current-user
     // entry while the boundary showed its fallback, and the session
     // key settles in the same window) — allow longer than the
-    // default findBy timeout for the rows to land.
+    // default findBy timeout for the rows to land. The earlier 5s
+    // window still expired under full-suite CI load (run
+    // 50677142112: the test failed at 5.2s with the recovery still
+    // in flight, while standalone it passes in ~3.4s), so the
+    // window is 10s — still inside the suite's 15s testTimeout.
     expect(
-      await screen.findByText('Melody Sorensen', {}, {timeout: 5000}),
+      await screen.findByText('Melody Sorensen', {}, {timeout: 10000}),
     ).toBeInTheDocument();
     expect(calls).toBeGreaterThanOrEqual(2);
     consoleError.mockRestore();
