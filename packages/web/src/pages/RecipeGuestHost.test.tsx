@@ -142,6 +142,31 @@ describe('RecipeGuestHost (#798 tranche A)', () => {
     });
   });
 
+  test('keeps the page rendered when the substitutions lookup fails', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    vi.spyOn(eciperay.ai, 'substitutions').mockRejectedValue(
+      new Error('substitutions unavailable'),
+    );
+    await renderGuest();
+    expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByText(/2 cups Flour/));
+    // The old gated query left the section empty on failure and
+    // rendered no error UI; the suspense conversion's error
+    // boundary fallback preserves that — the page (and the marked
+    // ingredient's hint) stays, with no suggestions panel.
+    expect(
+      await screen.findByText(/Tap an ingredient to mark it missing/),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    expect(screen.queryByText('Soy sauce, Miso')).not.toBeInTheDocument();
+    consoleError.mockRestore();
+  });
+
   test('marks ingredients missing without a substitutions lookup when signed out', async () => {
     const substitutions = vi.spyOn(eciperay.ai, 'substitutions');
     await renderGuest({}, {withAuth: false});
