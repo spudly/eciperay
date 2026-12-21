@@ -1,5 +1,6 @@
 import {queryKeys} from '@eciperay/client';
 import {act, fireEvent, screen, waitFor} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {http, HttpResponse} from 'msw';
 import {Route, Routes} from 'react-router-dom';
 import {vi} from 'vitest';
@@ -590,5 +591,65 @@ describe('MealEditPage', () => {
     // No saveable form: submitting an empty full-replace save would
     // wipe the meal's stored recipes and ingredients.
     expect(screen.queryByText('Save meal')).not.toBeInTheDocument();
+  });
+
+  test('a failed meal fetch shows the error view, and Try again recovers (#1229 tranche 11)', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    let fetches = 0;
+    server.use(
+      http.get(`http://localhost:8080/api/meals/${MEAL_ID}`, () => {
+        fetches += 1;
+        if (fetches === 1) {
+          return HttpResponse.json({error: 'boom'}, {status: 500});
+        }
+        return HttpResponse.json(makeMealDetail());
+      }),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meals/:mealId/edit"
+          element={<MealEditPage />}
+        />
+      </Routes>,
+      {route: `/meals/${MEAL_ID}/edit`},
+    );
+    expect(
+      await screen.findByText('Something went wrong'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Save meal')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText('Try again'));
+    await waitFor(() => {
+      expect(screen.getByText('Save meal')).toBeInTheDocument();
+    });
+    expect(fetches).toBe(2);
+    consoleError.mockRestore();
+  });
+
+  test('a missing meal shows the not-found view (#1229 tranche 11)', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    server.use(
+      http.get(`http://localhost:8080/api/meals/${MEAL_ID}`, () =>
+        HttpResponse.json({error: 'Meal not found'}, {status: 404}),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meals/:mealId/edit"
+          element={<MealEditPage />}
+        />
+      </Routes>,
+      {route: `/meals/${MEAL_ID}/edit`},
+    );
+    expect(await screen.findByText('Page not found')).toBeInTheDocument();
+    expect(screen.queryByText('Save meal')).not.toBeInTheDocument();
+    consoleError.mockRestore();
   });
 });
