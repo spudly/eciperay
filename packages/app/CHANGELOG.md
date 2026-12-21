@@ -1,5 +1,14 @@
 # @eciperay/app
 
+## 1.37.7
+
+### Patch Changes
+
+- Updated dependencies [324d084]
+- Updated dependencies [2eb1265]
+  - @eciperay/client@1.37.7
+  - @eciperay/types@1.37.7
+
 ## 1.37.6
 
 ### Patch Changes

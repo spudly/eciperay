@@ -1,5 +1,0 @@
----
-"@eciperay/web": patch
----
-
-Convert the profile host's reads to `useSuspenseQuery` (#1229 tranche 8 — the deferred Option B Suspense conversion from #984): the entitlement, author-display, show-less, hidden-recipes, family-sharing, and export-recipe-list reads each move into a per-section content component under its own fine-grained `Suspense` + `QueryErrorBoundary` pair — never one page-level boundary. Because the DS ProfilePage view is monolithic (every section crosses as a data prop), each section is a continuation: while its read is in flight the rest of the page renders with that section's loading prop, and when it fails the rest renders with that section's existing load-failed prop (the failed query's cached error read off the query cache, the tranche-7 precedent), preserving every section's prior loading and "Could not load…" contract. The entitlement's refetch error still surfaces alongside its cached data via a disabled observer on the same key, and the export picker's failed list read still settles as its empty message, as before.

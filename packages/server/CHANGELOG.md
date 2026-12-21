@@ -1,5 +1,35 @@
 # @eciperay/server
 
+## 1.37.7
+
+### Patch Changes
+
+- 324d084: URL imports now classify bot-challenge interstitials as a blocked
+  fetch (#1352): when a site answers the import fetch with a challenge page
+  instead of a refusal status (SiteGround's sgcaptcha "Robot Challenge"
+  meta-refresh, Cloudflare's "Just a moment" / challenge-platform pages, captcha
+  interstitial hosts, or a small challenge script/redirect stub), the import
+  fails with the existing fetch-failure copy ("We couldn't fetch that page — the
+  site may be blocking imports. Try pasting the recipe text instead.") instead
+  of the no-recipe-found message, and the response carries the machine-readable
+  `blocked_by_site` code. The client analytics vocabulary gains
+  `blocked_by_site` as a `recipe_import_failed` failure_kind (#1341), classified
+  from that code, so blocked imports are distinguishable from genuinely
+  recipe-less pages in PostHog.
+- 9fd9ada: Whole-fruit and whole-vegetable count ingredients now count toward
+  recipe nutrition (#1354): lines like "1 whole Navel orange" or "½ orange" that
+  carry no weight or volume unit resolve through a staple backstop of USDA
+  reference portions (a medium navel orange at 140 g, plus apple, banana, lemon,
+  lime, avocado, onion, and other common whole items, with size qualifiers
+  selecting the matching reference portion) when the matched source entry's
+  portion data misses. A whole item with no backstop entry still returns no
+  grams and surfaces as partial rather than inventing a weight.
+- Updated dependencies [324d084]
+- Updated dependencies [2eb1265]
+  - @eciperay/client@1.37.7
+  - @eciperay/mcp-server@1.37.7
+  - @eciperay/types@1.37.7
+
 ## 1.37.6
 
 ### Patch Changes
