@@ -12,9 +12,12 @@ name: React Native storybook (Chromatic)
 # Trigger model (Stephen, 2026-12-17 — mirrors the web model in
 # chromatic.yml, replacing the 2026-11-06 label-requested model):
 #
-# - Pull requests: EVERY PR from this repo builds and publishes
-#   its RN Storybook, so a viewable Storybook exists for every
-#   change. Regular PR builds are publish-only: the publish step
+# - Pull requests: every PR from this repo whose diff can render
+#   differently builds and publishes its RN Storybook (#1331: the
+#   scope job below skips both build jobs — reported skipped, not
+#   absent — for test-only and server-only diffs; the publish job
+#   then skips automatically through its needs). Regular PR
+#   builds are publish-only: the publish step
 #   passes --exit-once-uploaded, so the run exits as soon as the
 #   build is uploaded instead of waiting on snapshot results. No
 #   label, no gates.
@@ -90,7 +93,40 @@ on:
 # mid-flight.
 
 jobs:
+  scope:
+    name: Discover changed area
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      run-visual-web: ${{ steps.changed-area.outputs.run-visual-web }}
+      run-visual-rn: ${{ steps.changed-area.outputs.run-visual-rn }}
+      run-e2e: ${{ steps.changed-area.outputs.run-e2e }}
+      run-review-app: ${{ steps.changed-area.outputs.run-review-app }}
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+
+      - name: Fetch base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run:
+          git fetch --depth=1 origin
+          "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+
+      - name: Discover changed area
+        id: changed-area
+        run: npm run discover:changed-area
+
   chromatic-rn:
+    needs: scope
     name: Build RN Storybook artifact
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -109,7 +145,8 @@ jobs:
     # Manual workflow_dispatch runs are admitted outright.
     if: |
       github.event_name == 'workflow_dispatch' ||
-      github.event.pull_request.head.repo.full_name == github.repository
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.scope.outputs.run-visual-rn == 'true')
     env:
       # PACKAGES_READ_TOKEN, not GITHUB_TOKEN: installs in this
       # workflow began 403ing on the cross-repo @spudly/ui package
@@ -174,6 +211,7 @@ jobs:
           retention-days: 1
 
   chromatic-rn-ios:
+    needs: scope
     name: Build RN Storybook artifact (iOS)
     # macos-26 for its Xcode 26 default: the project's SPM
     # dependency posthog-ios declares Swift tools 6.2, which
@@ -192,7 +230,8 @@ jobs:
     # Same admission rule as the Android build job above.
     if: |
       github.event_name == 'workflow_dispatch' ||
-      github.event.pull_request.head.repo.full_name == github.repository
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.scope.outputs.run-visual-rn == 'true')
     env:
       # Same token choice as the Android build job (see its note).
       NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}

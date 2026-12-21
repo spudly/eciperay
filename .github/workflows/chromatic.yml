@@ -10,9 +10,11 @@ name: Web storybook (Chromatic)
 # Trigger model (Stephen, 2026-12-17 — replaces the 2026-11-06
 # label-requested release-finalization model):
 #
-# - Pull requests: EVERY PR from this repo publishes its Storybook
-#   build to Chromatic, so a viewable Storybook exists for every
-#   change. Regular PR builds are publish-only: the action runs
+# - Pull requests: every PR from this repo whose diff can render
+#   differently publishes its Storybook build to Chromatic (#1331:
+#   the scope job below skips this job — reported skipped, not
+#   absent — for test-only and server-only diffs). Regular PR
+#   builds are publish-only: the action runs
 #   with exitOnceUploaded, so the job exits green as soon as the
 #   build is uploaded instead of waiting on snapshot results. No
 #   label, no gates.
@@ -54,7 +56,40 @@ on:
 # mid-flight and lose it.
 
 jobs:
+  scope:
+    name: Discover changed area
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      run-visual-web: ${{ steps.changed-area.outputs.run-visual-web }}
+      run-visual-rn: ${{ steps.changed-area.outputs.run-visual-rn }}
+      run-e2e: ${{ steps.changed-area.outputs.run-e2e }}
+      run-review-app: ${{ steps.changed-area.outputs.run-review-app }}
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+
+      - name: Fetch base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run:
+          git fetch --depth=1 origin
+          "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+
+      - name: Discover changed area
+        id: changed-area
+        run: npm run discover:changed-area
+
   chromatic:
+    needs: scope
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Job-level concurrency (see the note above): events rejected by
@@ -74,7 +109,9 @@ jobs:
     # Fork PRs never receive repository secrets, so the publish step
     # could only fail there — skip them. (Dependabot PRs DO run, but
     # need the token mirrored as a Dependabot secret.)
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if:
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.scope.outputs.run-visual-web == 'true'
     env:
       NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
     steps:
