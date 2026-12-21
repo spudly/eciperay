@@ -132,6 +132,11 @@ describe('MealCookingModePage', () => {
   });
 
   test('shows the error state when the cook plan fails to load', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     server.use(
       http.get(`http://localhost:8080/api/meals/${MEAL_ID}/cook-plan`, () =>
         HttpResponse.json(
@@ -157,9 +162,15 @@ describe('MealCookingModePage', () => {
     expect(screen.getByText('Sunday Dinner')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Done'));
     expect(mockNavigate).toHaveBeenCalledWith(`/meals/${MEAL_ID}`);
+    consoleError.mockRestore();
   });
 
   test('shows the error state when the meal fails to load', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     server.use(
       http.get(`http://localhost:8080/api/meals/${MEAL_ID}`, () =>
         HttpResponse.json({error: 'Meal not found'}, {status: 404}),
@@ -183,9 +194,15 @@ describe('MealCookingModePage', () => {
     // A 404 meal has no detail page to return to (MealDetailPage gates
     // on `!meal` forever), so Done goes to the meals hub.
     expect(mockNavigate).toHaveBeenCalledWith('/meals');
+    consoleError.mockRestore();
   });
 
   test('routes Done to the meals hub when the meal fails with a non-404 error', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     server.use(
       http.get(`http://localhost:8080/api/meals/${MEAL_ID}`, () =>
         HttpResponse.json({error: 'Server unavailable'}, {status: 500}),
@@ -209,9 +226,15 @@ describe('MealCookingModePage', () => {
     // No meal data exists, so the detail page would gate on `!meal`
     // forever; Done goes to the meals hub.
     expect(mockNavigate).toHaveBeenCalledWith('/meals');
+    consoleError.mockRestore();
   });
 
   test('routes Done to the meal detail when only the cook plan 404s', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     server.use(
       http.get(`http://localhost:8080/api/meals/${MEAL_ID}/cook-plan`, () =>
         HttpResponse.json({error: 'Meal not found'}, {status: 404}),
@@ -237,9 +260,15 @@ describe('MealCookingModePage', () => {
     expect(screen.getByText('Sunday Dinner')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Done'));
     expect(mockNavigate).toHaveBeenCalledWith(`/meals/${MEAL_ID}`);
+    consoleError.mockRestore();
   });
 
   test('shows the meal error while the cook plan is still pending', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     let releaseCookPlan!: () => void;
     const cookPlanGate = new Promise<void>(resolve => {
       releaseCookPlan = resolve;
@@ -279,6 +308,7 @@ describe('MealCookingModePage', () => {
       releaseCookPlan();
       await Promise.resolve();
     });
+    consoleError.mockRestore();
   });
 
   test('keeps the cooking view when a background cook-plan refetch 404s over cached data', async () => {
