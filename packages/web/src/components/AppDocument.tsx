@@ -75,3 +75,5 @@ export const AppDocument = ({
     </body>
   </html>
 );
+
+// Throwaway verification touch for #1331 (packages/web shape) — not for merge.
