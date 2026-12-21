@@ -66,6 +66,15 @@ export const isFinalizationHead = (headRef?: string): boolean =>
   headRef?.startsWith('changeset-release/') === true ||
   headRef?.startsWith('release/') === true;
 
+const isSelfTouchFile = (relPath: string): boolean =>
+  SELF_TOUCH_PREFIXES.some(prefix => relPath.startsWith(prefix));
+
+// Conservative @spudly/ui rule (Stephen, #1331): a path-only
+// classifier cannot see which dependency changed, so any root
+// manifest/lockfile change runs the full suite.
+const isRootManifestFile = (relPath: string): boolean =>
+  relPath === 'package.json' || relPath === 'package-lock.json';
+
 export const classifyChangedArea = (
   changedFiles: string[],
   headRef?: string,
@@ -78,21 +87,10 @@ export const classifyChangedArea = (
   if (changedFiles.length === 0) {
     return changedAreaResult(false);
   }
-  if (
-    changedFiles.some(file =>
-      SELF_TOUCH_PREFIXES.some(prefix => file.startsWith(prefix)),
-    )
-  ) {
+  if (changedFiles.some(file => isSelfTouchFile(file))) {
     return changedAreaResult(true);
   }
-  // Conservative @spudly/ui rule (Stephen, #1331): a path-only
-  // classifier cannot see which dependency changed, so any root
-  // manifest/lockfile change runs the full suite.
-  if (
-    changedFiles.some(
-      file => file === 'package.json' || file === 'package-lock.json',
-    )
-  ) {
+  if (changedFiles.some(file => isRootManifestFile(file))) {
     return changedAreaResult(true);
   }
   const effective = changedFiles.filter(file => !isIgnoredFile(file));

@@ -186,7 +186,9 @@ describe('diffedChangedArea', () => {
   });
 
   it('falls back to the full suite when the diff fails', () => {
-    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const warnSpy = jest
+      .spyOn(console, 'warn')
+      .mockImplementation(() => undefined);
     const execSync = jest.fn().mockImplementation(() => {
       throw new Error('no base');
     });
