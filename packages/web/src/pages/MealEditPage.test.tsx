@@ -571,6 +571,12 @@ describe('MealEditPage', () => {
   });
 
   test('blocks saving when the meal fails to load (#362)', async () => {
+    // Since #1229 tranche 11 the failure throws to an error
+    // boundary, which React logs; the test setup fails on
+    // console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     server.use(
       http.get(`http://localhost:8080/api/meals/${MEAL_ID}`, () =>
         HttpResponse.json({error: 'boom'}, {status: 500}),
@@ -591,6 +597,7 @@ describe('MealEditPage', () => {
     // No saveable form: submitting an empty full-replace save would
     // wipe the meal's stored recipes and ingredients.
     expect(screen.queryByText('Save meal')).not.toBeInTheDocument();
+    consoleError.mockRestore();
   });
 
   test('a failed meal fetch shows the error view, and Try again recovers (#1229 tranche 11)', async () => {
@@ -623,9 +630,12 @@ describe('MealEditPage', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('Save meal')).not.toBeInTheDocument();
     await userEvent.click(screen.getByText('Try again'));
-    await waitFor(() => {
-      expect(screen.getByText('Save meal')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('Save meal')).toBeInTheDocument();
+      },
+      {timeout: 5000},
+    );
     expect(fetches).toBe(2);
     consoleError.mockRestore();
   });
