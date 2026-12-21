@@ -52,6 +52,18 @@ describe('MealCookingModePage', () => {
     );
   });
 
+  test('renders nothing when the route carries no meal id', async () => {
+    const {container} = await renderWithProviders(
+      <Routes>
+        <Route path="/cook" element={<MealCookingModePage />} />
+      </Routes>,
+      {route: '/cook'},
+    );
+    // Nothing can load without a meal id, so the page renders
+    // nothing rather than a disabled query's endless pending state.
+    expect(container.textContent).toBe('');
+  });
+
   test('renders cook step and navigates', async () => {
     await renderWithProviders(
       <Routes>
