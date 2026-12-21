@@ -73,6 +73,19 @@ module.exports = {
     // same pattern as the @spudly/ui mapping above.
     '^react-native-safe-area-context$':
       '<rootDir>/node_modules/react-native-safe-area-context',
+    // @lingui/react and @lingui/core are installed per workspace package
+    // (app and client each carry a nested copy; there is no root copy),
+    // so client pages imported into this run (see the @eciperay/client
+    // mapping above) resolve the client's @lingui/react while this
+    // package's I18nProvider comes from the app's copy — two module
+    // instances, and useLingui throws "used without I18nProvider" in
+    // the suites that render those pages (surfaced by the Lingui
+    // 6.12 → 6.13 bump's install-tree reshuffle). Force every import
+    // onto the app's single copies, the same pattern as @spudly/ui.
+    // (The @lingui packages are exports-only with no "main", so the
+    // mappings point at their dist entry files directly.)
+    '^@lingui/react$': '<rootDir>/node_modules/@lingui/react/dist/index.mjs',
+    '^@lingui/core$': '<rootDir>/node_modules/@lingui/core/dist/index.mjs',
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
   transformIgnorePatterns: [

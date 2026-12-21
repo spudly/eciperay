@@ -44,6 +44,7 @@ const config: KnipConfig = {
         '@react-native-picker/picker', // native module rendered by @spudly/ui's SelectField; declared directly so RN autolinking registers its ViewManager — never imported by app source (#1152)
         'metro-resolver', // required in metro.config.js (knip doesn't scan CJS configs)
         '@tamagui/native', // resolved by Metro for @tamagui/create-menu's native code; not imported directly (#457)
+        '@react-native/community-cli-plugin', // loaded dynamically by the React Native CLI at bundle time (RN 0.89 requires it as a direct devDependency); never imported by app source
         '@posthog/cli', // invoked by the native source-map upload build scripts, not imported (#792)
         '@formatjs/intl-localematcher', // imported by @formatjs/intl-pluralrules' polyfill.js at runtime; pinned in app, not imported directly (#889)
         'babel-jest', // jest transform named as a string in jest.config.cjs; shipped with jest
