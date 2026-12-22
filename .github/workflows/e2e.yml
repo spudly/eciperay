@@ -16,27 +16,17 @@ name: e2e
 #   skip with a stated reason until those secrets exist. Neither job is
 #   a required merge check; failures surface here, not as merge gates.
 #
-# Both jobs are change-scoped on PRs (issue #439): scripts/selectE2eSpecs.ts
-# maps the PR's changed files to the specs covering them (fail-open —
+# Both jobs are change-scoped on PRs (#1331: the scope job below
+# skips them — reported skipped, not absent — for test-only and
+# server-only diffs; the workflow-level paths filter it replaces
+# reported no checks at all). Spec selection is issue #439:
+# scripts/selectE2eSpecs.ts maps the PR's changed files to the specs covering them (fail-open —
 # anything unmapped runs the full suite). workflow_dispatch and the weekly
 # schedule run both suites in full.
 
 on:
   pull_request:
     branches: [master]
-    paths:
-      - 'packages/web/**'
-      - 'packages/client/**'
-      - 'packages/server/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'tsconfig.json'
-      - 'tsconfig.base.json'
-      - 'turbo.json'
-      - 'patches/**'
-      - 'scripts/selectE2eSpecs.ts'
-      - 'scripts/affectedFiles.ts'
-      - '.github/workflows/e2e.yml'
   workflow_dispatch:
   # Weekly full-suite backstop (issue #439): the selector below is
   # fail-open, and this run exercises every spec regardless, so a mapping
@@ -60,11 +50,55 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    name: Discover changed area
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      run-visual-web: ${{ steps.changed-area.outputs.run-visual-web }}
+      run-visual-rn: ${{ steps.changed-area.outputs.run-visual-rn }}
+      run-e2e: ${{ steps.changed-area.outputs.run-e2e }}
+      run-review-app: ${{ steps.changed-area.outputs.run-review-app }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+
+      - name: Fetch base branch
+        if: github.event_name == 'pull_request'
+        # Nonfatal: a failed fetch must fail open — the discover
+        # script's diff then throws and it falls back to the full
+        # suite, instead of the scope job failing and every gated
+        # job skipping (the false-skip direction).
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run:
+          git fetch --depth=1 origin
+          "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+
+      - name: Discover changed area
+        id: changed-area
+        run: npm run discover:changed-area
+
   e2e:
+    needs: scope
     name: Playwright web e2e
-    if:
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository
+    # always() + scope.result: non-PR events (manual/weekly backstops)
+    # must run even when scope discovery failed — without a status
+    # function GitHub adds an implicit success() over `needs`, so a
+    # broken classifier would silently skip the backstop too. PR runs
+    # still require a successful scope verdict of true.
+    if: |
+      always() &&
+      (github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.scope.result == 'success' &&
+      needs.scope.outputs.run-e2e == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -113,13 +147,18 @@ jobs:
           if-no-files-found: ignore
 
   e2e-live:
+    needs: scope
     name: Playwright web e2e (live, QA dataset)
     # Dependabot PRs are skipped: this job needs the PREVIEW_* secrets,
     # which Dependabot runs cannot read, so it can only fail there.
-    if:
-      github.event_name != 'pull_request' ||
+    # Same scope-independence rule as the mocked suite above.
+    if: |
+      always() &&
+      (github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.login != 'dependabot[bot]')
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      needs.scope.result == 'success' &&
+      needs.scope.outputs.run-e2e == 'true'))
     # Serialize the live job across ALL refs (issue #783): every run signs
     # in as the same QA account, and sign-out.spec.ts's global-scope
     # Supabase signOut revokes every session for that user — a second PR's
