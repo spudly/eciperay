@@ -2,7 +2,10 @@ import {makeQueryResult} from '../../test/fixtures/queryResult.js';
 import {createMockQuery} from '../../test/mockQuery.js';
 
 import {
+  EMPTY_REFERENCE_WEIGHTS,
+  hasReferenceWeights,
   loadReferenceWeights,
+  loadReferenceWeightsSafely,
   referenceWeightsFromRows,
 } from './referenceWeights.js';
 
@@ -28,6 +31,37 @@ describe('referenceWeightsFromRows (#1382)', () => {
     });
     expect(weights.whole['blueberry']).toEqual({defaultGrams: 1.5});
     expect(weights.part).toEqual({'lemon slice': 7});
+  });
+
+  test('skips rows with a blank key', () => {
+    expect(
+      referenceWeightsFromRows([{lookup_key: '  ', kind: 'count', grams: 5}]),
+    ).toEqual({count: {}, whole: {}, part: {}});
+  });
+
+  test('hasReferenceWeights detects any populated store', () => {
+    expect(hasReferenceWeights(EMPTY_REFERENCE_WEIGHTS)).toBe(false);
+    expect(
+      hasReferenceWeights({count: {egg: 50}, whole: {}, part: {}}),
+    ).toBe(true);
+    expect(
+      hasReferenceWeights({
+        count: {},
+        whole: {orange: {defaultGrams: 140}},
+        part: {},
+      }),
+    ).toBe(true);
+    expect(
+      hasReferenceWeights({count: {}, whole: {}, part: {'lemon slice': 7}}),
+    ).toBe(true);
+  });
+
+  test('loadReferenceWeightsSafely returns the empty store on failure', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockRejectedValue(new Error('table missing'));
+    await expect(
+      loadReferenceWeightsSafely(mockQuery as never),
+    ).resolves.toEqual(EMPTY_REFERENCE_WEIGHTS);
   });
 
   test('skips rows without a usable key or gram weight', () => {

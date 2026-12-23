@@ -1,3 +1,4 @@
+import {makeQueryResult} from '../test/fixtures/queryResult.js';
 import {createMockQuery} from '../test/mockQuery.js';
 
 import {estimateMealIngredientNutrition} from './mealIngredientNutrition.js';
@@ -70,6 +71,27 @@ describe('estimateMealIngredientNutrition (#362, #1051 calc)', () => {
     );
     expect(result.hasAiEstimate).toBe(true);
     expect(result.nutritionDisclaimer).toContain('AI estimates');
+  });
+
+  test('counts a count line from DB-loaded reference weights (#1382)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation(((sql: string) =>
+      Promise.resolve(
+        (sql as string).includes('count_item_reference_weights')
+          ? makeQueryResult([
+              {lookup_key: 'egg', kind: 'count', grams: 50},
+            ] as never)
+          : makeQueryResult([] as never),
+      )) as never);
+    const result = await estimateMealIngredientNutrition(
+      {name: 'Egg', quantity: 1, unit: null, servings: 1},
+      mockQuery as never,
+      {resolve: resolveRice},
+    );
+    // 1 egg = 50 g at the rice row's 130 kcal/100 g -> 65 kcal.
+    expect(result.nutritionStatus).toBe('ready');
+    expect(result.calories).toBeCloseTo(65);
+    expect(result.preparedWeightG).toBeCloseTo(50);
   });
 
   test('returns failed nutrition (no throw) when the quantity cannot be converted', async () => {

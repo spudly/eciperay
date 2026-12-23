@@ -284,6 +284,35 @@ describe('fetchPerIngredientNutrition (#1285)', () => {
     ]);
   });
 
+  test('keeps a count line uncounted when the DB store has no entry for it', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation(((sql: string) =>
+      Promise.resolve(
+        (sql as string).includes('count_item_reference_weights')
+          ? makeQueryResult([] as never)
+          : makeQueryResult([
+              {
+                id: 'i-garlic',
+                kind: 'ingredient',
+                name: 'Garlic',
+                quantity: 3,
+                unit: 'cloves',
+                caloriesKcal: 149,
+                carbsG: 33,
+                fiberG: 2,
+              },
+            ] as never),
+      )) as never);
+    const rows = await fetchPerIngredientNutrition(
+      'version-1',
+      1,
+      mockQuery as never,
+    );
+    expect(rows).toEqual([
+      {ingredientId: 'i-garlic', counted: false, calories: null, netCarbsG: null},
+    ]);
+  });
+
   test('reads camelCase aliases when the driver preserves them', async () => {
     const mockQuery = createMockQuery();
     mockQuery.mockResolvedValue(

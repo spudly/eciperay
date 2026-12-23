@@ -566,6 +566,45 @@ describe('refreshRecipeNutrition partial totals (#1276)', () => {
   });
 });
 
+describe('refreshRecipeNutrition DB reference weights (#1382)', () => {
+  test('counts an egg from weights loaded from the DB store', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([versionRow({servings: 1})]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {id: 'ing-1', kind: 'ingredient', nutrition_id: null, name: 'Egg', quantity: 1, unit: null},
+        ]),
+      )
+      // link update
+      .mockResolvedValueOnce(makeQueryResult([]))
+      // reference-weight store load
+      .mockResolvedValueOnce(
+        makeQueryResult([{lookup_key: 'egg', kind: 'count', grams: 50}]),
+      )
+      // nutrition update
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          versionRow({
+            servings: 1, calories: 72, protein_g: 6.3, carbs_g: 0.55, fat_g: 4.75,
+            fiber_g: 0, sugar_g: 0.55, sodium_mg: 35, prepared_weight_g: 50,
+            satiety_score: 70, nutrition_status: 'ready', nutrition_disclaimer: 'x',
+            nutrition_updated_at: '2024-01-01T00:00:00.000Z', nutrition_has_ai_estimate: false,
+          }),
+        ]),
+      );
+    const eggRow = storedRow({caloriesKcal: 143, proteinG: 12.6, carbsG: 1.1, fatG: 9.5, sodiumMg: 70, sugarG: 1.1});
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {
+      resolve: async () => ({row: eggRow, origin: 'cache' as const, sourceErrors: []}),
+    });
+    expect(result?.status).toBe('ready');
+    const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
+    expect(updateCall?.[1]?.[1]).toBe(72);
+  });
+});
+
 describe('refreshRecipeNutrition portion resolution (#1279)', () => {
   test('counts 2 slices of Sola bread from the matched entry slice portion', async () => {
     const mockQuery = createMockQuery();
