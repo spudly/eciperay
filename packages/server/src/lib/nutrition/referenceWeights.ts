@@ -17,13 +17,18 @@ type ReferenceWeightEntry = {
  * a code change. Serving backstops (#1383, migration 046) live in
  * the same store under kind 'serving', keyed by "<name phrase>
  * <unit>" (e.g. "protein powder scoop"): a serving weight is seed
- * data, never a hardcoded gram value in code.
+ * data, never a hardcoded gram value in code. Garnish default
+ * quantities (#1384, migration 047) live in the same store under
+ * kind 'garnish', keyed by garnish class ('zest', 'icing',
+ * 'sprinkles', 'citrus slice', 'garnish'): a garnish default is
+ * seed data, never a hardcoded gram value in code.
  */
 export type ReferenceWeights = {
   count: Record<string, number>;
   whole: Record<string, ReferenceWeightEntry>;
   part: Record<string, number>;
   serving: Record<string, number>;
+  garnish: Record<string, number>;
 };
 
 export const EMPTY_REFERENCE_WEIGHTS: ReferenceWeights = {
@@ -31,6 +36,7 @@ export const EMPTY_REFERENCE_WEIGHTS: ReferenceWeights = {
   whole: {},
   part: {},
   serving: {},
+  garnish: {},
 };
 
 export type ReferenceWeightRow = {
@@ -62,6 +68,7 @@ export const referenceWeightsFromRows = (
     whole: {},
     part: {},
     serving: {},
+    garnish: {},
   };
   for (const row of rows) {
     const keyRaw = row.lookup_key ?? row.lookupKey;
@@ -77,6 +84,8 @@ export const referenceWeightsFromRows = (
       weights.count[key] = grams;
     } else if (row.kind === 'serving') {
       weights.serving[key] = grams;
+    } else if (row.kind === 'garnish') {
+      weights.garnish[key] = grams;
     } else if (row.kind === 'part') {
       weights.part[key] = grams;
     } else if (row.kind === 'whole') {
@@ -130,4 +139,5 @@ export const hasReferenceWeights = (weights: ReferenceWeights): boolean =>
   Object.keys(weights.count).length > 0 ||
   Object.keys(weights.whole).length > 0 ||
   Object.keys(weights.part).length > 0 ||
-  Object.keys(weights.serving).length > 0;
+  Object.keys(weights.serving).length > 0 ||
+  Object.keys(weights.garnish).length > 0;

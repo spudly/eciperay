@@ -38,13 +38,19 @@ describe('referenceWeightsFromRows (#1382)', () => {
   test('skips rows with a blank key', () => {
     expect(
       referenceWeightsFromRows([{lookup_key: '  ', kind: 'count', grams: 5}]),
-    ).toEqual({count: {}, whole: {}, part: {}, serving: {}});
+    ).toEqual({count: {}, whole: {}, part: {}, serving: {}, garnish: {}});
   });
 
   test('hasReferenceWeights detects any populated store', () => {
     expect(hasReferenceWeights(EMPTY_REFERENCE_WEIGHTS)).toBe(false);
     expect(
-      hasReferenceWeights({count: {egg: 50}, whole: {}, part: {}, serving: {}}),
+      hasReferenceWeights({
+        count: {egg: 50},
+        whole: {},
+        part: {},
+        serving: {},
+        garnish: {},
+      }),
     ).toBe(true);
     expect(
       hasReferenceWeights({
@@ -52,10 +58,17 @@ describe('referenceWeightsFromRows (#1382)', () => {
         whole: {orange: {defaultGrams: 140}},
         part: {},
         serving: {},
+        garnish: {},
       }),
     ).toBe(true);
     expect(
-      hasReferenceWeights({count: {}, whole: {}, part: {'lemon slice': 7}, serving: {}}),
+      hasReferenceWeights({
+        count: {},
+        whole: {},
+        part: {'lemon slice': 7},
+        serving: {},
+        garnish: {},
+      }),
     ).toBe(true);
   });
 
@@ -66,8 +79,29 @@ describe('referenceWeightsFromRows (#1382)', () => {
         whole: {},
         part: {},
         serving: {'protein powder scoop': 30},
+        garnish: {},
       }),
     ).toBe(true);
+  });
+
+  test('hasReferenceWeights detects a garnish-only store (#1384)', () => {
+    expect(
+      hasReferenceWeights({
+        count: {},
+        whole: {},
+        part: {},
+        serving: {},
+        garnish: {zest: 2},
+      }),
+    ).toBe(true);
+  });
+
+  test('maps garnish rows into the garnish store (#1384)', () => {
+    const weights = referenceWeightsFromRows([
+      {lookup_key: 'Zest', kind: 'garnish', grams: 2},
+      {lookup_key: 'icing', kind: 'garnish', grams: '5'},
+    ]);
+    expect(weights.garnish).toEqual({zest: 2, icing: 5});
   });
 
   test('loadReferenceWeightsSafely returns the empty store on failure', async () => {
@@ -84,7 +118,7 @@ describe('referenceWeightsFromRows (#1382)', () => {
       {kind: 'whole', grams: 10},
       {lookup_key: 'y', kind: 'mystery', grams: 10},
     ]);
-    expect(weights).toEqual({count: {}, whole: {}, part: {}, serving: {}});
+    expect(weights).toEqual({count: {}, whole: {}, part: {}, serving: {}, garnish: {}});
   });
 });
 

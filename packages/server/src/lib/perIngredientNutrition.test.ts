@@ -16,6 +16,7 @@ const W: ReferenceWeights = {
   },
   part: {},
   serving: {},
+  garnish: {zest: 2, icing: 5, sprinkles: 2, 'citrus slice': 7, garnish: 2},
 };
 
 describe('computePerIngredientNutrition (#1275)', () => {
@@ -231,6 +232,30 @@ describe('computePerIngredientNutrition edge cases (#1285)', () => {
     ]);
   });
 
+  test('counts a quantity-less garnish line at its default (#1384)', () => {
+    const rows = computePerIngredientNutrition(
+      [
+        {
+          id: 'i-zest',
+          kind: 'ingredient',
+          name: 'lemon zest',
+          quantity: null,
+          unit: null,
+          notes: 'for decoration',
+          caloriesKcal: 100,
+          carbsG: 10,
+          fiberG: 0,
+        },
+      ],
+      1,
+      W,
+    );
+    // 2 g at 100 kcal per 100 g = 2 kcal for the whole recipe.
+    expect(rows).toEqual([
+      {ingredientId: 'i-zest', counted: true, calories: 2, netCarbsG: 0.2},
+    ]);
+  });
+
   test('marks an ingredient with a non-numeric quantity not counted', () => {
     const rows = computePerIngredientNutrition(
       [
@@ -282,6 +307,38 @@ describe('fetchPerIngredientNutrition (#1285)', () => {
     );
     expect(rows).toEqual([
       {ingredientId: 'i-egg', counted: true, calories: 72, netCarbsG: 0.6},
+    ]);
+  });
+
+  test('carries notes so a stored quantity-less garnish line counts (#1384)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation(((sql: string) =>
+      Promise.resolve(
+        (sql as string).includes('count_item_reference_weights')
+          ? makeQueryResult([
+              {lookup_key: 'zest', kind: 'garnish', grams: 2},
+            ] as never)
+          : makeQueryResult([
+              {
+                id: 'i-zest',
+                kind: 'ingredient',
+                name: 'lemon zest',
+                quantity: null,
+                unit: null,
+                notes: 'for decoration',
+                caloriesKcal: 100,
+                carbsG: 10,
+                fiberG: 0,
+              },
+            ] as never),
+      )) as never);
+    const rows = await fetchPerIngredientNutrition(
+      'version-1',
+      1,
+      mockQuery as never,
+    );
+    expect(rows).toEqual([
+      {ingredientId: 'i-zest', counted: true, calories: 2, netCarbsG: 0.2},
     ]);
   });
 

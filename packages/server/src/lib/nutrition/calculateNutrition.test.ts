@@ -142,6 +142,7 @@ describe('serving-unit ingredients in totals (#1383)', () => {
       whole: {},
       part: {},
       serving: {'protein powder scoop': 30},
+      garnish: {},
     };
     const whey = values({
       caloriesKcal: 400,

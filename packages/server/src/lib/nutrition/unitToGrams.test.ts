@@ -26,6 +26,7 @@ const W: ReferenceWeights = {
   },
   part: {'lemon slice': 7},
   serving: {'protein powder scoop': 30, 'whey protein scoop': 30},
+  garnish: {zest: 2, icing: 5, sprinkles: 2, 'citrus slice': 7, garnish: 2},
 };
 const withW = (
   quantity: number | null,

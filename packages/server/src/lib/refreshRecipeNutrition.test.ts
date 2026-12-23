@@ -14,6 +14,7 @@ const SEED_WEIGHTS: ReferenceWeights = {
   whole: {},
   part: {},
   serving: {},
+  garnish: {zest: 2, icing: 5, sprinkles: 2, 'citrus slice': 7, garnish: 2},
 };
 
 const versionRow = (overrides: Record<string, unknown> = {}) => ({
@@ -527,6 +528,51 @@ describe('refreshRecipeNutrition partial totals (#1276)', () => {
     expect(result?.status).toBe('partial');
     const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
     expect(updateCall?.[1]?.at(-1)).toBe('partial');
+    expect(updateCall?.[1]?.[10]).toContain('Partial totals: 1 ingredient could not be counted');
+  });
+
+  test('counts quantity-less garnish lines at their defaults on recompute (#1384 blueberry loaf)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([versionRow({servings: 1})]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {id: 'ing-1', kind: 'ingredient', nutrition_id: null, name: 'white writing icing', quantity: null, unit: null, notes: 'for decoration'},
+          {id: 'ing-2', kind: 'ingredient', nutrition_id: null, name: 'lemon zest', quantity: null, unit: null, notes: 'for decoration'},
+          {id: 'ing-3', kind: 'ingredient', nutrition_id: null, name: 'flour', quantity: null, unit: null, notes: null},
+        ]),
+      )
+      .mockResolvedValueOnce(makeQueryResult([]))
+      // The first garnish line triggers the lazy DB store load
+      // (#1384): the garnish defaults arrive as store rows, never
+      // code constants (migration 047 seed).
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {lookup_key: 'icing', kind: 'garnish', grams: 5},
+          {lookup_key: 'zest', kind: 'garnish', grams: 2},
+          {lookup_key: 'garnish', kind: 'garnish', grams: 2},
+        ]),
+      )
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          versionRow({
+            servings: 1, calories: 4, protein_g: 0.4, carbs_g: 0.1, fat_g: 0.1,
+            fiber_g: 0, sugar_g: 0.1, sodium_mg: 28, prepared_weight_g: 7,
+            satiety_score: 70, nutrition_status: 'partial', nutrition_disclaimer: 'x',
+            nutrition_updated_at: '2024-01-01T00:00:00.000Z', nutrition_has_ai_estimate: false,
+          }),
+        ]),
+      );
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {resolve: resolveBroth});
+    // Only the substantive flour line is skipped; both garnishes count.
+    expect(result?.status).toBe('partial');
+    const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
+    // Icing 5 g + zest 2 g = 7 g prepared weight.
+    expect(updateCall?.[1]?.[8]).toBe(7);
     expect(updateCall?.[1]?.[10]).toContain('Partial totals: 1 ingredient could not be counted');
   });
 
