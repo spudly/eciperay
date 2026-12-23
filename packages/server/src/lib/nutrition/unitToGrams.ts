@@ -99,9 +99,14 @@ const WHOLE_ITEM_GRAMS: Record<string, WholeItemGrams> = {
     defaultGrams: 119,
     sizes: {medium: 119, large: 164},
   },
+  // A single blueberry is ~1.5 g (#1382) — a small count item
+  // recipes list by the piece, where this backstop is the only weight.
+  blueberry: {defaultGrams: 1.5},
   cantaloupe: {defaultGrams: 552},
   carrot: {defaultGrams: 61, sizes: {medium: 61, large: 72}},
   clementine: {defaultGrams: 74},
+  // A sandwich cookie (Oreo / Golden Oreo) is ~11 g (#1382).
+  cookie: {defaultGrams: 11},
   corn: {defaultGrams: 90, sizes: {small: 73, medium: 90, large: 118}},
   cucumber: {defaultGrams: 301, sizes: {medium: 201, large: 301}},
   eggplant: {defaultGrams: 458},
@@ -109,6 +114,7 @@ const WHOLE_ITEM_GRAMS: Record<string, WholeItemGrams> = {
     defaultGrams: 246,
     sizes: {small: 200, medium: 246, large: 308},
   },
+  'golden oreo': {defaultGrams: 11},
   kiwi: {defaultGrams: 69},
   kiwifruit: {defaultGrams: 69},
   lemon: {defaultGrams: 58, sizes: {medium: 58, large: 84}},
@@ -116,12 +122,14 @@ const WHOLE_ITEM_GRAMS: Record<string, WholeItemGrams> = {
   mango: {defaultGrams: 336},
   nectarine: {defaultGrams: 142, sizes: {small: 129, medium: 142, large: 156}},
   onion: {defaultGrams: 110, sizes: {small: 70, medium: 110, large: 150}},
+  oreo: {defaultGrams: 11},
   orange: {defaultGrams: 140, sizes: {small: 96, medium: 140, large: 184}},
   peach: {defaultGrams: 150, sizes: {small: 130, medium: 150, large: 175}},
   pear: {defaultGrams: 178, sizes: {small: 148, medium: 178, large: 230}},
   pepper: {defaultGrams: 119, sizes: {medium: 119, large: 164}},
   plum: {defaultGrams: 66},
   potato: {defaultGrams: 173, sizes: {small: 148, medium: 173, large: 299}},
+  'sandwich cookie': {defaultGrams: 11},
   strawberry: {defaultGrams: 12, sizes: {medium: 12, large: 18}},
   'sweet potato': {
     defaultGrams: 130,
@@ -130,6 +138,17 @@ const WHOLE_ITEM_GRAMS: Record<string, WholeItemGrams> = {
   tangerine: {defaultGrams: 88},
   tomato: {defaultGrams: 123, sizes: {small: 91, medium: 123, large: 182}},
   zucchini: {defaultGrams: 196, sizes: {small: 118, medium: 196, large: 323}},
+};
+
+/**
+ * Part-item backstop (#1382): grams for ONE named part of an item,
+ * keyed by "<item> <part>". A lemon slice is ~7 g — it must not be
+ * priced as a whole lemon (58 g), which is why this table is
+ * consulted before the whole-item backstop. Like the other
+ * backstops, source portions are consulted first.
+ */
+const PART_ITEM_GRAMS: Record<string, number> = {
+  'lemon slice': 7,
 };
 
 const SIZE_WORDS: Record<string, WholeItemSize> = {
@@ -217,7 +236,42 @@ const wholeItemGrams = (
   return null;
 };
 
-/** Backstop grams for one count item: egg table, then whole items. */
+/**
+ * Grams for ONE named part item, or null when the name/unit pair
+ * carries no part entry. The part may live in the name ("lemon
+ * slice", unit-less or with unit "slice") or split across the name
+ * and the unit ("lemon" + "slice").
+ */
+const partItemGrams = (
+  name: string | null | undefined,
+  unit?: string | null,
+): number | null => {
+  if (!name) {
+    return null;
+  }
+  const namePhrase = nameTokens(name)
+    .filter(token => !NAME_FILLER_WORDS.has(token) && !SIZE_WORDS[token])
+    .join(' ');
+  if (!namePhrase) {
+    return null;
+  }
+  const candidates = [namePhrase];
+  if (unit) {
+    const unitPhrase = nameTokens(unit).join(' ');
+    if (unitPhrase && !namePhrase.endsWith(unitPhrase)) {
+      candidates.push(`${namePhrase} ${unitPhrase}`);
+    }
+  }
+  for (const candidate of candidates) {
+    const grams = PART_ITEM_GRAMS[candidate];
+    if (grams !== undefined) {
+      return grams;
+    }
+  }
+  return null;
+};
+
+/** Backstop grams for one count item: egg table, then parts, then whole items. */
 const countBackstopGrams = (
   name: string | null | undefined,
   unit?: string | null,
@@ -228,7 +282,7 @@ const countBackstopGrams = (
       return exact;
     }
   }
-  return wholeItemGrams(name, unit);
+  return partItemGrams(name, unit) ?? wholeItemGrams(name, unit);
 };
 
 /** Units that describe a whole item rather than a part of one. */
@@ -342,6 +396,7 @@ export const resolveIngredientGrams = (
     const countWeight =
       COUNT_UNIT_GRAMS[key] ??
       (name ? COUNT_UNIT_GRAMS[normalizeUnit(name)] : undefined) ??
+      partItemGrams(name, unit) ??
       wholeItemGramsForUnit(name, unit);
     return {
       grams: countWeight === undefined || countWeight === null

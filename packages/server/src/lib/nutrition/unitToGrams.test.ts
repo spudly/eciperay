@@ -58,6 +58,51 @@ describe('unitToGrams', () => {
     expect(unitToGrams(2, 'oranges', 'orange')).toBe(280);
   });
 
+  test('counts blueberries and sandwich cookies from the backstop (#1382)', () => {
+    expect(unitToGrams(3, null, 'blueberries')).toBe(4.5);
+    expect(unitToGrams(1, null, 'blueberry')).toBe(1.5);
+    expect(unitToGrams(3, 'blueberries', 'blueberries')).toBe(4.5);
+    expect(unitToGrams(1.5, null, 'Golden Oreos')).toBe(16.5);
+    expect(unitToGrams(1, null, 'Oreo')).toBe(11);
+    expect(unitToGrams(2, null, 'sandwich cookies')).toBe(22);
+    expect(unitToGrams(1, null, 'cookie')).toBe(11);
+  });
+
+  test('counts a lemon slice as a part item, not a whole lemon (#1382)', () => {
+    expect(unitToGrams(1, null, 'lemon slice')).toBe(7);
+    expect(unitToGrams(1, 'slice', 'lemon')).toBe(7);
+    expect(unitToGrams(2, 'slices', 'lemon slices')).toBe(14);
+    // A whole lemon still prices as a whole lemon.
+    expect(unitToGrams(1, null, 'lemon')).toBe(58);
+    // Other fruits' slices still have no backstop entry.
+    expect(unitToGrams(1, 'slice', 'orange')).toBeNull();
+  });
+
+  test('source portions win over the #1382 backstops', () => {
+    expect(
+      unitToGrams(3, null, 'blueberries', [
+        {label: '1 blueberry', grams: 2},
+      ]),
+    ).toBe(6);
+    expect(
+      unitToGrams(1, 'slice', 'lemon', [{label: '1 slice', grams: 9}]),
+    ).toBe(9);
+  });
+
+  test('a protein-powder scoop resolves only via a source portion (#1382; serving-unit scope is #1383)', () => {
+    // No generic scoop backstop here: a scoop's weight is a label
+    // serving, which #1383 resolves from branded/label data.
+    expect(unitToGrams(1, 'scoop', 'protein powder')).toBeNull();
+    expect(unitToGrams(1.75, 'scoops', 'vanilla protein powder')).toBeNull();
+    // The current resolution path: a matched source portion that
+    // names the scoop supplies its grams.
+    expect(
+      unitToGrams(2, 'scoops', 'protein powder', [
+        {label: '1 scoop', grams: 30},
+      ]),
+    ).toBe(60);
+  });
+
   test('a whole item with no backstop entry still returns null (#1354)', () => {
     expect(unitToGrams(1, null, 'dragon fruit')).toBeNull();
     expect(unitToGrams(1, 'whole', 'starfruit')).toBeNull();
