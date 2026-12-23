@@ -1,6 +1,16 @@
 import type {RecipeImport} from '@eciperay/types';
 
+import type {ReferenceWeights} from './nutrition/referenceWeights.js';
 import {RecipeImportError, recipeImportToInput} from './recipeImportToInput.js';
+
+// Mirror of the DB seed (migration 047): garnish default amounts
+// are store data loaded by the caller, never code constants (#1384).
+const GARNISH_WEIGHTS: ReferenceWeights = {
+  count: {},
+  whole: {},
+  part: {},
+  garnish: {zest: 2, icing: 5, sprinkles: 2, 'citrus slice': 7, garnish: 2},
+};
 
 const baseImport: RecipeImport = {
   title: 'Soup',
@@ -118,6 +128,56 @@ describe('recipeImportToInput', () => {
       {sourceUrl: 'https://fallback.example.com'},
     );
     expect(input.sourceUrl).toBe('https://import.example.com');
+  });
+
+  test('assigns marked garnish defaults to quantity-less garnish lines (#1384 blueberry loaf)', () => {
+    const input = recipeImportToInput(
+      {
+        ...baseImport,
+      ingredients: [
+        {
+          sortOrder: 0,
+          name: 'white writing icing',
+          quantity: null,
+          unit: null,
+          notes: 'for decoration',
+          isOptional: false,
+        },
+        {
+          sortOrder: 1,
+          name: 'lemon zest',
+          quantity: null,
+          unit: null,
+          notes: 'for decoration',
+          isOptional: false,
+        },
+        {
+          sortOrder: 2,
+          name: 'flour',
+          quantity: null,
+          unit: null,
+          notes: null,
+          isOptional: false,
+        },
+        {
+          sortOrder: 3,
+          name: 'salt',
+          quantity: null,
+          unit: null,
+          notes: 'to taste',
+          isOptional: false,
+        },
+      ],
+      },
+      {referenceWeights: GARNISH_WEIGHTS},
+    );
+    expect(input.ingredients[0]).toMatchObject({quantity: 5, unit: 'g'});
+    expect(input.ingredients[0]?.notes).toContain('assumed quantity');
+    expect(input.ingredients[1]).toMatchObject({quantity: 2, unit: 'g'});
+    expect(input.ingredients[1]?.notes).toContain('assumed quantity');
+    // Substantive and to-taste lines stay quantity-less.
+    expect(input.ingredients[2]?.quantity).toBeNull();
+    expect(input.ingredients[3]?.quantity).toBeNull();
   });
 
   test('throws when servings is null', () => {

@@ -14,6 +14,10 @@ import {
   type IngredientNutritionContribution,
 } from './nutrition/calculateNutrition.js';
 import {
+  garnishDefaultForIngredient,
+  garnishDefaultKey,
+} from './nutrition/garnishDefaults.js';
+import {
   resolveIngredientNutrition,
   type ResolvedIngredientNutrition,
 } from './nutrition/ingredientNutritionCache.js';
@@ -91,7 +95,7 @@ const expandVersionIngredients = async (
     name: row.name,
     quantity: row.quantity,
     unit: row.unit,
-    notes: null,
+    notes: row.notes ?? null,
     isOptional: false,
     componentRecipeId: row.component_recipe_id ?? null,
   }));
@@ -110,6 +114,7 @@ const expandVersionIngredients = async (
       name: line.name,
       quantity: line.quantity,
       unit: line.unit,
+      notes: line.notes ?? null,
     }));
 };
 
@@ -169,11 +174,15 @@ export const refreshRecipeNutrition = async (
         resolved.row.portionsAreAiEstimate,
         referenceWeights,
       );
+      // The store is also the source of the #1384 garnish defaults,
+      // so a quantity-less garnish-class line triggers the same lazy
+      // load a count line does.
       if (
         resolution.grams === null &&
         !referenceWeights &&
-        ingredient.quantity !== null &&
-        Number(ingredient.quantity) > 0
+        ((ingredient.quantity !== null &&
+          Number(ingredient.quantity) > 0) ||
+          garnishDefaultKey(ingredient.name, ingredient.notes) !== null)
       ) {
         referenceWeights = await loadReferenceWeightsSafely(queryFn);
         if (hasReferenceWeights(referenceWeights)) {
@@ -187,9 +196,16 @@ export const refreshRecipeNutrition = async (
           );
         }
       }
+      // #1384 normalization pass: a quantity-less garnish line from
+      // before the import default existed still counts here, at its
+      // marked standard amount, instead of being skipped as partial.
+      const garnishDefault =
+        resolution.grams === null
+          ? garnishDefaultForIngredient(ingredient, referenceWeights)
+          : null;
       contributions.push({
         values: resolved.row,
-        grams: resolution.grams,
+        grams: garnishDefault ? garnishDefault.grams : resolution.grams,
         provenance: resolved.row.provenance,
         usedAiPortion: resolution.usedAiPortion,
       });
