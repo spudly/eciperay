@@ -141,8 +141,9 @@ describe('upsertUserRecord', () => {
     mockQuery.mockRejectedValue(poolerError);
 
     await expect(upsertUserRecord(input, mockQuery)).rejects.toBe(poolerError);
-    // 1 initial select + 3 bounded saturation retries, all selects.
-    expect(mockQuery).toHaveBeenCalledTimes(4);
+    // 1 initial select + the retry helper's 4 attempts (initial try +
+    // 3 bounded backoff retries), all selects.
+    expect(mockQuery).toHaveBeenCalledTimes(5);
     for (const call of mockQuery.mock.calls) {
       expect(call[0]).not.toContain('insert into users');
     }
