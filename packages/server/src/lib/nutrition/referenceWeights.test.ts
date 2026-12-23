@@ -23,6 +23,7 @@ describe('referenceWeightsFromRows (#1382)', () => {
       },
       {lookup_key: 'blueberry', kind: 'whole', grams: '1.5'},
       {lookup_key: 'lemon slice', kind: 'part', grams: 7},
+      {lookup_key: 'protein powder scoop', kind: 'serving', grams: 30},
     ]);
     expect(weights.count).toEqual({egg: 50});
     expect(weights.whole['orange']).toEqual({
@@ -31,32 +32,67 @@ describe('referenceWeightsFromRows (#1382)', () => {
     });
     expect(weights.whole['blueberry']).toEqual({defaultGrams: 1.5});
     expect(weights.part).toEqual({'lemon slice': 7});
+    expect(weights.serving).toEqual({'protein powder scoop': 30});
   });
 
   test('skips rows with a blank key', () => {
     expect(
       referenceWeightsFromRows([{lookup_key: '  ', kind: 'count', grams: 5}]),
-    ).toEqual({count: {}, whole: {}, part: {}, garnish: {}});
+    ).toEqual({count: {}, whole: {}, part: {}, serving: {}, garnish: {}});
   });
 
   test('hasReferenceWeights detects any populated store', () => {
     expect(hasReferenceWeights(EMPTY_REFERENCE_WEIGHTS)).toBe(false);
     expect(
-      hasReferenceWeights({count: {egg: 50}, whole: {}, part: {}, garnish: {}}),
+      hasReferenceWeights({
+        count: {egg: 50},
+        whole: {},
+        part: {},
+        serving: {},
+        garnish: {},
+      }),
     ).toBe(true);
     expect(
       hasReferenceWeights({
         count: {},
         whole: {orange: {defaultGrams: 140}},
         part: {},
+        serving: {},
         garnish: {},
       }),
     ).toBe(true);
     expect(
-      hasReferenceWeights({count: {}, whole: {}, part: {'lemon slice': 7}, garnish: {}}),
+      hasReferenceWeights({
+        count: {},
+        whole: {},
+        part: {'lemon slice': 7},
+        serving: {},
+        garnish: {},
+      }),
     ).toBe(true);
+  });
+
+  test('hasReferenceWeights detects a serving-only store (#1383)', () => {
     expect(
-      hasReferenceWeights({count: {}, whole: {}, part: {}, garnish: {zest: 2}}),
+      hasReferenceWeights({
+        count: {},
+        whole: {},
+        part: {},
+        serving: {'protein powder scoop': 30},
+        garnish: {},
+      }),
+    ).toBe(true);
+  });
+
+  test('hasReferenceWeights detects a garnish-only store (#1384)', () => {
+    expect(
+      hasReferenceWeights({
+        count: {},
+        whole: {},
+        part: {},
+        serving: {},
+        garnish: {zest: 2},
+      }),
     ).toBe(true);
   });
 
@@ -82,7 +118,7 @@ describe('referenceWeightsFromRows (#1382)', () => {
       {kind: 'whole', grams: 10},
       {lookup_key: 'y', kind: 'mystery', grams: 10},
     ]);
-    expect(weights).toEqual({count: {}, whole: {}, part: {}, garnish: {}});
+    expect(weights).toEqual({count: {}, whole: {}, part: {}, serving: {}, garnish: {}});
   });
 });
 

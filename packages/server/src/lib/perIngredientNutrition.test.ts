@@ -15,6 +15,7 @@ const W: ReferenceWeights = {
     orange: {defaultGrams: 140, sizes: {small: 96, medium: 140, large: 184}},
   },
   part: {},
+  serving: {},
   garnish: {zest: 2, icing: 5, sprinkles: 2, 'citrus slice': 7, garnish: 2},
 };
 

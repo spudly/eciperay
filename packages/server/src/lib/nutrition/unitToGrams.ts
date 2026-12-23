@@ -15,6 +15,9 @@
  * see referenceWeights.ts), and only a genuine miss returns null
  * and the caller treats the ingredient as non-contributing
  * (surfaced as partial, per #1276) rather than inventing a weight.
+ * Serving-type units (scoop, packet, and kin, #1383) resolve through
+ * the matched entry's serving portion and a generic serving
+ * backstop before that miss.
  */
 
 import {
@@ -269,6 +272,89 @@ const portionLabelKey = (label: string): string => {
 };
 
 /**
+ * Units that ARE one labeled serving of a packaged product (#1383):
+ * a scoop of protein powder, a packet of pudding mix, one single-
+ * serve container. For these units the matched branded/label entry's
+ * own serving portion is the resolution — the recipe's word for the
+ * serving ("scoop", "packet") rarely matches the source's label for
+ * that same serving ("serving", or OFF's bare-gram serving_size), so
+ * an exact label match alone leaves the line uncounted.
+ */
+const SERVING_UNITS = new Set([
+  'scoop',
+  'packet',
+  'sachet',
+  'pouch',
+  'package',
+  'serving',
+  'container',
+]);
+
+/**
+ * Grams for ONE serving from the source portions, or null when the
+ * entry defines no serving portion (#1383). A portion is the entry's
+ * serving when its label names it "serving", when its label is a
+ * bare gram weight (OFF serving_size "30 g" with a numeric serving
+ * quantity — the label key reduces to the weight unit), or when it
+ * is the entry's sole portion (that one portion is what a serving
+ * of the product is, whatever the source calls it).
+ */
+const servingPortionGrams = (
+  portions: NutritionPortion[],
+): number | null => {
+  const usable = portions.filter(
+    portion => Number.isFinite(portion.grams) && portion.grams > 0,
+  );
+  for (const portion of usable) {
+    const key = portionLabelKey(portion.label);
+    if (key === 'serving' || key === 'g' || key === 'gram') {
+      return portion.grams;
+    }
+  }
+  // Length 1 means index 0 holds that one usable portion.
+  return usable.length === 1 ? usable[0]!.grams : null;
+};
+
+/**
+ * Generic serving backstop (#1383): grams for ONE serving-type unit
+ * of a category staple whose label serving is well known, read from
+ * the DB reference-weight store (kind 'serving', seeded by
+ * migration 046) — never hardcoded in code (Stephen, 2026-12-22:
+ * weights/defaults live in the DB store seeded from code tables).
+ * The store key is "<name phrase> <unit>" ("protein powder scoop").
+ * When no specific product's serving portion matched above, scaling
+ * the matched entry's per-100g values by this weight counts the line
+ * at those label values. Like the egg/whole-item backstops this is a
+ * staple weight, not an AI estimate: the per-100g values (and their
+ * provenance flags) still come from the matched source row. With no
+ * store entry (or no store loaded) the line stays uncounted.
+ */
+const genericServingGrams = (
+  name: string | null | undefined,
+  unitKey: string,
+  weights: ReferenceWeights = EMPTY_REFERENCE_WEIGHTS,
+): number | null => {
+  if (!name) {
+    return null;
+  }
+  const contentTokens = nameTokens(name).filter(
+    token => !NAME_FILLER_WORDS.has(token) && !SIZE_WORDS[token],
+  );
+  for (const phraseLength of [2, 1]) {
+    for (let start = contentTokens.length - phraseLength; start >= 0; start--) {
+      const phrase = contentTokens
+        .slice(start, start + phraseLength)
+        .join(' ');
+      const grams = weights.serving[`${phrase} ${unitKey}`];
+      if (grams !== undefined) {
+        return grams;
+      }
+    }
+  }
+  return null;
+};
+
+/**
  * Grams for ONE count unit from the source portions, or null when no
  * portion describes the line's unit. A portion whose label carries no
  * unit word at all (USDA egg portions are described by size alone,
@@ -327,6 +413,23 @@ export const resolveIngredientGrams = (
         grams: quantity * fromPortion,
         usedAiPortion: portionsAreAiEstimate === true,
       };
+    }
+    // Serving-type units (#1383): the matched branded/label entry's
+    // serving portion resolves the line even when the source labels
+    // that serving differently than the recipe does; failing that,
+    // the generic serving backstop counts category staples.
+    if (SERVING_UNITS.has(key)) {
+      const fromServing = servingPortionGrams(list);
+      if (fromServing !== null) {
+        return {
+          grams: quantity * fromServing,
+          usedAiPortion: portionsAreAiEstimate === true,
+        };
+      }
+      const generic = genericServingGrams(name, key, weights);
+      if (generic !== null) {
+        return {grams: quantity * generic, usedAiPortion: false};
+      }
     }
     // A count unit can also be the ingredient name itself ("2 eggs"),
     // and a whole-item line may carry its item only in the name
