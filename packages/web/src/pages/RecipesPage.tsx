@@ -48,6 +48,7 @@ import {
   useQuery,
   useQueryClient,
   useSuspenseInfiniteQuery,
+  type QueryClient,
 } from '@tanstack/react-query';
 import {Suspense, useCallback, useEffect, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
@@ -223,6 +224,45 @@ const InfiniteSectionShell = <TItem,>({
   </QueryErrorResetBoundary>
 );
 
+/**
+ * Revalidate on a section's key change (#1229 tranche 16): a suspense infinite
+ * query that returns to a previously fetched filter set serves its cached pages
+ * without fetching, where the pre-tranche mounted `useInfiniteQuery` observer
+ * re-fetched on the key change (verified against the old host). A section's
+ * content remounts when it suspends, so the last key per section is kept in a
+ * module registry: a section that (re)mounts under a different key than it last
+ * rendered, with cached pages already in hand, revalidates explicitly — the
+ * page's filter / sort / browse-mode interactions keep their old request
+ * behavior. A remount under the SAME key (a sibling section's fallback/content
+ * swap) does not revalidate.
+ */
+const lastSectionKeyHashes = new WeakMap<QueryClient, Map<string, string>>();
+
+const useRevalidateOnKeyChange = (
+  sectionId: string,
+  queryKey: unknown,
+  refetch: () => Promise<unknown>,
+) => {
+  const queryClient = useQueryClient();
+  const keyHash = JSON.stringify(queryKey);
+  const refetchRef = useRef(refetch);
+  useEffect(() => {
+    refetchRef.current = refetch;
+  });
+  useEffect(() => {
+    let perClient = lastSectionKeyHashes.get(queryClient);
+    if (!perClient) {
+      perClient = new Map<string, string>();
+      lastSectionKeyHashes.set(queryClient, perClient);
+    }
+    const previousHash = perClient.get(sectionId);
+    perClient.set(sectionId, keyHash);
+    if (previousHash !== undefined && previousHash !== keyHash) {
+      void refetchRef.current();
+    }
+  }, [queryClient, sectionId, keyHash]);
+};
+
 type SectionRender<TItem> = (state: InfiniteSectionState<TItem>) => ReactNode;
 
 const OwnRecipesContent = ({
@@ -234,12 +274,12 @@ const OwnRecipesContent = ({
   onRecipes: (recipes: RecipeDetail[]) => void;
   children: SectionRender<RecipeDetail>;
 }) => {
-  const query = useSuspenseInfiniteQuery(
-    recipeListInfiniteQueryOptions(
-      params => eciperay.recipes.list(params),
-      filters,
-    ),
+  const ownOptions = recipeListInfiniteQueryOptions(
+    params => eciperay.recipes.list(params),
+    filters,
   );
+  const query = useSuspenseInfiniteQuery(ownOptions);
+  useRevalidateOnKeyChange('recipes-own', ownOptions.queryKey, query.refetch);
   // The host's cook-log composition lives above the sections (its
   // open-form state and mutation are the host's), so the settled own
   // list is mirrored up for it; the page rows render from the section
@@ -280,11 +320,15 @@ const SharedRecipesContent = ({
   filters: RecipeListFilters;
   children: SectionRender<RecipeDetail>;
 }) => {
-  const query = useSuspenseInfiniteQuery(
-    sharedWithMeInfiniteQueryOptions(
-      params => eciperay.recipes.listSharedWithMe(params),
-      filters,
-    ),
+  const sharedOptions = sharedWithMeInfiniteQueryOptions(
+    params => eciperay.recipes.listSharedWithMe(params),
+    filters,
+  );
+  const query = useSuspenseInfiniteQuery(sharedOptions);
+  useRevalidateOnKeyChange(
+    'recipes-shared',
+    sharedOptions.queryKey,
+    query.refetch,
   );
   return children({status: 'ready', section: toInfiniteSectionData(query)});
 };
@@ -311,11 +355,15 @@ const FeedDiscoveryContent = ({
   userId: string;
   children: SectionRender<PublicRecipeDiscoveryItem>;
 }) => {
-  const query = useSuspenseInfiniteQuery(
-    discoveryFeedInfiniteQueryOptions(
-      params => eciperay.discovery.feed(params),
-      userId,
-    ),
+  const feedOptions = discoveryFeedInfiniteQueryOptions(
+    params => eciperay.discovery.feed(params),
+    userId,
+  );
+  const query = useSuspenseInfiniteQuery(feedOptions);
+  useRevalidateOnKeyChange(
+    'recipes-discovery-feed',
+    feedOptions.queryKey,
+    query.refetch,
   );
   return children({status: 'ready', section: toInfiniteSectionData(query)});
 };
@@ -327,11 +375,15 @@ const PublicDiscoveryContent = ({
   filters: RecipeListFilters;
   children: SectionRender<PublicRecipeDiscoveryItem>;
 }) => {
-  const query = useSuspenseInfiniteQuery(
-    publicRecipeDiscoveryInfiniteQueryOptions(
-      params => eciperay.recipes.listPublic(params),
-      filters,
-    ),
+  const publicOptions = publicRecipeDiscoveryInfiniteQueryOptions(
+    params => eciperay.recipes.listPublic(params),
+    filters,
+  );
+  const query = useSuspenseInfiniteQuery(publicOptions);
+  useRevalidateOnKeyChange(
+    'recipes-discovery-public',
+    publicOptions.queryKey,
+    query.refetch,
   );
   return children({status: 'ready', section: toInfiniteSectionData(query)});
 };
