@@ -3,10 +3,17 @@ import {createMockQuery} from '../test/mockQuery.js';
 import {spyOnGlobal} from '../test/spyOnGlobal.js';
 
 import type {StoredIngredientNutrition} from './nutrition/ingredientNutritionCache.js';
+import type {ReferenceWeights} from './nutrition/referenceWeights.js';
 import {
   refreshRecipeNutrition,
   scheduleNutritionRefresh,
 } from './refreshRecipeNutrition.js';
+
+const SEED_WEIGHTS: ReferenceWeights = {
+  count: {egg: 50},
+  whole: {},
+  part: {},
+};
 
 const versionRow = (overrides: Record<string, unknown> = {}) => ({
   version_id: 'version-1',
@@ -515,7 +522,7 @@ describe('refreshRecipeNutrition partial totals (#1276)', () => {
           }),
         ]),
       );
-    const result = await refreshRecipeNutrition('version-1', mockQuery, {resolve: resolveBroth});
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {resolve: resolveBroth, referenceWeights: SEED_WEIGHTS});
     expect(result?.status).toBe('partial');
     const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
     expect(updateCall?.[1]?.at(-1)).toBe('partial');
@@ -547,6 +554,7 @@ describe('refreshRecipeNutrition partial totals (#1276)', () => {
     const eggRow = storedRow({caloriesKcal: 143, proteinG: 12.6, carbsG: 1.1, fatG: 9.5, sodiumMg: 70, sugarG: 1.1});
     const result = await refreshRecipeNutrition('version-1', mockQuery, {
       resolve: async () => ({row: eggRow, origin: 'cache' as const, sourceErrors: []}),
+      referenceWeights: SEED_WEIGHTS,
     });
     expect(result?.status).toBe('ready');
     const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
