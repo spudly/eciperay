@@ -2476,6 +2476,17 @@ describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
     await waitFor(() => {
       expect(ingredients).toContain('Chicken');
     });
+    // The request above starts when the deferred filter key changes,
+    // which suspends the sections: the per-section Suspense fallback
+    // renders the page composition while the new key fetches, then
+    // the content render replaces that subtree (#1229 tranche 16).
+    // A button handle grabbed before the content render settles
+    // points at the fallback copy's node, which that swap detaches —
+    // a click on it never reaches the picker. Wait for the settled
+    // content tree (its rows are back) before grabbing the button.
+    await waitFor(() => {
+      expect(screen.getByText('Roast Chicken')).toBeInTheDocument();
+    });
     const removeButton = await screen.findByRole('button', {
       name: 'Remove Chicken',
     });
