@@ -13,7 +13,10 @@ import {
   sumIngredientNutrition,
   type IngredientNutritionContribution,
 } from './nutrition/calculateNutrition.js';
-import {garnishDefaultForIngredient} from './nutrition/garnishDefaults.js';
+import {
+  garnishDefaultForIngredient,
+  garnishDefaultKey,
+} from './nutrition/garnishDefaults.js';
 import {
   resolveIngredientNutrition,
   type ResolvedIngredientNutrition,
@@ -171,11 +174,15 @@ export const refreshRecipeNutrition = async (
         resolved.row.portionsAreAiEstimate,
         referenceWeights,
       );
+      // The store is also the source of the #1384 garnish defaults,
+      // so a quantity-less garnish-class line triggers the same lazy
+      // load a count line does.
       if (
         resolution.grams === null &&
         !referenceWeights &&
-        ingredient.quantity !== null &&
-        Number(ingredient.quantity) > 0
+        ((ingredient.quantity !== null &&
+          Number(ingredient.quantity) > 0) ||
+          garnishDefaultKey(ingredient.name, ingredient.notes) !== null)
       ) {
         referenceWeights = await loadReferenceWeightsSafely(queryFn);
         if (hasReferenceWeights(referenceWeights)) {
@@ -194,7 +201,7 @@ export const refreshRecipeNutrition = async (
       // marked standard amount, instead of being skipped as partial.
       const garnishDefault =
         resolution.grams === null
-          ? garnishDefaultForIngredient(ingredient)
+          ? garnishDefaultForIngredient(ingredient, referenceWeights)
           : null;
       contributions.push({
         values: resolved.row,

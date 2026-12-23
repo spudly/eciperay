@@ -15,6 +15,7 @@ const W: ReferenceWeights = {
     orange: {defaultGrams: 140, sizes: {small: 96, medium: 140, large: 184}},
   },
   part: {},
+  garnish: {zest: 2, icing: 5, sprinkles: 2, 'citrus slice': 7, garnish: 2},
 };
 
 describe('computePerIngredientNutrition (#1275)', () => {
@@ -246,6 +247,7 @@ describe('computePerIngredientNutrition edge cases (#1285)', () => {
         },
       ],
       1,
+      W,
     );
     // 2 g at 100 kcal per 100 g = 2 kcal for the whole recipe.
     expect(rows).toEqual([
@@ -309,21 +311,26 @@ describe('fetchPerIngredientNutrition (#1285)', () => {
 
   test('carries notes so a stored quantity-less garnish line counts (#1384)', async () => {
     const mockQuery = createMockQuery();
-    mockQuery.mockResolvedValue(
-      makeQueryResult([
-        {
-          id: 'i-zest',
-          kind: 'ingredient',
-          name: 'lemon zest',
-          quantity: null,
-          unit: null,
-          notes: 'for decoration',
-          caloriesKcal: 100,
-          carbsG: 10,
-          fiberG: 0,
-        },
-      ] as never),
-    );
+    mockQuery.mockImplementation(((sql: string) =>
+      Promise.resolve(
+        (sql as string).includes('count_item_reference_weights')
+          ? makeQueryResult([
+              {lookup_key: 'zest', kind: 'garnish', grams: 2},
+            ] as never)
+          : makeQueryResult([
+              {
+                id: 'i-zest',
+                kind: 'ingredient',
+                name: 'lemon zest',
+                quantity: null,
+                unit: null,
+                notes: 'for decoration',
+                caloriesKcal: 100,
+                carbsG: 10,
+                fiberG: 0,
+              },
+            ] as never),
+      )) as never);
     const rows = await fetchPerIngredientNutrition(
       'version-1',
       1,

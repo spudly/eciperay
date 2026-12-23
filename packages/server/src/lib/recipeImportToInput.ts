@@ -1,6 +1,7 @@
 import type {RecipeImport, RecipeInput} from '@eciperay/types';
 
 import {applyGarnishDefaultQuantity} from './nutrition/garnishDefaults.js';
+import type {ReferenceWeights} from './nutrition/referenceWeights.js';
 
 export class RecipeImportError extends Error {
   constructor(message: string) {
@@ -13,11 +14,20 @@ export type RecipeImportOptions = {
   sourceUrl?: string | null;
   imageUrl?: string | null;
   tagIds?: string[];
+  /**
+   * DB reference weights (#1382 store), used for the #1384 garnish
+   * defaults below: the amounts are store data (migration 047),
+   * never code constants. Callers with DB access load and pass
+   * them; without them no import-time default is assigned and the
+   * nutrition refresh — which loads the store itself — still
+   * counts the line.
+   */
+  referenceWeights?: ReferenceWeights;
 };
 
 export const recipeImportToInput = (
   recipe: RecipeImport,
-  {sourceUrl, imageUrl, tagIds}: RecipeImportOptions = {},
+  {sourceUrl, imageUrl, tagIds, referenceWeights}: RecipeImportOptions = {},
 ): RecipeInput => {
   if (recipe.servings === null) {
     throw new RecipeImportError('servings is required');
@@ -39,7 +49,7 @@ export const recipeImportToInput = (
     ingredients: [...recipe.ingredients]
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((ing, index) => ({
-        ...applyGarnishDefaultQuantity(ing),
+        ...applyGarnishDefaultQuantity(ing, referenceWeights),
         sortOrder: index,
       })),
     instructions: [...recipe.instructions]

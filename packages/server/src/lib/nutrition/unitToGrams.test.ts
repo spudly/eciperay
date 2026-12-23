@@ -25,6 +25,7 @@ const W: ReferenceWeights = {
     tomato: {defaultGrams: 123, sizes: {small: 91, medium: 123, large: 182}},
   },
   part: {'lemon slice': 7},
+  garnish: {zest: 2, icing: 5, sprinkles: 2, 'citrus slice': 7, garnish: 2},
 };
 const withW = (
   quantity: number | null,

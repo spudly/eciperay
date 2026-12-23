@@ -1,6 +1,16 @@
 import type {RecipeImport} from '@eciperay/types';
 
+import type {ReferenceWeights} from './nutrition/referenceWeights.js';
 import {RecipeImportError, recipeImportToInput} from './recipeImportToInput.js';
+
+// Mirror of the DB seed (migration 047): garnish default amounts
+// are store data loaded by the caller, never code constants (#1384).
+const GARNISH_WEIGHTS: ReferenceWeights = {
+  count: {},
+  whole: {},
+  part: {},
+  garnish: {zest: 2, icing: 5, sprinkles: 2, 'citrus slice': 7, garnish: 2},
+};
 
 const baseImport: RecipeImport = {
   title: 'Soup',
@@ -121,8 +131,9 @@ describe('recipeImportToInput', () => {
   });
 
   test('assigns marked garnish defaults to quantity-less garnish lines (#1384 blueberry loaf)', () => {
-    const input = recipeImportToInput({
-      ...baseImport,
+    const input = recipeImportToInput(
+      {
+        ...baseImport,
       ingredients: [
         {
           sortOrder: 0,
@@ -157,7 +168,9 @@ describe('recipeImportToInput', () => {
           isOptional: false,
         },
       ],
-    });
+      },
+      {referenceWeights: GARNISH_WEIGHTS},
+    );
     expect(input.ingredients[0]).toMatchObject({quantity: 5, unit: 'g'});
     expect(input.ingredients[0]?.notes).toContain('assumed quantity');
     expect(input.ingredients[1]).toMatchObject({quantity: 2, unit: 'g'});

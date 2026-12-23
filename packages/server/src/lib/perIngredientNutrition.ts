@@ -62,12 +62,15 @@ export const computePerIngredientNutrition = (
     // quantity-less garnish line shows as counted here too.
     const garnishDefault =
       coerceQuantity(row.quantity) === null
-        ? garnishDefaultForIngredient({
-            name: row.name,
-            quantity: null,
-            notes: row.notes,
-            kind: row.kind,
-          })
+        ? garnishDefaultForIngredient(
+            {
+              name: row.name,
+              quantity: null,
+              notes: row.notes,
+              kind: row.kind,
+            },
+            referenceWeights,
+          )
         : null;
     const grams =
       garnishDefault?.grams ??

@@ -13,6 +13,7 @@ const SEED_WEIGHTS: ReferenceWeights = {
   count: {egg: 50},
   whole: {},
   part: {},
+  garnish: {zest: 2, icing: 5, sprinkles: 2, 'citrus slice': 7, garnish: 2},
 };
 
 const versionRow = (overrides: Record<string, unknown> = {}) => ({
@@ -555,7 +556,7 @@ describe('refreshRecipeNutrition partial totals (#1276)', () => {
           }),
         ]),
       );
-    const result = await refreshRecipeNutrition('version-1', mockQuery, {resolve: resolveBroth});
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {resolve: resolveBroth, referenceWeights: SEED_WEIGHTS});
     // Only the substantive flour line is skipped; both garnishes count.
     expect(result?.status).toBe('partial');
     const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
