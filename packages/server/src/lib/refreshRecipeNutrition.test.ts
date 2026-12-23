@@ -543,6 +543,16 @@ describe('refreshRecipeNutrition partial totals (#1276)', () => {
         ]),
       )
       .mockResolvedValueOnce(makeQueryResult([]))
+      // The first garnish line triggers the lazy DB store load
+      // (#1384): the garnish defaults arrive as store rows, never
+      // code constants (migration 047 seed).
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {lookup_key: 'icing', kind: 'garnish', grams: 5},
+          {lookup_key: 'zest', kind: 'garnish', grams: 2},
+          {lookup_key: 'garnish', kind: 'garnish', grams: 2},
+        ]),
+      )
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([]))
       .mockResolvedValueOnce(makeQueryResult([]))
@@ -556,7 +566,7 @@ describe('refreshRecipeNutrition partial totals (#1276)', () => {
           }),
         ]),
       );
-    const result = await refreshRecipeNutrition('version-1', mockQuery, {resolve: resolveBroth, referenceWeights: SEED_WEIGHTS});
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {resolve: resolveBroth});
     // Only the substantive flour line is skipped; both garnishes count.
     expect(result?.status).toBe('partial');
     const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
