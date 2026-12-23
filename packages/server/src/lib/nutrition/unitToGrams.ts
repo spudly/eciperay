@@ -320,7 +320,8 @@ const servingPortionGrams = (
       return portion.grams;
     }
   }
-  return usable.length === 1 ? usable[0]?.grams ?? null : null;
+  // Length 1 means index 0 holds that one usable portion.
+  return usable.length === 1 ? usable[0]!.grams : null;
 };
 
 /**

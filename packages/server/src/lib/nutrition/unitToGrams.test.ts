@@ -252,6 +252,23 @@ describe('unitToGrams serving-unit resolution (#1383)', () => {
       ]),
     ).toBeNull();
     expect(unitToGrams(1, 'scoop', 'cocoa powder')).toBeNull();
+    // No name at all: neither the serving fallback nor the generic
+    // backstop can name a staple, so the line stays uncounted.
+    expect(unitToGrams(1, 'scoop')).toBeNull();
+  });
+
+  test('serving fallback skips unusable portions and ignores name qualifiers (#1383)', () => {
+    // Portions without a usable gram weight are not servings; the
+    // generic backstop still counts the line.
+    expect(
+      unitToGrams(1, 'scoop', 'protein powder', [
+        {label: 'serving', grams: 0},
+        {label: 'serving', grams: Number.NaN},
+      ]),
+    ).toBe(30);
+    // Size/filler words in the name do not hide the staple phrase.
+    expect(unitToGrams(1, 'scoop', 'large protein powder')).toBe(30);
+    expect(unitToGrams(1, 'scoop', 'fresh protein powder')).toBe(30);
   });
 });
 
