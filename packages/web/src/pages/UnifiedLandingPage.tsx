@@ -29,6 +29,7 @@ import {useLingui} from '@lingui/react';
 import {
   QueryErrorResetBoundary,
   useMutation,
+  useQuery,
   useQueryClient,
   useSuspenseQuery,
 } from '@tanstack/react-query';
@@ -304,12 +305,25 @@ const GuestLandingContent = () => {
 
 /**
  * The signed-in content (#1229 tranche 5): the shared public rail
- * plus the personalized lead's two reads, converted to
- * `useSuspenseQuery`. The old `enabled: isSignedIn` gates are
+ * plus the personalized lead's two server-visible reads, converted
+ * to `useSuspenseQuery`. The old `enabled: isSignedIn` gates are
  * restructured, not swapped (#1229 constraint: no gated suspense
  * queries) — this component renders only in the signed-in variant
- * (a conditionally rendered child), so its hooks are ungated. The
- * recently-viewed query keeps its per-recipe pruning contract (its
+ * (a conditionally rendered child), so its hooks are ungated.
+ *
+ * The recently-viewed read is the deliberate exception: it stays a
+ * plain `useQuery` (#1317). Its data is browser-local history — the
+ * SSR loader never prefetches it and its server-resolved empty
+ * result is excluded from dehydration (#1380) — so a suspense read
+ * resolves on the server (empty history, settled empty section)
+ * but suspends on the client's first render, which falls back to
+ * the host's loading stand-in (skeleton rows, empty rail, no meal
+ * plan). That fallback's HTML can never match the server's settled
+ * HTML, and hydrating it threw production React error #418 on `/`
+ * for signed-in viewers. As a plain query, both first renders show
+ * this slice in its loading state and the client's own fetch
+ * populates it after hydration, as it did before the suspense
+ * conversion. The query keeps its per-recipe pruning contract (its
  * queryFn swallows a missing recipe's failure and prunes it from
  * history instead of rejecting), so only a rail or meal-plan
  * failure reaches the host's QueryErrorBoundary.
@@ -325,7 +339,7 @@ const SignedInLandingContent = () => {
   const {data: railRecipes} = useSuspenseQuery(
     homeRecipeRailQueryOptions(params => eciperay.recipes.listPublic(params)),
   );
-  const {data: recentRecipes} = useSuspenseQuery(
+  const {data: recentRecipes, isLoading: isLoadingRecent} = useQuery(
     homeRecentlyViewedRecipesQueryOptions(
       id => eciperay.recipes.get(id),
       recipeViewHistoryStorage,
@@ -345,10 +359,10 @@ const SignedInLandingContent = () => {
     <UnifiedLandingView
       variant="signed-in"
       railRecipes={railRecipes}
-      recentRecipes={recentRecipes}
+      recentRecipes={recentRecipes ?? []}
       todaysMealPlan={todaysMealPlan}
       loadingRail={false}
-      loadingRecent={false}
+      loadingRecent={isLoadingRecent}
     />
   );
 };
