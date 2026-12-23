@@ -116,7 +116,7 @@ export const estimateMealIngredientNutrition = async (
       const referenceWeights = await loadReferenceWeightsSafely(queryFn);
       if (hasReferenceWeights(referenceWeights)) {
         resolution = resolveIngredientGrams(
-          ingredient.quantity ?? null,
+          ingredient.quantity,
           ingredient.unit ?? null,
           ingredient.name,
           resolved.row.portions,

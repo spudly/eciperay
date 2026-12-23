@@ -94,6 +94,26 @@ describe('estimateMealIngredientNutrition (#362, #1051 calc)', () => {
     expect(result.preparedWeightG).toBeCloseTo(50);
   });
 
+  test('returns failed nutrition when the DB store has no weight for a count line (#1382)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(makeQueryResult([] as never));
+    const result = await estimateMealIngredientNutrition(
+      {name: 'Rice', quantity: 3, unit: 'cloves', servings: 1},
+      mockQuery as never,
+      {resolve: resolveRice},
+    );
+    expect(result.nutritionStatus).toBe('failed');
+  });
+
+  test('returns failed nutrition when quantity is omitted entirely', async () => {
+    const result = await estimateMealIngredientNutrition(
+      {name: 'Rice', servings: 1},
+      createMockQuery(),
+      {resolve: resolveRice},
+    );
+    expect(result.nutritionStatus).toBe('failed');
+  });
+
   test('returns failed nutrition (no throw) when the quantity cannot be converted', async () => {
     const result = await estimateMealIngredientNutrition(
       {name: 'Rice', quantity: 3, unit: 'cloves', servings: 1},
