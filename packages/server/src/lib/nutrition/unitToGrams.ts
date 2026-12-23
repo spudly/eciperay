@@ -317,24 +317,22 @@ const servingPortionGrams = (
 
 /**
  * Generic serving backstop (#1383): grams for ONE serving-type unit
- * of a category staple whose label serving is well known, keyed by
- * ingredient name phrase then unit. A whey protein powder scoop is
- * ~30 g (the standard label serving: ~120 cal, ~24 g protein) — when
- * no specific product's serving portion matched above, scaling the
- * matched entry's per-100g values by this weight counts the line at
- * those label values. Like the egg/whole-item backstops this is a
+ * of a category staple whose label serving is well known, read from
+ * the DB reference-weight store (kind 'serving', seeded by
+ * migration 046) — never hardcoded in code (Stephen, 2026-12-22:
+ * weights/defaults live in the DB store seeded from code tables).
+ * The store key is "<name phrase> <unit>" ("protein powder scoop").
+ * When no specific product's serving portion matched above, scaling
+ * the matched entry's per-100g values by this weight counts the line
+ * at those label values. Like the egg/whole-item backstops this is a
  * staple weight, not an AI estimate: the per-100g values (and their
- * provenance flags) still come from the matched source row.
+ * provenance flags) still come from the matched source row. With no
+ * store entry (or no store loaded) the line stays uncounted.
  */
-const GENERIC_SERVING_GRAMS: Record<string, Record<string, number>> = {
-  'protein powder': {scoop: 30},
-  'whey protein': {scoop: 30},
-};
-
-/** Generic serving grams for a name + serving unit, longest phrase wins. */
 const genericServingGrams = (
   name: string | null | undefined,
   unitKey: string,
+  weights: ReferenceWeights = EMPTY_REFERENCE_WEIGHTS,
 ): number | null => {
   if (!name) {
     return null;
@@ -347,7 +345,7 @@ const genericServingGrams = (
       const phrase = contentTokens
         .slice(start, start + phraseLength)
         .join(' ');
-      const grams = GENERIC_SERVING_GRAMS[phrase]?.[unitKey];
+      const grams = weights.serving[`${phrase} ${unitKey}`];
       if (grams !== undefined) {
         return grams;
       }
@@ -428,7 +426,7 @@ export const resolveIngredientGrams = (
           usedAiPortion: portionsAreAiEstimate === true,
         };
       }
-      const generic = genericServingGrams(name, key);
+      const generic = genericServingGrams(name, key, weights);
       if (generic !== null) {
         return {grams: quantity * generic, usedAiPortion: false};
       }

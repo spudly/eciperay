@@ -1,9 +1,9 @@
 import type {ReferenceWeights} from './referenceWeights.js';
 import {resolveIngredientGrams, unitToGrams} from './unitToGrams.js';
 
-// Mirror of the DB seed (migration 045) for the entries these tests
-// exercise: in production the store is loaded from
-// count_item_reference_weights, never from code (#1382).
+// Mirror of the DB seed (migrations 045 + 046) for the entries these
+// tests exercise: in production the store is loaded from
+// count_item_reference_weights, never from code (#1382, #1383).
 const W: ReferenceWeights = {
   count: {egg: 50},
   whole: {
@@ -25,6 +25,7 @@ const W: ReferenceWeights = {
     tomato: {defaultGrams: 123, sizes: {small: 91, medium: 123, large: 182}},
   },
   part: {'lemon slice': 7},
+  serving: {'protein powder scoop': 30, 'whey protein scoop': 30},
 };
 const withW = (
   quantity: number | null,
@@ -126,8 +127,11 @@ describe('unitToGrams', () => {
     expect(withW(1, 'slice', 'lemon', [{label: '1 slice', grams: 9}])).toBe(9);
   });
 
-  test('a protein-powder scoop resolves only via a source portion (#1383 scope)', () => {
-    expect(withW(1, 'scoop', 'protein powder')).toBeNull();
+  test('a protein-powder scoop resolves via a source portion or the DB serving store (#1383)', () => {
+    // No store loaded and no source portion: no weight is invented.
+    expect(unitToGrams(1, 'scoop', 'protein powder')).toBeNull();
+    // The DB serving store (migration 046) carries the scoop weight.
+    expect(withW(1, 'scoop', 'protein powder')).toBe(30);
     expect(
       withW(2, 'scoops', 'protein powder', [{label: '1 scoop', grams: 30}]),
     ).toBe(60);
@@ -267,12 +271,14 @@ describe('unitToGrams serving-unit resolution (#1383)', () => {
     ).toBe(68);
   });
 
-  test('falls back to the generic protein-powder scoop when no product serving matches', () => {
-    // The blueberry loaf lines: ~30 g whey scoop, no portions at all.
-    expect(unitToGrams(1.75, 'scoops', 'vanilla protein powder')).toBe(52.5);
-    expect(unitToGrams(0.5, 'scoops', 'vanilla protein powder')).toBe(15);
-    expect(unitToGrams(1, 'scoop', 'whey protein powder')).toBe(30);
-    expect(unitToGrams(1, 'scoop', 'protein powder', [])).toBe(30);
+  test('falls back to the DB serving store scoop when no product serving matches', () => {
+    // The blueberry loaf lines: the store's whey scoop, no portions.
+    expect(withW(1.75, 'scoops', 'vanilla protein powder')).toBe(52.5);
+    expect(withW(0.5, 'scoops', 'vanilla protein powder')).toBe(15);
+    expect(withW(1, 'scoop', 'whey protein powder')).toBe(30);
+    expect(withW(1, 'scoop', 'protein powder', [])).toBe(30);
+    // Without the store loaded, the same lines stay uncounted.
+    expect(unitToGrams(1, 'scoop', 'protein powder', [])).toBeNull();
   });
 
   test('a specific product serving wins over the generic scoop backstop', () => {
@@ -301,8 +307,10 @@ describe('unitToGrams serving-unit resolution (#1383)', () => {
         true,
       ),
     ).toEqual({grams: 30, usedAiPortion: true});
-    // The generic backstop is a staple weight, not an AI estimate.
-    expect(resolveIngredientGrams(1, 'scoop', 'protein powder')).toEqual({
+    // The DB serving backstop is a staple weight, not an AI estimate.
+    expect(
+      resolveIngredientGrams(1, 'scoop', 'protein powder', null, false, W),
+    ).toEqual({
       grams: 30,
       usedAiPortion: false,
     });
@@ -328,16 +336,16 @@ describe('unitToGrams serving-unit resolution (#1383)', () => {
 
   test('serving fallback skips unusable portions and ignores name qualifiers (#1383)', () => {
     // Portions without a usable gram weight are not servings; the
-    // generic backstop still counts the line.
+    // DB serving backstop still counts the line.
     expect(
-      unitToGrams(1, 'scoop', 'protein powder', [
+      withW(1, 'scoop', 'protein powder', [
         {label: 'serving', grams: 0},
         {label: 'serving', grams: Number.NaN},
       ]),
     ).toBe(30);
     // Size/filler words in the name do not hide the staple phrase.
-    expect(unitToGrams(1, 'scoop', 'large protein powder')).toBe(30);
-    expect(unitToGrams(1, 'scoop', 'fresh protein powder')).toBe(30);
+    expect(withW(1, 'scoop', 'large protein powder')).toBe(30);
+    expect(withW(1, 'scoop', 'fresh protein powder')).toBe(30);
   });
 });
 

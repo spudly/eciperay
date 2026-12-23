@@ -5,6 +5,7 @@ import {
   type IngredientNutritionContribution,
 } from './calculateNutrition.js';
 import type {Per100gValues} from './types.js';
+import type {ReferenceWeights} from './referenceWeights.js';
 import {unitToGrams} from './unitToGrams.js';
 
 const values = (overrides: Partial<Per100gValues> = {}): Per100gValues => ({
@@ -133,9 +134,15 @@ describe('AI portion flag (#1279)', () => {
 
 describe('serving-unit ingredients in totals (#1383)', () => {
   test('both protein-powder scoop lines of the blueberry loaf count', () => {
-    // Whey label values per 100 g: a 30 g scoop is ~120 cal / ~24 g
-    // protein. Neither line carries a source portion, so the generic
-    // scoop backstop supplies the grams and both lines contribute.
+    // Whey label values per 100 g: the DB serving store's scoop
+    // (migration 046) is ~120 cal / ~24 g protein. Neither line
+    // carries a source portion, so the store supplies the grams.
+    const weights: ReferenceWeights = {
+      count: {},
+      whole: {},
+      part: {},
+      serving: {'protein powder scoop': 30},
+    };
     const whey = values({
       caloriesKcal: 400,
       proteinG: 80,
@@ -145,12 +152,12 @@ describe('serving-unit ingredients in totals (#1383)', () => {
     const result = sumIngredientNutrition([
       contribution({
         values: whey,
-        grams: unitToGrams(1.75, 'scoops', 'vanilla protein powder'),
+        grams: unitToGrams(1.75, 'scoops', 'vanilla protein powder', null, false, weights),
         provenance: 'open_food_facts',
       }),
       contribution({
         values: whey,
-        grams: unitToGrams(0.5, 'scoops', 'vanilla protein powder'),
+        grams: unitToGrams(0.5, 'scoops', 'vanilla protein powder', null, false, weights),
         provenance: 'open_food_facts',
       }),
     ]);

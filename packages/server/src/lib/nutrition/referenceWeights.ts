@@ -14,18 +14,23 @@ type ReferenceWeightEntry = {
  * (#1382): the `count_item_reference_weights` table is the store,
  * seeded by migration 045 from the former code tables. Adding a
  * food's reference weight is a data operation on that table, never
- * a code change.
+ * a code change. Serving backstops (#1383, migration 046) live in
+ * the same store under kind 'serving', keyed by "<name phrase>
+ * <unit>" (e.g. "protein powder scoop"): a serving weight is seed
+ * data, never a hardcoded gram value in code.
  */
 export type ReferenceWeights = {
   count: Record<string, number>;
   whole: Record<string, ReferenceWeightEntry>;
   part: Record<string, number>;
+  serving: Record<string, number>;
 };
 
 export const EMPTY_REFERENCE_WEIGHTS: ReferenceWeights = {
   count: {},
   whole: {},
   part: {},
+  serving: {},
 };
 
 export type ReferenceWeightRow = {
@@ -52,7 +57,12 @@ const asGrams = (value: unknown): number | null => {
 export const referenceWeightsFromRows = (
   rows: ReferenceWeightRow[],
 ): ReferenceWeights => {
-  const weights: ReferenceWeights = {count: {}, whole: {}, part: {}};
+  const weights: ReferenceWeights = {
+    count: {},
+    whole: {},
+    part: {},
+    serving: {},
+  };
   for (const row of rows) {
     const keyRaw = row.lookup_key ?? row.lookupKey;
     const grams = asGrams(row.grams);
@@ -65,6 +75,8 @@ export const referenceWeightsFromRows = (
     }
     if (row.kind === 'count') {
       weights.count[key] = grams;
+    } else if (row.kind === 'serving') {
+      weights.serving[key] = grams;
     } else if (row.kind === 'part') {
       weights.part[key] = grams;
     } else if (row.kind === 'whole') {
@@ -117,4 +129,5 @@ export const loadReferenceWeightsSafely = async (
 export const hasReferenceWeights = (weights: ReferenceWeights): boolean =>
   Object.keys(weights.count).length > 0 ||
   Object.keys(weights.whole).length > 0 ||
-  Object.keys(weights.part).length > 0;
+  Object.keys(weights.part).length > 0 ||
+  Object.keys(weights.serving).length > 0;

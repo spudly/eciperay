@@ -13,6 +13,7 @@ const SEED_WEIGHTS: ReferenceWeights = {
   count: {egg: 50},
   whole: {},
   part: {},
+  serving: {},
 };
 
 const versionRow = (overrides: Record<string, unknown> = {}) => ({
