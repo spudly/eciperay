@@ -106,7 +106,13 @@ export const estimateMealIngredientNutrition = async (
       resolved.row.portionsAreAiEstimate,
       deps.referenceWeights,
     );
-    if (resolution.grams === null && !deps.referenceWeights) {
+    if (
+      resolution.grams === null &&
+      !deps.referenceWeights &&
+      ingredient.quantity !== null &&
+      ingredient.quantity !== undefined &&
+      ingredient.quantity > 0
+    ) {
       const referenceWeights = await loadReferenceWeightsSafely(queryFn);
       if (hasReferenceWeights(referenceWeights)) {
         resolution = resolveIngredientGrams(

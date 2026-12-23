@@ -169,7 +169,12 @@ export const refreshRecipeNutrition = async (
         resolved.row.portionsAreAiEstimate,
         referenceWeights,
       );
-      if (resolution.grams === null && !referenceWeights) {
+      if (
+        resolution.grams === null &&
+        !referenceWeights &&
+        ingredient.quantity !== null &&
+        Number(ingredient.quantity) > 0
+      ) {
         referenceWeights = await loadReferenceWeightsSafely(queryFn);
         if (hasReferenceWeights(referenceWeights)) {
           resolution = resolveIngredientGrams(

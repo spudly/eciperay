@@ -2,9 +2,9 @@ import {query as defaultQuery} from '../../db/query.js';
 
 type QueryFn = typeof defaultQuery;
 
-export type ReferenceWeightSize = 'small' | 'medium' | 'large';
+type ReferenceWeightSize = 'small' | 'medium' | 'large';
 
-export type ReferenceWeightEntry = {
+type ReferenceWeightEntry = {
   defaultGrams: number;
   sizes?: Partial<Record<ReferenceWeightSize, number>>;
 };
@@ -84,7 +84,7 @@ export const referenceWeightsFromRows = (
   return weights;
 };
 
-export const LOAD_REFERENCE_WEIGHTS_SQL = `
+const LOAD_REFERENCE_WEIGHTS_SQL = `
   select lookup_key, kind, grams, grams_small, grams_medium, grams_large
   from count_item_reference_weights
 `;
