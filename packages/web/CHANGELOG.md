@@ -1,5 +1,31 @@
 # @eciperay/web
 
+## 1.37.8
+
+### Patch Changes
+
+- 3932d90: Convert the Recipes page host's infinite queries to the Suspense data
+  layer (#1229 tranche 16, the final tranche — the deferred Option B Suspense
+  conversion from #984): the own, shared-with-me, and discovery infinite queries
+  (signed-in) and the public infinite query (signed-out) each move into their
+  own section content component calling `useSuspenseInfiniteQuery` under its own
+  `Suspense` + `QueryErrorBoundary` pair, per Stephen's 2026-12-22 per-section
+  decision. A section's loading fallback renders the page with that section's
+  loading prop and its first-page-error fallback renders the page with that
+  section's inline error prop (`ownErrorMessage` / `discoveryErrorMessage`,
+  first-page vs load-more semantics unchanged), while the sibling sections keep
+  rendering and paginating through their own states. Load-more failures stay
+  inline: a suspense infinite query with pages loaded keeps its data and reports
+  the failure on the result, so the load-more error rows and manual retries are
+  unchanged. The discovery source switch (ranked feed vs public search) becomes
+  conditionally rendered child sections, since a suspense query has no `enabled`
+  flag. Reads only — the cook-log mutation, filter/browse-mode state, and the
+  gated ingredient-names picker query stay in the host exactly as they were.
+  Shared `@eciperay/client` hooks are untouched, so React Native behavior is
+  unchanged.
+- @eciperay/client@1.37.8
+  - @eciperay/types@1.37.8
+
 ## 1.37.7
 
 ### Patch Changes
