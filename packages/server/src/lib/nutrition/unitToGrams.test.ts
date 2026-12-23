@@ -66,6 +66,10 @@ describe('unitToGrams', () => {
     expect(unitToGrams(1, null, 'Oreo')).toBe(11);
     expect(unitToGrams(2, null, 'sandwich cookies')).toBe(22);
     expect(unitToGrams(1, null, 'cookie')).toBe(11);
+    expect(unitToGrams(2, null, 'cookies')).toBe(22);
+    // A part lookup with no usable name still returns null.
+    expect(unitToGrams(1, 'slice')).toBeNull();
+    expect(unitToGrams(1, 'slice', 'whole')).toBeNull();
   });
 
   test('counts a lemon slice as a part item, not a whole lemon (#1382)', () => {

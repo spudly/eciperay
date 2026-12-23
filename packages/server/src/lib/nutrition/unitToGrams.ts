@@ -169,6 +169,11 @@ const NAME_FILLER_WORDS = new Set([
 ]);
 
 const singularizeWord = (word: string): string => {
+  // "cookies" is cookie + s, not cooky: the -ies -> -y rule below is
+  // for -y nouns (berries -> berry) and must not fire for it (#1382).
+  if (word.endsWith('ookies')) {
+    return word.slice(0, -1);
+  }
   if (word.endsWith('ies') && word.length > 3) {
     return `${word.slice(0, -3)}y`;
   }
