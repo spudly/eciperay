@@ -30,6 +30,7 @@ import {
   type DiscoveryCardActionData,
   type RecipeBrowseMode,
   type RecipeListFilterValues,
+  type RecipeListFilters,
   type RecipesPageBrowseModeValue,
   type RecipesPageDiscoveryItem,
   type RecipesPageItem,
@@ -42,12 +43,14 @@ import type {
 } from '@eciperay/types';
 import {useLingui} from '@lingui/react';
 import {
-  useInfiniteQuery,
+  QueryErrorResetBoundary,
   useMutation,
   useQuery,
   useQueryClient,
+  useSuspenseInfiniteQuery,
 } from '@tanstack/react-query';
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {Suspense, useCallback, useEffect, useRef, useState} from 'react';
+import type {ReactNode} from 'react';
 import {
   useLocation,
   useNavigate,
@@ -55,6 +58,7 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 
+import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
 import {RecipesPageHead} from '../components/RecipesPageHead.js';
 import {StaticPageHead} from '../components/StaticPageHead.js';
 import {eciperay} from '../lib/api.js';
@@ -132,14 +136,263 @@ const toSavedItem = (
   };
 };
 
+// ---------------------------------------------------------------------------
+// The page's infinite-query sections, converted to the Suspense data
+// layer (#1229 tranche 16, the final tranche): each section's read is a
+// `useSuspenseInfiniteQuery` in its own content component under its own
+// Suspense + QueryErrorBoundary pair (Stephen's 2026-12-22 decision:
+// per-section boundaries, never one page-level boundary). A section's
+// loading or first-page-error fallback still renders the rest of the
+// composition — the section render prop runs with a loading / error
+// state for this section while the sibling sections mount inside that
+// fallback — so a failed section shows its error in place (the old
+// per-section inline error props) and the rest of the page still
+// renders. Load-more failures never throw: a suspense infinite query
+// with pages already loaded keeps its data and reports
+// `isFetchNextPageError` on the result, so the old load-more error
+// rows and their manual retries work exactly as before, inline.
+
+/** One infinite-query section's settled snapshot, handed to the page render. */
+type InfiniteSectionData<TItem> = {
+  items: TItem[];
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  isFetchNextPageError: boolean;
+  isError: boolean;
+  fetchNextPage: () => void;
+  refetch: () => void;
+};
+
+/** A section's state at the page render: settled, loading, or first-page error. */
+type InfiniteSectionState<TItem> =
+  | {status: 'ready'; section: InfiniteSectionData<TItem>}
+  | {status: 'loading'}
+  | {status: 'error'; retry: () => void};
+
+type InfiniteQuerySnapshotSource<TItem> = {
+  data: {pages: TItem[][]};
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  isFetchNextPageError: boolean;
+  isError: boolean;
+  fetchNextPage: () => Promise<unknown>;
+  refetch: () => Promise<unknown>;
+};
+
+const toInfiniteSectionData = <TItem,>(
+  source: InfiniteQuerySnapshotSource<TItem>,
+): InfiniteSectionData<TItem> => ({
+  items: source.data.pages.flat(),
+  hasNextPage: source.hasNextPage,
+  isFetchingNextPage: source.isFetchingNextPage,
+  isFetchNextPageError: source.isFetchNextPageError,
+  isError: source.isError,
+  fetchNextPage: () => {
+    void source.fetchNextPage();
+  },
+  refetch: () => {
+    void source.refetch();
+  },
+});
+
+/**
+ * The per-section boundary pair (#1229): the section content renders through
+ * `render` with a ready state; while it suspends, `render` runs with the
+ * loading state, and after a first-page failure the QueryErrorBoundary's
+ * fallback runs it with the error state (plus the boundary retry, which resets
+ * the failed query and remounts the section). The sibling sections mount inside
+ * those fallback renders, so they keep loading / rendering / paginating
+ * independently.
+ */
+const InfiniteSectionShell = <TItem,>({
+  render,
+  content,
+}: {
+  render: (state: InfiniteSectionState<TItem>) => ReactNode;
+  content: ReactNode;
+}) => (
+  <QueryErrorResetBoundary>
+    {({reset}) => (
+      <QueryErrorBoundary
+        onReset={reset}
+        fallback={retry => render({status: 'error', retry})}
+      >
+        <Suspense fallback={render({status: 'loading'})}>{content}</Suspense>
+      </QueryErrorBoundary>
+    )}
+  </QueryErrorResetBoundary>
+);
+
+type SectionRender<TItem> = (state: InfiniteSectionState<TItem>) => ReactNode;
+
+const OwnRecipesContent = ({
+  filters,
+  onRecipes,
+  children,
+}: {
+  filters: RecipeListFilters;
+  onRecipes: (recipes: RecipeDetail[]) => void;
+  children: SectionRender<RecipeDetail>;
+}) => {
+  const query = useSuspenseInfiniteQuery(
+    recipeListInfiniteQueryOptions(
+      params => eciperay.recipes.list(params),
+      filters,
+    ),
+  );
+  // The host's cook-log composition lives above the sections (its
+  // open-form state and mutation are the host's), so the settled own
+  // list is mirrored up for it; the page rows render from the section
+  // snapshot below, not from the mirror.
+  const {data} = query;
+  useEffect(() => {
+    onRecipes(data.pages.flat());
+  }, [data, onRecipes]);
+  return children({status: 'ready', section: toInfiniteSectionData(query)});
+};
+
+const OwnRecipesSection = ({
+  filters,
+  onRecipes,
+  children,
+}: {
+  filters: RecipeListFilters;
+  onRecipes: (recipes: RecipeDetail[]) => void;
+  children: SectionRender<RecipeDetail>;
+}) => (
+  <InfiniteSectionShell
+    render={children}
+    content={
+      <OwnRecipesContent
+        filters={filters}
+        onRecipes={onRecipes}
+      >
+        {children}
+      </OwnRecipesContent>
+    }
+  />
+);
+
+const SharedRecipesContent = ({
+  filters,
+  children,
+}: {
+  filters: RecipeListFilters;
+  children: SectionRender<RecipeDetail>;
+}) => {
+  const query = useSuspenseInfiniteQuery(
+    sharedWithMeInfiniteQueryOptions(
+      params => eciperay.recipes.listSharedWithMe(params),
+      filters,
+    ),
+  );
+  return children({status: 'ready', section: toInfiniteSectionData(query)});
+};
+
+const SharedRecipesSection = ({
+  filters,
+  children,
+}: {
+  filters: RecipeListFilters;
+  children: SectionRender<RecipeDetail>;
+}) => (
+  <InfiniteSectionShell
+    render={children}
+    content={
+      <SharedRecipesContent filters={filters}>{children}</SharedRecipesContent>
+    }
+  />
+);
+
+const FeedDiscoveryContent = ({
+  userId,
+  children,
+}: {
+  userId: string;
+  children: SectionRender<PublicRecipeDiscoveryItem>;
+}) => {
+  const query = useSuspenseInfiniteQuery(
+    discoveryFeedInfiniteQueryOptions(
+      params => eciperay.discovery.feed(params),
+      userId,
+    ),
+  );
+  return children({status: 'ready', section: toInfiniteSectionData(query)});
+};
+
+const PublicDiscoveryContent = ({
+  filters,
+  children,
+}: {
+  filters: RecipeListFilters;
+  children: SectionRender<PublicRecipeDiscoveryItem>;
+}) => {
+  const query = useSuspenseInfiniteQuery(
+    publicRecipeDiscoveryInfiniteQueryOptions(
+      params => eciperay.recipes.listPublic(params),
+      filters,
+    ),
+  );
+  return children({status: 'ready', section: toInfiniteSectionData(query)});
+};
+
+/**
+ * The discovery section: its two sources are separate infinite queries, and a
+ * suspense query has no `enabled` flag, so the source switch is a conditionally
+ * rendered child (the #1229 constraint) — the ranked-feed child mounts only
+ * when no search/filter is active, the public-search child only when one is.
+ */
+const DiscoveryRecipesSection = ({
+  filters,
+  userId,
+  searchActive,
+  children,
+}: {
+  filters: RecipeListFilters;
+  userId: string;
+  searchActive: boolean;
+  children: SectionRender<PublicRecipeDiscoveryItem>;
+}) => (
+  <InfiniteSectionShell
+    render={children}
+    content={
+      searchActive ? (
+        <PublicDiscoveryContent filters={filters}>
+          {children}
+        </PublicDiscoveryContent>
+      ) : (
+        <FeedDiscoveryContent userId={userId}>{children}</FeedDiscoveryContent>
+      )
+    }
+  />
+);
+
+/** The signed-out page's one section: the public infinite query. */
+const PublicRecipesSection = ({
+  filters,
+  children,
+}: {
+  filters: RecipeListFilters;
+  children: SectionRender<PublicRecipeDiscoveryItem>;
+}) => (
+  <InfiniteSectionShell
+    render={children}
+    content={
+      <PublicDiscoveryContent filters={filters}>
+        {children}
+      </PublicDiscoveryContent>
+    }
+  />
+);
+
 /**
  * The unified Recipes browse (#409, Stephen's approved plan): one page
  * combining the user's own material with preferred placement and the public
  * discovery catalog below it, under the page's one search / filter state. The
  * design system's RecipesPage renders the screen — own section, discovery
- * section — and this host keeps everything the page must
- * not own: the three infinite queries, the filter state, navigation targets,
- * the item mappings, and the cook-log composition.
+ * section — and this host keeps everything the page must not own: the three
+ * infinite queries, the filter state, navigation targets, the item mappings,
+ * and the cook-log composition.
  *
  * The own section is the user's created recipes followed by the recipes shared
  * with them (each shared row carries the caller-supplied "Shared" badge and
@@ -154,15 +407,15 @@ const toSavedItem = (
  * the own section's error row.
  *
  * Pagination: the page's end-reached signal fans out to two continuations
- * (design-system#559): `onLoadMore` is the discovery section's continuation
- * and `onOwnLoadMore` is the own section's, each gated on its own section's
- * state — so each host handler continues only its own section's queries,
- * each gated on its own fetch state. A failed next
- * page latches that query's isFetchNextPageError, automatic loading for it
- * stops instead of cycling retries (the shared pagination pattern re-fires
- * onLoadMore when a fetch completes having added no rows, design-system#285,
- * and cannot tell an empty page from a failed one), and the own section's
- * load-more error row offers the manual retry.
+ * (design-system#559): `onLoadMore` is the discovery section's continuation and
+ * `onOwnLoadMore` is the own section's, each gated on its own section's state —
+ * so each host handler continues only its own section's queries, each gated on
+ * its own fetch state. A failed next page latches that query's
+ * isFetchNextPageError, automatic loading for it stops instead of cycling
+ * retries (the shared pagination pattern re-fires onLoadMore when a fetch
+ * completes having added no rows, design-system#285, and cannot tell an empty
+ * page from a failed one), and the own section's load-more error row offers the
+ * manual retry.
  *
  * Header search (Stephen's decision: in scope with the unified browse): the
  * shell's search form navigates here with `?q=<term>`, and this host seeds the
@@ -496,134 +749,32 @@ const SignedInRecipesPage = () => {
     },
   });
 
-  const ownQuery = useInfiniteQuery(
-    recipeListInfiniteQueryOptions(
-      params => eciperay.recipes.list(params),
-      filters,
-    ),
-  );
-  const sharedQuery = useInfiniteQuery(
-    sharedWithMeInfiniteQueryOptions(
-      params => eciperay.recipes.listSharedWithMe(params),
-      filters,
-    ),
-  );
   // Signed-in discovery (#794 tranche 2): with no search/filter
   // active, the discovery section runs on the authenticated ranked
   // feed (personalized: hides excluded, follows/saves ranked); with a
   // search or filter active it keeps the #611/#612 public search
-  // (which itself excludes the viewer's hides since tranche 1).
+  // (which itself excludes the viewer's hides since tranche 1). The
+  // switch selects which discovery child section mounts below — a
+  // suspense query has no `enabled` flag (#1229 tranche 16).
   const discoverySearchActive = Boolean(
     values.search.trim() ||
-      values.ingredient.trim() ||
-      values.minCalories.trim() ||
-      values.maxCalories.trim() ||
-      values.minSatiety.trim() ||
-      values.maxSatiety.trim(),
+    values.ingredient.trim() ||
+    values.minCalories.trim() ||
+    values.maxCalories.trim() ||
+    values.minSatiety.trim() ||
+    values.maxSatiety.trim(),
   );
-  // The two discovery sources are separate infinite queries (only
-  // one enabled at a time): a single useInfiniteQuery call over the
-  // conditional options does not typecheck, because the two sources
-  // carry different item and query-key types.
-  const publicDiscoveryQuery = useInfiniteQuery({
-    ...publicRecipeDiscoveryInfiniteQueryOptions(
-      params => eciperay.recipes.listPublic(params),
-      filters,
-    ),
-    enabled: discoverySearchActive,
-  });
-  const feedDiscoveryQuery = useInfiniteQuery({
-    ...discoveryFeedInfiniteQueryOptions(
-      params => eciperay.discovery.feed(params),
-      userId,
-    ),
-    enabled: !discoverySearchActive,
-  });
-  const discoveryQuery = discoverySearchActive
-    ? publicDiscoveryQuery
-    : feedDiscoveryQuery;
 
-  const ownRecipes = ownQuery.data?.pages.flat() ?? [];
-  const sharedRecipes = sharedQuery.data?.pages.flat() ?? [];
-  const discoveryRecipes = discoveryQuery.data?.pages.flat() ?? [];
-
-  // A failed FIRST page is not a load-more failure and not an empty
-  // list: with no rows loaded the page would otherwise render its
-  // empty state for what is actually an error. It crosses as the own
-  // section's first-load error (`ownErrorMessage`); once any rows are
-  // loaded, a failure is the load-more path below instead. The two
-  // own-section queries fail independently — either one's failure
-  // surfaces, and neither hides the discovery section.
-  const ownSectionFailed = ownQuery.isError || sharedQuery.isError;
-  const ownRowCount = ownRecipes.length + sharedRecipes.length;
-  const ownErrorMessage =
-    ownSectionFailed && ownRowCount === 0
-      ? i18n._({
-          id: 'recipes.loadError',
-          message: "Couldn't load your recipes.",
-        })
-      : null;
-  const ownLoadMoreErrorMessage =
-    ownQuery.isFetchNextPageError ||
-    sharedQuery.isFetchNextPageError ||
-    (ownSectionFailed && ownRowCount > 0)
-      ? i18n._({
-          id: 'recipes.loadMoreError',
-          message: "Couldn't load more recipes.",
-        })
-      : null;
-
-  const handleOwnLoadMoreRetry = useCallback(() => {
-    if (ownQuery.isFetchNextPageError) {
-      void ownQuery.fetchNextPage();
-    } else if (ownQuery.isError) {
-      void ownQuery.refetch();
-    }
-    if (sharedQuery.isFetchNextPageError) {
-      void sharedQuery.fetchNextPage();
-    } else if (sharedQuery.isError) {
-      void sharedQuery.refetch();
-    }
-  }, [ownQuery, sharedQuery]);
-
-  // The continuations are SPLIT by section (design-system#559):
-  // the DS page runs two independent pagination instances — the
-  // discovery instance drives `onLoadMore`, gated on the discovery
-  // section's own state, and the own instance drives
-  // `onOwnLoadMore`, gated on the own section's state only. Wiring
-  // every query through `onLoadMore` alone leaves the own section's
-  // pagination hostage to the discovery instance's gate: a
-  // discovery first-page error (since #794 tranche 2, a ranked-feed
-  // failure) silences the discovery instance, and with no
-  // `onOwnLoadMore` wired the own instance has no continuation at
-  // all — own/shared next pages never load and the own load-more
-  // error never latches (the tranche-2 e2e regression).
-  const handleLoadMore = useCallback(() => {
-    if (
-      discoveryQuery.hasNextPage &&
-      !discoveryQuery.isFetchingNextPage &&
-      !discoveryQuery.isFetchNextPageError
-    ) {
-      void discoveryQuery.fetchNextPage();
-    }
-  }, [discoveryQuery]);
-
-  const handleOwnLoadMore = useCallback(() => {
-    if (
-      ownQuery.hasNextPage &&
-      !ownQuery.isFetchingNextPage &&
-      !ownQuery.isFetchNextPageError
-    ) {
-      void ownQuery.fetchNextPage();
-    }
-    if (
-      sharedQuery.hasNextPage &&
-      !sharedQuery.isFetchingNextPage &&
-      !sharedQuery.isFetchNextPageError
-    ) {
-      void sharedQuery.fetchNextPage();
-    }
-  }, [ownQuery, sharedQuery]);
+  // The settled own list, mirrored out of the own section for the
+  // cook-log composition below (its open-form state and mutation
+  // stay in this host, above the section boundaries).
+  const [mirroredOwnRecipes, setMirroredOwnRecipes] = useState<RecipeDetail[]>(
+    [],
+  );
+  const handleOwnRecipes = useCallback((recipes: RecipeDetail[]) => {
+    setMirroredOwnRecipes(recipes);
+  }, []);
+  const ownRecipes = mirroredOwnRecipes;
 
   // The cook-log form's open state: DS 14's RecipesPage renders ONE
   // expanded form from the `cookLogForm` data prop (#687), so a single
@@ -691,121 +842,6 @@ const SignedInRecipesPage = () => {
       setOpenCookLogId(null);
     }
   }, [ownRecipes, openCookLogId]);
-
-  // Personal-area entries (#794 tranche 3): each recipe's data
-  // (title/tags — the grouping inputs) paired with its mapped row
-  // item, built in one pass so the flat list and the grouped
-  // sections below can never drift apart.
-  type PersonalEntry = {
-    title: string;
-    tags?: readonly {name: string}[] | null;
-    item: RecipesPageItem;
-  };
-  const ownEntries: PersonalEntry[] = ownRecipes.map(recipe => ({
-    title: recipe.title,
-    tags: recipe.tags,
-    item: {
-      id: recipe.id,
-      href: buildRecipePath(recipe),
-      title: recipe.title,
-      // Very small warning indicator (#643 warnings tranche): a warned
-      // owner's recipe carries ⚠ at the end of its subtitle; the
-      // detail page lists the actual warnings. Shared/discovery rows
-      // are not the viewer's recipes and never carry it.
-      subtitle: hasRecipeWarnings(recipe)
-        ? `${formatRecipesPageSubtitle(recipe)} · ${RECIPE_WARNING_INDICATOR}`
-        : formatRecipesPageSubtitle(recipe),
-      rating: getDisplayRating(recipe),
-      imageUrl: resizedImageUrl(recipe.imageUrl, 400),
-    },
-  }));
-  const ownItems: RecipesPageItem[] = ownEntries.map(entry => entry.item);
-
-  // Shared-with-me rows, in the shared query's order after the user's
-  // own recipes: same subtitle composition the retired shared screen
-  // used (its rating stays in the text — these rows have no log-cook
-  // rating control), with the shared badge and the public permalink
-  // the old card's link pointed at.
-  const sharedEntries: PersonalEntry[] = sharedRecipes.map(recipe => ({
-    title: recipe.title,
-    tags: recipe.tags,
-    item: {
-      id: recipe.id,
-      href: `/recipe/${recipe.id}/${recipe.slug}`,
-      title: recipe.title,
-      subtitle: formatRecipeListSubtitle(recipe),
-      imageUrl: resizedImageUrl(recipe.imageUrl, 400),
-      // Family-shared rows (#617) carry the "Family" badge so the
-      // recipient can tell them from individually shared recipes; the
-      // server marks them `sharedVia: 'family'` (an individual grant
-      // wins the marker when both exist).
-      badgeLabel: recipe.sharedVia === 'family' ? 'Family' : 'Shared',
-    },
-  }));
-  const sharedItems: RecipesPageItem[] = sharedEntries.map(
-    entry => entry.item,
-  );
-
-  // Saved recipes merged into the own list with the "Saved" badge
-  // (#794 tranche 2, Stephen's decision 4b — NOT a distinct section):
-  // appended after own + shared, skipping any recipe already present
-  // in either (a saved own/shared recipe renders once, in its primary
-  // form). Under an active search/filter the personal area is the
-  // filtered own/shared lists, so unfiltered saved rows stay out
-  // until the search clears.
-  const ownAndSharedIds = new Set([
-    ...ownRecipes.map(recipe => recipe.id),
-    ...sharedRecipes.map(recipe => recipe.id),
-  ]);
-  const savedEntries: PersonalEntry[] = discoverySearchActive
-    ? []
-    : savedRecipes
-        .filter(saved => !ownAndSharedIds.has(saved.recipeId))
-        .map(saved => ({
-          title: saved.title,
-          // Saved rows carry no tag data (the tranche-1 saved-list
-          // shape), so in Categories mode they land in the untagged
-          // section.
-          tags: null,
-          item: toSavedItem(
-            saved,
-            authorName =>
-              i18n._({
-                id: 'recipes.authorByline',
-                message: 'By {authorName} · ',
-                values: {authorName},
-              }),
-            i18n._({id: 'recipes.savedBadge', message: 'Saved'}),
-          ),
-        }));
-  const savedItems: RecipesPageItem[] = savedEntries.map(entry => entry.item);
-
-  // Browse modes (#794 tranche 3 host adoption): the DS page renders
-  // the switcher and, in the grouped modes, the host-computed
-  // sections (design-system#1140, in @spudly/ui 17.2). Grouping runs
-  // over the personal area only — own + shared + saved, in that
-  // order — pairing each recipe's data (title/tags, for grouping)
-  // with its already-mapped row item; discovery is never grouped.
-  const personalEntries: PersonalEntry[] = [
-    ...ownEntries,
-    ...sharedEntries,
-    ...savedEntries,
-  ];
-  const ownSections =
-    browseMode === 'categories'
-      ? groupRecipesByTag(
-          personalEntries,
-          i18n._({id: 'recipes.untaggedSection', message: 'Untagged'}),
-        ).map(section => ({
-          title: section.title,
-          items: section.items.map(entry => entry.item),
-        }))
-      : browseMode === 'a-z'
-        ? groupRecipesByFirstLetter(personalEntries).map(section => ({
-            title: section.title,
-            items: section.items.map(entry => entry.item),
-          }))
-        : undefined;
 
   // Switching modes is a host state change; A–Z additionally applies
   // the server title sort (tranche 3's foundation) so letter groups
@@ -883,129 +919,388 @@ const SignedInRecipesPage = () => {
       : null,
   };
 
-  return (
-    <>
-      <RecipesPageView
-        title="Recipes"
-        ownTitle={i18n._({id: 'recipes.ownTitle', message: 'Your recipes'})}
-        ownRecipes={[...ownItems, ...sharedItems, ...savedItems]}
-        ownSections={ownSections}
-        browseMode={recipeBrowseModeToPageValue(browseMode)}
-        onBrowseModeChange={handleBrowseModeChange}
-        browseModeLabels={{
-          all: i18n._({id: 'recipes.browseModeAll', message: 'All'}),
-          categories: i18n._({
-            id: 'recipes.browseModeCategories',
-            message: 'Categories',
-          }),
-          az: i18n._({id: 'recipes.browseModeAz', message: 'A–Z'}),
-          ingredient: i18n._({
-            id: 'recipes.browseModeIngredient',
-            message: 'By ingredient',
-          }),
-        }}
-        browseModeLabel={i18n._({
-          id: 'recipes.browseModeLabel',
-          message: 'Browse mode',
-        })}
-        ingredientPicker={ingredientPicker}
-        loadingOwn={ownQuery.isLoading || sharedQuery.isLoading}
-        ownErrorMessage={ownErrorMessage}
-        isFetchingNextOwnPage={
-          ownQuery.isFetchingNextPage || sharedQuery.isFetchingNextPage
-        }
-        ownLoadMoreErrorMessage={ownLoadMoreErrorMessage}
-        onOwnLoadMoreRetry={handleOwnLoadMoreRetry}
-        discoveryTitle="Discover"
-        discoveryRecipes={discoveryRecipes.map(recipe =>
-          toDiscoveryItem(
-            recipe,
-            // Signed-in discovery items carry the four card actions
-            // (#794 tranche 2); feed items also carry their author's
-            // id, which is what enables the Follow/Unfollow action —
-            // public-search items have no author id and get the
-            // other three.
-            actionsFor({
-              id: recipe.id,
-              authorId: discoveryAuthorId(recipe),
+  // The page render (#1229 tranche 16): each section's content calls
+  // this with its settled state, and each section's loading / error
+  // fallback calls it with that section loading / failed while the
+  // sibling sections render through their own states — so the error
+  // and loading props below are per section, exactly the pre-tranche
+  // inline contract. No hooks run in here: everything hook-shaped
+  // (filter state, the cook-log form, the ingredient-names query)
+  // stays in the host above.
+  const renderRecipesPage = (
+    ownState: InfiniteSectionState<RecipeDetail>,
+    sharedState: InfiniteSectionState<RecipeDetail>,
+    discoveryState: InfiniteSectionState<PublicRecipeDiscoveryItem>,
+  ) => {
+    const ownSection = ownState.status === 'ready' ? ownState.section : null;
+    const sharedSection =
+      sharedState.status === 'ready' ? sharedState.section : null;
+    const discoverySection =
+      discoveryState.status === 'ready' ? discoveryState.section : null;
+
+    const ownRecipes = ownSection?.items ?? [];
+    const sharedRecipes = sharedSection?.items ?? [];
+    const discoveryRecipes = discoverySection?.items ?? [];
+
+    // A failed FIRST page is not a load-more failure and not an empty
+    // list: with no rows loaded the page would otherwise render its
+    // empty state for what is actually an error. It crosses as the own
+    // section's first-load error (`ownErrorMessage`); once any rows are
+    // loaded, a failure is the load-more path below instead. The two
+    // own-section queries fail independently — either one's failure
+    // surfaces, and neither hides the discovery section. A section in
+    // its error state failed its first page (later pages keep their
+    // rows and report through the settled section instead).
+    const ownSectionFailed =
+      ownState.status === 'error' ||
+      sharedState.status === 'error' ||
+      (ownSection?.isError ?? false) ||
+      (sharedSection?.isError ?? false);
+    const ownRowCount = ownRecipes.length + sharedRecipes.length;
+    const ownErrorMessage =
+      ownSectionFailed && ownRowCount === 0
+        ? i18n._({
+            id: 'recipes.loadError',
+            message: "Couldn't load your recipes.",
+          })
+        : null;
+    const ownLoadMoreErrorMessage =
+      (ownSection?.isFetchNextPageError ?? false) ||
+      (sharedSection?.isFetchNextPageError ?? false) ||
+      (ownSectionFailed && ownRowCount > 0)
+        ? i18n._({
+            id: 'recipes.loadMoreError',
+            message: "Couldn't load more recipes.",
+          })
+        : null;
+
+    // The load-more retry: a settled section re-runs its failed next
+    // page (or refetches after a background failure, the old `isError`
+    // arm); a section in its error state retries through its boundary,
+    // which resets the failed first page and remounts the section.
+    const retryOwnSection = (
+      state: InfiniteSectionState<RecipeDetail>,
+      section: InfiniteSectionData<RecipeDetail> | null,
+    ) => {
+      if (state.status === 'error') {
+        state.retry();
+      } else if (section?.isFetchNextPageError) {
+        section.fetchNextPage();
+      } else if (section?.isError) {
+        section.refetch();
+      }
+    };
+    const handleOwnLoadMoreRetry = () => {
+      retryOwnSection(ownState, ownSection);
+      retryOwnSection(sharedState, sharedSection);
+    };
+
+    // The continuations are SPLIT by section (design-system#559):
+    // the DS page runs two independent pagination instances — the
+    // discovery instance drives `onLoadMore`, gated on the discovery
+    // section's own state, and the own instance drives
+    // `onOwnLoadMore`, gated on the own section's state only. Wiring
+    // every query through `onLoadMore` alone leaves the own section's
+    // pagination hostage to the discovery instance's gate: a
+    // discovery first-page error (since #794 tranche 2, a ranked-feed
+    // failure) silences the discovery instance, and with no
+    // `onOwnLoadMore` wired the own instance has no continuation at
+    // all — own/shared next pages never load and the own load-more
+    // error never latches (the tranche-2 e2e regression).
+    const handleLoadMore = () => {
+      if (
+        discoverySection &&
+        discoverySection.hasNextPage &&
+        !discoverySection.isFetchingNextPage &&
+        !discoverySection.isFetchNextPageError
+      ) {
+        discoverySection.fetchNextPage();
+      }
+    };
+
+    const handleOwnLoadMore = () => {
+      if (
+        ownSection &&
+        ownSection.hasNextPage &&
+        !ownSection.isFetchingNextPage &&
+        !ownSection.isFetchNextPageError
+      ) {
+        ownSection.fetchNextPage();
+      }
+      if (
+        sharedSection &&
+        sharedSection.hasNextPage &&
+        !sharedSection.isFetchingNextPage &&
+        !sharedSection.isFetchNextPageError
+      ) {
+        sharedSection.fetchNextPage();
+      }
+    };
+
+    // Personal-area entries (#794 tranche 3): each recipe's data
+    // (title/tags — the grouping inputs) paired with its mapped row
+    // item, built in one pass so the flat list and the grouped
+    // sections below can never drift apart.
+    type PersonalEntry = {
+      title: string;
+      tags?: readonly {name: string}[] | null;
+      item: RecipesPageItem;
+    };
+    const ownEntries: PersonalEntry[] = ownRecipes.map(recipe => ({
+      title: recipe.title,
+      tags: recipe.tags,
+      item: {
+        id: recipe.id,
+        href: buildRecipePath(recipe),
+        title: recipe.title,
+        // Very small warning indicator (#643 warnings tranche): a warned
+        // owner's recipe carries ⚠ at the end of its subtitle; the
+        // detail page lists the actual warnings. Shared/discovery rows
+        // are not the viewer's recipes and never carry it.
+        subtitle: hasRecipeWarnings(recipe)
+          ? `${formatRecipesPageSubtitle(recipe)} · ${RECIPE_WARNING_INDICATOR}`
+          : formatRecipesPageSubtitle(recipe),
+        rating: getDisplayRating(recipe),
+        imageUrl: resizedImageUrl(recipe.imageUrl, 400),
+      },
+    }));
+    const ownItems: RecipesPageItem[] = ownEntries.map(entry => entry.item);
+
+    // Shared-with-me rows, in the shared query's order after the user's
+    // own recipes: same subtitle composition the retired shared screen
+    // used (its rating stays in the text — these rows have no log-cook
+    // rating control), with the shared badge and the public permalink
+    // the old card's link pointed at.
+    const sharedEntries: PersonalEntry[] = sharedRecipes.map(recipe => ({
+      title: recipe.title,
+      tags: recipe.tags,
+      item: {
+        id: recipe.id,
+        href: `/recipe/${recipe.id}/${recipe.slug}`,
+        title: recipe.title,
+        subtitle: formatRecipeListSubtitle(recipe),
+        imageUrl: resizedImageUrl(recipe.imageUrl, 400),
+        // Family-shared rows (#617) carry the "Family" badge so the
+        // recipient can tell them from individually shared recipes; the
+        // server marks them `sharedVia: 'family'` (an individual grant
+        // wins the marker when both exist).
+        badgeLabel: recipe.sharedVia === 'family' ? 'Family' : 'Shared',
+      },
+    }));
+    const sharedItems: RecipesPageItem[] = sharedEntries.map(
+      entry => entry.item,
+    );
+
+    // Saved recipes merged into the own list with the "Saved" badge
+    // (#794 tranche 2, Stephen's decision 4b — NOT a distinct section):
+    // appended after own + shared, skipping any recipe already present
+    // in either (a saved own/shared recipe renders once, in its primary
+    // form). Under an active search/filter the personal area is the
+    // filtered own/shared lists, so unfiltered saved rows stay out
+    // until the search clears.
+    const ownAndSharedIds = new Set([
+      ...ownRecipes.map(recipe => recipe.id),
+      ...sharedRecipes.map(recipe => recipe.id),
+    ]);
+    const savedEntries: PersonalEntry[] = discoverySearchActive
+      ? []
+      : savedRecipes
+          .filter(saved => !ownAndSharedIds.has(saved.recipeId))
+          .map(saved => ({
+            title: saved.title,
+            // Saved rows carry no tag data (the tranche-1 saved-list
+            // shape), so in Categories mode they land in the untagged
+            // section.
+            tags: null,
+            item: toSavedItem(
+              saved,
+              authorName =>
+                i18n._({
+                  id: 'recipes.authorByline',
+                  message: 'By {authorName} · ',
+                  values: {authorName},
+                }),
+              i18n._({id: 'recipes.savedBadge', message: 'Saved'}),
+            ),
+          }));
+    const savedItems: RecipesPageItem[] = savedEntries.map(entry => entry.item);
+
+    // Browse modes (#794 tranche 3 host adoption): the DS page renders
+    // the switcher and, in the grouped modes, the host-computed
+    // sections (design-system#1140, in @spudly/ui 17.2). Grouping runs
+    // over the personal area only — own + shared + saved, in that
+    // order — pairing each recipe's data (title/tags, for grouping)
+    // with its already-mapped row item; discovery is never grouped.
+    const personalEntries: PersonalEntry[] = [
+      ...ownEntries,
+      ...sharedEntries,
+      ...savedEntries,
+    ];
+    const ownSections =
+      browseMode === 'categories'
+        ? groupRecipesByTag(
+            personalEntries,
+            i18n._({id: 'recipes.untaggedSection', message: 'Untagged'}),
+          ).map(section => ({
+            title: section.title,
+            items: section.items.map(entry => entry.item),
+          }))
+        : browseMode === 'a-z'
+          ? groupRecipesByFirstLetter(personalEntries).map(section => ({
+              title: section.title,
+              items: section.items.map(entry => entry.item),
+            }))
+          : undefined;
+
+    return (
+      <>
+        <RecipesPageView
+          title="Recipes"
+          ownTitle={i18n._({id: 'recipes.ownTitle', message: 'Your recipes'})}
+          ownRecipes={[...ownItems, ...sharedItems, ...savedItems]}
+          ownSections={ownSections}
+          browseMode={recipeBrowseModeToPageValue(browseMode)}
+          onBrowseModeChange={handleBrowseModeChange}
+          browseModeLabels={{
+            all: i18n._({id: 'recipes.browseModeAll', message: 'All'}),
+            categories: i18n._({
+              id: 'recipes.browseModeCategories',
+              message: 'Categories',
             }),
-          ),
-        )}
-        loadingDiscovery={discoveryQuery.isLoading}
-        discoveryEmptyTitle={
-          controls.search.trim()
-            ? i18n._({
-                id: 'discover.emptySearchTitle',
-                message: 'No public recipes match your search.',
-              })
-            : controls.ingredient.trim() ||
-                controls.minCalories.trim() ||
-                controls.maxCalories.trim() ||
-                controls.minSatiety.trim() ||
-                controls.maxSatiety.trim()
+            az: i18n._({id: 'recipes.browseModeAz', message: 'A–Z'}),
+            ingredient: i18n._({
+              id: 'recipes.browseModeIngredient',
+              message: 'By ingredient',
+            }),
+          }}
+          browseModeLabel={i18n._({
+            id: 'recipes.browseModeLabel',
+            message: 'Browse mode',
+          })}
+          ingredientPicker={ingredientPicker}
+          loadingOwn={
+            ownState.status === 'loading' || sharedState.status === 'loading'
+          }
+          ownErrorMessage={ownErrorMessage}
+          isFetchingNextOwnPage={
+            (ownSection?.isFetchingNextPage ?? false) ||
+            (sharedSection?.isFetchingNextPage ?? false)
+          }
+          ownLoadMoreErrorMessage={ownLoadMoreErrorMessage}
+          onOwnLoadMoreRetry={handleOwnLoadMoreRetry}
+          discoveryTitle="Discover"
+          discoveryRecipes={discoveryRecipes.map(recipe =>
+            toDiscoveryItem(
+              recipe,
+              // Signed-in discovery items carry the four card actions
+              // (#794 tranche 2); feed items also carry their author's
+              // id, which is what enables the Follow/Unfollow action —
+              // public-search items have no author id and get the
+              // other three.
+              actionsFor({id: recipe.id, authorId: discoveryAuthorId(recipe)}),
+            ),
+          )}
+          loadingDiscovery={discoveryState.status === 'loading'}
+          discoveryEmptyTitle={
+            controls.search.trim()
               ? i18n._({
-                  id: 'discover.emptyFilterTitle',
-                  message: 'No public recipes match those filters.',
+                  id: 'discover.emptySearchTitle',
+                  message: 'No public recipes match your search.',
                 })
-              : i18n._({
-                  id: 'discover.emptyFeedMessage',
+              : controls.ingredient.trim() ||
+                  controls.minCalories.trim() ||
+                  controls.maxCalories.trim() ||
+                  controls.minSatiety.trim() ||
+                  controls.maxSatiety.trim()
+                ? i18n._({
+                    id: 'discover.emptyFilterTitle',
+                    message: 'No public recipes match those filters.',
+                  })
+                : i18n._({
+                    id: 'discover.emptyFeedMessage',
+                    message:
+                      'No public recipes yet — new dishes show up here as cooks share them.',
+                  })
+          }
+          discoveryErrorMessage={
+            (discoveryState.status === 'error' ||
+              (discoverySection?.isError ?? false)) &&
+            discoveryRecipes.length === 0
+              ? i18n._({
+                  id: 'discover.errorMessage',
                   message:
-                    'No public recipes yet — new dishes show up here as cooks share them.',
+                    "We couldn't load public recipes. Check your connection and try again.",
                 })
-        }
-        discoveryErrorMessage={
-          discoveryQuery.isError && discoveryRecipes.length === 0
-            ? i18n._({
-                id: 'discover.errorMessage',
-                message:
-                  "We couldn't load public recipes. Check your connection and try again.",
-              })
-            : null
-        }
-        isFetchingNextPage={discoveryQuery.isFetchingNextPage}
-        onLogCookPress={openCookLog}
-        cookLogForm={
-          openCookLogRecipe
-            ? {
-                recipeId: openCookLogRecipe.id,
-                title: i18n._({
-                  id: 'recipeDetail.cookLogHeading',
-                  message: 'How did it go?',
-                }),
-                notesPlaceholder: i18n._({
-                  id: 'cookingMode.cookLogNotesPlaceholder',
-                  message:
-                    'Notes from this cook — what worked, what to change next time (optional)',
-                }),
-                secondaryLabel: i18n._({
-                  id: 'recipeDetail.cookLogSkipLabel',
-                  message: 'Skip',
-                }),
-                isPending: createCookLogMutation.isPending,
-                onSkip: () => {
-                  if (!createCookLogMutation.isPending) {
-                    closeCookLog();
-                  }
-                },
-                onSubmit: values => {
-                  createCookLogMutation.mutate({
-                    input: {
-                      authorStarRating: values.rating,
-                      notes: values.notes,
-                    },
-                    recipe: openCookLogRecipe,
-                    session: openFormSessionRef.current,
-                  });
-                },
+              : null
+          }
+          isFetchingNextPage={discoverySection?.isFetchingNextPage ?? false}
+          onLogCookPress={openCookLog}
+          cookLogForm={
+            openCookLogRecipe
+              ? {
+                  recipeId: openCookLogRecipe.id,
+                  title: i18n._({
+                    id: 'recipeDetail.cookLogHeading',
+                    message: 'How did it go?',
+                  }),
+                  notesPlaceholder: i18n._({
+                    id: 'cookingMode.cookLogNotesPlaceholder',
+                    message:
+                      'Notes from this cook — what worked, what to change next time (optional)',
+                  }),
+                  secondaryLabel: i18n._({
+                    id: 'recipeDetail.cookLogSkipLabel',
+                    message: 'Skip',
+                  }),
+                  isPending: createCookLogMutation.isPending,
+                  onSkip: () => {
+                    if (!createCookLogMutation.isPending) {
+                      closeCookLog();
+                    }
+                  },
+                  onSubmit: values => {
+                    createCookLogMutation.mutate({
+                      input: {
+                        authorStarRating: values.rating,
+                        notes: values.notes,
+                      },
+                      recipe: openCookLogRecipe,
+                      session: openFormSessionRef.current,
+                    });
+                  },
+                }
+              : null
+          }
+          onLoadMore={handleLoadMore}
+          onOwnLoadMore={handleOwnLoadMore}
+          search={controls.search}
+          onSearchChange={controls.onSearchChange}
+        />
+      </>
+    );
+  };
+
+  return (
+    <OwnRecipesSection
+      filters={filters}
+      onRecipes={handleOwnRecipes}
+    >
+      {ownState => (
+        <SharedRecipesSection filters={filters}>
+          {sharedState => (
+            <DiscoveryRecipesSection
+              filters={filters}
+              userId={userId}
+              searchActive={discoverySearchActive}
+            >
+              {discoveryState =>
+                renderRecipesPage(ownState, sharedState, discoveryState)
               }
-            : null
-        }
-        onLoadMore={handleLoadMore}
-        onOwnLoadMore={handleOwnLoadMore}
-        search={controls.search}
-        onSearchChange={controls.onSearchChange}
-      />
-    </>
+            </DiscoveryRecipesSection>
+          )}
+        </SharedRecipesSection>
+      )}
+    </OwnRecipesSection>
   );
 };
 
@@ -1046,9 +1341,7 @@ const PublicRecipesPage = () => {
   // server request cannot carry, so seeding it would hydrate with
   // state the server never rendered (#1317, React error #418 —
   // the #1268 pattern).
-  const {filters, controls} = useRecipeListFilters({
-    defaultSort: 'newest',
-  });
+  const {filters, controls} = useRecipeListFilters({defaultSort: 'newest'});
   // Seed the search from the header search's `q` param (#806): the
   // shell renders its search for signed-out viewers too, and its
   // submit navigates here with `?q=<term>` — the signed-in host
@@ -1101,73 +1394,72 @@ const PublicRecipesPage = () => {
     c.onSortDirChange(restored.sortDir);
   }, []);
 
-  const {
-    data,
-    isLoading,
-    isFetchingNextPage,
-    hasNextPage,
-    fetchNextPage,
-    error,
-  } = useInfiniteQuery(
-    publicRecipeDiscoveryInfiniteQueryOptions(
-      params => eciperay.recipes.listPublic(params),
-      filters,
-    ),
-  );
-
-  const recipes = data?.pages.flat() ?? [];
-
+  // The public page's one section (#1229 tranche 16): the public
+  // infinite query under its own Suspense + error boundary; the
+  // boundary's loading / error states render the same DS public
+  // view with its loading / error props, in place.
   return (
-    <>
-      <StaticPageHead path="/recipes" />
-      <RecipesPageHead recipes={recipes} />
-      <RecipesPageView
-        variant="public"
-        title={i18n._({id: 'discover.title', message: 'Discover recipes'})}
-        emptyMessage={
-          controls.search.trim()
-            ? i18n._({
-                id: 'discover.emptyMessage',
-                message:
-                  'No public recipes match that search \u2014 try a broader craving.',
-              })
-            : controls.ingredient.trim() ||
-                controls.minCalories.trim() ||
-                controls.maxCalories.trim() ||
-                controls.minSatiety.trim() ||
-                controls.maxSatiety.trim()
-              ? i18n._({
-                  id: 'discover.emptyFilterMessage',
-                  message:
-                    'No public recipes match those filters \u2014 try broadening them.',
-                })
-              : i18n._({
-                  id: 'discover.emptyFeedMessage',
-                  message:
-                    'No public recipes yet \u2014 new dishes show up here as cooks share them.',
-                })
-        }
-        errorMessage={
-          error
-            ? i18n._({
-                id: 'discover.errorMessage',
-                message:
-                  "We couldn't load public recipes. Check your connection and try again.",
-              })
-            : null
-        }
-        recipes={recipes.map(recipe => toPublicItem(recipe))}
-        loading={isLoading}
-        isFetchingNextPage={isFetchingNextPage}
-        onLoadMore={() => {
-          if (hasNextPage) {
-            void fetchNextPage();
-          }
-        }}
-        search={controls.search}
-        onSearchChange={controls.onSearchChange}
-      />
-    </>
+    <PublicRecipesSection filters={filters}>
+      {state => {
+        const section = state.status === 'ready' ? state.section : null;
+        const recipes = section?.items ?? [];
+        return (
+          <>
+            <StaticPageHead path="/recipes" />
+            <RecipesPageHead recipes={recipes} />
+            <RecipesPageView
+              variant="public"
+              title={i18n._({
+                id: 'discover.title',
+                message: 'Discover recipes',
+              })}
+              emptyMessage={
+                controls.search.trim()
+                  ? i18n._({
+                      id: 'discover.emptyMessage',
+                      message:
+                        'No public recipes match that search \u2014 try a broader craving.',
+                    })
+                  : controls.ingredient.trim() ||
+                      controls.minCalories.trim() ||
+                      controls.maxCalories.trim() ||
+                      controls.minSatiety.trim() ||
+                      controls.maxSatiety.trim()
+                    ? i18n._({
+                        id: 'discover.emptyFilterMessage',
+                        message:
+                          'No public recipes match those filters \u2014 try broadening them.',
+                      })
+                    : i18n._({
+                        id: 'discover.emptyFeedMessage',
+                        message:
+                          'No public recipes yet \u2014 new dishes show up here as cooks share them.',
+                      })
+              }
+              errorMessage={
+                state.status === 'error' || (section?.isError ?? false)
+                  ? i18n._({
+                      id: 'discover.errorMessage',
+                      message:
+                        "We couldn't load public recipes. Check your connection and try again.",
+                    })
+                  : null
+              }
+              recipes={recipes.map(recipe => toPublicItem(recipe))}
+              loading={state.status === 'loading'}
+              isFetchingNextPage={section?.isFetchingNextPage ?? false}
+              onLoadMore={() => {
+                if (section?.hasNextPage) {
+                  section.fetchNextPage();
+                }
+              }}
+              search={controls.search}
+              onSearchChange={controls.onSearchChange}
+            />
+          </>
+        );
+      }}
+    </PublicRecipesSection>
   );
 };
 
