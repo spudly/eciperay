@@ -9,13 +9,20 @@
 -- ONE such serving unit: a whey protein powder scoop is ~30 g (the
 -- standard label serving: ~120 cal, ~24 g protein). Adding or
 -- correcting a serving weight is a data operation on this table.
+--
+-- The kind check lists 'garnish' as well as 'serving' so this
+-- migration composes with migration 047 (#1384) in either merge
+-- order: whichever lands second keeps both kinds valid. Without
+-- 'garnish' here, applying 046 on a database that already applied
+-- 047 fails, because that database already holds 'garnish' rows
+-- (#1399).
 
 alter table count_item_reference_weights
   drop constraint if exists count_item_reference_weights_kind_check;
 
 alter table count_item_reference_weights
   add constraint count_item_reference_weights_kind_check
-  check (kind in ('count', 'whole', 'part', 'serving'));
+  check (kind in ('count', 'whole', 'part', 'serving', 'garnish'));
 
 insert into count_item_reference_weights
   (lookup_key, kind, grams, grams_small, grams_medium, grams_large)
