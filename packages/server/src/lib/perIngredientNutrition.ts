@@ -59,8 +59,8 @@ export const computePerIngredientNutrition = (
         ? garnishDefaultForIngredient({
             name: row.name,
             quantity: null,
-            notes: row.notes ?? null,
-            kind: row.kind ?? null,
+            notes: row.notes,
+            kind: row.kind,
           })
         : null;
     const grams =
@@ -131,7 +131,7 @@ export const fetchPerIngredientNutrition = async (
     name: row.name,
     quantity: row.quantity,
     unit: row.unit,
-    notes: row.notes ?? null,
+    notes: row.notes,
     caloriesKcal: row.caloriesKcal ?? row.calorieskcal ?? null,
     carbsG: row.carbsG ?? row.carbsg ?? null,
     fiberG: row.fiberG ?? row.fiberg ?? null,

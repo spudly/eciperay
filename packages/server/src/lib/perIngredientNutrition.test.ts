@@ -289,6 +289,33 @@ describe('fetchPerIngredientNutrition (#1285)', () => {
     ]);
   });
 
+  test('carries notes so a stored quantity-less garnish line counts (#1384)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(
+      makeQueryResult([
+        {
+          id: 'i-zest',
+          kind: 'ingredient',
+          name: 'lemon zest',
+          quantity: null,
+          unit: null,
+          notes: 'for decoration',
+          caloriesKcal: 100,
+          carbsG: 10,
+          fiberG: 0,
+        },
+      ] as never),
+    );
+    const rows = await fetchPerIngredientNutrition(
+      'version-1',
+      1,
+      mockQuery as never,
+    );
+    expect(rows).toEqual([
+      {ingredientId: 'i-zest', counted: true, calories: 2, netCarbsG: 0.2},
+    ]);
+  });
+
   test('reads camelCase aliases when the driver preserves them', async () => {
     const mockQuery = createMockQuery();
     mockQuery.mockResolvedValue(
