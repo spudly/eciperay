@@ -2503,6 +2503,77 @@ describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
     });
   });
 
+  test('a failed background revalidation keeps its rows and its error row retry refetches', async () => {
+    // Returning to a cached filter key revalidates the section in
+    // the background (#1229 tranche 16). When that revalidation
+    // fails, the settled section keeps its rows and reports isError
+    // (the old useInfiniteQuery arm), so the load-more error row
+    // shows and its Try again refetches the section.
+    let failPlainList = false;
+    server.use(
+      http.get('http://localhost:8080/api/recipes/ingredient-names', () =>
+        HttpResponse.json(['Chicken', 'Rice']),
+      ),
+      http.get('http://localhost:8080/api/recipes', ({request}) => {
+        const ingredient = new URL(request.url).searchParams.get(
+          'ingredient',
+        );
+        if (failPlainList && !ingredient) {
+          return HttpResponse.json(
+            {error: 'List unavailable'},
+            {status: 500},
+          );
+        }
+        return HttpResponse.json([
+          makeRecipeDetail({
+            id: 'r-roast',
+            title: 'Roast Chicken',
+            slug: 'roast-chicken',
+          }),
+        ]);
+      }),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Roast Chicken')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('tab', {name: 'By ingredient'}));
+    const picker = await screen.findByLabelText('Ingredient name');
+    await userEvent.type(picker, 'chick');
+    await userEvent.click(await screen.findByText('Chicken'));
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', {name: 'Remove Chicken'}),
+      ).toBeInTheDocument();
+    });
+    // The unfiltered key now fails; removing the ingredient returns
+    // to it, and the background revalidation of the cached pages
+    // fails with the rows still on screen.
+    failPlainList = true;
+    await waitFor(() => {
+      expect(screen.getByText('Roast Chicken')).toBeInTheDocument();
+    });
+    await userEvent.click(
+      await screen.findByRole('button', {name: 'Remove Chicken'}),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByText("Couldn't load more recipes."),
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByText('Roast Chicken')).toBeInTheDocument();
+    // Try again refetches the section; once the endpoint recovers
+    // the error row clears.
+    failPlainList = false;
+    await userEvent.click(screen.getByRole('button', {name: 'Try again'}));
+    await waitFor(() => {
+      expect(
+        screen.queryByText("Couldn't load more recipes."),
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Roast Chicken')).toBeInTheDocument();
+  });
+
   test('By ingredient picker surfaces an error when the names endpoint fails', async () => {
     server.use(
       http.get('http://localhost:8080/api/recipes/ingredient-names', () =>
