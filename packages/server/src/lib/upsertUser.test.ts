@@ -135,13 +135,52 @@ describe('upsertUserRecord', () => {
     );
   });
 
-  test('propagates a saturation error from the initial lookup without attempting the upsert', async () => {
+  test('propagates a saturation error from the initial lookup after the bounded retries, without attempting the upsert', async () => {
     const mockQuery = createMockQuery();
     const poolerError = makePoolerExhaustionError();
     mockQuery.mockRejectedValue(poolerError);
 
     await expect(upsertUserRecord(input, mockQuery)).rejects.toBe(poolerError);
-    expect(mockQuery).toHaveBeenCalledTimes(1);
+    // 1 initial select + the retry helper's 4 attempts (initial try +
+    // 3 bounded backoff retries), all selects.
+    expect(mockQuery).toHaveBeenCalledTimes(5);
+    for (const call of mockQuery.mock.calls) {
+      expect(call[0]).not.toContain('insert into users');
+    }
+  });
+
+  test('returns the existing row when the initial lookup hits pooler exhaustion once and a retry finds the row', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockRejectedValueOnce(makePoolerExhaustionError())
+      .mockResolvedValue(makeQueryResult([makeStoredUserRow()]));
+
+    const result = await upsertUserRecord(input, mockQuery);
+
+    expect(result.rows).toEqual([makeStoredUserRow()]);
+    expect(mockQuery).toHaveBeenCalledTimes(2);
+    for (const call of mockQuery.mock.calls) {
+      expect(call[0]).toContain('where supabase_uid = $1');
+      expect(call[0]).not.toContain('insert into users');
+    }
+  });
+
+  test('proceeds to the upsert when a retried initial lookup finds no row (genuine first login during a burst)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockRejectedValueOnce(makeConnectionTimeoutError())
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValue(makeQueryResult([makeUser()]));
+
+    const result = await upsertUserRecord(input, mockQuery);
+
+    expect(result.rows).toEqual([makeUser()]);
+    expect(mockQuery).toHaveBeenCalledTimes(3);
+    expect(mockQuery).toHaveBeenNthCalledWith(
+      3,
+      expect.stringContaining('insert into users'),
+      ['user-uuid-1', 'test@example.com', 'Test User'],
+    );
   });
 
   test('retries once and returns the existing row when a concurrent first-login insert wins the users_pkey race', async () => {
