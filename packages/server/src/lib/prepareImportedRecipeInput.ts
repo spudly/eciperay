@@ -3,7 +3,6 @@ import type {RecipeImport, RecipeInput} from '@eciperay/types';
 import {query as defaultQuery} from '../db/query.js';
 
 import {anthropic as defaultAnthropic} from './anthropic.js';
-import {loadReferenceWeightsSafely} from './nutrition/referenceWeights.js';
 import {
   recipeImportToInput,
   type RecipeImportOptions,
@@ -86,13 +85,11 @@ export const prepareImportedRecipeInput = async ({
       onDroppedSourceTagNames(dropped);
     }
   }
-  // #1384: garnish default amounts are DB store data (migration
-  // 047) — load the store so the import-time default can use them.
-  const referenceWeights =
-    options.referenceWeights ?? (await loadReferenceWeightsSafely(queryFn));
-  return recipeImportToInput(cleanedRecipe, {
-    ...options,
-    tagIds,
-    referenceWeights,
-  });
+  // #1384: a caller that has already loaded the DB reference-weight
+  // store passes it through options and recipeImportToInput assigns
+  // garnish defaults from it; this flow deliberately adds no query
+  // of its own (request flows sequence their queries), and the
+  // nutrition refresh after save loads the store itself and counts
+  // any garnish line the import-time pass could not.
+  return recipeImportToInput(cleanedRecipe, {...options, tagIds});
 };

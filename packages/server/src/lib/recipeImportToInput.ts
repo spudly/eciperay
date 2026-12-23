@@ -17,10 +17,10 @@ export type RecipeImportOptions = {
   /**
    * DB reference weights (#1382 store), used for the #1384 garnish
    * defaults below: the amounts are store data (migration 047),
-   * never code constants. Callers with DB access load and pass
-   * them; without them no import-time default is assigned and the
-   * nutrition refresh — which loads the store itself — still
-   * counts the line.
+   * never code constants. A caller that has loaded the store
+   * passes it here; without it no import-time default is assigned
+   * and the nutrition refresh — which loads the store itself —
+   * still counts the line.
    */
   referenceWeights?: ReferenceWeights;
 };
