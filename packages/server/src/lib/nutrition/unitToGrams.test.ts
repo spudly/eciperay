@@ -151,6 +151,110 @@ describe('unitToGrams with source portions (#1279)', () => {
   });
 });
 
+describe('unitToGrams serving-unit resolution (#1383)', () => {
+  test('counts protein-powder scoops via the branded entry serving portion', () => {
+    // OFF-style entry: the serving is labelled "serving", not "scoop".
+    expect(
+      unitToGrams(1.75, 'scoops', 'vanilla protein powder', [
+        {label: 'serving', grams: 30},
+      ]),
+    ).toBe(52.5);
+    expect(
+      unitToGrams(0.5, 'scoops', 'vanilla protein powder', [
+        {label: 'serving', grams: 30},
+      ]),
+    ).toBe(15);
+    // OFF bare-gram serving_size reduces to a weight-unit label key.
+    expect(
+      unitToGrams(2, 'scoops', 'protein powder', [
+        {label: '30 g', grams: 30},
+      ]),
+    ).toBe(60);
+    expect(
+      unitToGrams(1, 'scoop', 'protein powder', [
+        {label: '31 grams', grams: 31},
+      ]),
+    ).toBe(31);
+    // The entry's sole portion is its serving, whatever it is called.
+    expect(
+      unitToGrams(1, 'packet', 'pudding mix', [
+        {label: '1 pouch (28 g)', grams: 28},
+      ]),
+    ).toBe(28);
+  });
+
+  test('counts a branded item via its label serving when no count backstop applies', () => {
+    // Golden Oreo single-serve packet: no per-cookie weight is in
+    // play — the label serving portion carries the line.
+    expect(
+      unitToGrams(1, 'packet', 'Golden Oreo', [
+        {label: 'serving', grams: 34},
+      ]),
+    ).toBe(34);
+    expect(
+      unitToGrams(2, 'servings', 'Golden Oreo', [
+        {label: '1 serving', grams: 34},
+      ]),
+    ).toBe(68);
+  });
+
+  test('falls back to the generic protein-powder scoop when no product serving matches', () => {
+    // The blueberry loaf lines: ~30 g whey scoop, no portions at all.
+    expect(unitToGrams(1.75, 'scoops', 'vanilla protein powder')).toBe(52.5);
+    expect(unitToGrams(0.5, 'scoops', 'vanilla protein powder')).toBe(15);
+    expect(unitToGrams(1, 'scoop', 'whey protein powder')).toBe(30);
+    expect(unitToGrams(1, 'scoop', 'protein powder', [])).toBe(30);
+  });
+
+  test('a specific product serving wins over the generic scoop backstop', () => {
+    expect(
+      unitToGrams(1, 'scoop', 'vanilla protein powder', [
+        {label: 'serving', grams: 31},
+      ]),
+    ).toBe(31);
+    // An exact portion label still wins over both serving fallbacks.
+    expect(
+      unitToGrams(2, 'scoops', 'protein powder', [
+        {label: '1 scoop', grams: 32},
+        {label: 'serving', grams: 31},
+      ]),
+    ).toBe(64);
+  });
+
+  test('serving fallback keeps provenance flags accurate', () => {
+    // AI-estimated portions flag the total as AI-estimated.
+    expect(
+      resolveIngredientGrams(
+        1,
+        'scoop',
+        'protein powder',
+        [{label: 'serving', grams: 30}],
+        true,
+      ),
+    ).toEqual({grams: 30, usedAiPortion: true});
+    // The generic backstop is a staple weight, not an AI estimate.
+    expect(resolveIngredientGrams(1, 'scoop', 'protein powder')).toEqual({
+      grams: 30,
+      usedAiPortion: false,
+    });
+  });
+
+  test('non-serving units and genuine serving misses still return null', () => {
+    // A slice must not be priced as the entry's whole serving.
+    expect(
+      unitToGrams(1, 'slice', 'Bread', [{label: 'serving', grams: 57}]),
+    ).toBeNull();
+    // Several portions, none of them a serving, and no generic entry.
+    expect(
+      unitToGrams(1, 'packet', 'pudding mix', [
+        {label: '1 tbsp', grams: 5},
+        {label: '1 cup', grams: 240},
+      ]),
+    ).toBeNull();
+    expect(unitToGrams(1, 'scoop', 'cocoa powder')).toBeNull();
+  });
+});
+
 describe('resolveIngredientGrams portion-label edges (#1285 tranche 7)', () => {
   test('a portion label that is only a parenthetical carries no unit key and is skipped', () => {
     expect(

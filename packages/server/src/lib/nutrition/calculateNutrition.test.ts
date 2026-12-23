@@ -5,6 +5,7 @@ import {
   type IngredientNutritionContribution,
 } from './calculateNutrition.js';
 import type {Per100gValues} from './types.js';
+import {unitToGrams} from './unitToGrams.js';
 
 const values = (overrides: Partial<Per100gValues> = {}): Per100gValues => ({
   caloriesKcal: 100,
@@ -127,6 +128,40 @@ describe('AI portion flag (#1279)', () => {
     expect(totals.contributingCount).toBe(1);
     expect(totals.hasAiEstimate).toBe(true);
     expect(totals.calories).toBe(50);
+  });
+});
+
+describe('serving-unit ingredients in totals (#1383)', () => {
+  test('both protein-powder scoop lines of the blueberry loaf count', () => {
+    // Whey label values per 100 g: a 30 g scoop is ~120 cal / ~24 g
+    // protein. Neither line carries a source portion, so the generic
+    // scoop backstop supplies the grams and both lines contribute.
+    const whey = values({
+      caloriesKcal: 400,
+      proteinG: 80,
+      carbsG: 10,
+      fatG: 3,
+    });
+    const result = sumIngredientNutrition([
+      contribution({
+        values: whey,
+        grams: unitToGrams(1.75, 'scoops', 'vanilla protein powder'),
+        provenance: 'open_food_facts',
+      }),
+      contribution({
+        values: whey,
+        grams: unitToGrams(0.5, 'scoops', 'vanilla protein powder'),
+        provenance: 'open_food_facts',
+      }),
+    ]);
+    expect(result.contributingCount).toBe(2);
+    expect(result.skippedCount).toBe(0);
+    expect(result.preparedWeightG).toBe(67.5);
+    expect(result.calories).toBe(270);
+    expect(result.proteinG).toBe(54);
+    // Provenance follows the values' source: OFF, not AI.
+    expect(result.hasOff).toBe(true);
+    expect(result.hasAiEstimate).toBe(false);
   });
 });
 
