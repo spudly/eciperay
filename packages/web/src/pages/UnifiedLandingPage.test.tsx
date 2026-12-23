@@ -1,5 +1,5 @@
 import {LANDING_HERO_TITLE, recordRecipeView} from '@eciperay/client';
-import {act, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {http, HttpResponse} from 'msw';
 import {vi} from 'vitest';
@@ -441,6 +441,66 @@ describe('UnifiedLandingPage', () => {
       expect(screen.getByText('How did it go?')).toBeInTheDocument();
     });
     expect(screen.getByText('Second Recipe')).toBeInTheDocument();
+  });
+
+  test('guest variant: a failed rail fetch shows the error view, and Try again recovers (#1229 tranche 5)', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    let fetches = 0;
+    server.use(
+      http.get(`${API}/api/public/recipes`, () => {
+        fetches += 1;
+        if (fetches === 1) {
+          return HttpResponse.json({error: 'Server error'}, {status: 500});
+        }
+        return HttpResponse.json([
+          {
+            id: 'public-recipe-1',
+            slug: 'shared-pasta',
+            title: 'Shared Pasta',
+            description: 'A public recipe',
+            servings: 4,
+            prepTimeMin: 10,
+            cookTimeMin: 25,
+            imageUrl: null,
+            visibility: 'public' as const,
+            authorDisplayName: 'Chef Alex',
+            updatedAt: '2024-01-01T00:00:00.000Z',
+            tags: [],
+            communityRating: null,
+            satietyScore: null,
+            nutritionStatus: null,
+            calories: null,
+            proteinG: null,
+            carbsG: null,
+            fatG: null,
+          },
+        ]);
+      }),
+    );
+    await renderWithProviders(<UnifiedLandingPage variant="guest" />, {
+      withAuth: false,
+    });
+    expect(
+      await screen.findByText('Something went wrong'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Try again'));
+    // Recovery = the boundary clears and the page remounts with the
+    // rail section rendered (its title is asserted on first load by
+    // the guest test above; after a boundary remount the card title
+    // is not a standalone text node in jsdom, so assert the section
+    // and the refetch instead).
+    await waitFor(() => {
+      expect(screen.queryByText('Something went wrong')).toBeNull();
+    });
+    expect(
+      await screen.findByText('From the community'),
+    ).toBeInTheDocument();
+    expect(fetches).toBeGreaterThanOrEqual(2);
+    consoleError.mockRestore();
   });
 
   test('signed-in variant: Skip does not dismiss the cook log form while its save is pending', async () => {

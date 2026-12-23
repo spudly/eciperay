@@ -2,6 +2,7 @@ import {Writable} from 'node:stream';
 
 import {http, HttpResponse} from 'msw';
 import type {PipeableStream} from 'react-dom/server';
+import {vi} from 'vitest';
 
 import type {AppSsrRequest} from './lib/ssrContract.js';
 import {appSsrRenderer} from './ssrEntry.js';
@@ -143,6 +144,85 @@ describe('appSsrRenderer (#984)', () => {
     expect(html).toContain('ssr@example.com');
     expect(html).not.toContain('ssr-access-token');
     expect(html).not.toContain('ssr-refresh-token');
+  });
+
+  // #1380: a signed-in landing render in a Web-Storage-free
+  // environment (the real server) must finish its Suspense
+  // boundary: the recently-viewed read's storage threw there, the
+  // boundary failed on the server, and React switched it to client
+  // rendering (production React error #419). renderHtml's onError
+  // rethrows, so a boundary failure fails this test; the empty
+  // server-resolved history must also stay out of the dehydrated
+  // state so the client fetches its real history on hydration.
+  test('render finishes the signed-in landing without Web Storage (#1380)', async () => {
+    server.use(
+      http.get('https://test.supabase.co/auth/v1/user', () =>
+        HttpResponse.json({id: 'user-1', email: 'ssr@example.com'}),
+      ),
+    );
+    const cookieSession = {
+      access_token: 'ssr-access-token',
+      expires_at: 1_900_000_000,
+      expires_in: 3600,
+      refresh_token: 'ssr-refresh-token',
+      token_type: 'bearer',
+      user: {id: 'user-1', email: 'ssr@example.com'},
+    };
+    vi.stubGlobal('localStorage', undefined);
+    try {
+      const html = await renderHtml(
+        makeRequest('http://localhost/', {
+          cookieHeader: `sb-test-auth-token=${encodeURIComponent(
+            JSON.stringify(cookieSession),
+          )}`,
+        }),
+      );
+
+      expect(html.startsWith('<!DOCTYPE html>')).toBe(true);
+      expect(html).not.toContain('home-recently-viewed');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  // #1317: the signed-in landing's recently-viewed slice is
+  // browser-local data the server can only resolve to an empty
+  // list. When that read was a suspense query, the server rendered
+  // the SETTLED empty section while the hydrating client — whose
+  // cache deliberately excludes the query (#1380) — suspended and
+  // rendered the loading fallback; the two HTML trees could never
+  // match and React threw error #418 on `/`. The server document
+  // must therefore present that slice in its loading state (never
+  // the settled empty message), exactly as the client's first
+  // render does.
+  test('render keeps the signed-in landing recently-viewed slice in its loading state (#1317)', async () => {
+    server.use(
+      http.get('https://test.supabase.co/auth/v1/user', () =>
+        HttpResponse.json({id: 'user-1', email: 'ssr@example.com'}),
+      ),
+    );
+    const cookieSession = {
+      access_token: 'ssr-access-token',
+      expires_at: 1_900_000_000,
+      expires_in: 3600,
+      refresh_token: 'ssr-refresh-token',
+      token_type: 'bearer',
+      user: {id: 'user-1', email: 'ssr@example.com'},
+    };
+    vi.stubGlobal('localStorage', undefined);
+    try {
+      const html = await renderHtml(
+        makeRequest('http://localhost/', {
+          cookieHeader: `sb-test-auth-token=${encodeURIComponent(
+            JSON.stringify(cookieSession),
+          )}`,
+        }),
+      );
+
+      expect(html).not.toContain('Nothing here yet');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   test('render serves the recipe page with its data and head in the document', async () => {

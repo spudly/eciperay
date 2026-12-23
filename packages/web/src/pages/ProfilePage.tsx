@@ -11,15 +11,38 @@ import {
   useAnalytics,
   useAuth,
 } from '@eciperay/client';
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {
+  QueryErrorResetBoundary,
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react';
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {useNavigate} from 'react-router-dom';
 
 import {ProfilePage as ProfilePageView} from '@spudly/ui';
-import type {ProfilePageFamilySharing} from '@spudly/ui';
+import type {
+  ProfilePageAuthorDisplay,
+  ProfilePageFamilySharing,
+  ProfilePageHiddenRecipes,
+  ProfilePageShowLess,
+  ProfilePageSubscription,
+  ProfilePageTransfer,
+} from '@spudly/ui';
 
+import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
 import {useProfileFeedbackPreferenceProps} from '../components/profile/ProfileFeedbackPreferenceSection.js';
 import {useProfileNutritionGoalsProps} from '../components/profile/ProfileNutritionGoalsSection.js';
 import {buildSubscriptionData} from '../components/profile/subscriptionData.js';
@@ -91,6 +114,586 @@ const grantLabel = (grant: FamilyGrant): string =>
 // backoff; after that window the section settles and fetches normally.
 const RECONCILE_OFFSETS_MS = [3000, 8000, 15_000, 30_000];
 
+/**
+ * One profile section's fine-grained boundary pair (#1229 tranche
+ * 8): the DS ProfilePage view is monolithic — every section crosses
+ * as a data prop on the one view — so a section's boundary cannot
+ * render a sub-view. Instead each section is a continuation: the
+ * section content computes its data prop from its suspense read and
+ * hands it to `renderRest`, which renders the remaining sections
+ * and the view. While the read is in flight the Suspense fallback
+ * renders the rest with this section's loading prop, and when the
+ * read fails the error boundary renders the rest with this
+ * section's load-failed prop, handing `renderError` the error the
+ * boundary caught — so one section's load state or failure never
+ * suspends or errors another section, exactly as the old
+ * per-section `useQuery` states behaved. There is never one
+ * page-level boundary.
+ */
+const SectionBoundary = ({
+  renderLoading,
+  renderError,
+  children,
+}: {
+  renderLoading: () => ReactNode;
+  renderError: (error: Error) => ReactNode;
+  children: ReactNode;
+}) => (
+  <QueryErrorResetBoundary>
+    {({reset}) => (
+      <QueryErrorBoundary
+        onReset={reset}
+        fallback={(_retry, error) => renderError(error)}
+      >
+        <Suspense fallback={renderLoading()}>{children}</Suspense>
+      </QueryErrorBoundary>
+    )}
+  </QueryErrorResetBoundary>
+);
+
+type SectionRender<T> = (prop: T) => ReactNode;
+
+// --- Subscription section ---
+
+type SubscriptionSectionProps = {
+  userId: string;
+  portalError: string | null;
+  refreshError: string | null;
+  isOpeningPortal: boolean;
+  onManage: () => void;
+  portalUrl: string | null;
+  onRefresh: () => void;
+  isRefreshing: boolean;
+  renderRest: SectionRender<ProfilePageSubscription>;
+};
+
+const SubscriptionContent = ({
+  userId,
+  portalError,
+  refreshError,
+  isOpeningPortal,
+  onManage,
+  portalUrl,
+  onRefresh,
+  isRefreshing,
+  renderRest,
+}: SubscriptionSectionProps) => {
+  const {i18n} = useLingui();
+  const {data: entitlement, isFetching} = useSuspenseQuery({
+    queryKey: queryKeys.entitlement(userId),
+    queryFn: () => eciperay.account.getEntitlement(),
+    // Always refetch on focus, ignoring the app-wide 30s staleTime:
+    // returning from the billing portal is the moment the plan/status
+    // is most likely to have just changed, and a still-fresh cache
+    // entry would otherwise keep showing the old plan/renewal text
+    // until some unrelated refetch happened.
+    refetchOnWindowFocus: 'always',
+  });
+  // A disabled observer on the same key fetches nothing itself; it
+  // only surfaces the shared query's settled refetch error, which a
+  // suspense query keeps rendering its cached data through (the
+  // tranche-6/7 pattern) — the old page showed that error alongside
+  // the cached entitlement.
+  const {error: refetchError} = useQuery({
+    queryKey: queryKeys.entitlement(userId),
+    // skipToken: this observer never fetches (see above) — the
+    // marker replaces a queryFn that could never run.
+    queryFn: skipToken,
+  });
+  const subscription = buildSubscriptionData(
+    {
+      entitlement,
+      isLoading: false,
+      isOpeningPortal,
+      onManage,
+      portalUrl,
+      // The "Checking…" hint tracks real work only — an entitlement
+      // fetch or the explicit refresh — never a blind timer, so it
+      // cannot look stuck for 30s on every mount/focus while nothing
+      // is actually being checked.
+      isReconciling: isFetching || isRefreshing,
+      onRefresh,
+      isRefreshing,
+      error:
+        portalError ??
+        refreshError ??
+        (refetchError ? errorMessage(refetchError) : null),
+    },
+    i18n,
+  );
+  return <>{renderRest(subscription)}</>;
+};
+
+const SubscriptionSection = (props: SubscriptionSectionProps) => {
+  const {i18n} = useLingui();
+  const {
+    portalError,
+    refreshError,
+    isOpeningPortal,
+    onManage,
+    portalUrl,
+    onRefresh,
+    isRefreshing,
+    renderRest,
+  } = props;
+  const build = (
+    entitlement: Parameters<typeof buildSubscriptionData>[0]['entitlement'],
+    isLoading: boolean,
+    error: string | null,
+  ) =>
+    buildSubscriptionData(
+      {
+        entitlement,
+        isLoading,
+        isOpeningPortal,
+        onManage,
+        portalUrl,
+        isReconciling: isRefreshing,
+        onRefresh,
+        isRefreshing,
+        error,
+      },
+      i18n,
+    );
+  return (
+    <SectionBoundary
+      renderLoading={() =>
+        renderRest(build(null, true, portalError ?? refreshError))
+      }
+      renderError={error =>
+        renderRest(
+          build(
+            null,
+            false,
+            portalError ?? refreshError ?? errorMessage(error),
+          ),
+        )
+      }
+    >
+      <SubscriptionContent {...props} />
+    </SectionBoundary>
+  );
+};
+
+// --- Author display section ---
+
+type AuthorSectionProps = {
+  userId: string;
+  settings: AuthorDisplaySettings;
+  onSettingsChange: (settings: AuthorDisplaySettings) => void;
+  onSettingsLoaded: (settings: AuthorDisplaySettings) => void;
+  saving: boolean;
+  saveError: string | null;
+  onSave: () => void;
+  renderRest: SectionRender<ProfilePageAuthorDisplay>;
+};
+
+const authorLoadMessage = (error: unknown): string =>
+  `Could not load your author display settings: ${errorMessage(error)}. Reload the page to try again.`;
+
+const AuthorContent = ({
+  userId,
+  settings,
+  onSettingsChange,
+  onSettingsLoaded,
+  saving,
+  saveError,
+  onSave,
+  renderRest,
+}: AuthorSectionProps) => {
+  const {data: savedAuthorSettings} = useSuspenseQuery({
+    queryKey: queryKeys.authorDisplay(userId),
+    queryFn: () => eciperay.account.getAuthorDisplay(),
+  });
+  useEffect(() => {
+    onSettingsLoaded(savedAuthorSettings);
+  }, [savedAuthorSettings, onSettingsLoaded]);
+  return (
+    <>
+      {renderRest({
+        settings,
+        onChange: onSettingsChange,
+        saving,
+        saveDisabled: false,
+        error: saveError,
+        onSave,
+      })}
+    </>
+  );
+};
+
+const AuthorSection = (props: AuthorSectionProps) => {
+  const {settings, onSettingsChange, saving, saveError, onSave, renderRest} =
+    props;
+  const base = {
+    settings,
+    onChange: onSettingsChange,
+    saving,
+    onSave,
+  };
+  return (
+    <SectionBoundary
+      renderLoading={() =>
+        renderRest({...base, saveDisabled: true, error: saveError})
+      }
+      renderError={error =>
+        renderRest({
+          ...base,
+          saveDisabled: true,
+          error: saveError ?? authorLoadMessage(error),
+        })
+      }
+    >
+      <AuthorContent {...props} />
+    </SectionBoundary>
+  );
+};
+
+// --- Show-less section ---
+
+type ShowLessSectionProps = {
+  userId: string;
+  undoingId: string | null;
+  error: string | null;
+  onUndo: (sourceRecipeId: string) => void;
+  renderRest: SectionRender<ProfilePageShowLess>;
+};
+
+const ShowLessContent = ({
+  userId,
+  undoingId,
+  error,
+  onUndo,
+  renderRest,
+}: ShowLessSectionProps) => {
+  const {data: entries} = useSuspenseQuery({
+    queryKey: queryKeys.showLess(userId),
+    queryFn: () => eciperay.discovery.listShowLess(),
+  });
+  return (
+    <>
+      {renderRest({
+        entries,
+        loading: false,
+        loadFailed: false,
+        loadFailedMessage: undefined,
+        undoingId,
+        error,
+        onUndo,
+      })}
+    </>
+  );
+};
+
+const ShowLessSection = (props: ShowLessSectionProps) => {
+  const {undoingId, error, onUndo, renderRest} = props;
+  const base = {undoingId, error, onUndo};
+  return (
+    <SectionBoundary
+      renderLoading={() =>
+        renderRest({
+          ...base,
+          entries: [],
+          loading: true,
+          loadFailed: false,
+          loadFailedMessage: undefined,
+        })
+      }
+      renderError={loadError =>
+        renderRest({
+          ...base,
+          entries: [],
+          loading: false,
+          loadFailed: true,
+          loadFailedMessage: `Could not load your show-less list: ${errorMessage(loadError)}. Reload the page to try again.`,
+        })
+      }
+    >
+      <ShowLessContent {...props} />
+    </SectionBoundary>
+  );
+};
+
+// --- Hidden recipes section ---
+
+type HiddenSectionProps = {
+  userId: string;
+  unhidingId: string | null;
+  error: string | null;
+  onUnhide: (recipeId: string) => void;
+  renderRest: SectionRender<ProfilePageHiddenRecipes>;
+};
+
+const HiddenContent = ({
+  userId,
+  unhidingId,
+  error,
+  onUnhide,
+  renderRest,
+}: HiddenSectionProps) => {
+  const {data: entries} = useSuspenseQuery({
+    queryKey: queryKeys.hiddenRecipes(userId),
+    queryFn: () => eciperay.discovery.listHidden(),
+  });
+  return (
+    <>
+      {renderRest({
+        entries: entries.map(entry => ({
+          recipeId: entry.recipeId,
+          title: entry.title,
+        })),
+        loading: false,
+        loadFailed: false,
+        loadFailedMessage: undefined,
+        unhidingId,
+        error,
+        onUnhide,
+      })}
+    </>
+  );
+};
+
+const HiddenSection = (props: HiddenSectionProps) => {
+  const {unhidingId, error, onUnhide, renderRest} = props;
+  const base = {unhidingId, error, onUnhide};
+  return (
+    <SectionBoundary
+      renderLoading={() =>
+        renderRest({
+          ...base,
+          entries: [],
+          loading: true,
+          loadFailed: false,
+          loadFailedMessage: undefined,
+        })
+      }
+      renderError={loadError =>
+        renderRest({
+          ...base,
+          entries: [],
+          loading: false,
+          loadFailed: true,
+          loadFailedMessage: `Could not load your hidden recipes: ${errorMessage(loadError)}. Reload the page to try again.`,
+        })
+      }
+    >
+      <HiddenContent {...props} />
+    </SectionBoundary>
+  );
+};
+
+// --- Family sharing section ---
+
+type FamilySectionProps = {
+  userId: string;
+  email: string;
+  onEmailChange: (next: string) => void;
+  adding: boolean;
+  removingId: string | null;
+  error: string | null;
+  onAdd: () => void;
+  onRemove: (grant: FamilyGrant) => void;
+  renderRest: SectionRender<ProfilePageFamilySharing>;
+};
+
+const FamilyContent = ({
+  userId,
+  email,
+  onEmailChange,
+  adding,
+  removingId,
+  error,
+  onAdd,
+  onRemove,
+  renderRest,
+}: FamilySectionProps) => {
+  const {data: grants} = useSuspenseQuery({
+    queryKey: queryKeys.familySharing(userId),
+    queryFn: () => eciperay.account.listFamilySharing(),
+  });
+  return (
+    <>
+      {renderRest({
+        grants,
+        loading: false,
+        loadFailed: false,
+        loadError: null,
+        email,
+        onEmailChange,
+        adding,
+        removingId,
+        error,
+        onAdd,
+        onRemove,
+      })}
+    </>
+  );
+};
+
+const FamilySection = (props: FamilySectionProps) => {
+  const {
+    email,
+    onEmailChange,
+    adding,
+    removingId,
+    error,
+    onAdd,
+    onRemove,
+    renderRest,
+  } = props;
+  const base = {
+    email,
+    onEmailChange,
+    adding,
+    removingId,
+    error,
+    onAdd,
+    onRemove,
+  };
+  return (
+    <SectionBoundary
+      renderLoading={() =>
+        renderRest({
+          ...base,
+          grants: [],
+          loading: true,
+          loadFailed: false,
+          loadError: null,
+        })
+      }
+      renderError={loadError =>
+        renderRest({
+          ...base,
+          grants: [],
+          loading: false,
+          loadFailed: true,
+          loadError: `Could not load your family sharing designations: ${errorMessage(loadError)}. Reload the page to try again.`,
+        })
+      }
+    >
+      <FamilyContent {...props} />
+    </SectionBoundary>
+  );
+};
+
+// --- Transfer (export picker) section ---
+
+type ExportPicker = ProfilePageTransfer['exportPicker'];
+
+// The picker view reports bulk presses with no argument; the section
+// handlers take the affected id list, so each render path binds the
+// list its presses act on — the loaded path's filtered ids, or the
+// empty list for the loading/load-failed picker, whose presses act on
+// nothing (the pre-conversion contract: a failed list read settled as
+// an empty list).
+const bindPickerSelection = (
+  onSelectAll: (ids: string[]) => void,
+  onClearSelection: (ids: string[]) => void,
+  ids: string[],
+) => ({
+  onSelectAll: () => {
+    onSelectAll(ids);
+  },
+  onClearSelection: () => {
+    onClearSelection(ids);
+  },
+});
+
+type TransferSectionProps = {
+  search: string;
+  onSearchChange: (next: string) => void;
+  searchPlaceholder: string;
+  selectedIds: string[];
+  onToggle: (id: string) => void;
+  onSelectAll: (ids: string[]) => void;
+  onClearSelection: (ids: string[]) => void;
+  disabled: boolean;
+  emptyMessage: string;
+  exporting: boolean;
+  onExport: () => void;
+  exportLabel: string;
+  renderRest: SectionRender<ExportPicker>;
+};
+
+const TransferContent = (props: TransferSectionProps) => {
+  const {search, renderRest} = props;
+  const {data: exportRecipes} = useSuspenseQuery({
+    queryKey: ['recipes', 'export-all'],
+    queryFn: () => eciperay.recipes.listAll(),
+  });
+  const filteredExportRecipes = useMemo(
+    () =>
+      exportRecipes.filter(recipe =>
+        recipe.title.toLowerCase().includes(search.toLowerCase()),
+      ),
+    [exportRecipes, search],
+  );
+  const exportItems = useMemo(
+    () =>
+      filteredExportRecipes.map(recipe => ({
+        id: recipe.id,
+        label: recipe.title,
+      })),
+    [filteredExportRecipes],
+  );
+  const filteredExportIds = useMemo(
+    () => filteredExportRecipes.map(recipe => recipe.id),
+    [filteredExportRecipes],
+  );
+  const {
+    renderRest: _renderRest,
+    search: _search,
+    onSelectAll,
+    onClearSelection,
+    ...pickerBase
+  } = props;
+  return (
+    <>
+      {renderRest({
+        ...pickerBase,
+        search,
+        items: exportItems,
+        loading: false,
+        ...bindPickerSelection(
+          onSelectAll,
+          onClearSelection,
+          filteredExportIds,
+        ),
+      })}
+    </>
+  );
+};
+
+const TransferSection = (props: TransferSectionProps) => {
+  const {renderRest} = props;
+  const {
+    renderRest: _rr,
+    search,
+    onSelectAll: _onSelectAll,
+    onClearSelection: _onClearSelection,
+    ...pickerBase
+  } = props;
+  const emptyPicker = {
+    ...pickerBase,
+    search,
+    items: [],
+    ...bindPickerSelection(props.onSelectAll, props.onClearSelection, []),
+  };
+  return (
+    <SectionBoundary
+      renderLoading={() => renderRest({...emptyPicker, loading: true})}
+      renderError={() =>
+        // The pre-conversion picker had no load-error surface: a
+        // failed list read settled as an empty list, so the picker
+        // showed its empty message. That contract is preserved.
+        renderRest({...emptyPicker, loading: false})
+      }
+    >
+      <TransferContent {...props} />
+    </SectionBoundary>
+  );
+};
+
 export const ProfilePage = () => {
   const {i18n} = useLingui();
   const {session} = useAuth();
@@ -127,16 +730,6 @@ export const ProfilePage = () => {
   // placeholder until the session resolves — the key changes (and the
   // query refetches) as soon as the real user id arrives.
   const userId = session?.user.id ?? 'anonymous';
-  const entitlementQuery = useQuery({
-    queryKey: queryKeys.entitlement(userId),
-    queryFn: () => eciperay.account.getEntitlement(),
-    // Always refetch on focus, ignoring the app-wide 30s staleTime:
-    // returning from the billing portal is the moment the plan/status
-    // is most likely to have just changed, and a still-fresh cache
-    // entry would otherwise keep showing the old plan/renewal text
-    // until some unrelated refetch happened.
-    refetchOnWindowFocus: 'always',
-  });
 
   // Returning from the portal tab is a window focus on this tab:
   // restart the reconciliation cycle so a webhook that lands after
@@ -201,12 +794,6 @@ export const ProfilePage = () => {
     refreshMutation.mutate(userId);
   };
 
-  // The "Checking…" hint tracks real work only — an entitlement fetch or
-  // the explicit refresh — never a blind timer, so it cannot look stuck
-  // for 30s on every mount/focus while nothing is actually being checked.
-  const isReconciling =
-    entitlementQuery.isFetching || refreshMutation.isPending;
-
   const portalMutation = useMutation({
     mutationFn: () => eciperay.billing.createPortalLink(),
   });
@@ -242,24 +829,6 @@ export const ProfilePage = () => {
         setPortalError(errorMessage(mutationError));
       });
   };
-
-  const subscription = buildSubscriptionData(
-    {
-      entitlement: entitlementQuery.data ?? null,
-      isLoading: entitlementQuery.isLoading,
-      isOpeningPortal: portalMutation.isPending,
-      onManage: handleManage,
-      portalUrl,
-      isReconciling,
-      onRefresh: handleRefresh,
-      isRefreshing: refreshMutation.isPending,
-      error:
-        portalError ??
-        refreshError ??
-        (entitlementQuery.error ? errorMessage(entitlementQuery.error) : null),
-    },
-    i18n,
-  );
 
   // --- Account data (the page's `accountData` data prop) ---
 
@@ -330,33 +899,6 @@ export const ProfilePage = () => {
     () => new Set(),
   );
   const [exporting, setExporting] = useState(false);
-
-  const {data: exportRecipes = [], isLoading: exportRecipesLoading} = useQuery({
-    queryKey: ['recipes', 'export-all'],
-    queryFn: () => eciperay.recipes.listAll(),
-  });
-
-  const filteredExportRecipes = useMemo(
-    () =>
-      exportRecipes.filter(recipe =>
-        recipe.title.toLowerCase().includes(exportSearch.toLowerCase()),
-      ),
-    [exportRecipes, exportSearch],
-  );
-
-  const filteredExportIds = useMemo(
-    () => filteredExportRecipes.map(recipe => recipe.id),
-    [filteredExportRecipes],
-  );
-
-  const exportItems = useMemo(
-    () =>
-      filteredExportRecipes.map(recipe => ({
-        id: recipe.id,
-        label: recipe.title,
-      })),
-    [filteredExportRecipes],
-  );
 
   const handleExportRecipes = async () => {
     setExporting(true);
@@ -431,29 +973,25 @@ export const ProfilePage = () => {
   // name shown as the author of their published recipes — and whether
   // it is shown at all. The name also feeds the Recipe JSON-LD
   // `author`. DS ProfilePage renders the section itself from this
-  // data prop (#873); the host keeps the query, the form state as a
-  // whole, and the save mutation.
+  // data prop (#873); the host keeps the form state as a whole and
+  // the save mutation; the read itself lives in AuthorSection.
   const [authorSettings, setAuthorSettings] =
     useState<AuthorDisplaySettings>({
       displayName: '',
       showOnPublicRecipes: true,
     });
   const [authorSaveError, setAuthorSaveError] = useState<string | null>(null);
+  // Whether the author read has settled with data: the save stays
+  // disabled until the section reports its loaded settings.
+  const [authorLoaded, setAuthorLoaded] = useState(false);
 
-  const {
-    data: savedAuthorSettings,
-    isError: authorLoadFailed,
-    error: authorLoadError,
-  } = useQuery({
-    queryKey: queryKeys.authorDisplay(userId),
-    queryFn: () => eciperay.account.getAuthorDisplay(),
-  });
-
-  useEffect(() => {
-    if (savedAuthorSettings) {
-      setAuthorSettings(savedAuthorSettings);
-    }
-  }, [savedAuthorSettings]);
+  const handleAuthorLoaded = useCallback(
+    (settings: AuthorDisplaySettings) => {
+      setAuthorLoaded(true);
+      setAuthorSettings(settings);
+    },
+    [],
+  );
 
   const saveAuthorMutation = useMutation({
     mutationFn: () => eciperay.account.putAuthorDisplay(authorSettings),
@@ -479,16 +1017,6 @@ export const ProfilePage = () => {
   // removes the entry and restores the ranking of similar recipes.
   const [showLessError, setShowLessError] = useState<string | null>(null);
 
-  const {
-    data: showLessEntries = [],
-    isLoading: showLessLoading,
-    isError: showLessLoadFailed,
-    error: showLessLoadError,
-  } = useQuery({
-    queryKey: queryKeys.showLess(userId),
-    queryFn: () => eciperay.discovery.listShowLess(),
-  });
-
   const undoShowLessMutation = useMutation({
     mutationFn: (sourceRecipeId: string) =>
       eciperay.discovery.undoShowLess(sourceRecipeId),
@@ -510,16 +1038,6 @@ export const ProfilePage = () => {
   // recipe the user hid with "Not interested"; Unhide removes the
   // entry and restores the recipe to discovery.
   const [hiddenError, setHiddenError] = useState<string | null>(null);
-
-  const {
-    data: hiddenEntries = [],
-    isLoading: hiddenLoading,
-    isError: hiddenLoadFailed,
-    error: hiddenLoadError,
-  } = useQuery({
-    queryKey: queryKeys.hiddenRecipes(userId),
-    queryFn: () => eciperay.discovery.listHidden(),
-  });
 
   const unhideMutation = useMutation({
     mutationFn: (recipeId: string) => eciperay.discovery.unhide(recipeId),
@@ -549,16 +1067,6 @@ export const ProfilePage = () => {
   // access immediately (per-recipe grants are unaffected).
   const [familyEmail, setFamilyEmail] = useState('');
   const [familyError, setFamilyError] = useState<string | null>(null);
-
-  const {
-    data: familyGrants = [],
-    isLoading: familyLoading,
-    isError: familyLoadFailed,
-    error: familyLoadError,
-  } = useQuery({
-    queryKey: queryKeys.familySharing(userId),
-    queryFn: () => eciperay.account.listFamilySharing(),
-  });
 
   const invalidateFamily = () =>
     queryClient.invalidateQueries({
@@ -621,199 +1129,221 @@ export const ProfilePage = () => {
   const accessTokens = useAccessTokensProps(eciperay);
   const feedbackPreference = useProfileFeedbackPreferenceProps();
 
+  // The picker's select-all/clear act on the filtered ids, which the
+  // transfer section computes from its read; the section passes the
+  // current filtered ids back through these handlers' closure — the
+  // host keeps the selection state itself.
+  const toggleExportId = (id: string) => {
+    setSelectedExportIds(previous => {
+      const next = new Set(previous);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
   return (
-    <>
-      <ProfilePageView
-        email={session?.user.email ?? null}
-        onSignOut={() => {
-          void handleSignOut();
-        }}
-        subscription={subscription}
-        nutritionGoals={nutritionGoals}
-        accessTokens={accessTokens}
-        showLess={{
-          entries: showLessEntries,
-          loading: showLessLoading,
-          loadFailed: showLessLoadFailed,
-          loadFailedMessage: showLessLoadFailed
-            ? `Could not load your show-less list: ${errorMessage(showLessLoadError)}. Reload the page to try again.`
-            : undefined,
-          /* c8 ignore next 3 -- a pending undo always carries the source recipe id passed to mutate, so the ?? null fallback cannot occur */
-          undoingId: undoShowLessMutation.isPending
-            ? (undoShowLessMutation.variables ?? null)
-            : null,
-          error: showLessError,
-          onUndo: sourceRecipeId => {
-            undoShowLessMutation.mutate(sourceRecipeId);
-          },
-        }}
-        hiddenRecipes={{
-          entries: hiddenEntries.map(entry => ({
-            recipeId: entry.recipeId,
-            title: entry.title,
-          })),
-          loading: hiddenLoading,
-          loadFailed: hiddenLoadFailed,
-          loadFailedMessage: hiddenLoadFailed
-            ? `Could not load your hidden recipes: ${errorMessage(hiddenLoadError)}. Reload the page to try again.`
-            : undefined,
-          /* c8 ignore next 3 -- a pending unhide always carries the recipe id passed to mutate, so the ?? null fallback cannot occur */
-          unhidingId: unhideMutation.isPending
-            ? (unhideMutation.variables ?? null)
-            : null,
-          error: hiddenError,
-          onUnhide: recipeId => {
-            unhideMutation.mutate(recipeId);
-          },
-        }}
-        authorDisplay={{
-          settings: authorSettings,
-          onChange: setAuthorSettings,
-          saving: saveAuthorMutation.isPending,
-          saveDisabled: !savedAuthorSettings,
-          error:
-            authorSaveError ??
-            (authorLoadFailed
-              ? `Could not load your author display settings: ${errorMessage(authorLoadError)}. Reload the page to try again.`
-              : null),
-          onSave: () => {
+    <SubscriptionSection
+      userId={userId}
+      portalError={portalError}
+      refreshError={refreshError}
+      isOpeningPortal={portalMutation.isPending}
+      onManage={handleManage}
+      portalUrl={portalUrl}
+      onRefresh={handleRefresh}
+      isRefreshing={refreshMutation.isPending}
+      renderRest={subscription => (
+        <AuthorSection
+          userId={userId}
+          settings={authorSettings}
+          onSettingsChange={setAuthorSettings}
+          onSettingsLoaded={handleAuthorLoaded}
+          saving={saveAuthorMutation.isPending}
+          saveError={authorSaveError}
+          onSave={() => {
             saveAuthorMutation.mutate();
-          },
-        }}
-        familySharing={{
-          grants: familyGrants,
-          loading: familyLoading,
-          loadFailed: familyLoadFailed,
-          loadError: familyLoadFailed
-            ? `Could not load your family sharing designations: ${errorMessage(familyLoadError)}. Reload the page to try again.`
-            : null,
-          email: familyEmail,
-          onEmailChange: handleFamilyEmailChange,
-          adding: addFamilyMutation.isPending,
-          /* c8 ignore next 3 -- a pending removal always carries the recipient id passed to mutate, so the ?? null fallback cannot occur */
-          removingId: removeFamilyMutation.isPending
-            ? (removeFamilyMutation.variables ?? null)
-            : null,
-          error: familyError,
-          onAdd: handleAddFamily,
-          onRemove: handleRemoveFamily,
-        }}
-        feedbackPreferenceSection={feedbackPreference}
-        transfer={{
-          hint: i18n._({
-            id: 'profile.transferHint',
-            message:
-              'Pick the recipes to export as JSON, then import them wherever you need them — tags come along.',
-          }),
-          exportPicker: {
-            search: exportSearch,
-            onSearchChange: setExportSearch,
-            searchPlaceholder: i18n._({
-              id: 'profile.exportSearchPlaceholder',
-              message: 'Search recipes to export…',
-            }),
-            items: exportItems,
-            selectedIds: [...selectedExportIds],
-            onToggle: id => {
-              setSelectedExportIds(previous => {
-                const next = new Set(previous);
-                if (next.has(id)) {
-                  next.delete(id);
-                } else {
-                  next.add(id);
-                }
-                return next;
-              });
-            },
-            onSelectAll: () => {
-              setSelectedExportIds(previous => {
-                const next = new Set(previous);
-                for (const id of filteredExportIds) {
-                  next.add(id);
-                }
-                return next;
-              });
-            },
-            onClearSelection: () => {
-              setSelectedExportIds(previous => {
-                const next = new Set(previous);
-                for (const id of filteredExportIds) {
-                  next.delete(id);
-                }
-                return next;
-              });
-            },
-            disabled: importing,
-            loading: exportRecipesLoading,
-            emptyMessage: i18n._({
-              id: 'profile.exportEmptyMessage',
-              message: 'No recipes match that search.',
-            }),
-            exporting,
-            onExport: () => {
-              void handleExportRecipes();
-            },
-            exportLabel: i18n._({
-              id: 'profile.exportLabel',
-              message: 'Export selected ({count})',
-              values: {count: selectedExportIds.size},
-            }),
-          },
-          onImportPress: () => {
-            fileInputRef.current?.click();
-          },
-          importPending: importing,
-          importSummary,
-          error: transferError,
-        }}
-        accountData={{
-          description: i18n._({
-            id: 'profile.accountDataDescription',
-            message:
-              'Take a copy of your profile, recipes, share grants, ratings, and comments with you — or permanently delete your account.',
-          }),
-          onExportData: () => {
-            void handleExportAccount();
-          },
-          exportPending: exportingAccount,
-          exportPendingLabel: i18n._({
-            id: 'profile.exportDataPending',
-            message: 'Preparing export…',
-          }),
-          onDeleteAccount: () => {
-            void handleDeleteAccount();
-          },
-          deletePending: deletingAccount,
-          deletePendingLabel: i18n._({
-            id: 'profile.deleteAccountPending',
-            message: 'Deleting account…',
-          }),
-          error: accountError,
-        }}
-        legalLinks={[
-          {label: 'Privacy Policy', href: '/privacy'},
-          {label: 'Terms of Service', href: '/terms'},
-          {
-            label: 'Do Not Sell or Share My Personal Information',
-            href: '/privacy/consent',
-          },
-        ]}
-      />
-      {/* Hidden via the `hidden` attribute (the UA stylesheet's
-          display: none) — the no-inline-style pattern for host file
-          inputs (#815); the page's import action clicks it open. */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="application/json,.json"
-        hidden
-        onChange={event => {
-          const file = event.target.files?.[0];
-          if (file) {
-            void handleImportFile(file);
-          }
-        }}
-      />
-    </>
+          }}
+          renderRest={authorDisplay => (
+            <ShowLessSection
+              userId={userId}
+              /* c8 ignore next 3 -- a pending undo always carries the source recipe id passed to mutate, so the ?? null fallback cannot occur */
+              undoingId={
+                undoShowLessMutation.isPending
+                  ? (undoShowLessMutation.variables ?? null)
+                  : null
+              }
+              error={showLessError}
+              onUndo={sourceRecipeId => {
+                undoShowLessMutation.mutate(sourceRecipeId);
+              }}
+              renderRest={showLess => (
+                <HiddenSection
+                  userId={userId}
+                  /* c8 ignore next 3 -- a pending unhide always carries the recipe id passed to mutate, so the ?? null fallback cannot occur */
+                  unhidingId={
+                    unhideMutation.isPending
+                      ? (unhideMutation.variables ?? null)
+                      : null
+                  }
+                  error={hiddenError}
+                  onUnhide={recipeId => {
+                    unhideMutation.mutate(recipeId);
+                  }}
+                  renderRest={hiddenRecipes => (
+                    <FamilySection
+                      userId={userId}
+                      email={familyEmail}
+                      onEmailChange={handleFamilyEmailChange}
+                      adding={addFamilyMutation.isPending}
+                      /* c8 ignore next 3 -- a pending removal always carries the recipient id passed to mutate, so the ?? null fallback cannot occur */
+                      removingId={
+                        removeFamilyMutation.isPending
+                          ? (removeFamilyMutation.variables ?? null)
+                          : null
+                      }
+                      error={familyError}
+                      onAdd={handleAddFamily}
+                      onRemove={handleRemoveFamily}
+                      renderRest={familySharing => (
+                        <TransferSection
+                          search={exportSearch}
+                          onSearchChange={setExportSearch}
+                          searchPlaceholder={i18n._({
+                            id: 'profile.exportSearchPlaceholder',
+                            message: 'Search recipes to export…',
+                          })}
+                          selectedIds={[...selectedExportIds]}
+                          onToggle={toggleExportId}
+                          onSelectAll={ids => {
+                            setSelectedExportIds(previous => {
+                              const next = new Set(previous);
+                              for (const id of ids) {
+                                next.add(id);
+                              }
+                              return next;
+                            });
+                          }}
+                          onClearSelection={ids => {
+                            setSelectedExportIds(previous => {
+                              const next = new Set(previous);
+                              for (const id of ids) {
+                                next.delete(id);
+                              }
+                              return next;
+                            });
+                          }}
+                          disabled={importing}
+                          emptyMessage={i18n._({
+                            id: 'profile.exportEmptyMessage',
+                            message: 'No recipes match that search.',
+                          })}
+                          exporting={exporting}
+                          onExport={() => {
+                            void handleExportRecipes();
+                          }}
+                          exportLabel={i18n._({
+                            id: 'profile.exportLabel',
+                            message: 'Export selected ({count})',
+                            values: {count: selectedExportIds.size},
+                          })}
+                          renderRest={exportPicker => (
+                            <>
+                              <ProfilePageView
+                                email={session?.user.email ?? null}
+                                onSignOut={() => {
+                                  void handleSignOut();
+                                }}
+                                subscription={subscription}
+                                nutritionGoals={nutritionGoals}
+                                accessTokens={accessTokens}
+                                showLess={showLess}
+                                hiddenRecipes={hiddenRecipes}
+                                authorDisplay={{
+                                  ...authorDisplay,
+                                  saveDisabled:
+                                    authorDisplay.saveDisabled ||
+                                    !authorLoaded,
+                                }}
+                                familySharing={familySharing}
+                                feedbackPreferenceSection={feedbackPreference}
+                                transfer={{
+                                  hint: i18n._({
+                                    id: 'profile.transferHint',
+                                    message:
+                                      'Pick the recipes to export as JSON, then import them wherever you need them — tags come along.',
+                                  }),
+                                  exportPicker,
+                                  onImportPress: () => {
+                                    fileInputRef.current?.click();
+                                  },
+                                  importPending: importing,
+                                  importSummary,
+                                  error: transferError,
+                                }}
+                                accountData={{
+                                  description: i18n._({
+                                    id: 'profile.accountDataDescription',
+                                    message:
+                                      'Take a copy of your profile, recipes, share grants, ratings, and comments with you — or permanently delete your account.',
+                                  }),
+                                  onExportData: () => {
+                                    void handleExportAccount();
+                                  },
+                                  exportPending: exportingAccount,
+                                  exportPendingLabel: i18n._({
+                                    id: 'profile.exportDataPending',
+                                    message: 'Preparing export…',
+                                  }),
+                                  onDeleteAccount: () => {
+                                    void handleDeleteAccount();
+                                  },
+                                  deletePending: deletingAccount,
+                                  deletePendingLabel: i18n._({
+                                    id: 'profile.deleteAccountPending',
+                                    message: 'Deleting account…',
+                                  }),
+                                  error: accountError,
+                                }}
+                                legalLinks={[
+                                  {label: 'Privacy Policy', href: '/privacy'},
+                                  {label: 'Terms of Service', href: '/terms'},
+                                  {
+                                    label:
+                                      'Do Not Sell or Share My Personal Information',
+                                    href: '/privacy/consent',
+                                  },
+                                ]}
+                              />
+                              {/* Hidden via the `hidden` attribute (the UA stylesheet's
+                                  display: none) — the no-inline-style pattern for host file
+                                  inputs (#815); the page's import action clicks it open. */}
+                              <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept="application/json,.json"
+                                hidden
+                                onChange={event => {
+                                  const file = event.target.files?.[0];
+                                  if (file) {
+                                    void handleImportFile(file);
+                                  }
+                                }}
+                              />
+                            </>
+                          )}
+                        />
+                      )}
+                    />
+                  )}
+                />
+              )}
+            />
+          )}
+        />
+      )}
+    />
   );
 };

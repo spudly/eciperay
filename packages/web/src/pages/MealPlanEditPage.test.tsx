@@ -1,6 +1,7 @@
 import {queryKeys} from '@eciperay/client';
 import {QueryClient} from '@tanstack/react-query';
 import {fireEvent, screen, waitFor} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {http, HttpResponse} from 'msw';
 import {Route, Routes} from 'react-router-dom';
 import {vi} from 'vitest';
@@ -174,6 +175,90 @@ describe('MealPlanEditPage', () => {
         },
       ],
     });
+  });
+
+  test('a failed plan fetch shows the error view, and Try again recovers (#1229 tranche 10)', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    let fetches = 0;
+    server.use(
+      http.get(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () => {
+        fetches += 1;
+        if (fetches === 1) {
+          return HttpResponse.json({error: 'Server error'}, {status: 500});
+        }
+        return HttpResponse.json(makeMealPlanDetail());
+      }),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId/edit"
+          element={<MealPlanEditPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}/edit`},
+    );
+    expect(
+      await screen.findByText('Something went wrong'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Try again'));
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('This week')).toBeInTheDocument();
+    });
+    expect(fetches).toBe(2);
+    consoleError.mockRestore();
+  });
+
+  test('a missing plan shows the not-found view (#1229 tranche 10)', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    server.use(
+      http.get(`http://localhost:8080/api/meal-plans/${PLAN_ID}`, () =>
+        HttpResponse.json({error: 'Meal plan not found'}, {status: 404}),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/meal-plans/:planId/edit"
+          element={<MealPlanEditPage />}
+        />
+      </Routes>,
+      {route: `/meal-plans/${PLAN_ID}/edit`},
+    );
+    expect(await screen.findByText('Page not found')).toBeInTheDocument();
+    consoleError.mockRestore();
+  });
+
+  test('a failed meals fetch on the create form shows the error view, and Try again recovers (#1229 tranche 10)', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    let fetches = 0;
+    server.use(
+      http.get('http://localhost:8080/api/meals', () => {
+        fetches += 1;
+        if (fetches === 1) {
+          return HttpResponse.json({error: 'Server error'}, {status: 500});
+        }
+        return HttpResponse.json([]);
+      }),
+    );
+    await renderWithProviders(<MealPlanEditPage />, {route: '/meal-plans/new'});
+    expect(
+      await screen.findByText('Something went wrong'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Try again'));
+    await waitFor(() => {
+      expect(screen.getByText('Save plan')).toBeInTheDocument();
+    });
+    expect(fetches).toBe(2);
+    consoleError.mockRestore();
   });
 
   test('saved plan replaces the cached detail before navigating (#259)', async () => {

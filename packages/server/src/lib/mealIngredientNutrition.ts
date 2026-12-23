@@ -11,6 +11,11 @@ import {
   resolveIngredientNutrition,
   type ResolvedIngredientNutrition,
 } from './nutrition/ingredientNutritionCache.js';
+import {
+  hasReferenceWeights,
+  loadReferenceWeightsSafely,
+  type ReferenceWeights,
+} from './nutrition/referenceWeights.js';
 import {resolveIngredientGrams} from './nutrition/unitToGrams.js';
 import {calculateSatiety} from './satiety.js';
 
@@ -62,6 +67,8 @@ export type MealIngredientNutritionDeps = {
     name: string,
     queryFn: QueryFn,
   ) => Promise<ResolvedIngredientNutrition>;
+  /** Injectable DB reference weights (#1382); loaded from the DB on first need when omitted. */
+  referenceWeights?: ReferenceWeights;
 };
 
 /**
@@ -91,13 +98,33 @@ export const estimateMealIngredientNutrition = async (
     }
     const resolve = deps.resolve ?? resolveIngredientNutrition;
     const resolved = await resolve(ingredient.name, queryFn);
-    const resolution = resolveIngredientGrams(
+    let resolution = resolveIngredientGrams(
       ingredient.quantity ?? null,
       ingredient.unit ?? null,
       ingredient.name,
       resolved.row.portions,
       resolved.row.portionsAreAiEstimate,
+      deps.referenceWeights,
     );
+    if (
+      resolution.grams === null &&
+      !deps.referenceWeights &&
+      ingredient.quantity !== null &&
+      ingredient.quantity !== undefined &&
+      ingredient.quantity > 0
+    ) {
+      const referenceWeights = await loadReferenceWeightsSafely(queryFn);
+      if (hasReferenceWeights(referenceWeights)) {
+        resolution = resolveIngredientGrams(
+          ingredient.quantity,
+          ingredient.unit ?? null,
+          ingredient.name,
+          resolved.row.portions,
+          resolved.row.portionsAreAiEstimate,
+          referenceWeights,
+        );
+      }
+    }
     const totals = sumIngredientNutrition([
       {
         values: resolved.row,

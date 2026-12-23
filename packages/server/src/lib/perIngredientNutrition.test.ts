@@ -1,10 +1,21 @@
 import {makeQueryResult} from '../test/fixtures/queryResult.js';
 import {createMockQuery} from '../test/mockQuery.js';
 
+import type {ReferenceWeights} from './nutrition/referenceWeights.js';
 import {
   computePerIngredientNutrition,
   fetchPerIngredientNutrition,
 } from './perIngredientNutrition.js';
+
+// DB reference-weight store entries (migration 045 seed) these
+// tests exercise; production loads them from the DB (#1382).
+const W: ReferenceWeights = {
+  count: {egg: 50},
+  whole: {
+    orange: {defaultGrams: 140, sizes: {small: 96, medium: 140, large: 184}},
+  },
+  part: {},
+};
 
 describe('computePerIngredientNutrition (#1275)', () => {
   test('computes per-serving calories and net carbs from per-100g values', () => {
@@ -23,6 +34,7 @@ describe('computePerIngredientNutrition (#1275)', () => {
         },
       ],
       1,
+      W,
     );
     expect(rows).toEqual([
       {ingredientId: 'i-egg', counted: true, calories: 72, netCarbsG: 0.6},
@@ -56,6 +68,7 @@ describe('computePerIngredientNutrition (#1275)', () => {
         },
       ],
       1,
+      W,
     );
     expect(rows).toEqual([
       {ingredientId: 'i-orange-whole', counted: true, calories: 66, netCarbsG: 14},
@@ -265,20 +278,25 @@ describe('computePerIngredientNutrition edge cases (#1285)', () => {
 describe('fetchPerIngredientNutrition (#1285)', () => {
   test('maps node-pg lowercased aliases and string quantities', async () => {
     const mockQuery = createMockQuery();
-    mockQuery.mockResolvedValue(
-      makeQueryResult([
-        {
-          id: 'i-egg',
-          kind: 'ingredient',
-          name: 'egg',
-          quantity: '1',
-          unit: null,
-          calorieskcal: 143,
-          carbsg: 1.1,
-          fiberg: 0,
-        },
-      ] as never),
-    );
+    mockQuery.mockImplementation(((sql: string) =>
+      Promise.resolve(
+        (sql as string).includes('count_item_reference_weights')
+          ? makeQueryResult([
+              {lookup_key: 'egg', kind: 'count', grams: 50},
+            ] as never)
+          : makeQueryResult([
+              {
+                id: 'i-egg',
+                kind: 'ingredient',
+                name: 'egg',
+                quantity: '1',
+                unit: null,
+                calorieskcal: 143,
+                carbsg: 1.1,
+                fiberg: 0,
+              },
+            ] as never),
+      )) as never);
     const rows = await fetchPerIngredientNutrition(
       'version-1',
       1,
@@ -313,6 +331,35 @@ describe('fetchPerIngredientNutrition (#1285)', () => {
     );
     expect(rows).toEqual([
       {ingredientId: 'i-zest', counted: true, calories: 2, netCarbsG: 0.2},
+    ]);
+  });
+
+  test('keeps a count line uncounted when the DB store has no entry for it', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation(((sql: string) =>
+      Promise.resolve(
+        (sql as string).includes('count_item_reference_weights')
+          ? makeQueryResult([] as never)
+          : makeQueryResult([
+              {
+                id: 'i-garlic',
+                kind: 'ingredient',
+                name: 'Garlic',
+                quantity: 3,
+                unit: 'cloves',
+                caloriesKcal: 149,
+                carbsG: 33,
+                fiberG: 2,
+              },
+            ] as never),
+      )) as never);
+    const rows = await fetchPerIngredientNutrition(
+      'version-1',
+      1,
+      mockQuery as never,
+    );
+    expect(rows).toEqual([
+      {ingredientId: 'i-garlic', counted: false, calories: null, netCarbsG: null},
     ]);
   });
 
