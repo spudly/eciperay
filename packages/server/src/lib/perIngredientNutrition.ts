@@ -6,6 +6,11 @@ import {
   roundNutritionWhole,
   roundNutritionOneDecimal,
 } from './nutrition/roundNutrition.js';
+import {
+  hasReferenceWeights,
+  loadReferenceWeightsSafely,
+  type ReferenceWeights,
+} from './nutrition/referenceWeights.js';
 import {unitToGrams} from './nutrition/unitToGrams.js';
 
 type QueryFn = typeof defaultQuery;
@@ -41,6 +46,7 @@ const coerceQuantity = (quantity: number | string | null): number | null => {
 export const computePerIngredientNutrition = (
   rows: PerIngredientRow[],
   servings: number,
+  referenceWeights?: ReferenceWeights,
 ): IngredientNutrition[] => {
   if (servings <= 0) {
     return [];
@@ -54,6 +60,9 @@ export const computePerIngredientNutrition = (
       coerceQuantity(row.quantity),
       row.unit,
       row.name,
+      null,
+      false,
+      referenceWeights,
     );
     if (grams === null || row.caloriesKcal === null || row.carbsG === null) {
       result.push({
@@ -123,5 +132,20 @@ export const fetchPerIngredientNutrition = async (
     carbsG: row.carbsG ?? row.carbsg ?? null,
     fiberG: row.fiberG ?? row.fiberg ?? null,
   }));
-  return computePerIngredientNutrition(rows, servings);
+  const initial = computePerIngredientNutrition(rows, servings);
+  // DB reference weights (#1382): only pay the extra query when a
+  // line that has nutrition values still could not be counted.
+  const needsWeights = initial.some(
+    (entry, index) =>
+      !entry.counted &&
+      rows[index]?.caloriesKcal !== null &&
+      rows[index]?.caloriesKcal !== undefined,
+  );
+  if (!needsWeights) {
+    return initial;
+  }
+  const referenceWeights = await loadReferenceWeightsSafely(queryFn);
+  return hasReferenceWeights(referenceWeights)
+    ? computePerIngredientNutrition(rows, servings, referenceWeights)
+    : initial;
 };
