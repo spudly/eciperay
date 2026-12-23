@@ -2,11 +2,16 @@ import {
   createAnalytics,
   createNoopAnalyticsAdapter,
   createSupabaseClient,
+  queryKeys,
   resolveLocale,
   type SupportedLocale,
 } from '@eciperay/client';
 import type {Session} from '@supabase/supabase-js';
-import {dehydrate, QueryClient} from '@tanstack/react-query';
+import {
+  defaultShouldDehydrateQuery,
+  dehydrate,
+  QueryClient,
+} from '@tanstack/react-query';
 import {
   renderToPipeableStream,
   type PipeableStream,
@@ -163,7 +168,20 @@ export const appSsrRenderer: AppSsrRenderer = {
     const {context, locale, queryClient, session} = result;
     const ssrState: SsrState = {
       assets: request.assets,
-      dehydratedState: dehydrate(queryClient),
+      // The landing's recently-viewed query is never dehydrated
+      // (#1380): its data is the viewer's browser-local history,
+      // which the landing loader deliberately does not prefetch —
+      // a server render can only resolve it to an empty list, and
+      // dehydrating that empty success would hand the client a
+      // fresh cache entry that suppresses its real history fetch
+      // after hydration. Left out, the client fetches it on
+      // hydration, as it did before the suspense conversion.
+      dehydratedState: dehydrate(queryClient, {
+        shouldDehydrateQuery: query =>
+          defaultShouldDehydrateQuery(query) &&
+          JSON.stringify(query.queryKey) !==
+            JSON.stringify(queryKeys.recipes('home-recently-viewed')),
+      }),
       locale,
       // Only the credential-free snapshot is serialized (#984); the
       // full session stays in memory for this render.

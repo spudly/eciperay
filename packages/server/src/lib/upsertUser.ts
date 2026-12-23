@@ -144,9 +144,26 @@ export const upsertUserRecord = async (
   {supabaseUid, email, displayName}: UpsertUserOptions,
   queryFn: QueryFn = defaultQuery,
 ) => {
-  const existing = await queryFn(SELECT_USER_BY_SUPABASE_UID_SQL, [
-    supabaseUid,
-  ]);
+  // The read-first select is this function's first pool touch, so it
+  // needs the same saturation guard as the fallback below (issue #736
+  // recurrence, 2026-12-23): the read-first change left this select
+  // unguarded, and the recurrence's stack — requireAuth →
+  // upsertUserRecord at THIS select — shows a saturated pooler
+  // rejecting it with EMAXCONNSESSION and failing the request even
+  // though the user row exists and a brief retry would resolve it.
+  // selectExistingUserWithRetry re-runs this same select with bounded
+  // backoff on saturation errors, propagates non-saturation errors
+  // immediately, and rethrows the original error once the retries are
+  // exhausted — exactly the semantics this lookup needs.
+  let existing: Awaited<ReturnType<QueryFn>>;
+  try {
+    existing = await queryFn(SELECT_USER_BY_SUPABASE_UID_SQL, [supabaseUid]);
+  } catch (error) {
+    if (!isPoolSaturationError(error)) {
+      throw error;
+    }
+    existing = await selectExistingUserWithRetry(queryFn, supabaseUid, error);
+  }
   const existingRow = existing.rows[0] as ExistingUserRow | undefined;
   if (existingRow && isUnchangedUserRow(existingRow, {email, displayName})) {
     return existing;
