@@ -120,6 +120,53 @@ describe('recipeImportToInput', () => {
     expect(input.sourceUrl).toBe('https://import.example.com');
   });
 
+  test('assigns marked garnish defaults to quantity-less garnish lines (#1384 blueberry loaf)', () => {
+    const input = recipeImportToInput({
+      ...baseImport,
+      ingredients: [
+        {
+          sortOrder: 0,
+          name: 'white writing icing',
+          quantity: null,
+          unit: null,
+          notes: 'for decoration',
+          isOptional: false,
+        },
+        {
+          sortOrder: 1,
+          name: 'lemon zest',
+          quantity: null,
+          unit: null,
+          notes: 'for decoration',
+          isOptional: false,
+        },
+        {
+          sortOrder: 2,
+          name: 'flour',
+          quantity: null,
+          unit: null,
+          notes: null,
+          isOptional: false,
+        },
+        {
+          sortOrder: 3,
+          name: 'salt',
+          quantity: null,
+          unit: null,
+          notes: 'to taste',
+          isOptional: false,
+        },
+      ],
+    });
+    expect(input.ingredients[0]).toMatchObject({quantity: 5, unit: 'g'});
+    expect(input.ingredients[0]?.notes).toContain('assumed quantity');
+    expect(input.ingredients[1]).toMatchObject({quantity: 2, unit: 'g'});
+    expect(input.ingredients[1]?.notes).toContain('assumed quantity');
+    // Substantive and to-taste lines stay quantity-less.
+    expect(input.ingredients[2]?.quantity).toBeNull();
+    expect(input.ingredients[3]?.quantity).toBeNull();
+  });
+
   test('throws when servings is null', () => {
     expect(() => recipeImportToInput({...baseImport, servings: null})).toThrow(
       RecipeImportError,

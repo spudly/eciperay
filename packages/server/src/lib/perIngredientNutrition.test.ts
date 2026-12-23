@@ -217,6 +217,29 @@ describe('computePerIngredientNutrition edge cases (#1285)', () => {
     ]);
   });
 
+  test('counts a quantity-less garnish line at its default (#1384)', () => {
+    const rows = computePerIngredientNutrition(
+      [
+        {
+          id: 'i-zest',
+          kind: 'ingredient',
+          name: 'lemon zest',
+          quantity: null,
+          unit: null,
+          notes: 'for decoration',
+          caloriesKcal: 100,
+          carbsG: 10,
+          fiberG: 0,
+        },
+      ],
+      1,
+    );
+    // 2 g at 100 kcal per 100 g = 2 kcal for the whole recipe.
+    expect(rows).toEqual([
+      {ingredientId: 'i-zest', counted: true, calories: 2, netCarbsG: 0.2},
+    ]);
+  });
+
   test('marks an ingredient with a non-numeric quantity not counted', () => {
     const rows = computePerIngredientNutrition(
       [

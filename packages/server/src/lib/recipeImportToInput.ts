@@ -1,5 +1,7 @@
 import type {RecipeImport, RecipeInput} from '@eciperay/types';
 
+import {applyGarnishDefaultQuantity} from './nutrition/garnishDefaults.js';
+
 export class RecipeImportError extends Error {
   constructor(message: string) {
     super(message);
@@ -30,9 +32,16 @@ export const recipeImportToInput = (
     totalTimeMin: recipe.totalTimeMin ?? null,
     imageUrl: imageUrl ?? null,
     sourceUrl: recipe.sourceUrl ?? sourceUrl ?? null,
+    // #1384: quantity-less garnish lines get their marked standard
+    // default here, at import, so they are counted from the start;
+    // the same helper runs again at nutrition-refresh time for
+    // recipes imported before the default existed.
     ingredients: [...recipe.ingredients]
       .sort((a, b) => a.sortOrder - b.sortOrder)
-      .map((ing, index) => ({...ing, sortOrder: index})),
+      .map((ing, index) => ({
+        ...applyGarnishDefaultQuantity(ing),
+        sortOrder: index,
+      })),
     instructions: [...recipe.instructions]
       .sort((a, b) => a.stepNumber - b.stepNumber)
       .map((ins, index) => ({...ins, stepNumber: index + 1})),

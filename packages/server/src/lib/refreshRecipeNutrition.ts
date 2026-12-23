@@ -13,6 +13,7 @@ import {
   sumIngredientNutrition,
   type IngredientNutritionContribution,
 } from './nutrition/calculateNutrition.js';
+import {garnishDefaultForIngredient} from './nutrition/garnishDefaults.js';
 import {
   resolveIngredientNutrition,
   type ResolvedIngredientNutrition,
@@ -84,7 +85,7 @@ const expandVersionIngredients = async (
     name: row.name,
     quantity: row.quantity,
     unit: row.unit,
-    notes: null,
+    notes: row.notes ?? null,
     isOptional: false,
     componentRecipeId: row.component_recipe_id ?? null,
   }));
@@ -103,6 +104,7 @@ const expandVersionIngredients = async (
       name: line.name,
       quantity: line.quantity,
       unit: line.unit,
+      notes: line.notes ?? null,
     }));
 };
 
@@ -158,9 +160,16 @@ export const refreshRecipeNutrition = async (
         resolved.row.portions,
         resolved.row.portionsAreAiEstimate,
       );
+      // #1384 normalization pass: a quantity-less garnish line from
+      // before the import default existed still counts here, at its
+      // marked standard amount, instead of being skipped as partial.
+      const garnishDefault =
+        resolution.grams === null
+          ? garnishDefaultForIngredient(ingredient)
+          : null;
       contributions.push({
         values: resolved.row,
-        grams: resolution.grams,
+        grams: garnishDefault ? garnishDefault.grams : resolution.grams,
         provenance: resolved.row.provenance,
         usedAiPortion: resolution.usedAiPortion,
       });

@@ -2,6 +2,7 @@ import type {IngredientNutrition} from '@eciperay/types';
 
 import {query as defaultQuery} from '../db/query.js';
 
+import {garnishDefaultForIngredient} from './nutrition/garnishDefaults.js';
 import {
   roundNutritionWhole,
   roundNutritionOneDecimal,
@@ -25,6 +26,7 @@ export type PerIngredientRow = {
   name: string;
   quantity: number | string | null;
   unit: string | null;
+  notes?: string | null;
   caloriesKcal: number | null;
   carbsG: number | null;
   fiberG: number | null;
@@ -50,11 +52,20 @@ export const computePerIngredientNutrition = (
     if (row.kind === 'heading' || row.kind === 'recipe') {
       continue;
     }
-    const grams = unitToGrams(
-      coerceQuantity(row.quantity),
-      row.unit,
-      row.name,
-    );
+    // #1384: same garnish normalization as the totals refresh, so a
+    // quantity-less garnish line shows as counted here too.
+    const garnishDefault =
+      coerceQuantity(row.quantity) === null
+        ? garnishDefaultForIngredient({
+            name: row.name,
+            quantity: null,
+            notes: row.notes ?? null,
+            kind: row.kind ?? null,
+          })
+        : null;
+    const grams =
+      garnishDefault?.grams ??
+      unitToGrams(coerceQuantity(row.quantity), row.unit, row.name);
     if (grams === null || row.caloriesKcal === null || row.carbsG === null) {
       result.push({
         ingredientId: row.id,
@@ -79,7 +90,7 @@ export const computePerIngredientNutrition = (
 };
 
 const GET_PER_INGREDIENT_NUTRITION_SQL = `
-  select i.id, i.kind, i.name, i.quantity, i.unit,
+  select i.id, i.kind, i.name, i.quantity, i.unit, i.notes,
          n.calories_kcal as "caloriesKcal",
          n.carbs_g as "carbsG",
          n.fiber_g as "fiberG"
@@ -95,6 +106,7 @@ type DbPerIngredientRow = {
   name: string;
   quantity: number | string | null;
   unit: string | null;
+  notes?: string | null;
   calorieskcal?: number | null;
   carbsg?: number | null;
   fiberg?: number | null;
@@ -119,6 +131,7 @@ export const fetchPerIngredientNutrition = async (
     name: row.name,
     quantity: row.quantity,
     unit: row.unit,
+    notes: row.notes ?? null,
     caloriesKcal: row.caloriesKcal ?? row.calorieskcal ?? null,
     carbsG: row.carbsG ?? row.carbsg ?? null,
     fiberG: row.fiberG ?? row.fiberg ?? null,
