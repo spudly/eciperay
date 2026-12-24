@@ -245,13 +245,11 @@ type SkeletonTheme = ReturnType<typeof useTheme>;
  * Resolve a bone's corner radius against the active theme
  * (#1016 coverage restructure, Stephen 2026-12-24): a plain
  * number passes through unchanged; a `$radius*` reference
- * resolves to the theme's step value — theme radius values are
- * px strings ("12px"), and a numeric val is accepted too, in
- * case the registration ever changes; anything unresolvable
+ * resolves to the theme's step value — px strings ("12px"),
+ * with a numeric val accepted too; anything unresolvable
  * (missing key, unparseable or non-numeric val, no reference)
- * leaves the radius unset. A pure function of its inputs so the
- * suite can cover every branch directly, without rendering
- * through a theme mock.
+ * leaves the radius unset. Pure, so the suite can cover every
+ * branch directly without rendering through a theme mock.
  */
 export function resolveSkeletonBoneRadius(
   borderRadius: SkeletonBoneProps['borderRadius'],

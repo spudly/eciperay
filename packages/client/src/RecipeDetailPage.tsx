@@ -43,12 +43,12 @@ import {
 } from '@spudly/ui/views';
 import {useVoice} from '@spudly/ui/voice';
 import {useState} from 'react';
-import type {FC, ReactNode} from 'react';
-import {isWeb} from 'tamagui';
+import type {FC} from 'react';
 
 import {CircledStepButton} from './CircledStepButton.js';
 import {LogEntryCard} from './LogEntryCard.js';
 import {RatingStars, type RatingStarsSize} from './RatingStars.js';
+import {RecipeDetailFrame} from './RecipeDetailFrame.js';
 import {SkeletonBone} from './SkeletonBone.js';
 import {
   RecipeCommentsView,
@@ -1698,7 +1698,11 @@ const DetailsPanel: FC<{
   // font-dependent sizes. Do not reintroduce text glyphs or
   // hand-drawn icons for these: icons come from src/icons (see
   // that module's header).
-  const showLifecycle = lifecycle?.isEditable;
+  // Mount the section whenever a lifecycle exists (#1016
+  // coverage restructure): the section itself returns null for
+  // a non-editable lifecycle — gating on isEditable here made
+  // that guard unreachable by construction.
+  const showLifecycle = lifecycle !== null && lifecycle !== undefined;
   // The sections render from their data props (#438 Part 3).
   const sharingControls = sharing ? <RecipeSharingView {...sharing} /> : null;
   // Comments render only when the recipe has them (#1067).
@@ -2127,6 +2131,24 @@ const VersionHistoryRows: FC<{
   );
 };
 
+/**
+ * The loaded cook-log card's delete props (#1016 coverage
+ * restructure): the handler is captured as a plain value, so
+ * the press callback calls it directly — the previous inline
+ * form's `?.` call carried a branch that could never be taken
+ * (the props only exist when the handler does).
+ */
+const cookLogDeleteProps = (
+  onDeleteCookLogPress: (logId: string) => void,
+  logId: string,
+  deleteAccessibilityLabel: string,
+): {onDeletePress: () => void; deleteAccessibilityLabel: string} => ({
+  onDeletePress: () => {
+    onDeleteCookLogPress(logId);
+  },
+  deleteAccessibilityLabel,
+});
+
 const HistoryPanel: FC<{
   history: RecipeDetailPageHistoryProps;
   versionHistory: RecipeDetailPageVersionHistoryProps | null | undefined;
@@ -2208,22 +2230,20 @@ const HistoryPanel: FC<{
       {history.cookLogs.length === 0 ? (
         <Text variant="hint">{COOK_LOG_EMPTY_MESSAGE}</Text>
       ) : (
-        history.cookLogs.map((log, index) => (
-          <LogEntryCard
-            key={log.id}
-            dateLabel={log.dateLabel}
-            {...(log.starRating ? {starRating: log.starRating} : {})}
-            {...(log.notes ? {notes: log.notes} : {})}
-            {...(history.onDeleteCookLogPress
-              ? {
-                  onDeletePress: () => {
-                    history.onDeleteCookLogPress?.(log.id);
-                  },
-                  deleteAccessibilityLabel: `Delete cook log ${index + 1} from ${log.dateLabel}`,
-                }
-              : {})}
-          />
-        ))
+        history.cookLogs.map((log, index) => {
+          const deleteProps = history.onDeleteCookLogPress
+            ? cookLogDeleteProps(history.onDeleteCookLogPress, log.id, `Delete cook log ${index + 1} from ${log.dateLabel}`)
+            : {};
+          return (
+            <LogEntryCard
+              key={log.id}
+              dateLabel={log.dateLabel}
+              {...(log.starRating ? {starRating: log.starRating} : {})}
+              {...(log.notes ? {notes: log.notes} : {})}
+              {...deleteProps}
+            />
+          );
+        })
       )}
     </Col>
   );
@@ -2244,43 +2264,6 @@ function isGuestReadyProps(
 ): props is RecipeDetailPageGuestReadyProps {
   return props.viewer === 'signedIn' || props.viewer === 'signedOut';
 }
-
-/**
- * The page's fixed-shell frame, inlined from the retired ScreenShell (#741 —
- * this page was its only page consumer): a full-height, surface-filled column
- * for the states that pin their own chrome above a ScrollRegion (the loading
- * skeleton and the owner form). Platform split (#547, Stephen's page-scroll
- * model): on native the frame's `flex: 1` (Col's grow shrink) fills the bounded
- * frame BigFooterShell's "content" mode provides; on web the document scrolls
- * the whole page, so the frame renders as a plain growing surface column (grow
- */
-
-/*
- * only) — `flex: 1`'s zero basis collapsed it inside BigFooterShell's unbounded
- * space-between column, leaving the footer at the viewport's bottom edge while
- * the content overflowed past it (PR #556's audit).
- */
-export const RecipeDetailFrame: FC<{children: ReactNode}> = ({children}) => {
-  if (isWeb) {
-    return (
-      <Col
-        grow
-        backgroundColor="$surface"
-      >
-        {children}
-      </Col>
-    );
-  }
-  return (
-    <Col
-      grow
-      shrink
-      backgroundColor="$surface"
-    >
-      {children}
-    </Col>
-  );
-};
 
 // ---------------------------------------------------------------------------
 // The page.

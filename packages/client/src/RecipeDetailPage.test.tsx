@@ -401,6 +401,22 @@ describe('RecipeDetailPage coverage', () => {
     expect(onPersonal).toHaveBeenCalledTimes(1);
   });
 
+  test('hero image without ratings renders no ratings overlay', async () => {
+    await renderWithProviders(
+      <RecipeDetailPage
+        {...coverageOwnerProps(
+          withOverview({
+            imageUrl: 'https://example.com/hero.jpg',
+            ratings: null,
+          }),
+        )}
+      />,
+    );
+    expect(
+      screen.queryByRole('button', {name: 'Your rating'}),
+    ).not.toBeInTheDocument();
+  });
+
   test('hero ratings overlay: community rating falls back to community press', async () => {
     const onCommunity = jest.fn();
     await renderWithProviders(
@@ -756,6 +772,21 @@ describe('RecipeDetailPage coverage', () => {
       }),
     );
     expect(onDelete).toHaveBeenCalledWith('log-9');
+  });
+
+  test('history: cook log without a delete handler renders no delete action', async () => {
+    await renderWithProviders(
+      <RecipeDetailPage
+        {...coverageOwnerProps({
+          history: {
+            cookLogs: [{id: 'log-10', dateLabel: 'Oct 12, 2026', starRating: 4}],
+          },
+        })}
+      />,
+    );
+    expect(
+      screen.queryByRole('button', {name: /^Delete cook log/}),
+    ).not.toBeInTheDocument();
   });
 
   test('history: empty cook logs without a log-cook handler show the empty message', async () => {

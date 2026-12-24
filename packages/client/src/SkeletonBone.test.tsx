@@ -1,16 +1,15 @@
+import {tokens} from '@spudly/ui/tokens';
 import {act} from '@testing-library/react';
+import type {ReactNode} from 'react';
 import {TamaguiProvider} from 'tamagui';
 
-import {tokens} from '@spudly/ui/tokens';
-
-import {eciperayTamaguiConfig} from './tamaguiConfig.js';
-
-import {renderWithProviders} from './test/pageTestUtils.js';
 import {
   SkeletonBone,
   resolveSkeletonBoneFill,
   resolveSkeletonBoneRadius,
 } from './SkeletonBone.js';
+import {eciperayTamaguiConfig} from './tamaguiConfig.js';
+import {renderWithProviders} from './test/pageTestUtils.js';
 
 type SkeletonTheme = Parameters<typeof resolveSkeletonBoneRadius>[1];
 const asTheme = (entries: Record<string, {val?: unknown} | undefined>): SkeletonTheme =>
@@ -147,14 +146,19 @@ describe('SkeletonBone', () => {
     // useSyncExternalStore reads getServerOpacity only on the
     // server render path; a client render never calls it. The
     // server renderer loads lazily: its browser build needs a
-    // MessageChannel, which jsdom does not provide.
+    // MessageChannel and text codecs, which jsdom lacks. This
+    // package has no @types/react-dom, so the module loads via
+    // requireActual behind a typed shape.
+    const workerThreads = await import('node:worker_threads');
     (globalThis as {MessageChannel?: unknown}).MessageChannel ??=
-      (await import('node:worker_threads')).MessageChannel;
+      workerThreads.MessageChannel;
     const util = await import('node:util');
     (globalThis as {TextEncoder?: unknown}).TextEncoder ??= util.TextEncoder;
     (globalThis as {TextDecoder?: unknown}).TextDecoder ??= util.TextDecoder;
-    const {renderToString} = await import('react-dom/server');
-    const html = renderToString(
+    const server = jest.requireActual('react-dom/server') as unknown as {
+      renderToString: (node: ReactNode) => string;
+    };
+    const html = server.renderToString(
       <TamaguiProvider config={eciperayTamaguiConfig} defaultTheme="light">
         <SkeletonBone width={40} height={10} />
       </TamaguiProvider>,
