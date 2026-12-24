@@ -1844,4 +1844,52 @@ describe('POST /recipes/import/url — YouTube videos (#1403)', () => {
     expect(responseBody(res).error).toContain('YouTube refused');
     expect(anthropicCreateSpy.mock.calls).toHaveLength(0);
   });
+  test('returns 402 when the AI quota is exhausted for a YouTube URL, without importing', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    const fetchSpy = mockYouTubeFetch(YT_PLAYER);
+    mockBillingPlan(mockQuery, 'plus');
+    mockQuery.mockResolvedValueOnce(
+      makeQueryResult([
+        {calls: 999, period_start: '2026-10-01', allowed: false},
+      ]),
+    );
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://www.youtube.com/watch?v=jhTV68uWtbI'});
+    fetchSpy.mockRestore();
+    expect(res.status).toBe(402);
+    expect(responseBody(res).error).toBe('ai_quota_exhausted');
+    expect(responseBody(res).message).toContain(
+      'AI import quota exhausted for this month',
+    );
+    expect(anthropicCreateSpy.mock.calls).toHaveLength(0);
+  });
+
+  test('refunds and rethrows when the YouTube fetch fails with an unexpected error', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    // The watch page's body stream fails while being read: not a
+    // YouTubeImportError, so the route refunds the AI call and lets
+    // the error escape as a server fault instead of a 422.
+    const fetchSpy = spyOnGlobal('fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : '';
+      if (url.includes('youtube.com/watch')) {
+        return Promise.resolve(
+          makeFetchResponse({
+            text: () => Promise.reject(new Error('stream reset')),
+          }),
+        );
+      }
+      return REAL_FETCH(input, init);
+    });
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery.mockResolvedValueOnce(makeQueryResult([]));
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://www.youtube.com/watch?v=jhTV68uWtbI'});
+    fetchSpy.mockRestore();
+    expect(res.status).toBe(500);
+    expect(anthropicCreateSpy.mock.calls).toHaveLength(0);
+  });
 });
