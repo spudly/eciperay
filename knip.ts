@@ -11,6 +11,7 @@ const config: KnipConfig = {
         'vite', // resolved at the root by workspace tooling (vitest/knip load packages/web's vitest.config.ts from the root)
         'react-native-web', // resolved at the root by packages/client's jest moduleNameMapper and the web Storybook vite alias
         'storybook', // resolved at the root by packages/client's @storybook/react types (the Story type in *.stories.tsx)
+        '@react-native/metro-config', // resolved by the RN CLI/metro toolchain, never imported by root source
       ],
     },
     'packages/types': {entry: ['src/types/index.ts'], project: ['src/**/*.ts']},
