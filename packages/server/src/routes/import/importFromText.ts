@@ -13,6 +13,7 @@ import {mapRowToRecipeDetail} from '../../lib/mapRowToRecipeDetail.js';
 import {parseWithClaude} from '../../lib/parseWithClaude.js';
 import {AiResponseParseError} from '../../lib/validate.js';
 import {RecipeImportError} from '../../lib/recipeImportToInput.js';
+import {loadReferenceWeightsForImport} from '../../lib/importReferenceWeights.js';
 import {prepareImportedRecipeInput} from '../../lib/prepareImportedRecipeInput.js';
 import {logDroppedSourceTagNames} from '../../lib/resolveSourceTagIds.js';
 import {saveNewRecipeFromInput} from '../../lib/saveRecipeFromInput.js';
@@ -143,6 +144,13 @@ export const importFromText = async (
   // failure the import still completes, but private and flagged for
   // the Data Quality queue — never public with verbatim source text.
   const rewordAttempt = await tryRewordImportedRecipe(parsed);
+  // #1384: load the DB reference-weight store here (the route
+  // sequences its queries; prepare adds none of its own) so a
+  // quantity-less garnish line gets its default at import.
+  const referenceWeights = await loadReferenceWeightsForImport(
+    rewordAttempt.recipe.ingredients,
+    queryFn,
+  );
   let droppedSourceTagNames: string[] = [];
   try {
     let input: Awaited<ReturnType<typeof prepareImportedRecipeInput>>;
@@ -156,7 +164,7 @@ export const importFromText = async (
             recipe: rewordAttempt.recipe,
             userId: req.userId,
             queryFn,
-            options: {sourceUrl},
+            options: {sourceUrl, referenceWeights},
             signal,
             onDroppedSourceTagNames: names => {
               droppedSourceTagNames = names;

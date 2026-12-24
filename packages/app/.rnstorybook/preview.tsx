@@ -1,7 +1,7 @@
 import {eciperayTamaguiConfig} from '@eciperay/client/tamaguiConfig';
 import {eciperayVoice} from '@eciperay/client/voice';
 import {I18nProvider} from '@lingui/react';
-import {VoiceProvider} from '@spudly/ui';
+import {VoiceProvider} from '@spudly/ui/voice';
 import type {Preview} from '@storybook/react-native';
 import {TamaguiProvider, YStack} from 'tamagui';
 

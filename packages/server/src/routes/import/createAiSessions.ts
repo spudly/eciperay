@@ -15,6 +15,7 @@ import {
 import type {EntitledRequest} from '../../middleware/loadEntitlement.js';
 import type {AuthedRequest} from '../../middleware/requireAuth.js';
 import {anthropic, SONNET} from '../../lib/anthropic.js';
+import {loadReferenceWeightsForImport} from '../../lib/importReferenceWeights.js';
 import {prepareImportedRecipeInput} from '../../lib/prepareImportedRecipeInput.js';
 import {RecipeImportError} from '../../lib/recipeImportToInput.js';
 import {
@@ -183,6 +184,13 @@ const implementCreateAiSessionCore = async (
 
   let input: RecipeInput;
   try {
+    // #1384: load the DB reference-weight store here (this flow
+    // sequences its queries; prepare adds none of its own) so a
+    // quantity-less garnish line gets its default at creation.
+    const referenceWeights = await loadReferenceWeightsForImport(
+      parsed.ingredients,
+      queryFn,
+    );
     input = await prepareImportedRecipeInput({
       recipe: {
         ...parsed,
@@ -191,6 +199,7 @@ const implementCreateAiSessionCore = async (
       },
       userId,
       queryFn,
+      options: {referenceWeights},
     });
   } catch (error) {
     if (error instanceof RecipeImportError) {

@@ -21,10 +21,7 @@ import {RecipesPage} from './RecipesPage.js';
 // end-reached handler, which is how the host's onLoadMore runs here.
 const scrollWindowToEnd = async () => {
   await act(async () => {
-    Object.defineProperty(window, 'scrollY', {
-      value: 100,
-      configurable: true,
-    });
+    Object.defineProperty(window, 'scrollY', {value: 100, configurable: true});
     window.dispatchEvent(new Event('scroll'));
   });
 };
@@ -44,10 +41,7 @@ const formSaveButton = () => {
 };
 
 const resetWindowScroll = () => {
-  Object.defineProperty(window, 'scrollY', {
-    value: 0,
-    configurable: true,
-  });
+  Object.defineProperty(window, 'scrollY', {value: 0, configurable: true});
 };
 
 // Single-search contract (#806, DS #973): the page renders no search
@@ -208,9 +202,7 @@ describe('RecipesPage', () => {
     expect(
       screen.queryByPlaceholderText('Search recipes…'),
     ).not.toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole('button', {name: 'Header search'}),
-    );
+    await userEvent.click(screen.getByRole('button', {name: 'Header search'}));
     await waitFor(() => {
       expect(screen.getByText('No recipes found.')).toBeInTheDocument();
     });
@@ -364,7 +356,6 @@ describe('RecipesPage', () => {
     });
   });
 
-
   // The DS page renders the heading from the host's `title` prop
   // (#984) — heading navigation must be able to identify the
   // screen.
@@ -433,9 +424,7 @@ describe('RecipesPage', () => {
       expect(screen.getByText('How did it go?')).toBeInTheDocument();
     });
     // The header search filters the row out of the list.
-    await userEvent.click(
-      screen.getByRole('button', {name: 'Header search'}),
-    );
+    await userEvent.click(screen.getByRole('button', {name: 'Header search'}));
     await waitFor(() => {
       expect(screen.getByText('No recipes found.')).toBeInTheDocument();
     });
@@ -500,9 +489,7 @@ describe('RecipesPage', () => {
     );
     await userEvent.click(formSaveButton());
     // The row leaves (its pending form unmounts with it) and returns.
-    await userEvent.click(
-      screen.getByRole('button', {name: 'Header search'}),
-    );
+    await userEvent.click(screen.getByRole('button', {name: 'Header search'}));
     await waitFor(() => {
       expect(screen.getByText('No recipes found.')).toBeInTheDocument();
     });
@@ -804,9 +791,7 @@ describe('RecipesPage', () => {
     // The header search PUSHES its own entry seeded from `q` (#806);
     // the seeded search state is written to that entry's location
     // state with replace, never a push of its own (#468).
-    await userEvent.click(
-      screen.getByRole('button', {name: 'Header search'}),
-    );
+    await userEvent.click(screen.getByRole('button', {name: 'Header search'}));
     await waitFor(() => {
       expect(screen.queryByText('Shared Pasta')).not.toBeInTheDocument();
     });
@@ -924,10 +909,7 @@ describe('RecipesPage', () => {
       id: 'perfected-id',
       title: 'Perfected Soup',
     });
-    const idea = makeRecipeDetail({
-      id: 'idea-id',
-      title: 'Idea Soup',
-    });
+    const idea = makeRecipeDetail({id: 'idea-id', title: 'Idea Soup'});
     server.use(
       http.get('http://localhost:8080/api/recipes', ({request}) => {
         const search = new URL(request.url).searchParams.get('search');
@@ -1242,16 +1224,19 @@ describe('RecipesPage', () => {
         ownNextCalls += 1;
         return HttpResponse.json({error: 'boom'}, {status: 500});
       }),
-      http.get('http://localhost:8080/api/recipes/shared-with-me', ({request}) => {
-        const offset = Number(
-          new URL(request.url).searchParams.get('offset') ?? 0,
-        );
-        if (offset === 0) {
-          return HttpResponse.json(makeOwnPage('SharedNext', 20));
-        }
-        sharedNextCalls += 1;
-        return HttpResponse.json({error: 'boom'}, {status: 500});
-      }),
+      http.get(
+        'http://localhost:8080/api/recipes/shared-with-me',
+        ({request}) => {
+          const offset = Number(
+            new URL(request.url).searchParams.get('offset') ?? 0,
+          );
+          if (offset === 0) {
+            return HttpResponse.json(makeOwnPage('SharedNext', 20));
+          }
+          sharedNextCalls += 1;
+          return HttpResponse.json({error: 'boom'}, {status: 500});
+        },
+      ),
     );
     await renderWithProviders(<RecipesPage />);
     await waitFor(() => {
@@ -1279,6 +1264,11 @@ describe('RecipesPage', () => {
   });
 
   test('shows the own-section load error when the own queries fail before any rows load', async () => {
+    // React logs the boundary-caught error (#1229 tranche 16: the
+    // suspense read throws to its section's QueryErrorBoundary); the
+    // repo's test setup fails on console.error, so suppress it for
+    // this test — the AdminGuard tranche-15 precedent.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get('http://localhost:8080/api/recipes', () =>
         HttpResponse.json({error: 'boom'}, {status: 500}),
@@ -1299,6 +1289,11 @@ describe('RecipesPage', () => {
   });
 
   test('retries a failed own first page when shared rows already loaded', async () => {
+    // React logs the boundary-caught error (#1229 tranche 16: the
+    // suspense read throws to its section's QueryErrorBoundary); the
+    // repo's test setup fails on console.error, so suppress it for
+    // this test — the AdminGuard tranche-15 precedent.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     let ownCalls = 0;
     server.use(
       http.get('http://localhost:8080/api/recipes', () => {
@@ -1322,6 +1317,11 @@ describe('RecipesPage', () => {
   });
 
   test('retries a failed shared first page when own rows already loaded', async () => {
+    // React logs the boundary-caught error (#1229 tranche 16: the
+    // suspense read throws to its section's QueryErrorBoundary); the
+    // repo's test setup fails on console.error, so suppress it for
+    // this test — the AdminGuard tranche-15 precedent.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     let sharedCalls = 0;
     server.use(
       http.get('http://localhost:8080/api/recipes/shared-with-me', () => {
@@ -1525,6 +1525,11 @@ describe('RecipesPage', () => {
   });
 
   test('shows the discovery error when the ranked feed fails its first load', async () => {
+    // React logs the boundary-caught error (#1229 tranche 16: the
+    // suspense read throws to its section's QueryErrorBoundary); the
+    // repo's test setup fails on console.error, so suppress it for
+    // this test — the AdminGuard tranche-15 precedent.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get('http://localhost:8080/api/discovery/feed', () =>
         HttpResponse.json({error: 'boom'}, {status: 500}),
@@ -1541,6 +1546,11 @@ describe('RecipesPage', () => {
   });
 
   test('own pagination continues while the ranked feed is in its first-page error state', async () => {
+    // React logs the boundary-caught error (#1229 tranche 16: the
+    // suspense read throws to its section's QueryErrorBoundary); the
+    // repo's test setup fails on console.error, so suppress it for
+    // this test — the AdminGuard tranche-15 precedent.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     // Regression (design-system#559 wiring, the #794 tranche-2 e2e
     // failure): the DS page's discovery pagination instance is
     // gated off while the discovery error shows, so own pagination
@@ -1581,6 +1591,11 @@ describe('RecipesPage', () => {
   });
 
   test('a failed own next page latches its error row and retries manually while the ranked feed is in its error state', async () => {
+    // React logs the boundary-caught error (#1229 tranche 16: the
+    // suspense read throws to its section's QueryErrorBoundary); the
+    // repo's test setup fails on console.error, so suppress it for
+    // this test — the AdminGuard tranche-15 precedent.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     // The failed-next-page half of the same regression (the e2e
     // manual-retry case): the own next page is never even requested
     // when the discovery gate silences the only continuation, so
@@ -1659,10 +1674,7 @@ describe('RecipesPage', () => {
     await renderWithProviders(<RecipesPage />, {
       routerProps: {
         initialEntries: [
-          {
-            pathname: '/recipes',
-            state: {recipeListFilters: {ingredient: 'x'}},
-          },
+          {pathname: '/recipes', state: {recipeListFilters: {ingredient: 'x'}}},
         ],
       },
     });
@@ -1714,20 +1726,17 @@ describe('RecipesPage discovery actions + saved merge (#794 tranche 2)', () => {
   test('signed-in discovery items carry the four card actions and Save fires the save call', async () => {
     let saveCalls = 0;
     server.use(
-      http.put(
-        'http://localhost:8080/api/discovery/saved/:id',
-        () => {
-          saveCalls += 1;
-          return HttpResponse.json(
-            {
-              userId: 'test-user',
-              recipeId: 'public-recipe-1',
-              createdAt: '2024-01-01T00:00:00.000Z',
-            },
-            {status: 201},
-          );
-        },
-      ),
+      http.put('http://localhost:8080/api/discovery/saved/:id', () => {
+        saveCalls += 1;
+        return HttpResponse.json(
+          {
+            userId: 'test-user',
+            recipeId: 'public-recipe-1',
+            createdAt: '2024-01-01T00:00:00.000Z',
+          },
+          {status: 201},
+        );
+      }),
     );
     await renderWithProviders(<RecipesPage />);
     await waitFor(() => {
@@ -1738,9 +1747,7 @@ describe('RecipesPage discovery actions + saved merge (#794 tranche 2)', () => {
     // The DS card renders its actions directly as toggle buttons
     // named by their labels (#1205) — no overflow menu.
     await waitFor(() => {
-      expect(
-        screen.getByRole('button', {name: 'Save'}),
-      ).toBeInTheDocument();
+      expect(screen.getByRole('button', {name: 'Save'})).toBeInTheDocument();
     });
     expect(
       screen.getByRole('button', {name: 'Not interested'}),
@@ -1792,9 +1799,7 @@ describe('RecipesPage discovery actions + saved merge (#794 tranche 2)', () => {
     );
     await renderWithProviders(<RecipesPage />);
     await waitFor(() => {
-      expect(
-        screen.getByRole('button', {name: 'Unsave'}),
-      ).toBeInTheDocument();
+      expect(screen.getByRole('button', {name: 'Unsave'})).toBeInTheDocument();
     });
     expect(
       screen.queryByRole('button', {name: 'Save'}),
@@ -1885,9 +1890,7 @@ describe('RecipesPage discovery actions + saved merge (#794 tranche 2)', () => {
     // The saved row itself carries no byline segment (the discovery
     // row below it keeps its own "By Chef Alex" byline): neither of
     // the row's links (image + text) names a "By …" byline.
-    const savedLinks = screen.getAllByRole('link', {
-      name: /Saved Anon Soup/,
-    });
+    const savedLinks = screen.getAllByRole('link', {name: /Saved Anon Soup/});
     expect(savedLinks.length).toBeGreaterThan(0);
     for (const link of savedLinks) {
       expect(link.getAttribute('aria-label')).not.toContain('By ');
@@ -1973,7 +1976,9 @@ describe('RecipesPage (signed-out public browse)', () => {
         const search = new URL(request.url).searchParams.get('search');
         searches.push(search);
         return HttpResponse.json([
-          makeDiscoveryItem({title: search ? `Shared ${search}` : 'Shared Pasta'}),
+          makeDiscoveryItem({
+            title: search ? `Shared ${search}` : 'Shared Pasta',
+          }),
         ]);
       }),
     );
@@ -2136,10 +2141,7 @@ describe('RecipesPage (signed-out public browse)', () => {
       withAuth: false,
       routerProps: {
         initialEntries: [
-          {
-            pathname: '/recipes',
-            state: {recipeListFilters: {ingredient: 'x'}},
-          },
+          {pathname: '/recipes', state: {recipeListFilters: {ingredient: 'x'}}},
         ],
       },
     });
@@ -2218,6 +2220,11 @@ describe('RecipesPage (signed-out public browse)', () => {
   });
 
   test('shows the error state when the first load fails', async () => {
+    // React logs the boundary-caught error (#1229 tranche 16: the
+    // suspense read throws to its section's QueryErrorBoundary); the
+    // repo's test setup fails on console.error, so suppress it for
+    // this test — the AdminGuard tranche-15 precedent.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get('http://localhost:8080/api/public/recipes', () =>
         HttpResponse.json({error: 'boom'}, {status: 500}),
@@ -2326,9 +2333,7 @@ describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
     });
     // No group headings in the default All mode.
     expect(screen.queryByText('Untagged')).not.toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole('tab', {name: 'Categories'}),
-    );
+    await userEvent.click(screen.getByRole('tab', {name: 'Categories'}));
     await waitFor(() => {
       expect(screen.getByText('Dinner')).toBeInTheDocument();
     });
@@ -2378,9 +2383,7 @@ describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
         HttpResponse.json(['Chicken', 'Rice']),
       ),
       http.get('http://localhost:8080/api/recipes', ({request}) => {
-        ingredients.push(
-          new URL(request.url).searchParams.get('ingredient'),
-        );
+        ingredients.push(new URL(request.url).searchParams.get('ingredient'));
         return HttpResponse.json([
           makeRecipeDetail({
             id: 'r-roast',
@@ -2394,9 +2397,7 @@ describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
     await waitFor(() => {
       expect(screen.getByText('Roast Chicken')).toBeInTheDocument();
     });
-    await userEvent.click(
-      screen.getByRole('tab', {name: 'By ingredient'}),
-    );
+    await userEvent.click(screen.getByRole('tab', {name: 'By ingredient'}));
     const picker = await screen.findByLabelText('Ingredient name');
     await userEvent.type(picker, 'chick');
     await userEvent.click(await screen.findByText('Chicken'));
@@ -2454,9 +2455,7 @@ describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
         HttpResponse.json(['Chicken', 'Rice']),
       ),
       http.get('http://localhost:8080/api/recipes', ({request}) => {
-        ingredients.push(
-          new URL(request.url).searchParams.get('ingredient'),
-        );
+        ingredients.push(new URL(request.url).searchParams.get('ingredient'));
         return HttpResponse.json([
           makeRecipeDetail({
             id: 'r-roast',
@@ -2470,14 +2469,23 @@ describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
     await waitFor(() => {
       expect(screen.getByText('Roast Chicken')).toBeInTheDocument();
     });
-    await userEvent.click(
-      screen.getByRole('tab', {name: 'By ingredient'}),
-    );
+    await userEvent.click(screen.getByRole('tab', {name: 'By ingredient'}));
     const picker = await screen.findByLabelText('Ingredient name');
     await userEvent.type(picker, 'chick');
     await userEvent.click(await screen.findByText('Chicken'));
     await waitFor(() => {
       expect(ingredients).toContain('Chicken');
+    });
+    // The request above starts when the deferred filter key changes,
+    // which suspends the sections: the per-section Suspense fallback
+    // renders the page composition while the new key fetches, then
+    // the content render replaces that subtree (#1229 tranche 16).
+    // A button handle grabbed before the content render settles
+    // points at the fallback copy's node, which that swap detaches —
+    // a click on it never reaches the picker. Wait for the settled
+    // content tree (its rows are back) before grabbing the button.
+    await waitFor(() => {
+      expect(screen.getByText('Roast Chicken')).toBeInTheDocument();
     });
     const removeButton = await screen.findByRole('button', {
       name: 'Remove Chicken',
@@ -2495,6 +2503,77 @@ describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
     });
   });
 
+  test('a failed background revalidation keeps its rows and its error row retry refetches', async () => {
+    // Returning to a cached filter key revalidates the section in
+    // the background (#1229 tranche 16). When that revalidation
+    // fails, the settled section keeps its rows and reports isError
+    // (the old useInfiniteQuery arm), so the load-more error row
+    // shows and its Try again refetches the section.
+    let failPlainList = false;
+    server.use(
+      http.get('http://localhost:8080/api/recipes/ingredient-names', () =>
+        HttpResponse.json(['Chicken', 'Rice']),
+      ),
+      http.get('http://localhost:8080/api/recipes', ({request}) => {
+        const ingredient = new URL(request.url).searchParams.get(
+          'ingredient',
+        );
+        if (failPlainList && !ingredient) {
+          return HttpResponse.json(
+            {error: 'List unavailable'},
+            {status: 500},
+          );
+        }
+        return HttpResponse.json([
+          makeRecipeDetail({
+            id: 'r-roast',
+            title: 'Roast Chicken',
+            slug: 'roast-chicken',
+          }),
+        ]);
+      }),
+    );
+    await renderWithProviders(<RecipesPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Roast Chicken')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('tab', {name: 'By ingredient'}));
+    const picker = await screen.findByLabelText('Ingredient name');
+    await userEvent.type(picker, 'chick');
+    await userEvent.click(await screen.findByText('Chicken'));
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', {name: 'Remove Chicken'}),
+      ).toBeInTheDocument();
+    });
+    // The unfiltered key now fails; removing the ingredient returns
+    // to it, and the background revalidation of the cached pages
+    // fails with the rows still on screen.
+    failPlainList = true;
+    await waitFor(() => {
+      expect(screen.getByText('Roast Chicken')).toBeInTheDocument();
+    });
+    await userEvent.click(
+      await screen.findByRole('button', {name: 'Remove Chicken'}),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByText("Couldn't load more recipes."),
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByText('Roast Chicken')).toBeInTheDocument();
+    // Try again refetches the section; once the endpoint recovers
+    // the error row clears.
+    failPlainList = false;
+    await userEvent.click(screen.getByRole('button', {name: 'Try again'}));
+    await waitFor(() => {
+      expect(
+        screen.queryByText("Couldn't load more recipes."),
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Roast Chicken')).toBeInTheDocument();
+  });
+
   test('By ingredient picker surfaces an error when the names endpoint fails', async () => {
     server.use(
       http.get('http://localhost:8080/api/recipes/ingredient-names', () =>
@@ -2508,9 +2587,7 @@ describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
     await waitFor(() => {
       expect(screen.getByText('Test Recipe')).toBeInTheDocument();
     });
-    await userEvent.click(
-      screen.getByRole('tab', {name: 'By ingredient'}),
-    );
+    await userEvent.click(screen.getByRole('tab', {name: 'By ingredient'}));
     const picker = await screen.findByLabelText('Ingredient name');
     await userEvent.type(picker, 'zzz');
     await waitFor(() => {
@@ -2551,17 +2628,11 @@ describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
           initialEntries: [
             {
               pathname: '/recipes',
-              state: {
-                recipeListFilters: {},
-                recipeBrowseMode: 'categories',
-              },
+              state: {recipeListFilters: {}, recipeBrowseMode: 'categories'},
             },
             {
               pathname: '/recipes',
-              state: {
-                recipeListFilters: {},
-                recipeBrowseMode: 'categories',
-              },
+              state: {recipeListFilters: {}, recipeBrowseMode: 'categories'},
             },
             '/recipes',
           ],
@@ -2581,18 +2652,20 @@ describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
     await waitFor(() => {
       expect(screen.getByText('Dinner')).toBeInTheDocument();
     });
-    expect(
-      screen.getByRole('tab', {name: 'Categories'}),
-    ).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', {name: 'Categories'})).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     // Back again to the first entry, which saved the same mode:
     // the mode is already active, so nothing changes.
     await userEvent.click(screen.getByRole('button', {name: 'Go back'}));
     await waitFor(() => {
       expect(screen.getByText('Dinner')).toBeInTheDocument();
     });
-    expect(
-      screen.getByRole('tab', {name: 'Categories'}),
-    ).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', {name: 'Categories'})).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   });
 
   test('leaving A–Z after a Back restore changed the sort does not re-apply the default sort', async () => {
@@ -2637,9 +2710,7 @@ describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
           initialEntries: [
             {
               pathname: '/recipes',
-              state: {
-                recipeListFilters: {sort: 'newest', sortDir: 'desc'},
-              },
+              state: {recipeListFilters: {sort: 'newest', sortDir: 'desc'}},
             },
             '/recipes',
           ],
@@ -2661,16 +2732,18 @@ describe('RecipesPage browse modes (#794 tranche 3 host adoption)', () => {
     await waitFor(() => {
       expect(sorts[sorts.length - 1]).toBe('newest');
     });
-    expect(
-      screen.getByRole('tab', {name: 'A–Z'}),
-    ).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', {name: 'A–Z'})).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     // Leaving A–Z now must not touch the sort again (it is no
     // longer the title sort the mode applied).
     await userEvent.click(screen.getByRole('tab', {name: 'All'}));
     await waitFor(() => {
-      expect(
-        screen.getByRole('tab', {name: 'All'}),
-      ).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('tab', {name: 'All'})).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
     });
     expect(sorts[sorts.length - 1]).toBe('newest');
   });

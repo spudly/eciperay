@@ -1,16 +1,7 @@
 import type {FC} from 'react';
-import {
-  BigFooterShell,
-  type BigFooterData,
-  type BigFooterShellHeader,
-  Button,
-  ButtonRow,
-  Col,
-  ScreenContainer,
-  SectionCard,
-  Text,
-  TextSkeleton,
-} from '@spudly/ui';
+import {BigFooterShell} from '@spudly/ui/pages';
+import type {BigFooterData, BigFooterShellHeader} from '@spudly/ui/pages';
+import {Button, ButtonRow, Col, ScreenContainer, SectionCard, Text, TextSkeleton} from '@spudly/ui/widgets';
 
 /**
  * ConsentPreferencesPage (#996, DS #1137 migration; inlined #1119): the

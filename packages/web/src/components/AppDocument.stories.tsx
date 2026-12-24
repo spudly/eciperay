@@ -1,5 +1,5 @@
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {Text} from '@spudly/ui';
+import {Text} from '@spudly/ui/widgets';
 
 import type {SsrState} from '../lib/ssrState.js';
 

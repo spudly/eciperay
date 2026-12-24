@@ -1,4 +1,4 @@
-import {AuthConfirmationPage} from '@spudly/ui';
+import {AuthConfirmationPage} from '@spudly/ui/pages';
 import {useEffect} from 'react';
 
 type AuthConfirmationProps = {

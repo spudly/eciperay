@@ -29,6 +29,7 @@ import {
   preserveTweakDescription,
 } from '../../lib/preserveTweakDescription.js';
 import {serverLog} from '../../lib/posthogLogs.js';
+import {loadReferenceWeightsForImport} from '../../lib/importReferenceWeights.js';
 import {prepareImportedRecipeInput} from '../../lib/prepareImportedRecipeInput.js';
 import {fetchRecipeDetail} from '../../lib/recipeQueries.js';
 import {RecipeImportError} from '../../lib/recipeImportToInput.js';
@@ -266,6 +267,13 @@ const recipeInputFromParsed = async ({
     parsed.description,
     contentChanged,
   );
+  // #1384: this normalization pass loads the DB reference-weight
+  // store itself (prepare adds no query of its own) so a
+  // quantity-less garnish line gets its default here too.
+  const referenceWeights = await loadReferenceWeightsForImport(
+    parsed.ingredients,
+    queryFn,
+  );
   const prepared = await prepareImportedRecipeInput({
     recipe: {
       ...parsed,
@@ -275,7 +283,7 @@ const recipeInputFromParsed = async ({
     },
     userId,
     queryFn,
-    options: {sourceUrl: recipe.sourceUrl ?? undefined},
+    options: {sourceUrl: recipe.sourceUrl ?? undefined, referenceWeights},
   });
   return {
     ...prepared,

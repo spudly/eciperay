@@ -1,4 +1,5 @@
-import {createTamaguiConfig, eciperayTheme} from '@spudly/ui';
+import {createTamaguiConfig} from '@spudly/ui/tamagui.config';
+import {eciperayTheme} from '@spudly/ui/themes';
 
 /**
  * The hosts' Tamagui config, created via the DS factory, NOT imported

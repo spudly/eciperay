@@ -7,7 +7,7 @@ import {
 import {useState} from 'react';
 import {Navigate} from 'react-router-dom';
 
-import {SignInPage as SignInPageView} from '@spudly/ui';
+import {SignInPage as SignInPageView} from '@spudly/ui/pages';
 
 import {AuthenticatedPageHead} from '../../components/AuthenticatedPageHead.js';
 import {eciperay} from '../../lib/api.js';

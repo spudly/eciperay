@@ -1,10 +1,8 @@
 import type {FC} from 'react';
-import {
-  FeedbackPage as FeedbackPageView,
-  type FeedbackPageProps,
-} from '@spudly/ui';
+import {FeedbackPage as FeedbackPageView} from '@spudly/ui/pages';
+import type {FeedbackPageProps} from '@spudly/ui/pages';
 
-export type {FeedbackPageProps} from '@spudly/ui';
+export type {FeedbackPageProps} from '@spudly/ui/pages';
 
 /**
  * FeedbackPage (#1000, DS #1137 migration): the feedback view — the fully

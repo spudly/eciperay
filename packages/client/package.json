@@ -1,6 +1,6 @@
 {
   "name": "@eciperay/client",
-  "version": "1.37.6",
+  "version": "1.37.9",
   "private": true,
   "type": "module",
   "exports": {
@@ -33,7 +33,7 @@
   "dependencies": {
     "@eciperay/types": "*",
     "@lingui/core": "^6.13.0",
-    "@spudly/ui": "^19.2.0",
+    "@spudly/ui": "^20.0.0",
     "zod": "^4.6.7"
   },
   "peerDependencies": {

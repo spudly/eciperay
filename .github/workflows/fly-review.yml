@@ -26,25 +26,80 @@ on:
   pull_request:
     types: [opened, reopened, synchronize, closed]
 
-env:
-  FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-
+# NOTE: no workflow-level env — FLY_API_TOKEN is an org token that can
+# deploy production, so it is scoped to the review_app job only (below).
+# A workflow-level env would also expose it to the scope job, which
+# runs checked-out PR code (setup + npm) and never needs it.
 jobs:
+  scope:
+    name: Discover changed area
+    # Close cleanup must not depend on scope discovery: the scope
+    # job is skipped for closed events and the review_app job's
+    # condition admits the closed path regardless of scope's result.
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      run-visual-web: ${{ steps.changed-area.outputs.run-visual-web }}
+      run-visual-rn: ${{ steps.changed-area.outputs.run-visual-rn }}
+      run-e2e: ${{ steps.changed-area.outputs.run-e2e }}
+      run-review-app: ${{ steps.changed-area.outputs.run-review-app }}
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          skip-install-on-cache-hit: 'true'
+
+      - name: Fetch base branch
+        if: github.event_name == 'pull_request'
+        # Nonfatal: a failed fetch must fail open — the discover
+        # script's diff then throws and it falls back to the full
+        # suite, instead of the scope job failing and every gated
+        # job skipping (the false-skip direction).
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run:
+          git fetch --depth=1 origin
+          "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+
+      - name: Discover changed area
+        id: changed-area
+        run: npm run discover:changed-area
+
   review_app:
+    needs: scope
     name: Review app
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
       pull-requests: write
+    env:
+      # Job-scoped only (see the note above `jobs:`): the scope job
+      # must never inherit this org token.
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
     # Same-repo PRs only: fork PRs receive no secrets, and preview deploys
     # must never run untrusted code with an org token present. Dependabot
     # PRs are also skipped: Dependabot runs cannot read the PREVIEW_*
     # Actions secrets, so this job can only fail there — skipping it keeps
     # Dependabot PRs mergeable on their remaining checks.
-    if:
+    # Scope gate (#1331): deploy only when the diff can change what
+    # the preview serves. The closed path is NEVER scope-gated — a
+    # PR that deployed on an early push must still destroy its app
+    # when it closes, whatever its later pushes touched.
+    if: |
+      always() &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.login != 'dependabot[bot]'
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      (github.event.action == 'closed' ||
+      (needs.scope.result == 'success' &&
+      needs.scope.outputs.run-review-app == 'true'))
     concurrency:
       group: pr-${{ github.event.number }}
     environment:

@@ -1,6 +1,6 @@
 import {eciperayTamaguiConfig, eciperayVoice} from '@eciperay/client';
 import {I18nProvider} from '@lingui/react';
-import {VoiceProvider} from '@spudly/ui';
+import {VoiceProvider} from '@spudly/ui/voice';
 import type {Preview} from '@storybook/react-vite';
 import {TamaguiProvider} from 'tamagui';
 

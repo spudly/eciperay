@@ -7,7 +7,7 @@ import {
   createAnalytics,
   createNoopAnalyticsAdapter,
 } from '@eciperay/client';
-import {VoiceProvider} from '@spudly/ui';
+import {VoiceProvider} from '@spudly/ui/voice';
 import {eciperayTamaguiConfig} from '@eciperay/client';
 
 import {eciperayVoice} from '@eciperay/client';

@@ -1,4 +1,4 @@
-import {Button, Col, Text} from '@spudly/ui';
+import {Button, Col, Text} from '@spudly/ui/widgets';
 import type {Meta, StoryObj} from '@storybook/react-vite';
 import {useState, type FC} from 'react';
 

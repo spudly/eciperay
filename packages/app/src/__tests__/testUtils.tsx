@@ -7,7 +7,7 @@ import {
   createNoopAnalyticsAdapter,
 } from '@eciperay/client';
 import {I18nProvider} from '@lingui/react';
-import {VoiceProvider} from '@spudly/ui';
+import {VoiceProvider} from '@spudly/ui/voice';
 import {
   notifyManager,
   QueryClient,

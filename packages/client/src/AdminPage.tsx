@@ -1,15 +1,8 @@
 import type {FC} from 'react';
-import {
-  AdminSectionNav,
-  type AdminSectionNavData,
-  BigFooterShell,
-  type BigFooterData,
-  Col,
-  EmptyState,
-  OptionCard,
-  ScreenContainer,
-  Text,
-} from '@spudly/ui';
+import {AdminSectionNav, BigFooterShell} from '@spudly/ui/pages';
+import type {AdminSectionNavData, BigFooterData} from '@spudly/ui/pages';
+import {Col, OptionCard, ScreenContainer, Text} from '@spudly/ui/widgets';
+import {EmptyState} from '@spudly/ui/views';
 
 const pageCopy = {
   title: 'Admin',

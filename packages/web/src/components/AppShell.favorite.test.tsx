@@ -71,8 +71,8 @@ vi.mock('@eciperay/client', async importOriginal => {
 // contextual header the host supplies, and exercises the host's
 // favorite wiring (#881) through it. The real-DS rendering of the
 // bar is covered in the design-system repo.
-vi.mock('@spudly/ui', async importOriginal => {
-  const actual = await importOriginal<typeof import('@spudly/ui')>();
+vi.mock('@spudly/ui/pages', async importOriginal => {
+  const actual = await importOriginal<typeof import('@spudly/ui/pages')>();
   return {
     ...actual,
     AppShellPage: ({

@@ -49,6 +49,13 @@ describe('AdminGuard (#621)', () => {
   });
 
   test('shows the DS error page when the profile load fails', async () => {
+    // React logs the boundary-caught error (#1229 tranche 15: the
+    // suspense read throws to the guard's QueryErrorBoundary); the
+    // repo's test setup fails on console.error, so suppress it for
+    // this test — the AdminUsersHost tranche-3 precedent.
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     server.use(
       http.get(`${API}/api/auth/me`, () =>
         HttpResponse.json({message: 'boom'}, {status: 500}),
@@ -68,6 +75,7 @@ describe('AdminGuard (#621)', () => {
     expect(
       screen.getByRole('link', {name: 'Go to the home page'}),
     ).toHaveAttribute('href', '/');
+    consoleError.mockRestore();
   });
 
   test('redirects a non-admin to /recipes', async () => {

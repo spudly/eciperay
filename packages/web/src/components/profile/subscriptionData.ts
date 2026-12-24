@@ -1,7 +1,7 @@
 import type {SubscriptionViewProps} from '@eciperay/client';
 import type {I18n} from '@lingui/core';
 import type {Entitlement, PlanName} from '@eciperay/types';
-import type {ProfilePageSubscription} from '@spudly/ui';
+import type {ProfilePageSubscription} from '@spudly/ui/pages';
 
 const planLabels = (i18n: I18n): Record<PlanName, string> => ({
   free: i18n._({id: 'profile.planFree', message: 'Free'}),

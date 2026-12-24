@@ -2,10 +2,16 @@ import type {IngredientNutrition} from '@eciperay/types';
 
 import {query as defaultQuery} from '../db/query.js';
 
+import {garnishDefaultForIngredient} from './nutrition/garnishDefaults.js';
 import {
   roundNutritionWhole,
   roundNutritionOneDecimal,
 } from './nutrition/roundNutrition.js';
+import {
+  hasReferenceWeights,
+  loadReferenceWeightsSafely,
+  type ReferenceWeights,
+} from './nutrition/referenceWeights.js';
 import {unitToGrams} from './nutrition/unitToGrams.js';
 
 type QueryFn = typeof defaultQuery;
@@ -25,6 +31,7 @@ export type PerIngredientRow = {
   name: string;
   quantity: number | string | null;
   unit: string | null;
+  notes?: string | null;
   caloriesKcal: number | null;
   carbsG: number | null;
   fiberG: number | null;
@@ -41,6 +48,7 @@ const coerceQuantity = (quantity: number | string | null): number | null => {
 export const computePerIngredientNutrition = (
   rows: PerIngredientRow[],
   servings: number,
+  referenceWeights?: ReferenceWeights,
 ): IngredientNutrition[] => {
   if (servings <= 0) {
     return [];
@@ -50,11 +58,30 @@ export const computePerIngredientNutrition = (
     if (row.kind === 'heading' || row.kind === 'recipe') {
       continue;
     }
-    const grams = unitToGrams(
-      coerceQuantity(row.quantity),
-      row.unit,
-      row.name,
-    );
+    // #1384: same garnish normalization as the totals refresh, so a
+    // quantity-less garnish line shows as counted here too.
+    const garnishDefault =
+      coerceQuantity(row.quantity) === null
+        ? garnishDefaultForIngredient(
+            {
+              name: row.name,
+              quantity: null,
+              notes: row.notes,
+              kind: row.kind,
+            },
+            referenceWeights,
+          )
+        : null;
+    const grams =
+      garnishDefault?.grams ??
+      unitToGrams(
+        coerceQuantity(row.quantity),
+        row.unit,
+        row.name,
+        null,
+        false,
+        referenceWeights,
+      );
     if (grams === null || row.caloriesKcal === null || row.carbsG === null) {
       result.push({
         ingredientId: row.id,
@@ -79,7 +106,7 @@ export const computePerIngredientNutrition = (
 };
 
 const GET_PER_INGREDIENT_NUTRITION_SQL = `
-  select i.id, i.kind, i.name, i.quantity, i.unit,
+  select i.id, i.kind, i.name, i.quantity, i.unit, i.notes,
          n.calories_kcal as "caloriesKcal",
          n.carbs_g as "carbsG",
          n.fiber_g as "fiberG"
@@ -95,6 +122,7 @@ type DbPerIngredientRow = {
   name: string;
   quantity: number | string | null;
   unit: string | null;
+  notes?: string | null;
   calorieskcal?: number | null;
   carbsg?: number | null;
   fiberg?: number | null;
@@ -119,9 +147,25 @@ export const fetchPerIngredientNutrition = async (
     name: row.name,
     quantity: row.quantity,
     unit: row.unit,
+    notes: row.notes,
     caloriesKcal: row.caloriesKcal ?? row.calorieskcal ?? null,
     carbsG: row.carbsG ?? row.carbsg ?? null,
     fiberG: row.fiberG ?? row.fiberg ?? null,
   }));
-  return computePerIngredientNutrition(rows, servings);
+  const initial = computePerIngredientNutrition(rows, servings);
+  // DB reference weights (#1382): only pay the extra query when a
+  // line that has nutrition values still could not be counted.
+  const needsWeights = initial.some(
+    (entry, index) =>
+      !entry.counted &&
+      rows[index]?.caloriesKcal !== null &&
+      rows[index]?.caloriesKcal !== undefined,
+  );
+  if (!needsWeights) {
+    return initial;
+  }
+  const referenceWeights = await loadReferenceWeightsSafely(queryFn);
+  return hasReferenceWeights(referenceWeights)
+    ? computePerIngredientNutrition(rows, servings, referenceWeights)
+    : initial;
 };

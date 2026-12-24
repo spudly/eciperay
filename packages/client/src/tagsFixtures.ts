@@ -1,8 +1,5 @@
-import type {
-  AdminSectionNavData,
-  BigFooterData,
-  TagColorName,
-} from '@spudly/ui';
+import type {AdminSectionNavData, BigFooterData} from '@spudly/ui/pages';
+import type {TagColorName} from '@spudly/ui/themes';
 
 import {TAG_COLOR_NAME_OPTIONS} from './tagColors.js';
 import type {TagsPageTag} from './TagsPage.js';

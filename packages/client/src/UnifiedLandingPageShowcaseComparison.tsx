@@ -1,5 +1,5 @@
 import {useState, type FC} from 'react';
-import {Switch, Text} from '@spudly/ui';
+import {Switch, Text} from '@spudly/ui/widgets';
 
 import type {UnifiedLandingPageFeatureComparison} from './UnifiedLandingPageTypes.js';
 

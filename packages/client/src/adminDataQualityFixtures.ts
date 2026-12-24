@@ -1,4 +1,4 @@
-import type {AdminSectionNavData, BigFooterData} from '@spudly/ui';
+import type {AdminSectionNavData, BigFooterData} from '@spudly/ui/pages';
 
 import type {AdminDataQualityRow} from './AdminDataQualityPage.js';
 import type {AdminDataQualityNutritionMatch} from './AdminDataQualityNutritionMatches.js';

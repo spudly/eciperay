@@ -1,20 +1,12 @@
 import type {FC} from 'react';
-import {
-  LandingPage as LandingPageView,
-  type LandingPageProps,
-} from '@spudly/ui';
+import {LandingPage as LandingPageView} from '@spudly/ui/pages';
+import type {LandingPageProps} from '@spudly/ui/pages';
 
 // Every DS page type is re-exported here so the host modules
 // that consume them — the page's dedicated test, the story
 // fixtures, and the stories — take them from @eciperay/client
 // instead of @spudly/ui directly.
-export type {
-  LandingPageConsentBanner,
-  LandingPageCta,
-  LandingPageFeature,
-  LandingPageInstallBanner,
-  LandingPageProps,
-} from '@spudly/ui';
+export type {LandingPageConsentBanner, LandingPageCta, LandingPageFeature, LandingPageInstallBanner, LandingPageProps} from '@spudly/ui/pages';
 
 /**
  * LandingPage (#1006, DS #1137 migration): the signed-out marketing landing — hero headline

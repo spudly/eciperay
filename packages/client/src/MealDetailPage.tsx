@@ -1,18 +1,8 @@
 import type {FC} from 'react';
-import {
-  BigFooterShell,
-  type BigFooterData,
-  Button,
-  ButtonRow,
-  Col,
-  ListItem,
-  LoadingScope,
-  MarkableRow,
-  ScreenContainer,
-  SectionCard,
-  Text,
-  TextSkeleton,
-} from '@spudly/ui';
+import {BigFooterShell} from '@spudly/ui/pages';
+import type {BigFooterData} from '@spudly/ui/pages';
+import {Button, ButtonRow, Col, ListItem, MarkableRow, ScreenContainer, SectionCard, Text, TextSkeleton} from '@spudly/ui/widgets';
+import {LoadingScope} from '@spudly/ui/contexts';
 
 /**
  * MealDetailPage (#1010, DS #1137 migration): the meal detail

@@ -3,7 +3,7 @@ import {useLingui} from '@lingui/react';
 import {useState} from 'react';
 import {Navigate, useNavigate} from 'react-router-dom';
 
-import {ResetPasswordPage as ResetPasswordPageView} from '@spudly/ui';
+import {ResetPasswordPage as ResetPasswordPageView} from '@spudly/ui/pages';
 
 
 import {AuthenticatedPageHead} from '../../components/AuthenticatedPageHead.js';

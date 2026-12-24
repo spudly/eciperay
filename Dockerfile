@@ -95,6 +95,14 @@ ENV NODE_ENV=production
 ENV HUSKY=0
 ENV HOST=0.0.0.0
 
+# Docker stages do not inherit ENV from the build stage, so the deploy
+# build-arg (fly-deploy.yml --build-arg GITHUB_SHA) must be re-declared
+# here for the runtime process to see it: packages/server reads
+# process.env.GITHUB_SHA at runtime to stamp github_sha on PostHog
+# events (#1130). Guarded by scripts/dockerfileGithubSha.test.ts.
+ARG GITHUB_SHA
+ENV GITHUB_SHA=${GITHUB_SHA}
+
 # Use the repo's pinned npm (packageManager field) for the production
 # install and the start command, not the Node image's bundled npm. Node
 # 26 no longer bundles Corepack, so install it explicitly first.
