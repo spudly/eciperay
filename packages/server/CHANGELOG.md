@@ -1,5 +1,60 @@
 # @eciperay/server
 
+## 1.38.0
+
+### Minor Changes
+
+- 7f37967: URL imports now handle YouTube videos (#1403): a YouTube watch,
+  youtu.be, Shorts, embed, or live URL takes a video path instead of the page
+  scrape — the video's description and best caption track (manual captions
+  preferred, auto-generated otherwise) are fetched via YouTube's internal player
+  (innertube) API and fed into the same AI extraction the text importer runs,
+  with provenance recorded as import_url with the video URL and the channel as
+  author. Failures on this path are honest about what happened: a refused or
+  bot-walled request says YouTube refused it, and a video with no caption track
+  says it has no transcript — never the generic "no recipe on this page".
+
+### Patch Changes
+
+- 6ab49ad: Per-ingredient nutrition now has a final AI-estimate fallback
+  (#1385): an ingredient still unresolved after source portions, serving/label
+  matching, the DB reference-weight store, and garnish defaults receives a
+  flagged AI estimate — per-100g values when the matched row lacks usable core
+  values, a portion estimate for its gram weight, or a unit-specific weight
+  estimate — persisted once on its `ingredient_nutrition` row (AI-estimate
+  provenance / `portions_ai_estimate`) and reused by every later recipe instead
+  of being re-estimated. Recipes whose lines all count (sourced or estimated)
+  now reach the complete ('ready') status with the existing AI-estimate
+  disclaimer wording; 'partial' remains only where estimation itself is
+  impossible (a quantity-less line with no garnish default) or the AI tiers
+  fail. Existing partial recipes are backfilled by this same pass on their next
+  save/refresh — no separate migration. Per-ingredient rows now also resolve
+  through the portions stored on the nutrition row, so estimated ingredients
+  render their per-ingredient suffix the same as sourced ones.
+- 7268625: AI fix-up passes now run the same nutrition-coverage resolution as
+  import (#1386). A shared helper (`nutrition/fixupCoverage`) wraps the ONE
+  coverage path — `refreshRecipeNutrition`, with its reference-weight store,
+  serving/label matching, garnish defaults, and flagged AI-estimate fallback —
+  and the passes that persist changed ingredients now invoke it: import
+  ingredient linking after its proposal is persisted, the admin data-quality
+  linking action for in-place link persistence, the admin reword action, and
+  both AI tweak flows (single-shot and session) for the new versions they create
+  (the admin linking new-version path already ran it through the shared save
+  layer). Previously the reword and tweak version creators scheduled no
+  nutrition refresh at all, so ingredients they created, renamed, or
+  re-quantified kept stale or missing nutrition silently. Repaired ingredients
+  added by the admin linking action now parse their proposed quantity text ("3
+  cloves") into quantity/unit instead of landing quantity-less in notes, so they
+  are countable. A fix-up that reduces coverage — a previously `ready` recipe
+  recomputing to `partial`/`failed`, e.g. after a rename to a non-matching name
+  — is surfaced as an explicit coverage-loss flag and warning log from the
+  helper, and the stored nutrition carries the partial status and disclaimer
+  rather than a confident partial total. Server-only change; no UI surface.
+- Updated dependencies [f7189e6]
+  - @eciperay/client@1.38.0
+  - @eciperay/mcp-server@1.38.0
+  - @eciperay/types@1.38.0
+
 ## 1.37.9
 
 ### Patch Changes
