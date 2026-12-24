@@ -54,7 +54,13 @@ export const summarizeFixupCoverage = (
   after: NutritionInfo | null,
 ): FixupCoverageSummary => ({
   versionId,
-  status: after ? after.status : 'failed',
+  // A recomputed row only ever carries ready/partial; any other
+  // status (pending, or a failed refresh returning null) is a
+  // failure outcome for the fix-up's coverage.
+  status:
+    after?.status === 'ready' || after?.status === 'partial'
+      ? after.status
+      : 'failed',
   containsAiEstimate: after ? (after.containsAiEstimate ?? null) : null,
   coverageLoss:
     previous?.status === 'ready' &&

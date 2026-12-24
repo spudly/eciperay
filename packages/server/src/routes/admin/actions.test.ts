@@ -475,6 +475,7 @@ describe('adminRunLinking (#1285)', () => {
       repairs: {
         addedIngredients: [
           {id: 'repair-ing-1', name: 'garlic', quantityText: '3 cloves', aiAdded: true},
+          {id: 'repair-ing-2', name: 'bay leaf', quantityText: 'a few', aiAdded: true},
         ],
         addedSteps: [
           {id: 'repair-step-1', body: 'Make the sauce with the pasta water.', afterInstructionId: 'step-1', aiAdded: true},
@@ -495,7 +496,7 @@ describe('adminRunLinking (#1285)', () => {
         instructions: {body: string; stepNumber: number}[];
       };
     };
-    expect(saveArgs.input.ingredients.map(i => i.name)).toEqual(['pasta', 'garlic']);
+    expect(saveArgs.input.ingredients.map(i => i.name)).toEqual(['pasta', 'garlic', 'bay leaf']);
     // #1386: the repair's quantityText is parsed into quantity/unit,
     // so the repaired ingredient is countable by the coverage
     // resolution instead of landing quantity-less in notes.
@@ -504,6 +505,13 @@ describe('adminRunLinking (#1285)', () => {
       | undefined;
     expect(garlic?.quantity).toBe(3);
     expect(garlic?.unit).toBe('cloves');
+    // An unparseable quantityText stays in notes (quantity-less),
+    // where the coverage resolution's garnish tier can still read it.
+    const bayLeaf = saveArgs.input.ingredients.find(i => i.name === 'bay leaf') as
+      | {quantity?: number | null; notes?: string | null}
+      | undefined;
+    expect(bayLeaf?.quantity).toBeNull();
+    expect(bayLeaf?.notes).toBe('a few');
     expect(saveArgs.input.instructions.map(i => i.body)).toEqual([
       'Pour the sauce over the pasta.',
       'Make the sauce with the pasta water.',
