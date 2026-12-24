@@ -79,7 +79,7 @@
     "@react-native/typescript-config": "0.89.1",
     "@storybook/addon-ondevice-actions": "^11.0.1",
     "@storybook/addon-ondevice-backgrounds": "^11.0.1",
-    "@storybook/addon-ondevice-controls": "^10.7.3",
+    "@storybook/addon-ondevice-controls": "^11.0.1",
     "@storybook/addon-ondevice-notes": "^11.0.1",
     "@storybook/react-native": "^11.0.1",
     "@testing-library/react-native": "^14.1.1",
