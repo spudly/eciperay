@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- single cohesive view component (props, composer, and list render in one definition); splitting it would scatter one component across files (#902 T4) */
 import {LoadingScope, useLoadingScope} from '@spudly/ui/contexts';
 import {
   Alert,
@@ -9,6 +10,7 @@ import {
   TextAreaField,
 } from '@spudly/ui/widgets';
 import {useVoice} from '@spudly/ui/voice';
+
 import {CommentItem} from './CommentItem.js';
 type RecipeCommentsViewComment = {
   id: string;

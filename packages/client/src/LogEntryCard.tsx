@@ -26,6 +26,28 @@ export type LogEntryCardProps = {
   starRating?: number;
   /** Optional notes body. */
   notes?: string;
+  /**
+   * Delete callback, with its accessible name — entry-specific (position +
+   * date), so screen-reader button lists do not show several identical
+   * "Delete" entries. The label is required with the callback in spirit: a
+   * delete action without an entry-specific name is indistinguishable from
+   * its siblings. (The DS source modeled this as a discriminated union; the
+   * host's TS7 JSX checking cannot narrow the conditional spreads
+   * RecipeDetailPage passes, so the host copy declares the pair as plain
+   * optionals — the runtime contract is unchanged.)
+   */
+  onDeletePress?: () => void;
+  deleteAccessibilityLabel?: string;
+}; its delete action stays
+   * in place as an inert rectangle skeleton inside the loading scope. An
+   * enclosing composite's LoadingScope can also put the card into this state
+   * without prop-drilling.
+   */
+  loading?: boolean;
+  /** Optional star rating (1–5), rendered as filled stars in the header. */
+  starRating?: number;
+  /** Optional notes body. */
+  notes?: string;
 } & (
   | {
       /**

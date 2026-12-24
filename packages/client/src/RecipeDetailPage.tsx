@@ -12,12 +12,9 @@ import {
   type NutritionFact,
   type NutritionFactKind,
   type NutritionPanelData,
-  CircledStepButton,
   NumberStepper,
   Col,
   type PresetValueOption,
-  RatingStars,
-  type RatingStarsSize,
   BottomSheet,
   PositionedOverlay,
   Row,
@@ -26,7 +23,6 @@ import {
   ScrollShell,
   SectionHeading,
   MessageCard,
-  SkeletonBone,
   Badge,
   MetadataBadge,
   StepList,
@@ -50,7 +46,10 @@ import {useState} from 'react';
 import type {ReactNode} from 'react';
 import {isWeb} from 'tamagui';
 
+import {CircledStepButton} from './CircledStepButton.js';
 import {LogEntryCard} from './LogEntryCard.js';
+import {RatingStars, type RatingStarsSize} from './RatingStars.js';
+import {SkeletonBone} from './SkeletonBone.js';
 import {
   RecipeCommentsView,
   type RecipeCommentsViewProps,
@@ -742,7 +741,7 @@ export type RecipeDetailPageNutritionProps = NutritionPanelData;
  */
 export type RecipeDetailPageWarnings = {heading: string; lines: string[]};
 
-export type RecipeDetailPageOwnerReadyProps = {
+type RecipeDetailPageOwnerReadyProps = {
   /**
    * The page footer data (#410): one footer object supplied by the host; see
    * BigFooter.

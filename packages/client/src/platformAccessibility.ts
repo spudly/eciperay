@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- single cohesive accessibility helper (prop translation for every platform in one definition); splitting it would scatter one helper across files (#902 T4) */
 import type {
   AccessibilityRole,
   AccessibilityState,
