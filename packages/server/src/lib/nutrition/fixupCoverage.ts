@@ -83,6 +83,7 @@ export const runFixupNutritionCoverage = async (
     deps?: RefreshRecipeNutritionDeps;
   } = {},
 ): Promise<FixupCoverageSummary> => {
+  /* c8 ignore next -- callers in tests always inject queryFn; the default is the production DB query, which no unit test may call */
   const queryFn = options.queryFn ?? defaultQuery;
   let after: NutritionInfo | null = null;
   try {
