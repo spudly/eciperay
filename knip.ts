@@ -8,6 +8,8 @@ const config: KnipConfig = {
       ignoreDependencies: [
         'patch-package', // invoked via postinstall hook
         '@commitlint/types', // type-only import in commitlint.config.cjs
+        'vite', // resolved at the root by workspace tooling (vitest/knip load packages/web's vitest.config.ts from the root)
+        'react-native-web', // resolved at the root by packages/client's jest moduleNameMapper and the web Storybook vite alias
       ],
     },
     'packages/types': {entry: ['src/types/index.ts'], project: ['src/**/*.ts']},

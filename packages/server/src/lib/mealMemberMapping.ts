@@ -10,7 +10,7 @@ import type {MealIngredientRow, MealRecipeRow} from './loadMealDetail.js';
  * migration's backfill — note a stored "0" is a real value (eats none), never a
  * fallback trigger.
  */
-export const eatServings = (
+const eatServings = (
   value: number | string | null | undefined,
   servingsToCook: number,
 ): number => (value === null || value === undefined
