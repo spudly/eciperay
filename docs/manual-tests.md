@@ -839,6 +839,18 @@ small set of known inputs so results are comparable across runs).
    the importer extracts the post body text and the recipe imports
    successfully, reaching review like case 3, with both ingredients and the
    method steps; the saved recipe's provenance names the source page.
+   4e. **URL import from a YouTube video.** Submit the URL of a YouTube
+   recipe video whose description carries the ingredients and whose method
+   is spoken (e.g. https://www.youtube.com/watch?v=jhTV68uWtbI, issue
+   #1403). **Expected:** the importer reads the description plus the
+   video's caption transcript and the recipe imports successfully,
+   reaching review like case 3, with ingredients from the description and
+   steps from the transcript; the saved recipe's provenance names the
+   video URL and the channel. A video with captions turned off or missing
+   fails with a "no transcript" message, and a video YouTube refuses to
+   serve the importer (bot-wall / datacenter refusal) fails with a
+   "YouTube refused the request" message — never the generic "couldn't
+   find a recipe on that page" message.
 5. **Image import.** Add → Import from image (`/add/image`); upload a clear
    photo/scan of a printed recipe. **Expected:** extracted text reaches review
    in editable form; obvious misreads are correctable in review and the
