@@ -5,14 +5,8 @@
  * @spudly/ui's widgets barrel in 20.0.0. The shared pulse clock machinery
  * copies with it, behavior preserved verbatim from the DS SkeletonClock source.
  */
-import {
-  createContext,
-  useContext,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
-import { View, styled, useTheme } from "tamagui";
-import { isWeb } from "@tamagui/constants";
+import {createContext, useContext, useSyncExternalStore} from 'react';
+import {View, styled, useTheme, isWeb} from 'tamagui';
 
 import {tokens} from '@spudly/ui/tokens';
 
@@ -153,7 +147,7 @@ function webPrefersReducedMotion(): boolean {
 }
 
 let defaultStore: SkeletonClockStore | null = null;
-let defaultCaptureFrozen = false;
+const defaultCaptureFrozen = false;
 let defaultReducedMotion = false;
 
 function applyDefaultFrozen(): void {
@@ -199,7 +193,7 @@ const BoneBase = styled(View, {
 });
 
 /** The per-theme radius steps a bone may reference (#1044). */
-export type RadiusThemeReference =
+type RadiusThemeReference =
   | "$radiusSm"
   | "$radiusMd"
   | "$radiusLg"

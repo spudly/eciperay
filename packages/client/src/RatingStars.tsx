@@ -4,14 +4,14 @@
  * the host copies it with its only host consumer, behavior preserved verbatim
  * from the DS source.
  */
-import {Svg, Text as SvgText} from 'react-native-svg';
-
 import {Col, Row, Text} from '@spudly/ui/widgets';
 import {tokens} from '@spudly/ui/tokens';
+import {Svg, Text as SvgText} from 'react-native-svg';
 
 import {platformAccessibilityProps} from './platformAccessibility.js';
 
 const STAR_STEPS = [1, 2, 3, 4, 5] as const;
+const STAR_GLYPH = '★';
 
 /** Glyph size steps: `sm` and `lg` flank the default reading
  * size so two rows set at different steps read as deliberately
@@ -78,7 +78,7 @@ function OutlinedStarGlyph({ size, fill }: { size: RatingStarsSize; fill: string
         strokeWidth={1.5}
         textAnchor="middle"
       >
-        ★
+        {STAR_GLYPH}
       </SvgText>
     </Svg>
   );
@@ -201,7 +201,7 @@ function RatingStarRow({
               color: star <= filled ? tokens.colors.warning.warning6 : tokens.colors.gray.gray4,
             }}
           >
-            ★
+            {STAR_GLYPH}
           </Text>
         ),
       )}

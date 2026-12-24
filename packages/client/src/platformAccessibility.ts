@@ -235,6 +235,7 @@ export function platformAccessibilityProps(
     // there), so it is dropped rather than forwarded to a native view.
     return Object.fromEntries(
       Object.entries(input).filter(
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- entries() widens the optional props to a value type that claims they are always defined; at runtime they are absent or undefined, so the filter is load-bearing
         ([key, value]) => value !== undefined && key !== 'aria-level',
       ),
     );

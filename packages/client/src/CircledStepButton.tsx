@@ -6,8 +6,9 @@
  */
 import {Col} from '@spudly/ui/widgets';
 import {tokens} from '@spudly/ui/tokens';
-
 import {Icon, type IconComponentProps, type IconElement} from '@spudly/ui/icons';
+
+import {platformAccessibilityProps} from './platformAccessibility.js';
 
 /** Feather minus-circle element data (feathericons/feather, MIT) — copied from the DS MinusCircleIcon, which is not a @spudly/ui barrel export. */
 const minusCircleElements: IconElement[] = [
@@ -29,8 +30,6 @@ const plusCircleElements: IconElement[] = [
 function PlusCircleIcon(props: IconComponentProps) {
   return <Icon elements={plusCircleElements} {...props} />;
 }
-
-import {platformAccessibilityProps} from './platformAccessibility.js';
 
 /**
  * One circled step button (the `circledOutlineButtons` form):

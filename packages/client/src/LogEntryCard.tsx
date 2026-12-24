@@ -11,6 +11,8 @@ import {tokens} from '@spudly/ui/tokens';
 import {LoadingScope, useLoadingScope} from '@spudly/ui/contexts';
 
 import {platformAccessibilityProps} from './platformAccessibility.js';
+
+const cardCopy = {deleteLabel: 'Delete'};
 export type LogEntryCardProps = {
   /** The entry's header label (e.g. its date, pre-composed by the caller). */
   dateLabel: string;
@@ -38,38 +40,7 @@ export type LogEntryCardProps = {
    */
   onDeletePress?: () => void;
   deleteAccessibilityLabel?: string;
-}; its delete action stays
-   * in place as an inert rectangle skeleton inside the loading scope. An
-   * enclosing composite's LoadingScope can also put the card into this state
-   * without prop-drilling.
-   */
-  loading?: boolean;
-  /** Optional star rating (1–5), rendered as filled stars in the header. */
-  starRating?: number;
-  /** Optional notes body. */
-  notes?: string;
-} & (
-  | {
-      /**
-       * Delete callback, with its accessible name — entry-specific (position +
-       * date), so screen-reader button lists do not show several identical
-       * "Delete" entries. The label is required with the callback: a delete
-       * action without an entry-specific name is indistinguishable from its
-       * siblings.
-       */
-      onDeletePress: () => void;
-      deleteAccessibilityLabel: string;
-    }
-  | {
-      /**
-       * No delete callback: the card renders no delete action — entry data
-       * alone exposes no dead button.
-       */
-      onDeletePress?: undefined;
-      deleteAccessibilityLabel?: undefined;
-    }
-);
-
+};
 /**
  * A log entry card (#119): a dated header with an optional star rating, an
  * optional notes body, and an optional delete action — the entry shape of cook
@@ -104,7 +75,7 @@ export function LogEntryCard({
             : {})}
           onPress={onDeletePress}
         >
-          Delete
+          {cardCopy.deleteLabel}
         </Button>
       </Row>
     </Col>

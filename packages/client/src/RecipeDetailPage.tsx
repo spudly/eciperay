@@ -59,6 +59,27 @@ import {
   type RecipeSharingConsentSpan,
   type RecipeSharingViewProps,
 } from './RecipeSharingView.js';
+
+const pageCopy = {
+  tweakManuallyLabel: 'Tweak manually',
+  tweakLabel: 'Tweak',
+  startCookingLabel: 'Start Cooking',
+  scaleLabel: 'Scale',
+  servingsLabel: (servings: number) => `${servings} servings`,
+  servingsSheetTitle: 'Servings & scale',
+  findingSubstitutionsLabel: 'Finding substitutions…',
+  substitutionsTitle: 'Substitutions',
+  editLabel: 'Edit',
+  editDraftLabel: 'Edit draft',
+  deleteLabel: 'Delete',
+  currentLabel: 'Current',
+  restoreLabel: 'Restore',
+  historyHeading: 'History',
+  logCookLabel: 'Log a cook',
+  ingredientsHeading: 'Ingredients',
+  instructionsHeading: 'Instructions',
+  nutritionHeading: 'Nutrition',
+};
 /* eslint-disable max-lines -- single cohesive page component (hero, ingredients, instructions, nutrition, and sharing sections driven by one recipe state); splitting it would scatter one page across files (#902 T4) */
 
 /**
@@ -1091,7 +1112,7 @@ function LifecycleSection({
           disabled={lifecycle.isTweakPending ?? false}
           onPress={onTweakManuallyPress}
         >
-          Tweak manually
+          {pageCopy.tweakManuallyLabel}
         </Button>
       ) : null}
       {tweakAiHref ? (
@@ -1100,7 +1121,7 @@ function LifecycleSection({
           size="sm"
           href={tweakAiHref}
         >
-          Tweak
+          {pageCopy.tweakLabel}
         </Button>
       ) : null}
     </ButtonRow>
@@ -1357,7 +1378,7 @@ function StartCookingPanel({
           borderRadius={tokens.radii.full}
           href={cookingHref}
         >
-          Start Cooking
+          {pageCopy.startCookingLabel}
         </Button>
       </ButtonRow>
       <CookingTipLines labels={cookingTipLabels} />
@@ -1439,7 +1460,7 @@ function ScaleSelector({view}: {view: RecipeDetailPageIngredientsProps}) {
             fontWeight={tokens.typography.fontWeight.medium}
             color={tokens.colors.gray.gray8}
           >
-            Scale
+            {pageCopy.scaleLabel}
           </Text>
         </Row>
         <Row
@@ -1516,12 +1537,12 @@ function ServingsScaleSheet({view}: {view: RecipeDetailPageIngredientsProps}) {
           setOpen(true);
         }}
       >
-        {`${view.servings} servings`}
+        {pageCopy.servingsLabel(view.servings)}
       </Badge>
       <BottomSheet
         open={open}
         onOpenChange={setOpen}
-        title="Servings & scale"
+        title={pageCopy.servingsSheetTitle}
       >
         <ServingsScaleControls view={view} />
       </BottomSheet>
@@ -1539,11 +1560,11 @@ function SubstitutionsBlock({view}: {view: RecipeDetailPageIngredientsProps}) {
   return (
     <>
       {view.loadingSubstitutions ? (
-        <Text variant="hint">Finding substitutions…</Text>
+        <Text variant="hint">{pageCopy.findingSubstitutionsLabel}</Text>
       ) : null}
       {view.substitutions && view.substitutions.length > 0 ? (
         <SuggestionPanel
-          title="Substitutions"
+          title={pageCopy.substitutionsTitle}
           entries={view.substitutions.map(sub => ({
             id: sub.ingredient,
             label: sub.ingredient,
@@ -1642,7 +1663,7 @@ function DetailsPanel({
               size="sm"
               href={editHref}
             >
-              Edit
+              {pageCopy.editLabel}
             </Button>
           ) : null}
           {editDraftHref ? (
@@ -1651,7 +1672,7 @@ function DetailsPanel({
               size="sm"
               href={editDraftHref}
             >
-              Edit draft
+              {pageCopy.editDraftLabel}
             </Button>
           ) : onCreateDraftPress ? (
             <Button
@@ -1659,7 +1680,7 @@ function DetailsPanel({
               size="sm"
               onPress={onCreateDraftPress}
             >
-              Edit draft
+              {pageCopy.editDraftLabel}
             </Button>
           ) : null}
           {onDeletePress ? (
@@ -1668,7 +1689,7 @@ function DetailsPanel({
               size="sm"
               onPress={onDeletePress}
             >
-              Delete
+              {pageCopy.deleteLabel}
             </Button>
           ) : null}
         </ButtonRow>
@@ -1772,6 +1793,36 @@ function RecipeReferenceRow({
  * — each form's composition supplies them.
  */
 
+function IngredientRow({
+  view,
+  ingredient,
+}: {
+  view: RecipeDetailPageIngredientsProps;
+  ingredient: RecipeDetailPageIngredientsProps['ingredients'][number];
+}) {
+  if (ingredient.kind === 'heading') {
+    return <Text variant="strong">{ingredient.label}</Text>;
+  }
+  if (ingredient.kind === 'recipe') {
+    return <RecipeReferenceRow ingredient={ingredient} />;
+  }
+  const trailingNote = ingredientTrailingNote(ingredient);
+  return (
+    <MarkableRow
+      label={ingredient.label}
+      isMarked={ingredient.isMissing ?? false}
+      {...(trailingNote ? {trailingNote} : {})}
+      {...(view.onIngredientPress
+        ? {
+            onPress: () => {
+              view.onIngredientPress?.(ingredient.id);
+            },
+          }
+        : {})}
+    />
+  );
+}
+
 /**
  * An ingredient row's trailing note (#1248): the host's `trailingNote` and the
  * optional marker share MarkableRow's one trailing slot, so the two join into a
@@ -1800,42 +1851,13 @@ function IngredientsSection({
   return (
     <Col gap="l">
       <Col>
-        {view.ingredients.map(ingredient => {
-          if (ingredient.kind === 'heading') {
-            return (
-              <Text
-                key={ingredient.id}
-                variant="strong"
-              >
-                {ingredient.label}
-              </Text>
-            );
-          }
-          if (ingredient.kind === 'recipe') {
-            return (
-              <RecipeReferenceRow
-                key={ingredient.id}
-                ingredient={ingredient}
-              />
-            );
-          }
-          const trailingNote = ingredientTrailingNote(ingredient);
-          return (
-            <MarkableRow
-              key={ingredient.id}
-              label={ingredient.label}
-              isMarked={ingredient.isMissing ?? false}
-              {...(trailingNote ? {trailingNote} : {})}
-              {...(view.onIngredientPress
-                ? {
-                    onPress: () => {
-                      view.onIngredientPress?.(ingredient.id);
-                    },
-                  }
-                : {})}
-            />
-          );
-        })}
+        {view.ingredients.map(ingredient => (
+          <IngredientRow
+            key={ingredient.id}
+            view={view}
+            ingredient={ingredient}
+          />
+        ))}
       </Col>
       {hasMissing ? (
         <Text variant="hint">{MISSING_INGREDIENTS_HINT}</Text>
@@ -1850,6 +1872,26 @@ function IngredientsSection({
 // held by StepList exactly as the app's tab held it (useState,
 // first step active by default).
 // ---------------------------------------------------------------------------
+
+function InstructionGroupCol({
+  heading,
+  steps,
+}: {
+  heading: RecipeDetailPageInstruction | null;
+  steps: {id: string; label: string; body: string; number: number; title: string | null}[];
+}) {
+  return (
+    <Col gap="s">
+      {heading ? <Text variant="strong">{heading.body}</Text> : null}
+      {steps.length > 0 ? (
+        <StepList
+          presentation="numeral"
+          steps={steps}
+        />
+      ) : null}
+    </Col>
+  );
+}
 
 /**
  * The instructions section — ONE implementation for both forms (#1013): the
@@ -1905,20 +1947,11 @@ function InstructionsSection({
           };
         });
         return (
-          <Col
+          <InstructionGroupCol
             key={group.heading?.id ?? 'ungrouped'}
-            gap="s"
-          >
-            {group.heading ? (
-              <Text variant="strong">{group.heading.body}</Text>
-            ) : null}
-            {steps.length > 0 ? (
-              <StepList
-                presentation="numeral"
-                steps={steps}
-              />
-            ) : null}
-          </Col>
+            heading={group.heading}
+            steps={steps}
+          />
         );
       })}
     </Col>
@@ -1933,6 +1966,41 @@ function InstructionsSection({
 // exactly 3, from a frozen module-level constant — never
 // generated per render (the CheckboxSelectList convention).
 const LOADING_COOK_LOG_KEYS = ['loading-1', 'loading-2', 'loading-3'] as const;
+
+function VersionHistoryRow({
+  version,
+  versionHistory,
+}: {
+  version: RecipeDetailPageVersionHistoryProps['versions'][number];
+  versionHistory: RecipeDetailPageVersionHistoryProps;
+}) {
+  const detail = version.changeSummary ?? version.dateLabel ?? null;
+  const label = detail
+    ? `v${version.versionNumber} — ${detail}`
+    : `v${version.versionNumber}`;
+  return (
+    <Col gap="s">
+      <Text variant="body">{label}</Text>
+      {version.isCurrent ? (
+        <Badge tone="success">{pageCopy.currentLabel}</Badge>
+      ) : versionHistory.onRestoreVersionPress ? (
+        <ButtonRow>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={versionHistory.isRestorePending ?? false}
+            accessibilityLabel={`Restore version ${version.versionNumber}`}
+            onPress={() => {
+              versionHistory.onRestoreVersionPress?.(version.id);
+            }}
+          >
+            {pageCopy.restoreLabel}
+          </Button>
+        </ButtonRow>
+      ) : null}
+    </Col>
+  );
+}
 
 /**
  * The version rows of the history section (#936): one row per version, newest
@@ -1955,37 +2023,13 @@ function VersionHistoryRows({
   if (sorted.length === 0) return null;
   return (
     <>
-      {sorted.map(version => {
-        const detail = version.changeSummary ?? version.dateLabel ?? null;
-        const label = detail
-          ? `v${version.versionNumber} — ${detail}`
-          : `v${version.versionNumber}`;
-        return (
-          <Col
-            key={version.id}
-            gap="s"
-          >
-            <Text variant="body">{label}</Text>
-            {version.isCurrent ? (
-              <Badge tone="success">Current</Badge>
-            ) : versionHistory.onRestoreVersionPress ? (
-              <ButtonRow>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={versionHistory.isRestorePending ?? false}
-                  accessibilityLabel={`Restore version ${version.versionNumber}`}
-                  onPress={() => {
-                    versionHistory.onRestoreVersionPress?.(version.id);
-                  }}
-                >
-                  Restore
-                </Button>
-              </ButtonRow>
-            ) : null}
-          </Col>
-        );
-      })}
+      {sorted.map(version => (
+        <VersionHistoryRow
+          key={version.id}
+          version={version}
+          versionHistory={versionHistory}
+        />
+      ))}
     </>
   );
 }
@@ -2008,7 +2052,7 @@ function HistoryPanel({
         gap="l"
         p="l"
       >
-        <SectionHeading>History</SectionHeading>
+        <SectionHeading>{pageCopy.historyHeading}</SectionHeading>
         {LOADING_COOK_LOG_KEYS.map((key, index) => (
           <LogEntryCard
             key={key}
@@ -2058,7 +2102,7 @@ function HistoryPanel({
       gap="l"
       p="l"
     >
-      <SectionHeading>History</SectionHeading>
+      <SectionHeading>{pageCopy.historyHeading}</SectionHeading>
       {versionHistory ? (
         <VersionHistoryRows versionHistory={versionHistory} />
       ) : null}
@@ -2070,7 +2114,7 @@ function HistoryPanel({
               size="sm"
               onPress={history.onLogCookPress}
             >
-              Log a cook
+              {pageCopy.logCookLabel}
             </Button>
           </ButtonRow>
         ) : null)}
@@ -2209,7 +2253,7 @@ export function RecipeDetailPage(props: RecipeDetailPageProps) {
                 gap="l"
                 p="l"
               >
-                <SectionHeading>Ingredients</SectionHeading>
+                <SectionHeading>{pageCopy.ingredientsHeading}</SectionHeading>
                 <TextSkeleton
                   size="md"
                   lines={4}
@@ -2219,7 +2263,7 @@ export function RecipeDetailPage(props: RecipeDetailPageProps) {
                 gap="l"
                 p="l"
               >
-                <SectionHeading>Instructions</SectionHeading>
+                <SectionHeading>{pageCopy.instructionsHeading}</SectionHeading>
                 <BoxSkeleton height={96} />
                 <BoxSkeleton height={96} />
               </Col>
@@ -2227,7 +2271,7 @@ export function RecipeDetailPage(props: RecipeDetailPageProps) {
                 gap="l"
                 p="l"
               >
-                <SectionHeading>History</SectionHeading>
+                <SectionHeading>{pageCopy.historyHeading}</SectionHeading>
                 <TextSkeleton
                   size="md"
                   lines={3}
@@ -2237,7 +2281,7 @@ export function RecipeDetailPage(props: RecipeDetailPageProps) {
                 gap="l"
                 p="l"
               >
-                <SectionHeading>Nutrition</SectionHeading>
+                <SectionHeading>{pageCopy.nutritionHeading}</SectionHeading>
                 <TextSkeleton
                   size="md"
                   lines={3}
@@ -2330,14 +2374,14 @@ export function RecipeDetailPage(props: RecipeDetailPageProps) {
               between
               gap="m"
             >
-              <SectionHeading>Ingredients</SectionHeading>
+              <SectionHeading>{pageCopy.ingredientsHeading}</SectionHeading>
               <ServingsScaleSheet view={props.ingredients} />
             </Row>
             <IngredientsSection
               ingredients={props.ingredients}
               withSubstitutions
             />
-            <SectionHeading>Instructions</SectionHeading>
+            <SectionHeading>{pageCopy.instructionsHeading}</SectionHeading>
             <InstructionsSection
               instructions={props.instructions.instructions}
             />
@@ -2391,7 +2435,7 @@ export function RecipeDetailPage(props: RecipeDetailPageProps) {
               between
               gap="m"
             >
-              <SectionHeading icon="list">Ingredients</SectionHeading>
+              <SectionHeading icon="list">{pageCopy.ingredientsHeading}</SectionHeading>
               <ServingsScaleSheet view={props.ingredients} />
             </Row>
             <IngredientsSection ingredients={props.ingredients} />
@@ -2400,7 +2444,7 @@ export function RecipeDetailPage(props: RecipeDetailPageProps) {
             gap="l"
             p="l"
           >
-            <SectionHeading>Instructions</SectionHeading>
+            <SectionHeading>{pageCopy.instructionsHeading}</SectionHeading>
             <InstructionsSection
               instructions={props.instructions.instructions}
             />
@@ -2423,7 +2467,7 @@ export function RecipeDetailPage(props: RecipeDetailPageProps) {
             gap="l"
             p="l"
           >
-            <SectionHeading>Nutrition</SectionHeading>
+            <SectionHeading>{pageCopy.nutritionHeading}</SectionHeading>
             <NutritionPanel nutrition={props.nutrition} />
           </Col>
         </ScrollRegion>

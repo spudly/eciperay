@@ -15,8 +15,8 @@ export default meta;
 type Story = StoryObj<typeof CircledStepButton>;
 
 export const Increase: Story = {
-  args: {direction: 'increase', disabled: false, accessibilityLabel: 'Increase servings', onPress: () => {}},
+  args: {direction: 'increase', disabled: false, accessibilityLabel: 'Increase servings', onPress: () => undefined},
 };
 export const Decrease: Story = {
-  args: {direction: 'decrease', disabled: false, accessibilityLabel: 'Decrease servings', onPress: () => {}},
+  args: {direction: 'decrease', disabled: false, accessibilityLabel: 'Decrease servings', onPress: () => undefined},
 };

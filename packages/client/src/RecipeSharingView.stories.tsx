@@ -21,6 +21,6 @@ export const Default: Story = {
       {value: 'public', label: 'Public'},
     ],
     value: 'private',
-    onValueChange: () => {},
+    onValueChange: () => undefined,
   },
 };
