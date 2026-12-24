@@ -281,6 +281,20 @@ describe('applyAiEstimateFallback (#1385)', () => {
     expect(result.applied).toBe(true);
   });
 
+  test('treats a row with no portions field as having no portions', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(makeQueryResult([]));
+    const row = storedRow();
+    delete (row as {portions?: unknown}).portions;
+    const result = await applyAiEstimateFallback(
+      {row, name: 'Garlic', quantity: 3, unit: 'cloves'},
+      mockQuery,
+      {estimatePortionsAi: async () => [{label: '1 clove', grams: 3}]},
+    );
+    expect(result.grams).toBe(9);
+    expect(result.row.portions).toEqual([{label: '1 clove', grams: 3}]);
+  });
+
   test('replaces an existing portion with the same label instead of duplicating it', async () => {
     const mockQuery = createMockQuery();
     mockQuery.mockResolvedValue(makeQueryResult([]));

@@ -339,7 +339,19 @@ describe('refreshRecipeNutrition', () => {
       .mockResolvedValue(makeQueryResult([]));
 
     await expect(
-      refreshRecipeNutrition('version-1', mockQuery, {resolve: resolveBroth}),
+      refreshRecipeNutrition('version-1', mockQuery, {
+        resolve: resolveBroth,
+        // #1385: with the AI fallback unavailable, a line no
+        // deterministic tier can convert still cannot contribute.
+        aiFallbackDeps: {
+          estimatePortionsAi: async () => {
+            throw new Error('ai unavailable');
+          },
+          estimateWeightAi: async () => {
+            throw new Error('ai unavailable');
+          },
+        },
+      }),
     ).rejects.toThrow('No ingredient nutrition could be calculated');
     expect(mockQuery).toHaveBeenCalledWith(
       expect.stringContaining("nutrition_status = 'failed'"),
@@ -524,7 +536,20 @@ describe('refreshRecipeNutrition partial totals (#1276)', () => {
           }),
         ]),
       );
-    const result = await refreshRecipeNutrition('version-1', mockQuery, {resolve: resolveBroth, referenceWeights: SEED_WEIGHTS});
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {
+      resolve: resolveBroth,
+      referenceWeights: SEED_WEIGHTS,
+      // #1385: partial is now the outcome only when the AI fallback
+      // also cannot estimate the skipped line.
+      aiFallbackDeps: {
+        estimatePortionsAi: async () => {
+          throw new Error('ai unavailable');
+        },
+        estimateWeightAi: async () => {
+          throw new Error('ai unavailable');
+        },
+      },
+    });
     expect(result?.status).toBe('partial');
     const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
     expect(updateCall?.[1]?.at(-1)).toBe('partial');

@@ -100,7 +100,19 @@ describe('estimateMealIngredientNutrition (#362, #1051 calc)', () => {
     const result = await estimateMealIngredientNutrition(
       {name: 'Rice', quantity: 3, unit: 'cloves', servings: 1},
       mockQuery as never,
-      {resolve: resolveRice},
+      {
+        resolve: resolveRice,
+        // #1385: failed is now the outcome only when the AI
+        // fallback also cannot estimate the line.
+        aiFallbackDeps: {
+          estimatePortionsAi: async () => {
+            throw new Error('ai unavailable');
+          },
+          estimateWeightAi: async () => {
+            throw new Error('ai unavailable');
+          },
+        },
+      },
     );
     expect(result.nutritionStatus).toBe('failed');
   });
@@ -151,7 +163,17 @@ describe('estimateMealIngredientNutrition (#362, #1051 calc)', () => {
     const result = await estimateMealIngredientNutrition(
       {name: 'Rice', quantity: 3, unit: 'cloves', servings: 1},
       createMockQuery(),
-      {resolve: resolveRice},
+      {
+        resolve: resolveRice,
+        aiFallbackDeps: {
+          estimatePortionsAi: async () => {
+            throw new Error('ai unavailable');
+          },
+          estimateWeightAi: async () => {
+            throw new Error('ai unavailable');
+          },
+        },
+      },
     );
     expect(result).toEqual({
       calories: null,
