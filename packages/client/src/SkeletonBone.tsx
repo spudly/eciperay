@@ -5,9 +5,8 @@
  * @spudly/ui's widgets barrel in 20.0.0. The shared pulse clock machinery
  * copies with it, behavior preserved verbatim from the DS SkeletonClock source.
  */
-import {createContext, useContext, useSyncExternalStore} from 'react';
+import {createContext, useContext, useSyncExternalStore, type FC} from 'react';
 import {View, styled, useTheme, isWeb} from 'tamagui';
-
 import {tokens} from '@spudly/ui/tokens';
 
 import {platformAccessibilityProps} from './platformAccessibility.js';
@@ -20,6 +19,9 @@ import {platformAccessibilityProps} from './platformAccessibility.js';
  * inside a SkeletonClock provider or not, mounted together or
  * staggered — computes the SAME opacity at the same moment.
  * Synchronization is by construction, not by coordination.
+ */
+
+/*
  *
  * Why a phase store and not React Native's Animated value: the
  * package root may not value-import react-native (the root entry
@@ -27,6 +29,9 @@ import {platformAccessibilityProps} from './platformAccessibility.js';
  * does not parse — the BoundedList rule), and the Tamagui config
  * registers no native animation driver. A tiny external store
  * driven by requestAnimationFrame gives the identical contract —
+ */
+
+/*
  * one looping value every primitive reads — with no new
  * dependency and no platform imports. Subscribers are the bone
  * leaves, so the per-frame updates re-render bones only.
@@ -34,6 +39,9 @@ import {platformAccessibilityProps} from './platformAccessibility.js';
  * Reduced motion: on web the clock freezes when the OS asks for
  * reduced motion (prefers-reduced-motion), and a provider can
  * freeze explicitly (deterministic captures: Chromatic / Android
+ */
+
+/*
  * VR pass `frozen`). Native reduced-motion cannot be read without
  * the react-native import the root forbids, so native hosts that
  * need the freeze pass `frozen` — the default native experience
@@ -151,12 +159,14 @@ const defaultCaptureFrozen = false;
 let defaultReducedMotion = false;
 
 function applyDefaultFrozen(): void {
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- defaultStore is assigned by getDefaultStore after module init; TS narrows the module let to its null initializer here, but at runtime it may hold the live store
   defaultStore?.setFrozen(defaultCaptureFrozen || defaultReducedMotion);
 }
 
 function getDefaultStore(): SkeletonClockStore {
   if (defaultStore === null) {
     defaultReducedMotion = webPrefersReducedMotion();
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- defaultCaptureFrozen is a const false today, but it is the capture-freeze override seam: the || keeps the reduced-motion flag wired if the override is ever flipped
     const store = createSkeletonClockStore(defaultCaptureFrozen || defaultReducedMotion);
     defaultStore = store;
     // The provider path live-tracks the web reduced-motion
@@ -229,7 +239,7 @@ export type SkeletonBoneProps = {
  * Internal building block for the skeleton primitives; not
  * exported from the package barrel.
  */
-export function SkeletonBone({ width, height, aspectRatio, borderRadius }: SkeletonBoneProps) {
+export const SkeletonBone: FC<SkeletonBoneProps> = ({ width, height, aspectRatio, borderRadius }) => {
   const opacity = useSkeletonOpacity();
   const theme = useTheme();
   // A `$radius*` reference resolves to the active theme's step
@@ -258,4 +268,4 @@ export function SkeletonBone({ width, height, aspectRatio, borderRadius }: Skele
       {...platformAccessibilityProps({ accessibilityElementsHidden: true })}
     />
   );
-}
+};

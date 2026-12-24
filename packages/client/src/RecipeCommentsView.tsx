@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- single cohesive view component (props, composer, and list render in one definition); splitting it would scatter one component across files (#902 T4) */
+import type {FC} from 'react';
 import {LoadingScope, useLoadingScope} from '@spudly/ui/contexts';
 import {
   Alert,
@@ -142,12 +143,15 @@ const LOADING_COMMENTS: RecipeCommentsViewComment[] = [
  * disposition for those specifiers).
  *
  * All state stays with the caller, as with the host section this ports: the
+ */
+
+/*
  * comments cross as view-models, the edit session (which comment, its draft,
  * the pending flags) is the caller's, and every intent reports the comment's
  * id. The composer renders only when `onPost` is provided; posting disables
  * while a post is pending or the draft is blank.
  */
-export function RecipeCommentsView({
+export const RecipeCommentsView: FC<RecipeCommentsViewProps> = ({
   comments,
   loading = false,
   error,
@@ -170,7 +174,7 @@ export function RecipeCommentsView({
   composerLabel: composerLabelProp,
   composerPlaceholder: composerPlaceholderProp,
   postLabel: postLabelProp,
-}: RecipeCommentsViewProps) {
+}) => {
   const voice = useVoice();
   const title = titleProp ?? voice.recipeCommentsView.title;
   const emptyMessage =
@@ -181,6 +185,31 @@ export function RecipeCommentsView({
     composerPlaceholderProp ?? voice.recipeCommentsView.composerPlaceholder;
   const postLabel = postLabelProp ?? voice.recipeCommentsView.postLabel;
   const showSkeleton = useLoadingScope(loading);
+  const emptyOrList = comments.length === 0 ? (
+          <Text variant="muted">{emptyMessage}</Text>
+  ) : (
+          comments.map(comment => (
+            <CommentItem
+              key={comment.id}
+              authorName={comment.authorName}
+              body={comment.body}
+              isStale={comment.isStale ?? false}
+              {...(staleHintLabel ? {staleHintLabel} : {})}
+              canEdit={comment.canEdit ?? false}
+              canDelete={comment.canDelete ?? false}
+              isEditing={editingCommentId === comment.id}
+              editDraft={editDraft}
+              isUpdatePending={isUpdatePending}
+              isDeletePending={isDeletePending}
+              {...(onEditDraftChange ? {onEditDraftChange} : {})}
+              onStartEdit={() => onStartEdit?.(comment.id)}
+              {...(onCancelEdit ? {onCancelEdit} : {})}
+              onSaveEdit={() => onSaveEdit?.(comment.id)}
+              onDelete={() => onDeleteComment?.(comment.id)}
+            />
+          ))
+  );
+
   return (
     <Card variant="bordered">
       <Col gap="m">
@@ -212,30 +241,7 @@ export function RecipeCommentsView({
             severity="error"
             message={error}
           />
-        ) : comments.length === 0 ? (
-          <Text variant="muted">{emptyMessage}</Text>
-        ) : (
-          comments.map(comment => (
-            <CommentItem
-              key={comment.id}
-              authorName={comment.authorName}
-              body={comment.body}
-              isStale={comment.isStale ?? false}
-              {...(staleHintLabel ? {staleHintLabel} : {})}
-              canEdit={comment.canEdit ?? false}
-              canDelete={comment.canDelete ?? false}
-              isEditing={editingCommentId === comment.id}
-              editDraft={editDraft}
-              isUpdatePending={isUpdatePending}
-              isDeletePending={isDeletePending}
-              {...(onEditDraftChange ? {onEditDraftChange} : {})}
-              onStartEdit={() => onStartEdit?.(comment.id)}
-              {...(onCancelEdit ? {onCancelEdit} : {})}
-              onSaveEdit={() => onSaveEdit?.(comment.id)}
-              onDelete={() => onDeleteComment?.(comment.id)}
-            />
-          ))
-        )}
+        ) : emptyOrList}
         {onPost ? (
           <Col gap="s">
             <TextAreaField
@@ -260,4 +266,4 @@ export function RecipeCommentsView({
       </Col>
     </Card>
   );
-}
+};

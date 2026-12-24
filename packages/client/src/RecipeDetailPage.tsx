@@ -43,7 +43,7 @@ import {
 } from '@spudly/ui/views';
 import {useVoice} from '@spudly/ui/voice';
 import {useState} from 'react';
-import type {ReactNode} from 'react';
+import type {FC, ReactNode} from 'react';
 import {isWeb} from 'tamagui';
 
 import {CircledStepButton} from './CircledStepButton.js';
@@ -90,6 +90,9 @@ const pageCopy = {
  * longer wait on a DS release. Dependent views consumed only by this page
  * copied with it: LogEntryCard, RecipeCommentsView (+ its CommentItem), and
  * RecipeSharingView, plus the platformAccessibilityProps helper they use.
+ */
+
+/*
  * Genuinely reused views stay behind the DS widget export: ConfirmActionView
  * and StatusMessage are imported from @spudly/ui, as are all widgets.
  */
@@ -102,6 +105,9 @@ const pageCopy = {
  * printing — and drives this view entirely through props: a view-model per
  * section in, intent callbacks out. Nothing here imports an app package or
  * fetches anything. The versions-history surface (#936) rides as a sibling data
+ */
+
+/*
  * prop (`versionHistory`): per- version rows in the history section with a
  * per-row Restore intent, confirmed through `restoreConfirmation`.
  *
@@ -109,6 +115,9 @@ const pageCopy = {
  * package root (#298) — pages are the package's only exports.
  *
  * Composition mirrors the app's RecipeDetailScreen + RecipeDetailChrome
+ */
+
+/*
  * (spudly/eciperay packages/app): a single ScrollRegion holding every section
  * in order. The #721 fidelity round (Stephen, 2026-11-20) fixed the order to
  * the visual direction's in-image flow — hero, metadata pill, serif title,
@@ -116,6 +125,9 @@ const pageCopy = {
  * everything else (action rows, substitutions, history, nutrition) below Start
  * Cooking, each section under its own heading. The servings/scale controls left
  * the flow in #1067: a pill at the Ingredients heading opens them in a bottom
+ */
+
+/*
  * sheet. The page originally split the sections across a tab layout; #71
  * replaced the tabs with this single scrollable page, so the per-tab
  * view-models became section view-models and the tab state (activeTab /
@@ -123,6 +135,9 @@ const pageCopy = {
  *
  * States: the app screen renders a full-screen loading gate while the recipe
  * loads, and — deliberately mirrored here — it has no distinct not-found or
+ */
+
+/*
  * error UI: a missing recipe stays on the gate. So the props are a union: `{
  * state: "loading" }` renders the skeleton shell (#278, tranche 4 — the
  * centered-Spinner pattern is deleted: the composition mirrors the ready
@@ -130,6 +145,9 @@ const pageCopy = {
  * pill bone for the metadata badge, then bone regions under the real
  * Ingredients / Instructions / History / Nutrition headings), and `{ state:
  * "ready", ... }` renders the chrome and panels.
+ */
+
+/*
  *
  * One auth-aware page (#757): PublicRecipePage merged into this page — there is
  * no longer a separate public surface. The union also carries the public
@@ -137,6 +155,9 @@ const pageCopy = {
  * DS-owned copy (the web messages verbatim, in the constants below), and the
  * ready member splits on the `viewer` discriminator: the owner form (this
  * page's original contract — versions, lifecycle, history, nutrition) and the
+ */
+
+/*
  * guest form (the public page's ready contract — the shared overview /
  * ingredients / instructions panels, ratings, and comments, inside
  * MainLandmark
@@ -144,6 +165,9 @@ const pageCopy = {
  * - ScrollShell at the page measure; no CTA bar anywhere since #974). The host
  *   picks the form from its auth state: the owner viewing their recipe gets the
  *   owner form; a signed-in non-owner or a signed-out visitor gets the guest
+ */
+
+/*
  *   form. One component renders both forms (#1013, Stephen's rescope
  *   2026-12-04): the shared sections — overview, ingredients, instructions —
  *   are single implementations below (OverviewSection, IngredientsSection,
@@ -151,6 +175,9 @@ const pageCopy = {
  *   substitutions block), and each form is that one composition driven by its
  *   props: the variant differences (the meta pill's parts, the owner-only
  *   sections, the guest's tip lines last) arrive as data and placement, never
+ */
+
+/*
  *   as a second copy of a section. Parity between the forms is therefore
  *   structural — a single implementation cannot drift against itself — which is
  *   why the page-variant parity tests this page briefly carried are deleted:
@@ -158,6 +185,9 @@ const pageCopy = {
  *   guest form used to compose, RecipeOverviewPanel / RecipeIngredientsPanel,
  *   stay exported views for their other consumers; this page no longer composes
  *   them.)
+ */
+
+/*
  *
  * The cook-log form (#687): the history section's form is rendered by the page
  * itself — the DS RatingForm (the generalized cook-log form, #176) driven by
@@ -165,6 +195,9 @@ const pageCopy = {
  * data is present, the form replaces the view's "Log a cook" button — the same
  * button-hides-while-open semantics the old render slot had. The cook-log
  * ENTRIES are display data and are view-modeled as props. #438 Part 3
+ */
+
+/*
  * view-modeled the sharing and comments sections on the ratings pattern below:
  * RecipeSharingView and RecipeCommentsView compose the sections from the shared
  * widgets, with every piece of state (pending selection, consent flag, drafts,
@@ -172,6 +205,9 @@ const pageCopy = {
  * a callback. The overview's `sharing` and `comments` data props render the
  * views; their former render slots were removed in #682 — the data props are
  * the only paths. The host's four confirmation dialogs (recipe delete, cook-log
+ */
+
+/*
  * delete, version activation, nutrition notice) are view-modeled the same way
  * through ConfirmActionView, carried on the ready props'
  * `recipeDeleteConfirmation`, `cookLogDeleteConfirmation`,
@@ -179,6 +215,9 @@ const pageCopy = {
  * view-modeled as two numbers plus press intents: ONE bare star row overlays
  * the hero image (no pane, no text — the full-width ratings card this page used
  * to compose is gone), showing the viewer's own rating when they have one and
+ */
+
+/*
  * the community average otherwise, and its press is a host callback to open
  * log-a-cook, where the rating is actually entered. Comments (#1067) render
  * only when the recipe already has them, and carry no composer: writing one
@@ -186,6 +225,9 @@ const pageCopy = {
  * together.
  *
  * Ephemeral state stays inside the view's components, mirroring the app
+ */
+
+/*
  * components they replace: the instructions section's active step lives in
  * StepList (the app's InstructionsTab holds it in useState), the scale row's
  * dynamic-factor state lives in ScaleSelector, and the servings sheet's open
@@ -193,6 +235,9 @@ const pageCopy = {
  *
  * The #119 de-styling pass (this tranche) rebuilt the page as a composition of
  * design-system components — ScreenShell + Toolbar chrome over a ScrollRegion,
+ */
+
+/*
  * panel Cols, and the widgets extracted from this page's clusters (RatingsCard,
  * NutritionPanel, LogEntryCard, StepList, MarkableRow, PresetValueSelector,
  * SuggestionPanel, SectionHeading, StatusMessage) — passing data and callbacks
@@ -200,6 +245,9 @@ const pageCopy = {
  * shipped as shared components — the deduped set in the #119 dedupe (#320), the
  * five this page's clusters still owned (PanelStack, Toolbar, LogEntryCard,
  * NutritionPanel) in the #119 extraction set (#331) — and the page now composes
+ */
+
+/*
  * those (PanelStack as a panel Col since #746); the chip components the first
  * extraction leaned on were retired in the dedupe, so the page's chip-shaped
  * actions render as Buttons. The pass is a refactor, not a redesign; the
@@ -207,6 +255,9 @@ const pageCopy = {
  * each small and deliberate:
  *
  * - The description renders through Text's body variant (theme foreground ink; it
+ */
+
+/*
  *   was a fixed gray step).
  * - The overview Delete action renders as a danger-variant Button (it rendered
  *   danger7 ink).
@@ -214,6 +265,9 @@ const pageCopy = {
  *   were a 48×40 Button with the glyph as a child — the glyph now crosses as
  *   the button's icon slot, in the button's own label ink at its standard glyph
  *   size).
+ */
+
+/*
  * - The transient action message renders through StatusMessage, mounted
  *   unconditionally so its polite live region announces the change (#318); the
  *   pass first rendered it as a conditional static centered line, which never
@@ -221,6 +275,9 @@ const pageCopy = {
  * - Panel block separations are the panel Col's 16px rhythm: the servings → scale
  *   separation (12px) and the missing-ingredients hint's offset (12px)
  *   normalize to it, as does the last cook-log entry's trailing separation (a
+ */
+
+/*
  *   per-entry bottom padding on top of the panel's own — the panel's padding
  *   now provides it, as parents own separation in this system).
  *
@@ -228,6 +285,9 @@ const pageCopy = {
  * presentation-only:
  *
  * - The instructions section's steps render flat in the numeral presentation
+ */
+
+/*
  *   (#721 fidelity round): no active card wash at all — an orange numeral and
  *   period beside the body text.
  * - Stale-rating hints left with the ratings card (#1067): the hero overlay is
@@ -235,6 +295,9 @@ const pageCopy = {
  * - The hero image frame's shape is the image's own aspect ratio (#721), measured
  *   and clamped inside Thumbnail's hero variant; the loading skeleton's hero
  *   bone holds the same fallback 4:3 shape.
+ */
+
+/*
  * - A hero image the host is still producing (#1068) renders as a skeleton bone
  *   in the hero slot while the overview's `isImagePending` is set and no image
  *   URL has arrived: the bone holds the HOST-supplied `imageAspectRatio` (the
@@ -242,6 +305,9 @@ const pageCopy = {
  *   so no generation ratio is baked in here), or the hero frame's existing
  *   fallback shape when the host supplies none. The arrived image renders
  *   through Thumbnail with the same supplied ratio, so skeleton and image share
+ */
+
+/*
  *   one box and the swap shifts nothing. No lineHeight is set anywhere in this
  *   file (the #162 rule).
  */
@@ -498,6 +564,9 @@ export type RecipeDetailPageOverviewProps = {
    * `onTweakManuallyPress` precedent below: it creates a version, then
    * navigates), so it crosses as a press callback, not an href, and the host
    * does not pre-create drafts. It renders the same "Edit draft" button as
+   */
+
+/*
    * `editDraftHref`, only when provided AND there is no `editDraftHref` (an
    * existing draft opens through the href form instead). The host composes
    * visibility — it passes this callback only when the displayed version allows
@@ -849,6 +918,7 @@ type RecipeDetailPageOwnerReadyProps = {
 // non-owner or a signed-out visitor — sees the public treatment:
 // the shared overview / ingredients / instructions panels, the
 // hero ratings overlay, and comments when present — and no CTA
+
 // bar (#974: removed altogether). No
 // account data in the view-model, no version picker, no
 // lifecycle/sharing/cook-history/nutrition sections. The section
@@ -1089,19 +1159,22 @@ const UNAVAILABLE_MESSAGE = 'This recipe link is invalid or has expired.';
  * the chip components (buttons everywhere), so they render as small Buttons.
  *
  * The tweak controls split on the #248 ruling: "Tweak" navigates, so it is the
+ */
+
+/*
  * primary button's href form; "Tweak manually" is exempt — its primary job is
  * the mutation (create the draft, then open the editor), so it stays a callback
  * and the host does not pre-create drafts.
  */
-function LifecycleSection({
-  lifecycle,
-  onTweakManuallyPress,
-  tweakAiHref,
-}: {
+const LifecycleSection: FC<{
   lifecycle: RecipeDetailPageLifecycle;
   onTweakManuallyPress: (() => void) | undefined;
   tweakAiHref: string | undefined;
-}) {
+}> = ({
+  lifecycle,
+  onTweakManuallyPress,
+  tweakAiHref,
+}) => {
   if (!lifecycle.isEditable) return null;
   return (
     <ButtonRow>
@@ -1126,7 +1199,7 @@ function LifecycleSection({
       ) : null}
     </ButtonRow>
   );
-}
+};
 
 /**
  * The owner warnings block (#948): the host-supplied heading and lines rendered
@@ -1138,11 +1211,11 @@ function LifecycleSection({
  * inset is the section panels' own `l` inset, so the alert aligns with the
  * overview panel below it.
  */
-function RecipeWarningsAlert({
-  warnings,
-}: {
+const RecipeWarningsAlert: FC<{
   warnings: RecipeDetailPageWarnings | null | undefined;
-}) {
+}> = ({
+  warnings,
+}) => {
   if (!warnings || warnings.lines.length === 0) return null;
   return (
     <Col p="l">
@@ -1153,7 +1226,7 @@ function RecipeWarningsAlert({
       </Alert>
     </Col>
   );
-}
+};
 
 /**
  * The hero ratings overlay (#1067): ONE bare star row the PositionedOverlay
@@ -1163,11 +1236,14 @@ function RecipeWarningsAlert({
  * when they do not, and collapses to a single large gray star when neither
  * exists. The stars carry the dark outline so they read against the photo. The
  * row is one press target when the host supplies a press intent — the personal
+ */
+
+/*
  * intent first, since its press prompts log-a-cook whichever rating is showing
  * (Stephen's PR #1071 comment, 2026-12-06) — and a plain display row
  * otherwise.
  */
-function HeroRatingsOverlay({ratings}: {ratings: RecipeDetailPageRatings}) {
+const HeroRatingsOverlay: FC<{ratings: RecipeDetailPageRatings}> = ({ratings}) => {
   const voice = useVoice();
   const {
     communityRating,
@@ -1209,7 +1285,7 @@ function HeroRatingsOverlay({ratings}: {ratings: RecipeDetailPageRatings}) {
       collapseWhenUnrated
     />
   );
-}
+};
 
 /**
  * The overview header block — ONE implementation for both forms (#1013): hero
@@ -1219,20 +1295,14 @@ function HeroRatingsOverlay({ratings}: {ratings: RecipeDetailPageRatings}) {
  * arrive as the `meta` prop: the owner form composes category + total time +
  * "Serves N" from its overview view-model, the guest form composes the voice
  * object's servings / prep / cook labels with its values (the retired
+ */
+
+/*
  * RecipeOverviewPanel's composition). The section carries no padding — each
  * form's shell insets it (the owner panels' own `l` inset; the guest
  * ScrollShell's inset column).
  */
-function OverviewSection({
-  imageUrl,
-  isImagePending,
-  imageAspectRatio,
-  title,
-  description,
-  attribution,
-  ratings,
-  meta,
-}: {
+const OverviewSection: FC<{
   imageUrl: string | null | undefined;
   isImagePending: boolean | undefined;
   imageAspectRatio: number | undefined;
@@ -1253,7 +1323,16 @@ function OverviewSection({
         prepTimeLabel: string | undefined;
         cookTimeLabel: string | undefined;
       };
-}) {
+}> = ({
+  imageUrl,
+  isImagePending,
+  imageAspectRatio,
+  title,
+  description,
+  attribution,
+  ratings,
+  meta,
+}) => {
   const voice = useVoice();
   const parts =
     meta.kind === 'owner'
@@ -1327,7 +1406,7 @@ function OverviewSection({
       ) : null}
     </Col>
   );
-}
+};
 
 /**
  * The cooking-tip lines (#721 / #918 / #939): each tip as its own centered
@@ -1336,7 +1415,7 @@ function OverviewSection({
  * owner form renders them under Start Cooking (StartCookingPanel), the guest
  * form renders them last (#974).
  */
-function CookingTipLines({labels}: {labels: string[] | undefined}) {
+const CookingTipLines: FC<{labels: string[] | undefined}> = ({labels}) => {
   return (
     <>
       {(labels ?? []).map((tip, index) => (
@@ -1351,7 +1430,7 @@ function CookingTipLines({labels}: {labels: string[] | undefined}) {
       ))}
     </>
   );
-}
+};
 
 /**
  * The Start Cooking block (#721 fidelity round, Stephen's ruling): the in-image
@@ -1360,11 +1439,11 @@ function CookingTipLines({labels}: {labels: string[] | undefined}) {
  * underneath it, italic in the muted-green accent ink. Everything that is not
  * in the visual direction image renders below this block (see DetailsPanel).
  */
-function StartCookingPanel({
-  overview,
-}: {
+const StartCookingPanel: FC<{
   overview: RecipeDetailPageOverviewProps;
-}) {
+}> = ({
+  overview,
+}) => {
   const {cookingHref, cookingTipLabels} = overview;
   return (
     <Col
@@ -1384,7 +1463,7 @@ function StartCookingPanel({
       <CookingTipLines labels={cookingTipLabels} />
     </Col>
   );
-}
+};
 
 /**
  * The servings stepper and scale selector (#73) — the content of the servings &
@@ -1396,11 +1475,11 @@ function StartCookingPanel({
  * Changes report through the ingredients props as before, so ingredient
  * quantities update live behind the sheet; directions text is never rewritten.
  */
-function ServingsScaleControls({
-  view,
-}: {
+const ServingsScaleControls: FC<{
   view: RecipeDetailPageIngredientsProps;
-}) {
+}> = ({
+  view,
+}) => {
   return (
     <>
       <NumberStepper
@@ -1414,7 +1493,7 @@ function ServingsScaleControls({
       <ScaleSelector view={view} />
     </>
   );
-}
+};
 
 /**
  * The scale row (Stephen's PR #1071 review, 2026-12-06): the ½×/1×/2× presets,
@@ -1424,12 +1503,15 @@ function ServingsScaleControls({
  * preset (8 servings of a 4-serving recipe scaled to 32 shows "4×" selected);
  * pressing it re-applies the factor it shows. The + button increments servings
  * by the recipe's base amount, so the factor rises by one (the "4×" above
+ */
+
+/*
  * becomes "5×"). The dynamic button's resting factor starts at 3× — the preset
  * it replaces — and follows every non-preset factor the sheet sees. This
  * composition is page-local: the shared PresetValueSelector keeps its
  * preset-or-custom shape for its other consumers.
  */
-function ScaleSelector({view}: {view: RecipeDetailPageIngredientsProps}) {
+const ScaleSelector: FC<{view: RecipeDetailPageIngredientsProps}> = ({view}) => {
   const factor = Number(view.scaleValue);
   const isPreset = PRESET_SCALE_FACTORS.some(
     preset => Math.abs(factor - preset) < 0.0001,
@@ -1511,7 +1593,7 @@ function ScaleSelector({view}: {view: RecipeDetailPageIngredientsProps}) {
       </Row>
     </Col>
   );
-}
+};
 
 /**
  * The servings badge and its bottom sheet (#1067) — ONE implementation for both
@@ -1521,12 +1603,15 @@ function ScaleSelector({view}: {view: RecipeDetailPageIngredientsProps}) {
  * (Stephen's PR #1071 review, 2026-12-05: the clickable servings control is a
  * badge, not a Button — the DS has no separate ButtonBadge component; Badge's
  * `onPress` form is its clickable form). The sheet's open state is ephemeral
+ */
+
+/*
  * view state held here; the servings and scale values themselves stay
  * host-owned through the ingredients props. The sheet carries no Done button
  * (Stephen's PR #1071 review, 2026-12-06): the scrimmed overlay, a swipe down,
  * or Escape dismisses it, returning focus to the badge.
  */
-function ServingsScaleSheet({view}: {view: RecipeDetailPageIngredientsProps}) {
+const ServingsScaleSheet: FC<{view: RecipeDetailPageIngredientsProps}> = ({view}) => {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -1548,7 +1633,7 @@ function ServingsScaleSheet({view}: {view: RecipeDetailPageIngredientsProps}) {
       </BottomSheet>
     </>
   );
-}
+};
 
 /**
  * The substitutions block — ONE implementation for both forms (#1013): the
@@ -1556,7 +1641,7 @@ function ServingsScaleSheet({view}: {view: RecipeDetailPageIngredientsProps}) {
  * per-ingredient suggestions. Placement is the compositions' (owner: details
  * panel; guest: inside the ingredients section, after the controls).
  */
-function SubstitutionsBlock({view}: {view: RecipeDetailPageIngredientsProps}) {
+const SubstitutionsBlock: FC<{view: RecipeDetailPageIngredientsProps}> = ({view}) => {
   return (
     <>
       {view.loadingSubstitutions ? (
@@ -1574,7 +1659,7 @@ function SubstitutionsBlock({view}: {view: RecipeDetailPageIngredientsProps}) {
       ) : null}
     </>
   );
-}
+};
 
 /**
  * Everything below Start Cooking (#721 fidelity round, Stephen's ruling:
@@ -1583,13 +1668,13 @@ function SubstitutionsBlock({view}: {view: RecipeDetailPageIngredientsProps}) {
  * panel, and the overview's remaining sections (sharing, tags, comments) in
  * their established order.
  */
-function DetailsPanel({
-  overview,
-  ingredients: view,
-}: {
+const DetailsPanel: FC<{
   overview: RecipeDetailPageOverviewProps;
   ingredients: RecipeDetailPageIngredientsProps;
-}) {
+}> = ({
+  overview,
+  ingredients: view,
+}) => {
   const {
     actionMessage,
     onPrintPress,
@@ -1631,6 +1716,16 @@ function DetailsPanel({
     editDraftHref !== undefined ||
     onCreateDraftPress !== undefined ||
     onDeletePress !== undefined;
+
+  const createDraftButton = onCreateDraftPress ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onPress={onCreateDraftPress}
+            >
+              {pageCopy.editDraftLabel}
+            </Button>
+  ) : null;
 
   return (
     <Col
@@ -1674,15 +1769,7 @@ function DetailsPanel({
             >
               {pageCopy.editDraftLabel}
             </Button>
-          ) : onCreateDraftPress ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              onPress={onCreateDraftPress}
-            >
-              {pageCopy.editDraftLabel}
-            </Button>
-          ) : null}
+          ) : createDraftButton}
           {onDeletePress ? (
             <Button
               variant="danger"
@@ -1713,7 +1800,7 @@ function DetailsPanel({
       {comments}
     </Col>
   );
-}
+};
 
 // ---------------------------------------------------------------------------
 // Ingredients section.
@@ -1727,14 +1814,17 @@ function DetailsPanel({
  * ingredients toggle follows the label in focus order and expands a preview
  * region of those lines directly under the row; the toggle's accessible name
  * names the component, and the region renders only while expanded. The expanded
+ */
+
+/*
  * state is ephemeral view state, held here like the servings sheet's open
  * state.
  */
-function RecipeReferenceRow({
-  ingredient,
-}: {
+const RecipeReferenceRow: FC<{
   ingredient: RecipeDetailPageIngredient;
-}) {
+}> = ({
+  ingredient,
+}) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const children = ingredient.componentChildren ?? [];
   const hasPreview = children.length > 0;
@@ -1779,7 +1869,7 @@ function RecipeReferenceRow({
       ) : null}
     </Col>
   );
-}
+};
 
 /**
  * The ingredients section — ONE implementation for both forms (#1013): the
@@ -1789,17 +1879,20 @@ function RecipeReferenceRow({
  * `withSubstitutions`); the owner form renders it in its details panel below
  * Start Cooking (#721). The servings/scale controls are NOT here (#1067): they
  * live in the bottom sheet the Ingredients heading's pill opens
+ */
+
+/*
  * (ServingsScaleSheet), in both forms. The section takes no heading or padding
  * — each form's composition supplies them.
  */
 
-function IngredientRow({
-  view,
-  ingredient,
-}: {
+const IngredientRow: FC<{
   view: RecipeDetailPageIngredientsProps;
   ingredient: RecipeDetailPageIngredientsProps['ingredients'][number];
-}) {
+}> = ({
+  view,
+  ingredient,
+}) => {
   if (ingredient.kind === 'heading') {
     return <Text variant="strong">{ingredient.label}</Text>;
   }
@@ -1821,7 +1914,7 @@ function IngredientRow({
         : {})}
     />
   );
-}
+};
 
 /**
  * An ingredient row's trailing note (#1248): the host's `trailingNote` and the
@@ -1840,13 +1933,13 @@ function ingredientTrailingNote(
   );
 }
 
-function IngredientsSection({
-  ingredients: view,
-  withSubstitutions = false,
-}: {
+const IngredientsSection: FC<{
   ingredients: RecipeDetailPageIngredientsProps;
   withSubstitutions?: boolean;
-}) {
+}> = ({
+  ingredients: view,
+  withSubstitutions = false,
+}) => {
   const hasMissing = view.ingredients.some(ingredient => ingredient.isMissing);
   return (
     <Col gap="l">
@@ -1865,7 +1958,7 @@ function IngredientsSection({
       {withSubstitutions ? <SubstitutionsBlock view={view} /> : null}
     </Col>
   );
-}
+};
 
 // ---------------------------------------------------------------------------
 // Instructions section. The active step is ephemeral view state,
@@ -1873,13 +1966,13 @@ function IngredientsSection({
 // first step active by default).
 // ---------------------------------------------------------------------------
 
-function InstructionGroupCol({
-  heading,
-  steps,
-}: {
+const InstructionGroupCol: FC<{
   heading: RecipeDetailPageInstruction | null;
   steps: {id: string; label: string; body: string; number: number; title: string | null}[];
-}) {
+}> = ({
+  heading,
+  steps,
+}) => {
   return (
     <Col gap="s">
       {heading ? <Text variant="strong">{heading.body}</Text> : null}
@@ -1891,7 +1984,7 @@ function InstructionGroupCol({
       ) : null}
     </Col>
   );
-}
+};
 
 /**
  * The instructions section — ONE implementation for both forms (#1013): the
@@ -1902,11 +1995,11 @@ function InstructionGroupCol({
  * composed here — labels are caller-voiced copy (#747). The section takes no
  * heading or padding — each form's composition supplies them.
  */
-function InstructionsSection({
-  instructions,
-}: {
+const InstructionsSection: FC<{
   instructions: RecipeDetailPageInstruction[];
-}) {
+}> = ({
+  instructions,
+}) => {
   const sorted = [...instructions].sort((a, b) => a.stepNumber - b.stepNumber);
   // Grouped instructions (#1081): heading rows render as a
   // section heading above each run of steps. Display
@@ -1956,7 +2049,7 @@ function InstructionsSection({
       })}
     </Col>
   );
-}
+};
 
 // ---------------------------------------------------------------------------
 // History section (version rows + cook logs + the form slot).
@@ -1967,13 +2060,13 @@ function InstructionsSection({
 // generated per render (the CheckboxSelectList convention).
 const LOADING_COOK_LOG_KEYS = ['loading-1', 'loading-2', 'loading-3'] as const;
 
-function VersionHistoryRow({
-  version,
-  versionHistory,
-}: {
+const VersionHistoryRow: FC<{
   version: RecipeDetailPageVersionHistoryProps['versions'][number];
   versionHistory: RecipeDetailPageVersionHistoryProps;
-}) {
+}> = ({
+  version,
+  versionHistory,
+}) => {
   const detail = version.changeSummary ?? version.dateLabel ?? null;
   const label = detail
     ? `v${version.versionNumber} — ${detail}`
@@ -2000,7 +2093,7 @@ function VersionHistoryRow({
       ) : null}
     </Col>
   );
-}
+};
 
 /**
  * The version rows of the history section (#936): one row per version, newest
@@ -2012,11 +2105,11 @@ function VersionHistoryRow({
  * without actions). Pressing Restore reports the version id — the host opens
  * `restoreConfirmation` and restores from its `onConfirm`.
  */
-function VersionHistoryRows({
-  versionHistory,
-}: {
+const VersionHistoryRows: FC<{
   versionHistory: RecipeDetailPageVersionHistoryProps;
-}) {
+}> = ({
+  versionHistory,
+}) => {
   const sorted = [...versionHistory.versions].sort(
     (a, b) => b.versionNumber - a.versionNumber,
   );
@@ -2032,15 +2125,15 @@ function VersionHistoryRows({
       ))}
     </>
   );
-}
+};
 
-function HistoryPanel({
-  history,
-  versionHistory,
-}: {
+const HistoryPanel: FC<{
   history: RecipeDetailPageHistoryProps;
   versionHistory: RecipeDetailPageVersionHistoryProps | null | undefined;
-}) {
+}> = ({
+  history,
+  versionHistory,
+}) => {
   if (history.loading) {
     // Loading (#278, tranche 4): the heading stays and the
     // entries render as exactly 3 dummy LogEntryCards in their
@@ -2140,7 +2233,7 @@ function HistoryPanel({
       )}
     </Col>
   );
-}
+};
 
 // ---------------------------------------------------------------------------
 // Form discrimination (#757).
@@ -2166,11 +2259,14 @@ function isGuestReadyProps(
  * model): on native the frame's `flex: 1` (Col's grow shrink) fills the bounded
  * frame BigFooterShell's "content" mode provides; on web the document scrolls
  * the whole page, so the frame renders as a plain growing surface column (grow
+ */
+
+/*
  * only) — `flex: 1`'s zero basis collapsed it inside BigFooterShell's unbounded
  * space-between column, leaving the footer at the viewport's bottom edge while
  * the content overflowed past it (PR #556's audit).
  */
-function RecipeDetailFrame({children}: {children: ReactNode}) {
+const RecipeDetailFrame: FC<{children: ReactNode}> = ({children}) => {
   if (isWeb) {
     return (
       <Col
@@ -2190,7 +2286,7 @@ function RecipeDetailFrame({children}: {children: ReactNode}) {
       {children}
     </Col>
   );
-}
+};
 
 // ---------------------------------------------------------------------------
 // The page.
@@ -2206,7 +2302,7 @@ function RecipeDetailFrame({children}: {children: ReactNode}) {
  * through BigFooterShell. Controlled — see the file header for the contract,
  * the slot design, and the layout decisions.
  */
-export function RecipeDetailPage(props: RecipeDetailPageProps) {
+export const RecipeDetailPage: FC<RecipeDetailPageProps> = props => {
   if (props.state === 'loading') {
     // Loading (#278, tranche 4): the skeleton composition in
     // the header's States note — the ready layout's sections
@@ -2333,6 +2429,7 @@ export function RecipeDetailPage(props: RecipeDetailPageProps) {
     // landmark (#366/#473), at the standard 1200px page measure
     // (#974 — ScrollShell's "page" measure replaces the 768px
     // legacy cap). The #974 reevaluation composition: NO CTA
+
     // card anywhere (Stephen removed it altogether), the tag
     // row below the instructions (owner parity), the numeral
     // instructions presentation, the ratings as a hero overlay
@@ -2486,4 +2583,4 @@ export function RecipeDetailPage(props: RecipeDetailPageProps) {
       ) : null}
     </BigFooterShell>
   );
-}
+};

@@ -4,6 +4,7 @@
  * not exported from @spudly/ui's widgets barrel in 20.0.0. Behavior preserved
  * verbatim from the DS source.
  */
+import type {FC} from 'react';
 import {Col} from '@spudly/ui/widgets';
 import {tokens} from '@spudly/ui/tokens';
 import {Icon, type IconComponentProps, type IconElement} from '@spudly/ui/icons';
@@ -16,9 +17,9 @@ const minusCircleElements: IconElement[] = [
   {kind: 'line', x1: '8', y1: '12', x2: '16', y2: '12'},
 ];
 
-function MinusCircleIcon(props: IconComponentProps) {
+const MinusCircleIcon: FC<IconComponentProps> = props => {
   return <Icon elements={minusCircleElements} {...props} />;
-}
+};
 
 /** Feather plus-circle element data (feathericons/feather, MIT) — copied from the DS PlusCircleIcon. */
 const plusCircleElements: IconElement[] = [
@@ -27,9 +28,9 @@ const plusCircleElements: IconElement[] = [
   {kind: 'line', x1: '8', y1: '12', x2: '16', y2: '12'},
 ];
 
-function PlusCircleIcon(props: IconComponentProps) {
+const PlusCircleIcon: FC<IconComponentProps> = props => {
   return <Icon elements={plusCircleElements} {...props} />;
-}
+};
 
 /**
  * One circled step button (the `circledOutlineButtons` form):
@@ -39,16 +40,14 @@ function PlusCircleIcon(props: IconComponentProps) {
  * (PR #1071 review, 2026-12-05). Press handling mirrors the
  * RatingStars press form: the handler cancels the event's
  * default, and the target is keyboard-operable on web (a focus
+ */
+
+/*
  * stop with Enter/Space activation, no held-key repeats). A
  * disabled step (at the min/max bound, or a disabled stepper)
  * dims and never activates.
  */
-export function CircledStepButton({
-  direction,
-  disabled,
-  accessibilityLabel,
-  onPress,
-}: {
+export const CircledStepButton: FC<{
   /** Which step this button performs: "decrease" renders the minus-circle glyph, "increase" the plus-circle glyph. */
   direction: "decrease" | "increase";
   /** Whether the step is unavailable (a disabled stepper, or the value already at the bound this direction steps toward): the button dims, leaves the tab order, and never activates. */
@@ -57,7 +56,12 @@ export function CircledStepButton({
   accessibilityLabel: string;
   /** Called when the button is pressed or activated with Enter/Space; never called while `disabled`. */
   onPress: () => void;
-}) {
+}> = ({
+  direction,
+  disabled,
+  accessibilityLabel,
+  onPress,
+}) => {
   const handlePress = (event: { preventDefault: () => void }) => {
     event.preventDefault();
     if (!disabled) {
@@ -97,5 +101,5 @@ export function CircledStepButton({
       <Glyph size={36} color={tokens.colors.gray.gray10} />
     </Col>
   );
-}
+};
 

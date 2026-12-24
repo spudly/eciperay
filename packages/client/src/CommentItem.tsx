@@ -1,3 +1,4 @@
+import type {FC} from 'react';
 import {
   Row,
   Col,
@@ -78,11 +79,14 @@ export type CommentItemProps = {
  * presses through the callbacks. Save disables while an update is pending or
  * the draft is blank. The actions render as ghost Buttons (#464, retiring
  * TextAction), so they are real buttons — keyboard-focusable and
+ */
+
+/*
  * Enter/Space-operable on web. The stale marker is a ⚠ glyph whose accessible
  * name is `staleHintLabel` (the design system has no icon set; the glyph is
  * decorative next to the author name and the label carries its meaning).
  */
-export function CommentItem({
+export const CommentItem: FC<CommentItemProps> = ({
   authorName,
   body,
   isStale = false,
@@ -99,7 +103,7 @@ export function CommentItem({
   onSaveEdit,
   onDelete,
   loading = false,
-}: CommentItemProps) {
+}) => {
   const voice = useVoice();
   const showSkeleton = useLoadingScope(loading);
   const saveDisabled = isUpdatePending || !editDraft.trim();
@@ -108,12 +112,7 @@ export function CommentItem({
   // render as inert text skeletons (Stephen on #551: a ghost
   // button has no fill to skeletonize, so its label becomes a
   // text bone) instead of dropping out.
-  const actionsRow =
-    canEdit || canDelete ? (
-      <Col>
-        <Spacer y="s" />
-        <Row gap="m">
-          {canEdit ? (
+  const editAction = canEdit ? (
             isEditing ? (
               <>
                 <Button
@@ -148,7 +147,14 @@ export function CommentItem({
                 {voice.commentItem.editLabel}
               </Button>
             )
-          ) : null}
+  ) : null;
+
+  const actionsRow =
+    canEdit || canDelete ? (
+      <Col>
+        <Spacer y="s" />
+        <Row gap="m">
+          {editAction}
           {canDelete ? (
             <Button
               ghost
@@ -256,4 +262,4 @@ export function CommentItem({
       <Spacer y="m" />
     </Col>
   );
-}
+};

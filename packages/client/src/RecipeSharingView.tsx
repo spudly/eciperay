@@ -1,3 +1,4 @@
+import type {FC} from 'react';
 import {useLoadingScope} from '@spudly/ui/contexts';
 import {
   ButtonRow,
@@ -141,6 +142,9 @@ export type RecipeSharingViewProps = {
    * sm), the warning and consent rows as bones in their slots when they would
    * render, and the Save, share-link, and permalink Buttons kept inside the
    * Card's loading scope so they render as inert skeletons when their blocks
+   */
+
+/*
    * would render — their hint and URL lines as text bones. No real URLs,
    * values, or selections show. An enclosing composite's LoadingScope can also
    * put the view into this state without prop-drilling.
@@ -156,6 +160,9 @@ export type RecipeSharingViewProps = {
  * no longer import Card / Button / TextLink / Text to build the panel
  * themselves (the eciperay audit's coverage disposition for those specifiers).
  *
+ */
+
+/*
  * Every mutation and all URL building stay with the caller: the view receives
  * the selection, the consent flag, and the composed URLs as data, and reports
  * intents. Save disables while a mutation is pending or while required consent
@@ -163,7 +170,7 @@ export type RecipeSharingViewProps = {
  * holds; the consent state machine itself (grants, withdrawals, forced
  * re-consent) is the host's.
  */
-export function RecipeSharingView({
+export const RecipeSharingView: FC<RecipeSharingViewProps> = ({
   title: titleProp,
   options,
   value,
@@ -190,7 +197,7 @@ export function RecipeSharingView({
   onCopyPermalink,
   copyPermalinkLabel: copyPermalinkLabelProp,
   loading = false,
-}: RecipeSharingViewProps) {
+}) => {
   const voice = useVoice();
   const title = titleProp ?? voice.recipeSharingView.title;
   const consentLabel = consentLabelProp ?? voice.recipeSharingView.consentLabel;
@@ -208,6 +215,22 @@ export function RecipeSharingView({
   const copyPermalinkLabel =
     copyPermalinkLabelProp ?? voice.recipeSharingView.copyPermalinkLabel;
   const showSkeleton = useLoadingScope(loading);
+  const consentDescriptionNode = Array.isArray(consentDescription)
+                  ? consentDescription.map((span, index) =>
+                      span.type === 'link' ? (
+                        <TextLink
+                          key={index}
+                          href={span.href}
+                        >
+                          {span.label}
+                        </TextLink>
+                      ) : (
+                        span.text
+                      ),
+                    )
+                  : consentDescription
+  ;
+
   return (
     <Card
       variant="bordered"
@@ -272,22 +295,7 @@ export function RecipeSharingView({
           ) : (
             <CheckboxField
               label={consentLabel}
-              description={
-                Array.isArray(consentDescription)
-                  ? consentDescription.map((span, index) =>
-                      span.type === 'link' ? (
-                        <TextLink
-                          key={index}
-                          href={span.href}
-                        >
-                          {span.label}
-                        </TextLink>
-                      ) : (
-                        span.text
-                      ),
-                    )
-                  : consentDescription
-              }
+              description={consentDescriptionNode}
               checked={consentChecked}
               onCheckedChange={onConsentCheckedChange}
               disabled={pending}
@@ -381,4 +389,4 @@ export function RecipeSharingView({
       </Col>
     </Card>
   );
-}
+};

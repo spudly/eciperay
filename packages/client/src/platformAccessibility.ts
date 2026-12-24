@@ -70,36 +70,41 @@ const webRoleByNativeRole: Record<string, Role> = {
   imagebutton: 'button',
 };
 
-/**
- * Translate React Native accessibility props to the current platform's prop set
- * (#235).
- *
- * Tamagui's web renderer does NOT do this mapping: it passes unknown props
- * straight to the DOM, so a component that forwards `accessibilityLabel` /
- * `accessibilityState` / `accessibilityRole` to a Tamagui element renders
- * `accessibilitylabel="…"`, `accessibilitystate="[object Object]"`, and
- * `accessibilityrole="…"` as raw HTML attributes on web — no `aria-label`, so
- * the element has NO accessible name (a hidden BlankWord's button was an
- * unnamed button to screen readers and to role+name queries). Native is
- * unaffected: the RN props are the correct props there.
- *
- * On web this returns the ARIA equivalents and drops the RN-only props:
- * `accessibilityLabel` → `aria-label`, `accessibilityLabelledBy` →
- * `aria-labelledby`, `accessibilityRole` → `role`, each `accessibilityState`
- * field → its `aria-*` counterpart (`disabled` → `aria-disabled`, `selected` →
- * `aria-selected`, `checked` → `aria-checked`, `busy` → `aria-busy`, `expanded`
- * → `aria-expanded`), `accessibilityValue` → `aria-valuemin` / `aria-valuemax`
- * / `aria-valuenow` / `aria-valuetext`, `accessibilityLiveRegion` → `aria-live`
- * (`"none"` → `"off"`), and `accessibilityElementsHidden` → `aria-hidden`.
- * `accessibilityHint` and `accessible` have no ARIA equivalent expressible as a
- * bare attribute (a hint would need a described-by target element), so they are
- * dropped on web only. A caller-supplied ARIA prop or `role` always wins over
- * the translated RN prop.
- *
- * On native the input is returned unchanged: the RN props are correct there,
- * and caller ARIA props pass through exactly as they did before this helper
- * existed (Tamagui's native renderer translates the ones it knows).
- */
+//
+// Translate React Native accessibility props to the current platform's prop set
+// (#235).
+//
+// Tamagui's web renderer does NOT do this mapping: it passes unknown props
+// straight to the DOM, so a component that forwards `accessibilityLabel` /
+// `accessibilityState` / `accessibilityRole` to a Tamagui element renders
+// `accessibilitylabel="…"`, `accessibilitystate="[object Object]"`, and
+// `accessibilityrole="…"` as raw HTML attributes on web — no `aria-label`, so
+
+//
+// the element has NO accessible name (a hidden BlankWord's button was an
+// unnamed button to screen readers and to role+name queries). Native is
+// unaffected: the RN props are the correct props there.
+//
+// On web this returns the ARIA equivalents and drops the RN-only props:
+// `accessibilityLabel` → `aria-label`, `accessibilityLabelledBy` →
+// `aria-labelledby`, `accessibilityRole` → `role`, each `accessibilityState`
+// field → its `aria-*` counterpart (`disabled` → `aria-disabled`, `selected` →
+
+//
+// `aria-selected`, `checked` → `aria-checked`, `busy` → `aria-busy`, `expanded`
+// → `aria-expanded`), `accessibilityValue` → `aria-valuemin` / `aria-valuemax`
+// / `aria-valuenow` / `aria-valuetext`, `accessibilityLiveRegion` → `aria-live`
+// (`"none"` → `"off"`), and `accessibilityElementsHidden` → `aria-hidden`.
+// `accessibilityHint` and `accessible` have no ARIA equivalent expressible as a
+// bare attribute (a hint would need a described-by target element), so they are
+// dropped on web only. A caller-supplied ARIA prop or `role` always wins over
+// the translated RN prop.
+
+//
+//
+// On native the input is returned unchanged: the RN props are correct there,
+// and caller ARIA props pass through exactly as they did before this helper
+// existed (Tamagui's native renderer translates the ones it knows).
 function setTranslated<K extends keyof PlatformAccessibilityProps>(
   translated: PlatformAccessibilityProps,
   key: K,

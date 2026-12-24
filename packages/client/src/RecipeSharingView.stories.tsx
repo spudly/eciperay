@@ -14,6 +14,10 @@ const meta: Meta<typeof RecipeSharingView> = {
 export default meta;
 type Story = StoryObj<typeof RecipeSharingView>;
 
+const noop = () => {
+  /* noop */
+};
+
 export const Default: Story = {
   args: {
     options: [
@@ -21,6 +25,6 @@ export const Default: Story = {
       {value: 'public', label: 'Public'},
     ],
     value: 'private',
-    onValueChange: () => undefined,
+    onValueChange: noop,
   },
 };

@@ -4,6 +4,7 @@
  * the host copies it with its only host consumer, behavior preserved verbatim
  * from the DS source.
  */
+import type {FC} from 'react';
 import {Col, Row, Text} from '@spudly/ui/widgets';
 import {tokens} from '@spudly/ui/tokens';
 import {Svg, Text as SvgText} from 'react-native-svg';
@@ -58,12 +59,15 @@ type RatingStarsBase = {
  * rendered output (an SVG path renders no character at
  * all, which is what hid the outlined stars from the
  * pages' rendered-output star counts — the RecipeDetail
+ * way the plain text glyph centers in its row. */
+
+/*
  * #1067 tests count ★ in the SSR HTML and saw 0 outlined
  * stars when this glyph was a path). The baseline sits
  * at 0.82 of the box so the glyph's ink, which hangs
  * from the baseline, centers in the square SVG box the
  * way the plain text glyph centers in its row. */
-function OutlinedStarGlyph({ size, fill }: { size: RatingStarsSize; fill: string }) {
+const OutlinedStarGlyph: FC<{ size: RatingStarsSize; fill: string }> = ({ size, fill }) => {
   const px = STAR_FONT_SIZES[size];
   return (
     <Svg width={px} height={px} aria-hidden>
@@ -82,7 +86,7 @@ function OutlinedStarGlyph({ size, fill }: { size: RatingStarsSize; fill: string
       </SvgText>
     </Svg>
   );
-}
+};
 
 export type RatingStarsProps =
   | (RatingStarsBase & { onPress?: undefined; accessibilityLabel?: string | undefined })
@@ -96,6 +100,9 @@ export type RatingStarsProps =
  * stars fill by rounding to the nearest whole star. No
  * lineHeight is set on the glyphs (the #162 containment rule).
  *
+ */
+
+/*
  * With `onPress` the stars become the button for an action on
  * the rated item — a list row whose rating is its log-cook
  * control is the shape this serves. A rated item renders its
@@ -103,6 +110,9 @@ export type RatingStarsProps =
  * unfilled star, no text — one glyph, same tone. The press
  * handler cancels the click's default action before firing:
  * the control typically renders inside a link (a row's text
+ */
+
+/*
  * target), and on web the platform press handling stops the
  * click's propagation but does not cancel its default, so
  * without the cancellation the wrapping anchor would also
@@ -110,11 +120,14 @@ export type RatingStarsProps =
  * target wins the responder. The button form requires its
  * accessible name in the type (the stars alone would announce
  * as a rating, not as the action they trigger), and it is
+ */
+
+/*
  * keyboard-operable on web: a focus stop with Enter/Space
  * activation (the CardRow pattern — a plain stack with onPress
  * is not a tab stop).
  */
-export function RatingStars(props: RatingStarsProps) {
+export const RatingStars: FC<RatingStarsProps> = props => {
   if (!props.onPress) {
     const size = props.size ?? "md";
     const unrated =
@@ -168,18 +181,18 @@ export function RatingStars(props: RatingStarsProps) {
       )}
     </Col>
   );
-}
+};
 
 /** The five glyphs themselves, filled by the rounded rating. */
-function RatingStarRow({
-  rating,
-  size,
-  outlined,
-}: {
+const RatingStarRow: FC<{
   rating?: number | null | undefined;
   size: RatingStarsSize;
   outlined?: boolean | undefined;
-}) {
+}> = ({
+  rating,
+  size,
+  outlined,
+}) => {
   const filled =
     rating !== null && rating !== undefined && rating > 0
       ? Math.min(5, Math.max(1, Math.round(rating)))
@@ -207,4 +220,4 @@ function RatingStarRow({
       )}
     </Row>
   );
-}
+};

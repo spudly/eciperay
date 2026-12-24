@@ -1,3 +1,4 @@
+import type {FC} from 'react';
 import {
   Row,
   Col,
@@ -39,6 +40,7 @@ export type LogEntryCardProps = {
    * optionals — the runtime contract is unchanged.)
    */
   onDeletePress?: () => void;
+  /** Accessible name for the delete button, entry-specific like the label paired with the callback above. */
   deleteAccessibilityLabel?: string;
 };
 /**
@@ -49,14 +51,14 @@ export type LogEntryCardProps = {
  * internal rhythm; its separation from sibling entries is the parent stack's.
  * All content is caller-supplied, so the card serves any app's logs.
  */
-export function LogEntryCard({
+export const LogEntryCard: FC<LogEntryCardProps> = ({
   dateLabel,
   starRating,
   notes,
   onDeletePress,
   deleteAccessibilityLabel,
   loading = false,
-}: LogEntryCardProps) {
+}) => {
   const showSkeleton = useLoadingScope(loading);
   // The delete slot is one slot in both states: while loading
   // it renders inside the loading scope, where the Button
@@ -168,4 +170,4 @@ export function LogEntryCard({
       {deleteAction}
     </Col>
   );
-}
+};
