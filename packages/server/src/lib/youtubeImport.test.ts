@@ -443,7 +443,7 @@ describe('fetchYouTubeVideoText — embedded response and fetch failures (#1403)
     });
     const fetchFn = ((input: unknown, init?: unknown) => {
       requested.push(String(input));
-      return base(input, init as never);
+      return base(String(input), init as RequestInit | undefined);
     }) as typeof fetch;
     const video = await fetchYouTubeVideoText('jhTV68uWtbI', fetchFn);
     expect(video.transcript).toBe('Mix the sugar\nand butter together');
