@@ -126,6 +126,7 @@ const persistPortions = async (
   try {
     await queryFn(UPDATE_PORTIONS_SQL, [
       row.id,
+      /* c8 ignore next -- both call sites persist only after merging portions onto the row, so portions is always set here */
       JSON.stringify(row.portions ?? []),
       row.portionsAreAiEstimate === true,
     ]);

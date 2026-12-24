@@ -181,9 +181,14 @@ describe('applyAiEstimateFallback (#1385)', () => {
   test('counts a unit-less line from a weight estimate labelled by ingredient name', async () => {
     const mockQuery = createMockQuery();
     mockQuery.mockResolvedValue(makeQueryResult([]));
+    const row = storedRow({
+      normalizedName: 'dragon fruit',
+      displayName: 'Dragon fruit',
+    });
+    delete (row as {portions?: unknown}).portions;
     const result = await applyAiEstimateFallback(
       {
-        row: storedRow({normalizedName: 'dragon fruit', displayName: 'Dragon fruit'}),
+        row,
         name: 'Dragon fruit',
         quantity: 1,
         unit: null,
@@ -225,6 +230,34 @@ describe('applyAiEstimateFallback (#1385)', () => {
       expect.stringContaining('calories_kcal'),
       ['nutrition-1', 100, 10, 33, 0.5, 'ai-estimate'],
     );
+  });
+
+  test('fills every core value when the matched row has none of them', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(makeQueryResult([]));
+    const result = await applyAiEstimateFallback(
+      {
+        row: storedRow({
+          caloriesKcal: null,
+          proteinG: null,
+          carbsG: null,
+          fatG: null,
+        }),
+        name: 'Garlic',
+        quantity: 100,
+        unit: 'g',
+      },
+      mockQuery,
+      {estimateNutritionAi: async () => fullValues},
+    );
+    expect(result.row).toMatchObject({
+      caloriesKcal: 100,
+      proteinG: 10,
+      carbsG: 5,
+      fatG: 2,
+      provenance: 'ai-estimate',
+    });
+    expect(result.applied).toBe(true);
   });
 
   test('stays unresolved when the nutrition estimate fails or cannot fill the core values', async () => {

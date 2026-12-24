@@ -468,6 +468,34 @@ describe('fetchPerIngredientNutrition (#1285)', () => {
     ]);
   });
 
+  test('reads the lowercased portionsAiEstimate alias when the driver lowercases it (#1385)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(
+      makeQueryResult([
+        {
+          id: 'i-garlic',
+          kind: 'ingredient',
+          name: 'Garlic',
+          quantity: 3,
+          unit: 'cloves',
+          calorieskcal: 149,
+          carbsg: 33,
+          fiberg: 2,
+          portions: [{label: '1 clove', grams: 3}],
+          portionsaiestimate: true,
+        },
+      ] as never),
+    );
+    const rows = await fetchPerIngredientNutrition(
+      'version-1',
+      1,
+      mockQuery as never,
+    );
+    expect(rows).toEqual([
+      {ingredientId: 'i-garlic', counted: true, calories: 13, netCarbsG: 2.8},
+    ]);
+  });
+
   test('reads camelCase aliases when the driver preserves them', async () => {
     const mockQuery = createMockQuery();
     mockQuery.mockResolvedValue(
