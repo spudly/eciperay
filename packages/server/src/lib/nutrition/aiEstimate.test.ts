@@ -3,6 +3,7 @@ import {anthropicCreateSpy, nockAnthropicMessage} from '../../test/mockNockAnthr
 import {
   estimateIngredientNutritionFromAi,
   estimateIngredientPortionsFromAi,
+  estimateIngredientWeightFromAi,
   toAiEstimateRow,
 } from './aiEstimate.js';
 
@@ -129,5 +130,37 @@ describe('estimateIngredientPortionsFromAi (#1279, #1285 tranche 3)', () => {
     await expect(
       estimateIngredientPortionsFromAi('saffron'),
     ).resolves.toEqual([]);
+  });
+});
+
+describe('estimateIngredientWeightFromAi (#1385)', () => {
+  test('asks for the total gram weight of the stated quantity and returns it', async () => {
+    nockAnthropicMessage(
+      JSON.stringify({grams: 60, disclaimer: 'Estimated.'}),
+    );
+    await expect(
+      estimateIngredientWeightFromAi('parsley', 2, 'bunches'),
+    ).resolves.toBe(60);
+    const call = anthropicCreateSpy.mock.calls.at(-1) as unknown as [
+      {messages: {content: string}[]},
+    ];
+    expect(call[0].messages[0]?.content).toContain(
+      'Estimate the total gram weight of 2 bunches of the ingredient "parsley"',
+    );
+  });
+
+  test('omits the unit phrase for a unit-less quantity', async () => {
+    nockAnthropicMessage(
+      JSON.stringify({grams: 330, disclaimer: 'Estimated.'}),
+    );
+    await expect(
+      estimateIngredientWeightFromAi('dragon fruit', 1, null),
+    ).resolves.toBe(330);
+    const call = anthropicCreateSpy.mock.calls.at(-1) as unknown as [
+      {messages: {content: string}[]},
+    ];
+    expect(call[0].messages[0]?.content).toContain(
+      'Estimate the total gram weight of 1 of the ingredient "dragon fruit"',
+    );
   });
 });

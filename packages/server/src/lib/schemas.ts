@@ -403,6 +403,12 @@ export const AiIngredientPortionsResponseSchema = z.object({
   disclaimer: z.string(),
 });
 
+/** Total gram weight of ONE stated quantity of an ingredient — the #1385 AI weight fallback. */
+export const AiIngredientWeightResponseSchema = z.object({
+  grams: z.number().positive(),
+  disclaimer: z.string(),
+});
+
 export const AiNutritionResponseSchema = z.object({
   calories: z.number().nonnegative(),
   proteinG: z.number().nonnegative(),
