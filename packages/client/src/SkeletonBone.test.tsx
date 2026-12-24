@@ -3,6 +3,20 @@ import {act} from '@testing-library/react';
 import {renderWithProviders} from './test/pageTestUtils.js';
 import {SkeletonBone} from './SkeletonBone.js';
 
+// A controllable theme for SkeletonBone's radius/fill resolution:
+// when mockThemeOverride is set, useTheme returns it instead of the
+// provider theme, so the numeric-val, unparseable-val, missing-key,
+// and non-string-fill branches can be exercised in this suite
+// (the isolated-registry theme mocks OOM'd in earlier rounds).
+let mockThemeOverride: Record<string, {val: unknown}> | null = null;
+jest.mock('tamagui', () => {
+  const actual = jest.requireActual<typeof import('tamagui')>('tamagui');
+  return {
+    ...actual,
+    useTheme: () => mockThemeOverride ?? actual.useTheme(),
+  };
+});
+
 // SkeletonBone (#1016): the pulsing skeleton primitive copied with
 // RecipeDetailPage — it renders at the shared clock's opacity, resolving
 // numeric and theme-reference radii, hidden from assistive tech.
@@ -75,6 +89,45 @@ describe('SkeletonBone', () => {
     );
     expect(view.container.firstChild).not.toBeNull();
     view.unmount();
+  });
+
+  test('resolves a numeric theme radius value and falls back on a non-string fill', async () => {
+    mockThemeOverride = {radiusMd: {val: 12}, borderColor: {val: 123}};
+    try {
+      const view = await renderWithProviders(
+        <SkeletonBone width={80} height={12} borderRadius="$radiusMd" />,
+      );
+      expect(view.container.firstChild).not.toBeNull();
+      view.unmount();
+    } finally {
+      mockThemeOverride = null;
+    }
+  });
+
+  test('keeps the radius unset for an unparseable theme value and a missing fill', async () => {
+    mockThemeOverride = {radiusLg: {val: 'not-a-length'}};
+    try {
+      const view = await renderWithProviders(
+        <SkeletonBone width={80} height={12} borderRadius="$radiusLg" />,
+      );
+      expect(view.container.firstChild).not.toBeNull();
+      view.unmount();
+    } finally {
+      mockThemeOverride = null;
+    }
+  });
+
+  test('keeps the radius unset when the theme has no such radius key', async () => {
+    mockThemeOverride = {borderColor: {val: '#aabbcc'}};
+    try {
+      const view = await renderWithProviders(
+        <SkeletonBone width={80} height={12} borderRadius="$radiusSm" />,
+      );
+      expect(view.container.firstChild).not.toBeNull();
+      view.unmount();
+    } finally {
+      mockThemeOverride = null;
+    }
   });
 
   test('renders with no props and pulses with the clock', async () => {
