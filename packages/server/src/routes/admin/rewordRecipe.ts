@@ -11,6 +11,7 @@ import {
 import {getParam} from '../../lib/getParam.js';
 import {resolveEntitlement} from '../../lib/plans.js';
 import {loadReferenceWeightsForImport} from '../../lib/importReferenceWeights.js';
+import {scheduleFixupNutritionCoverage} from '../../lib/nutrition/fixupCoverage.js';
 import {prepareImportedRecipeInput} from '../../lib/prepareImportedRecipeInput.js';
 import {RecipeImportError} from '../../lib/recipeImportToInput.js';
 import {
@@ -148,6 +149,14 @@ export const adminRewordRecipe = async (
     await setActiveVersion(recipeId, id, q);
     return id;
   });
+
+  // #1386: this reword/normalization pass creates a new version with
+  // ingredients the prepare pipeline may have re-quantified or
+  // renamed — it must run the ONE shared coverage resolution for
+  // that version, like an import save does. Without it the reworded
+  // version carried no recomputed nutrition at all, so a coverage
+  // loss (or gain) from the pass was silent.
+  scheduleFixupNutritionCoverage(newVersionId, queryFn);
 
   res.status(201).json({recipeId, outcome: 'reworded', versionId: newVersionId});
 };

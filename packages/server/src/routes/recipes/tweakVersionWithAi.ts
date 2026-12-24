@@ -14,6 +14,7 @@ import {buildTweakContext} from '../../lib/buildRecipeContext.js';
 import {fetchVersionDetail} from '../../lib/fetchVersionDetail.js';
 import {getParam} from '../../lib/getParam.js';
 import {loadReferenceWeightsForImport} from '../../lib/importReferenceWeights.js';
+import {scheduleFixupNutritionCoverage} from '../../lib/nutrition/fixupCoverage.js';
 import {prepareImportedRecipeInput} from '../../lib/prepareImportedRecipeInput.js';
 import {
   ingredientsOrInstructionsChanged,
@@ -225,6 +226,14 @@ export const tweakVersionWithAi = async (
     await linkTags(id, input.tagIds, q);
     return id;
   });
+
+  // #1386: an AI tweak creates a new version whose ingredients the
+  // model may have created, renamed, or re-quantified — run the ONE
+  // shared coverage resolution for it, like an import save does, so
+  // every changed ingredient is recomputed in the same operation
+  // and a rename to a non-matching name surfaces as the stored
+  // partial status/disclaimer instead of silently stale nutrition.
+  scheduleFixupNutritionCoverage(newVersionId, queryFn);
 
   const version = await fetchVersionDetail(
     newVersionId,

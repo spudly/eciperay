@@ -9,6 +9,8 @@ import {
   autoImageContextFromDetail,
 } from '../../lib/autoGenerateRecipeImage.js';
 import {linkIngredientsWithAi} from '../../lib/linkIngredientsWithAi.js';
+import {scheduleFixupNutritionCoverage} from '../../lib/nutrition/fixupCoverage.js';
+import {parseIngredientText} from '../../lib/parseIngredientText.js';
 import {
   EMPTY_REPAIRS,
   missingStepSignalsForRecipe,
@@ -229,16 +231,33 @@ export const adminRunLinking = async (
               isOptional: ingredient.isOptional,
             })),
             // #1083 repaired ingredients append to the list.
-            ...repairs.addedIngredients.map((repair, index) => ({
-              id: repair.id,
-              kind: 'ingredient' as const,
-              sortOrder: detail.ingredients.length + index,
-              name: repair.name,
-              quantity: null,
-              unit: null,
-              notes: repair.quantityText ?? null,
-              isOptional: false,
-            })),
+            // #1386: the repair's quantityText ("3 cloves") is parsed
+            // into quantity/unit, so the repaired ingredient is
+            // countable by the coverage resolution the new version
+            // runs on save — parking it in notes with a null quantity
+            // left it quantity-less and uncounted. Unparseable text
+            // stays in notes, where the refresh's garnish tier can
+            // still read it.
+            ...repairs.addedIngredients.map((repair, index) => {
+              const parsed = repair.quantityText
+                ? parseIngredientText(
+                    `${repair.quantityText} ${repair.name}`,
+                  )
+                : null;
+              return {
+                id: repair.id,
+                kind: 'ingredient' as const,
+                sortOrder: detail.ingredients.length + index,
+                name: repair.name,
+                quantity: parsed?.quantity ?? null,
+                unit: parsed?.unit ?? null,
+                notes:
+                  parsed?.quantity != null
+                    ? (parsed.notes ?? null)
+                    : (repair.quantityText ?? null),
+                isOptional: false,
+              };
+            }),
           ],
           instructions: (() => {
             const rows = detail.instructions.map(instruction => ({
@@ -338,6 +357,14 @@ export const adminRunLinking = async (
       context.detail.versionId,
     ]);
   }
+  // #1386: linking is an AI fix-up pass — after its links persist,
+  // the version runs the ONE shared coverage resolution, so every
+  // ingredient comes out counted (or flagged estimated) after
+  // linking, including lines that were uncounted before the pass
+  // (a quantity-less garnish, a scoop-unit protein powder). The
+  // new-version path above is covered by
+  // saveRecipeContentAsNewVersion's own scheduled refresh.
+  scheduleFixupNutritionCoverage(context.detail.versionId, queryFn);
   // #1081 tranche 2b: report what the pass resolved — each collective
   // reference expanded to its step number and the NAMES of the
   // ingredients it linked — so the DQ page can show the resolutions

@@ -44,6 +44,7 @@ import {
   type IngredientLinkProposal,
 } from './linkIngredientsWithAi.js';
 import {matchInstructionIngredients} from './matchInstructionIngredients.js';
+import {scheduleFixupNutritionCoverage} from './nutrition/fixupCoverage.js';
 import {serverLog} from './posthogLogs.js';
 
 type QueryFn = typeof defaultQuery;
@@ -141,6 +142,16 @@ export const applyAiIngredientLinkProposal = async (
         detail.versionId,
       ]);
     }
+    // #1386: the linking pass is an AI fix-up — once its proposal is
+    // persisted, the version runs the ONE shared coverage resolution
+    // (refreshRecipeNutrition, via the fix-up helper), so a line the
+    // recipe already carried uncounted (a quantity-less garnish, a
+    // scoop-unit protein powder) comes out counted or flagged
+    // estimated after linking, exactly as it would at import. The
+    // import save already scheduled one refresh, but it is deferred
+    // and may run before these links land; this pass re-runs it
+    // after them.
+    scheduleFixupNutritionCoverage(detail.versionId, queryFn);
     return true;
   } catch (error) {
     serverLog('warn', 'Import AI ingredient linking failed; matcher links kept', {

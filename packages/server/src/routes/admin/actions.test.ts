@@ -496,6 +496,14 @@ describe('adminRunLinking (#1285)', () => {
       };
     };
     expect(saveArgs.input.ingredients.map(i => i.name)).toEqual(['pasta', 'garlic']);
+    // #1386: the repair's quantityText is parsed into quantity/unit,
+    // so the repaired ingredient is countable by the coverage
+    // resolution instead of landing quantity-less in notes.
+    const garlic = saveArgs.input.ingredients.find(i => i.name === 'garlic') as
+      | {quantity?: number | null; unit?: string | null}
+      | undefined;
+    expect(garlic?.quantity).toBe(3);
+    expect(garlic?.unit).toBe('cloves');
     expect(saveArgs.input.instructions.map(i => i.body)).toEqual([
       'Pour the sauce over the pasta.',
       'Make the sauce with the pasta water.',
