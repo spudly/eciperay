@@ -1,26 +1,10 @@
 /* eslint-disable max-lines -- single cohesive page component (queue list, filter/grouping, provenance editor, and action state in one definition); splitting it would scatter one page across files (#902 T4) */
 import {useEffect, useState, type FC} from 'react';
-import {
-  AdminSectionNav,
-  type AdminSectionNavData,
-  Badge,
-  BigFooterShell,
-  type BigFooterData,
-  BoxSkeleton,
-  Button,
-  Card,
-  Col,
-  EmptyState,
-  LoadingScope,
-  Row,
-  ScreenContainer,
-  SelectField,
-  Text,
-  TextField,
-  TextLink,
-  Thumbnail,
-  Toast,
-} from '@spudly/ui';
+import {AdminSectionNav, BigFooterShell} from '@spudly/ui/pages';
+import type {AdminSectionNavData, BigFooterData} from '@spudly/ui/pages';
+import {Badge, BoxSkeleton, Button, Card, Col, Row, ScreenContainer, SelectField, Text, TextField, TextLink, Thumbnail, Toast} from '@spudly/ui/widgets';
+import {EmptyState} from '@spudly/ui/views';
+import {LoadingScope} from '@spudly/ui/contexts';
 
 import {
   AdminDataQualityNutritionMatchesSection,

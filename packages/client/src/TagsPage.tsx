@@ -1,24 +1,10 @@
 /* eslint-disable max-lines -- single cohesive page component (tag list, editing, and save state in one definition); splitting it would scatter one page across files (#902 T4) */
 import {useState, type FC} from 'react';
-import {
-  AdminSectionNav,
-  type AdminSectionNavData,
-  Alert,
-  Badge,
-  BigFooterShell,
-  type BigFooterData,
-  BoxSkeleton,
-  Button,
-  Card,
-  Col,
-  ColorPickerField,
-  LoadingScope,
-  ScreenContainer,
-  type TagColorName,
-  Text,
-  TextField,
-  TrailingActionsRow,
-} from '@spudly/ui';
+import {AdminSectionNav, BigFooterShell} from '@spudly/ui/pages';
+import type {AdminSectionNavData, BigFooterData} from '@spudly/ui/pages';
+import {Alert, Badge, BoxSkeleton, Button, Card, Col, ColorPickerField, ScreenContainer, Text, TextField, TrailingActionsRow} from '@spudly/ui/widgets';
+import {LoadingScope} from '@spudly/ui/contexts';
+import type {TagColorName} from '@spudly/ui/themes';
 
 /**
  * TagsPage (#1021, DS #1137 migration): the tag management view and its ONLY

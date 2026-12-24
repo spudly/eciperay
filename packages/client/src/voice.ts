@@ -1,4 +1,4 @@
-import type {Voice} from '@spudly/ui';
+import type {Voice} from '@spudly/ui/voice';
 
 import {voiceForms} from './voiceForms.js';
 import {voicePages} from './voicePages.js';

@@ -2,7 +2,7 @@ import React from 'react';
 import {act, waitFor} from '@testing-library/react-native';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {Linking, Share} from 'react-native';
-import type {RecipeDetailPageSharing} from '@spudly/ui';
+import type {RecipeDetailPageSharing} from '@spudly/ui/pages';
 
 import {renderWithProviders} from '../../__tests__/testUtils';
 import {makeRecipeDetail} from '../../__tests__/fixtures/recipe';

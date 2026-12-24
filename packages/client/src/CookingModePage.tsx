@@ -1,18 +1,9 @@
 /* eslint-disable max-lines -- single cohesive page component (step state, section derivation, and render in one definition); splitting it would scatter one page across files (#902 T4) */
 import type {FC} from 'react';
 import type {GestureResponderEvent} from 'react-native';
-import {
-  Col,
-  FullScreenShell,
-  LoadingScope,
-  PrevNextNav,
-  RatingForm,
-  ScaledIngredientsView,
-  StepDots,
-  StepOverlay,
-  SwipeShellView,
-  TextSkeleton,
-} from '@spudly/ui';
+import {Col, FullScreenShell, PrevNextNav, RatingForm, StepDots, StepOverlay, TextSkeleton} from '@spudly/ui/widgets';
+import {LoadingScope} from '@spudly/ui/contexts';
+import {ScaledIngredientsView, SwipeShellView} from '@spudly/ui/views';
 
 /**
  * CookingModePage (#997, DS #1137 migration; inlined #1119): the

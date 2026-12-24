@@ -1,5 +1,5 @@
 import type {FC} from 'react';
-import {Col, Text} from '@spudly/ui';
+import {Col, Text} from '@spudly/ui/widgets';
 
 import {UnifiedLandingPageShowcase} from './UnifiedLandingPageShowcase.js';
 import type {UnifiedLandingPageProps} from './UnifiedLandingPageTypes.js';

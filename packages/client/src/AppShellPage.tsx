@@ -1,33 +1,11 @@
 import type {FC, ReactNode} from 'react';
-import {
-  AppTopBar,
-  type AppTopBarAction,
-  type AppTopBarContextualHeader,
-  type AppTopBarNavItem,
-  type AppTopBarNavItemKind,
-  type AppTopBarProps,
-  type AppTopBarSearch,
-  BigFooterShell,
-  type BigFooterData,
-  type BrandMarkName,
-  Button,
-  ConsentBannerView,
-  type ConsentBannerViewProps,
-  ContextualTopBar,
-  FeedbackBubbleView,
-  type FeedbackBubbleViewProps,
-  InstallBannerView,
-  type InstallBannerViewProps,
-  LazySlot,
-  Row,
-  ScreenContainer,
-  StatusMessage,
-  TabBarView,
-  type TabBarViewPresentation,
-  type TabBarViewProps,
-  type TabBarViewTab,
-  type TabBarViewTabType,
-} from '@spudly/ui';
+import {AppTopBar, Button, ContextualTopBar, Row, ScreenContainer} from '@spudly/ui/widgets';
+import type {AppTopBarAction, AppTopBarContextualHeader, AppTopBarNavItem, AppTopBarNavItemKind, AppTopBarProps, AppTopBarSearch} from '@spudly/ui/widgets';
+import {BigFooterShell} from '@spudly/ui/pages';
+import type {BigFooterData} from '@spudly/ui/pages';
+import type {BrandMarkName} from '@spudly/ui/icons';
+import {ConsentBannerView, FeedbackBubbleView, InstallBannerView, LazySlot, StatusMessage, TabBarView} from '@spudly/ui/views';
+import type {ConsentBannerViewProps, FeedbackBubbleViewProps, InstallBannerViewProps, TabBarViewPresentation, TabBarViewProps, TabBarViewTab, TabBarViewTabType} from '@spudly/ui/views';
 
 // Every DS page type is re-exported here so host modules (web's
 // AppShell, useShellBannerProps, useFeedbackBubbleProps, the app

@@ -6,7 +6,7 @@ import type {Session, SupabaseClient} from '@supabase/supabase-js';
 import type {Meta, StoryObj} from '@storybook/react-vite';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {MemoryRouter} from 'react-router-dom';
-import {Text} from '@spudly/ui';
+import {Text} from '@spudly/ui/widgets';
 
 import {AppShell} from './AppShell.js';
 

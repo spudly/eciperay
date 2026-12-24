@@ -1,18 +1,9 @@
 import type {FC} from 'react';
-import {
-  type BigFooterData,
-  BigFooterShell,
-  Button,
-  Col,
-  EmptyState,
-  LoadingActionCardRow,
-  LoadingScope,
-  PinnedHeaderShell,
-  ScreenContainer,
-  Tabs,
-  Text,
-  TextActionCardRow,
-} from '@spudly/ui';
+import type {BigFooterData} from '@spudly/ui/pages';
+import {BigFooterShell} from '@spudly/ui/pages';
+import {Button, Col, LoadingActionCardRow, PinnedHeaderShell, ScreenContainer, Tabs, Text, TextActionCardRow} from '@spudly/ui/widgets';
+import {EmptyState} from '@spudly/ui/views';
+import {LoadingScope} from '@spudly/ui/contexts';
 
 import {
   MealsHubPlansSection,

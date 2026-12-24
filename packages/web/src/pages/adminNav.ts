@@ -1,4 +1,4 @@
-import type {AdminSectionNavData} from '@spudly/ui';
+import type {AdminSectionNavData} from '@spudly/ui/pages';
 
 /**
  * The admin section navigation data every admin page passes to its

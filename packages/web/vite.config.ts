@@ -68,7 +68,7 @@ export default defineConfig(({mode, isSsrBuild}) => {
       // Vite does not polyfill process by default, so provide a minimal stub.
       'process.env': {},
       // The Tamagui configuration CSS is output as the static
-      // @spudly/ui/styles.css file imported by the entry (#1327), so
+      // @spudly/ui/styles/eciperay.css file imported by the entry (#1327), so
       // TamaguiProvider must not also emit it inline in the client.
       // The specific key wins over the process.env stub above (the
       // Storybook config relies on the same precedence).
@@ -81,24 +81,10 @@ export default defineConfig(({mode, isSsrBuild}) => {
     oxc: {target: noLoweringTarget},
     optimizeDeps: {rolldownOptions: {transform: {target: noLoweringTarget}}},
     build: {
-      rolldownOptions: {
-        treeshake: {
-          // Route-level code splitting (#1325): @spudly/ui's package
-          // metadata declares no sideEffects field, so without this
-          // the bundler must assume every module behind its root
-          // barrel (which re-exports every page) has side effects and
-          // keep all of them in the entry's static graph — making
-          // per-route chunks pointless, since the shell's one root
-          // import (VoiceProvider) would drag in every page. The DS
-          // modules are component/token definitions: a module that
-          // no retained code references contributes nothing at
-          // runtime, so unused DS modules may be dropped. Modules
-          // that ARE referenced keep their top-level code exactly as
-          // before; every other package keeps the default assumption.
-          moduleSideEffects: (id: string): boolean =>
-            !id.includes('@spudly/ui/'),
-        },
-      },
+      // The treeshake.moduleSideEffects workaround for @spudly/ui
+      // (#1325) is gone: 20.0.0 declares sideEffects ["**/*.css"] in
+      // its package metadata and hosts import per-entry subpaths
+      // (#1350), so the bundler can drop unused DS modules on its own.
       sourcemap: mode === 'production',
       // Only an SSR build may use the raised limit: a server bundle is
       // loaded once by Node, so a single ~2,273 kB chunk is accepted

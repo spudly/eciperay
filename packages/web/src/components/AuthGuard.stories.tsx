@@ -2,7 +2,7 @@ import {AuthProvider} from '@eciperay/client';
 import type {Session, SupabaseClient} from '@supabase/supabase-js';
 import type {Meta, StoryObj} from '@storybook/react-vite';
 import {MemoryRouter, Route, Routes} from 'react-router-dom';
-import {Text} from '@spudly/ui';
+import {Text} from '@spudly/ui/widgets';
 
 import {AuthGuard} from './AuthGuard.js';
 

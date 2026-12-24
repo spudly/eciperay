@@ -29,7 +29,7 @@ import {router} from './routes/router.js';
 // content-hashed bundle stylesheet, and the TAMAGUI_DID_OUTPUT_CSS
 // define (vite.config.ts + the SSR bundle) stops TamaguiProvider
 // from emitting the same block inline.
-import '@spudly/ui/styles.css';
+import '@spudly/ui/styles/eciperay.css';
 import './index.css';
 
 // A server-rendered document carries the state the server rendered

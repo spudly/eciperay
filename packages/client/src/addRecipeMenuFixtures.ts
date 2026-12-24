@@ -1,4 +1,4 @@
-import type {BigFooterData} from '@spudly/ui';
+import type {BigFooterData} from '@spudly/ui/pages';
 
 /**
  * Story fixtures for the migrated AddRecipeMenuPage (#992), copied

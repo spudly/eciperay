@@ -1,15 +1,9 @@
 import type {FC} from 'react';
-import {
-  BigFooterShell,
-  type BigFooterData,
-  CheckboxField,
-  Col,
-  EmptyState,
-  LoadingListItem,
-  LoadingScope,
-  ScreenContainer,
-  Text,
-} from '@spudly/ui';
+import {BigFooterShell} from '@spudly/ui/pages';
+import type {BigFooterData} from '@spudly/ui/pages';
+import {CheckboxField, Col, LoadingListItem, ScreenContainer, Text} from '@spudly/ui/widgets';
+import {EmptyState} from '@spudly/ui/views';
+import {LoadingScope} from '@spudly/ui/contexts';
 
 const pageCopy = {
   title: 'Shopping list',
