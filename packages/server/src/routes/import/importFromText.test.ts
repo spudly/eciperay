@@ -163,6 +163,83 @@ describe('POST /recipes/import/text', () => {
     ]);
   });
 
+  test('assigns the DB garnish default to a quantity-less garnish line at import (#1384)', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    nockAnthropicMessage(
+      JSON.stringify({
+        ...JSON.parse(CLAUDE_RESPONSE),
+        ingredients: [
+          {
+            sortOrder: 0,
+            name: 'pasta',
+            quantity: 200,
+            unit: 'g',
+            notes: null,
+            isOptional: false,
+          },
+          {
+            sortOrder: 1,
+            name: 'lemon zest',
+            quantity: null,
+            unit: null,
+            notes: 'for decoration',
+            isOptional: false,
+          },
+          {
+            sortOrder: 2,
+            name: 'flour',
+            quantity: null,
+            unit: null,
+            notes: null,
+            isOptional: false,
+          },
+        ],
+      }),
+    );
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery
+      // #1384: the route loads the DB reference-weight store before
+      // preparation because a quantity-less garnish line is present.
+      .mockResolvedValueOnce(
+        makeQueryResult([{lookup_key: 'zest', kind: 'garnish', grams: 2}]),
+      )
+      // Tag options for prepareImportedRecipeInput.
+      .mockResolvedValueOnce(makeQueryResult([]))
+      // Duplicate check (#296): no candidates in the user's library.
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id})),
+            )
+          : makeQueryResult([
+              makeRecipeDetailRow({title: 'Pasted Pasta'}),
+            ])) as typeof mockQuery);
+    const res = await request(getApp())
+      .post('/api/recipes/import/text')
+      .set('Authorization', 'Bearer <redacted>')
+      .send({text: 'Pasta\n\nIngredients:\n200g pasta\n\nBoil pasta.'});
+    expect(res.status).toBe(201);
+    const storeCall = mockQuery.mock.calls.find(args =>
+      args[0].includes('count_item_reference_weights'),
+    );
+    expect(storeCall).toBeDefined();
+    const ingredientCalls = mockQuery.mock.calls.filter(args =>
+      args[0].includes('insert into ingredients'),
+    );
+    const zestCall = ingredientCalls.find(args => args[1]?.[2] === 'lemon zest');
+    // quantity, unit, notes params: the marked standard default.
+    expect(zestCall?.[1]?.[3]).toBe(2);
+    expect(zestCall?.[1]?.[4]).toBe('g');
+    expect(zestCall?.[1]?.[5]).toContain(
+      'assumed quantity (garnish default)',
+    );
+    // The substantive quantity-less line stays quantity-less.
+    const flourCall = ingredientCalls.find(args => args[1]?.[2] === 'flour');
+    expect(flourCall?.[1]?.[3]).toBeNull();
+  });
+
   test('returns 409 with the duplicate warning when the recipe already exists (#296)', async () => {
     nockSupabaseGetUser('user-uuid-1');
     nockAnthropicMessage(CLAUDE_RESPONSE);
