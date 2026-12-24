@@ -1,4 +1,4 @@
-import {Text} from '@spudly/ui';
+import {Text} from '@spudly/ui/widgets';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Meta, StoryObj} from '@storybook/react-vite';
 import type {FC} from 'react';

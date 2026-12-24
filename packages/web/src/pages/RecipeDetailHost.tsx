@@ -34,7 +34,7 @@ import type {
   RecipeRatingSummary,
   RecipeVersionSummary,
 } from '@eciperay/types';
-import {tagColorNameForHex} from '@spudly/ui';
+import {tagColorNameForHex} from '@spudly/ui/themes';
 import {useLingui} from '@lingui/react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useRef, useState} from 'react';

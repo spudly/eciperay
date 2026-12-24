@@ -1,14 +1,8 @@
 import type {FC} from 'react';
-import {
-  RecipeFormPage as RecipeFormPageView,
-  type RecipeFormPageProps,
-} from '@spudly/ui';
+import {RecipeFormPage as RecipeFormPageView} from '@spudly/ui/pages';
+import type {RecipeFormPageProps} from '@spudly/ui/pages';
 
-export type {
-  RecipeFormPageField,
-  RecipeFormPageOption,
-  RecipeFormPageProps,
-} from '@spudly/ui';
+export type {RecipeFormPageField, RecipeFormPageOption, RecipeFormPageProps} from '@spudly/ui/pages';
 
 /**
  * RecipeFormPage (#1017, DS #1137 migration): the recipe form's view layer —

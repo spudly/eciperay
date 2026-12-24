@@ -185,6 +185,46 @@ describe('appSsrRenderer (#984)', () => {
     }
   });
 
+  // #1317: the signed-in landing's recently-viewed slice is
+  // browser-local data the server can only resolve to an empty
+  // list. When that read was a suspense query, the server rendered
+  // the SETTLED empty section while the hydrating client — whose
+  // cache deliberately excludes the query (#1380) — suspended and
+  // rendered the loading fallback; the two HTML trees could never
+  // match and React threw error #418 on `/`. The server document
+  // must therefore present that slice in its loading state (never
+  // the settled empty message), exactly as the client's first
+  // render does.
+  test('render keeps the signed-in landing recently-viewed slice in its loading state (#1317)', async () => {
+    server.use(
+      http.get('https://test.supabase.co/auth/v1/user', () =>
+        HttpResponse.json({id: 'user-1', email: 'ssr@example.com'}),
+      ),
+    );
+    const cookieSession = {
+      access_token: 'ssr-access-token',
+      expires_at: 1_900_000_000,
+      expires_in: 3600,
+      refresh_token: 'ssr-refresh-token',
+      token_type: 'bearer',
+      user: {id: 'user-1', email: 'ssr@example.com'},
+    };
+    vi.stubGlobal('localStorage', undefined);
+    try {
+      const html = await renderHtml(
+        makeRequest('http://localhost/', {
+          cookieHeader: `sb-test-auth-token=${encodeURIComponent(
+            JSON.stringify(cookieSession),
+          )}`,
+        }),
+      );
+
+      expect(html).not.toContain('Nothing here yet');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test('render serves the recipe page with its data and head in the document', async () => {
     const request = makeRequest(
       'http://localhost/recipe/recipe-uuid-1/test-recipe',

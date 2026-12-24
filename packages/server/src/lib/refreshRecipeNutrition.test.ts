@@ -3,10 +3,19 @@ import {createMockQuery} from '../test/mockQuery.js';
 import {spyOnGlobal} from '../test/spyOnGlobal.js';
 
 import type {StoredIngredientNutrition} from './nutrition/ingredientNutritionCache.js';
+import type {ReferenceWeights} from './nutrition/referenceWeights.js';
 import {
   refreshRecipeNutrition,
   scheduleNutritionRefresh,
 } from './refreshRecipeNutrition.js';
+
+const SEED_WEIGHTS: ReferenceWeights = {
+  count: {egg: 50},
+  whole: {},
+  part: {},
+  serving: {},
+  garnish: {zest: 2, icing: 5, sprinkles: 2, 'citrus slice': 7, garnish: 2},
+};
 
 const versionRow = (overrides: Record<string, unknown> = {}) => ({
   version_id: 'version-1',
@@ -515,10 +524,55 @@ describe('refreshRecipeNutrition partial totals (#1276)', () => {
           }),
         ]),
       );
-    const result = await refreshRecipeNutrition('version-1', mockQuery, {resolve: resolveBroth});
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {resolve: resolveBroth, referenceWeights: SEED_WEIGHTS});
     expect(result?.status).toBe('partial');
     const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
     expect(updateCall?.[1]?.at(-1)).toBe('partial');
+    expect(updateCall?.[1]?.[10]).toContain('Partial totals: 1 ingredient could not be counted');
+  });
+
+  test('counts quantity-less garnish lines at their defaults on recompute (#1384 blueberry loaf)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([versionRow({servings: 1})]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {id: 'ing-1', kind: 'ingredient', nutrition_id: null, name: 'white writing icing', quantity: null, unit: null, notes: 'for decoration'},
+          {id: 'ing-2', kind: 'ingredient', nutrition_id: null, name: 'lemon zest', quantity: null, unit: null, notes: 'for decoration'},
+          {id: 'ing-3', kind: 'ingredient', nutrition_id: null, name: 'flour', quantity: null, unit: null, notes: null},
+        ]),
+      )
+      .mockResolvedValueOnce(makeQueryResult([]))
+      // The first garnish line triggers the lazy DB store load
+      // (#1384): the garnish defaults arrive as store rows, never
+      // code constants (migration 047 seed).
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {lookup_key: 'icing', kind: 'garnish', grams: 5},
+          {lookup_key: 'zest', kind: 'garnish', grams: 2},
+          {lookup_key: 'garnish', kind: 'garnish', grams: 2},
+        ]),
+      )
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          versionRow({
+            servings: 1, calories: 4, protein_g: 0.4, carbs_g: 0.1, fat_g: 0.1,
+            fiber_g: 0, sugar_g: 0.1, sodium_mg: 28, prepared_weight_g: 7,
+            satiety_score: 70, nutrition_status: 'partial', nutrition_disclaimer: 'x',
+            nutrition_updated_at: '2024-01-01T00:00:00.000Z', nutrition_has_ai_estimate: false,
+          }),
+        ]),
+      );
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {resolve: resolveBroth});
+    // Only the substantive flour line is skipped; both garnishes count.
+    expect(result?.status).toBe('partial');
+    const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
+    // Icing 5 g + zest 2 g = 7 g prepared weight.
+    expect(updateCall?.[1]?.[8]).toBe(7);
     expect(updateCall?.[1]?.[10]).toContain('Partial totals: 1 ingredient could not be counted');
   });
 
@@ -547,6 +601,7 @@ describe('refreshRecipeNutrition partial totals (#1276)', () => {
     const eggRow = storedRow({caloriesKcal: 143, proteinG: 12.6, carbsG: 1.1, fatG: 9.5, sodiumMg: 70, sugarG: 1.1});
     const result = await refreshRecipeNutrition('version-1', mockQuery, {
       resolve: async () => ({row: eggRow, origin: 'cache' as const, sourceErrors: []}),
+      referenceWeights: SEED_WEIGHTS,
     });
     expect(result?.status).toBe('ready');
     const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
@@ -555,6 +610,45 @@ describe('refreshRecipeNutrition partial totals (#1276)', () => {
     expect(updateCall?.[1]?.[1]).toBe(72);
     expect(updateCall?.[1]?.[2]).toBeCloseTo(6.3);
     expect(updateCall?.[1]?.at(-1)).toBe('ready');
+  });
+});
+
+describe('refreshRecipeNutrition DB reference weights (#1382)', () => {
+  test('counts an egg from weights loaded from the DB store', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([versionRow({servings: 1})]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {id: 'ing-1', kind: 'ingredient', nutrition_id: null, name: 'Egg', quantity: 1, unit: null},
+        ]),
+      )
+      // link update
+      .mockResolvedValueOnce(makeQueryResult([]))
+      // reference-weight store load
+      .mockResolvedValueOnce(
+        makeQueryResult([{lookup_key: 'egg', kind: 'count', grams: 50}]),
+      )
+      // nutrition update
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          versionRow({
+            servings: 1, calories: 72, protein_g: 6.3, carbs_g: 0.55, fat_g: 4.75,
+            fiber_g: 0, sugar_g: 0.55, sodium_mg: 35, prepared_weight_g: 50,
+            satiety_score: 70, nutrition_status: 'ready', nutrition_disclaimer: 'x',
+            nutrition_updated_at: '2024-01-01T00:00:00.000Z', nutrition_has_ai_estimate: false,
+          }),
+        ]),
+      );
+    const eggRow = storedRow({caloriesKcal: 143, proteinG: 12.6, carbsG: 1.1, fatG: 9.5, sodiumMg: 70, sugarG: 1.1});
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {
+      resolve: async () => ({row: eggRow, origin: 'cache' as const, sourceErrors: []}),
+    });
+    expect(result?.status).toBe('ready');
+    const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
+    expect(updateCall?.[1]?.[1]).toBe(72);
   });
 });
 

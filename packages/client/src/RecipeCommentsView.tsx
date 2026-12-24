@@ -1,6 +1,5 @@
+import {LoadingScope, useLoadingScope} from '@spudly/ui/contexts';
 import {
-  LoadingScope,
-  useLoadingScope,
   Alert,
   Button,
   Row,
@@ -8,8 +7,8 @@ import {
   Card,
   Text,
   TextAreaField,
-  useVoice,
-} from '@spudly/ui';
+} from '@spudly/ui/widgets';
+import {useVoice} from '@spudly/ui/voice';
 import {CommentItem} from './CommentItem.js';
 type RecipeCommentsViewComment = {
   id: string;

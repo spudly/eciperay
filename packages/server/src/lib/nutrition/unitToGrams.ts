@@ -9,13 +9,24 @@
  * entry's own portion data when the caller supplies it (#1279:
  * USDA foodPortions / branded serving, OFF serving size, or the
  * stored AI portion fallback); with no portion match they fall to
- * the staple backstops (#1276 egg, #1354 whole fruits/vegetables),
- * and only a genuine miss returns null and the caller treats the
- * ingredient as non-contributing (surfaced as partial, per #1276)
- * rather than inventing a weight.
+ * the DB reference-weight backstops (#1276 egg, #1354 whole
+ * fruits/vegetables, #1382 — stored in the
+ * `count_item_reference_weights` table and passed in by the caller;
+ * see referenceWeights.ts), and only a genuine miss returns null
+ * and the caller treats the ingredient as non-contributing
+ * (surfaced as partial, per #1276) rather than inventing a weight.
+ * Serving-type units (scoop, packet, and kin, #1383) resolve through
+ * the matched entry's serving portion and a generic serving
+ * backstop before that miss.
  */
 
+import {
+  EMPTY_REFERENCE_WEIGHTS,
+  type ReferenceWeights,
+} from './referenceWeights.js';
 import type {NutritionPortion} from './types.js';
+
+export type {ReferenceWeights} from './referenceWeights.js';
 
 const WEIGHT_TO_GRAMS: Record<string, number> = {
   g: 1,
@@ -58,80 +69,13 @@ const normalizeUnit = (unit: string): string => {
   return cleaned.endsWith('s') ? cleaned.slice(0, -1) : cleaned;
 };
 
-/**
- * Count-unit gram weights for items with a standard portion (#1276):
- * a large egg is 50 g (USDA reference portion). Without this, a line
- * like "1 egg" (quantity 1, no weight/volume unit) converted to null
- * grams and silently dropped out of the totals while the recipe still
- * reported 'ready' — the Sola French Toast case in #1276, where the
- * egg alone exceeds the stored recipe total. Kept as a staple
- * backstop under the #1279 layered resolution: source portions are
- * consulted first, and this applies only when they miss.
- */
-const COUNT_UNIT_GRAMS: Record<string, number> = {
-  egg: 50,
-};
-
 type WholeItemSize = 'small' | 'medium' | 'large';
 
-type WholeItemGrams = {
-  defaultGrams: number;
-  sizes?: Partial<Record<WholeItemSize, number>>;
-};
-
 /**
- * Whole-item backstop for common fruits and vegetables (#1354):
- * grams for ONE whole item at its USDA reference portion, keyed by
- * the item's plain name. `defaultGrams` is the medium/reference
- * portion; `sizes` carries the reference portions for the size
- * qualifiers real recipes put in the name ("large onion"). Like
- * COUNT_UNIT_GRAMS this is a staple backstop under the #1279 layered
- * resolution: source portions are consulted first, and a name with
- * no entry here still returns null (partial) rather than inventing
- * a weight.
+ * Whole-item entries come from the DB store (#1382): grams for ONE
+ * whole item at its reference portion, keyed by the item's plain
+ * name, with size qualifiers where the store carries them.
  */
-const WHOLE_ITEM_GRAMS: Record<string, WholeItemGrams> = {
-  apple: {defaultGrams: 182, sizes: {small: 149, medium: 182, large: 223}},
-  avocado: {defaultGrams: 150, sizes: {small: 130, medium: 150, large: 200}},
-  banana: {defaultGrams: 118, sizes: {small: 101, medium: 118, large: 136}},
-  beet: {defaultGrams: 82},
-  'bell pepper': {
-    defaultGrams: 119,
-    sizes: {medium: 119, large: 164},
-  },
-  cantaloupe: {defaultGrams: 552},
-  carrot: {defaultGrams: 61, sizes: {medium: 61, large: 72}},
-  clementine: {defaultGrams: 74},
-  corn: {defaultGrams: 90, sizes: {small: 73, medium: 90, large: 118}},
-  cucumber: {defaultGrams: 301, sizes: {medium: 201, large: 301}},
-  eggplant: {defaultGrams: 458},
-  grapefruit: {
-    defaultGrams: 246,
-    sizes: {small: 200, medium: 246, large: 308},
-  },
-  kiwi: {defaultGrams: 69},
-  kiwifruit: {defaultGrams: 69},
-  lemon: {defaultGrams: 58, sizes: {medium: 58, large: 84}},
-  lime: {defaultGrams: 67},
-  mango: {defaultGrams: 336},
-  nectarine: {defaultGrams: 142, sizes: {small: 129, medium: 142, large: 156}},
-  onion: {defaultGrams: 110, sizes: {small: 70, medium: 110, large: 150}},
-  orange: {defaultGrams: 140, sizes: {small: 96, medium: 140, large: 184}},
-  peach: {defaultGrams: 150, sizes: {small: 130, medium: 150, large: 175}},
-  pear: {defaultGrams: 178, sizes: {small: 148, medium: 178, large: 230}},
-  pepper: {defaultGrams: 119, sizes: {medium: 119, large: 164}},
-  plum: {defaultGrams: 66},
-  potato: {defaultGrams: 173, sizes: {small: 148, medium: 173, large: 299}},
-  strawberry: {defaultGrams: 12, sizes: {medium: 12, large: 18}},
-  'sweet potato': {
-    defaultGrams: 130,
-    sizes: {medium: 130, large: 180},
-  },
-  tangerine: {defaultGrams: 88},
-  tomato: {defaultGrams: 123, sizes: {small: 91, medium: 123, large: 182}},
-  zucchini: {defaultGrams: 196, sizes: {small: 118, medium: 196, large: 323}},
-};
-
 const SIZE_WORDS: Record<string, WholeItemSize> = {
   small: 'small',
   medium: 'medium',
@@ -150,6 +94,11 @@ const NAME_FILLER_WORDS = new Set([
 ]);
 
 const singularizeWord = (word: string): string => {
+  // "cookies" is cookie + s, not cooky: the -ies -> -y rule below is
+  // for -y nouns (berries -> berry) and must not fire for it (#1382).
+  if (word.endsWith('ookies')) {
+    return word.slice(0, -1);
+  }
   if (word.endsWith('ies') && word.length > 3) {
     return `${word.slice(0, -3)}y`;
   }
@@ -190,6 +139,7 @@ const sizeFromTokens = (tokens: string[]): WholeItemSize | null => {
 const wholeItemGrams = (
   name: string | null | undefined,
   unit?: string | null,
+  weights: ReferenceWeights = EMPTY_REFERENCE_WEIGHTS,
 ): number | null => {
   if (!name) {
     return null;
@@ -208,7 +158,7 @@ const wholeItemGrams = (
       const phrase = contentTokens
         .slice(start, start + phraseLength)
         .join(' ');
-      const entry = WHOLE_ITEM_GRAMS[phrase];
+      const entry = weights.whole[phrase];
       if (entry) {
         return (size ? entry.sizes?.[size] : undefined) ?? entry.defaultGrams;
       }
@@ -217,18 +167,56 @@ const wholeItemGrams = (
   return null;
 };
 
-/** Backstop grams for one count item: egg table, then whole items. */
+/**
+ * Grams for ONE named part item from the DB store, or null when the
+ * name/unit pair carries no part entry. The part may live in the
+ * name ("lemon slice") or split across name + unit ("lemon" +
+ * "slice"). Consulted before the whole-item store so a part is
+ * never priced as the whole item (a lemon slice is ~7 g, not 58 g).
+ */
+const partItemGrams = (
+  name: string | null | undefined,
+  unit?: string | null,
+  weights: ReferenceWeights = EMPTY_REFERENCE_WEIGHTS,
+): number | null => {
+  if (!name) {
+    return null;
+  }
+  const namePhrase = nameTokens(name)
+    .filter(token => !NAME_FILLER_WORDS.has(token) && !SIZE_WORDS[token])
+    .join(' ');
+  if (!namePhrase) {
+    return null;
+  }
+  const candidates = [namePhrase];
+  if (unit) {
+    const unitPhrase = nameTokens(unit).join(' ');
+    if (unitPhrase && !namePhrase.endsWith(unitPhrase)) {
+      candidates.push(`${namePhrase} ${unitPhrase}`);
+    }
+  }
+  for (const candidate of candidates) {
+    const grams = weights.part[candidate];
+    if (grams !== undefined) {
+      return grams;
+    }
+  }
+  return null;
+};
+
+/** Backstop grams for one count item: DB count store, parts, whole items. */
 const countBackstopGrams = (
   name: string | null | undefined,
   unit?: string | null,
+  weights: ReferenceWeights = EMPTY_REFERENCE_WEIGHTS,
 ): number | null => {
   if (name) {
-    const exact = COUNT_UNIT_GRAMS[normalizeUnit(name)];
+    const exact = weights.count[normalizeUnit(name)];
     if (exact !== undefined) {
       return exact;
     }
   }
-  return wholeItemGrams(name, unit);
+  return partItemGrams(name, unit, weights) ?? wholeItemGrams(name, unit, weights);
 };
 
 /** Units that describe a whole item rather than a part of one. */
@@ -250,16 +238,21 @@ const WHOLE_COUNT_UNITS = new Set([
 const wholeItemGramsForUnit = (
   name: string | null | undefined,
   unit: string,
+  weights: ReferenceWeights = EMPTY_REFERENCE_WEIGHTS,
 ): number | null => {
   const rawUnitPhrase = nameTokens(unit).join(' ');
   if (WHOLE_COUNT_UNITS.has(rawUnitPhrase)) {
-    return wholeItemGrams(name, unit);
+    return wholeItemGrams(name, unit, weights);
   }
   const unitPhrase = nameTokens(unit)
     .filter(token => !NAME_FILLER_WORDS.has(token) && !SIZE_WORDS[token])
     .join(' ');
-  if (WHOLE_ITEM_GRAMS[unitPhrase]) {
-    return wholeItemGrams(unit);
+  if (weights.whole[unitPhrase]) {
+    return wholeItemGrams(unit, undefined, weights);
+  }
+  const part = partItemGrams(name, unit, weights);
+  if (part !== null) {
+    return part;
   }
   return null;
 };
@@ -276,6 +269,89 @@ const portionLabelKey = (label: string): string => {
   // Split always returns at least one segment, so [0] is always a string.
   const head = withoutAmount.split(',')[0]!.trim();
   return head ? normalizeUnit(head) : '';
+};
+
+/**
+ * Units that ARE one labeled serving of a packaged product (#1383):
+ * a scoop of protein powder, a packet of pudding mix, one single-
+ * serve container. For these units the matched branded/label entry's
+ * own serving portion is the resolution — the recipe's word for the
+ * serving ("scoop", "packet") rarely matches the source's label for
+ * that same serving ("serving", or OFF's bare-gram serving_size), so
+ * an exact label match alone leaves the line uncounted.
+ */
+const SERVING_UNITS = new Set([
+  'scoop',
+  'packet',
+  'sachet',
+  'pouch',
+  'package',
+  'serving',
+  'container',
+]);
+
+/**
+ * Grams for ONE serving from the source portions, or null when the
+ * entry defines no serving portion (#1383). A portion is the entry's
+ * serving when its label names it "serving", when its label is a
+ * bare gram weight (OFF serving_size "30 g" with a numeric serving
+ * quantity — the label key reduces to the weight unit), or when it
+ * is the entry's sole portion (that one portion is what a serving
+ * of the product is, whatever the source calls it).
+ */
+const servingPortionGrams = (
+  portions: NutritionPortion[],
+): number | null => {
+  const usable = portions.filter(
+    portion => Number.isFinite(portion.grams) && portion.grams > 0,
+  );
+  for (const portion of usable) {
+    const key = portionLabelKey(portion.label);
+    if (key === 'serving' || key === 'g' || key === 'gram') {
+      return portion.grams;
+    }
+  }
+  // Length 1 means index 0 holds that one usable portion.
+  return usable.length === 1 ? usable[0]!.grams : null;
+};
+
+/**
+ * Generic serving backstop (#1383): grams for ONE serving-type unit
+ * of a category staple whose label serving is well known, read from
+ * the DB reference-weight store (kind 'serving', seeded by
+ * migration 046) — never hardcoded in code (Stephen, 2026-12-22:
+ * weights/defaults live in the DB store seeded from code tables).
+ * The store key is "<name phrase> <unit>" ("protein powder scoop").
+ * When no specific product's serving portion matched above, scaling
+ * the matched entry's per-100g values by this weight counts the line
+ * at those label values. Like the egg/whole-item backstops this is a
+ * staple weight, not an AI estimate: the per-100g values (and their
+ * provenance flags) still come from the matched source row. With no
+ * store entry (or no store loaded) the line stays uncounted.
+ */
+const genericServingGrams = (
+  name: string | null | undefined,
+  unitKey: string,
+  weights: ReferenceWeights = EMPTY_REFERENCE_WEIGHTS,
+): number | null => {
+  if (!name) {
+    return null;
+  }
+  const contentTokens = nameTokens(name).filter(
+    token => !NAME_FILLER_WORDS.has(token) && !SIZE_WORDS[token],
+  );
+  for (const phraseLength of [2, 1]) {
+    for (let start = contentTokens.length - phraseLength; start >= 0; start--) {
+      const phrase = contentTokens
+        .slice(start, start + phraseLength)
+        .join(' ');
+      const grams = weights.serving[`${phrase} ${unitKey}`];
+      if (grams !== undefined) {
+        return grams;
+      }
+    }
+  }
+  return null;
 };
 
 /**
@@ -308,8 +384,8 @@ export type GramsResolution = {
 
 /**
  * Full layered resolution (#1279): exact weight/volume conversion,
- * then the matched entry's source portions, then the #1276 staple
- * backstop, else null. `portionsAreAiEstimate` marks portion lists
+ * then the matched entry's source portions, then the DB reference-weight
+ * backstop (#1382), else null. `portionsAreAiEstimate` marks portion lists
  * produced by the AI fallback so callers can flag the total.
  */
 export const resolveIngredientGrams = (
@@ -318,7 +394,9 @@ export const resolveIngredientGrams = (
   name?: string | null,
   portions?: NutritionPortion[] | null,
   portionsAreAiEstimate?: boolean,
+  referenceWeights?: ReferenceWeights,
 ): GramsResolution => {
+  const weights = referenceWeights ?? EMPTY_REFERENCE_WEIGHTS;
   if (quantity === null || !Number.isFinite(quantity) || quantity <= 0) {
     return {grams: null, usedAiPortion: false};
   }
@@ -336,13 +414,30 @@ export const resolveIngredientGrams = (
         usedAiPortion: portionsAreAiEstimate === true,
       };
     }
+    // Serving-type units (#1383): the matched branded/label entry's
+    // serving portion resolves the line even when the source labels
+    // that serving differently than the recipe does; failing that,
+    // the generic serving backstop counts category staples.
+    if (SERVING_UNITS.has(key)) {
+      const fromServing = servingPortionGrams(list);
+      if (fromServing !== null) {
+        return {
+          grams: quantity * fromServing,
+          usedAiPortion: portionsAreAiEstimate === true,
+        };
+      }
+      const generic = genericServingGrams(name, key, weights);
+      if (generic !== null) {
+        return {grams: quantity * generic, usedAiPortion: false};
+      }
+    }
     // A count unit can also be the ingredient name itself ("2 eggs"),
     // and a whole-item line may carry its item only in the name
     // ("1 whole Navel orange" with unit "whole", #1354).
     const countWeight =
-      COUNT_UNIT_GRAMS[key] ??
-      (name ? COUNT_UNIT_GRAMS[normalizeUnit(name)] : undefined) ??
-      wholeItemGramsForUnit(name, unit);
+      weights.count[key] ??
+      (name ? weights.count[normalizeUnit(name)] : undefined) ??
+      wholeItemGramsForUnit(name, unit, weights);
     return {
       grams: countWeight === undefined || countWeight === null
         ? null
@@ -363,7 +458,7 @@ export const resolveIngredientGrams = (
         usedAiPortion: portionsAreAiEstimate === true,
       };
     }
-    const countWeight = countBackstopGrams(name);
+    const countWeight = countBackstopGrams(name, undefined, weights);
     if (countWeight !== null) {
       return {grams: quantity * countWeight, usedAiPortion: false};
     }
@@ -377,6 +472,13 @@ export const unitToGrams = (
   name?: string | null,
   portions?: NutritionPortion[] | null,
   portionsAreAiEstimate?: boolean,
+  referenceWeights?: ReferenceWeights,
 ): number | null =>
-  resolveIngredientGrams(quantity, unit, name, portions, portionsAreAiEstimate)
-    .grams;
+  resolveIngredientGrams(
+    quantity,
+    unit,
+    name,
+    portions,
+    portionsAreAiEstimate,
+    referenceWeights,
+  ).grams;

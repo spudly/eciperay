@@ -1,13 +1,7 @@
 import type {FC} from 'react';
-import {
-  BigFooterShell,
-  Button,
-  CardRow,
-  Col,
-  EmptyState,
-  ScreenContainer,
-  Text,
-} from '@spudly/ui';
+import {BigFooterShell} from '@spudly/ui/pages';
+import {Button, CardRow, Col, ScreenContainer, Text} from '@spudly/ui/widgets';
+import {EmptyState} from '@spudly/ui/views';
 
 /**
  * MealsHubPlansSection (#1014, DS #1137 migration): the meals hub's plans-tab

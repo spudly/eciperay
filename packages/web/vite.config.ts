@@ -68,7 +68,7 @@ export default defineConfig(({mode, isSsrBuild}) => {
       // Vite does not polyfill process by default, so provide a minimal stub.
       'process.env': {},
       // The Tamagui configuration CSS is output as the static
-      // @spudly/ui/styles.css file imported by the entry (#1327), so
+      // @spudly/ui/styles/eciperay.css file imported by the entry (#1327), so
       // TamaguiProvider must not also emit it inline in the client.
       // The specific key wins over the process.env stub above (the
       // Storybook config relies on the same precedence).
@@ -81,24 +81,10 @@ export default defineConfig(({mode, isSsrBuild}) => {
     oxc: {target: noLoweringTarget},
     optimizeDeps: {rolldownOptions: {transform: {target: noLoweringTarget}}},
     build: {
-      rolldownOptions: {
-        treeshake: {
-          // Route-level code splitting (#1325): @spudly/ui's package
-          // metadata declares no sideEffects field, so without this
-          // the bundler must assume every module behind its root
-          // barrel (which re-exports every page) has side effects and
-          // keep all of them in the entry's static graph — making
-          // per-route chunks pointless, since the shell's one root
-          // import (VoiceProvider) would drag in every page. The DS
-          // modules are component/token definitions: a module that
-          // no retained code references contributes nothing at
-          // runtime, so unused DS modules may be dropped. Modules
-          // that ARE referenced keep their top-level code exactly as
-          // before; every other package keeps the default assumption.
-          moduleSideEffects: (id: string): boolean =>
-            !id.includes('@spudly/ui/'),
-        },
-      },
+      // The treeshake.moduleSideEffects workaround for @spudly/ui
+      // (#1325) is gone: 20.0.0 declares sideEffects ["**/*.css"] in
+      // its package metadata and hosts import per-entry subpaths
+      // (#1350), so the bundler can drop unused DS modules on its own.
       sourcemap: mode === 'production',
       // Only an SSR build may use the raised limit: a server bundle is
       // loaded once by Node, so a single ~2,273 kB chunk is accepted
@@ -118,7 +104,19 @@ export default defineConfig(({mode, isSsrBuild}) => {
       // per workspace package, and a migrated client page (#1033) resolving
       // the client's copy gets a second Voice context from this package's
       // VoiceProvider copy, so useVoice throws "no VoiceProvider found".
-      dedupe: ['react', 'react-dom', '@tanstack/react-query', '@spudly/ui'],
+      // @lingui/core + @lingui/react are deduped for the same reason:
+      // @lingui/react 6.13 keeps its I18n context per module copy, so a
+      // client page resolving the client's @lingui/react copy throws
+      // "useLingui hook was used without I18nProvider" under this
+      // package's provider (ProfilePage / RecipeDetailHost, #1371).
+      dedupe: [
+        'react',
+        'react-dom',
+        '@tanstack/react-query',
+        '@spudly/ui',
+        '@lingui/core',
+        '@lingui/react',
+      ],
       // Platform extensions, web first (the design system's web
       // Storybook makes the same choice): @spudly/ui 1.15's root graph
       // reaches react-native-svg, whose package ships .web.js

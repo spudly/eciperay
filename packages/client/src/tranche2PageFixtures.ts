@@ -1,4 +1,4 @@
-import type {AdminSectionNavData} from '@spudly/ui';
+import type {AdminSectionNavData} from '@spudly/ui/pages';
 
 import type {AdminPageSection} from './AdminPage.js';
 import type {ShoppingListPageLine} from './ShoppingListPage.js';

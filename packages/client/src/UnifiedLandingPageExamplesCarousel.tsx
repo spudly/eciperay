@@ -1,7 +1,8 @@
 /* eslint-disable max-lines -- single cohesive carousel (rotation, pause, swipe, and navigation in one definition); splitting it would scatter one widget across files (#902 T4) */
 import {useEffect, useRef, useState, type FC} from 'react';
 import {isWeb} from 'tamagui';
-import {Button, Card, Col, Row, Text, tokens} from '@spudly/ui';
+import {Button, Card, Col, Row, Text} from '@spudly/ui/widgets';
+import {tokens} from '@spudly/ui/tokens';
 
 import type {UnifiedLandingPageFeatureExample} from './UnifiedLandingPageTypes.js';
 

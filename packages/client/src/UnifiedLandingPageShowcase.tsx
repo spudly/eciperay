@@ -1,6 +1,6 @@
 import type {FC} from 'react';
 import {useWindowDimensions} from 'react-native';
-import {Button, Card, Col, Row, Text, Thumbnail} from '@spudly/ui';
+import {Button, Card, Col, Row, Text, Thumbnail} from '@spudly/ui/widgets';
 
 import {UnifiedLandingPageShowcaseComparison} from './UnifiedLandingPageShowcaseComparison.js';
 import {UnifiedLandingPageShowcaseExamples} from './UnifiedLandingPageShowcaseExamples.js';

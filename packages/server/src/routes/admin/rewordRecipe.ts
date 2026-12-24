@@ -10,6 +10,7 @@ import {
 } from '../../lib/aiMetering.js';
 import {getParam} from '../../lib/getParam.js';
 import {resolveEntitlement} from '../../lib/plans.js';
+import {loadReferenceWeightsForImport} from '../../lib/importReferenceWeights.js';
 import {prepareImportedRecipeInput} from '../../lib/prepareImportedRecipeInput.js';
 import {RecipeImportError} from '../../lib/recipeImportToInput.js';
 import {
@@ -87,6 +88,13 @@ export const adminRewordRecipe = async (
       ingredients: detail.ingredients,
       instructions: detail.instructions,
     });
+    // #1384: this normalization pass loads the DB reference-weight
+    // store itself (prepare adds no query of its own) so a
+    // quantity-less garnish line gets its default here too.
+    const referenceWeights = await loadReferenceWeightsForImport(
+      parsed.ingredients,
+      queryFn,
+    );
     const prepared = await prepareImportedRecipeInput({
       recipe: {
         ...parsed,
@@ -95,7 +103,7 @@ export const adminRewordRecipe = async (
       },
       userId: ownerId,
       queryFn,
-      options: {sourceUrl: detail.sourceUrl ?? undefined},
+      options: {sourceUrl: detail.sourceUrl ?? undefined, referenceWeights},
     });
     input = {
       ...prepared,

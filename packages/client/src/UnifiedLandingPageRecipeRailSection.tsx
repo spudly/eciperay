@@ -1,12 +1,6 @@
 import type {FC, ReactNode} from 'react';
-import {
-  CenteredText,
-  Col,
-  DiscoveryCard,
-  LoadingCardRow,
-  LoadingScope,
-  Text,
-} from '@spudly/ui';
+import {CenteredText, Col, DiscoveryCard, LoadingCardRow, Text} from '@spudly/ui/widgets';
+import {LoadingScope} from '@spudly/ui/contexts';
 
 import type {UnifiedLandingPageProps} from './UnifiedLandingPageTypes.js';
 

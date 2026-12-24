@@ -14,10 +14,19 @@ import {
   type IngredientNutritionContribution,
 } from './nutrition/calculateNutrition.js';
 import {
+  garnishDefaultForIngredient,
+  garnishDefaultKey,
+} from './nutrition/garnishDefaults.js';
+import {
   resolveIngredientNutrition,
   type ResolvedIngredientNutrition,
 } from './nutrition/ingredientNutritionCache.js';
 import {roundNutritionValues} from './nutrition/roundNutrition.js';
+import {
+  hasReferenceWeights,
+  loadReferenceWeightsSafely,
+  type ReferenceWeights,
+} from './nutrition/referenceWeights.js';
 import {resolveIngredientGrams} from './nutrition/unitToGrams.js';
 import {
   fetchVersionIngredients,
@@ -40,6 +49,8 @@ export type RefreshRecipeNutritionDeps = {
     name: string,
     queryFn: QueryFn,
   ) => Promise<ResolvedIngredientNutrition>;
+  /** Injectable DB reference weights (#1382); loaded from the DB on first need when omitted. */
+  referenceWeights?: ReferenceWeights;
 };
 
 /**
@@ -84,7 +95,7 @@ const expandVersionIngredients = async (
     name: row.name,
     quantity: row.quantity,
     unit: row.unit,
-    notes: null,
+    notes: row.notes ?? null,
     isOptional: false,
     componentRecipeId: row.component_recipe_id ?? null,
   }));
@@ -103,6 +114,7 @@ const expandVersionIngredients = async (
       name: line.name,
       quantity: line.quantity,
       unit: line.unit,
+      notes: line.notes ?? null,
     }));
 };
 
@@ -134,6 +146,9 @@ export const refreshRecipeNutrition = async (
       ? await expandVersionIngredients(rawIngredients, version, queryFn)
       : rawIngredients;
 
+    // DB reference weights (#1382) load lazily, only when a count
+    // line misses every earlier resolution tier.
+    let referenceWeights = deps.referenceWeights;
     const contributions: IngredientNutritionContribution[] = [];
     // The same ingredient can appear twice in one recipe; resolve it
     // once per refresh so a stored estimate triggers at most one
@@ -151,16 +166,46 @@ export const refreshRecipeNutrition = async (
       if (ingredient.id && ingredient.nutrition_id !== resolved.row.id) {
         await linkIngredientNutrition(ingredient.id, resolved.row.id, queryFn);
       }
-      const resolution = resolveIngredientGrams(
+      let resolution = resolveIngredientGrams(
         ingredient.quantity,
         ingredient.unit,
         ingredient.name,
         resolved.row.portions,
         resolved.row.portionsAreAiEstimate,
+        referenceWeights,
       );
+      // The store is also the source of the #1384 garnish defaults,
+      // so a quantity-less garnish-class line triggers the same lazy
+      // load a count line does.
+      if (
+        resolution.grams === null &&
+        !referenceWeights &&
+        ((ingredient.quantity !== null &&
+          Number(ingredient.quantity) > 0) ||
+          garnishDefaultKey(ingredient.name, ingredient.notes) !== null)
+      ) {
+        referenceWeights = await loadReferenceWeightsSafely(queryFn);
+        if (hasReferenceWeights(referenceWeights)) {
+          resolution = resolveIngredientGrams(
+            ingredient.quantity,
+            ingredient.unit,
+            ingredient.name,
+            resolved.row.portions,
+            resolved.row.portionsAreAiEstimate,
+            referenceWeights,
+          );
+        }
+      }
+      // #1384 normalization pass: a quantity-less garnish line from
+      // before the import default existed still counts here, at its
+      // marked standard amount, instead of being skipped as partial.
+      const garnishDefault =
+        resolution.grams === null
+          ? garnishDefaultForIngredient(ingredient, referenceWeights)
+          : null;
       contributions.push({
         values: resolved.row,
-        grams: resolution.grams,
+        grams: garnishDefault ? garnishDefault.grams : resolution.grams,
         provenance: resolved.row.provenance,
         usedAiPortion: resolution.usedAiPortion,
       });

@@ -1,8 +1,6 @@
 import type {FC} from 'react';
-import {
-  RecipesPage as RecipesPageView,
-  type RecipesPageProps,
-} from '@spudly/ui';
+import {RecipesPage as RecipesPageView} from '@spudly/ui/pages';
+import type {RecipesPageProps} from '@spudly/ui/pages';
 
 // Every DS page type is re-exported here so the host modules
 // that consume them — web's RecipesPage route page, native's
@@ -11,18 +9,7 @@ import {
 // @spudly/ui. All of them are package root exports in the
 // pinned @spudly/ui, so no host module derives a shape from
 // the props and no new type name is invented here.
-export type {
-  RecipeBrowseModeLabels,
-  RecipeBrowseModeValue,
-  RecipesPageCookLogForm,
-  RecipesPageCookLogFormValues,
-  RecipesPageDiscoveryItem,
-  RecipesPageIngredientPicker,
-  RecipesPageItem,
-  RecipesPageOwnSection,
-  RecipesPageProps,
-  RecipesPageSearchProps,
-} from '@spudly/ui';
+export type {RecipeBrowseModeLabels, RecipeBrowseModeValue, RecipesPageCookLogForm, RecipesPageCookLogFormValues, RecipesPageDiscoveryItem, RecipesPageIngredientPicker, RecipesPageItem, RecipesPageOwnSection, RecipesPageProps, RecipesPageSearchProps} from '@spudly/ui/pages';
 
 /**
  * RecipesPage (#1018, DS #1137 migration): Eciperay's single

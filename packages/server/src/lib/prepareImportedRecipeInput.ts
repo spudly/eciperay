@@ -85,5 +85,11 @@ export const prepareImportedRecipeInput = async ({
       onDroppedSourceTagNames(dropped);
     }
   }
+  // #1384: a caller that has already loaded the DB reference-weight
+  // store passes it through options and recipeImportToInput assigns
+  // garnish defaults from it; this flow deliberately adds no query
+  // of its own (request flows sequence their queries), and the
+  // nutrition refresh after save loads the store itself and counts
+  // any garnish line the import-time pass could not.
   return recipeImportToInput(cleanedRecipe, {...options, tagIds});
 };

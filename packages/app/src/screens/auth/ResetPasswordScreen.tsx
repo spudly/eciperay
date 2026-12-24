@@ -2,7 +2,7 @@ import {errorMessage} from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import {useState} from 'react';
 import {Alert} from 'react-native';
-import {ResetPasswordPage} from '@spudly/ui';
+import {ResetPasswordPage} from '@spudly/ui/pages';
 
 import {normalizeAuthPassword} from '../../lib/normalizeAuthInput';
 import {supabase} from '../../lib/supabase';

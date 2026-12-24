@@ -2,15 +2,14 @@ import {
   Row,
   Col,
   Spacer,
-  tokens,
   TextAreaField,
   Button,
-  LoadingScope,
-  useLoadingScope,
   Text,
-  useVoice,
   TextSkeleton,
-} from '@spudly/ui';
+} from '@spudly/ui/widgets';
+import {tokens} from '@spudly/ui/tokens';
+import {LoadingScope, useLoadingScope} from '@spudly/ui/contexts';
+import {useVoice} from '@spudly/ui/voice';
 
 import {platformAccessibilityProps} from './platformAccessibility.js';
 /* eslint-disable max-lines -- single cohesive comment component (props, styles, render in one definition); splitting it would scatter one component across files (#902 T4) */

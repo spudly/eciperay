@@ -1,13 +1,7 @@
 import type {FC} from 'react';
-import {
-  CenteredText,
-  Col,
-  LoadingCardRow,
-  LoadingScope,
-  RatingForm,
-  RecipeRow,
-  Text,
-} from '@spudly/ui';
+import {CenteredText, Col, LoadingCardRow, RatingForm, Text} from '@spudly/ui/widgets';
+import {LoadingScope} from '@spudly/ui/contexts';
+import {RecipeRow} from '@spudly/ui/pages';
 
 import type {UnifiedLandingPageProps} from './UnifiedLandingPageTypes.js';
 

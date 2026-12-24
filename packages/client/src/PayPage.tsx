@@ -1,18 +1,9 @@
 import type {FC, ReactNode} from 'react';
-import {
-  Alert,
-  type BigFooterData,
-  BigFooterShell,
-  type BigFooterShellHeader,
-  Button,
-  Col,
-  ScreenContainer,
-  SectionCard,
-  Spinner,
-  Text,
-  useVoice,
-  type Voice,
-} from '@spudly/ui';
+import {Alert, Button, Col, ScreenContainer, SectionCard, Spinner, Text} from '@spudly/ui/widgets';
+import type {BigFooterData, BigFooterShellHeader} from '@spudly/ui/pages';
+import {BigFooterShell} from '@spudly/ui/pages';
+import {useVoice} from '@spudly/ui/voice';
+import type {Voice} from '@spudly/ui/voice';
 
 /**
  * PayPage (#1015, DS #1137 migration): the checkout- completion page and its

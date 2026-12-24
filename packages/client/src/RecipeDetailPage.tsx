@@ -1,14 +1,11 @@
+import {BigFooterShell, type BigFooterData} from '@spudly/ui/pages';
+import {type TagColorName} from '@spudly/ui/themes';
 import {
-  BigFooterShell,
-  type BigFooterData,
-  type TagColorName,
   Button,
   CenteredText,
-  tokens,
   ButtonRow,
   Alert,
   BoxSkeleton,
-  LoadingScope,
   TextSkeleton,
   MarkableRow,
   NutritionPanel,
@@ -32,7 +29,6 @@ import {
   SkeletonBone,
   Badge,
   MetadataBadge,
-  StatusMessage,
   StepList,
   SuggestionPanel,
   TagList,
@@ -40,11 +36,16 @@ import {
   TextLink,
   Thumbnail,
   Toolbar,
+  RatingForm,
+} from '@spudly/ui/widgets';
+import {tokens} from '@spudly/ui/tokens';
+import {LoadingScope} from '@spudly/ui/contexts';
+import {
+  StatusMessage,
   ConfirmActionView,
   type ConfirmActionViewProps,
-  RatingForm,
-  useVoice,
-} from '@spudly/ui';
+} from '@spudly/ui/views';
+import {useVoice} from '@spudly/ui/voice';
 import {useState} from 'react';
 import type {ReactNode} from 'react';
 import {isWeb} from 'tamagui';
@@ -117,23 +118,26 @@ import {
  * ready member splits on the `viewer` discriminator: the owner form (this
  * page's original contract — versions, lifecycle, history, nutrition) and the
  * guest form (the public page's ready contract — the shared overview /
- * ingredients / instructions panels, ratings, and comments, inside MainLandmark
- * + ScrollShell at the page measure; no CTA bar anywhere since #974). The host
- * picks the form from its auth state: the owner viewing their recipe gets the
- * owner form; a signed-in non-owner or a signed-out visitor gets the guest
- * form. One component renders both forms (#1013, Stephen's rescope 2026-12-04):
- * the shared sections — overview, ingredients, instructions — are single
- * implementations below (OverviewSection, IngredientsSection,
- * InstructionsSection, plus the shared servings badge + sheet and substitutions
- * block), and each form is that one composition driven by its props: the
- * variant differences (the meta pill's parts, the owner-only sections, the
- * guest's tip lines last) arrive as data and placement, never as a second copy
- * of a section. Parity between the forms is therefore structural — a single
- * implementation cannot drift against itself — which is why the page-variant
- * parity tests this page briefly carried are deleted: there is nothing left for
- * them to police. (The shared library panels the guest form used to compose,
- * RecipeOverviewPanel / RecipeIngredientsPanel, stay exported views for their
- * other consumers; this page no longer composes them.)
+ * ingredients / instructions panels, ratings, and comments, inside
+ * MainLandmark
+ *
+ * - ScrollShell at the page measure; no CTA bar anywhere since #974). The host
+ *   picks the form from its auth state: the owner viewing their recipe gets the
+ *   owner form; a signed-in non-owner or a signed-out visitor gets the guest
+ *   form. One component renders both forms (#1013, Stephen's rescope
+ *   2026-12-04): the shared sections — overview, ingredients, instructions —
+ *   are single implementations below (OverviewSection, IngredientsSection,
+ *   InstructionsSection, plus the shared servings badge + sheet and
+ *   substitutions block), and each form is that one composition driven by its
+ *   props: the variant differences (the meta pill's parts, the owner-only
+ *   sections, the guest's tip lines last) arrive as data and placement, never
+ *   as a second copy of a section. Parity between the forms is therefore
+ *   structural — a single implementation cannot drift against itself — which is
+ *   why the page-variant parity tests this page briefly carried are deleted:
+ *   there is nothing left for them to police. (The shared library panels the
+ *   guest form used to compose, RecipeOverviewPanel / RecipeIngredientsPanel,
+ *   stay exported views for their other consumers; this page no longer composes
+ *   them.)
  *
  * The cook-log form (#687): the history section's form is rendered by the page
  * itself — the DS RatingForm (the generalized cook-log form, #176) driven by

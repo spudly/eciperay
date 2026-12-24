@@ -1,5 +1,84 @@
 # @eciperay/server
 
+## 1.37.9
+
+### Patch Changes
+
+- 90a8f97: Serving-unit ingredients now count toward recipe nutrition (#1383):
+  when an ingredient's unit is a labeled serving (scoop, packet, sachet, pouch,
+  package, serving, container), nutrition resolves per serving from the matched
+  branded/label entry's serving portion (Open Food Facts or USDA branded)
+  instead of requiring a gram weight, and a generic backstop counts a
+  protein-powder scoop from the database reference-weight store (migration 046
+  seeds the standard whey label serving) when no specific product matches.
+  Provenance flags stay accurate — AI-estimated serving portions still flag the
+  total as AI-estimated, and OFF-sourced values still carry the Open Food Facts
+  flag.
+- 509195e: Quantity-less garnish ingredients now count toward recipe nutrition
+  (#1384): at import, a garnish line with no quantity (zest, writing icing,
+  sprinkles, a citrus slice, or any line noted as for garnish/decoration) is
+  assigned a small standard default — zest 2 g, icing 5 g, sprinkles 2 g, a
+  citrus slice 7 g, other garnishes 2 g — marked in its notes as an assumed
+  quantity, and the same default applies when nutrition is recomputed for
+  recipes imported earlier. The amounts are not hardcoded: they live in the
+  database reference-weight store (migration 047, kind 'garnish', seeded from
+  the values above), so correcting one is a data operation, never a code change.
+  Substantive ingredients missing an amount, and "to taste" lines, stay
+  quantity-less and uncounted rather than receiving an invented amount.
+- a822fa8: Import routes now load the database reference-weight store and pass
+  it into recipe preparation (#1384), so a quantity-less garnish ingredient
+  actually receives its marked standard default quantity at import — previously
+  the store was only loaded by the post-save nutrition refresh, so the line was
+  saved quantity-less with no assumed-quantity note. The load is lazy (only when
+  a quantity-less garnish-class line is present) and failure-tolerant: if the
+  store cannot be read, the import still completes and the nutrition refresh
+  counts the line later.
+- 9f94cbe: Migration 046 now applies cleanly on databases where migration 047
+  already ran (#1399): its kind check on the reference-weight store lists the
+  full kind set including 'garnish', matching migration 047, so the two
+  migrations compose in either apply order instead of failing on existing
+  'garnish' rows.
+- Updated dependencies [f29d966]
+  - @eciperay/client@1.37.9
+  - @eciperay/mcp-server@1.37.9
+  - @eciperay/types@1.37.9
+
+## 1.37.8
+
+### Patch Changes
+
+- 302a5fe: Server PostHog events now carry the deployment's identity (#1130):
+  every event — including autocaptured exceptions from the Express error handler
+  — is stamped with `fly_app_name` (the Fly app serving the request: production,
+  the persistent preview, a per-PR review app, or a staging slot) and
+  `github_sha` (the build baked into the image). All Fly environments share one
+  PostHog project and server events previously recorded no host, app, or build,
+  so the Dec 2026 `column r.status does not exist` hits from a stale pre-#641
+  deployment could not be attributed; the next hit from any stale deployment now
+  names its app and build exactly.
+- 78387b5: Count-item reference weights move out of code into the database
+  (#1382): the new `count_item_reference_weights` table, seeded from the former
+  hardcoded tables plus blueberries (~1.5 g), sandwich cookies (~11 g), and a
+  lemon slice (~7 g), is consulted after source and matched-food portions, so
+  those lines in the Frosted Blueberry Loaf now count toward nutrition and
+  adding a reference weight is a data operation, never a code change.
+- 1fa2536: The auth path's read-first user lookup now survives transient
+  Postgres pooler saturation (#736 recurrence): `upsertUserRecord`'s leading
+  select — the frame in the 2026-12-23 recurrence stack — was the one pool touch
+  on the auth path without the saturation guard, so a saturated session-mode
+  pooler rejected it with `EMAXCONNSESSION` and failed the request outright. The
+  lookup now goes through the same bounded backoff retry as the upsert fallback:
+  saturation errors retry briefly, non-saturation errors propagate immediately,
+  and the original error still propagates once the retries are exhausted.
+- 0ec5db7: Carry `GITHUB_SHA` into the Docker runner stage so the runtime
+  process can stamp `github_sha` on server PostHog events (#1394). The build-arg
+  was previously declared only in the build stage, and Docker stages do not
+  inherit ENV, so the #1130 deployment attribution never fired in deployed apps.
+  A new guard test fails if the runner stage loses the ARG/ENV.
+- @eciperay/client@1.37.8
+  - @eciperay/mcp-server@1.37.8
+  - @eciperay/types@1.37.8
+
 ## 1.37.7
 
 ### Patch Changes

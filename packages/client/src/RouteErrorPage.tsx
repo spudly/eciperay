@@ -1,14 +1,8 @@
 import type {FC} from 'react';
-import {
-  BigFooterShell,
-  type BigFooterData,
-  Button,
-  Col,
-  ScreenContainer,
-  Text,
-  TextLink,
-  useVoice,
-} from '@spudly/ui';
+import {BigFooterShell} from '@spudly/ui/pages';
+import type {BigFooterData} from '@spudly/ui/pages';
+import {Button, Col, ScreenContainer, Text, TextLink} from '@spudly/ui/widgets';
+import {useVoice} from '@spudly/ui/voice';
 
 /**
  * RouteErrorPage (#1019, DS #1137 migration): the router's fallback page and

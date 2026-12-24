@@ -1,13 +1,8 @@
 import type {FC} from 'react';
-import {
-  ImportReviewPage as ImportReviewPageView,
-  type ImportReviewPageProps,
-} from '@spudly/ui';
+import {ImportReviewPage as ImportReviewPageView} from '@spudly/ui/pages';
+import type {ImportReviewPageProps} from '@spudly/ui/pages';
 
-export type {
-  ImportReviewPageProps,
-  ImportReviewProvenanceOption,
-} from '@spudly/ui';
+export type {ImportReviewPageProps, ImportReviewProvenanceOption} from '@spudly/ui/pages';
 
 /**
  * ImportReviewPage (#1003, DS #1137 migration): the import review step —

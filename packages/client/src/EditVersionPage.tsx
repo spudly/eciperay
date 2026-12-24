@@ -1,10 +1,8 @@
 import type {FC} from 'react';
-import {
-  EditVersionPage as EditVersionPageView,
-  type EditVersionPageProps,
-} from '@spudly/ui';
+import {EditVersionPage as EditVersionPageView} from '@spudly/ui/pages';
+import type {EditVersionPageProps} from '@spudly/ui/pages';
 
-export type {EditVersionPageProps} from '@spudly/ui';
+export type {EditVersionPageProps} from '@spudly/ui/pages';
 
 /**
  * EditVersionPage (#999, DS #1137 migration): the shell half of Eciperay's

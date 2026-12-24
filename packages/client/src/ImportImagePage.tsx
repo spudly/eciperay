@@ -1,10 +1,8 @@
 import type {FC} from 'react';
-import {
-  ImportImagePage as ImportImagePageView,
-  type ImportImagePageProps,
-} from '@spudly/ui';
+import {ImportImagePage as ImportImagePageView} from '@spudly/ui/pages';
+import type {ImportImagePageProps} from '@spudly/ui/pages';
 
-export type {ImportImagePageProps} from '@spudly/ui';
+export type {ImportImagePageProps} from '@spudly/ui/pages';
 
 /**
  * ImportImagePage (#1002, DS #1137 migration): the import-from-image view —

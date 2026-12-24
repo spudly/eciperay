@@ -1,24 +1,9 @@
 /* eslint-disable max-lines -- single cohesive page form whose fields share one form state; splitting it would fragment the form definition (#902 T4) */
 import type {FC} from 'react';
-import {
-  Alert,
-  AutocompletePicker,
-  type BigFooterData,
-  BigFooterShell,
-  BoxSkeleton,
-  Button,
-  Center,
-  Col,
-  FormHeading,
-  FormScreenLayout,
-  LabeledGroup,
-  NumberStepper,
-  Text,
-  TextAreaField,
-  TextField,
-  TextSkeleton,
-  useLoadingScope,
-} from '@spudly/ui';
+import {Alert, AutocompletePicker, BoxSkeleton, Button, Center, Col, FormHeading, FormScreenLayout, LabeledGroup, NumberStepper, Text, TextAreaField, TextField, TextSkeleton} from '@spudly/ui/widgets';
+import type {BigFooterData} from '@spudly/ui/pages';
+import {BigFooterShell} from '@spudly/ui/pages';
+import {useLoadingScope} from '@spudly/ui/contexts';
 
 /**
  * MealFormPage (#1011, DS #1137 migration): the meal form's view layer and its

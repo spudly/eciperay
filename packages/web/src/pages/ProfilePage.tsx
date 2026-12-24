@@ -32,15 +32,8 @@ import {
 } from 'react';
 import {useNavigate} from 'react-router-dom';
 
-import {ProfilePage as ProfilePageView} from '@spudly/ui';
-import type {
-  ProfilePageAuthorDisplay,
-  ProfilePageFamilySharing,
-  ProfilePageHiddenRecipes,
-  ProfilePageShowLess,
-  ProfilePageSubscription,
-  ProfilePageTransfer,
-} from '@spudly/ui';
+import {ProfilePage as ProfilePageView} from '@spudly/ui/pages';
+import type {ProfilePageAuthorDisplay, ProfilePageFamilySharing, ProfilePageHiddenRecipes, ProfilePageShowLess, ProfilePageSubscription, ProfilePageTransfer} from '@spudly/ui/pages';
 
 import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
 import {useProfileFeedbackPreferenceProps} from '../components/profile/ProfileFeedbackPreferenceSection.js';
@@ -1169,12 +1162,13 @@ export const ProfilePage = () => {
           renderRest={authorDisplay => (
             <ShowLessSection
               userId={userId}
-              /* c8 ignore next 3 -- a pending undo always carries the source recipe id passed to mutate, so the ?? null fallback cannot occur */
+              /* c8 ignore start -- a pending undo always carries the source recipe id passed to mutate, so the ?? null fallback cannot occur */
               undoingId={
                 undoShowLessMutation.isPending
                   ? (undoShowLessMutation.variables ?? null)
                   : null
               }
+              /* c8 ignore stop */
               error={showLessError}
               onUndo={sourceRecipeId => {
                 undoShowLessMutation.mutate(sourceRecipeId);
@@ -1182,12 +1176,13 @@ export const ProfilePage = () => {
               renderRest={showLess => (
                 <HiddenSection
                   userId={userId}
-                  /* c8 ignore next 3 -- a pending unhide always carries the recipe id passed to mutate, so the ?? null fallback cannot occur */
+                  /* c8 ignore start -- a pending unhide always carries the recipe id passed to mutate, so the ?? null fallback cannot occur */
                   unhidingId={
                     unhideMutation.isPending
                       ? (unhideMutation.variables ?? null)
                       : null
                   }
+                  /* c8 ignore stop */
                   error={hiddenError}
                   onUnhide={recipeId => {
                     unhideMutation.mutate(recipeId);
@@ -1198,12 +1193,13 @@ export const ProfilePage = () => {
                       email={familyEmail}
                       onEmailChange={handleFamilyEmailChange}
                       adding={addFamilyMutation.isPending}
-                      /* c8 ignore next 3 -- a pending removal always carries the recipient id passed to mutate, so the ?? null fallback cannot occur */
+                      /* c8 ignore start -- a pending removal always carries the recipient id passed to mutate, so the ?? null fallback cannot occur */
                       removingId={
                         removeFamilyMutation.isPending
                           ? (removeFamilyMutation.variables ?? null)
                           : null
                       }
+                      /* c8 ignore stop */
                       error={familyError}
                       onAdd={handleAddFamily}
                       onRemove={handleRemoveFamily}

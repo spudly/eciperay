@@ -1,7 +1,5 @@
-import {
-  EditRecipePage as EditRecipePageView,
-  type BigFooterData,
-} from '@spudly/ui';
+import {EditRecipePage as EditRecipePageView} from '@spudly/ui/pages';
+import type {BigFooterData} from '@spudly/ui/pages';
 import type {FC, ReactNode} from 'react';
 
 export type EditRecipePageProps = {

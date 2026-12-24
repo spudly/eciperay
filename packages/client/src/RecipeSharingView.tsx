@@ -1,5 +1,5 @@
+import {useLoadingScope} from '@spudly/ui/contexts';
 import {
-  useLoadingScope,
   ButtonRow,
   CheckboxSkeletonRow,
   Row,
@@ -13,8 +13,8 @@ import {
   CheckboxField,
   RadioOptionGroup,
   type RadioOption,
-  useVoice,
-} from '@spudly/ui';
+} from '@spudly/ui/widgets';
+import {useVoice} from '@spudly/ui/voice';
 /* eslint-disable max-lines -- single cohesive view component (props, styles, render in one definition); splitting it would scatter one component across files (#902 T4) */
 
 /**

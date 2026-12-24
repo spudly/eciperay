@@ -1,8 +1,5 @@
-import type {
-  BigFooterData,
-  ConsentBannerViewProps,
-  InstallBannerViewProps,
-} from '@spudly/ui';
+import type {BigFooterData} from '@spudly/ui/pages';
+import type {ConsentBannerViewProps, InstallBannerViewProps} from '@spudly/ui/views';
 
 import type {HomePageCookLogForm, HomePageRecipe} from './HomePage.js';
 

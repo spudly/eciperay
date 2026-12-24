@@ -1,8 +1,6 @@
 import type {
   AggregatedNutrition,
-  MealIngredientMember,
   MealPlan,
-  MealRecipeMember,
 } from '@eciperay/types';
 
 import {query as defaultQuery} from '../db/query.js';
@@ -13,6 +11,7 @@ import {
 } from './aggregateRecipePortionsNutrition.js';
 import {comparePlanToGoals} from './comparePlanToGoals.js';
 import {nutritionFromMembers} from './loadMealDetail.js';
+import {toIngredientMember, toMember} from './mealMemberMapping.js';
 import type {AccessibleRecipeRow} from './mealRecipeAccess.js';
 import {fetchNutritionGoals} from './nutritionGoalsQueries.js';
 import {canReadRecipe, toRecipeAccessRecord} from './recipeAccess.js';
@@ -174,70 +173,6 @@ const dateOnly = (value: string | Date | null): string | null => {
 
 const timestampString = (value: string | Date): string =>
   value instanceof Date ? value.toISOString() : value;
-
-// Mirrors loadMealDetail's eatServings (#541): a stored "0" is a real
-// value; only a missing value falls back to servings-to-cook.
-const eatServings = (
-  value: number | string | null | undefined,
-  servingsToCook: number,
-): number => (value === null || value === undefined
-    ? servingsToCook
-    : Number(value));
-
-// Mirrors loadMealDetail's toIngredientMember.
-const toIngredientMember = (row: MealIngredientRow): MealIngredientMember => ({
-  name: row.name,
-  quantity: row.quantity,
-  unit: row.unit,
-  sortOrder: row.sort_order,
-  servingsToCook: row.servings,
-  servingsToEat: eatServings(row.servings_to_eat, row.servings),
-  satietyScore: row.satiety_score,
-  nutritionStatus:
-    (row.nutrition_status as MealIngredientMember['nutritionStatus']) ?? null,
-  calories: row.calories,
-  proteinG: row.protein_g,
-  carbsG: row.carbs_g,
-  fatG: row.fat_g,
-  fiberG: row.fiber_g,
-  sugarG: row.sugar_g,
-  sodiumMg: row.sodium_mg,
-  preparedWeightG: row.prepared_weight_g,
-  containsAiEstimate: row.nutrition_has_ai_estimate ?? true,
-  containsOffValues: row.nutrition_has_off ?? false,
-});
-
-// Mirrors loadMealDetail's toMember.
-const toMember = (
-  row: MealRecipeRow,
-  recipe: AccessibleRecipeRow | null,
-  accessLost: boolean,
-): MealRecipeMember => ({
-  recipeId: row.recipe_id,
-  sortOrder: row.sort_order,
-  servingsToCook: row.servings,
-  servingsToEat: eatServings(row.servings_to_eat, row.servings),
-  title: recipe?.title ?? 'Unavailable recipe',
-  imageUrl: recipe?.image_url ?? null,
-  recipeServings: recipe?.servings ?? row.servings,
-  accessLost,
-  satietyScore: accessLost ? null : (recipe?.satiety_score ?? null),
-  nutritionStatus: accessLost
-    ? null
-    : ((recipe?.nutrition_status as MealRecipeMember['nutritionStatus']) ??
-      null),
-  calories: accessLost ? null : (recipe?.calories ?? null),
-  proteinG: accessLost ? null : (recipe?.protein_g ?? null),
-  carbsG: accessLost ? null : (recipe?.carbs_g ?? null),
-  fatG: accessLost ? null : (recipe?.fat_g ?? null),
-  fiberG: accessLost ? null : (recipe?.fiber_g ?? null),
-  containsAiEstimate: accessLost
-    ? false
-    : (recipe?.nutrition_has_ai_estimate ?? true),
-  containsOffValues: accessLost
-    ? false
-    : (recipe?.nutrition_has_off ?? false),
-});
 
 // Mirrors loadMealPlanDetail's recipeEntryNutrition: the eaten nutrition
 // of one recipe entry, as an aggregated plan input.

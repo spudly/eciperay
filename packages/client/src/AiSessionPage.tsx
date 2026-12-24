@@ -1,23 +1,11 @@
 /* eslint-disable max-lines -- single cohesive page component (session state, plan preview, and render in one definition); splitting it would scatter one page across files (#902 T4) */
 import type {FC} from 'react';
-import {
-  Alert,
-  BigFooterShell,
-  type BigFooterData,
-  BoxSkeleton,
-  Button,
-  ButtonRow,
-  ChatTranscript,
-  Col,
-  FormHeading,
-  PreviewCard,
-  RecipePreviewView,
-  type RecipePreviewViewProps,
-  SessionShell,
-  TextAreaField,
-  TextSkeleton,
-  useLoadingScope,
-} from '@spudly/ui';
+import {Alert, BoxSkeleton, Button, ButtonRow, ChatTranscript, Col, FormHeading, PreviewCard, SessionShell, TextAreaField, TextSkeleton} from '@spudly/ui/widgets';
+import {BigFooterShell} from '@spudly/ui/pages';
+import type {BigFooterData} from '@spudly/ui/pages';
+import {RecipePreviewView} from '@spudly/ui/views';
+import type {RecipePreviewViewProps} from '@spudly/ui/views';
+import {useLoadingScope} from '@spudly/ui/contexts';
 
 /**
  * AiSessionPage (#994, DS #1137 migration; inlined #1119): the AI session page,
