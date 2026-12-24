@@ -1,10 +1,12 @@
 diff --git a/node_modules/react-native-image-picker/android/build.gradle b/node_modules/react-native-image-picker/android/build.gradle
 --- a/node_modules/react-native-image-picker/android/build.gradle
 +++ b/node_modules/react-native-image-picker/android/build.gradle
-@@ -11,5 +11,5 @@
+@@ -8,7 +8,7 @@
+ }
+ 
  android {
 -    compileSdkVersion 35
 +    compileSdkVersion 37
  
      def agpVersion = com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION
- 
+     if (agpVersion.tokenize('.')[0].toInteger() >= 7) {
