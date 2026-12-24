@@ -1,5 +1,48 @@
 # @eciperay/server
 
+## 1.37.9
+
+### Patch Changes
+
+- 90a8f97: Serving-unit ingredients now count toward recipe nutrition (#1383):
+  when an ingredient's unit is a labeled serving (scoop, packet, sachet, pouch,
+  package, serving, container), nutrition resolves per serving from the matched
+  branded/label entry's serving portion (Open Food Facts or USDA branded)
+  instead of requiring a gram weight, and a generic backstop counts a
+  protein-powder scoop from the database reference-weight store (migration 046
+  seeds the standard whey label serving) when no specific product matches.
+  Provenance flags stay accurate — AI-estimated serving portions still flag the
+  total as AI-estimated, and OFF-sourced values still carry the Open Food Facts
+  flag.
+- 509195e: Quantity-less garnish ingredients now count toward recipe nutrition
+  (#1384): at import, a garnish line with no quantity (zest, writing icing,
+  sprinkles, a citrus slice, or any line noted as for garnish/decoration) is
+  assigned a small standard default — zest 2 g, icing 5 g, sprinkles 2 g, a
+  citrus slice 7 g, other garnishes 2 g — marked in its notes as an assumed
+  quantity, and the same default applies when nutrition is recomputed for
+  recipes imported earlier. The amounts are not hardcoded: they live in the
+  database reference-weight store (migration 047, kind 'garnish', seeded from
+  the values above), so correcting one is a data operation, never a code change.
+  Substantive ingredients missing an amount, and "to taste" lines, stay
+  quantity-less and uncounted rather than receiving an invented amount.
+- a822fa8: Import routes now load the database reference-weight store and pass
+  it into recipe preparation (#1384), so a quantity-less garnish ingredient
+  actually receives its marked standard default quantity at import — previously
+  the store was only loaded by the post-save nutrition refresh, so the line was
+  saved quantity-less with no assumed-quantity note. The load is lazy (only when
+  a quantity-less garnish-class line is present) and failure-tolerant: if the
+  store cannot be read, the import still completes and the nutrition refresh
+  counts the line later.
+- 9f94cbe: Migration 046 now applies cleanly on databases where migration 047
+  already ran (#1399): its kind check on the reference-weight store lists the
+  full kind set including 'garnish', matching migration 047, so the two
+  migrations compose in either apply order instead of failing on existing
+  'garnish' rows.
+- Updated dependencies [f29d966]
+  - @eciperay/client@1.37.9
+  - @eciperay/mcp-server@1.37.9
+  - @eciperay/types@1.37.9
+
 ## 1.37.8
 
 ### Patch Changes
