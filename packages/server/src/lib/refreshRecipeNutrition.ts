@@ -8,6 +8,11 @@ import {
   resolverFromComponentMap,
 } from './expandComponentIngredients.js';
 import {
+  applyAiEstimateFallback,
+  hasCoreNutritionValues,
+  type AiEstimateFallbackDeps,
+} from './nutrition/aiFallback.js';
+import {
   buildNutritionDisclaimer,
   buildPartialNutritionDisclaimer,
   sumIngredientNutrition,
@@ -51,6 +56,8 @@ export type RefreshRecipeNutritionDeps = {
   ) => Promise<ResolvedIngredientNutrition>;
   /** Injectable DB reference weights (#1382); loaded from the DB on first need when omitted. */
   referenceWeights?: ReferenceWeights;
+  /** Injectable AI estimators for the #1385 fallback; defaults to the real AI tiers. */
+  aiFallbackDeps?: AiEstimateFallbackDeps;
 };
 
 /**
@@ -203,11 +210,48 @@ export const refreshRecipeNutrition = async (
         resolution.grams === null
           ? garnishDefaultForIngredient(ingredient, referenceWeights)
           : null;
+      let effectiveRow = resolved.row;
+      let effectiveGrams = garnishDefault
+        ? garnishDefault.grams
+        : resolution.grams;
+      let effectiveUsedAiPortion = resolution.usedAiPortion;
+      // #1385 final fallback: a line every deterministic tier missed
+      // (no gram resolution, or no usable core values) gets a flagged
+      // AI estimate, persisted on its cache row and reused by later
+      // recipes — so the recipe can reach 'ready' with every
+      // ingredient counted instead of staying 'partial'. Backfill
+      // for existing partial recipes is this same pass: they
+      // recompute on their next save/refresh.
+      if (
+        !garnishDefault &&
+        (effectiveGrams === null || !hasCoreNutritionValues(effectiveRow))
+      ) {
+        const fallback = await applyAiEstimateFallback(
+          {
+            row: effectiveRow,
+            name: ingredient.name,
+            quantity: ingredient.quantity,
+            unit: ingredient.unit,
+            referenceWeights,
+          },
+          queryFn,
+          deps.aiFallbackDeps,
+        );
+        effectiveRow = fallback.row;
+        effectiveGrams = fallback.grams;
+        effectiveUsedAiPortion = fallback.usedAiPortion;
+        if (fallback.row !== resolved.row) {
+          resolvedByName.set(ingredient.name, {
+            ...resolved,
+            row: fallback.row,
+          });
+        }
+      }
       contributions.push({
-        values: resolved.row,
-        grams: garnishDefault ? garnishDefault.grams : resolution.grams,
-        provenance: resolved.row.provenance,
-        usedAiPortion: resolution.usedAiPortion,
+        values: effectiveRow,
+        grams: effectiveGrams,
+        provenance: effectiveRow.provenance,
+        usedAiPortion: effectiveUsedAiPortion,
       });
     }
 
