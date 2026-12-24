@@ -2,7 +2,7 @@ import {act, waitFor} from '@testing-library/react';
 import {http, HttpResponse} from 'msw';
 import {vi} from 'vitest';
 import type {RecipeDetail} from '@eciperay/types';
-import type {RecipeDetailPageSharing} from '@spudly/ui';
+import type {RecipeDetailPageSharing} from '@eciperay/client';
 
 import {eciperay} from '../lib/api.js';
 import {makeRecipeDetail} from '../test/fixtures/recipe.js';

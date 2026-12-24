@@ -153,18 +153,20 @@ const guestProps: RecipeDetailPageProps = {
 };
 
 // Dedicated tests for the migrated RecipeDetailPage host
-// module (#1016, DS #1137): the host module renders the DS
-// page view with props passed straight through — the owner
+// module (#1016, DS #1137): the host module is the full local
+// implementation copied from the DS page — the owner
 // form's sections, version rows newest-first with Restore
 // on non-current rows, cook-history entries, the guest
-// form's sections and comments, the DS-owned not-found and
+// form's sections and comments, the not-found and
 // unavailable messages, and the loading skeleton. The hosts'
 // data fetching and view-model mapping stay covered by the
 // web and native host tests.
 describe('RecipeDetailPage', () => {
   test('renders the owner overview, ingredients, and instructions sections', async () => {
     await renderWithProviders(<RecipeDetailPage {...ownerProps} />);
-    expect(screen.getByText('Creamy Tuscan Garlic Chicken')).toBeInTheDocument();
+    expect(
+      screen.getByText('Creamy Tuscan Garlic Chicken'),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
         'A one-pan weeknight chicken in a garlicky cream sauce with sun-dried tomatoes and spinach.',
@@ -184,7 +186,9 @@ describe('RecipeDetailPage', () => {
 
   test('renders the version rows with the Current marker and Restore on non-current rows', async () => {
     await renderWithProviders(<RecipeDetailPage {...ownerProps} />);
-    expect(screen.getByText('v3 — Sear the chicken harder')).toBeInTheDocument();
+    expect(
+      screen.getByText('v3 — Sear the chicken harder'),
+    ).toBeInTheDocument();
     expect(screen.getByText('v2 — Initial import')).toBeInTheDocument();
     expect(screen.getByText('v1 — Sep 20, 2026')).toBeInTheDocument();
     expect(screen.getByText('Current')).toBeInTheDocument();
@@ -194,13 +198,17 @@ describe('RecipeDetailPage', () => {
 
   test('renders the cook-history entries and the nutrition calories', async () => {
     await renderWithProviders(<RecipeDetailPage {...ownerProps} />);
-    expect(screen.getByText('Doubled the garlic — perfect.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Doubled the garlic — perfect.'),
+    ).toBeInTheDocument();
     expect(screen.getByText('520')).toBeInTheDocument();
   });
 
   test('renders the guest form with comments from the data prop and no cook history', async () => {
     await renderWithProviders(<RecipeDetailPage {...guestProps} />);
-    expect(screen.getByText('Creamy Tuscan Garlic Chicken')).toBeInTheDocument();
+    expect(
+      screen.getByText('Creamy Tuscan Garlic Chicken'),
+    ).toBeInTheDocument();
     expect(
       screen.getByText('Made this last night — the sauce is excellent.'),
     ).toBeInTheDocument();
@@ -212,7 +220,7 @@ describe('RecipeDetailPage', () => {
     ).not.toBeInTheDocument();
   });
 
-  test('renders the DS-owned not-found message', async () => {
+  test('renders the not-found message', async () => {
     await renderWithProviders(<RecipeDetailPage state="notFound" />);
     expect(screen.getByText('Recipe not found')).toBeInTheDocument();
     expect(
@@ -220,7 +228,7 @@ describe('RecipeDetailPage', () => {
     ).toBeInTheDocument();
   });
 
-  test('renders the DS-owned unavailable message', async () => {
+  test('renders the unavailable message', async () => {
     await renderWithProviders(<RecipeDetailPage state="unavailable" />);
     expect(screen.getByText('Recipe unavailable')).toBeInTheDocument();
     expect(
