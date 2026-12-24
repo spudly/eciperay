@@ -112,11 +112,19 @@ describe('metroResolveRequest platform variants for explicit .js imports', () =>
   // carrying RN codegen registration. An explicit ".js" request bypasses
   // Metro's platform selection, so without the resolver's variant pass
   // Android fails with "Could not find component config" (#851).
-  // @spudly/ui is per-package (#891), so use the app-local copy.
-  const selectFieldPath = path.join(
+  // @spudly/ui was per-package under 19.x (#891); 20.0.0's tree
+  // hoists to the monorepo root instead (#1350), so use whichever
+  // installed copy exists.
+  const appLocalSelectFieldPath = path.join(
     appRoot,
     'node_modules/@spudly/ui/dist/widgets/form/SelectField.js',
   );
+  const selectFieldPath = fs.existsSync(appLocalSelectFieldPath)
+    ? appLocalSelectFieldPath
+    : path.join(
+        monorepoRoot,
+        'node_modules/@spudly/ui/dist/widgets/form/SelectField.js',
+      );
 
   test.each(['android', 'ios'])(
     'selects nativePicker.native.js for ./nativePicker.js on %s',
