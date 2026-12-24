@@ -1,17 +1,11 @@
 import type {FC} from 'react';
-import {
-  AdminUsersPage as AdminUsersPageView,
-  type AdminUsersPageProps,
-} from '@spudly/ui';
+import {AdminUsersPage as AdminUsersPageView} from '@spudly/ui/pages';
+import type {AdminUsersPageProps} from '@spudly/ui/pages';
 
 // Only the types a host module actually consumes are re-exported
 // here (the web/app hosts and the story fixtures); the rest of the
 // DS page's types stay importable from @spudly/ui directly.
-export type {
-  AdminUsersPageProps,
-  AdminUsersRole,
-  AdminUsersUser,
-} from '@spudly/ui';
+export type {AdminUsersPageProps, AdminUsersRole, AdminUsersUser} from '@spudly/ui/pages';
 
 /**
  * AdminUsersPage (#978, design-system #1136): the admin user management

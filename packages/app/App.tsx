@@ -4,7 +4,7 @@ import {
   AuthProvider,
 } from '@eciperay/client';
 import {I18nProvider} from '@lingui/react';
-import {VoiceProvider} from '@spudly/ui';
+import {VoiceProvider} from '@spudly/ui/voice';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import React from 'react';
 import type {ViewStyle} from 'react-native';

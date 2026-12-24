@@ -1,5 +1,5 @@
 import type {FC} from 'react';
-import {Text} from '@spudly/ui';
+import {Text} from '@spudly/ui/widgets';
 
 import {UnifiedLandingPageExamplesCarousel} from './UnifiedLandingPageExamplesCarousel.js';
 import type {UnifiedLandingPageFeatureExample} from './UnifiedLandingPageTypes.js';

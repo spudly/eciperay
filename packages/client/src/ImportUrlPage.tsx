@@ -1,10 +1,8 @@
 import type {FC} from 'react';
-import {
-  ImportUrlPage as ImportUrlPageView,
-  type ImportUrlPageProps,
-} from '@spudly/ui';
+import {ImportUrlPage as ImportUrlPageView} from '@spudly/ui/pages';
+import type {ImportUrlPageProps} from '@spudly/ui/pages';
 
-export type {ImportUrlPageProps} from '@spudly/ui';
+export type {ImportUrlPageProps} from '@spudly/ui/pages';
 
 /**
  * ImportUrlPage (#1005, DS #1137 migration): the import-from-URL view —

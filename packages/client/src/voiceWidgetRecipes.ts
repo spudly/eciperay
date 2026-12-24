@@ -1,4 +1,4 @@
-import type {Voice} from '@spudly/ui';
+import type {Voice} from '@spudly/ui/voice';
 
 // The recipe-form widget voices, split from voiceWidgets.ts so each
 // file stays under the max-lines limit (the v17 voice surface made

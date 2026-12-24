@@ -1,7 +1,5 @@
-import {
-  MealCookingModePage as MealCookingModePageView,
-  type MealCookingModePageProps,
-} from '@spudly/ui';
+import {MealCookingModePage as MealCookingModePageView} from '@spudly/ui/pages';
+import type {MealCookingModePageProps} from '@spudly/ui/pages';
 import type {FC} from 'react';
 
 // Every DS page type is re-exported here so the host modules
@@ -9,13 +7,7 @@ import type {FC} from 'react';
 // page's dedicated test, the story fixtures, and the stories —
 // take them from @eciperay/client instead of @spudly/ui
 // directly.
-export type {
-  MealCookingModePageErrorProps,
-  MealCookingModePageIngredients,
-  MealCookingModePageProps,
-  MealCookingModePageReadyProps,
-  MealCookingModePageStep,
-} from '@spudly/ui';
+export type {MealCookingModePageErrorProps, MealCookingModePageIngredients, MealCookingModePageProps, MealCookingModePageReadyProps, MealCookingModePageStep} from '@spudly/ui/pages';
 
 /**
  * MealCookingModePage (#1009, DS #1137): cooking mode view — controlled step progression

@@ -1,4 +1,4 @@
-import type {BigFooterData} from '@spudly/ui';
+import type {BigFooterData} from '@spudly/ui/pages';
 
 /**
  * Story/test fixtures for the migrated FeedbackPage (#1000),

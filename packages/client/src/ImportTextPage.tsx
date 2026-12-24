@@ -1,10 +1,8 @@
 import type {FC} from 'react';
-import {
-  ImportTextPage as ImportTextPageView,
-  type ImportTextPageProps,
-} from '@spudly/ui';
+import {ImportTextPage as ImportTextPageView} from '@spudly/ui/pages';
+import type {ImportTextPageProps} from '@spudly/ui/pages';
 
-export type {ImportTextPageProps} from '@spudly/ui';
+export type {ImportTextPageProps} from '@spudly/ui/pages';
 
 /**
  * ImportTextPage (#1004, DS #1137 migration): the import-from-text view —

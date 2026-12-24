@@ -1,4 +1,4 @@
-import type {BigFooterData} from '@spudly/ui';
+import type {BigFooterData} from '@spudly/ui/pages';
 
 import type {
   AppShellPageConsentBanner,

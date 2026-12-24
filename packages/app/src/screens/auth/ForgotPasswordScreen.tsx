@@ -2,7 +2,7 @@ import {errorMessage, validateAuthEmail} from '@eciperay/client';
 import {useLingui} from '@lingui/react';
 import {useState} from 'react';
 import {Alert} from 'react-native';
-import {ForgotPasswordPage} from '@spudly/ui';
+import {ForgotPasswordPage} from '@spudly/ui/pages';
 
 import {AUTH_DEEP_LINK_REDIRECT_URL} from '../../lib/authDeepLink';
 import {signInHref} from '../../lib/deepLinks';

@@ -1,5 +1,5 @@
 import type {FC} from 'react';
-import {Button, Col, StackedButtonRow, Text} from '@spudly/ui';
+import {Button, Col, StackedButtonRow, Text} from '@spudly/ui/widgets';
 
 import type {UnifiedLandingPageProps} from './UnifiedLandingPageTypes.js';
 

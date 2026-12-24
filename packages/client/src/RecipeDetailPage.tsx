@@ -1,8 +1,6 @@
 import type {FC} from 'react';
-import {
-  RecipeDetailPage as RecipeDetailPageView,
-  type RecipeDetailPageProps,
-} from '@spudly/ui';
+import {RecipeDetailPage as RecipeDetailPageView} from '@spudly/ui/pages';
+import type {RecipeDetailPageProps} from '@spudly/ui/pages';
 
 // Every DS page type is re-exported here so the host modules
 // that consume them — web's RecipeDetailPage route page,
@@ -14,36 +12,7 @@ import {
 // package root exports in the pinned @spudly/ui, so no host
 // module needs to derive a shape from the props and no new
 // type name is invented here.
-export type {
-  RecipeDetailPageAttribution,
-  RecipeDetailPageComments,
-  RecipeDetailPageConfirmation,
-  RecipeDetailPageCookLog,
-  RecipeDetailPageCookLogForm,
-  RecipeDetailPageCookLogFormValues,
-  RecipeDetailPageGuestOverviewProps,
-  RecipeDetailPageGuestReadyProps,
-  RecipeDetailPageHistoryProps,
-  RecipeDetailPageIngredient,
-  RecipeDetailPageIngredientsProps,
-  RecipeDetailPageInstruction,
-  RecipeDetailPageInstructionsProps,
-  RecipeDetailPageLifecycle,
-  RecipeDetailPageNutritionFact,
-  RecipeDetailPageNutritionFactKind,
-  RecipeDetailPageNutritionProps,
-  RecipeDetailPageOverviewProps,
-  RecipeDetailPageProps,
-  RecipeDetailPageRatings,
-  RecipeDetailPageReadyProps,
-  RecipeDetailPageSharing,
-  RecipeDetailPageSharingConsentSpan,
-  RecipeDetailPageSubstitution,
-  RecipeDetailPageTag,
-  RecipeDetailPageVersionHistoryEntry,
-  RecipeDetailPageVersionHistoryProps,
-  RecipeDetailPageWarnings,
-} from '@spudly/ui';
+export type {RecipeDetailPageAttribution, RecipeDetailPageComments, RecipeDetailPageConfirmation, RecipeDetailPageCookLog, RecipeDetailPageCookLogForm, RecipeDetailPageCookLogFormValues, RecipeDetailPageGuestOverviewProps, RecipeDetailPageGuestReadyProps, RecipeDetailPageHistoryProps, RecipeDetailPageIngredient, RecipeDetailPageIngredientsProps, RecipeDetailPageInstruction, RecipeDetailPageInstructionsProps, RecipeDetailPageLifecycle, RecipeDetailPageNutritionFact, RecipeDetailPageNutritionFactKind, RecipeDetailPageNutritionProps, RecipeDetailPageOverviewProps, RecipeDetailPageProps, RecipeDetailPageRatings, RecipeDetailPageReadyProps, RecipeDetailPageSharing, RecipeDetailPageSharingConsentSpan, RecipeDetailPageSubstitution, RecipeDetailPageTag, RecipeDetailPageVersionHistoryEntry, RecipeDetailPageVersionHistoryProps, RecipeDetailPageWarnings} from '@spudly/ui/pages';
 
 /**
  * RecipeDetailPage (#1016, DS #1137 migration): the page's

@@ -1,6 +1,6 @@
 import type {Meta, StoryObj} from '@storybook/react-vite';
 import {useState, type FC} from 'react';
-import type {TagColorName} from '@spudly/ui';
+import type {TagColorName} from '@spudly/ui/themes';
 
 import {
   adminTagsNavFixture,

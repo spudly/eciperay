@@ -1,4 +1,4 @@
-import type {Voice} from '@spudly/ui';
+import type {Voice} from '@spudly/ui/voice';
 
 import {voiceWidgetRecipes} from './voiceWidgetRecipes.js';
 

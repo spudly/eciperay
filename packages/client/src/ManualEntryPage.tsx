@@ -1,7 +1,5 @@
-import {
-  ManualEntryPage as ManualEntryPageView,
-  type BigFooterData,
-} from '@spudly/ui';
+import {ManualEntryPage as ManualEntryPageView} from '@spudly/ui/pages';
+import type {BigFooterData} from '@spudly/ui/pages';
 import type {FC, ReactNode} from 'react';
 
 export type ManualEntryPageProps = {

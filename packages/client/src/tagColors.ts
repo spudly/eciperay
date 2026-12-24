@@ -1,4 +1,4 @@
-import {tagColorNames, warmHarvestTagColors} from '@spudly/ui';
+import {tagColorNames, warmHarvestTagColors} from '@spudly/ui/themes';
 
 /**
  * Tag colors cross the DS boundary as NAMES (@spudly/ui 1.15.0, DS #207):

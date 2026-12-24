@@ -16,7 +16,7 @@
  * Importing the prebuilt `eciperayTamaguiConfig` (or any other brand's config
  * last) makes these assertions fail.
  */
-import {tokens} from '@spudly/ui';
+import {tokens} from '@spudly/ui/tokens';
 import {render} from '@testing-library/react-native';
 import React from 'react';
 import {TamaguiProvider, Text, View, YStack} from 'tamagui';
