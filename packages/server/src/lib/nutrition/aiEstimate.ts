@@ -19,6 +19,7 @@ import {anthropic, HAIKU} from '../anthropic.js';
 import {
   AiIngredientNutritionResponseSchema,
   AiIngredientPortionsResponseSchema,
+  AiIngredientWeightResponseSchema,
   parseAiJson,
 } from '../schemas.js';
 
@@ -97,6 +98,47 @@ export const estimateIngredientPortionsFromAi: AiIngredientPortionEstimator =
     return parsed.portions.filter(
       portion => Number.isFinite(portion.grams) && portion.grams > 0,
     );
+  };
+
+const WEIGHT_PROMPT_TEMPLATE = (
+  name: string,
+  quantity: number,
+  unit: string | null,
+) =>
+  `Estimate the total gram weight of ${quantity}${unit ? ` ${unit}` : ''} of the ingredient "${name}".
+Return ONLY JSON: {"grams":n,"disclaimer":"..."}`;
+
+/** Injectable weight estimator shape, so fallback tests never call the AI. */
+export type AiIngredientWeightEstimator = (
+  name: string,
+  quantity: number,
+  unit: string | null,
+) => Promise<number>;
+
+/**
+ * The #1385 AI weight fallback: when every deterministic gram tier
+ * misses (no source portion for the line's unit, no DB reference
+ * weight, no serving/garnish default), the AI estimates the total
+ * gram weight of the line's stated quantity ONCE. The caller stores
+ * it on the cache row as a portion (grams per one unit), flagged as
+ * an AI estimate, so later recipes reuse it instead of re-estimating.
+ */
+export const estimateIngredientWeightFromAi: AiIngredientWeightEstimator =
+  async (name: string, quantity: number, unit: string | null) => {
+    const response = await anthropic.messages.create({
+      model: HAIKU,
+      max_tokens: 512,
+      messages: [
+        {role: 'user', content: WEIGHT_PROMPT_TEMPLATE(name, quantity, unit)},
+      ],
+    });
+    const content = response.content[0];
+    /* c8 ignore next 3 -- Claude returns non-text blocks only on API errors */
+    if (content?.type !== 'text') {
+      throw new Error('Unexpected Claude response');
+    }
+    const parsed = parseAiJson(AiIngredientWeightResponseSchema, content.text);
+    return parsed.grams;
   };
 
 /**

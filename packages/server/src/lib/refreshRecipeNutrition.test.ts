@@ -339,7 +339,19 @@ describe('refreshRecipeNutrition', () => {
       .mockResolvedValue(makeQueryResult([]));
 
     await expect(
-      refreshRecipeNutrition('version-1', mockQuery, {resolve: resolveBroth}),
+      refreshRecipeNutrition('version-1', mockQuery, {
+        resolve: resolveBroth,
+        // #1385: with the AI fallback unavailable, a line no
+        // deterministic tier can convert still cannot contribute.
+        aiFallbackDeps: {
+          estimatePortionsAi: async () => {
+            throw new Error('ai unavailable');
+          },
+          estimateWeightAi: async () => {
+            throw new Error('ai unavailable');
+          },
+        },
+      }),
     ).rejects.toThrow('No ingredient nutrition could be calculated');
     expect(mockQuery).toHaveBeenCalledWith(
       expect.stringContaining("nutrition_status = 'failed'"),
@@ -524,7 +536,20 @@ describe('refreshRecipeNutrition partial totals (#1276)', () => {
           }),
         ]),
       );
-    const result = await refreshRecipeNutrition('version-1', mockQuery, {resolve: resolveBroth, referenceWeights: SEED_WEIGHTS});
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {
+      resolve: resolveBroth,
+      referenceWeights: SEED_WEIGHTS,
+      // #1385: partial is now the outcome only when the AI fallback
+      // also cannot estimate the skipped line.
+      aiFallbackDeps: {
+        estimatePortionsAi: async () => {
+          throw new Error('ai unavailable');
+        },
+        estimateWeightAi: async () => {
+          throw new Error('ai unavailable');
+        },
+      },
+    });
     expect(result?.status).toBe('partial');
     const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
     expect(updateCall?.[1]?.at(-1)).toBe('partial');
@@ -610,6 +635,156 @@ describe('refreshRecipeNutrition partial totals (#1276)', () => {
     expect(updateCall?.[1]?.[1]).toBe(72);
     expect(updateCall?.[1]?.[2]).toBeCloseTo(6.3);
     expect(updateCall?.[1]?.at(-1)).toBe('ready');
+  });
+});
+
+describe('refreshRecipeNutrition AI-estimate fallback (#1385)', () => {
+  const garlicRow = storedRow({
+    normalizedName: 'garlic',
+    displayName: 'Garlic',
+    caloriesKcal: 149,
+    proteinG: 6.4,
+    carbsG: 33,
+    fatG: 0.5,
+    sodiumMg: 17,
+    sugarG: 1,
+    portions: [],
+  });
+  const resolveByName = async (name: string) => ({
+    row: name === 'Garlic' ? garlicRow : storedRow(),
+    origin: 'cache' as const,
+    sourceErrors: [],
+  });
+  const twoIngredientMocks = () => {
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([versionRow()]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {id: 'ing-1', kind: 'ingredient', nutrition_id: null, name: 'Broth', quantity: 100, unit: 'g'},
+          {id: 'ing-2', kind: 'ingredient', nutrition_id: null, name: 'Garlic', quantity: 3, unit: 'cloves'},
+        ]),
+      );
+    return mockQuery;
+  };
+
+  test('counts a line every deterministic tier missed via a persisted AI portion estimate, reaching ready', async () => {
+    const mockQuery = twoIngredientMocks();
+    mockQuery
+      // link broth, link garlic
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      // fallback persists the AI portions on the garlic cache row
+      .mockResolvedValueOnce(makeQueryResult([]))
+      // nutrition update
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          versionRow({
+            calories: 32, protein_g: 2.8, carbs_g: 2.5, fat_g: 0.6, fiber_g: 0.1,
+            sugar_g: 0.6, sodium_mg: 201, prepared_weight_g: 109,
+            satiety_score: 70, nutrition_status: 'ready', nutrition_disclaimer: 'x',
+            nutrition_updated_at: '2024-01-01T00:00:00.000Z', nutrition_has_ai_estimate: true,
+          }),
+        ]),
+      );
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {
+      resolve: resolveByName,
+      referenceWeights: SEED_WEIGHTS,
+      aiFallbackDeps: {
+        estimatePortionsAi: async () => [{label: '1 clove', grams: 3}],
+      },
+    });
+    expect(result?.status).toBe('ready');
+    expect(result?.containsAiEstimate).toBe(true);
+    const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
+    // Broth 100 g (50 kcal) + garlic 3 cloves x 3 g at 149 kcal/100 g
+    // (13.41 kcal) = 63.41 kcal whole, 32 per serving (2 servings).
+    expect(updateCall?.[1]?.[1]).toBe(32);
+    expect(updateCall?.[1]?.[8]).toBe(109);
+    expect(updateCall?.[1]?.[10]).toContain('AI estimates');
+    expect(updateCall?.[1]?.[10]).not.toContain('Partial totals');
+    expect(updateCall?.[1]?.[11]).toBe(true);
+    expect(updateCall?.[1]?.at(-1)).toBe('ready');
+    // The estimate was persisted on the cache row, flagged as AI.
+    expect(mockQuery).toHaveBeenCalledWith(
+      expect.stringContaining('portions_ai_estimate'),
+      ['nutrition-1', JSON.stringify([{label: '1 clove', grams: 3}]), true],
+    );
+  });
+
+  test('stays partial when the AI fallback cannot estimate the missed line', async () => {
+    const mockQuery = twoIngredientMocks();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          versionRow({
+            calories: 25, protein_g: 2.5, carbs_g: 1, fat_g: 0.5, fiber_g: 0,
+            sugar_g: 0.5, sodium_mg: 200, prepared_weight_g: 100,
+            satiety_score: 70, nutrition_status: 'partial',
+            nutrition_disclaimer: 'Partial totals: 1 ingredient could not be counted',
+            nutrition_updated_at: '2024-01-01T00:00:00.000Z', nutrition_has_ai_estimate: false,
+          }),
+        ]),
+      );
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {
+      resolve: resolveByName,
+      referenceWeights: SEED_WEIGHTS,
+      aiFallbackDeps: {
+        estimatePortionsAi: async () => {
+          throw new Error('ai down');
+        },
+        estimateWeightAi: async () => {
+          throw new Error('ai down');
+        },
+      },
+    });
+    expect(result?.status).toBe('partial');
+    const updateCall = mockQuery.mock.calls.find(([sql]) => (sql as string).includes('set calories'));
+    expect(updateCall?.[1]?.[10]).toContain('Partial totals: 1 ingredient could not be counted');
+  });
+
+  test('does not estimate a quantity-less non-garnish line (estimation impossible)', async () => {
+    let portionCalls = 0;
+    const mockQuery = createMockQuery();
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([versionRow({servings: 1})]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          {id: 'ing-1', kind: 'ingredient', nutrition_id: null, name: 'Broth', quantity: 100, unit: 'g'},
+          {id: 'ing-2', kind: 'ingredient', nutrition_id: null, name: 'Flour', quantity: null, unit: null, notes: null},
+        ]),
+      )
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(
+        makeQueryResult([
+          versionRow({
+            servings: 1, calories: 50, protein_g: 5, carbs_g: 2, fat_g: 1, fiber_g: 0,
+            sugar_g: 1, sodium_mg: 400, prepared_weight_g: 100,
+            satiety_score: 70, nutrition_status: 'partial', nutrition_disclaimer: 'x',
+            nutrition_updated_at: '2024-01-01T00:00:00.000Z', nutrition_has_ai_estimate: false,
+          }),
+        ]),
+      );
+    const result = await refreshRecipeNutrition('version-1', mockQuery, {
+      resolve: resolveByName,
+      referenceWeights: SEED_WEIGHTS,
+      aiFallbackDeps: {
+        estimatePortionsAi: async () => {
+          portionCalls += 1;
+          return [{label: '1 cup', grams: 120}];
+        },
+      },
+    });
+    expect(result?.status).toBe('partial');
+    expect(portionCalls).toBe(0);
   });
 });
 

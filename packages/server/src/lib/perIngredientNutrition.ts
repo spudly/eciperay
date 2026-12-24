@@ -12,6 +12,7 @@ import {
   loadReferenceWeightsSafely,
   type ReferenceWeights,
 } from './nutrition/referenceWeights.js';
+import type {NutritionPortion} from './nutrition/types.js';
 import {unitToGrams} from './nutrition/unitToGrams.js';
 
 type QueryFn = typeof defaultQuery;
@@ -35,6 +36,9 @@ export type PerIngredientRow = {
   caloriesKcal: number | null;
   carbsG: number | null;
   fiberG: number | null;
+  /** Source/AI portions stored on the nutrition row (#1279/#1385). */
+  portions?: NutritionPortion[] | null;
+  portionsAreAiEstimate?: boolean;
 };
 
 const coerceQuantity = (quantity: number | string | null): number | null => {
@@ -78,8 +82,8 @@ export const computePerIngredientNutrition = (
         coerceQuantity(row.quantity),
         row.unit,
         row.name,
-        null,
-        false,
+        row.portions ?? null,
+        row.portionsAreAiEstimate ?? false,
         referenceWeights,
       );
     if (grams === null || row.caloriesKcal === null || row.carbsG === null) {
@@ -109,7 +113,9 @@ const GET_PER_INGREDIENT_NUTRITION_SQL = `
   select i.id, i.kind, i.name, i.quantity, i.unit, i.notes,
          n.calories_kcal as "caloriesKcal",
          n.carbs_g as "carbsG",
-         n.fiber_g as "fiberG"
+         n.fiber_g as "fiberG",
+         n.portions as "portions",
+         n.portions_ai_estimate as "portionsAiEstimate"
   from ingredients i
   left join ingredient_nutrition n on n.id = i.nutrition_id
   where i.recipe_version_id = $1
@@ -129,6 +135,23 @@ type DbPerIngredientRow = {
   caloriesKcal?: number | null;
   carbsG?: number | null;
   fiberG?: number | null;
+  portions?: unknown;
+  portionsAiEstimate?: boolean | null;
+  portionsaiestimate?: boolean | null;
+};
+
+const parsePortions = (value: unknown): NutritionPortion[] => {
+  const list: unknown = typeof value === 'string' ? JSON.parse(value) : value;
+  if (!Array.isArray(list)) {
+    return [];
+  }
+  return list.filter(
+    (portion): portion is NutritionPortion =>
+      typeof portion === 'object' &&
+      portion !== null &&
+      typeof (portion as {label?: unknown}).label === 'string' &&
+      typeof (portion as {grams?: unknown}).grams === 'number',
+  );
 };
 
 /**
@@ -151,6 +174,9 @@ export const fetchPerIngredientNutrition = async (
     caloriesKcal: row.caloriesKcal ?? row.calorieskcal ?? null,
     carbsG: row.carbsG ?? row.carbsg ?? null,
     fiberG: row.fiberG ?? row.fiberg ?? null,
+    portions: parsePortions(row.portions),
+    portionsAreAiEstimate:
+      (row.portionsAiEstimate ?? row.portionsaiestimate ?? false) === true,
   }));
   const initial = computePerIngredientNutrition(rows, servings);
   // DB reference weights (#1382): only pay the extra query when a

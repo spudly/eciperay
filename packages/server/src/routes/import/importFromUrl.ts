@@ -28,6 +28,12 @@ import {ImportUrlSchema, validate} from '../../lib/schemas.js';
 import {AiResponseParseError} from '../../lib/validate.js';
 import {findDuplicateRecipe} from '../../lib/findDuplicateRecipe.js';
 import {
+  buildYouTubeImportText,
+  fetchYouTubeVideoText,
+  parseYouTubeVideoId,
+  YouTubeImportError,
+} from '../../lib/youtubeImport.js';
+import {
   IMPORT_REWORD_CHANGE_SUMMARY,
   IMPORT_REWORD_FAILED_CHANGE_SUMMARY,
   tryRewordImportedRecipe,
@@ -453,98 +459,38 @@ const parseFromHtml = async (html: string, url: string) => {
   }
 };
 
-export const importFromUrl = async (
-  req: EntitledRequest,
-  res: Response,
-  queryFn: QueryFn,
-) => {
-  const body = validate(ImportUrlSchema, req, res);
-  if (!body.ok) {
-    return;
-  }
-  const {url, allowDuplicate} = body.data;
-  // URL imports create recipes, so the Free recipe cap applies. Check up
-  // front so we fail fast before fetching the page or burning AI quota; the
-  // save below re-checks atomically against concurrent imports.
-  const earlyCap = await checkRecipeCap(
-    req.userId,
-    req.entitlement.plan,
-    queryFn,
-  );
-  if (!earlyCap.ok) {
-    res
-      .status(402)
-      .json(quotaExhaustedBody('recipe_limit', earlyCap.used, earlyCap.limit));
-    return;
-  }
-  // A fetch failure (non-OK status, blocked scraper, network error,
-  // timeout) is the site's answer, not a server fault: report it as
-  // such instead of letting it escape as a generic 500 (#297).
-  let html: string;
+const YOUTUBE_NO_RECIPE_ERROR =
+  "Sorry, we weren't able to find a recipe in that video's description or transcript.";
+
+type ParsedRecipe = Awaited<ReturnType<typeof parseFromHtml>>;
+
+type SaveParsedArgs = {
+  req: EntitledRequest;
+  res: Response;
+  queryFn: QueryFn;
+  url: string;
+  allowDuplicate: boolean | undefined;
+  aiConsumed: boolean;
+  aiPeriodStart: string | undefined;
+  noRecipeError: string;
+  getParsed: () => Promise<ParsedRecipe>;
+};
+
+// Shared tail of both URL-import paths (page scrape and YouTube
+// #1403): once a parse exists, the reword / prepare / duplicate /
+// save flow and every failure mapping are identical, and provenance
+// records the original URL either way (createdVia import_url).
+const saveParsedAndRespond = async (args: SaveParsedArgs): Promise<void> => {
+  const {req, res, queryFn, url, allowDuplicate} = args;
   try {
-    html = await fetchPage(url);
-  } catch {
-    res.status(422).json({error: URL_IMPORT_FETCH_ERROR});
-    return;
-  }
-  // #1352: a challenge/interstitial body is a blocked fetch, not a
-  // page with no recipe — answer with the #297 fetch-failure copy,
-  // carrying the machine-readable code so the client analytics can
-  // classify it as blocked_by_site (#1341) instead of a generic 422.
-  if (isBotChallengePage(html)) {
-    logger.warn(
-      {event: 'url_import_fetch', host: hostOf(url), outcome: 'blocked_by_site'},
-      'URL import fetch was answered with a bot-challenge page',
-    );
-    serverLog('warn', 'URL import fetch was answered with a bot-challenge page', {
-      event: 'url_import_fetch',
-      host: hostOf(url),
-      outcome: 'blocked_by_site',
-    });
-    recordHandledFailure('recipe_import', 'blocked_by_site', {
-      event: 'url_import_fetch',
-      host: hostOf(url),
-    });
-    res.status(422).json({
-      error: BLOCKED_BY_SITE_ERROR_CODE,
-      message: URL_IMPORT_FETCH_ERROR,
-    });
-    return;
-  }
-  // The schema.org path is free; only the Claude fallback burns AI quota.
-  // The parse itself is synchronous and cheap, so check up front.
-  const needsAi = parseSchemaOrg(load(html)) === null;
-  let aiConsumed = false;
-  let aiPeriodStart: string | undefined;
-  if (needsAi) {
-    const quota = await consumeAiCall(
-      req.userId,
-      req.entitlement.plan,
-      queryFn,
-      {unlimited: req.entitlement.unlimited},
-    );
-    if (!quota.ok) {
-      res
-        .status(402)
-        .json({
-          ...quotaExhaustedBody('ai_quota_exhausted', quota.used, quota.limit),
-          message:
-            'AI import quota exhausted for this month. Pages with recipe markup still import for free.',
-        });
-      return;
-    }
-    aiConsumed = true;
-    aiPeriodStart = quota.periodStart;
-  }
-  try {
-    const parsed = await parseFromHtml(html, url);
+    const parsed = await args.getParsed();
     // #1058: extraction that produced no ingredients and no
     // instructions found no recipe on the page — fail with the same
     // 422 other no-recipe pages get, before the reword step can turn
     // the empty parse into a placeholder recipe whose description is
     // a rewriter refusal. No recipe row is created.
     if (!hasRecipeContent(parsed)) {
-      throw new RecipeImportError(URL_IMPORT_NO_RECIPE_ERROR);
+      throw new RecipeImportError(args.noRecipeError);
     }
     const result = await withRecipeCap(
       req.userId,
@@ -591,7 +537,7 @@ export const importFromUrl = async (
           isAiRefusalText(preparedInput.title) ||
           !hasRecipeContent(preparedInput)
         ) {
-          throw new RecipeImportError(URL_IMPORT_NO_RECIPE_ERROR);
+          throw new RecipeImportError(args.noRecipeError);
         }
         // prepareImportedRecipeInput's clean pass already nulls
         // refusal descriptions (rewriteImportedDescription), so no
@@ -677,8 +623,8 @@ export const importFromUrl = async (
     // the response so the importer sees them at import time.
     res.status(201).json({...recipe, recipeId, versionId, warnings});
   } catch (error) {
-    if (aiConsumed) {
-      await refundAiCall(req.userId, queryFn, aiPeriodStart);
+    if (args.aiConsumed) {
+      await refundAiCall(req.userId, queryFn, args.aiPeriodStart);
     }
     if (error instanceof RecipeImportError) {
       res.status(422).json({error: error.message});
@@ -731,9 +677,182 @@ export const importFromUrl = async (
         event: 'url_import_parse',
         host: hostOf(url),
       });
-      res.status(422).json({error: URL_IMPORT_NO_RECIPE_ERROR});
+      res.status(422).json({error: args.noRecipeError});
       return;
     }
     throw error;
   }
+};
+
+export const importFromUrl = async (
+  req: EntitledRequest,
+  res: Response,
+  queryFn: QueryFn,
+) => {
+  const body = validate(ImportUrlSchema, req, res);
+  if (!body.ok) {
+    return;
+  }
+  const {url, allowDuplicate} = body.data;
+  // URL imports create recipes, so the Free recipe cap applies. Check up
+  // front so we fail fast before fetching the page or burning AI quota; the
+  // save below re-checks atomically against concurrent imports.
+  const earlyCap = await checkRecipeCap(
+    req.userId,
+    req.entitlement.plan,
+    queryFn,
+  );
+  if (!earlyCap.ok) {
+    res
+      .status(402)
+      .json(quotaExhaustedBody('recipe_limit', earlyCap.used, earlyCap.limit));
+    return;
+  }
+  // #1403: a YouTube video URL takes the video path, never the page
+  // scrape — the watch page carries no recipe text to scrape, so the
+  // scrape path could only ever answer the generic no-recipe error.
+  // Description + transcript come from the innertube player API and
+  // feed the same AI extraction the text importer runs; provenance
+  // stays import_url with the video URL.
+  const videoId = parseYouTubeVideoId(url);
+  if (videoId !== null) {
+    const quota = await consumeAiCall(
+      req.userId,
+      req.entitlement.plan,
+      queryFn,
+      {unlimited: req.entitlement.unlimited},
+    );
+    if (!quota.ok) {
+      res
+        .status(402)
+        .json({
+          ...quotaExhaustedBody('ai_quota_exhausted', quota.used, quota.limit),
+          message:
+            'AI import quota exhausted for this month. Pages with recipe markup still import for free.',
+        });
+      return;
+    }
+    let video: Awaited<ReturnType<typeof fetchYouTubeVideoText>>;
+    try {
+      video = await fetchYouTubeVideoText(videoId);
+    } catch (error) {
+      await refundAiCall(req.userId, queryFn, quota.periodStart);
+      if (error instanceof YouTubeImportError) {
+        // Honest errors (#1403): name what actually happened —
+        // YouTube refused, or the video has no transcript — never the
+        // generic no-recipe message.
+        logger.warn(
+          {event: 'youtube_import_fetch', host: hostOf(url), outcome: error.kind},
+          'YouTube import fetch failed',
+        );
+        serverLog('warn', 'YouTube import fetch failed', {
+          event: 'youtube_import_fetch',
+          host: hostOf(url),
+          outcome: error.kind,
+        });
+        recordHandledFailure('recipe_import', `youtube_${error.kind}`, {
+          event: 'youtube_import_fetch',
+          host: hostOf(url),
+        });
+        res.status(422).json({error: error.message});
+        return;
+      }
+      throw error;
+    }
+    logger.info(
+      {
+        event: 'youtube_import_fetch',
+        host: hostOf(url),
+        outcome: 'success',
+        captionLanguage: video.captionLanguage,
+        autoGenerated: video.isAutoGeneratedCaption,
+      },
+      'YouTube import fetched description and transcript',
+    );
+    await saveParsedAndRespond({
+      req,
+      res,
+      queryFn,
+      url,
+      allowDuplicate,
+      aiConsumed: true,
+      aiPeriodStart: quota.periodStart,
+      noRecipeError: YOUTUBE_NO_RECIPE_ERROR,
+      getParsed: async () => {
+        const parsed = await parseWithClaude(buildYouTubeImportText(video), url);
+        return {...parsed, sourceAuthor: video.author};
+      },
+    });
+    return;
+  }
+  // A fetch failure (non-OK status, blocked scraper, network error,
+  // timeout) is the site's answer, not a server fault: report it as
+  // such instead of letting it escape as a generic 500 (#297).
+  let html: string;
+  try {
+    html = await fetchPage(url);
+  } catch {
+    res.status(422).json({error: URL_IMPORT_FETCH_ERROR});
+    return;
+  }
+  // #1352: a challenge/interstitial body is a blocked fetch, not a
+  // page with no recipe — answer with the #297 fetch-failure copy,
+  // carrying the machine-readable code so the client analytics can
+  // classify it as blocked_by_site (#1341) instead of a generic 422.
+  if (isBotChallengePage(html)) {
+    logger.warn(
+      {event: 'url_import_fetch', host: hostOf(url), outcome: 'blocked_by_site'},
+      'URL import fetch was answered with a bot-challenge page',
+    );
+    serverLog('warn', 'URL import fetch was answered with a bot-challenge page', {
+      event: 'url_import_fetch',
+      host: hostOf(url),
+      outcome: 'blocked_by_site',
+    });
+    recordHandledFailure('recipe_import', 'blocked_by_site', {
+      event: 'url_import_fetch',
+      host: hostOf(url),
+    });
+    res.status(422).json({
+      error: BLOCKED_BY_SITE_ERROR_CODE,
+      message: URL_IMPORT_FETCH_ERROR,
+    });
+    return;
+  }
+  // The schema.org path is free; only the Claude fallback burns AI quota.
+  // The parse itself is synchronous and cheap, so check up front.
+  const needsAi = parseSchemaOrg(load(html)) === null;
+  let aiConsumed = false;
+  let aiPeriodStart: string | undefined;
+  if (needsAi) {
+    const quota = await consumeAiCall(
+      req.userId,
+      req.entitlement.plan,
+      queryFn,
+      {unlimited: req.entitlement.unlimited},
+    );
+    if (!quota.ok) {
+      res
+        .status(402)
+        .json({
+          ...quotaExhaustedBody('ai_quota_exhausted', quota.used, quota.limit),
+          message:
+            'AI import quota exhausted for this month. Pages with recipe markup still import for free.',
+        });
+      return;
+    }
+    aiConsumed = true;
+    aiPeriodStart = quota.periodStart;
+  }
+  await saveParsedAndRespond({
+    req,
+    res,
+    queryFn,
+    url,
+    allowDuplicate,
+    aiConsumed,
+    aiPeriodStart,
+    noRecipeError: URL_IMPORT_NO_RECIPE_ERROR,
+    getParsed: () => parseFromHtml(html, url),
+  });
 };

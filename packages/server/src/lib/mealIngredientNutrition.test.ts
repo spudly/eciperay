@@ -100,9 +100,54 @@ describe('estimateMealIngredientNutrition (#362, #1051 calc)', () => {
     const result = await estimateMealIngredientNutrition(
       {name: 'Rice', quantity: 3, unit: 'cloves', servings: 1},
       mockQuery as never,
-      {resolve: resolveRice},
+      {
+        resolve: resolveRice,
+        // #1385: failed is now the outcome only when the AI
+        // fallback also cannot estimate the line.
+        aiFallbackDeps: {
+          estimatePortionsAi: async () => {
+            throw new Error('ai unavailable');
+          },
+          estimateWeightAi: async () => {
+            throw new Error('ai unavailable');
+          },
+        },
+      },
     );
     expect(result.nutritionStatus).toBe('failed');
+  });
+
+  test('counts a count line via the AI-estimate fallback when every deterministic tier misses (#1385)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(makeQueryResult([] as never));
+    const result = await estimateMealIngredientNutrition(
+      {name: 'Garlic', quantity: 3, unit: 'cloves', servings: 1},
+      mockQuery as never,
+      {
+        resolve: async () => ({
+          row: storedRow({
+            normalizedName: 'garlic',
+            displayName: 'Garlic',
+            caloriesKcal: 149,
+            proteinG: 6.4,
+            carbsG: 33,
+            fatG: 0.5,
+            portions: [],
+          }),
+          origin: 'cache' as const,
+          sourceErrors: [],
+        }),
+        aiFallbackDeps: {
+          estimatePortionsAi: async () => [{label: '1 clove', grams: 3}],
+        },
+      },
+    );
+    // 3 cloves x 3 g at 149 kcal/100 g = 13.41 kcal, flagged as estimated.
+    expect(result.nutritionStatus).toBe('ready');
+    expect(result.calories).toBeCloseTo(13.41);
+    expect(result.preparedWeightG).toBe(9);
+    expect(result.hasAiEstimate).toBe(true);
+    expect(result.nutritionDisclaimer).toContain('AI estimates');
   });
 
   test('returns failed nutrition when quantity is omitted entirely', async () => {
@@ -118,7 +163,17 @@ describe('estimateMealIngredientNutrition (#362, #1051 calc)', () => {
     const result = await estimateMealIngredientNutrition(
       {name: 'Rice', quantity: 3, unit: 'cloves', servings: 1},
       createMockQuery(),
-      {resolve: resolveRice},
+      {
+        resolve: resolveRice,
+        aiFallbackDeps: {
+          estimatePortionsAi: async () => {
+            throw new Error('ai unavailable');
+          },
+          estimateWeightAi: async () => {
+            throw new Error('ai unavailable');
+          },
+        },
+      },
     );
     expect(result).toEqual({
       calories: null,

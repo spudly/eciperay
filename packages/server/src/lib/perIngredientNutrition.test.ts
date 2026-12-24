@@ -139,6 +139,30 @@ describe('computePerIngredientNutrition (#1275)', () => {
     expect(rows[0]?.counted).toBe(false);
   });
 
+  test('counts a line from the portions stored on its nutrition row, including AI-estimated portions (#1385)', () => {
+    const rows = computePerIngredientNutrition(
+      [
+        {
+          id: 'i-garlic',
+          kind: 'ingredient',
+          name: 'Garlic',
+          quantity: 3,
+          unit: 'cloves',
+          caloriesKcal: 149,
+          carbsG: 33,
+          fiberG: 2,
+          portions: [{label: '1 clove', grams: 3}],
+          portionsAreAiEstimate: true,
+        },
+      ],
+      1,
+    );
+    // 3 cloves x 3 g = 9 g at 149 kcal per 100 g = 13 kcal per serving.
+    expect(rows).toEqual([
+      {ingredientId: 'i-garlic', counted: true, calories: 13, netCarbsG: 2.8},
+    ]);
+  });
+
   test('shows net carbs as unknown when fiber is unknown', () => {
     const rows = computePerIngredientNutrition(
       [
@@ -368,6 +392,107 @@ describe('fetchPerIngredientNutrition (#1285)', () => {
     );
     expect(rows).toEqual([
       {ingredientId: 'i-garlic', counted: false, calories: null, netCarbsG: null},
+    ]);
+  });
+
+  test('counts a line whose stored portions are a JSON string (node-pg jsonb) (#1385)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(
+      makeQueryResult([
+        {
+          id: 'i-garlic',
+          kind: 'ingredient',
+          name: 'Garlic',
+          quantity: 3,
+          unit: 'cloves',
+          caloriesKcal: 149,
+          carbsG: 33,
+          fiberG: 2,
+          portions: JSON.stringify([{label: '1 clove', grams: 3}]),
+          portionsAiEstimate: true,
+        },
+      ] as never),
+    );
+    const rows = await fetchPerIngredientNutrition(
+      'version-1',
+      1,
+      mockQuery as never,
+    );
+    expect(rows).toEqual([
+      {ingredientId: 'i-garlic', counted: true, calories: 13, netCarbsG: 2.8},
+    ]);
+  });
+
+  test('ignores malformed stored portions instead of failing the read (#1385)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockImplementation(((sql: string) =>
+      Promise.resolve(
+        (sql as string).includes('count_item_reference_weights')
+          ? makeQueryResult([
+              {lookup_key: 'egg', kind: 'count', grams: 50},
+            ] as never)
+          : makeQueryResult([
+              {
+                id: 'i-egg',
+                kind: 'ingredient',
+                name: 'egg',
+                quantity: 1,
+                unit: null,
+                caloriesKcal: 143,
+                carbsG: 1.1,
+                fiberG: 0,
+                portions: [{label: 7, grams: '3'}, null, 'clove'],
+                portionsaiestimate: null,
+              },
+              {
+                id: 'i-flour',
+                kind: 'ingredient',
+                name: 'Flour',
+                quantity: 200,
+                unit: 'g',
+                caloriesKcal: 364,
+                carbsG: 76,
+                fiberG: 3,
+                portions: 42,
+              },
+            ] as never),
+      )) as never);
+    const rows = await fetchPerIngredientNutrition(
+      'version-1',
+      1,
+      mockQuery as never,
+    );
+    expect(rows).toEqual([
+      {ingredientId: 'i-egg', counted: true, calories: 72, netCarbsG: 0.6},
+      {ingredientId: 'i-flour', counted: true, calories: 728, netCarbsG: 146},
+    ]);
+  });
+
+  test('reads the lowercased portionsAiEstimate alias when the driver lowercases it (#1385)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValue(
+      makeQueryResult([
+        {
+          id: 'i-garlic',
+          kind: 'ingredient',
+          name: 'Garlic',
+          quantity: 3,
+          unit: 'cloves',
+          calorieskcal: 149,
+          carbsg: 33,
+          fiberg: 2,
+          portions: [{label: '1 clove', grams: 3}],
+          portionsaiestimate: true,
+        },
+      ] as never),
+    );
+    const rows = await fetchPerIngredientNutrition(
+      'version-1',
+      1,
+      mockQuery as never,
+    );
+    expect(rows).toEqual([
+      {ingredientId: 'i-garlic', counted: true, calories: 13, netCarbsG: 2.8},
     ]);
   });
 

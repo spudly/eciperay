@@ -4,6 +4,11 @@ import {query as defaultQuery} from '../db/query.js';
 
 import {logger} from './logger.js';
 import {
+  applyAiEstimateFallback,
+  hasCoreNutritionValues,
+  type AiEstimateFallbackDeps,
+} from './nutrition/aiFallback.js';
+import {
   buildNutritionDisclaimer,
   sumIngredientNutrition,
 } from './nutrition/calculateNutrition.js';
@@ -69,6 +74,8 @@ export type MealIngredientNutritionDeps = {
   ) => Promise<ResolvedIngredientNutrition>;
   /** Injectable DB reference weights (#1382); loaded from the DB on first need when omitted. */
   referenceWeights?: ReferenceWeights;
+  /** Injectable AI estimators for the #1385 fallback; defaults to the real AI tiers. */
+  aiFallbackDeps?: AiEstimateFallbackDeps;
 };
 
 /**
@@ -106,6 +113,7 @@ export const estimateMealIngredientNutrition = async (
       resolved.row.portionsAreAiEstimate,
       deps.referenceWeights,
     );
+    let loadedReferenceWeights = deps.referenceWeights;
     if (
       resolution.grams === null &&
       !deps.referenceWeights &&
@@ -115,6 +123,7 @@ export const estimateMealIngredientNutrition = async (
     ) {
       const referenceWeights = await loadReferenceWeightsSafely(queryFn);
       if (hasReferenceWeights(referenceWeights)) {
+        loadedReferenceWeights = referenceWeights;
         resolution = resolveIngredientGrams(
           ingredient.quantity,
           ingredient.unit ?? null,
@@ -125,11 +134,36 @@ export const estimateMealIngredientNutrition = async (
         );
       }
     }
+    // #1385 final fallback: same rule as recipe totals — a line
+    // every deterministic tier missed gets a flagged, persisted AI
+    // estimate instead of dropping out of the meal's nutrition.
+    let effectiveRow = resolved.row;
+    if (
+      resolution.grams === null ||
+      !hasCoreNutritionValues(effectiveRow)
+    ) {
+      const fallback = await applyAiEstimateFallback(
+        {
+          row: effectiveRow,
+          name: ingredient.name,
+          quantity: ingredient.quantity ?? null,
+          unit: ingredient.unit ?? null,
+          referenceWeights: loadedReferenceWeights,
+        },
+        queryFn,
+        deps.aiFallbackDeps,
+      );
+      effectiveRow = fallback.row;
+      resolution = {
+        grams: fallback.grams,
+        usedAiPortion: fallback.usedAiPortion,
+      };
+    }
     const totals = sumIngredientNutrition([
       {
-        values: resolved.row,
+        values: effectiveRow,
         grams: resolution.grams,
-        provenance: resolved.row.provenance,
+        provenance: effectiveRow.provenance,
         usedAiPortion: resolution.usedAiPortion,
       },
     ]);
