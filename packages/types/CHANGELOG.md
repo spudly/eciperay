@@ -1,5 +1,9 @@
 # @eciperay/types
 
+## 1.38.0
+
+No changes in this release.
+
 ## 1.37.9
 
 No changes in this release.

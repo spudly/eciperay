@@ -1,5 +1,0 @@
----
-"@eciperay/server": patch
----
-
-Per-ingredient nutrition now has a final AI-estimate fallback (#1385): an ingredient still unresolved after source portions, serving/label matching, the DB reference-weight store, and garnish defaults receives a flagged AI estimate — per-100g values when the matched row lacks usable core values, a portion estimate for its gram weight, or a unit-specific weight estimate — persisted once on its `ingredient_nutrition` row (AI-estimate provenance / `portions_ai_estimate`) and reused by every later recipe instead of being re-estimated. Recipes whose lines all count (sourced or estimated) now reach the complete ('ready') status with the existing AI-estimate disclaimer wording; 'partial' remains only where estimation itself is impossible (a quantity-less line with no garnish default) or the AI tiers fail. Existing partial recipes are backfilled by this same pass on their next save/refresh — no separate migration. Per-ingredient rows now also resolve through the portions stored on the nutrition row, so estimated ingredients render their per-ingredient suffix the same as sourced ones.
