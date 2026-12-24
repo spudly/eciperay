@@ -1175,6 +1175,9 @@ const LifecycleSection: FC<{
   onTweakManuallyPress,
   tweakAiHref,
 }) => {
+  // The parent mounts this section whenever a lifecycle
+  // exists (#1016 coverage restructure): gating on isEditable
+  // there made this guard unreachable by construction.
   if (!lifecycle.isEditable) return null;
   return (
     <ButtonRow>
@@ -1698,10 +1701,6 @@ const DetailsPanel: FC<{
   // font-dependent sizes. Do not reintroduce text glyphs or
   // hand-drawn icons for these: icons come from src/icons (see
   // that module's header).
-  // Mount the section whenever a lifecycle exists (#1016
-  // coverage restructure): the section itself returns null for
-  // a non-editable lifecycle — gating on isEditable here made
-  // that guard unreachable by construction.
   const showLifecycle = lifecycle !== null && lifecycle !== undefined;
   // The sections render from their data props (#438 Part 3).
   const sharingControls = sharing ? <RecipeSharingView {...sharing} /> : null;
