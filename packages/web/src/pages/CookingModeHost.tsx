@@ -149,8 +149,9 @@ const CookingModeView = ({
 
   return (
     <CookingModePage
-      /* c8 ignore next -- displayRecipe is always set here: the recipe read has settled by the time this view renders (the host's fallback carries the loading state), so the empty-title arm cannot be reached */
+      /* c8 ignore start -- displayRecipe is always set here: the recipe read has settled by the time this view renders (the host's fallback carries the loading state), so the empty-title arm cannot be reached */
       recipeTitle={displayRecipe ? displayRecipe.title : ''}
+      /* c8 ignore stop */
       steps={buildCookingModeSteps(
         steps,
         /* c8 ignore next -- same guard as above: displayRecipe is always set in this view, so the ?? fallback cannot be reached */

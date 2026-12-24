@@ -16,7 +16,13 @@ buildscript {
         // (react-native-keep-awake 27.0.3, react-native-localize 35.0.0),
         // so pin it here where those fallbacks pick it up (issue #1139).
         buildToolsVersion = "36.0.0"
-        ndkVersion = "27.1.12297006"
+        // RN 0.89's prebuilt native libraries (fbjni 0.8.1, libreactnative.so)
+        // are built against NDK r28's libc++, whose libc++_shared.so provides
+        // __cxa_init_primary_exception. The NDK 27.1 libc++_shared.so (clang
+        // 18) that this pin packaged lacks that symbol, so the app crashed on
+        // launch with SoLoaderDSONotFoundError for libfbjni.so (PR #1371).
+        // 28.2.13676358 is the NDK version RN 0.89's own template pins.
+        ndkVersion = "28.2.13676358"
         kotlinVersion = "2.1.20"
     }
     repositories {

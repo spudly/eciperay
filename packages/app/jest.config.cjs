@@ -63,6 +63,27 @@ module.exports = {
     // React is hoisted to the workspace root node_modules (same pattern as
     // metro.config.cjs); the app package has no local react copy.
     '^react$': '<rootDir>/../../node_modules/react',
+    // react-native-safe-area-context is a direct dependency of this
+    // package, but npm nests its copy under packages/app/node_modules
+    // while tamagui is hoisted to the workspace root — so when a root
+    // @tamagui/* module imports it, Jest's upward resolution from the
+    // root node_modules finds no copy and fails with "Cannot find
+    // module" (surfaced by the react-native 0.89 bump's install-tree
+    // reshuffle). Force every import onto the app's single copy, the
+    // same pattern as the @spudly/ui mapping above.
+    '^react-native-safe-area-context$':
+      '<rootDir>/node_modules/react-native-safe-area-context',
+    // @lingui/react and @lingui/core are installed per workspace package
+    // (app and client each carry a nested copy; there is no root copy),
+    // so client pages imported into this run resolve the client's
+    // @lingui/react while this package's I18nProvider comes from the
+    // app's copy — two instances, and useLingui throws "used without
+    // I18nProvider" (surfaced by the Lingui 6.12 → 6.13 bump's
+    // install-tree reshuffle). Force every import onto the app's single
+    // copies, as with @spudly/ui; the exports-only @lingui packages have
+    // no "main", so the mappings point at their dist entry files.
+    '^@lingui/react$': '<rootDir>/node_modules/@lingui/react/dist/index.mjs',
+    '^@lingui/core$': '<rootDir>/node_modules/@lingui/core/dist/index.mjs',
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
   transformIgnorePatterns: [
