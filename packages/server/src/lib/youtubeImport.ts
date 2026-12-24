@@ -31,9 +31,9 @@ export class YouTubeImportError extends Error {
   }
 }
 
-export const YOUTUBE_REFUSED_ERROR =
+const YOUTUBE_REFUSED_ERROR =
   'YouTube refused the request for that video — it may be blocking imports from our servers. Try again later, or paste the recipe text instead.';
-export const YOUTUBE_NO_TRANSCRIPT_ERROR =
+const YOUTUBE_NO_TRANSCRIPT_ERROR =
   "That video has no transcript we can read — its captions are turned off or missing, so there's no recipe text to import. Try pasting the recipe text instead.";
 
 const YOUTUBE_HOSTS = new Set([
@@ -85,9 +85,6 @@ export const parseYouTubeVideoId = (rawUrl: string): string | null => {
   }
   return null;
 };
-
-export const isYouTubeVideoUrl = (rawUrl: string): boolean =>
-  parseYouTubeVideoId(rawUrl) !== null;
 
 export type CaptionTrack = {
   baseUrl: string;
@@ -187,7 +184,7 @@ const BROWSER_USER_AGENT =
 const innertubePlayerUrl = (apiKey: string): string =>
   `https://www.youtube.com/youtubei/v1/player?key=${encodeURIComponent(apiKey)}&prettyPrint=false`;
 
-export const extractInnertubeApiKey = (watchPageHtml: string): string | null => {
+const extractInnertubeApiKey = (watchPageHtml: string): string | null => {
   const match = /"INNERTUBE_API_KEY"\s*:\s*"([^"]+)"/.exec(watchPageHtml);
   return match?.[1] ?? null;
 };
@@ -197,7 +194,7 @@ export const extractInnertubeApiKey = (watchPageHtml: string): string | null => 
 // response carries the same videoDetails + caption tracks. Extract it
 // with a brace-matching scan (the JSON contains braces inside strings,
 // so a naive regex cut at the first "};" would truncate it).
-export const extractInitialPlayerResponse = (
+const extractInitialPlayerResponse = (
   watchPageHtml: string,
 ): InnertubePlayerResponse | null => {
   const marker = 'ytInitialPlayerResponse';
