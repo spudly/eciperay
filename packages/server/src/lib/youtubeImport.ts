@@ -175,11 +175,96 @@ const captionTracksOf = (response: InnertubePlayerResponse): CaptionTrack[] => {
   return tracks;
 };
 
-// The public WEB client key the youtube.com player itself ships; the
-// innertube player endpoint requires a key but this one is not a
-// secret credential — it is embedded in every watch page.
-const INNERTUBE_API_KEY = 'REDACTED-INNERTUBE-KEY';
-const INNERTUBE_PLAYER_URL = `https://www.youtube.com/youtubei/v1/player?key=${INNERTUBE_API_KEY}&prettyPrint=false`;
+const BROWSER_USER_AGENT =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+// The innertube player endpoint requires the WEB client's API key.
+// That key is not a secret credential — YouTube embeds it in every
+// watch page — but it must not be hardcoded here (secret scanners
+// rightly flag any literal key), so it is read from the watch page
+// fetched for this session, which also keeps the caption tracks and
+// the session that signs them consistent.
+const innertubePlayerUrl = (apiKey: string): string =>
+  `https://www.youtube.com/youtubei/v1/player?key=${encodeURIComponent(apiKey)}&prettyPrint=false`;
+
+export const extractInnertubeApiKey = (watchPageHtml: string): string | null => {
+  const match = /"INNERTUBE_API_KEY"\s*:\s*"([^"]+)"/.exec(watchPageHtml);
+  return match?.[1] ?? null;
+};
+
+// The watch page also embeds the player's own first response as
+// ytInitialPlayerResponse; when no API key can be read, that embedded
+// response carries the same videoDetails + caption tracks. Extract it
+// with a brace-matching scan (the JSON contains braces inside strings,
+// so a naive regex cut at the first "};" would truncate it).
+export const extractInitialPlayerResponse = (
+  watchPageHtml: string,
+): InnertubePlayerResponse | null => {
+  const marker = 'ytInitialPlayerResponse';
+  const markerIndex = watchPageHtml.indexOf(marker);
+  if (markerIndex === -1) {
+    return null;
+  }
+  const start = watchPageHtml.indexOf('{', markerIndex);
+  if (start === -1) {
+    return null;
+  }
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = start; i < watchPageHtml.length; i += 1) {
+    const ch = watchPageHtml[i]!;
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === '{') {
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        try {
+          return JSON.parse(
+            watchPageHtml.slice(start, i + 1),
+          ) as InnertubePlayerResponse;
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+};
+
+const fetchWatchPage = async (
+  videoId: string,
+  fetchFn: FetchFn,
+): Promise<string> => {
+  let response: Response;
+  try {
+    response = await fetchFn(`https://www.youtube.com/watch?v=${videoId}`, {
+      headers: {'User-Agent': BROWSER_USER_AGENT, 'Accept-Language': 'en-US,en;q=0.9'},
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    throw new YouTubeImportError('refused', YOUTUBE_REFUSED_ERROR);
+  }
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => {
+      // Best effort: releasing the connection must never mask the outcome.
+    });
+    throw new YouTubeImportError('refused', YOUTUBE_REFUSED_ERROR);
+  }
+  return response.text();
+};
 
 export type YouTubeVideoText = {
   title: string | null;
@@ -195,15 +280,15 @@ type FetchFn = typeof fetch;
 const fetchPlayerResponse = async (
   videoId: string,
   fetchFn: FetchFn,
+  apiKey: string,
 ): Promise<InnertubePlayerResponse> => {
   let response: Response;
   try {
-    response = await fetchFn(INNERTUBE_PLAYER_URL, {
+    response = await fetchFn(innertubePlayerUrl(apiKey), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'User-Agent':
-          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        'User-Agent': BROWSER_USER_AGENT,
       },
       body: JSON.stringify({
         context: {
@@ -313,7 +398,22 @@ export const fetchYouTubeVideoText = async (
   videoId: string,
   fetchFn: FetchFn = fetch,
 ): Promise<YouTubeVideoText> => {
-  const player = await fetchPlayerResponse(videoId, fetchFn);
+  const watchPageHtml = await fetchWatchPage(videoId, fetchFn);
+  const apiKey = extractInnertubeApiKey(watchPageHtml);
+  const player =
+    apiKey !== null
+      ? await fetchPlayerResponse(videoId, fetchFn, apiKey)
+      : extractInitialPlayerResponse(watchPageHtml);
+  if (player === null) {
+    // The watch page carried neither a usable player key nor an
+    // embedded player response — YouTube did not serve this client a
+    // player at all, which is a refusal in effect.
+    throw new YouTubeImportError('refused', YOUTUBE_REFUSED_ERROR);
+  }
+  const playability = asString(player.playabilityStatus?.status);
+  if (playability !== null && playability !== 'OK') {
+    throw new YouTubeImportError('refused', YOUTUBE_REFUSED_ERROR);
+  }
   const tracks = captionTracksOf(player);
   const track = selectBestCaptionTrack(tracks);
   if (!track) {

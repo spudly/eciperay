@@ -1727,6 +1727,14 @@ describe('POST /recipes/import/url — YouTube videos (#1403)', () => {
   const mockYouTubeFetch = (player: unknown, transcript = YT_JSON3) =>
     spyOnGlobal('fetch').mockImplementation((input, init) => {
       const url = typeof input === 'string' ? input : '';
+      if (url.includes('youtube.com/watch')) {
+        return Promise.resolve(
+          makeFetchResponse({
+            text: () =>
+              Promise.resolve('<html>"INNERTUBE_API_KEY":"test-key"</html>'),
+          }),
+        );
+      }
       if (url.includes('youtubei/v1/player')) {
         return Promise.resolve(
           makeFetchResponse({json: () => Promise.resolve(player)}),
