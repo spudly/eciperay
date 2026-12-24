@@ -1696,3 +1696,200 @@ describe('POST /recipes/import/url AI quota and refusal edges (#1285 tranche 7)'
     expect(params[3]).toBeNull();
   });
 });
+
+describe('POST /recipes/import/url — YouTube videos (#1403)', () => {
+  const YT_PLAYER = {
+    playabilityStatus: {status: 'OK'},
+    videoDetails: {
+      title: 'Corn Pop Crack!',
+      shortDescription: 'Ingredients: 1 bag corn pops, 1 cup sugar, 1 stick butter',
+      author: 'Ken Click',
+    },
+    captions: {
+      playerCaptionsTracklistRenderer: {
+        captionTracks: [
+          {
+            baseUrl: 'https://www.youtube.com/api/timedtext?v=jhTV68uWtbI&lang=en',
+            languageCode: 'en',
+            name: {simpleText: 'English'},
+          },
+        ],
+      },
+    },
+  };
+  const YT_JSON3 = JSON.stringify({
+    events: [
+      {segs: [{utf8: 'Melt the butter and sugar'}]},
+      {segs: [{utf8: 'Pour over the corn pops'}]},
+    ],
+  });
+
+  const mockYouTubeFetch = (player: unknown, transcript = YT_JSON3) =>
+    spyOnGlobal('fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : '';
+      if (url.includes('youtube.com/watch')) {
+        return Promise.resolve(
+          makeFetchResponse({
+            text: () =>
+              Promise.resolve('<html>"INNERTUBE_API_KEY":"test-key"</html>'),
+          }),
+        );
+      }
+      if (url.includes('youtubei/v1/player')) {
+        return Promise.resolve(
+          makeFetchResponse({json: () => Promise.resolve(player)}),
+        );
+      }
+      if (url.includes('timedtext')) {
+        return Promise.resolve(
+          makeFetchResponse({text: () => Promise.resolve(transcript)}),
+        );
+      }
+      return REAL_FETCH(input, init);
+    });
+
+  test('imports a YouTube watch URL from description + transcript, with the video URL as provenance', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    const fetchSpy = mockYouTubeFetch(YT_PLAYER);
+    nockAnthropicMessage(CLAUDE_RESPONSE);
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id})),
+            )
+          : makeQueryResult([makeRecipeDetailRow({title: 'AI Parsed Pasta'})])) as typeof mockQuery);
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://www.youtube.com/watch?v=jhTV68uWtbI'});
+    fetchSpy.mockRestore();
+    expect(res.status).toBe(201);
+    expect(responseBody(res).title).toBe('AI Parsed Pasta');
+    // The parser received both the description (ingredients) and the
+    // transcript (method).
+    const parserText = JSON.stringify(anthropicCreateSpy.mock.calls);
+    expect(parserText).toContain('1 bag corn pops');
+    expect(parserText).toContain('Melt the butter and sugar');
+    // Provenance is import_url with the video URL, author = channel.
+    const provenanceCall = mockQuery.mock.calls.find(args =>
+      args[0].includes('set provenance_source'),
+    );
+    expect(provenanceCall?.[1]?.[1]).toBe('import_url');
+    expect(provenanceCall?.[1]?.[2]).toBe(
+      'https://www.youtube.com/watch?v=jhTV68uWtbI',
+    );
+    expect(provenanceCall?.[1]?.[3]).toBe('Ken Click');
+  });
+
+  test('imports a youtu.be short link the same way', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    const fetchSpy = mockYouTubeFetch(YT_PLAYER);
+    nockAnthropicMessage(CLAUDE_RESPONSE);
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([]))
+      .mockResolvedValueOnce(makeQueryResult([{id: 'recipe-uuid-1'}]))
+      .mockImplementation((async (sql, params) =>
+        sql.startsWith('select id from ingredients')
+          ? makeQueryResult(
+              ((params?.[1] ?? []) as string[]).map(id => ({id})),
+            )
+          : makeQueryResult([makeRecipeDetailRow({title: 'AI Parsed Pasta'})])) as typeof mockQuery);
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://youtu.be/jhTV68uWtbI'});
+    fetchSpy.mockRestore();
+    expect(res.status).toBe(201);
+  });
+
+  test('returns 422 saying the video has no transcript when there are no caption tracks', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    const fetchSpy = mockYouTubeFetch({
+      playabilityStatus: {status: 'OK'},
+      videoDetails: {title: 'No captions', shortDescription: 'Ingredients only'},
+    });
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery.mockResolvedValueOnce(makeQueryResult([]));
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://www.youtube.com/watch?v=jhTV68uWtbI'});
+    fetchSpy.mockRestore();
+    expect(res.status).toBe(422);
+    expect(responseBody(res).error).toContain('no transcript');
+    expect(responseBody(res).error).not.toContain('find the recipe on that page');
+    expect(anthropicCreateSpy.mock.calls).toHaveLength(0);
+  });
+
+  test('returns 422 saying YouTube refused when the player is bot-walled', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    const fetchSpy = mockYouTubeFetch({
+      playabilityStatus: {status: 'LOGIN_REQUIRED', reason: 'Sign in to confirm you are not a bot'},
+    });
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery.mockResolvedValueOnce(makeQueryResult([]));
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://www.youtube.com/shorts/jhTV68uWtbI'});
+    fetchSpy.mockRestore();
+    expect(res.status).toBe(422);
+    expect(responseBody(res).error).toContain('YouTube refused');
+    expect(anthropicCreateSpy.mock.calls).toHaveLength(0);
+  });
+  test('returns 402 when the AI quota is exhausted for a YouTube URL, without importing', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    const fetchSpy = mockYouTubeFetch(YT_PLAYER);
+    mockBillingPlan(mockQuery, 'plus');
+    mockQuery.mockResolvedValueOnce(
+      makeQueryResult([
+        {calls: 999, period_start: '2026-10-01', allowed: false},
+      ]),
+    );
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://www.youtube.com/watch?v=jhTV68uWtbI'});
+    fetchSpy.mockRestore();
+    expect(res.status).toBe(402);
+    expect(responseBody(res).error).toBe('ai_quota_exhausted');
+    expect(responseBody(res).message).toContain(
+      'AI import quota exhausted for this month',
+    );
+    expect(anthropicCreateSpy.mock.calls).toHaveLength(0);
+  });
+
+  test('refunds and rethrows when the YouTube fetch fails with an unexpected error', async () => {
+    nockSupabaseGetUser('user-uuid-1');
+    // The watch page's body stream fails while being read: not a
+    // YouTubeImportError, so the route refunds the AI call and lets
+    // the error escape as a server fault instead of a 422.
+    const fetchSpy = spyOnGlobal('fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : '';
+      if (url.includes('youtube.com/watch')) {
+        return Promise.resolve(
+          makeFetchResponse({
+            text: () => Promise.reject(new Error('stream reset')),
+          }),
+        );
+      }
+      return REAL_FETCH(input, init);
+    });
+    mockBillingMetered(mockQuery, 'plus');
+    mockQuery.mockResolvedValueOnce(makeQueryResult([]));
+    const res = await request(getApp())
+      .post('/api/recipes/import/url')
+      .set('Authorization', 'Bearer valid-token')
+      .send({url: 'https://www.youtube.com/watch?v=jhTV68uWtbI'});
+    fetchSpy.mockRestore();
+    expect(res.status).toBe(500);
+    expect(anthropicCreateSpy.mock.calls).toHaveLength(0);
+  });
+});
