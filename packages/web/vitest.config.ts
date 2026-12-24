@@ -29,7 +29,18 @@ export default defineConfig({
     // per workspace package, and a migrated client page (#1033) resolving
     // the client's copy gets a second Voice context from this package's
     // VoiceProvider copy, so useVoice throws "no VoiceProvider found".
-    dedupe: ['react', 'react-dom', '@tanstack/react-query', '@spudly/ui'],
+    // @lingui/core + @lingui/react deduped as in vite.config.ts:
+    // @lingui/react 6.13 keeps its I18n context per module copy, so a
+    // client page resolving the client's copy throws "useLingui hook
+    // was used without I18nProvider" under this package's provider.
+    dedupe: [
+      'react',
+      'react-dom',
+      '@tanstack/react-query',
+      '@spudly/ui',
+      '@lingui/core',
+      '@lingui/react',
+    ],
     // Platform extensions, web first (the design system's web
     // Storybook makes the same choice): @spudly/ui 1.15's root graph
     // reaches react-native-svg, whose package ships .web.js variants
