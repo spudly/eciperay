@@ -2137,30 +2137,24 @@ const HistoryPanel: FC<{
   if (history.loading) {
     // Loading (#278, tranche 4): the heading stays and the
     // entries render as exactly 3 dummy LogEntryCards in their
-    // loading state (date, rating, and notes bones; the Delete
-    // action kept as an inert skeleton Button when the host
-    // wires it, as the loaded cards render it).
+    // loading state (date, rating, and notes bones). No Delete
+    // action on the skeleton cards (#1016 coverage restructure,
+    // Stephen 2026-12-24): the inert noop handler the copied DS
+    // code carried was untestable by construction, so the
+    // skeleton simply omits the action the loaded cards render.
     return (
       <Col
         gap="l"
         p="l"
       >
         <SectionHeading>{pageCopy.historyHeading}</SectionHeading>
-        {LOADING_COOK_LOG_KEYS.map((key, index) => (
+        {LOADING_COOK_LOG_KEYS.map(key => (
           <LogEntryCard
             key={key}
             dateLabel="Cook log"
             starRating={5}
             notes="Cook log notes"
             loading
-            {...(history.onDeleteCookLogPress
-              ? {
-                  onDeletePress: () => {
-                    /* noop */
-                  },
-                  deleteAccessibilityLabel: `Delete cook log ${index + 1}`,
-                }
-              : {})}
           />
         ))}
       </Col>
@@ -2266,7 +2260,7 @@ function isGuestReadyProps(
  * space-between column, leaving the footer at the viewport's bottom edge while
  * the content overflowed past it (PR #556's audit).
  */
-const RecipeDetailFrame: FC<{children: ReactNode}> = ({children}) => {
+export const RecipeDetailFrame: FC<{children: ReactNode}> = ({children}) => {
   if (isWeb) {
     return (
       <Col

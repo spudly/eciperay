@@ -688,7 +688,7 @@ describe('RecipeDetailPage coverage', () => {
     expect(screen.getByText('Simmer the cream.')).toBeInTheDocument();
   });
 
-  test('history: loading skeleton with and without the delete action', async () => {
+  test('history: loading skeleton with and without a delete handler wired', async () => {
     const withDelete = await renderWithProviders(
       <RecipeDetailPage
         {...coverageOwnerProps({
@@ -697,14 +697,12 @@ describe('RecipeDetailPage coverage', () => {
       />,
     );
     expect(withDelete.container.firstChild).not.toBeNull();
-    // The loading scope hides its skeleton buttons from the
-    // accessibility tree, so every button in the DOM is clicked
-    // directly — the skeleton delete buttons' handler is a noop.
-    for (const button of withDelete.container.querySelectorAll(
-      'button, [role="button"]',
-    )) {
-      fireEvent.click(button);
-    }
+    // The skeleton cards render no Delete action (#1016: the
+    // inert noop handler was dropped), whether or not the host
+    // wires a delete handler for the loaded cards.
+    expect(
+      withDelete.container.querySelector('[aria-label^="Delete cook log"]'),
+    ).toBeNull();
     withDelete.unmount();
     await renderWithProviders(
       <RecipeDetailPage

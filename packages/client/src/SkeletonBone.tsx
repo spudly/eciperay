@@ -239,29 +239,52 @@ export type SkeletonBoneProps = {
  * Internal building block for the skeleton primitives; not
  * exported from the package barrel.
  */
+type SkeletonTheme = ReturnType<typeof useTheme>;
+
+/**
+ * Resolve a bone's corner radius against the active theme
+ * (#1016 coverage restructure, Stephen 2026-12-24): a plain
+ * number passes through unchanged; a `$radius*` reference
+ * resolves to the theme's step value — theme radius values are
+ * px strings ("12px"), and a numeric val is accepted too, in
+ * case the registration ever changes; anything unresolvable
+ * (missing key, unparseable or non-numeric val, no reference)
+ * leaves the radius unset. A pure function of its inputs so the
+ * suite can cover every branch directly, without rendering
+ * through a theme mock.
+ */
+export function resolveSkeletonBoneRadius(
+  borderRadius: SkeletonBoneProps['borderRadius'],
+  theme: SkeletonTheme,
+): number | undefined {
+  if (typeof borderRadius === 'number') {
+    return borderRadius;
+  }
+  if (typeof borderRadius !== 'string') {
+    return undefined;
+  }
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Tamagui theme values are possibly undefined under the standalone strict tsc check (TagsPage compat tests); the chain is load-bearing there.
+  const themeValue = theme[borderRadius.slice(1) as RadiusThemeKey]?.val;
+  const parsed = typeof themeValue === 'string' ? Number.parseFloat(themeValue) : themeValue;
+  return typeof parsed === 'number' && !Number.isNaN(parsed) ? parsed : undefined;
+}
+
+/**
+ * The bone's fill: the active theme's border role, read from
+ * the theme (the tag-color / button-glyph pattern) so the bone
+ * is the same color on web and native renderers alike. The
+ * fallback is the base theme's border value (gray3).
+ */
+export function resolveSkeletonBoneFill(theme: SkeletonTheme): string {
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Tamagui theme values are possibly undefined under the standalone strict tsc check (TagsPage compat tests); the chain is load-bearing there.
+  return typeof theme.borderColor?.val === 'string' ? theme.borderColor.val : tokens.colors.gray.gray3;
+}
+
 export const SkeletonBone: FC<SkeletonBoneProps> = ({ width, height, aspectRatio, borderRadius }) => {
   const opacity = useSkeletonOpacity();
   const theme = useTheme();
-  // A `$radius*` reference resolves to the active theme's step
-  // value; a number passes through unchanged.
-  let radiusValue = typeof borderRadius === "number" ? borderRadius : undefined;
-  if (typeof borderRadius === "string") {
-    // Theme radius values are px strings ("12px"); a numeric val
-    // is accepted too, in case the registration ever changes.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Tamagui theme values are possibly undefined under the standalone strict tsc check (TagsPage compat tests); the chain is load-bearing there.
-    const themeValue = theme[borderRadius.slice(1) as RadiusThemeKey]?.val;
-    const parsed = typeof themeValue === "string" ? Number.parseFloat(themeValue) : themeValue;
-    if (typeof parsed === "number" && !Number.isNaN(parsed)) {
-      radiusValue = parsed;
-    }
-  }
-  // The fill is the theme's border role; read it from the active
-  // theme (the tag-color / button-glyph pattern) so the bone is
-  // the same color on web and native renderers alike. The
-  // fallback is the base theme's border value (gray3).
-  const fill =
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Tamagui theme values are possibly undefined under the standalone strict tsc check (TagsPage compat tests); the chain is load-bearing there.
-    typeof theme.borderColor?.val === "string" ? theme.borderColor.val : tokens.colors.gray.gray3;
+  const radiusValue = resolveSkeletonBoneRadius(borderRadius, theme);
+  const fill = resolveSkeletonBoneFill(theme);
   return (
     <BoneBase
       style={{ width, height, aspectRatio, borderRadius: radiusValue, opacity, backgroundColor: fill }}

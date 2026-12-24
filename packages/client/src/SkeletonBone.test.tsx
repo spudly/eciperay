@@ -1,7 +1,20 @@
 import {act} from '@testing-library/react';
+import {TamaguiProvider} from 'tamagui';
+
+import {tokens} from '@spudly/ui/tokens';
+
+import {eciperayTamaguiConfig} from './tamaguiConfig.js';
 
 import {renderWithProviders} from './test/pageTestUtils.js';
-import {SkeletonBone} from './SkeletonBone.js';
+import {
+  SkeletonBone,
+  resolveSkeletonBoneFill,
+  resolveSkeletonBoneRadius,
+} from './SkeletonBone.js';
+
+type SkeletonTheme = Parameters<typeof resolveSkeletonBoneRadius>[1];
+const asTheme = (entries: Record<string, {val?: unknown} | undefined>): SkeletonTheme =>
+  entries as unknown as SkeletonTheme;
 
 // A controllable theme for SkeletonBone's radius/fill resolution:
 // when mockThemeOverride is set, useTheme returns it instead of the
@@ -130,6 +143,25 @@ describe('SkeletonBone', () => {
     }
   });
 
+  test('server-renders at the frozen server opacity', async () => {
+    // useSyncExternalStore reads getServerOpacity only on the
+    // server render path; a client render never calls it. The
+    // server renderer loads lazily: its browser build needs a
+    // MessageChannel, which jsdom does not provide.
+    (globalThis as {MessageChannel?: unknown}).MessageChannel ??=
+      (await import('node:worker_threads')).MessageChannel;
+    const util = await import('node:util');
+    (globalThis as {TextEncoder?: unknown}).TextEncoder ??= util.TextEncoder;
+    (globalThis as {TextDecoder?: unknown}).TextDecoder ??= util.TextDecoder;
+    const {renderToString} = await import('react-dom/server');
+    const html = renderToString(
+      <TamaguiProvider config={eciperayTamaguiConfig} defaultTheme="light">
+        <SkeletonBone width={40} height={10} />
+      </TamaguiProvider>,
+    );
+    expect(html).toContain('opacity:0.72');
+  });
+
   test('renders with no props and pulses with the clock', async () => {
     jest.useFakeTimers();
     try {
@@ -142,5 +174,39 @@ describe('SkeletonBone', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+});
+
+describe('SkeletonBone theme resolution (#1016 restructure)', () => {
+  test('radius: a plain number passes through and no reference stays unset', () => {
+    expect(resolveSkeletonBoneRadius(8, asTheme({}))).toBe(8);
+    expect(resolveSkeletonBoneRadius(undefined, asTheme({}))).toBeUndefined();
+  });
+
+  test('radius: resolves px-string and numeric theme values', () => {
+    expect(resolveSkeletonBoneRadius('$radiusMd', asTheme({radiusMd: {val: '12px'}}))).toBe(12);
+    expect(resolveSkeletonBoneRadius('$radiusMd', asTheme({radiusMd: {val: 12}}))).toBe(12);
+  });
+
+  test('radius: unresolvable theme values stay unset', () => {
+    expect(
+      resolveSkeletonBoneRadius('$radiusLg', asTheme({radiusLg: {val: 'not-a-length'}})),
+    ).toBeUndefined();
+    expect(resolveSkeletonBoneRadius('$radiusSm', asTheme({}))).toBeUndefined();
+    expect(
+      resolveSkeletonBoneRadius('$radiusSm', asTheme({radiusSm: {val: null}})),
+    ).toBeUndefined();
+    expect(
+      resolveSkeletonBoneRadius('$radiusSm', asTheme({radiusSm: {}})),
+    ).toBeUndefined();
+  });
+
+  test('fill: the theme border color wins, anything else falls back to gray3', () => {
+    expect(resolveSkeletonBoneFill(asTheme({borderColor: {val: '#aabbcc'}}))).toBe('#aabbcc');
+    expect(resolveSkeletonBoneFill(asTheme({borderColor: {val: 123}}))).toBe(
+      tokens.colors.gray.gray3,
+    );
+    expect(resolveSkeletonBoneFill(asTheme({}))).toBe(tokens.colors.gray.gray3);
+    expect(resolveSkeletonBoneFill(asTheme({borderColor: {}}))).toBe(tokens.colors.gray.gray3);
   });
 });
