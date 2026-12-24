@@ -30,6 +30,7 @@ import {
 } from '../../lib/preserveTweakDescription.js';
 import {serverLog} from '../../lib/posthogLogs.js';
 import {loadReferenceWeightsForImport} from '../../lib/importReferenceWeights.js';
+import {scheduleFixupNutritionCoverage} from '../../lib/nutrition/fixupCoverage.js';
 import {prepareImportedRecipeInput} from '../../lib/prepareImportedRecipeInput.js';
 import {fetchRecipeDetail} from '../../lib/recipeQueries.js';
 import {RecipeImportError} from '../../lib/recipeImportToInput.js';
@@ -659,6 +660,12 @@ export const createVersionFromTweakAiSession = async (
     await linkTags(id, input.tagIds, q);
     return id;
   });
+
+  // #1386: applying an AI tweak session creates a new version whose
+  // ingredients the model may have created, renamed, or
+  // re-quantified — run the ONE shared coverage resolution for it,
+  // like an import save does (see tweakVersionWithAi).
+  scheduleFixupNutritionCoverage(newVersionId, queryFn);
 
   const version = await fetchVersionDetail(
     newVersionId,
