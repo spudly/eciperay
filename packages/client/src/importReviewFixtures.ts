@@ -14,7 +14,7 @@ import type {
  * #408) as caller data. Hrefs are root-relative story
  * destinations.
  */
-export {eciperayFooterFixture} from './eciperayFooterFixture';
+export {eciperayFooterFixture} from './eciperayFooterFixture.js';
 
 /**
  * The preview fixture, copied from the DS stories: the preview

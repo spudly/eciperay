@@ -118,4 +118,4 @@ export const adminDataQualityNavFixture: AdminSectionNavData = {
   current: 'data-quality',
 };
 
-export {eciperayFooterFixture} from './eciperayFooterFixture';
+export {eciperayFooterFixture} from './eciperayFooterFixture.js';

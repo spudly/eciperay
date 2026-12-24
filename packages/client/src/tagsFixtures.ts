@@ -34,4 +34,4 @@ export const adminTagsNavFixture: AdminSectionNavData = {
   current: 'tags',
 };
 
-export {eciperayFooterFixture} from './eciperayFooterFixture';
+export {eciperayFooterFixture} from './eciperayFooterFixture.js';

@@ -14,7 +14,7 @@ import type {
  * banner fixture is Eciperay's mobile-app prompt as the host
  * passes it. Hrefs are root-relative story destinations.
  */
-export {eciperayFooterFixture} from './eciperayFooterFixture';
+export {eciperayFooterFixture} from './eciperayFooterFixture.js';
 
 export const shellConsentBannerFixture: AppShellPageConsentBanner = {
   messageBeforeLink: 'We use cookies and analytics as described in our',

@@ -38,4 +38,4 @@ export const addRecipeMenuFixture = {
   ],
 };
 
-export {eciperayFooterFixture} from './eciperayFooterFixture';
+export {eciperayFooterFixture} from './eciperayFooterFixture.js';

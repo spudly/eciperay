@@ -61,4 +61,4 @@ export const aiSessionPreviewFixture: AiSessionPageSession = {
   canCancel: true,
 };
 
-export {eciperayFooterFixture} from './eciperayFooterFixture';
+export {eciperayFooterFixture} from './eciperayFooterFixture.js';
