@@ -228,6 +228,63 @@ describe('prepareImportedRecipeInput', () => {
     expect(dropped).toEqual([]);
   });
 
+  test('passes referenceWeights through so quantity-less garnish lines get their default at import (#1384)', async () => {
+    const mockQuery = createMockQuery();
+    mockQuery.mockResolvedValueOnce(
+      makeQueryResult([{id: 'tag-dinner', name: 'Dinner'}]),
+    );
+    const client = {
+      messages: {
+        create: jest
+          .fn<() => Promise<{content: {type: string; text: string}[]}>>()
+          .mockResolvedValue({
+            content: [{type: 'text', text: JSON.stringify(['Dinner'])}],
+          }),
+      },
+    };
+    const input = await prepareImportedRecipeInput({
+      recipe: {
+        ...recipe,
+        ingredients: [
+          {
+            sortOrder: 0,
+            name: 'lemon zest',
+            quantity: null,
+            unit: null,
+            notes: 'for decoration',
+            isOptional: false,
+          },
+          {
+            sortOrder: 1,
+            name: 'flour',
+            quantity: null,
+            unit: null,
+            notes: null,
+            isOptional: false,
+          },
+        ],
+      },
+      userId: 'user-uuid-1',
+      queryFn: mockQuery,
+      client: client as never,
+      options: {
+        referenceWeights: {
+          count: {},
+          whole: {},
+          part: {},
+          serving: {},
+          garnish: {zest: 2},
+        },
+      },
+    });
+    expect(input.ingredients[0]).toMatchObject({quantity: 2, unit: 'g'});
+    expect(input.ingredients[0]?.notes).toContain(
+      'assumed quantity (garnish default)',
+    );
+    // A substantive quantity-less line stays quantity-less.
+    expect(input.ingredients[1]?.quantity).toBeNull();
+  });
+
   test('does not start tag selection when the signal aborted during the tag query', async () => {
     const mockQuery = createMockQuery();
     mockQuery.mockResolvedValueOnce(

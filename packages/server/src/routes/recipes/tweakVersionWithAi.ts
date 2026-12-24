@@ -13,6 +13,7 @@ import {anthropic, SONNET} from '../../lib/anthropic.js';
 import {buildTweakContext} from '../../lib/buildRecipeContext.js';
 import {fetchVersionDetail} from '../../lib/fetchVersionDetail.js';
 import {getParam} from '../../lib/getParam.js';
+import {loadReferenceWeightsForImport} from '../../lib/importReferenceWeights.js';
 import {prepareImportedRecipeInput} from '../../lib/prepareImportedRecipeInput.js';
 import {
   ingredientsOrInstructionsChanged,
@@ -97,6 +98,13 @@ const recipeInputFromTweak = async (
     parsed.description,
     contentChanged,
   );
+  // #1384: this normalization pass loads the DB reference-weight
+  // store itself (prepare adds no query of its own) so a
+  // quantity-less garnish line gets its default here too.
+  const referenceWeights = await loadReferenceWeightsForImport(
+    parsed.ingredients,
+    context.queryFn,
+  );
   const prepared = await prepareImportedRecipeInput({
     recipe: {
       ...parsed,
@@ -106,7 +114,10 @@ const recipeInputFromTweak = async (
     },
     userId: context.userId,
     queryFn: context.queryFn,
-    options: {sourceUrl: context.recipe.sourceUrl ?? undefined},
+    options: {
+      sourceUrl: context.recipe.sourceUrl ?? undefined,
+      referenceWeights,
+    },
   });
   return {
     ...prepared,
