@@ -66,7 +66,10 @@ export const useSuspenseWake = (
     // Look the settled query up by its hash: this effect only runs
     // when keyHash is non-null, which requires a defined queryKey,
     // and the hash identifies that key's query exactly.
-    const settled = queryClient.getQueryCache().get(keyHash);
+    const settled = queryClient
+      .getQueryCache()
+      .findAll()
+      .find(query => query.queryHash === keyHash);
     if (
       settled &&
       (settled.state.status === 'success' ||
