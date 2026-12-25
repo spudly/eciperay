@@ -10,6 +10,7 @@ import {
   TextField,
 } from '@spudly/ui/widgets';
 import {useVoice} from '@spudly/ui/voice';
+import type {FC} from 'react';
 
 /**
  * FeedbackPage (#1000, DS #1137 migration): full host copy of the DS page
@@ -20,6 +21,9 @@ import {useVoice} from '@spudly/ui/voice';
  * reused widgets stay behind the @spudly/ui subpath exports (widgets from
  * @spudly/ui/widgets, BigFooterShell from @spudly/ui/pages). Dependent views
  * consumed only by this page: none — the page composes only widgets and the
+ */
+
+/**
  * BigFooterShell, no DS views, so per step 2 of the issue nothing else copies
  * into the host. The DS-original deletion (issue step 5) lands in a
  * design-system PR, not here.
@@ -34,6 +38,9 @@ import {useVoice} from '@spudly/ui/voice';
  * stay app-side").
  *
  * The form is fully controlled, per-field (value + change
+ */
+
+/**
  * callback), and submission is a bare intent. Everything the
  * audit leaves app-side stays in the host: the analytics
  * submission, the session-derived reply-email prefill (an
@@ -42,6 +49,9 @@ import {useVoice} from '@spudly/ui/voice';
  * crosses only as its result, the submit button's disabled
  * boolean (`submitDisabled`). The submitted state crosses as
  * a boolean and swaps the form for the thanks message, as in
+ */
+
+/**
  * the app form. Cancel (#877) is likewise a bare intent: when
  * the host supplies `onCancel`, a secondary Cancel button sits
  * beside Submit in a ButtonRow; its label is the host's
@@ -50,6 +60,9 @@ import {useVoice} from '@spudly/ui/voice';
  * exactly as before, and Cancel is never disabled by
  * `submitting` / `submitDisabled` (the host form's behavior).
  *
+ */
+
+/**
  * De-styled for #119: the page renders no layout primitives
  * and sets no styling props. The shell's own section rhythm
  * separates the blocks at the form's field rhythm; the title
@@ -58,6 +71,9 @@ import {useVoice} from '@spudly/ui/voice';
  * `hint` variant, and the message field takes TextAreaField's
  * own label — the same label treatment the email field's
  * TextField renders, where the page previously hand-rolled a
+ */
+
+/**
  * label beside the textarea — with the explicit accessible
  * name the email field carries. The submitted thanks takes
  * the `success` variant (the app form's bare success line).
@@ -106,7 +122,7 @@ export type FeedbackPageProps = {
   onResetPress?: () => void;
 };
 
-export function FeedbackPage({
+export const FeedbackPage: FC<FeedbackPageProps> = ({
   message,
   onMessageChange,
   replyEmail,
@@ -123,7 +139,7 @@ export function FeedbackPage({
   onResetPress,
   footer,
   header,
-}: FeedbackPageProps) {
+}) => {
   const voice = useVoice();
   const cancelLabel = cancelLabelProp ?? voice.common.cancelLabel;
   return (
@@ -187,4 +203,4 @@ export function FeedbackPage({
       </ScreenContainer>
     </BigFooterShell>
   );
-}
+};
