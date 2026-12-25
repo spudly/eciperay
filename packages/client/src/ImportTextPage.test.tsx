@@ -6,8 +6,8 @@ import {ImportTextPage} from './ImportTextPage.js';
 
 // Dedicated tests for the migrated ImportTextPage host module
 // (#1004, DS #1137; per DS #1103 the page has its own test file):
-// the host module renders the DS page view with the props passed
-// straight through — the title, hint, and paste field with the
+// the host module is the full inlined copy of the DS page — it
+// renders the title, hint, and paste field with the
 // Import action disabled on blank text; the footer when the host
 // supplies one; a host error as the error alert; the host's
 // initialText seeded into the field and reported at submit; and
