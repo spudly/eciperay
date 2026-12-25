@@ -16,7 +16,8 @@ const baseProps = {
 
 // Dedicated tests for the migrated FeedbackPage host module
 // (#1000, DS #1137; per DS #1103 its own test file): the host
-// renders the DS page view with props passed straight through —
+// module is the full inlined copy of the DS page (not a delegation
+// wrapper) and renders with props passed straight through —
 // title/description from the voice object, controlled field
 // values/labels, bug-report marker, submit action, and footer
 // when supplied; the submitted state swaps the form for the
@@ -59,6 +60,15 @@ describe('FeedbackPage', () => {
       screen.getByText(/Thanks — we got your feedback/),
     ).toBeInTheDocument();
     expect(screen.getByText('Send more feedback')).toBeInTheDocument();
+    expect(screen.queryByText("What's on your mind?")).toBeNull();
+  });
+
+  test('renders the submitted thanks without a reset action when no onResetPress is supplied', async () => {
+    await renderWithProviders(<FeedbackPage {...baseProps} submitted />);
+    expect(
+      screen.getByText(/Thanks — we got your feedback/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Send more feedback')).toBeNull();
     expect(screen.queryByText("What's on your mind?")).toBeNull();
   });
 
