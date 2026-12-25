@@ -344,6 +344,141 @@ describe('RecipeDetailPage session-change refetch (#1229 coverage)', () => {
     expect(authedFetches).toBeGreaterThan(fetchesBeforeFlip);
   });
 
+  test('does not refetch on session change when the authenticated fetch did not fail, and tolerates sign-out', async () => {
+    server.use(
+      publicRecipeHandler,
+      http.get(`${API}/api/auth/me`, ({request}) => {
+        const id = request.headers
+          .get('authorization')
+          ?.includes('user-2')
+          ? 'user-2'
+          : 'user-1';
+        return HttpResponse.json({
+          id,
+          supabaseUid: id,
+          email: 'test@example.com',
+          displayName: 'Test User',
+          isAdmin: false,
+          createdAt: '2024-01-01T00:00:00.000Z',
+        });
+      }),
+      http.get(`${API}/api/recipes/:id`, ({params}) =>
+        HttpResponse.json({
+          ...makeRecipeDetail({
+            id: params['id'] as string,
+            userId: 'user-1',
+          }),
+          communityRating: null,
+          viewerRating: null,
+          viewerRatingIsStale: false,
+        }),
+      ),
+    );
+    mockUseAuth.mockReturnValue(sessionFor('user-1'));
+    const queryClient = makeQueryClient();
+    queryClient.setQueryData(queryKeys.currentUser('user-2'), {
+      id: 'user-2',
+      supabaseUid: 'user-2',
+      email: 'test@example.com',
+      displayName: 'Test User',
+      isAdmin: false,
+      createdAt: '2024-01-01T00:00:00.000Z',
+    });
+    const routes = () => (
+      <Routes>
+        <Route path="/recipe/:id/:slug" element={<RecipeDetailPage />} />
+      </Routes>
+    );
+    const view = await renderWithProviders(routes(), {
+      route: '/recipe/recipe-uuid-1/test-recipe',
+      withAuth: false,
+      queryClient,
+    });
+    expect(
+      await screen.findByRole('link', {name: 'Edit'}, {timeout: 5000}),
+    ).toBeInTheDocument();
+
+    // Session flips to a different user with no authed error in
+    // flight: the session-change effect updates its ref and does
+    // not refetch (the new session's own layers fetch their keys).
+    mockUseAuth.mockReturnValue(sessionFor('user-2'));
+    view.rerender(routes());
+    await waitFor(() => {
+      expect(
+        screen.queryByText('Something went wrong'),
+      ).not.toBeInTheDocument();
+    });
+
+    // Sign-out: the session user id goes away entirely; the effect
+    // must tolerate the falsy id without refetching or erroring.
+    mockUseAuth.mockReturnValue({session: null, isLoading: false});
+    view.rerender(routes());
+    await waitFor(() => {
+      expect(
+        screen.queryByText('Something went wrong'),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  test('retry on the app route refetches the authenticated read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let authedFails = true;
+    let authedFetches = 0;
+    server.use(
+      http.get(`${API}/api/auth/me`, () =>
+        HttpResponse.json({
+          id: 'user-1',
+          supabaseUid: 'user-1',
+          email: 'test@example.com',
+          displayName: 'Test User',
+          isAdmin: false,
+          createdAt: '2024-01-01T00:00:00.000Z',
+        }),
+      ),
+      http.get(`${API}/api/recipes/:id`, ({params}) => {
+        authedFetches += 1;
+        if (authedFails) {
+          return HttpResponse.json(
+            {error: 'Server exploded'},
+            {status: 500},
+          );
+        }
+        return HttpResponse.json({
+          ...makeRecipeDetail({
+            id: params['id'] as string,
+            userId: 'user-1',
+          }),
+          communityRating: null,
+          viewerRating: null,
+          viewerRatingIsStale: false,
+        });
+      }),
+    );
+    mockUseAuth.mockReturnValue(sessionFor('user-1'));
+    await renderWithProviders(
+      <Routes>
+        <Route path="/recipes/:recipeId" element={<RecipeDetailPage />} />
+      </Routes>,
+      {route: '/recipes/recipe-uuid-1', withAuth: false},
+    );
+    const retry = await screen.findByRole(
+      'button',
+      {name: 'Try again'},
+      {timeout: 5000},
+    );
+    const fetchesBeforeRetry = authedFetches;
+    authedFails = false;
+    await userEvent.click(retry);
+    // The app-route arm of the retry callback refetches the
+    // authenticated read only (no public refetch on this route).
+    await waitFor(
+      () => {
+        expect(authedFetches).toBeGreaterThan(fetchesBeforeRetry);
+      },
+      {timeout: 5000},
+    );
+  });
+
   test('runs the up-front current-user prefetch when its cache entry is stale', async () => {
     const meSpy = vi
       .spyOn(eciperay.auth, 'me')

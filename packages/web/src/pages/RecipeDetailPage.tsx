@@ -350,7 +350,6 @@ const OwnerRecipeSection = ({
   recipe,
   displayRecipe,
   versions,
-  publicRecipe,
   servings,
   onServingsChange,
   onSelectVersion,
@@ -358,19 +357,16 @@ const OwnerRecipeSection = ({
   recipe: RecipeDetail;
   displayRecipe: RecipeDetail;
   versions: RecipeVersionSummary[];
-  publicRecipe: PublicRecipeDetail | null;
   servings: number | null;
   onServingsChange: (servings: number | null) => void;
   onSelectVersion: (versionId: string) => void;
 }) => {
   // #879: the image-pending state the detail hosts pass to the DS
-  // page (its skeleton hero). The displayed recipe governs when there
-  // is one; on the public route before sign-in resolves, the public
-  // recipe does. The hook clears the state itself when the generation
-  // window expires, and the queries above stop polling then too.
-  const isImagePending = useRecipeImagePending(
-    displayRecipe ?? publicRecipe ?? null,
-  );
+  // page (its skeleton hero), governed by the displayed recipe —
+  // the owner section only renders once a displayed recipe exists.
+  // The hook clears the state itself when the generation window
+  // expires, and the queries above stop polling then too.
+  const isImagePending = useRecipeImagePending(displayRecipe);
   const currentServings = servings ?? displayRecipe.servings;
   return (
     <RecipeDetailHost
@@ -646,13 +642,11 @@ const VersionDetailLayer = ({
  */
 const OwnerSectionFromLayers = ({
   recipe,
-  publicRecipe,
   servings,
   onServingsChange,
   onSelectVersion,
 }: {
   recipe: RecipeDetail;
-  publicRecipe: PublicRecipeDetail | null;
   servings: number | null;
   onServingsChange: (servings: number | null) => void;
   onSelectVersion: (versionId: string) => void;
@@ -667,7 +661,6 @@ const OwnerSectionFromLayers = ({
           : recipe
       }
       versions={versions}
-      publicRecipe={publicRecipe}
       servings={servings}
       onServingsChange={onServingsChange}
       onSelectVersion={onSelectVersion}
@@ -961,7 +954,6 @@ const RecipeDecision = ({
         >
           <OwnerSectionFromLayers
             recipe={authedRecipe}
-            publicRecipe={publicData?.recipe ?? null}
             servings={servings}
             onServingsChange={onServingsChange}
             onSelectVersion={onSelectVersion}
