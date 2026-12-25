@@ -1135,13 +1135,14 @@ describe('RecipeDetailPage layer error fallbacks (#1229 coverage)', () => {
       ),
     );
     await renderDetailAt('/recipes/recipe-uuid-1');
-    // The error-fallback settle + owner-form render can exceed the
-    // default 1s findBy budget under CI runner load — the same 5s
-    // budget the session-change tests carry.
+    // The owner form renders from the layer's error fallback with an
+    // empty version list: the recipe itself is up, but no history
+    // rows (and no version-driven Edit link) render.
     expect(
-      await screen.findByRole('link', {name: 'Edit'}, {timeout: 5000}),
+      await screen.findByText('Test Recipe', {}, {timeout: 5000}),
     ).toBeInTheDocument();
-    expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    expect(await screen.findByText('Start Cooking')).toBeInTheDocument();
+    expect(screen.queryByText('Current')).not.toBeInTheDocument();
   });
 
   test('renders the owner form unmerged when the alternate-version read fails', async () => {
