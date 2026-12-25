@@ -61,6 +61,8 @@ import type {FC} from 'react';
  * own. The preview view sits in the library's PreviewCard —
  * the bordered surface frame extracted in #331 from this
  * page's and AiSessionPage's identical hand-styled frames
+ */
+/**
  * (AiSessionPage frames its preview stage with the same
  * component, titled, with its finalize action as the actions
  * row).

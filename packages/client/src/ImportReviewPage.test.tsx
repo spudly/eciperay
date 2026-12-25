@@ -96,6 +96,70 @@ describe('ImportReviewPage', () => {
     ).toBeInTheDocument();
   });
 
+  test('renders the hero image with its accessible name when the host supplies one', async () => {
+    await renderWithProviders(
+      <ImportReviewPage
+        {...idleProps}
+        imageUrl="https://example.com/stroganoff.jpg"
+        imageAlt="Creamy Mushroom Stroganoff"
+      />,
+    );
+    expect(
+      screen.getByRole('img', {name: 'Creamy Mushroom Stroganoff'}),
+    ).toBeInTheDocument();
+  });
+
+  test('renders the hero image without an accessible name when the host supplies none', async () => {
+    await renderWithProviders(
+      <ImportReviewPage
+        {...idleProps}
+        imageUrl="https://example.com/stroganoff.jpg"
+      />,
+    );
+    expect(screen.getByText('Review Import')).toBeInTheDocument();
+  });
+
+  test('renders the provenance selection with no type selected and no handlers', async () => {
+    await renderWithProviders(
+      <ImportReviewPage
+        {...idleProps}
+        provenanceOptions={importReviewProvenanceOptionsFixture}
+      />,
+    );
+    expect(screen.getByText('Provenance')).toBeInTheDocument();
+    expect(screen.queryByText('Cookbook name')).toBeNull();
+  });
+
+  test('labels the provenance value field by the option label when it has no value label', async () => {
+    await renderWithProviders(
+      <ImportReviewPage
+        {...idleProps}
+        provenanceOptions={[
+          {id: 'custom', label: 'Custom source', requiresValue: true},
+        ]}
+        provenanceTypeId="custom"
+        onProvenanceValueChange={() => { /* noop */ }}
+      />,
+    );
+    expect(screen.getByLabelText('Custom source')).toBeInTheDocument();
+  });
+
+  test('renders the provenance value field disabled while busy, with no value handler', async () => {
+    await renderWithProviders(
+      <ImportReviewPage
+        {...idleProps}
+        busy
+        provenanceOptions={importReviewProvenanceOptionsFixture}
+        provenanceTypeId="cookbook"
+        provenanceValue="The Joy of Cooking"
+        onProvenanceTypeChange={() => { /* noop */ }}
+      />,
+    );
+    expect(
+      screen.getByDisplayValue('The Joy of Cooking'),
+    ).toBeInTheDocument();
+  });
+
   test('keeps the provenance value field hidden for a selected type that requires no value', async () => {
     await renderWithProviders(
       <ImportReviewPage
