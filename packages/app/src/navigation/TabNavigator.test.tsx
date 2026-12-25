@@ -156,6 +156,12 @@ const renderNavigator = async () => {
       </Stack.Navigator>
     </NavigationContainer>,
   );
+  // The container ref throws (and console-errors, which the suite
+  // fails on) until the container has finished mounting, so every
+  // navigation waits for readiness first.
+  await waitFor(() => {
+    expect(navigationRef.isReady()).toBe(true);
+  });
   const openRecipeDetail = async (recipeId: string) => {
     await act(async () => {
       navigationRef.navigate('Main', {
