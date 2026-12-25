@@ -47,7 +47,7 @@ export const useSuspenseWake = (
         setWakeKey(key => key + 1);
       }
     };
-    return queryClient.getQueryCache().subscribe(event => {
+    const unsubscribe = queryClient.getQueryCache().subscribe(event => {
       if (
         event.type === 'updated' &&
         event.query.queryHash === keyHash &&
@@ -57,6 +57,24 @@ export const useSuspenseWake = (
         wake();
       }
     });
+    // The fetch may have settled before this effect subscribed —
+    // a fast cache/MSW response can land while the suspended
+    // boundary is still committing, and then no further 'updated'
+    // event ever fires for that settle, so the wake above would
+    // never come and the layer would stay on its fallback. Check
+    // the cache's current state for the key on subscribe as well.
+    const settled = queryClient
+      .getQueryCache()
+      .findAll({queryKey: queryKey ?? []})
+      .find(query => query.queryHash === keyHash);
+    if (
+      settled &&
+      (settled.state.status === 'success' ||
+        (wakeOnError && settled.state.status === 'error'))
+    ) {
+      wake();
+    }
+    return unsubscribe;
   }, [queryClient, keyHash]);
   return wakeKey;
 };

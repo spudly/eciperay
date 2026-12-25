@@ -200,48 +200,42 @@ const PublicRecipeContent = ({
  * to the layer's error boundary made React log the caught error
  * on every settle — the test suite's fail-on-console.error guard
  * trips on that log even though the page renders correctly. So
- * this layer reads with a plain `useQuery` and suspends manually:
- * while the fetch is pending it throws the in-flight `fetchQuery`
- * promise (its rejection swallowed, so React retries the render
- * instead of propagating an error to the boundary), and once the
- * query settles it renders the provider with the data — or, on
- * error, with `authedError` from the query state and no data, so
- * the decision runs with the error in hand and its retry is the
- * plain refetch path. The layer's wake now also fires on error
- * settles (see AuthedLayer), because a component that suspended
- * before committing has no live observer to receive that ping.
+ * this layer reads with a plain `useQuery` and stays committed:
+ * while the fetch is pending it renders the layer's loading
+ * fallback directly instead of suspending. (The earlier manual
+ * suspense throw — a fresh `fetchQuery` promise per render —
+ * restarted the fetch on every React retry for an errored query,
+ * which has no cached data for `fetchQuery` to reuse, so an error
+ * settle never rendered: the component refetched and re-suspended
+ * in a loop, and the web suite burned its whole CI timeout on
+ * those tests.) Once the query settles it renders the provider
+ * with the data — or, on error, with `authedError` from the query
+ * state and no data, so the decision runs with the error in hand
+ * and its retry is the plain refetch path.
  * The #879 image polling interval is unchanged.
  */
 const AuthedRecipeContent = ({
   recipeId,
   shareToken,
+  loadingFallback,
   children,
 }: {
   recipeId: string;
   shareToken?: string;
+  loadingFallback: ReactNode;
   children: ReactNode;
 }) => {
   const parent = useContext(RecipeLayerContext);
-  const queryClient = useQueryClient();
-  const queryFn = () => eciperay.recipes.get(recipeId, {shareToken});
   const {data, error, status} = useQuery({
     queryKey: queryKeys.recipe(recipeId),
-    queryFn,
+    queryFn: () => eciperay.recipes.get(recipeId, {shareToken}),
     // #879: poll for the auto-generated image while it may be in
     // flight (see the public query's note above).
     refetchInterval: query => recipeImageRefetchInterval(query.state.data),
   });
 
   if (status === 'pending') {
-    // Suspend on the in-flight fetch; swallow its rejection so the
-    // retry render reads the settled error from the query state
-    // above instead of the boundary catching (and React logging) it.
-    throw queryClient
-      .fetchQuery({queryKey: queryKeys.recipe(recipeId), queryFn})
-      .then(
-        () => undefined,
-        () => undefined,
-      );
+    return <>{loadingFallback}</>;
   }
 
   return (
@@ -565,7 +559,11 @@ const AuthedLayer = ({
           )}
         >
           <Suspense key={wakeKey} fallback={loadingFallback}>
-            <AuthedRecipeContent recipeId={recipeId} shareToken={shareToken}>
+            <AuthedRecipeContent
+              recipeId={recipeId}
+              shareToken={shareToken}
+              loadingFallback={loadingFallback}
+            >
               {children}
             </AuthedRecipeContent>
           </Suspense>

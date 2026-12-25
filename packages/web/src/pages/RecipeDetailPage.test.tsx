@@ -439,43 +439,64 @@ describe('RecipeDetailPage', () => {
     // React logs the boundary-caught error; the repo's test setup
     // fails on console.error, so suppress it for this test.
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    // #1229: the decision reads are suspense queries, so a non-Error
-    // failure arrives through the section boundary as the thrown
-    // value itself; the decision's discrimination reads it the same
-    // way it read the plain query's error.
-    const useSuspenseQuerySpy = vi
-      .spyOn(ReactQuery, 'useSuspenseQuery')
-      .mockImplementation((() => {
-        throw 'failed';
+    // #1229: the authenticated read is a plain query (its failure is
+    // a decision input, not a boundary throw), so a non-Error failure
+    // arrives as the query state's error value itself; the decision's
+    // discrimination reads it the same way it reads an Error.
+    const originalUseQuery = ReactQuery.useQuery;
+    const useQuerySpy = vi
+      .spyOn(ReactQuery, 'useQuery')
+      .mockImplementation(((options: unknown, ...rest: unknown[]) => {
+        const key = (options as {queryKey?: unknown[]}).queryKey;
+        if (
+          Array.isArray(key) &&
+          key[0] === 'recipe' &&
+          key[1] === 'recipe-uuid-1'
+        ) {
+          return {data: undefined, error: 'failed', status: 'error'};
+        }
+        return (originalUseQuery as never)(options, ...rest);
       }) as never);
 
     try {
       await renderDetailAt('/recipes/recipe-uuid-1');
-      expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+      });
     } finally {
-      useSuspenseQuerySpy.mockRestore();
+      useQuerySpy.mockRestore();
     }
   });
 
   test('shows not found with no retry action when the app-route query resolves without data', async () => {
-    const useSuspenseQuerySpy = vi
-      .spyOn(ReactQuery, 'useSuspenseQuery')
-      .mockReturnValue({
-        data: undefined,
-        error: null,
-      } as never);
+    const originalUseQuery = ReactQuery.useQuery;
+    const useQuerySpy = vi
+      .spyOn(ReactQuery, 'useQuery')
+      .mockImplementation(((options: unknown, ...rest: unknown[]) => {
+        const key = (options as {queryKey?: unknown[]}).queryKey;
+        if (
+          Array.isArray(key) &&
+          key[0] === 'recipe' &&
+          key[1] === 'recipe-uuid-1'
+        ) {
+          return {data: undefined, error: null, status: 'success'};
+        }
+        return (originalUseQuery as never)(options, ...rest);
+      }) as never);
 
     try {
       await renderDetailAt('/recipes/recipe-uuid-1');
       // A settled fetch with no recipe and no error is an answer —
       // not found — so the error view carries no Try again action.
-      expect(screen.getByText('Page not found')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByText('Page not found')).toBeInTheDocument();
+      });
       expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
       expect(
         screen.queryByRole('button', {name: 'Try again'}),
       ).not.toBeInTheDocument();
     } finally {
-      useSuspenseQuerySpy.mockRestore();
+      useQuerySpy.mockRestore();
     }
   });
 
