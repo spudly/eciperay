@@ -78,6 +78,32 @@ describe('EditVersionPage', () => {
     ).toBeInTheDocument();
   });
 
+  test('renders the edit-name field empty when no edit name is supplied', async () => {
+    await renderWithProviders(
+      <EditVersionPage
+        versionNumber={2}
+        onEditNameChange={() => { /* noop */ }}
+      >
+        <Text>{RECIPE_FORM_LABEL}</Text>
+      </EditVersionPage>,
+    );
+    expect(screen.getByLabelText('Edit name (optional)')).toHaveValue('');
+  });
+
+  test('renders the not-editable state without a back link when no href is supplied', async () => {
+    await renderWithProviders(
+      <EditVersionPage versionNumber={1} notEditable>
+        <Text>{RECIPE_FORM_LABEL}</Text>
+      </EditVersionPage>,
+    );
+    expect(
+      screen.getByText('This version can no longer be edited.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', {name: 'Back to recipe'}),
+    ).not.toBeInTheDocument();
+  });
+
   test('renders the not-editable state instead of its children', async () => {
     await renderWithProviders(
       <EditVersionPage versionNumber={1} notEditable backHref="/recipes/1">
