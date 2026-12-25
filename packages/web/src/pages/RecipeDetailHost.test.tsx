@@ -748,6 +748,24 @@ describe('RecipeDetailHost (#798 tranche A)', () => {
       />,
     );
 
+  describe('current-user layer fallback (#1229 coverage)', () => {
+    test('renders the page with no current user when the profile read fails', async () => {
+      // The current-user layer's error fallback settles the host with
+      // no profile: the page renders its sections and no owner
+      // warnings, exactly as the old failed query presented.
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      server.use(
+        http.get('http://localhost:8080/api/auth/me', () =>
+          HttpResponse.json({error: 'Server exploded'}, {status: 500}),
+        ),
+      );
+      const recipe = makeRecipeDetail();
+      await renderDirect(recipe, recipe);
+      expect(await screen.findByText('Start Cooking')).toBeInTheDocument();
+      expect(screen.queryByText('Recipe warnings')).not.toBeInTheDocument();
+    });
+  });
+
   describe('ratings', () => {
     test('shows the community rating on the hero overlay and opens log-a-cook on press', async () => {
       const putRating = vi.spyOn(eciperay.recipes, 'putRating');
