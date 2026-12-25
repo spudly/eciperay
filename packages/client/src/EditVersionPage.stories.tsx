@@ -6,7 +6,8 @@ import {eciperayFooterFixture} from './editVersionFixtures.js';
 import {EditVersionPage} from './EditVersionPage.js';
 
 /**
- * Stories for the migrated EditVersionPage (#999, DS #1137), adapted from
+ * Stories for the migrated EditVersionPage (#999, DS #1137) — the full
+ * inlined host copy of the DS page — adapted from
  * spudly/design-system `main` beside the page copy; they run in the web host's
  * Storybook, which globs @eciperay/client stories (#1033). Adaptation: the DS
  * RecipeFormPage shell children become a placeholder (the form is
