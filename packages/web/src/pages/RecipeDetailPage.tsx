@@ -17,8 +17,14 @@ import type {
   RecipeDetail,
   RecipeRatingSummary,
 } from '@eciperay/types';
-import {useQuery, useQueryClient} from '@tanstack/react-query';
+import type {Session} from '@supabase/supabase-js';
 import {
+  QueryErrorResetBoundary,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
+import {
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -34,6 +40,7 @@ import {
 } from 'react-router-dom';
 
 import {AppShell} from '../components/AppShell.js';
+import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
 import {RecipePageHead} from '../components/RecipePageHead.js';
 import {RouteErrorView} from '../components/RouteErrorView.js';
 import {eciperay} from '../lib/api.js';
@@ -74,24 +81,700 @@ import {RecipeGuestHost} from './RecipeGuestHost.js';
  * routes serve this page with no redirects added — the only redirects
  * are the pre-existing slug-canonical ones, which keep each route
  * family's own URL shape.
+ *
+ * Suspense conversion (#1229 final tranche): every read below is a
+ * `useSuspenseQuery` in its own content component under its own
+ * Suspense + QueryErrorBoundary pair — per section, never one
+ * page-level boundary in effect. The old queries were gated (the
+ * public fetch on the public route, the authenticated fetch and the
+ * /auth/me lookup on a session, the versions fetch on ownership,
+ * the version-detail fetch on viewing an alternate version), and a
+ * suspense query has no `enabled` flag, so each gate is
+ * restructured, not swapped: the host renders a read's content
+ * component only when its gate holds (a conditionally rendered
+ * child), so the hook itself is ungated. The decision component
+ * below receives each read's settled value — or, from a boundary
+ * fallback, its thrown error — and runs the exact decision the
+ * plain queries fed before: a fetch failure is an input to the
+ * decision (the authenticated fetch's 404-vs-error discrimination,
+ * #885), not a page-level crash, so the boundaries' fallbacks
+ * render the decision with the error in hand instead of an error
+ * view of their own. While a read is in flight its layer's Suspense
+ * fallback is the DS page's loading state, which is what the old
+ * deciding-pending gate presented. The three decision fetches
+ * still start in parallel, as they did as sibling hooks: the host
+ * prefetches them into the cache on mount, and the suspense reads
+ * consume the same cache entries (the SSR loader prefetches the
+ * same keys, so a server render is settled before hydration).
  */
+
+type PublicRecipeData = Awaited<
+  ReturnType<typeof eciperay.recipes.getPublic>
+>;
+type AuthedRecipeData = Awaited<ReturnType<typeof eciperay.recipes.get>>;
+type CurrentUserData = Awaited<ReturnType<typeof eciperay.auth.me>>;
+type VersionsData = Awaited<ReturnType<typeof eciperay.versions.list>>;
+type VersionDetailData = Awaited<
+  ReturnType<typeof eciperay.versions.get>
+>;
+
+/**
+ * The public recipe read: the signed-out viewer's recipe and, for
+ * every viewer, the canonical slug, the document head, and the
+ * owner-upgrade signal (#825). Converted to `useSuspenseQuery`
+ * with its pre-conversion options unchanged — no retries (a 404 is
+ * an answer, not a transient failure) and the #879 image polling
+ * interval, which a suspense query keeps applying on background
+ * refetches once it has data.
+ */
+const PublicRecipeContent = ({
+  recipeId,
+  slug,
+  shareToken,
+  viewerKey,
+  children,
+}: {
+  recipeId: string;
+  slug?: string;
+  shareToken?: string;
+  viewerKey: string;
+  children: (data: PublicRecipeData) => ReactNode;
+}) => {
+  const {data} = useSuspenseQuery({
+    queryKey: [
+      ...queryKeys.publicRecipe(recipeId, slug, shareToken),
+      viewerKey,
+    ],
+    queryFn: () =>
+      eciperay.recipes.getPublic(recipeId, {slug, shareToken}),
+    retry: false,
+    // #879: while the recipe's auto-generated image may still be in
+    // flight, re-check on the poll interval; the helper returns false
+    // (no polling) once the image arrives or the window expires.
+    refetchInterval: query =>
+      recipeImageRefetchInterval(query.state.data?.recipe),
+  });
+
+  return <>{children(data)}</>;
+};
+
+/**
+ * The authenticated recipe read: a signed-in viewer's path on both
+ * routes, whose result decides owner vs signed-in non-owner.
+ * Converted to `useSuspenseQuery` with its #879 image polling
+ * interval unchanged.
+ */
+const AuthedRecipeContent = ({
+  recipeId,
+  shareToken,
+  children,
+}: {
+  recipeId: string;
+  shareToken?: string;
+  children: (data: AuthedRecipeData) => ReactNode;
+}) => {
+  const {data} = useSuspenseQuery({
+    queryKey: queryKeys.recipe(recipeId),
+    queryFn: () => eciperay.recipes.get(recipeId, {shareToken}),
+    // #879: poll for the auto-generated image while it may be in
+    // flight (see the public query's note above).
+    refetchInterval: query => recipeImageRefetchInterval(query.state.data),
+  });
+
+  return <>{children(data)}</>;
+};
+
+/**
+ * The current-user read: GET /auth/me, whose app user id the
+ * ownership decision compares the recipe's owner against (#877).
+ * Converted to `useSuspenseQuery`; the shell already runs this
+ * query under the same key, so this usually reads a warm cache.
+ */
+const CurrentUserContent = ({
+  userId,
+  children,
+}: {
+  userId: string;
+  children: (data: CurrentUserData) => ReactNode;
+}) => {
+  const {data} = useSuspenseQuery({
+    queryKey: queryKeys.currentUser(userId),
+    queryFn: () => eciperay.auth.me(),
+  });
+
+  return <>{children(data)}</>;
+};
+
+/**
+ * The version-history read: the owner's version list, converted to
+ * `useSuspenseQuery`. The old query was gated on ownership, so the
+ * decision renders this content component only for the owner (a
+ * conditionally rendered child) and the hook itself is ungated.
+ */
+const VersionsContent = ({
+  recipeId,
+  children,
+}: {
+  recipeId: string;
+  children: (data: VersionsData) => ReactNode;
+}) => {
+  const {data} = useSuspenseQuery({
+    queryKey: queryKeys.versions(recipeId),
+    queryFn: () => eciperay.versions.list(recipeId),
+  });
+
+  return <>{children(data)}</>;
+};
+
+/**
+ * The alternate-version read: the selected non-current version's
+ * detail, converted to `useSuspenseQuery`. The old query was gated
+ * on viewing an alternate version, so the decision renders this
+ * content component only then (a conditionally rendered child) and
+ * the hook itself is ungated.
+ */
+const VersionDetailContent = ({
+  recipeId,
+  versionId,
+  children,
+}: {
+  recipeId: string;
+  versionId: string;
+  children: (data: VersionDetailData) => ReactNode;
+}) => {
+  const {data} = useSuspenseQuery({
+    queryKey: queryKeys.version(recipeId, versionId),
+    queryFn: () => eciperay.versions.get(recipeId, versionId),
+  });
+
+  return <>{children(data)}</>;
+};
+
+/**
+ * The owner form, once the decision has settled on it: the owner
+ * host fed by the (possibly version-merged) displayed recipe. Its
+ * own component so the #879 image-pending hook runs against the
+ * displayed recipe the version layers settled on.
+ */
+const OwnerRecipeSection = ({
+  recipe,
+  displayRecipe,
+  versions,
+  publicRecipe,
+  servings,
+  onServingsChange,
+  onSelectVersion,
+}: {
+  recipe: RecipeDetail;
+  displayRecipe: RecipeDetail;
+  versions: RecipeVersionSummary[];
+  publicRecipe: PublicRecipeDetail | null;
+  servings: number | null;
+  onServingsChange: (servings: number | null) => void;
+  onSelectVersion: (versionId: string) => void;
+}) => {
+  // #879: the image-pending state the detail hosts pass to the DS
+  // page (its skeleton hero). The displayed recipe governs when there
+  // is one; on the public route before sign-in resolves, the public
+  // recipe does. The hook clears the state itself when the generation
+  // window expires, and the queries above stop polling then too.
+  const isImagePending = useRecipeImagePending(
+    displayRecipe ?? publicRecipe ?? null,
+  );
+  const currentServings = servings ?? displayRecipe.servings;
+  return (
+    <RecipeDetailHost
+      recipe={recipe}
+      displayRecipe={displayRecipe}
+      isImagePending={isImagePending}
+      versions={versions}
+      onSelectVersion={onSelectVersion}
+      currentServings={currentServings}
+      scaleFactor={currentServings / displayRecipe.servings}
+      onServingsChange={onServingsChange}
+    />
+  );
+};
+
+type RecipeDecisionProps = {
+  publicRoute: boolean;
+  recipeId: string;
+  slug?: string;
+  shareToken?: string;
+  session: Session | null | undefined;
+  /** The public read's settled data, or undefined while it has none
+   * (signed-out app route, or its boundary caught a failure). */
+  publicData: PublicRecipeData | undefined;
+  /** The public read's thrown failure, when its boundary caught one. */
+  publicError: Error | null;
+  /** The authenticated read's settled data, or undefined while it
+   * has none (signed out, or its boundary caught a failure). */
+  authedData: AuthedRecipeData | undefined;
+  /** The authenticated read's thrown failure, when its boundary
+   * caught one — the #885 discrimination reads it. */
+  authedError: Error | null;
+  /** The /auth/me app user id, once that read has settled. */
+  currentUserId: string | undefined;
+  /** Refetch the decision fetches (the boundary retry, or a plain
+   * refetch of both recipe queries where no boundary is in play). */
+  onRetryAuthDecision: () => void;
+  servings: number | null;
+  onServingsChange: (servings: number | null) => void;
+  selectedVersionId: string | null;
+  onSelectVersion: (versionId: string | null) => void;
+};
+
+/**
+ * The viewer decision, run over the converted reads' settled
+ * values (see the file header): owner vs signed-in non-owner vs
+ * signed-out guest vs no-access, with the slug-canonical redirects
+ * and the document head. Every branch is the pre-conversion
+ * page's, fed by props instead of query results.
+ */
+const RecipeDecision = ({
+  publicRoute,
+  recipeId,
+  slug,
+  shareToken,
+  session,
+  publicData,
+  publicError,
+  authedData,
+  authedError,
+  currentUserId,
+  onRetryAuthDecision,
+  servings,
+  onServingsChange,
+  selectedVersionId,
+  onSelectVersion,
+}: RecipeDecisionProps) => {
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const origin = useDocumentOrigin();
+  const logger = useAnalyticsLogger();
+  const queryClient = useQueryClient();
+
+  // Owner upgrade from the public response (#825): the public fetch
+  // carries the viewer's token, and the server flags the response
+  // `viewerIsOwner` when that viewer owns the recipe. The public
+  // payload deliberately carries no owner identifier, so the owner
+  // form's recipe is completed with the viewer's app user id from
+  // /auth/me (and the response's rating summary, which the owner
+  // host reads off the recipe). This path matters when the
+  // authenticated fetch did not produce the recipe — a transient
+  // auth/API failure settles it with no data, and without this
+  // signal the owner silently fell back to the guest form on the
+  // public route: the guest host has no owner awareness of its own
+  // and renders the guest composition for whoever it is fed.
+  const publicOwnerRecipe = useMemo<RecipeDetail & RecipeRatingSummary | null>(
+    () => {
+      if (!session || !currentUserId || !publicData?.viewerIsOwner) {
+        return null;
+      }
+      const {recipe, communityRating, viewerRating, viewerRatingIsStale} =
+        publicData;
+      return {
+        ...recipe,
+        userId: currentUserId,
+        communityRating,
+        viewerRating,
+        viewerRatingIsStale,
+      };
+    },
+    [session, currentUserId, publicData],
+  );
+
+  const authedRecipe = authedData ?? publicOwnerRecipe ?? undefined;
+  const isOwner =
+    session !== null &&
+    session !== undefined &&
+    authedRecipe !== undefined &&
+    currentUserId !== undefined &&
+    authedRecipe.userId === currentUserId;
+
+  // The authenticated fetch's failure modes split in two (#885). A
+  // 404 is an answer — this viewer has no authenticated access — and
+  // the public fetch governs, exactly as before. Any other failure
+  // (the token read throwing in the client, a transient 5xx) is NO
+  // answer: the page cannot decide owner vs guest, and settling on
+  // the guest form from the public data is how the #877 incident
+  // presented. `authDecisionFailed` marks that second mode when it
+  // leaves the page with no authenticated recipe at all (the #825
+  // public-response rescue still wins when it produces one).
+  const authedErrorIsNotFound =
+    authedError instanceof Error &&
+    (authedError.message === 'Recipe not found' ||
+      authedError.message.startsWith('API error 404'));
+  const authDecisionFailed =
+    session !== null &&
+    session !== undefined &&
+    authedError !== null &&
+    !authedErrorIsNotFound &&
+    authedRecipe === undefined;
+
+  // #885 telemetry: the incident was undiagnosable because no signal
+  // distinguished this path from a failed session restore (logged in
+  // AuthProvider as `auth.session_restore_failed`). Record the page's
+  // auth decision whenever it lands here, once per failure episode.
+  useEffect(() => {
+    if (!authDecisionFailed) {
+      return;
+    }
+    logger.warn('recipe_detail.authed_fetch_failed', {
+      route: publicRoute ? 'public' : 'app',
+      error_name:
+        authedError instanceof Error ? authedError.name : 'UnknownError',
+    });
+  }, [authDecisionFailed, authedError, logger, publicRoute]);
+
+  // A session that arrives or changes after the authenticated fetch
+  // failed re-runs it: the failure may have been the old session's
+  // token read, and the new session's token is a different read.
+  const sessionUserId = session?.user.id;
+  const previousSessionUserId = useRef(sessionUserId);
+  useEffect(() => {
+    if (previousSessionUserId.current === sessionUserId) {
+      return;
+    }
+    previousSessionUserId.current = sessionUserId;
+    if (sessionUserId && authedError !== null) {
+      void queryClient.refetchQueries({
+        queryKey: queryKeys.recipe(recipeId),
+      });
+    }
+  }, [sessionUserId, authedError, queryClient, recipeId]);
+
+  const activeVersionId = selectedVersionId ?? authedRecipe?.versionId ?? '';
+
+  const viewingAlternateVersion =
+    authedRecipe !== undefined && activeVersionId !== authedRecipe.versionId;
+
+  const displayRecipe = authedRecipe ?? null;
+
+  // #879: the image-pending state the guest branches pass to the DS
+  // page (its skeleton hero); the owner branch computes its own
+  // against the version-merged recipe in OwnerRecipeSection. The
+  // displayed recipe governs when there is one; on the public route
+  // before sign-in resolves, the public recipe does.
+  const isImagePending = useRecipeImagePending(
+    displayRecipe ?? publicData?.recipe ?? null,
+  );
+
+  useEffect(() => {
+    onServingsChange(null);
+  }, [activeVersionId, onServingsChange]);
+
+  useEffect(() => {
+    const versionId = searchParams.get('versionId');
+    if (!versionId || !recipeId) {
+      return;
+    }
+    onSelectVersion(versionId);
+    const next = new URLSearchParams(searchParams);
+    next.delete('versionId');
+    setSearchParams(next, {replace: true});
+  }, [recipeId, searchParams, setSearchParams, onSelectVersion]);
+
+  // The public route renders every state inside the one AppShell
+  // (#620); the app route's shell comes from the router layout.
+  const wrapPublic = (content: ReactNode) =>
+    publicRoute ? <AppShell>{content}</AppShell> : content;
+
+  const dsState = (state: 'loading' | 'notFound' | 'unavailable') =>
+    wrapPublic(<DsRecipeDetailPage state={state} />);
+
+  if (publicRoute) {
+    // Slug-canonical redirect (from the retired public host): the
+    // public response names the canonical slug; any URL whose slug
+    // differs replaces to it — a stale slug AND the bare-ID form
+    // (no slug at all: the response's slugMismatch flag only covers
+    // a supplied-but-wrong slug, so comparing the canonical slug
+    // against the route slug directly is what canonicalizes bare
+    // IDs, #984) — preserving the share token and any other query
+    // params.
+    if (publicData && publicData.canonicalSlug !== slug) {
+      const nextParams = new URLSearchParams(searchParams);
+      const query = nextParams.toString();
+      return (
+        <Navigate
+          to={`/recipe/${recipeId}/${publicData.canonicalSlug}${query ? `?${query}` : ''}`}
+          replace
+        />
+      );
+    }
+    // With an authenticated recipe in hand its stored slug is the
+    // canonical one (the public query may still be in flight).
+    if (authedRecipe && !publicData && slug !== recipeSlugFor(authedRecipe)) {
+      const nextParams = new URLSearchParams(searchParams);
+      const query = nextParams.toString();
+      return (
+        <Navigate
+          to={`/recipe/${recipeId}/${recipeSlugFor(authedRecipe)}${query ? `?${query}` : ''}`}
+          replace
+        />
+      );
+    }
+  } else if (authedRecipe && slug !== recipeSlugFor(authedRecipe)) {
+    // Canonicalization (#419), as before on the app route: a bare-ID
+    // URL or a wrong/stale slug replaces to the canonical slugged URL.
+    return (
+      <Navigate
+        replace
+        to={`${buildRecipePath(authedRecipe)}${location.search}`}
+      />
+    );
+  }
+
+  const headRecipe: PublicRecipeDetail | null = publicData
+    ? publicData.recipe
+    : authedRecipe
+      ? (() => {
+          const {userId: _userId, ...rest} = authedRecipe;
+          return {...rest, authorDisplayName: null};
+        })()
+      : null;
+  const headSlug = headRecipe
+    ? (publicData?.canonicalSlug ?? recipeSlugFor(headRecipe))
+    : null;
+  const head = publicRoute && headRecipe && headSlug ? (
+    <RecipePageHead
+      recipe={headRecipe}
+      canonicalUrl={buildRecipePermalink(origin, {
+        id: headRecipe.id,
+        slug: headSlug,
+      })}
+      communityRating={
+        publicData?.communityRating ?? authedRecipe?.communityRating ?? null
+      }
+    />
+  ) : null;
+
+  const withHead = (content: ReactNode) => (
+    <>
+      {head}
+      {wrapPublic(content)}
+    </>
+  );
+
+  // App route only: a settled 404 from the authenticated fetch wins
+  // over a cached recipe (a recipe deleted elsewhere must not keep
+  // rendering from cache) — checked before any branch that would
+  // render the cached data. On the public route the public fetch
+  // governs instead.
+  if (!publicRoute && authedErrorIsNotFound) {
+    return <RouteErrorView isNotFound />;
+  }
+
+  // Owner: the full owner form, with versions and every action. The
+  // versions and alternate-version reads convert as their own
+  // conditionally rendered content components (see their doc
+  // comments): while either is in flight — and if either fails —
+  // the owner form renders with the pre-conversion pending/failed
+  // states (an empty version list, the unmerged recipe), exactly as
+  // the old gated queries' defaults presented.
+  if (isOwner && authedRecipe) {
+    const renderOwnerWithVersionDetail = (
+      versions: RecipeVersionSummary[],
+    ): ReactNode => {
+      if (!viewingAlternateVersion) {
+        return (
+          <OwnerRecipeSection
+            recipe={authedRecipe}
+            displayRecipe={authedRecipe}
+            versions={versions}
+            publicRecipe={publicData?.recipe ?? null}
+            servings={servings}
+            onServingsChange={onServingsChange}
+            onSelectVersion={onSelectVersion}
+          />
+        );
+      }
+      return (
+        <QueryErrorResetBoundary>
+          {({reset}) => (
+            <QueryErrorBoundary
+              onReset={reset}
+              fallback={() => (
+                <OwnerRecipeSection
+                  recipe={authedRecipe}
+                  displayRecipe={authedRecipe}
+                  versions={versions}
+                  publicRecipe={publicData?.recipe ?? null}
+                  servings={servings}
+                  onServingsChange={onServingsChange}
+                  onSelectVersion={onSelectVersion}
+                />
+              )}
+            >
+              <Suspense
+                fallback={
+                  <OwnerRecipeSection
+                    recipe={authedRecipe}
+                    displayRecipe={authedRecipe}
+                    versions={versions}
+                    publicRecipe={publicData?.recipe ?? null}
+                    servings={servings}
+                    onServingsChange={onServingsChange}
+                    onSelectVersion={onSelectVersion}
+                  />
+                }
+              >
+                <VersionDetailContent
+                  recipeId={recipeId}
+                  versionId={activeVersionId}
+                >
+                  {versionDetail => (
+                    <OwnerRecipeSection
+                      recipe={authedRecipe}
+                      displayRecipe={
+                        versionDetail
+                          ? mergeVersionIntoRecipe(authedRecipe, versionDetail)
+                          : authedRecipe
+                      }
+                      versions={versions}
+                      publicRecipe={publicData?.recipe ?? null}
+                      servings={servings}
+                      onServingsChange={onServingsChange}
+                      onSelectVersion={onSelectVersion}
+                    />
+                  )}
+                </VersionDetailContent>
+              </Suspense>
+            </QueryErrorBoundary>
+          )}
+        </QueryErrorResetBoundary>
+      );
+    };
+    return withHead(
+      <QueryErrorResetBoundary>
+        {({reset}) => (
+          <QueryErrorBoundary
+            onReset={reset}
+            fallback={() => renderOwnerWithVersionDetail([])}
+          >
+            <Suspense fallback={renderOwnerWithVersionDetail([])}>
+              <VersionsContent recipeId={recipeId}>
+                {versions => renderOwnerWithVersionDetail(versions)}
+              </VersionsContent>
+            </Suspense>
+          </QueryErrorBoundary>
+        )}
+      </QueryErrorResetBoundary>,
+    );
+  }
+
+  // Signed-in non-owner with access (the authenticated fetch succeeded
+  // for a recipe they do not own): the guest form's signed-in variant,
+  // fed by the authenticated data.
+  if (session && authedRecipe) {
+    return withHead(
+      <RecipeGuestHost
+        key={authedRecipe.id}
+        recipe={authedRecipe}
+        isImagePending={isImagePending}
+        communityRating={authedRecipe.communityRating}
+        viewerRating={authedRecipe.viewerRating}
+        viewerRatingIsStale={authedRecipe.viewerRatingIsStale}
+        shareToken={shareToken}
+        slug={slug}
+        publicList={publicRoute}
+      />,
+    );
+  }
+
+  if (publicRoute) {
+    // #885: a signed-in viewer whose authenticated fetch failed with
+    // no answer (authDecisionFailed) must not silently settle on the
+    // guest form below — the page cannot tell whether they own this
+    // recipe. Show a recoverable error with a retry instead. (A
+    // signed-out viewer never reaches this branch, and a 404 from
+    // the authenticated fetch still lets the public data govern.)
+    if (authDecisionFailed) {
+      return withHead(
+        <RouteErrorView
+          isNotFound={false}
+          action={{label: 'Try again', onPress: onRetryAuthDecision}}
+        />,
+      );
+    }
+    // Signed-out (or a signed-in viewer the authenticated fetch could
+    // not serve but the public fetch can): the guest form fed by the
+    // public data, in the variant the viewer's auth state selects.
+    if (publicData?.recipe) {
+      const data = publicData;
+      return withHead(
+        <RecipeGuestHost
+          key={data.recipe.id}
+          recipe={data.recipe}
+          isImagePending={isImagePending}
+          communityRating={data.communityRating}
+          viewerRating={data.viewerRating}
+          viewerRatingIsStale={data.viewerRatingIsStale}
+          shareToken={shareToken}
+          slug={slug}
+          publicList
+        />,
+      );
+    }
+    // No-access / missing, keyed off the fetch result only: an access
+    // denial renders the unavailable treatment; anything else (404, a
+    // settled query with no data) renders not found.
+    if (publicError) {
+      const message =
+        publicError instanceof Error ? publicError.message : 'Unknown error';
+      return dsState(
+        message.toLowerCase().includes('denied') ? 'unavailable' : 'notFound',
+      );
+    }
+    return dsState('notFound');
+  }
+
+  // App route, signed-in, no recipe: the authenticated fetch's result
+  // decides, exactly as the pre-unification page behaved. (The 404
+  // case is already handled by the app-route check above, which
+  // returns before the owner/guest branches.)
+  if (!authedRecipe) {
+    return (
+      <RouteErrorView
+        isNotFound={!authedError}
+        action={
+          authedError && !authedErrorIsNotFound
+            ? {label: 'Try again', onPress: onRetryAuthDecision}
+            : undefined
+        }
+      />
+    );
+  }
+  return <DsRecipeDetailPage state="loading" />;
+};
+
 const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   const params = useParams();
   // The route entry below sets publicRoute only when the `id` param
   // is present, so the public arm needs no fallback for it.
   const recipeId = publicRoute ? params['id']! : (params['recipeId'] ?? '');
   const slug = params['slug'];
-  const location = useLocation();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const shareToken = searchParams.get('t') ?? undefined;
-  const origin = useDocumentOrigin();
   const {session} = useAuth();
-  const logger = useAnalyticsLogger();
   const [servings, setServings] = useState<number | null>(null);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(
     () => searchParams.get('versionId'),
   );
   const queryClient = useQueryClient();
+
+  const handleServingsChange = useCallback(
+    (next: number | null) => {
+      setServings(next);
+    },
+    [],
+  );
+  const handleSelectVersion = useCallback(
+    (versionId: string | null) => {
+      setSelectedVersionId(versionId);
+    },
+    [],
+  );
 
   const invalidateRecentlyViewed = useCallback(() => {
     void queryClient.invalidateQueries({
@@ -121,204 +804,54 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   // runs again with the token attached. (The authenticated fetch
   // needs no scoping: it only ever runs with a session present.)
   const viewerKey = session?.user.id ?? 'anonymous';
-  const publicQuery = useQuery({
-    queryKey: [
-      ...queryKeys.publicRecipe(recipeId, slug, shareToken),
-      viewerKey,
-    ],
-    queryFn: () =>
-      eciperay.recipes.getPublic(recipeId, {slug, shareToken}),
-    enabled: publicRoute && recipeId.length > 0,
-    retry: false,
-    // #879: while the recipe's auto-generated image may still be in
-    // flight, re-check on the poll interval; the helper returns false
-    // (no polling) once the image arrives or the window expires.
-    refetchInterval: query =>
-      recipeImageRefetchInterval(query.state.data?.recipe),
-  });
 
-  // The authenticated fetch (tranche 1 made it honor share grants and
-  // share tokens server-side): a signed-in viewer's path on both
-  // routes. Its result is what decides owner vs signed-in non-owner —
-  // never a client-side guess.
-  const authedQuery = useQuery({
-    queryKey: queryKeys.recipe(recipeId),
-    queryFn: () => eciperay.recipes.get(recipeId, {shareToken}),
-    enabled: recipeId.length > 0 && Boolean(session),
-    // #879: poll for the auto-generated image while it may be in
-    // flight (see the public query's note above).
-    refetchInterval: query => recipeImageRefetchInterval(query.state.data),
-  });
-
-  // Ownership is decided against the APP user id, never the
-  // session's (#877): a recipe's `userId` is a `users.id`, while
-  // `session.user.id` is the Supabase auth uid (`users.supabase_uid`)
-  // — two different UUIDs for the same account, so comparing the
-  // recipe's owner to the session id judged every owner a non-owner
-  // and the page settled on the guest form. GET /auth/me returns the
-  // app id as its User `id`; the shell already runs this query under
-  // the same key, so this usually reads a warm cache.
-  const currentUserQuery = useQuery({
-    queryKey: queryKeys.currentUser(session?.user.id ?? 'anonymous'),
-    queryFn: () => eciperay.auth.me(),
-    enabled: Boolean(session),
-  });
-  const currentUserId = currentUserQuery.data?.id;
-
-  // Owner upgrade from the public response (#825): the public fetch
-  // carries the viewer's token, and the server flags the response
-  // `viewerIsOwner` when that viewer owns the recipe. The public
-  // payload deliberately carries no owner identifier, so the owner
-  // form's recipe is completed with the viewer's app user id from
-  // /auth/me (and the response's rating summary, which the owner
-  // host reads off the recipe). This path matters when the
-  // authenticated fetch did not produce the recipe — a transient
-  // auth/API failure settles it with no data, and without this
-  // signal the owner silently fell back to the guest form on the
-  // public route: the guest host has no owner awareness of its own
-  // and renders the guest composition for whoever it is fed.
-  const publicOwnerRecipe = useMemo<RecipeDetail & RecipeRatingSummary | null>(
-    () => {
-      if (!session || !currentUserId || !publicQuery.data?.viewerIsOwner) {
-        return null;
-      }
-      const {recipe, communityRating, viewerRating, viewerRatingIsStale} =
-        publicQuery.data;
-      return {
-        ...recipe,
-        userId: currentUserId,
-        communityRating,
-        viewerRating,
-        viewerRatingIsStale,
-      };
-    },
-    [session, currentUserId, publicQuery.data],
-  );
-
-  const authedRecipe = authedQuery.data ?? publicOwnerRecipe ?? undefined;
-  const isOwner =
-    session !== null &&
-    session !== undefined &&
-    authedRecipe !== undefined &&
-    currentUserId !== undefined &&
-    authedRecipe.userId === currentUserId;
-
-  // The authenticated fetch's failure modes split in two (#885). A
-  // 404 is an answer — this viewer has no authenticated access — and
-  // the public fetch governs, exactly as before. Any other failure
-  // (the token read throwing in the client, a transient 5xx) is NO
-  // answer: the page cannot decide owner vs guest, and settling on
-  // the guest form from the public data is how the #877 incident
-  // presented. `authDecisionFailed` marks that second mode when it
-  // leaves the page with no authenticated recipe at all (the #825
-  // public-response rescue still wins when it produces one).
-  const authedError = authedQuery.error;
-  const authedErrorIsNotFound =
-    authedError instanceof Error &&
-    (authedError.message === 'Recipe not found' ||
-      authedError.message.startsWith('API error 404'));
-  const authDecisionFailed =
-    session !== null &&
-    session !== undefined &&
-    authedQuery.isError &&
-    !authedErrorIsNotFound &&
-    authedRecipe === undefined;
-
-  // #885 telemetry: the incident was undiagnosable because no signal
-  // distinguished this path from a failed session restore (logged in
-  // AuthProvider as `auth.session_restore_failed`). Record the page's
-  // auth decision whenever it lands here, once per failure episode.
+  // The decision fetches start in parallel (#1229): as sibling
+  // hooks they all fired on mount; as layered suspense reads they
+  // would otherwise start one layer at a time, so the host
+  // prefetches the same keys up front and each layer's suspense
+  // read consumes the in-flight (or settled) cache entry. The SSR
+  // loader prefetches these keys too, so a server render arrives
+  // already settled.
   useEffect(() => {
-    if (!authDecisionFailed) {
+    if (!recipeId) {
       return;
     }
-    logger.warn('recipe_detail.authed_fetch_failed', {
-      route: publicRoute ? 'public' : 'app',
-      error_name:
-        authedError instanceof Error ? authedError.name : 'UnknownError',
-    });
-  }, [authDecisionFailed, authedError, logger, publicRoute]);
-
-  // A session that arrives or changes after the authenticated fetch
-  // failed re-runs it: the failure may have been the old session's
-  // token read, and the new session's token is a different read.
-  const sessionUserId = session?.user.id;
-  const previousSessionUserId = useRef(sessionUserId);
-  useEffect(() => {
-    if (previousSessionUserId.current === sessionUserId) {
-      return;
-    }
-    previousSessionUserId.current = sessionUserId;
-    if (sessionUserId && authedQuery.isError) {
-      void queryClient.refetchQueries({
-        queryKey: queryKeys.recipe(recipeId),
+    if (publicRoute) {
+      void queryClient.prefetchQuery({
+        queryKey: [
+          ...queryKeys.publicRecipe(recipeId, slug, shareToken),
+          viewerKey,
+        ],
+        queryFn: () =>
+          eciperay.recipes.getPublic(recipeId, {slug, shareToken}),
+        retry: false,
       });
     }
-  }, [sessionUserId, authedQuery.isError, queryClient, recipeId]);
+    if (session) {
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.recipe(recipeId),
+        queryFn: () => eciperay.recipes.get(recipeId, {shareToken}),
+      });
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.currentUser(session.user.id),
+        queryFn: () => eciperay.auth.me(),
+      });
+    }
+  }, [publicRoute, queryClient, recipeId, session, shareToken, slug, viewerKey]);
 
   const retryAuthDecision = useCallback(() => {
-    void authedQuery.refetch();
-    void publicQuery.refetch();
-  }, [authedQuery, publicQuery]);
-
-  const activeVersionId = selectedVersionId ?? authedRecipe?.versionId ?? '';
-
-  const {data: versions = []} = useQuery({
-    queryKey: queryKeys.versions(recipeId),
-    queryFn: () => eciperay.versions.list(recipeId),
-    enabled: recipeId.length > 0 && isOwner,
-  });
-
-  const viewingAlternateVersion =
-    authedRecipe !== undefined && activeVersionId !== authedRecipe.versionId;
-
-  const {data: versionDetail} = useQuery({
-    queryKey: queryKeys.version(recipeId, activeVersionId),
-    queryFn: () => eciperay.versions.get(recipeId, activeVersionId),
-    enabled: recipeId.length > 0 && viewingAlternateVersion,
-  });
-
-  const displayRecipe = useMemo(() => {
-    if (!authedRecipe) {
-      return null;
+    void queryClient.refetchQueries({
+      queryKey: queryKeys.recipe(recipeId),
+    });
+    if (publicRoute && recipeId) {
+      void queryClient.refetchQueries({
+        queryKey: [
+          ...queryKeys.publicRecipe(recipeId, slug, shareToken),
+          viewerKey,
+        ],
+      });
     }
-    if (viewingAlternateVersion && versionDetail) {
-      return mergeVersionIntoRecipe(authedRecipe, versionDetail);
-    }
-    return authedRecipe;
-  }, [authedRecipe, viewingAlternateVersion, versionDetail]);
-
-  // #879: the image-pending state the detail hosts pass to the DS
-  // page (its skeleton hero). The displayed recipe governs when there
-  // is one; on the public route before sign-in resolves, the public
-  // recipe does. The hook clears the state itself when the generation
-  // window expires, and the queries above stop polling then too.
-  const isImagePending = useRecipeImagePending(
-    displayRecipe ?? publicQuery.data?.recipe ?? null,
-  );
-
-  useEffect(() => {
-    setServings(null);
-  }, [activeVersionId]);
-
-  useEffect(() => {
-    const versionId = searchParams.get('versionId');
-    if (!versionId || !recipeId) {
-      return;
-    }
-    setSelectedVersionId(versionId);
-    const next = new URLSearchParams(searchParams);
-    next.delete('versionId');
-    setSearchParams(next, {replace: true});
-  }, [recipeId, searchParams, setSearchParams]);
-
-  // The public route renders every state inside the one AppShell
-  // (#620); the app route's shell comes from the router layout.
-  const wrapPublic = (content: ReactNode) =>
-    publicRoute ? <AppShell>{content}</AppShell> : content;
-
-  const dsState = (state: 'loading' | 'notFound' | 'unavailable') =>
-    wrapPublic(<DsRecipeDetailPage state={state} />);
+  }, [publicRoute, queryClient, recipeId, shareToken, slug, viewerKey]);
 
   // No recipe id: nothing can load, so it reads as not found rather
   // than a disabled query's endless pending state. Only the app
@@ -331,221 +864,158 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
     return <RouteErrorView isNotFound />;
   }
 
-  if (publicRoute) {
-    // Slug-canonical redirect (from the retired public host): the
-    // public response names the canonical slug; any URL whose slug
-    // differs replaces to it — a stale slug AND the bare-ID form
-    // (no slug at all: the response's slugMismatch flag only covers
-    // a supplied-but-wrong slug, so comparing the canonical slug
-    // against the route slug directly is what canonicalizes bare
-    // IDs, #984) — preserving the share token and any other query
-    // params.
-    if (publicQuery.data && publicQuery.data.canonicalSlug !== slug) {
-      const nextParams = new URLSearchParams(searchParams);
-      const query = nextParams.toString();
-      return (
-        <Navigate
-          to={`/recipe/${recipeId}/${publicQuery.data.canonicalSlug}${query ? `?${query}` : ''}`}
-          replace
-        />
-      );
-    }
-    // With an authenticated recipe in hand its stored slug is the
-    // canonical one (the public query may still be in flight).
-    if (authedRecipe && !publicQuery.data && slug !== recipeSlugFor(authedRecipe)) {
-      const nextParams = new URLSearchParams(searchParams);
-      const query = nextParams.toString();
-      return (
-        <Navigate
-          to={`/recipe/${recipeId}/${recipeSlugFor(authedRecipe)}${query ? `?${query}` : ''}`}
-          replace
-        />
-      );
-    }
-  } else if (authedRecipe && slug !== recipeSlugFor(authedRecipe)) {
-    // Canonicalization (#419), as before on the app route: a bare-ID
-    // URL or a wrong/stale slug replaces to the canonical slugged URL.
-    return (
-      <Navigate
-        replace
-        to={`${buildRecipePath(authedRecipe)}${location.search}`}
-      />
-    );
-  }
+  // The public route renders every state inside the one AppShell
+  // (#620); the app route's shell comes from the router layout.
+  const wrapPublic = (content: ReactNode) =>
+    publicRoute ? <AppShell>{content}</AppShell> : content;
 
-  const headRecipe: PublicRecipeDetail | null = publicQuery.data
-    ? publicQuery.data.recipe
-    : authedRecipe
-      ? (() => {
-          const {userId: _userId, ...rest} = authedRecipe;
-          return {...rest, authorDisplayName: null};
-        })()
-      : null;
-  const headSlug = headRecipe
-    ? (publicQuery.data?.canonicalSlug ?? recipeSlugFor(headRecipe))
-    : null;
-  const head = publicRoute && headRecipe && headSlug ? (
-    <RecipePageHead
-      recipe={headRecipe}
-      canonicalUrl={buildRecipePermalink(origin, {
-        id: headRecipe.id,
-        slug: headSlug,
-      })}
-      communityRating={
-        publicQuery.data?.communityRating ?? authedRecipe?.communityRating ?? null
-      }
+  const dsState = (state: 'loading' | 'notFound' | 'unavailable') =>
+    wrapPublic(<DsRecipeDetailPage state={state} />);
+
+  const renderDecision = (
+    parts: Pick<
+      RecipeDecisionProps,
+      | 'publicData'
+      | 'publicError'
+      | 'authedData'
+      | 'authedError'
+      | 'currentUserId'
+      | 'onRetryAuthDecision'
+    >,
+  ) => (
+    <RecipeDecision
+      publicRoute={publicRoute}
+      recipeId={recipeId}
+      slug={slug}
+      shareToken={shareToken}
+      session={session}
+      servings={servings}
+      onServingsChange={handleServingsChange}
+      selectedVersionId={selectedVersionId}
+      onSelectVersion={handleSelectVersion}
+      {...parts}
     />
-  ) : null;
-
-  const withHead = (content: ReactNode) => (
-    <>
-      {head}
-      {wrapPublic(content)}
-    </>
   );
 
-  // Loading: the fetch that will decide this viewer's treatment is
-  // still in flight. A signed-in viewer's public data alone never
-  // settles the treatment (they may be the owner), so the
-  // authenticated fetch decides for them; a signed-out viewer settles
-  // on the public fetch (the app route's AuthGuard has already
-  // resolved auth before this page renders there). A signed-in owner
-  // whose public response already carries the ownership flag needs
-  // no wait for the authenticated fetch either: the owner form
-  // renders from the public data (#825). The /auth/me lookup is part
-  // of the decision too (#877): until the app user id resolves, a
-  // signed-in viewer must not settle on the guest form, because the
-  // ownership comparison cannot be made yet.
-  const decidingPending = session
-    ? (authedQuery.isPending || currentUserQuery.isPending) &&
-      !publicOwnerRecipe
-    : publicRoute
-      ? publicQuery.isLoading
-      : authedQuery.isPending && !authedRecipe;
-  if (decidingPending) {
-    // #667: the app route renders the DS page's loading state directly
-    // too — dsState wraps it in the AppShell only on the public route;
-    // the app route's shell comes from the router layout.
-    return dsState('loading');
-  }
-
-  // App route only: a settled 404 from the authenticated fetch wins
-  // over a cached recipe (a recipe deleted elsewhere must not keep
-  // rendering from cache) — checked before any branch that would
-  // render the cached data. On the public route the public fetch
-  // governs instead.
-  if (!publicRoute && authedErrorIsNotFound) {
-    return <RouteErrorView isNotFound />;
-  }
-
-  // Owner: the full owner form, with versions and every action.
-  if (isOwner && authedRecipe && displayRecipe) {
-    const currentServings = servings ?? displayRecipe.servings;
-    return withHead(
-      <RecipeDetailHost
-        recipe={authedRecipe}
-        displayRecipe={displayRecipe}
-        isImagePending={isImagePending}
-        versions={versions}
-        onSelectVersion={setSelectedVersionId}
-        currentServings={currentServings}
-        scaleFactor={currentServings / displayRecipe.servings}
-        onServingsChange={setServings}
-      />,
-    );
-  }
-
-  // Signed-in non-owner with access (the authenticated fetch succeeded
-  // for a recipe they do not own): the guest form's signed-in variant,
-  // fed by the authenticated data.
-  if (session && authedRecipe) {
-    return withHead(
-      <RecipeGuestHost
-        key={authedRecipe.id}
-        recipe={authedRecipe}
-        isImagePending={isImagePending}
-        communityRating={authedRecipe.communityRating}
-        viewerRating={authedRecipe.viewerRating}
-        viewerRatingIsStale={authedRecipe.viewerRatingIsStale}
-        shareToken={shareToken}
-        slug={slug}
-        publicList={publicRoute}
-      />,
-    );
-  }
-
-  if (publicRoute) {
-    // #885: a signed-in viewer whose authenticated fetch failed with
-    // no answer (authDecisionFailed) must not silently settle on the
-    // guest form below — the page cannot tell whether they own this
-    // recipe. Show a recoverable error with a retry instead. (While
-    // the public fetch is still in flight, the loading state below
-    // stands; a signed-out viewer never reaches this branch, and a
-    // 404 from the authenticated fetch still lets the public data
-    // govern.)
-    if (authDecisionFailed && !publicQuery.isLoading) {
-      return withHead(
-        <RouteErrorView
-          isNotFound={false}
-          action={{label: 'Try again', onPress: retryAuthDecision}}
-        />,
-      );
+  // The authenticated layer: rendered only with a session (the old
+  // query's gate, restructured as a conditionally rendered child).
+  // Its boundary's fallback runs the decision with the thrown error
+  // in hand — the #885 discrimination decides what it means — and
+  // the boundary's retry refetches the failed read on remount.
+  const renderAuthedLayer = (
+    currentUserId: string | undefined,
+    publicData: PublicRecipeData | undefined,
+    publicError: Error | null,
+  ): ReactNode => {
+    if (!session) {
+      return renderDecision({
+        currentUserId,
+        publicData,
+        publicError,
+        authedData: undefined,
+        authedError: null,
+        onRetryAuthDecision: retryAuthDecision,
+      });
     }
-    // Signed-out (or a signed-in viewer the authenticated fetch could
-    // not serve but the public fetch can): the guest form fed by the
-    // public data, in the variant the viewer's auth state selects.
-    if (publicQuery.data?.recipe) {
-      const data = publicQuery.data;
-      return withHead(
-        <RecipeGuestHost
-          key={data.recipe.id}
-          recipe={data.recipe}
-          isImagePending={isImagePending}
-          communityRating={data.communityRating}
-          viewerRating={data.viewerRating}
-          viewerRatingIsStale={data.viewerRatingIsStale}
-          shareToken={shareToken}
-          slug={slug}
-          publicList
-        />,
-      );
-    }
-    if (publicQuery.isLoading) {
-      return dsState('loading');
-    }
-    // No-access / missing, keyed off the fetch result only: an access
-    // denial renders the unavailable treatment; anything else (404, a
-    // settled query with no data) renders not found.
-    if (publicQuery.error) {
-      const message =
-        publicQuery.error instanceof Error
-          ? publicQuery.error.message
-          : 'Unknown error';
-      return dsState(
-        message.toLowerCase().includes('denied') ? 'unavailable' : 'notFound',
-      );
-    }
-    return dsState('notFound');
-  }
-
-  // App route, signed-in, no recipe: the authenticated fetch's result
-  // decides, exactly as the pre-unification page behaved. (The 404
-  // case is already handled by the app-route check above, which
-  // returns before the owner/guest branches.)
-  const error = authedQuery.error;
-  if (!authedQuery.isPending && !authedRecipe) {
     return (
-      <RouteErrorView
-        isNotFound={!error}
-        action={
-          error && !authedErrorIsNotFound
-            ? {label: 'Try again', onPress: retryAuthDecision}
-            : undefined
-        }
-      />
+      <QueryErrorResetBoundary>
+        {({reset}) => (
+          <QueryErrorBoundary
+            onReset={reset}
+            fallback={(retry, error) =>
+              renderDecision({
+                currentUserId,
+                publicData,
+                publicError,
+                authedData: undefined,
+                authedError: error,
+                onRetryAuthDecision: retry,
+              })
+            }
+          >
+            <Suspense fallback={dsState('loading')}>
+              <AuthedRecipeContent recipeId={recipeId} shareToken={shareToken}>
+                {data =>
+                  renderDecision({
+                    currentUserId,
+                    publicData,
+                    publicError,
+                    authedData: data,
+                    authedError: null,
+                    onRetryAuthDecision: retryAuthDecision,
+                  })
+                }
+              </AuthedRecipeContent>
+            </Suspense>
+          </QueryErrorBoundary>
+        )}
+      </QueryErrorResetBoundary>
     );
+  };
+
+  // The public layer: rendered only on the public route (the old
+  // query's gate, restructured the same way). Its boundary's
+  // fallback runs the rest of the decision with the thrown error in
+  // hand — an authenticated recipe in hand still renders its form,
+  // and only the final public branch reads the error, for the
+  // notFound-vs-unavailable discrimination.
+  const renderPublicLayer = (
+    currentUserId: string | undefined,
+  ): ReactNode => {
+    if (!publicRoute) {
+      return renderAuthedLayer(currentUserId, undefined, null);
+    }
+    return (
+      <QueryErrorResetBoundary>
+        {({reset}) => (
+          <QueryErrorBoundary
+            onReset={reset}
+            fallback={(_retry, error) =>
+              renderAuthedLayer(currentUserId, undefined, error)
+            }
+          >
+            <Suspense fallback={dsState('loading')}>
+              <PublicRecipeContent
+                recipeId={recipeId}
+                slug={slug}
+                shareToken={shareToken}
+                viewerKey={viewerKey}
+              >
+                {data => renderAuthedLayer(currentUserId, data, null)}
+              </PublicRecipeContent>
+            </Suspense>
+          </QueryErrorBoundary>
+        )}
+      </QueryErrorResetBoundary>
+    );
+  };
+
+  // The current-user layer (outermost): rendered only with a
+  // session (the old query's gate). Until the app user id resolves,
+  // a signed-in viewer must not settle on the guest form, because
+  // the ownership comparison cannot be made yet (#877) — so the
+  // Suspense fallback is the loading state, as the old
+  // deciding-pending gate presented. A failed lookup settles the
+  // decision with no user id, as the old failed query did.
+  if (!session) {
+    return renderPublicLayer(undefined);
   }
-  return <DsRecipeDetailPage state="loading" />;
+  return (
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={() => renderPublicLayer(undefined)}
+        >
+          <Suspense fallback={dsState('loading')}>
+            <CurrentUserContent userId={session.user.id}>
+              {data => renderPublicLayer(data?.id)}
+            </CurrentUserContent>
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
+  );
 };
 
 /**

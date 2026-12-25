@@ -430,97 +430,67 @@ describe('RecipeDetailPage', () => {
   });
 
   test('shows a generic error when the app-route failure is not an Error', async () => {
-    const useQuerySpy = vi
-      .spyOn(ReactQuery, 'useQuery')
-      .mockReturnValue({
-        data: undefined,
-        error: 'failed',
-        isError: true,
-        isLoading: false,
-        isPending: false,
-        status: 'error',
-      } as unknown as ReactQuery.UseQueryResult);
+    // #1229: the decision reads are suspense queries, so a non-Error
+    // failure arrives through the section boundary as the thrown
+    // value itself; the decision's discrimination reads it the same
+    // way it read the plain query's error.
+    const useSuspenseQuerySpy = vi
+      .spyOn(ReactQuery, 'useSuspenseQuery')
+      .mockImplementation((() => {
+        throw 'failed';
+      }) as never);
 
     try {
       await renderDetailAt('/recipes/recipe-uuid-1');
       expect(screen.getByText('Something went wrong')).toBeInTheDocument();
     } finally {
-      useQuerySpy.mockRestore();
+      useSuspenseQuerySpy.mockRestore();
     }
   });
 
   test('shows not found with no retry action when the app-route query resolves without data', async () => {
-    const useQuerySpy = vi
-      .spyOn(ReactQuery, 'useQuery')
+    const useSuspenseQuerySpy = vi
+      .spyOn(ReactQuery, 'useSuspenseQuery')
       .mockReturnValue({
         data: undefined,
         error: null,
-        isError: false,
-        isLoading: false,
-        isPending: false,
-        status: 'success',
-      } as unknown as ReactQuery.UseQueryResult);
+      } as never);
 
     try {
       await renderDetailAt('/recipes/recipe-uuid-1');
       // A settled fetch with no recipe and no error is an answer —
-      // not found — so the error view carries no Try again action
-      // (the line-473 action ternary's undefined arm).
+      // not found — so the error view carries no Try again action.
       expect(screen.getByText('Page not found')).toBeInTheDocument();
       expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
       expect(
         screen.queryByRole('button', {name: 'Try again'}),
       ).not.toBeInTheDocument();
     } finally {
-      useQuerySpy.mockRestore();
+      useSuspenseQuerySpy.mockRestore();
     }
   });
 
-  test('stays on the loading state for a signed-out viewer holding a cached recipe', async () => {
-    const recipe = makeRecipeDetail({userId: 'other-user'});
-    const useQuerySpy = vi
-      .spyOn(ReactQuery, 'useQuery')
-      .mockImplementation((options: unknown) => {
-        const queryKey =
-          (options as {queryKey?: readonly unknown[]}).queryKey ?? [];
-        const base = {
-          error: null,
-          isError: false,
-          isLoading: false,
-          isPending: false,
-          status: 'success',
-        };
-        if (queryKey[0] === 'recipe') {
-          return {data: recipe, ...base} as unknown as ReactQuery.UseQueryResult;
-        }
-        if (queryKey[0] === 'versions') {
-          return {data: [], ...base} as unknown as ReactQuery.UseQueryResult;
-        }
-        return {
-          data: undefined,
-          ...base,
-        } as unknown as ReactQuery.UseQueryResult;
-      });
-
-    try {
-      // No AuthProvider: the auth context defaults to a null session,
-      // while the (mocked) query cache still holds the recipe — the
-      // page can render neither the owner nor the guest form, so it
-      // stays on the DS loading state.
-      await renderWithProviders(
-        <Routes>
-          <Route
-            path="/recipes/:recipeId/:slug"
-            element={<RecipeDetailPage />}
-          />
-        </Routes>,
-        {route: '/recipes/recipe-uuid-1/test-recipe', withAuth: false},
-      );
-      expect(await screen.findByText('Ingredients')).toBeInTheDocument();
-      expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
-    } finally {
-      useQuerySpy.mockRestore();
-    }
+  test('settles on not found for a signed-out viewer on the app route', async () => {
+    // No AuthProvider: the auth context defaults to a null session.
+    // Before the #1229 conversion the authenticated query was gated
+    // on a session, so this viewer sat on the DS loading state
+    // forever (a disabled query's endless pending); the conversion
+    // restructures the gate away — a signed-out viewer renders no
+    // authenticated read at all — so the decision settles at once:
+    // no recipe and no error is the not-found answer. (In the real
+    // router the app route's AuthGuard redirects this viewer to
+    // sign-in before the page renders.)
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/recipes/:recipeId/:slug"
+          element={<RecipeDetailPage />}
+        />
+      </Routes>,
+      {route: '/recipes/recipe-uuid-1/test-recipe', withAuth: false},
+    );
+    expect(await screen.findByText('Page not found')).toBeInTheDocument();
+    expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
   });
 
   test('renders the guest signed-in treatment for a signed-in non-owner (#649)', async () => {
@@ -724,42 +694,36 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
   });
 
   test('shows not found when query resolves without data', async () => {
-    const useQuerySpy = vi
-      .spyOn(ReactQuery, 'useQuery')
+    const useSuspenseQuerySpy = vi
+      .spyOn(ReactQuery, 'useSuspenseQuery')
       .mockReturnValue({
         data: undefined,
         error: null,
-        isError: false,
-        isLoading: false,
-        isPending: false,
-        status: 'success',
-      } as unknown as ReactQuery.UseQueryResult);
+      } as never);
 
     try {
       await renderPublicAt('/recipe/recipe-uuid-1/test-recipe');
       expect(screen.getByText('Recipe not found')).toBeInTheDocument();
     } finally {
-      useQuerySpy.mockRestore();
+      useSuspenseQuerySpy.mockRestore();
     }
   });
 
   test('shows generic not found message for non-error failures', async () => {
-    const useQuerySpy = vi
-      .spyOn(ReactQuery, 'useQuery')
-      .mockReturnValue({
-        data: undefined,
-        error: 'failed',
-        isError: true,
-        isLoading: false,
-        isPending: false,
-        status: 'error',
-      } as unknown as ReactQuery.UseQueryResult);
+    // #1229: a non-Error failure reaches the decision as the
+    // boundary's thrown value; it names no access denial, so the
+    // public route renders its not-found treatment.
+    const useSuspenseQuerySpy = vi
+      .spyOn(ReactQuery, 'useSuspenseQuery')
+      .mockImplementation((() => {
+        throw 'failed';
+      }) as never);
 
     try {
       await renderPublicAt('/recipe/recipe-uuid-1/test-recipe');
       expect(screen.getByText('Recipe not found')).toBeInTheDocument();
     } finally {
-      useQuerySpy.mockRestore();
+      useSuspenseQuerySpy.mockRestore();
     }
   });
 
