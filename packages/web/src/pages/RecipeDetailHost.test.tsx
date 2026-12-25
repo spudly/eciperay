@@ -1418,9 +1418,16 @@ describe('RecipeDetailHost (#798 tranche A)', () => {
       // The dialog stays up while the restore is in flight.
       expect(screen.getByText('Restore this version?')).toBeInTheDocument();
       resolveActivate(HttpResponse.json(makeRecipeDetail()));
-      expect(
-        await screen.findByText('Version restored'),
-      ).toBeInTheDocument();
+      // The restore's invalidation suspends the host's layers, which
+      // settle in sequence before the action message renders — the
+      // wake can exceed the default 1s budget, as in the suspense
+      // tests above, so assert with a 5s waitFor budget.
+      await waitFor(
+        () => {
+          expect(screen.getByText('Version restored')).toBeInTheDocument();
+        },
+        {timeout: 5000},
+      );
     });
 
     test('a pending cook-log delete cannot be dismissed', async () => {
