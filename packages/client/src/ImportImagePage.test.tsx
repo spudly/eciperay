@@ -6,14 +6,17 @@ import {ImportImagePage} from './ImportImagePage.js';
 
 // Dedicated tests for the migrated ImportImagePage host module
 // (#1002, DS #1137; per DS #1103 the page has its own test file):
-// the host module renders the DS page view with the props passed
-// straight through — the title, the two pick actions with their
-// callbacks, the footer when the host supplies one, a host error
-// as the error alert, and the duplicate-override action only
-// when the host supplies its handler. The hosts' picker
-// invocation, import mutation, and duplicate handling stay
-// covered by web's ImportImagePage host test and native's
-// ImportImageScreen test.
+// the host module is the full inlined copy of the DS page and
+// renders it from the props passed straight through — the title,
+// the two pick actions with their callbacks, the footer when the
+// host supplies one, a host error as the error alert, the loading
+// skeleton with the pick actions disabled while an import is in
+// flight, and the duplicate-override action only when the host
+// supplies its handler.
+
+// The hosts' picker invocation, import mutation, and duplicate
+// handling stay covered by web's ImportImagePage host test and
+// native's ImportImageScreen test.
 describe('ImportImagePage', () => {
   test('renders the title and both pick actions, and reports the pick intents', async () => {
     const onPickCamera = jest.fn();
@@ -56,6 +59,20 @@ describe('ImportImagePage', () => {
       />,
     );
     expect(screen.getByText('Import failed')).toBeInTheDocument();
+  });
+
+  test('renders the loading skeleton and disables the pick actions while an import is in flight', async () => {
+    await renderWithProviders(
+      <ImportImagePage
+        loading
+        onPickCamera={() => { /* noop */ }}
+        onPickLibrary={() => { /* noop */ }}
+      />,
+    );
+    expect(screen.getByRole('button', {name: 'Take Photo'})).toBeDisabled();
+    expect(
+      screen.getByRole('button', {name: 'Choose from Library'}),
+    ).toBeDisabled();
   });
 
   test('renders the duplicate-override action only when the host supplies onImportAnyway, and reports the intent', async () => {
