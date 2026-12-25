@@ -9,9 +9,10 @@ import {ImportImagePage} from './ImportImagePage.js';
 // the host module is the full inlined copy of the DS page and
 // renders it from the props passed straight through — the title,
 // the two pick actions with their callbacks, the footer when the
-// host supplies one, a host error as the error alert, and the
-// duplicate-override action only when the host supplies its
-// handler.
+// host supplies one, a host error as the error alert, the loading
+// skeleton with the pick actions disabled while an import is in
+// flight, and the duplicate-override action only when the host
+// supplies its handler.
 
 // The hosts' picker invocation, import mutation, and duplicate
 // handling stay covered by web's ImportImagePage host test and
@@ -58,6 +59,20 @@ describe('ImportImagePage', () => {
       />,
     );
     expect(screen.getByText('Import failed')).toBeInTheDocument();
+  });
+
+  test('renders the loading skeleton and disables the pick actions while an import is in flight', async () => {
+    await renderWithProviders(
+      <ImportImagePage
+        loading
+        onPickCamera={() => { /* noop */ }}
+        onPickLibrary={() => { /* noop */ }}
+      />,
+    );
+    expect(screen.getByRole('button', {name: 'Take Photo'})).toBeDisabled();
+    expect(
+      screen.getByRole('button', {name: 'Choose from Library'}),
+    ).toBeDisabled();
   });
 
   test('renders the duplicate-override action only when the host supplies onImportAnyway, and reports the intent', async () => {
