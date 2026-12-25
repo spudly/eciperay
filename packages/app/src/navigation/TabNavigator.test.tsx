@@ -35,7 +35,8 @@ const mockUseAuth = jest.fn(
 jest.mock('@eciperay/client', () => {
   const actual = jest.requireActual('@eciperay/client');
   const ReactLocal = jest.requireActual('react');
-  const {Pressable: PressableLocal} = jest.requireActual('react-native');
+  const {Pressable: PressableLocal, Text: TextLocal} =
+    jest.requireActual('react-native');
   return {
     ...actual,
     useAuth: () => mockUseAuth(),
@@ -61,7 +62,7 @@ jest.mock('@eciperay/client', () => {
                   : 'Add to favorites',
                 onPress: contextualHeader.favorite.onPress,
               },
-              ReactLocal.createElement(Text, null, 'Favorite'),
+              ReactLocal.createElement(TextLocal, null, 'Favorite'),
             )
           : null,
         children,
