@@ -404,6 +404,34 @@ scale visibly (e.g. 2 cups flour, 0.5 tsp salt), such as
 
 ---
 
+## Recipe detail slim-bar favorite (native)
+
+_Automated: Jest covers the shell derivation (`navShell.test.ts`: the
+RecipeDetail recipeId reaches the surface, other drills leak none) and the
+navigator wiring (`TabNavigator.test.tsx`: saved-state reflection, save on
+press, unsave on press, the signed-out sign-in path). The cases below are the
+on-device remainder — the slim bar's rendered favorite state has no headless
+native capture._
+
+**Preconditions:** the native app signed in as the QA account, with at least
+one saved and one unsaved recipe reachable from the Recipes browse.
+
+1. **Unsaved recipe.** Open an unsaved recipe's detail. **Expected:** the slim
+   bar shows the favorite action in its unsaved state. Tap it. **Expected:**
+   the action flips to the saved state, and the recipe appears in the saved
+   list (Recipes browse / profile saved section).
+2. **Saved recipe.** Open a saved recipe's detail. **Expected:** the slim bar
+   shows the favorite action in its saved state. Tap it. **Expected:** the
+   action flips to the unsaved state and the recipe leaves the saved list.
+3. **Other drills carry no favorite.** Open a non-detail drill (e.g. Edit
+   Recipe, Meal detail). **Expected:** no favorite action in the slim bar.
+
+**Run when:** `packages/app/src/navigation/TabNavigator.tsx`,
+`packages/app/src/navigation/navShell.ts`, or the `@spudly/ui` contextual
+header's favorite action.
+
+---
+
 ## Cook log
 
 _Automated: Jest covers the design-system RatingForm component (the cook log
