@@ -9,8 +9,8 @@ const RECIPE_FORM_LABEL = 'Recipe form';
 
 // Dedicated tests for the migrated ManualEntryPage host module
 // (#1008, DS #1137; per DS #1103 the page has its own test file):
-// the host module renders the DS page view with the props
-// passed straight through — the "Manual Entry" heading (from
+// the host module is the full inlined copy of the DS page —
+// it renders the "Manual Entry" heading (from
 // the voice object), the host-composed form in the content
 // slot, and the footer when the host supplies one. The hosts'
 // create mutation and post-create image upload stay covered by
