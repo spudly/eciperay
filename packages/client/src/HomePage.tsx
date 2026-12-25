@@ -22,8 +22,12 @@ import type {FC} from 'react';
  * and only its genuinely reused widgets, views, and contexts stay behind
  * the @spudly/ui subpath exports. This is the page's ONLY host module, so
  * native's HomeScreen renders it from @eciperay/client (web's `/` route
+ */
+/**
  * renders the unified landing page since #832).
  * Dependent views, per issue step 2: RecipeRow (DS src/pages/shared/
+ */
+/**
  * recipeRow.tsx) is genuinely reused — RecipesPage renders the same row —
  * so it stays behind @spudly/ui/pages, with RecipeRowItem aliased to
  * HomePageRecipe below so the two pages' rows cannot drift. BigFooterShell
@@ -32,6 +36,8 @@ import type {FC} from 'react';
  * widgets and stay behind @spudly/ui/widgets; LoadingScope is a genuinely
  * reused context and stays behind @spudly/ui/contexts. No dependent view
  * is consumed only by this page, so none copies into the host. The
+ */
+/**
  * DS-original deletion (issue step 5) lands in a design-system PR, not here.
  */
 
@@ -42,10 +48,14 @@ import type {FC} from 'react';
  * the delete mutation and its confirmation, and navigation;
  * this view renders the chrome and the list states.
  *
+ */
+/**
  * Loading (#278, tranche 4): the centered-Spinner pattern is
  * deleted — while `loading`, the page keeps its real frame
  * (title, subtitle, and the three navigation actions, which
  * need no data) and the list region renders skeleton rows:
+ */
+/**
  * exactly 3 dummy rows, each a card holding title and subtitle
  * bones at the loaded rows' text sizes, inside a LoadingScope.
  * The dummy rows are the page's own composition in the shared
@@ -54,8 +64,12 @@ import type {FC} from 'react';
  * row renders with its $3 bottom separation), so each dummy
  * row's wrapper carries the same $3 bottom padding — without
  * it the skeleton cards stack flush, borders touching, where
+ */
+/**
  * the loaded list is separated.
  *
+ */
+/**
  * The copy crosses as props: the strings are the app's
  * content constants (shared with the web mirror), so the host
  * passes them in rather than the DS baking in app copy.
@@ -64,18 +78,26 @@ import type {FC} from 'react';
  * (recipeRow.tsx — the same row RecipesPage's own section
  * renders), so Home's recently-viewed cards are identical to
  * the browse cards: a link row with the RatingStars log-cook
+ */
+/**
  * control, no Delete control and no "Log cook" text button.
  * The host supplies only the item data, the hrefs, and the
+ */
+/**
  * `onLogCookPress` callback (the cook-log mutation itself
  * stays app-side). The page keys the rows by the view-model's
  * `id` and owns the surrounding states: while `loading` the
  * list region renders its skeleton rows (see the loading note
  * above), and an empty list renders the host's empty message.
  *
+ */
+/**
  * De-styled for #119: the page composes DS components only —
  * the whole screen stacks in a Col at gap xxl at its uniform
  * rhythm (the bespoke per-block separations the wrappers
  * carried are gone; the loading and empty states no longer
+ */
+/**
  * add their own extra top offset either), the title keeps
  * its pinned `heading` treatment (the pageTitleHeadings
  * exception) and the section title its `subheading` variant,
@@ -84,6 +106,8 @@ import type {FC} from 'react';
  * rows stack in a plain Col, which imposes no gap of its own —
  * each row keeps the rhythm it renders with. This page is
  * the pinned exception to the `title` variant (its title is
+ */
+/**
  * a hero heading, not a screen title).
  */
 
