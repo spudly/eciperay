@@ -615,6 +615,92 @@ describe('RecipeDetailPage app-route session change + prefetch rerun (#1229 cove
     expect(authedFetches).toBeGreaterThan(fetchesBeforeFlip);
   });
 
+  test('does not refetch on session change when the authenticated fetch succeeded on the app route', async () => {
+    let authedFetches = 0;
+    server.use(
+      http.get(`${API}/api/auth/me`, ({request}) => {
+        const id = request.headers
+          .get('authorization')
+          ?.includes('user-2')
+          ? 'user-2'
+          : 'user-1';
+        return HttpResponse.json({
+          id,
+          supabaseUid: id,
+          email: 'test@example.com',
+          displayName: 'Test User',
+          isAdmin: false,
+          createdAt: '2024-01-01T00:00:00.000Z',
+        });
+      }),
+      http.get(`${API}/api/recipes/:id`, ({params}) => {
+        authedFetches += 1;
+        return HttpResponse.json({
+          ...makeRecipeDetail({
+            id: params['id'] as string,
+            userId: 'user-1',
+          }),
+          communityRating: null,
+          viewerRating: null,
+          viewerRatingIsStale: false,
+        });
+      }),
+    );
+    mockUseAuth.mockReturnValue(sessionFor('user-1'));
+    const queryClient = makeQueryClient();
+    // Pre-seed the new session's current-user read so the decision
+    // does not unmount behind the current-user layer's Suspense
+    // fallback when the session flips — the session-change effect
+    // under test lives in the mounted decision. On the app route no
+    // public layer suspends on the viewer key either, so the decision
+    // stays mounted across the flip (the public-route twin of this
+    // scenario remounts the decision behind the public layer, which
+    // is why this false branch is only reachable here).
+    queryClient.setQueryData(queryKeys.currentUser('user-2'), {
+      id: 'user-2',
+      supabaseUid: 'user-2',
+      email: 'test@example.com',
+      displayName: 'Test User',
+      isAdmin: false,
+      createdAt: '2024-01-01T00:00:00.000Z',
+    });
+    const routes = () => (
+      <Routes>
+        <Route path="/recipes/:recipeId" element={<RecipeDetailPage />} />
+        <Route
+          path="/recipes/:recipeId/:slug"
+          element={<RecipeDetailPage />}
+        />
+      </Routes>
+    );
+    const view = await renderWithProviders(routes(), {
+      route: '/recipes/recipe-uuid-1',
+      withAuth: false,
+      queryClient,
+    });
+    expect(
+      await screen.findByRole('link', {name: 'Edit'}, {timeout: 5000}),
+    ).toBeInTheDocument();
+    const fetchesBeforeFlip = authedFetches;
+
+    // Session flips to a different user with the authenticated fetch
+    // settled successfully: the session-change effect updates its ref
+    // and must not refetch — there is no failed fetch to re-run.
+    mockUseAuth.mockReturnValue(sessionFor('user-2'));
+    view.rerender(routes());
+
+    // The decision re-settles for the new viewer: the recipe is no
+    // longer theirs, so the owner form's Edit link goes away, with
+    // no error state and no extra authenticated fetch.
+    await waitFor(() => {
+      expect(screen.queryByRole('link', {name: 'Edit'})).not.toBeInTheDocument();
+    });
+    expect(
+      screen.queryByText('Something went wrong'),
+    ).not.toBeInTheDocument();
+    expect(authedFetches).toBe(fetchesBeforeFlip);
+  });
+
   test('runs the up-front current-user prefetch queryFn when the prefetch effect re-runs on a settled stale entry', async () => {
     const meSpy = vi
       .spyOn(eciperay.auth, 'me')
