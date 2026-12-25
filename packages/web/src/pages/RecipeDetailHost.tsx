@@ -42,7 +42,15 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from '@tanstack/react-query';
-import {Suspense, useEffect, useRef, useState, type ReactNode} from 'react';
+import {
+  createContext,
+  Suspense,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {useNavigate} from 'react-router-dom';
 
 import {PrintRecipeSheet} from '../components/PrintRecipeSheet.js';
@@ -153,14 +161,19 @@ const CurrentUserContent = ({
   children,
 }: {
   userId: string;
-  children: (currentUser: CurrentUser | undefined) => ReactNode;
+  children: ReactNode;
 }) => {
+  const parent = useContext(SectionDataContext);
   const {data: currentUser} = useSuspenseQuery({
     queryKey: queryKeys.currentUser(userId),
     queryFn: () => eciperay.auth.me(),
   });
 
-  return <>{children(currentUser)}</>;
+  return (
+    <SectionDataContext.Provider value={{...parent, currentUser}}>
+      {children}
+    </SectionDataContext.Provider>
+  );
 };
 
 /**
@@ -184,17 +197,21 @@ const SubstitutionsContent = ({
 }: {
   recipeId: string;
   missingNames: string[];
-  children: (
-    substitutions: Substitutions,
-    isFetching: boolean,
-  ) => ReactNode;
+  children: ReactNode;
 }) => {
+  const parent = useContext(SectionDataContext);
   const {data: substitutions, isFetching} = useSuspenseQuery({
     queryKey: [...queryKeys.recipe(recipeId), 'substitutions', missingNames],
     queryFn: () => eciperay.ai.substitutions(recipeId, missingNames),
   });
 
-  return <>{children(substitutions, isFetching)}</>;
+  return (
+    <SectionDataContext.Provider
+      value={{...parent, substitutions, isLoadingSubstitutions: isFetching}}
+    >
+      {children}
+    </SectionDataContext.Provider>
+  );
 };
 
 /**
@@ -216,14 +233,21 @@ const CookLogsContent = ({
 }: {
   recipeId: string;
   versionId: string;
-  children: (cookLogs: CookLogs) => ReactNode;
+  children: ReactNode;
 }) => {
+  const parent = useContext(SectionDataContext);
   const {data: cookLogs} = useSuspenseQuery({
     queryKey: queryKeys.cookLogs(recipeId, versionId),
     queryFn: () => eciperay.cookLogs.list(recipeId, versionId),
   });
 
-  return <>{children(cookLogs)}</>;
+  return (
+    <SectionDataContext.Provider
+      value={{...parent, cookLogs, isLoadingCookLogs: false}}
+    >
+      {children}
+    </SectionDataContext.Provider>
+  );
 };
 
 /**
@@ -243,17 +267,26 @@ const NutritionContent = ({
   children,
 }: {
   recipeId: string;
-  children: (
-    nutrition: Nutrition | undefined,
-    isFetching: boolean,
-  ) => ReactNode;
+  children: ReactNode;
 }) => {
+  const parent = useContext(SectionDataContext);
   const {data: nutrition, isFetching} = useSuspenseQuery({
     queryKey: queryKeys.nutrition(recipeId),
     queryFn: () => eciperay.ai.nutrition(recipeId),
   });
 
-  return <>{children(nutrition, isFetching)}</>;
+  return (
+    <SectionDataContext.Provider
+      value={{
+        ...parent,
+        nutrition,
+        isLoadingNutrition: false,
+        isFetchingNutrition: isFetching,
+      }}
+    >
+      {children}
+    </SectionDataContext.Provider>
+  );
 };
 
 /** The four converted reads' settled values, as the page render consumes them. */
@@ -266,6 +299,199 @@ type SectionData = {
   nutrition: Nutrition | undefined;
   isLoadingNutrition: boolean;
   isFetchingNutrition: boolean;
+};
+
+
+/**
+ * The section reads' settled values, carried down the layer stack
+ * by context (#1229 restructure): each layer is a stable real
+ * component that provides its read's settled value — or, from its
+ * boundary fallback, its section's old pending/failed values —
+ * into this context, and the page component at the bottom renders
+ * from the accumulated values. The layer tree's structure never
+ * changes with the session or the displayed version: gates live
+ * inside the layers, so a version change or a session arriving
+ * never reparents a suspended layer (the render-prop chain this
+ * replaces lost a suspended layer's wake-up exactly there — its
+ * query settled with no live observer and the page stayed on its
+ * loading fallback until a rerender).
+ */
+const SectionDataContext = createContext<SectionData>({
+  currentUser: undefined,
+  substitutions: [],
+  isLoadingSubstitutions: false,
+  cookLogs: [],
+  isLoadingCookLogs: false,
+  nutrition: undefined,
+  isLoadingNutrition: false,
+  isFetchingNutrition: false,
+});
+
+/** The page at the bottom of the layer stack, rendered from the
+ * layers' accumulated section values through the host's renderPage. */
+const HostSectionsPage = ({
+  renderPage,
+}: {
+  renderPage: (sections: SectionData) => ReactNode;
+}) => {
+  const sections = useContext(SectionDataContext);
+  return <>{renderPage(sections)}</>;
+};
+
+
+/** The current-user layer (outermost): a signed-out viewer has no
+ * lookup to run — the layer is a pass-through with no current user,
+ * as the old gated query's disabled state did. With a session, the
+ * Suspense and error fallbacks both render the layers below with
+ * no current user: the old pending/failed query left ownership
+ * unresolved and the page rendered without owner warnings. */
+const CurrentUserLayer = ({
+  userId,
+  children,
+}: {
+  userId?: string;
+  children: ReactNode;
+}) => {
+  const parent = useContext(SectionDataContext);
+  if (!userId) {
+    return <>{children}</>;
+  }
+  const fallback = (
+    <SectionDataContext.Provider value={{...parent, currentUser: undefined}}>
+      {children}
+    </SectionDataContext.Provider>
+  );
+  return (
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary onReset={reset} fallback={() => fallback}>
+          <Suspense fallback={fallback}>
+            <CurrentUserContent userId={userId}>{children}</CurrentUserContent>
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
+  );
+};
+
+/** The cook-history layer: the Suspense fallback is the page with
+ * the section loading and an empty log list; the error fallback is
+ * the page with an empty, settled history. */
+const CookLogsLayer = ({
+  recipeId,
+  versionId,
+  children,
+}: {
+  recipeId: string;
+  versionId: string;
+  children: ReactNode;
+}) => {
+  const parent = useContext(SectionDataContext);
+  const withLogs = (cookLogs: CookLogs, isLoadingCookLogs: boolean) => (
+    <SectionDataContext.Provider value={{...parent, cookLogs, isLoadingCookLogs}}>
+      {children}
+    </SectionDataContext.Provider>
+  );
+  return (
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={() => withLogs([], false)}
+        >
+          <Suspense fallback={withLogs([], true)}>
+            <CookLogsContent recipeId={recipeId} versionId={versionId}>
+              {children}
+            </CookLogsContent>
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
+  );
+};
+
+/** The nutrition layer: the Suspense fallback is the page with the
+ * section loading; the error fallback is the page with the section
+ * unavailable. */
+const NutritionLayer = ({
+  recipeId,
+  children,
+}: {
+  recipeId: string;
+  children: ReactNode;
+}) => {
+  const parent = useContext(SectionDataContext);
+  const withNutrition = (isLoadingNutrition: boolean) => (
+    <SectionDataContext.Provider
+      value={{
+        ...parent,
+        nutrition: undefined,
+        isLoadingNutrition,
+        isFetchingNutrition: false,
+      }}
+    >
+      {children}
+    </SectionDataContext.Provider>
+  );
+  return (
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={() => withNutrition(false)}
+        >
+          <Suspense fallback={withNutrition(true)}>
+            <NutritionContent recipeId={recipeId}>{children}</NutritionContent>
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
+  );
+};
+
+/** The substitutions layer (innermost): no lookup to run while
+ * nothing is marked missing — the layer is a pass-through with an
+ * empty, settled substitutions section, as the old gated query's
+ * disabled state did. The boundary is keyed by the missing set, so
+ * a later change to the set remounts it and retries with the new
+ * lookup; a failed lookup renders the page with an empty section,
+ * as the old failed query did. */
+const SubstitutionsLayer = ({
+  recipeId,
+  missingNames,
+  children,
+}: {
+  recipeId: string;
+  missingNames: string[];
+  children: ReactNode;
+}) => {
+  const parent = useContext(SectionDataContext);
+  if (missingNames.length === 0) {
+    return <>{children}</>;
+  }
+  const withSubs = (isLoadingSubstitutions: boolean) => (
+    <SectionDataContext.Provider
+      value={{...parent, substitutions: [], isLoadingSubstitutions}}
+    >
+      {children}
+    </SectionDataContext.Provider>
+  );
+  return (
+    <QueryErrorResetBoundary key={missingNames.join('\u0000')}>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={() => withSubs(false)}
+        >
+          <Suspense fallback={withSubs(true)}>
+            <SubstitutionsContent recipeId={recipeId} missingNames={missingNames}>
+              {children}
+            </SubstitutionsContent>
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
+  );
 };
 
 export const RecipeDetailHost = ({
@@ -1226,194 +1452,24 @@ export const RecipeDetailHost = ({
     );
   };
 
-  // The converted reads, layered outermost-first. Each layer's
-  // Suspense fallback renders the page with that section in its old
-  // pending state and its error fallback renders the page with that
-  // section in its old failed state, so a section's read never takes
-  // the rest of the page down with it — per-section boundaries,
-  // never one page-level boundary (#1229).
-
-  // Substitutions (innermost): no lookup to run while nothing is
-  // marked missing — the page renders directly with an empty,
-  // settled substitutions section, as the old gated query's
-  // disabled state did.
-  const renderSubstitutionsLayer = (
-    sections: Omit<
-      SectionData,
-      'substitutions' | 'isLoadingSubstitutions'
-    >,
-  ): ReactNode => {
-    if (missingNames.length === 0) {
-      return renderPage({
-        ...sections,
-        substitutions: [],
-        isLoadingSubstitutions: false,
-      });
-    }
-    // The lookup runs as the conditionally rendered
-    // SubstitutionsContent child, under its own Suspense + error
-    // boundary pair for the substitutions section. The boundary is
-    // keyed by the missing set, so a later change to the set
-    // remounts it and retries with the new lookup; a failed lookup
-    // renders the page with an empty section, as the old failed
-    // query did (it left data empty and rendered no error UI).
-    return (
-      <QueryErrorResetBoundary key={missingNames.join('\u0000')}>
-        {({reset}) => (
-          <QueryErrorBoundary
-            onReset={reset}
-            fallback={() =>
-              renderPage({
-                ...sections,
-                substitutions: [],
-                isLoadingSubstitutions: false,
-              })
-            }
-          >
-            <Suspense
-              fallback={renderPage({
-                ...sections,
-                substitutions: [],
-                isLoadingSubstitutions: true,
-              })}
-            >
-              <SubstitutionsContent
-                recipeId={recipe.id}
-                missingNames={missingNames}
-              >
-                {(substitutions, isFetching) =>
-                  renderPage({
-                    ...sections,
-                    substitutions,
-                    isLoadingSubstitutions: isFetching,
-                  })
-                }
-              </SubstitutionsContent>
-            </Suspense>
-          </QueryErrorBoundary>
-        )}
-      </QueryErrorResetBoundary>
-    );
-  };
-
-  // Nutrition: the Suspense fallback is the page with the section
-  // loading; the error fallback is the page with the section
-  // unavailable.
-  const renderNutritionLayer = (
-    sections: Omit<
-      SectionData,
-      | 'nutrition'
-      | 'isLoadingNutrition'
-      | 'isFetchingNutrition'
-      | 'substitutions'
-      | 'isLoadingSubstitutions'
-    >,
-  ): ReactNode => (
-    <QueryErrorResetBoundary>
-      {({reset}) => (
-        <QueryErrorBoundary
-          onReset={reset}
-          fallback={() =>
-            renderSubstitutionsLayer({
-              ...sections,
-              nutrition: undefined,
-              isLoadingNutrition: false,
-              isFetchingNutrition: false,
-            })
-          }
-        >
-          <Suspense
-            fallback={renderSubstitutionsLayer({
-              ...sections,
-              nutrition: undefined,
-              isLoadingNutrition: true,
-              isFetchingNutrition: false,
-            })}
-          >
-            <NutritionContent recipeId={recipe.id}>
-              {(nutrition, isFetching) =>
-                renderSubstitutionsLayer({
-                  ...sections,
-                  nutrition,
-                  isLoadingNutrition: false,
-                  isFetchingNutrition: isFetching,
-                })
-              }
-            </NutritionContent>
-          </Suspense>
-        </QueryErrorBoundary>
-      )}
-    </QueryErrorResetBoundary>
-  );
-
-  // Cook history: the Suspense fallback is the page with the
-  // section loading and an empty log list; the error fallback is
-  // the page with an empty, settled history.
-  const renderCookLogsLayer = (
-    sections: Pick<SectionData, 'currentUser'>,
-  ): ReactNode => (
-    <QueryErrorResetBoundary>
-      {({reset}) => (
-        <QueryErrorBoundary
-          onReset={reset}
-          fallback={() =>
-            renderNutritionLayer({
-              ...sections,
-              cookLogs: [],
-              isLoadingCookLogs: false,
-            })
-          }
-        >
-          <Suspense
-            fallback={renderNutritionLayer({
-              ...sections,
-              cookLogs: [],
-              isLoadingCookLogs: true,
-            })}
-          >
-            <CookLogsContent
-              recipeId={recipe.id}
-              versionId={displayRecipe.versionId}
-            >
-              {cookLogs =>
-                renderNutritionLayer({
-                  ...sections,
-                  cookLogs,
-                  isLoadingCookLogs: false,
-                })
-              }
-            </CookLogsContent>
-          </Suspense>
-        </QueryErrorBoundary>
-      )}
-    </QueryErrorResetBoundary>
-  );
-
-  // Current user (outermost): a signed-out viewer has no lookup to
-  // run — the layers below render directly with no current user, as
-  // the old gated query's disabled state did. With a session, the
-  // Suspense and error fallbacks both render the layers below with
-  // no current user: the old pending/failed query left ownership
-  // unresolved and the page rendered without owner warnings.
-  if (!session) {
-    return renderCookLogsLayer({currentUser: undefined});
-  }
+  // The converted reads, layered outermost-first as one static
+  // tree of real components (see SectionDataContext): each layer's
+  // fallbacks render the same page with that section in its old
+  // pending/failed state, so a section's read never takes the rest
+  // of the page down with it — per-section boundaries, never one
+  // page-level boundary (#1229).
   return (
-    <QueryErrorResetBoundary>
-      {({reset}) => (
-        <QueryErrorBoundary
-          onReset={reset}
-          fallback={() => renderCookLogsLayer({currentUser: undefined})}
-        >
-          <Suspense
-            fallback={renderCookLogsLayer({currentUser: undefined})}
-          >
-            <CurrentUserContent userId={session.user.id}>
-              {currentUser => renderCookLogsLayer({currentUser})}
-            </CurrentUserContent>
-          </Suspense>
-        </QueryErrorBoundary>
-      )}
-    </QueryErrorResetBoundary>
+    <CurrentUserLayer userId={session?.user.id}>
+      <CookLogsLayer
+        recipeId={recipe.id}
+        versionId={displayRecipe.versionId}
+      >
+        <NutritionLayer recipeId={recipe.id}>
+          <SubstitutionsLayer recipeId={recipe.id} missingNames={missingNames}>
+            <HostSectionsPage renderPage={renderPage} />
+          </SubstitutionsLayer>
+        </NutritionLayer>
+      </CookLogsLayer>
+    </CurrentUserLayer>
   );
 };

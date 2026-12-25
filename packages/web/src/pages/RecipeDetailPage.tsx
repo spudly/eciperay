@@ -26,8 +26,10 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query';
 import {
+  createContext,
   Suspense,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -110,12 +112,33 @@ import {RecipeGuestHost} from './RecipeGuestHost.js';
  * same keys, so a server render is settled before hydration).
  */
 
+/**
+ * The decision fetches' settled values, carried down the layer
+ * stack by context (#1229 restructure): each layer below is a
+ * stable real component that provides its read's settled value —
+ * or, from its boundary fallback, its thrown error — into this
+ * context, and the decision component at the bottom reads the
+ * accumulated values. The layer tree's structure never changes
+ * with the session or the route: gates live inside the layers, so
+ * a session arriving mid-load never reparents a suspended layer
+ * (the render-prop chain it replaces lost a suspended layer's
+ * wake-up exactly there — its query settled with no live observer
+ * and the page stayed on the loading fallback until a rerender).
+ */
+type RecipeLayerData = {
+  currentUserId?: string;
+  publicData?: PublicRecipeData;
+  publicError?: Error | null;
+  authedData?: AuthedRecipeData;
+  authedError?: Error | null;
+};
+
+const RecipeLayerContext = createContext<RecipeLayerData>({});
+
 type PublicRecipeData = Awaited<
   ReturnType<typeof eciperay.recipes.getPublic>
 >;
 type AuthedRecipeData = Awaited<ReturnType<typeof eciperay.recipes.get>>;
-type CurrentUserData = Awaited<ReturnType<typeof eciperay.auth.me>>;
-type VersionsData = Awaited<ReturnType<typeof eciperay.versions.list>>;
 type VersionDetailData = Awaited<
   ReturnType<typeof eciperay.versions.get>
 >;
@@ -140,8 +163,9 @@ const PublicRecipeContent = ({
   slug?: string;
   shareToken?: string;
   viewerKey: string;
-  children: (data: PublicRecipeData) => ReactNode;
+  children: ReactNode;
 }) => {
+  const parent = useContext(RecipeLayerContext);
   const {data} = useSuspenseQuery({
     queryKey: [
       ...queryKeys.publicRecipe(recipeId, slug, shareToken),
@@ -157,7 +181,11 @@ const PublicRecipeContent = ({
       recipeImageRefetchInterval(query.state.data?.recipe),
   });
 
-  return <>{children(data)}</>;
+  return (
+    <RecipeLayerContext.Provider value={{...parent, publicData: data}}>
+      {children}
+    </RecipeLayerContext.Provider>
+  );
 };
 
 /**
@@ -173,8 +201,9 @@ const AuthedRecipeContent = ({
 }: {
   recipeId: string;
   shareToken?: string;
-  children: (data: AuthedRecipeData, error: Error | null) => ReactNode;
+  children: ReactNode;
 }) => {
+  const parent = useContext(RecipeLayerContext);
   const {data} = useSuspenseQuery({
     queryKey: queryKeys.recipe(recipeId),
     queryFn: () => eciperay.recipes.get(recipeId, {shareToken}),
@@ -199,7 +228,13 @@ const AuthedRecipeContent = ({
     enabled: false,
   });
 
-  return <>{children(data, error)}</>;
+  return (
+    <RecipeLayerContext.Provider
+      value={{...parent, authedData: data, authedError: error}}
+    >
+      {children}
+    </RecipeLayerContext.Provider>
+  );
 };
 
 /**
@@ -213,15 +248,32 @@ const CurrentUserContent = ({
   children,
 }: {
   userId: string;
-  children: (data: CurrentUserData) => ReactNode;
+  children: ReactNode;
 }) => {
+  const parent = useContext(RecipeLayerContext);
   const {data} = useSuspenseQuery({
     queryKey: queryKeys.currentUser(userId),
     queryFn: () => eciperay.auth.me(),
   });
 
-  return <>{children(data)}</>;
+  return (
+    <RecipeLayerContext.Provider
+      value={{...parent, currentUserId: data?.id}}
+    >
+      {children}
+    </RecipeLayerContext.Provider>
+  );
 };
+
+/** The owner layers' settled values: the version list and the
+ * alternate version's detail, carried by context like the
+ * decision layers above. */
+type OwnerLayerData = {
+  versions: RecipeVersionSummary[];
+  versionDetail?: VersionDetailData;
+};
+
+const OwnerLayerContext = createContext<OwnerLayerData>({versions: []});
 
 /**
  * The version-history read: the owner's version list, converted to
@@ -234,14 +286,19 @@ const VersionsContent = ({
   children,
 }: {
   recipeId: string;
-  children: (data: VersionsData) => ReactNode;
+  children: ReactNode;
 }) => {
+  const parent = useContext(OwnerLayerContext);
   const {data} = useSuspenseQuery({
     queryKey: queryKeys.versions(recipeId),
     queryFn: () => eciperay.versions.list(recipeId),
   });
 
-  return <>{children(data)}</>;
+  return (
+    <OwnerLayerContext.Provider value={{...parent, versions: data}}>
+      {children}
+    </OwnerLayerContext.Provider>
+  );
 };
 
 /**
@@ -258,14 +315,19 @@ const VersionDetailContent = ({
 }: {
   recipeId: string;
   versionId: string;
-  children: (data: VersionDetailData) => ReactNode;
+  children: ReactNode;
 }) => {
+  const parent = useContext(OwnerLayerContext);
   const {data} = useSuspenseQuery({
     queryKey: queryKeys.version(recipeId, versionId),
     queryFn: () => eciperay.versions.get(recipeId, versionId),
   });
 
-  return <>{children(data)}</>;
+  return (
+    <OwnerLayerContext.Provider value={{...parent, versionDetail: data}}>
+      {children}
+    </OwnerLayerContext.Provider>
+  );
 };
 
 /**
@@ -310,6 +372,281 @@ const OwnerRecipeSection = ({
       currentServings={currentServings}
       scaleFactor={currentServings / displayRecipe.servings}
       onServingsChange={onServingsChange}
+    />
+  );
+};
+
+
+/**
+ * The current-user layer: a stable real component whose position
+ * in the tree never changes. Without a session it is a pass-through
+ * (the old query's gate, kept inside the layer); with one, its
+ * content component suspends under this layer's own Suspense +
+ * error boundary pair. Until the app user id resolves, a signed-in
+ * viewer must not settle on the guest form, because the ownership
+ * comparison cannot be made yet (#877) — so the Suspense fallback
+ * is the loading state, as the old deciding-pending gate
+ * presented. A failed lookup settles the decision with no user id,
+ * as the old failed query did (the error fallback below).
+ */
+const CurrentUserLayer = ({
+  userId,
+  loadingFallback,
+  children,
+}: {
+  userId?: string;
+  loadingFallback: ReactNode;
+  children: ReactNode;
+}) => {
+  const parent = useContext(RecipeLayerContext);
+  if (!userId) {
+    return <>{children}</>;
+  }
+  return (
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={() => (
+            <RecipeLayerContext.Provider
+              value={{...parent, currentUserId: undefined}}
+            >
+              {children}
+            </RecipeLayerContext.Provider>
+          )}
+        >
+          <Suspense fallback={loadingFallback}>
+            <CurrentUserContent userId={userId}>{children}</CurrentUserContent>
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
+  );
+};
+
+/**
+ * The public layer: rendered only on the public route (the old
+ * query's gate, kept inside the layer as its `enabled` prop). Its
+ * boundary's fallback settles the rest of the decision with the
+ * thrown error in hand — an authenticated recipe in hand still
+ * renders its form, and only the final public branch reads the
+ * error, for the notFound-vs-unavailable discrimination.
+ */
+const PublicLayer = ({
+  enabled,
+  recipeId,
+  slug,
+  shareToken,
+  viewerKey,
+  loadingFallback,
+  children,
+}: {
+  enabled: boolean;
+  recipeId: string;
+  slug?: string;
+  shareToken?: string;
+  viewerKey: string;
+  loadingFallback: ReactNode;
+  children: ReactNode;
+}) => {
+  const parent = useContext(RecipeLayerContext);
+  if (!enabled) {
+    return <>{children}</>;
+  }
+  return (
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={(_retry, error) => (
+            <RecipeLayerContext.Provider
+              value={{...parent, publicData: undefined, publicError: error}}
+            >
+              {children}
+            </RecipeLayerContext.Provider>
+          )}
+        >
+          <Suspense fallback={loadingFallback}>
+            <PublicRecipeContent
+              recipeId={recipeId}
+              slug={slug}
+              shareToken={shareToken}
+              viewerKey={viewerKey}
+            >
+              {children}
+            </PublicRecipeContent>
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
+  );
+};
+
+/**
+ * The authenticated layer: rendered only with a session (the old
+ * query's gate, kept inside the layer). Its boundary's fallback
+ * runs the decision with the thrown error in hand — the #885
+ * discrimination decides what it means — and the boundary's retry
+ * refetches the failed read on remount.
+ */
+const AuthedLayer = ({
+  enabled,
+  recipeId,
+  shareToken,
+  loadingFallback,
+  children,
+}: {
+  enabled: boolean;
+  recipeId: string;
+  shareToken?: string;
+  loadingFallback: ReactNode;
+  children: ReactNode;
+}) => {
+  const parent = useContext(RecipeLayerContext);
+  if (!enabled) {
+    return <>{children}</>;
+  }
+  return (
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary
+          onReset={reset}
+          fallback={(retry, error) => (
+            <RecipeLayerContext.Provider
+              value={{...parent, authedData: undefined, authedError: error}}
+            >
+              <AuthedRetryContext.Provider value={retry}>
+                {children}
+              </AuthedRetryContext.Provider>
+            </RecipeLayerContext.Provider>
+          )}
+        >
+          <Suspense fallback={loadingFallback}>
+            <AuthedRecipeContent recipeId={recipeId} shareToken={shareToken}>
+              {children}
+            </AuthedRecipeContent>
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
+  );
+};
+
+/** The boundary retry for a failed authenticated read, when the
+ * decision below is rendered from the authed layer's error
+ * fallback: the decision's retry must clear the caught error and
+ * remount the read (its `onRetryAuthDecision` prop), which a plain
+ * refetch cannot do while the boundary is holding the error. */
+const AuthedRetryContext = createContext<(() => void) | null>(null);
+
+/**
+ * The versions layer (owner branch): while the version list is in
+ * flight — and if it fails — the owner form renders with the
+ * pre-conversion pending/failed states (an empty version list),
+ * exactly as the old gated query's defaults presented. Both
+ * fallbacks provide that empty list and render the same children
+ * (the version-detail layer and the owner section below it).
+ */
+const VersionsLayer = ({
+  recipeId,
+  children,
+}: {
+  recipeId: string;
+  children: ReactNode;
+}) => {
+  const parent = useContext(OwnerLayerContext);
+  const fallback = (
+    <OwnerLayerContext.Provider value={{...parent, versions: []}}>
+      {children}
+    </OwnerLayerContext.Provider>
+  );
+  return (
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary onReset={reset} fallback={() => fallback}>
+          <Suspense fallback={fallback}>
+            <VersionsContent recipeId={recipeId}>{children}</VersionsContent>
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
+  );
+};
+
+/**
+ * The alternate-version layer (owner branch): rendered only when
+ * viewing an alternate version (the old query's gate, kept inside
+ * the layer). While it is in flight — and if it fails — the owner
+ * form renders the unmerged recipe, as the old gated query's
+ * defaults presented.
+ */
+const VersionDetailLayer = ({
+  enabled,
+  recipeId,
+  versionId,
+  children,
+}: {
+  enabled: boolean;
+  recipeId: string;
+  versionId: string;
+  children: ReactNode;
+}) => {
+  const parent = useContext(OwnerLayerContext);
+  if (!enabled) {
+    return <>{children}</>;
+  }
+  const fallback = (
+    <OwnerLayerContext.Provider value={{...parent, versionDetail: undefined}}>
+      {children}
+    </OwnerLayerContext.Provider>
+  );
+  return (
+    <QueryErrorResetBoundary>
+      {({reset}) => (
+        <QueryErrorBoundary onReset={reset} fallback={() => fallback}>
+          <Suspense fallback={fallback}>
+            <VersionDetailContent recipeId={recipeId} versionId={versionId}>
+              {children}
+            </VersionDetailContent>
+          </Suspense>
+        </QueryErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
+  );
+};
+
+/**
+ * The owner section, fed by the owner layers' settled values: the
+ * (possibly version-merged) displayed recipe over the version list
+ * the layers settled on.
+ */
+const OwnerSectionFromLayers = ({
+  recipe,
+  publicRecipe,
+  servings,
+  onServingsChange,
+  onSelectVersion,
+}: {
+  recipe: RecipeDetail;
+  publicRecipe: PublicRecipeDetail | null;
+  servings: number | null;
+  onServingsChange: (servings: number | null) => void;
+  onSelectVersion: (versionId: string) => void;
+}) => {
+  const {versions, versionDetail} = useContext(OwnerLayerContext);
+  return (
+    <OwnerRecipeSection
+      recipe={recipe}
+      displayRecipe={
+        versionDetail
+          ? mergeVersionIntoRecipe(recipe, versionDetail)
+          : recipe
+      }
+      versions={versions}
+      publicRecipe={publicRecipe}
+      servings={servings}
+      onServingsChange={onServingsChange}
+      onSelectVersion={onSelectVersion}
     />
   );
 };
@@ -591,93 +928,22 @@ const RecipeDecision = ({
   // states (an empty version list, the unmerged recipe), exactly as
   // the old gated queries' defaults presented.
   if (isOwner && authedRecipe) {
-    const renderOwnerWithVersionDetail = (
-      versions: RecipeVersionSummary[],
-    ): ReactNode => {
-      if (!viewingAlternateVersion) {
-        return (
-          <OwnerRecipeSection
+    return withHead(
+      <VersionsLayer recipeId={recipeId}>
+        <VersionDetailLayer
+          enabled={viewingAlternateVersion}
+          recipeId={recipeId}
+          versionId={activeVersionId}
+        >
+          <OwnerSectionFromLayers
             recipe={authedRecipe}
-            displayRecipe={authedRecipe}
-            versions={versions}
             publicRecipe={publicData?.recipe ?? null}
             servings={servings}
             onServingsChange={onServingsChange}
             onSelectVersion={onSelectVersion}
           />
-        );
-      }
-      return (
-        <QueryErrorResetBoundary>
-          {({reset}) => (
-            <QueryErrorBoundary
-              onReset={reset}
-              fallback={() => (
-                <OwnerRecipeSection
-                  recipe={authedRecipe}
-                  displayRecipe={authedRecipe}
-                  versions={versions}
-                  publicRecipe={publicData?.recipe ?? null}
-                  servings={servings}
-                  onServingsChange={onServingsChange}
-                  onSelectVersion={onSelectVersion}
-                />
-              )}
-            >
-              <Suspense
-                fallback={
-                  <OwnerRecipeSection
-                    recipe={authedRecipe}
-                    displayRecipe={authedRecipe}
-                    versions={versions}
-                    publicRecipe={publicData?.recipe ?? null}
-                    servings={servings}
-                    onServingsChange={onServingsChange}
-                    onSelectVersion={onSelectVersion}
-                  />
-                }
-              >
-                <VersionDetailContent
-                  recipeId={recipeId}
-                  versionId={activeVersionId}
-                >
-                  {versionDetail => (
-                    <OwnerRecipeSection
-                      recipe={authedRecipe}
-                      displayRecipe={
-                        versionDetail
-                          ? mergeVersionIntoRecipe(authedRecipe, versionDetail)
-                          : authedRecipe
-                      }
-                      versions={versions}
-                      publicRecipe={publicData?.recipe ?? null}
-                      servings={servings}
-                      onServingsChange={onServingsChange}
-                      onSelectVersion={onSelectVersion}
-                    />
-                  )}
-                </VersionDetailContent>
-              </Suspense>
-            </QueryErrorBoundary>
-          )}
-        </QueryErrorResetBoundary>
-      );
-    };
-    return withHead(
-      <QueryErrorResetBoundary>
-        {({reset}) => (
-          <QueryErrorBoundary
-            onReset={reset}
-            fallback={() => renderOwnerWithVersionDetail([])}
-          >
-            <Suspense fallback={renderOwnerWithVersionDetail([])}>
-              <VersionsContent recipeId={recipeId}>
-                {versions => renderOwnerWithVersionDetail(versions)}
-              </VersionsContent>
-            </Suspense>
-          </QueryErrorBoundary>
-        )}
-      </QueryErrorResetBoundary>,
+        </VersionDetailLayer>
+      </VersionsLayer>,
     );
   }
 
@@ -764,6 +1030,39 @@ const RecipeDecision = ({
     );
   }
   return <DsRecipeDetailPage state="loading" />;
+};
+
+
+/**
+ * The decision, fed by the layers' context: the settled values the
+ * layers provided (or, from a boundary fallback, the thrown error),
+ * with the boundary retry substituted for the plain refetch when
+ * the decision is being rendered from the authed layer's error
+ * fallback.
+ */
+const RecipeDecisionFromLayers = (
+  props: Omit<
+    RecipeDecisionProps,
+    | 'publicData'
+    | 'publicError'
+    | 'authedData'
+    | 'authedError'
+    | 'currentUserId'
+  >,
+) => {
+  const layers = useContext(RecipeLayerContext);
+  const boundaryRetry = useContext(AuthedRetryContext);
+  return (
+    <RecipeDecision
+      {...props}
+      publicData={layers.publicData}
+      publicError={layers.publicError ?? null}
+      authedData={layers.authedData}
+      authedError={layers.authedError ?? null}
+      currentUserId={layers.currentUserId}
+      onRetryAuthDecision={boundaryRetry ?? props.onRetryAuthDecision}
+    />
+  );
 };
 
 const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
@@ -890,149 +1189,46 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
   const dsState = (state: 'loading' | 'notFound' | 'unavailable') =>
     wrapPublic(<DsRecipeDetailPage state={state} />);
 
-  const renderDecision = (
-    parts: Pick<
-      RecipeDecisionProps,
-      | 'publicData'
-      | 'publicError'
-      | 'authedData'
-      | 'authedError'
-      | 'currentUserId'
-      | 'onRetryAuthDecision'
-    >,
-  ) => (
-    <RecipeDecision
-      publicRoute={publicRoute}
-      recipeId={recipeId}
-      slug={slug}
-      shareToken={shareToken}
-      session={session}
-      servings={servings}
-      onServingsChange={handleServingsChange}
-      selectedVersionId={selectedVersionId}
-      onSelectVersion={handleSelectVersion}
-      {...parts}
-    />
-  );
-
-  // The authenticated layer: rendered only with a session (the old
-  // query's gate, restructured as a conditionally rendered child).
-  // Its boundary's fallback runs the decision with the thrown error
-  // in hand — the #885 discrimination decides what it means — and
-  // the boundary's retry refetches the failed read on remount.
-  const renderAuthedLayer = (
-    currentUserId: string | undefined,
-    publicData: PublicRecipeData | undefined,
-    publicError: Error | null,
-  ): ReactNode => {
-    if (!session) {
-      return renderDecision({
-        currentUserId,
-        publicData,
-        publicError,
-        authedData: undefined,
-        authedError: null,
-        onRetryAuthDecision: retryAuthDecision,
-      });
-    }
-    return (
-      <QueryErrorResetBoundary>
-        {({reset}) => (
-          <QueryErrorBoundary
-            onReset={reset}
-            fallback={(retry, error) =>
-              renderDecision({
-                currentUserId,
-                publicData,
-                publicError,
-                authedData: undefined,
-                authedError: error,
-                onRetryAuthDecision: retry,
-              })
-            }
-          >
-            <Suspense fallback={dsState('loading')}>
-              <AuthedRecipeContent recipeId={recipeId} shareToken={shareToken}>
-                {(data, error) =>
-                  renderDecision({
-                    currentUserId,
-                    publicData,
-                    publicError,
-                    authedData: data,
-                    authedError: error,
-                    onRetryAuthDecision: retryAuthDecision,
-                  })
-                }
-              </AuthedRecipeContent>
-            </Suspense>
-          </QueryErrorBoundary>
-        )}
-      </QueryErrorResetBoundary>
-    );
-  };
-
-  // The public layer: rendered only on the public route (the old
-  // query's gate, restructured the same way). Its boundary's
-  // fallback runs the rest of the decision with the thrown error in
-  // hand — an authenticated recipe in hand still renders its form,
-  // and only the final public branch reads the error, for the
-  // notFound-vs-unavailable discrimination.
-  const renderPublicLayer = (
-    currentUserId: string | undefined,
-  ): ReactNode => {
-    if (!publicRoute) {
-      return renderAuthedLayer(currentUserId, undefined, null);
-    }
-    return (
-      <QueryErrorResetBoundary>
-        {({reset}) => (
-          <QueryErrorBoundary
-            onReset={reset}
-            fallback={(_retry, error) =>
-              renderAuthedLayer(currentUserId, undefined, error)
-            }
-          >
-            <Suspense fallback={dsState('loading')}>
-              <PublicRecipeContent
-                recipeId={recipeId}
-                slug={slug}
-                shareToken={shareToken}
-                viewerKey={viewerKey}
-              >
-                {data => renderAuthedLayer(currentUserId, data, null)}
-              </PublicRecipeContent>
-            </Suspense>
-          </QueryErrorBoundary>
-        )}
-      </QueryErrorResetBoundary>
-    );
-  };
-
-  // The current-user layer (outermost): rendered only with a
-  // session (the old query's gate). Until the app user id resolves,
-  // a signed-in viewer must not settle on the guest form, because
-  // the ownership comparison cannot be made yet (#877) — so the
-  // Suspense fallback is the loading state, as the old
-  // deciding-pending gate presented. A failed lookup settles the
-  // decision with no user id, as the old failed query did.
-  if (!session) {
-    return renderPublicLayer(undefined);
-  }
+  // The decision layers, composed as one static tree of real
+  // components (see RecipeLayerData): the structure is identical
+  // whether or not a session exists and on both routes, so a
+  // session arriving mid-load switches the current-user layer from
+  // pass-through to fetching in place instead of reparenting the
+  // suspended public layer beneath it.
   return (
-    <QueryErrorResetBoundary>
-      {({reset}) => (
-        <QueryErrorBoundary
-          onReset={reset}
-          fallback={() => renderPublicLayer(undefined)}
+    <CurrentUserLayer
+      userId={session?.user.id}
+      loadingFallback={dsState('loading')}
+    >
+      <PublicLayer
+        enabled={publicRoute}
+        recipeId={recipeId}
+        slug={slug}
+        shareToken={shareToken}
+        viewerKey={viewerKey}
+        loadingFallback={dsState('loading')}
+      >
+        <AuthedLayer
+          enabled={Boolean(session)}
+          recipeId={recipeId}
+          shareToken={shareToken}
+          loadingFallback={dsState('loading')}
         >
-          <Suspense fallback={dsState('loading')}>
-            <CurrentUserContent userId={session.user.id}>
-              {data => renderPublicLayer(data?.id)}
-            </CurrentUserContent>
-          </Suspense>
-        </QueryErrorBoundary>
-      )}
-    </QueryErrorResetBoundary>
+          <RecipeDecisionFromLayers
+            publicRoute={publicRoute}
+            recipeId={recipeId}
+            slug={slug}
+            shareToken={shareToken}
+            session={session}
+            servings={servings}
+            onServingsChange={handleServingsChange}
+            selectedVersionId={selectedVersionId}
+            onSelectVersion={handleSelectVersion}
+            onRetryAuthDecision={retryAuthDecision}
+          />
+        </AuthedLayer>
+      </PublicLayer>
+    </CurrentUserLayer>
   );
 };
 
