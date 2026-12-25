@@ -809,7 +809,12 @@ const RecipeDecision = ({
       return;
     }
     previousSessionUserId.current = sessionUserId;
-    if (sessionUserId && authedError !== null) {
+    // No session-id guard: on sign-out the authed layer unmounts
+    // its content, so the recipe query has no active observer and
+    // refetchQueries is a no-op for it; a session arriving or
+    // changing is the only change that can reach this with an
+    // active query.
+    if (authedError !== null) {
       void queryClient.refetchQueries({
         queryKey: queryKeys.recipe(recipeId),
       });
