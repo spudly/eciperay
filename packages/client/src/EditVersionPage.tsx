@@ -20,9 +20,25 @@ import type {FC, ReactNode} from 'react';
  * ScreenContainer, Text, and TextLink from @spudly/ui/widgets (the same
  * split RecipeFormPage, #1017 / PR #1413, and RecipeDetailPage, #1016, use).
  * This is the page's ONLY host module, in @eciperay/client, so web's wrapper
- * and native's EditVersionScreen both render it from there. Behavior is
- * exactly the DS page's.
+ * and native's EditVersionScreen both render it from there.
  */
+
+/**
+ * Host lint adaptation (the #1017/#1018 fix-round pattern): the page's copy
+ * lives in this `pageCopy` object instead of JSX literals, and the import
+ * banner rides Alert's `message` prop instead of raw-text children —
+ * rendering and behavior are exactly the DS page's.
+ */
+const pageCopy = {
+  heading: (versionNumber: number) => `Edit Draft (v${versionNumber})`,
+  importBanner: (versionNumber: number, parentVersionNumber: number) =>
+    `Editing draft (v${versionNumber}) based on imported v${parentVersionNumber}.`,
+  notEditableLabel: 'This version can no longer be edited.',
+  backLabel: 'Back to recipe',
+  editNameLabel: 'Edit name (optional)',
+  editNameHint:
+    'For version history only — this name is not part of the public recipe.',
+};
 
 export type EditVersionPageProps = {
   /** The page footer data (#410): one footer object supplied by the host; see BigFooter. */
@@ -72,8 +88,11 @@ export type EditVersionPageProps = {
  * "Edit Draft (vN)" heading, the imported-draft banner, and the
  * host-composed change summary around the recipe form
  * (RecipeFormPage, rendered by the app host as this page's
- * children — the shell/body split the app screens have). The app
- * screen keeps the version + parent queries and the save
+ * children — the shell/body split the app screens have).
+ */
+
+/**
+ * The app screen keeps the version + parent queries and the save
  * mutation. Mirrors the app's EditVersionView shell, including
  * its not-editable state: the error line and the optional back
  * link render instead of the children (the locked version's form
@@ -96,8 +115,10 @@ export const EditVersionPage: FC<EditVersionPageProps> = (props) => {
     return (
       <BigFooterShell footer={props.footer}>
         <ScreenContainer>
-          <Text variant="error">This version can no longer be edited.</Text>
-          {backHref ? <TextLink href={backHref}>Back to recipe</TextLink> : null}
+          <Text variant="error">{pageCopy.notEditableLabel}</Text>
+          {backHref ? (
+            <TextLink href={backHref}>{pageCopy.backLabel}</TextLink>
+          ) : null}
         </ScreenContainer>
       </BigFooterShell>
     );
@@ -106,25 +127,24 @@ export const EditVersionPage: FC<EditVersionPageProps> = (props) => {
   return (
     <BigFooterShell footer={props.footer} scrollMode="content">
       <ScreenContainer>
-        <Text variant="heading">{`Edit Draft (v${versionNumber})`}</Text>
+        <Text variant="heading">{pageCopy.heading(versionNumber)}</Text>
         {showImportBanner && parentVersionNumber !== undefined ? (
-          <Alert severity="info">
-            {`Editing draft (v${versionNumber}) based on imported v${parentVersionNumber}.`}
-          </Alert>
+          <Alert
+            severity="info"
+            message={pageCopy.importBanner(versionNumber, parentVersionNumber)}
+          />
         ) : null}
         {changeSummary ? <Text variant="hint">{changeSummary}</Text> : null}
         {onEditNameChange ? (
           <>
             <TextField
               id="edit-version-name"
-              label="Edit name (optional)"
-              accessibilityLabel="Edit name (optional)"
+              label={pageCopy.editNameLabel}
+              accessibilityLabel={pageCopy.editNameLabel}
               value={editName ?? ''}
               onChangeText={onEditNameChange}
             />
-            <Text variant="hint">
-              For version history only — this name is not part of the public recipe.
-            </Text>
+            <Text variant="hint">{pageCopy.editNameHint}</Text>
           </>
         ) : null}
         {children}
