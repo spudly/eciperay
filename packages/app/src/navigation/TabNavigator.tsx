@@ -49,6 +49,7 @@ import {eciperay} from '../lib/api';
 import {POSTHOG_KEY} from '../lib/env';
 
 import {deriveShellSurface, shellTabs, type ShellTabState} from './navShell';
+import {useRecipeDetailFavorite} from './useRecipeDetailFavorite';
 import type {
   AddStackParamList,
   MealsStackParamList,
@@ -240,6 +241,18 @@ export const TabNavigator = () => {
   const surface = deriveShellSurface(tabState);
   const tabs = shellTabs(showFeedbackTab);
 
+  // Recipe detail slim-bar favorite (#881): on a RecipeDetail
+  // drill the contextual header carries a favorite action for
+  // THAT recipe — the saved-state plumbing lives in
+  // useRecipeDetailFavorite; a signed-out viewer's press goes to
+  // the sign-in stack instead of saving.
+  const detailRecipeId = surface.detailRecipeId;
+  const favorite = useRecipeDetailFavorite(detailRecipeId, () => {
+    navigation.dispatch(
+      CommonActions.navigate({name: 'Auth', params: {screen: 'SignIn'}}),
+    );
+  });
+
   const onTabSelect = (tabId: string) => {
     navigation.dispatch(
       CommonActions.navigate({name: 'Main', params: {screen: tabId}}),
@@ -319,7 +332,21 @@ export const TabNavigator = () => {
       tabBar={tabBar}
       contextualHeader={
         surface.drillTitle
-          ? {title: surface.drillTitle, back: {onPress: onDrillBack}}
+          ? {
+              title: surface.drillTitle,
+              back: {onPress: onDrillBack},
+              // The favorite action rides only on RecipeDetail
+              // (#881): other drills keep their in-page actions,
+              // per the navShell contract note.
+              ...(detailRecipeId
+                ? {
+                    favorite: {
+                      isFavorite: favorite.isFavorite,
+                      onPress: favorite.onPress,
+                    },
+                  }
+                : null),
+            }
           : undefined
       }
       contentKey="tabs"
