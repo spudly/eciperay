@@ -1,4 +1,5 @@
 import {fireEvent, screen} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import {renderWithProviders} from './test/pageTestUtils.js';
 import {eciperayFooterFixture} from './importUrlFixtures.js';
@@ -68,6 +69,55 @@ describe('ImportUrlPage', () => {
     expect(onUrlChange).toHaveBeenCalledWith('https://example.com/other');
     fireEvent.click(screen.getByRole('button', {name: 'Import'}));
     expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  test('submits through onSubmit when Enter is pressed in the URL field', async () => {
+    const onSubmit = jest.fn();
+    await renderWithProviders(
+      <ImportUrlPage
+        url="https://example.com/recipe"
+        onUrlChange={() => { /* noop */ }}
+        onSubmit={onSubmit}
+      />,
+    );
+    await userEvent.type(
+      screen.getByPlaceholderText('https://example.com/recipe'),
+      '{enter}',
+    );
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  test('does not submit on Enter with a blank URL', async () => {
+    const onSubmit = jest.fn();
+    await renderWithProviders(
+      <ImportUrlPage
+        url=""
+        onUrlChange={() => { /* noop */ }}
+        onSubmit={onSubmit}
+      />,
+    );
+    await userEvent.type(
+      screen.getByPlaceholderText('https://example.com/recipe'),
+      '{enter}',
+    );
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  test('does not submit on Enter while an import is loading', async () => {
+    const onSubmit = jest.fn();
+    await renderWithProviders(
+      <ImportUrlPage
+        loading
+        url="https://example.com/recipe"
+        onUrlChange={() => { /* noop */ }}
+        onSubmit={onSubmit}
+      />,
+    );
+    await userEvent.type(
+      screen.getByPlaceholderText('https://example.com/recipe'),
+      '{enter}',
+    );
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   test('shows the loading label while an import is in flight', async () => {
