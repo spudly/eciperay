@@ -1107,3 +1107,70 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe('RecipeDetailPage layer error fallbacks (#1229 coverage)', () => {
+  test('serves the signed-in guest form when the current-user read fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    server.use(
+      http.get('http://localhost:8080/api/auth/me', () =>
+        HttpResponse.json({error: 'Server exploded'}, {status: 500}),
+      ),
+    );
+    await renderDetailAt('/recipes/recipe-uuid-1/test-recipe');
+    // Ownership cannot be resolved without the app user id, so the
+    // decision settles on the signed-in guest form (no owner actions).
+    expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', {name: 'Edit'}),
+    ).not.toBeInTheDocument();
+  });
+
+  test('renders the owner form with an empty history when the versions read fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    server.use(
+      http.get('http://localhost:8080/api/recipes/:id/versions', () =>
+        HttpResponse.json({error: 'Server exploded'}, {status: 500}),
+      ),
+    );
+    await renderDetailAt('/recipes/recipe-uuid-1');
+    expect(
+      await screen.findByRole('link', {name: 'Edit'}),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+  });
+
+  test('renders the owner form unmerged when the alternate-version read fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    server.use(
+      http.get('http://localhost:8080/api/recipes/:id/versions', () =>
+        HttpResponse.json([
+          makeRecipeVersionSummary(),
+          makeRecipeVersionSummary({
+            id: 'version-uuid-2',
+            versionNumber: 2,
+            derivedRole: 'archived',
+            title: 'Older version',
+          }),
+        ]),
+      ),
+      http.get(
+        'http://localhost:8080/api/recipes/:id/versions/:versionId',
+        () => HttpResponse.json({error: 'Server exploded'}, {status: 500}),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route path="/recipes/:recipeId" element={<RecipeDetailPage />} />
+        <Route
+          path="/recipes/:recipeId/:slug"
+          element={<RecipeDetailPage />}
+        />
+      </Routes>,
+      {route: '/recipes/recipe-uuid-1?versionId=version-uuid-2'},
+    );
+    expect(
+      await screen.findByRole('link', {name: 'Edit'}),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+  });
+});

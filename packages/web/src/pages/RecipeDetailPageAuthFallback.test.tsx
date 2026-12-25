@@ -6,7 +6,11 @@ import {vi} from 'vitest';
 
 import {makeRecipeDetail} from '../test/fixtures/recipe.js';
 import {server} from '../test/msw/server.js';
-import {renderWithProviders} from '../test/testUtils.js';
+import {makeQueryClient, renderWithProviders} from '../test/testUtils.js';
+import {queryKeys} from '@eciperay/client';
+import {QueryClient} from '@tanstack/react-query';
+
+import {eciperay} from '../lib/api.js';
 
 import {RecipeDetailPage} from './RecipeDetailPage.js';
 
@@ -252,5 +256,142 @@ describe('RecipeDetailPage authenticated-fetch fallback (#885)', () => {
     expect(
       await screen.findByRole('link', {name: 'Edit'}, {timeout: 5000}),
     ).toBeInTheDocument();
+  });
+});
+
+describe('RecipeDetailPage session-change refetch (#1229 coverage)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test('re-runs the authenticated fetch on session change while the decision stays mounted', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let authedFails = true;
+    let authedFetches = 0;
+    let meId = 'user-1';
+    server.use(
+      publicRecipeHandler,
+      http.get(`${API}/api/auth/me`, () =>
+        HttpResponse.json({
+          id: meId,
+          supabaseUid: meId,
+          email: 'test@example.com',
+          displayName: 'Test User',
+          isAdmin: false,
+          createdAt: '2024-01-01T00:00:00.000Z',
+        }),
+      ),
+      http.get(`${API}/api/recipes/:id`, ({params}) => {
+        authedFetches += 1;
+        if (authedFails) {
+          return HttpResponse.json(
+            {error: 'Server exploded'},
+            {status: 500},
+          );
+        }
+        return HttpResponse.json({
+          ...makeRecipeDetail({
+            id: params['id'] as string,
+            userId: 'user-2',
+          }),
+          communityRating: null,
+          viewerRating: null,
+          viewerRatingIsStale: false,
+        });
+      }),
+    );
+    mockUseAuth.mockReturnValue(sessionFor('user-1'));
+    const queryClient = makeQueryClient();
+    // Pre-seed the new session's current-user read so the decision
+    // does not unmount behind the current-user layer's Suspense
+    // fallback when the session flips — the session-change effect
+    // under test lives in the mounted decision.
+    queryClient.setQueryData(queryKeys.currentUser('user-2'), {
+      id: 'user-2',
+      supabaseUid: 'user-2',
+      email: 'test@example.com',
+      displayName: 'Test User',
+      isAdmin: false,
+      createdAt: '2024-01-01T00:00:00.000Z',
+    });
+    const view = await renderWithProviders(
+      <Routes>
+        <Route path="/recipe/:id/:slug" element={<RecipeDetailPage />} />
+      </Routes>,
+      {
+        route: '/recipe/recipe-uuid-1/test-recipe',
+        withAuth: false,
+        queryClient,
+      },
+    );
+    expect(
+      await screen.findByText('Something went wrong'),
+    ).toBeInTheDocument();
+    const fetchesBeforeFlip = authedFetches;
+
+    authedFails = false;
+    meId = 'user-2';
+    mockUseAuth.mockReturnValue(sessionFor('user-2'));
+    view.rerender(
+      <Routes>
+        <Route path="/recipe/:id/:slug" element={<RecipeDetailPage />} />
+      </Routes>,
+    );
+
+    expect(
+      await screen.findByRole('link', {name: 'Edit'}, {timeout: 5000}),
+    ).toBeInTheDocument();
+    expect(authedFetches).toBeGreaterThan(fetchesBeforeFlip);
+  });
+
+  test('runs the up-front current-user prefetch when its cache entry is stale', async () => {
+    const meSpy = vi
+      .spyOn(eciperay.auth, 'me')
+      .mockResolvedValue({
+        id: 'user-1',
+        supabaseUid: 'user-1',
+        email: 'test@example.com',
+        displayName: 'Test User',
+        isAdmin: false,
+        createdAt: '2024-01-01T00:00:00.000Z',
+      } as never);
+    try {
+      server.use(publicRecipeHandler, authedRecipeHandler('user-1'));
+      mockUseAuth.mockReturnValue(sessionFor('user-1'));
+      // A staleTime-0 client: the seeded current-user entry is stale
+      // at mount, so the unified page's up-front prefetch (not just
+      // the layer's own read) must execute its queryFn.
+      const queryClient = new QueryClient({
+        defaultOptions: {
+          queries: {retry: false, gcTime: 60_000, staleTime: 0},
+        },
+      });
+      queryClient.setQueryData(queryKeys.currentUser('user-1'), {
+        id: 'user-1',
+        supabaseUid: 'user-1',
+        email: 'test@example.com',
+        displayName: 'Test User',
+        isAdmin: false,
+        createdAt: '2024-01-01T00:00:00.000Z',
+      });
+      await renderWithProviders(
+        <Routes>
+          <Route path="/recipe/:id/:slug" element={<RecipeDetailPage />} />
+        </Routes>,
+        {
+          route: '/recipe/recipe-uuid-1/test-recipe',
+          withAuth: false,
+          queryClient,
+        },
+      );
+      expect(
+        await screen.findByRole('link', {name: 'Edit'}, {timeout: 5000}),
+      ).toBeInTheDocument();
+      await waitFor(() => {
+        expect(meSpy).toHaveBeenCalled();
+      });
+    } finally {
+      meSpy.mockRestore();
+    }
   });
 });

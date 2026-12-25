@@ -1494,3 +1494,54 @@ describe('RecipeDetailHost (#798 tranche A)', () => {
     });
   });
 });
+
+describe('RecipeDetailHost layer error fallbacks (#1229 coverage)', () => {
+  test('renders the page with an empty cook history when the cook-logs read fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    server.use(
+      http.get(
+        'http://localhost:8080/api/recipes/:id/versions/:versionId/cooks',
+        () => HttpResponse.json({error: 'Server exploded'}, {status: 500}),
+      ),
+    );
+    await renderHost();
+    expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+    expect(
+      await screen.findByText(/No cooks logged yet/),
+    ).toBeInTheDocument();
+  });
+
+  test('renders the nutrition section unavailable when the nutrition read fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    server.use(
+      http.get('http://localhost:8080/api/recipes/:id/ai/nutrition', () =>
+        HttpResponse.json({error: 'Server exploded'}, {status: 500}),
+      ),
+    );
+    await renderHost();
+    expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Nutrition is not available yet.'),
+    ).toBeInTheDocument();
+  });
+
+  test('renders the page with an empty substitutions section when the lookup fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    server.use(
+      http.get(
+        'http://localhost:8080/api/recipes/:id/ai/substitutions',
+        () => HttpResponse.json({error: 'Server exploded'}, {status: 500}),
+      ),
+    );
+    await renderHost();
+    expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+    await userEvent.click(screen.getByText(/2 cups Flour/));
+    // The failed lookup settles the section empty: the page stays up
+    // and no suggestions render.
+    await waitFor(() => {
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Soy sauce, Miso')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Substitutions/)).not.toBeInTheDocument();
+  });
+});
