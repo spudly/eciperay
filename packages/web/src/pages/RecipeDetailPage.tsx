@@ -51,6 +51,8 @@ import {eciperay} from '../lib/api.js';
 import {useDocumentOrigin} from '../lib/documentOrigin.js';
 import {recipeViewHistoryStorage} from '../lib/recipeViewHistoryStorage.js';
 
+import {useSuspenseWake} from '../lib/useSuspenseWake.js';
+
 import {RecipeDetailHost} from './RecipeDetailHost.js';
 import {RecipeGuestHost} from './RecipeGuestHost.js';
 
@@ -399,6 +401,7 @@ const CurrentUserLayer = ({
   children: ReactNode;
 }) => {
   const parent = useContext(RecipeLayerContext);
+  const wakeKey = useSuspenseWake(userId ? queryKeys.currentUser(userId) : undefined);
   if (!userId) {
     return <>{children}</>;
   }
@@ -415,7 +418,7 @@ const CurrentUserLayer = ({
             </RecipeLayerContext.Provider>
           )}
         >
-          <Suspense fallback={loadingFallback}>
+          <Suspense key={wakeKey} fallback={loadingFallback}>
             <CurrentUserContent userId={userId}>{children}</CurrentUserContent>
           </Suspense>
         </QueryErrorBoundary>
@@ -450,6 +453,12 @@ const PublicLayer = ({
   children: ReactNode;
 }) => {
   const parent = useContext(RecipeLayerContext);
+  const wakeKey = useSuspenseWake(
+    enabled
+      ? [...queryKeys.publicRecipe(recipeId, slug, shareToken), viewerKey]
+      : undefined,
+    true,
+  );
   if (!enabled) {
     return <>{children}</>;
   }
@@ -466,7 +475,7 @@ const PublicLayer = ({
             </RecipeLayerContext.Provider>
           )}
         >
-          <Suspense fallback={loadingFallback}>
+          <Suspense key={wakeKey} fallback={loadingFallback}>
             <PublicRecipeContent
               recipeId={recipeId}
               slug={slug}
@@ -503,6 +512,7 @@ const AuthedLayer = ({
   children: ReactNode;
 }) => {
   const parent = useContext(RecipeLayerContext);
+  const wakeKey = useSuspenseWake(enabled ? queryKeys.recipe(recipeId) : undefined);
   if (!enabled) {
     return <>{children}</>;
   }
@@ -521,7 +531,7 @@ const AuthedLayer = ({
             </RecipeLayerContext.Provider>
           )}
         >
-          <Suspense fallback={loadingFallback}>
+          <Suspense key={wakeKey} fallback={loadingFallback}>
             <AuthedRecipeContent recipeId={recipeId} shareToken={shareToken}>
               {children}
             </AuthedRecipeContent>
@@ -555,6 +565,7 @@ const VersionsLayer = ({
   children: ReactNode;
 }) => {
   const parent = useContext(OwnerLayerContext);
+  const wakeKey = useSuspenseWake(queryKeys.versions(recipeId));
   const fallback = (
     <OwnerLayerContext.Provider value={{...parent, versions: []}}>
       {children}
@@ -564,7 +575,7 @@ const VersionsLayer = ({
     <QueryErrorResetBoundary>
       {({reset}) => (
         <QueryErrorBoundary onReset={reset} fallback={() => fallback}>
-          <Suspense fallback={fallback}>
+          <Suspense key={wakeKey} fallback={fallback}>
             <VersionsContent recipeId={recipeId}>{children}</VersionsContent>
           </Suspense>
         </QueryErrorBoundary>
@@ -592,6 +603,9 @@ const VersionDetailLayer = ({
   children: ReactNode;
 }) => {
   const parent = useContext(OwnerLayerContext);
+  const wakeKey = useSuspenseWake(
+    enabled ? queryKeys.version(recipeId, versionId) : undefined,
+  );
   if (!enabled) {
     return <>{children}</>;
   }
@@ -604,7 +618,7 @@ const VersionDetailLayer = ({
     <QueryErrorResetBoundary>
       {({reset}) => (
         <QueryErrorBoundary onReset={reset} fallback={() => fallback}>
-          <Suspense fallback={fallback}>
+          <Suspense key={wakeKey} fallback={fallback}>
             <VersionDetailContent recipeId={recipeId} versionId={versionId}>
               {children}
             </VersionDetailContent>

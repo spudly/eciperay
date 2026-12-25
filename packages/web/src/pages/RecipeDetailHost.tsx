@@ -58,6 +58,7 @@ import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
 import {eciperay} from '../lib/api.js';
 import {useDocumentOrigin} from '../lib/documentOrigin.js';
 import {printRecipe} from '../lib/printRecipe.js';
+import {useSuspenseWake} from '../lib/useSuspenseWake.js';
 import {recipeViewHistoryStorage} from '../lib/recipeViewHistoryStorage.js';
 import {shareRecipe} from '../lib/shareRecipe.js';
 
@@ -353,6 +354,7 @@ const CurrentUserLayer = ({
   children: ReactNode;
 }) => {
   const parent = useContext(SectionDataContext);
+  const wakeKey = useSuspenseWake(userId ? queryKeys.currentUser(userId) : undefined);
   if (!userId) {
     return <>{children}</>;
   }
@@ -365,7 +367,7 @@ const CurrentUserLayer = ({
     <QueryErrorResetBoundary>
       {({reset}) => (
         <QueryErrorBoundary onReset={reset} fallback={() => fallback}>
-          <Suspense fallback={fallback}>
+          <Suspense key={wakeKey} fallback={fallback}>
             <CurrentUserContent userId={userId}>{children}</CurrentUserContent>
           </Suspense>
         </QueryErrorBoundary>
@@ -387,6 +389,7 @@ const CookLogsLayer = ({
   children: ReactNode;
 }) => {
   const parent = useContext(SectionDataContext);
+  const wakeKey = useSuspenseWake(queryKeys.cookLogs(recipeId, versionId));
   const withLogs = (cookLogs: CookLogs, isLoadingCookLogs: boolean) => (
     <SectionDataContext.Provider value={{...parent, cookLogs, isLoadingCookLogs}}>
       {children}
@@ -399,7 +402,7 @@ const CookLogsLayer = ({
           onReset={reset}
           fallback={() => withLogs([], false)}
         >
-          <Suspense fallback={withLogs([], true)}>
+          <Suspense key={wakeKey} fallback={withLogs([], true)}>
             <CookLogsContent recipeId={recipeId} versionId={versionId}>
               {children}
             </CookLogsContent>
@@ -421,6 +424,7 @@ const NutritionLayer = ({
   children: ReactNode;
 }) => {
   const parent = useContext(SectionDataContext);
+  const wakeKey = useSuspenseWake(queryKeys.nutrition(recipeId));
   const withNutrition = (isLoadingNutrition: boolean) => (
     <SectionDataContext.Provider
       value={{
@@ -440,7 +444,7 @@ const NutritionLayer = ({
           onReset={reset}
           fallback={() => withNutrition(false)}
         >
-          <Suspense fallback={withNutrition(true)}>
+          <Suspense key={wakeKey} fallback={withNutrition(true)}>
             <NutritionContent recipeId={recipeId}>{children}</NutritionContent>
           </Suspense>
         </QueryErrorBoundary>
@@ -466,6 +470,11 @@ const SubstitutionsLayer = ({
   children: ReactNode;
 }) => {
   const parent = useContext(SectionDataContext);
+  const wakeKey = useSuspenseWake(
+    missingNames.length > 0
+      ? [...queryKeys.recipe(recipeId), 'substitutions', missingNames]
+      : undefined,
+  );
   if (missingNames.length === 0) {
     return <>{children}</>;
   }
@@ -483,7 +492,7 @@ const SubstitutionsLayer = ({
           onReset={reset}
           fallback={() => withSubs(false)}
         >
-          <Suspense fallback={withSubs(true)}>
+          <Suspense key={wakeKey} fallback={withSubs(true)}>
             <SubstitutionsContent recipeId={recipeId} missingNames={missingNames}>
               {children}
             </SubstitutionsContent>
