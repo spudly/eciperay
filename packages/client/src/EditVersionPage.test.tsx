@@ -8,14 +8,15 @@ import {EditVersionPage} from './EditVersionPage.js';
 const RECIPE_FORM_LABEL = 'Recipe form';
 
 // Dedicated tests for the migrated EditVersionPage host module
-// (#999, DS #1137; per DS #1103 its own test file): the host
-// renders the DS page view with props passed straight through —
-// the "Edit Draft (vN)" heading, change summary, imported-draft
-// banner, host-composed form in the content slot, and footer when
-// supplied. The edit-name field (#964) renders only when the host
-// supplies its change callback; the not-editable state renders
-// the error and back link instead. Hosts' data fetching and save
-// mutations stay covered by web's and native's host tests.
+// (#999, DS #1137; per DS #1103 its own test file): the host module
+// is the full inlined copy of the DS page, and these tests render
+// that implementation — the "Edit Draft (vN)" heading, change
+// summary, imported-draft banner, host-composed form in the content
+// slot, and footer when supplied. The edit-name field (#964)
+// renders only when the host supplies its change callback; the
+// not-editable state renders the error and back link instead.
+// Hosts' data fetching and save mutations stay covered by web's
+// and native's host tests.
 describe('EditVersionPage', () => {
   test('renders the heading, change summary, banner, and its children', async () => {
     await renderWithProviders(
@@ -75,6 +76,32 @@ describe('EditVersionPage', () => {
         'For version history only — this name is not part of the public recipe.',
       ),
     ).toBeInTheDocument();
+  });
+
+  test('renders the edit-name field empty when no edit name is supplied', async () => {
+    await renderWithProviders(
+      <EditVersionPage
+        versionNumber={2}
+        onEditNameChange={() => { /* noop */ }}
+      >
+        <Text>{RECIPE_FORM_LABEL}</Text>
+      </EditVersionPage>,
+    );
+    expect(screen.getByLabelText('Edit name (optional)')).toHaveValue('');
+  });
+
+  test('renders the not-editable state without a back link when no href is supplied', async () => {
+    await renderWithProviders(
+      <EditVersionPage versionNumber={1} notEditable>
+        <Text>{RECIPE_FORM_LABEL}</Text>
+      </EditVersionPage>,
+    );
+    expect(
+      screen.getByText('This version can no longer be edited.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', {name: 'Back to recipe'}),
+    ).not.toBeInTheDocument();
   });
 
   test('renders the not-editable state instead of its children', async () => {
