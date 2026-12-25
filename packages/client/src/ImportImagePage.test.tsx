@@ -6,8 +6,9 @@ import {ImportImagePage} from './ImportImagePage.js';
 
 // Dedicated tests for the migrated ImportImagePage host module
 // (#1002, DS #1137; per DS #1103 the page has its own test file):
-// the host module renders the DS page view with the props passed
-// straight through — the title, the two pick actions with their
+// the host module is the full inlined copy of the DS page and
+// renders it from the props passed straight through — the title,
+// the two pick actions with their
 // callbacks, the footer when the host supplies one, a host error
 // as the error alert, and the duplicate-override action only
 // when the host supplies its handler. The hosts' picker
