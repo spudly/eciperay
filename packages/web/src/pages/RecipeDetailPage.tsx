@@ -501,10 +501,14 @@ const PublicLayer = ({
 
 /**
  * The authenticated layer: rendered only with a session (the old
- * query's gate, kept inside the layer). Its boundary's fallback
- * runs the decision with the thrown error in hand — the #885
- * discrimination decides what it means — and the boundary's retry
- * refetches the failed read on remount.
+ * query's gate, kept inside the layer). The authed read is a plain
+ * `useQuery` (see AuthedRecipeContent), so it never throws to an
+ * error boundary: it stays committed, renders the loading fallback
+ * while pending, and on settle provides its data — or its error,
+ * for the #885 discrimination in the decision below — through
+ * context. The layer therefore carries no error boundary of its
+ * own; its Suspense boundary still guards the decision subtree
+ * below the content component.
  */
 const AuthedLayer = ({
   enabled,
@@ -519,7 +523,6 @@ const AuthedLayer = ({
   loadingFallback: ReactNode;
   children: ReactNode;
 }) => {
-  const parent = useContext(RecipeLayerContext);
   // A disabled observer on the authed key, held by this committed
   // layer: while the content below suspends before ever committing
   // it has no live observer of its own, so without this observer
@@ -544,41 +547,17 @@ const AuthedLayer = ({
     return <>{children}</>;
   }
   return (
-    <QueryErrorResetBoundary>
-      {({reset}) => (
-        <QueryErrorBoundary
-          onReset={reset}
-          fallback={(retry, error) => (
-            <RecipeLayerContext.Provider
-              value={{...parent, authedData: undefined, authedError: error}}
-            >
-              <AuthedRetryContext.Provider value={retry}>
-                {children}
-              </AuthedRetryContext.Provider>
-            </RecipeLayerContext.Provider>
-          )}
-        >
-          <Suspense key={wakeKey} fallback={loadingFallback}>
-            <AuthedRecipeContent
-              recipeId={recipeId}
-              shareToken={shareToken}
-              loadingFallback={loadingFallback}
-            >
-              {children}
-            </AuthedRecipeContent>
-          </Suspense>
-        </QueryErrorBoundary>
-      )}
-    </QueryErrorResetBoundary>
+    <Suspense key={wakeKey} fallback={loadingFallback}>
+      <AuthedRecipeContent
+        recipeId={recipeId}
+        shareToken={shareToken}
+        loadingFallback={loadingFallback}
+      >
+        {children}
+      </AuthedRecipeContent>
+    </Suspense>
   );
 };
-
-/** The boundary retry for a failed authenticated read, when the
- * decision below is rendered from the authed layer's error
- * fallback: the decision's retry must clear the caught error and
- * remount the read (its `onRetryAuthDecision` prop), which a plain
- * refetch cannot do while the boundary is holding the error. */
-const AuthedRetryContext = createContext<(() => void) | null>(null);
 
 /**
  * The versions layer (owner branch): while the version list is in
@@ -708,15 +687,15 @@ type RecipeDecisionProps = {
   /** The public read's thrown failure, when its boundary caught one. */
   publicError: Error | null;
   /** The authenticated read's settled data, or undefined while it
-   * has none (signed out, or its boundary caught a failure). */
+   * has none (signed out, or its read failed). */
   authedData: AuthedRecipeData | undefined;
-  /** The authenticated read's thrown failure, when its boundary
-   * caught one — the #885 discrimination reads it. */
+  /** The authenticated read's settled failure, when its plain
+   * query settled with one — the #885 discrimination reads it. */
   authedError: Error | null;
   /** The /auth/me app user id, once that read has settled. */
   currentUserId: string | undefined;
-  /** Refetch the decision fetches (the boundary retry, or a plain
-   * refetch of both recipe queries where no boundary is in play). */
+  /** Refetch the decision fetches (a plain refetch of both recipe
+   * queries). */
   onRetryAuthDecision: () => void;
   servings: number | null;
   onServingsChange: (servings: number | null) => void;
@@ -1058,32 +1037,33 @@ const RecipeDecision = ({
     return dsState('notFound');
   }
 
-  // App route, signed-in, no recipe: the authenticated fetch's result
-  // decides, exactly as the pre-unification page behaved. (The 404
-  // case is already handled by the app-route check above, which
-  // returns before the owner/guest branches.)
-  if (!authedRecipe) {
-    return (
-      <RouteErrorView
-        isNotFound={!authedError}
-        action={
-          authedError && !authedErrorIsNotFound
-            ? {label: 'Try again', onPress: onRetryAuthDecision}
-            : undefined
-        }
-      />
-    );
-  }
-  return <DsRecipeDetailPage state="loading" />;
+  // App route, no recipe: the authenticated fetch's result decides,
+  // exactly as the pre-unification page behaved. (The 404 case is
+  // already handled by the app-route check above, which returns
+  // before the owner/guest branches.) This is the only case left:
+  // a present authedRecipe here would have to come with no session
+  // (the owner and signed-in guest branches above both require
+  // one), but the authed layer only provides its data while a
+  // session enables it and the public owner rescue requires a
+  // session too, so no fallthrough past this return is reachable.
+  return (
+    <RouteErrorView
+      isNotFound={!authedError}
+      action={
+        authedError && !authedErrorIsNotFound
+          ? {label: 'Try again', onPress: onRetryAuthDecision}
+          : undefined
+      }
+    />
+  );
 };
 
 
 /**
  * The decision, fed by the layers' context: the settled values the
- * layers provided (or, from a boundary fallback, the thrown error),
- * with the boundary retry substituted for the plain refetch when
- * the decision is being rendered from the authed layer's error
- * fallback.
+ * layers provided (or, from a boundary fallback, the thrown error).
+ * Its retry is the plain refetch — the authed layer's read is a
+ * plain query whose error arrives through context, not a boundary.
  */
 const RecipeDecisionFromLayers = (
   props: Omit<
@@ -1096,7 +1076,6 @@ const RecipeDecisionFromLayers = (
   >,
 ) => {
   const layers = useContext(RecipeLayerContext);
-  const boundaryRetry = useContext(AuthedRetryContext);
   return (
     <RecipeDecision
       {...props}
@@ -1105,7 +1084,6 @@ const RecipeDecisionFromLayers = (
       authedData={layers.authedData}
       authedError={layers.authedError ?? null}
       currentUserId={layers.currentUserId}
-      onRetryAuthDecision={boundaryRetry ?? props.onRetryAuthDecision}
     />
   );
 };

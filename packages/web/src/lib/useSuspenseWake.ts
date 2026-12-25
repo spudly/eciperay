@@ -63,9 +63,12 @@ export const useSuspenseWake = (
     // event ever fires for that settle, so the wake above would
     // never come and the layer would stay on its fallback. Check
     // the cache's current state for the key on subscribe as well.
+    // Look the settled query up by its hash: this effect only runs
+    // when keyHash is non-null, which requires a defined queryKey,
+    // and the hash identifies that key's query exactly.
     const settled = queryClient
       .getQueryCache()
-      .findAll({queryKey: queryKey ?? []})
+      .findAll({queryHash: keyHash})
       .find(query => query.queryHash === keyHash);
     if (
       settled &&
