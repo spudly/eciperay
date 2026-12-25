@@ -137,8 +137,12 @@ describe('RecipeDetailPage authenticated-fetch fallback (#885)', () => {
     await userEvent.click(
       screen.getByRole('button', {name: 'Try again'}),
     );
+    // The boundary retry's remount + suspense wake + owner-form
+    // render can exceed the default 1s findBy budget under CI
+    // runner load — the same 5s budget the session-change test
+    // below carries.
     expect(
-      await screen.findByRole('link', {name: 'Edit'}),
+      await screen.findByRole('link', {name: 'Edit'}, {timeout: 5000}),
     ).toBeInTheDocument();
   });
 

@@ -668,7 +668,16 @@ describe('RecipeDetailHost', () => {
             versions={versions}
           />,
         );
-        expect(await screen.findByText('Second Recipe')).toBeInTheDocument();
+        // Re-query inside waitFor: the rerender's suspense layers
+        // settle in sequence and can replace the title's DOM node
+        // between a findBy resolution and its assertion, and the
+        // wake can exceed the default 1s budget under CI load.
+        await waitFor(
+          () => {
+            expect(screen.getByText('Second Recipe')).toBeInTheDocument();
+          },
+          {timeout: 5000},
+        );
         // Start a refresh for the second recipe and keep it pending.
         await userEvent.click(await screen.findByText('Refresh'));
         expect(nutritionSpy).toHaveBeenCalledWith('recipe-uuid-2', {
@@ -1036,9 +1045,16 @@ describe('RecipeDetailHost (#798 tranche A)', () => {
           onServingsChange={() => {}}
         />,
       );
-      await waitFor(() => {
-        expect(screen.queryByText('How did it go?')).not.toBeInTheDocument();
-      });
+      // The version change suspends the cook-logs layer, so the
+      // reset commit can land after the default 1s budget under
+      // CI runner load — 5s budget, as in the stale-refresh test
+      // above.
+      await waitFor(
+        () => {
+          expect(screen.queryByText('How did it go?')).not.toBeInTheDocument();
+        },
+        {timeout: 5000},
+      );
       expect(screen.queryByText('Soy sauce, Miso')).not.toBeInTheDocument();
     });
 

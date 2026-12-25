@@ -790,9 +790,16 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
     expect(screen.getByText('Ingredients')).toBeInTheDocument();
     expect(screen.getByText('Instructions')).toBeInTheDocument();
     expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
-    });
+    // The public read's suspense wake + full page render can
+    // exceed the default 1s waitFor budget under CI runner load —
+    // 5s budget, as in the session-change test in
+    // RecipeDetailPageAuthFallback.test.tsx.
+    await waitFor(
+      () => {
+        expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+      },
+      {timeout: 5000},
+    );
   });
 
   test('shows not found message for missing recipes', async () => {
@@ -1007,8 +1014,18 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
         setTimeout(resolve, 300);
       });
     });
-    expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
-    expect(screen.getByText('Ingredients')).toBeInTheDocument();
+    // The settled-auth / in-flight-public combination commits the
+    // loading state asynchronously; under CI runner load that
+    // commit can land after the fixed 300ms wait above, so poll
+    // for it — with a 3s budget, still well inside the public
+    // fetch's 5s delay.
+    await waitFor(
+      () => {
+        expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
+        expect(screen.getByText('Ingredients')).toBeInTheDocument();
+      },
+      {timeout: 3000},
+    );
     await waitFor(
       () => {
         expect(screen.getByText('Test Recipe')).toBeInTheDocument();

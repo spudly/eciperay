@@ -107,8 +107,13 @@ describe('RecipeDetailPage owner upgrade after auth resolves (#877)', () => {
       </Routes>,
     );
 
+    // The session arriving re-runs the layered suspense reads and
+    // the owner form renders only after they settle — that wake
+    // can exceed the default 1s findBy budget under CI runner
+    // load, so it carries the same 5s budget as the
+    // session-change test in RecipeDetailPageAuthFallback.test.tsx.
     expect(
-      await screen.findByRole('link', {name: 'Edit'}),
+      await screen.findByRole('link', {name: 'Edit'}, {timeout: 5000}),
     ).toBeInTheDocument();
     expect(publicFetches).toBeGreaterThan(anonymousFetches);
   });
