@@ -6,7 +6,7 @@ import {ImportUrlPage} from './ImportUrlPage.js';
 
 // Dedicated tests for the migrated ImportUrlPage host module
 // (#1005, DS #1137; per DS #1103 its own test file): the host
-// renders the DS page view with props passed straight through —
+// module carries the full inlined page implementation —
 // title and URL field with Import disabled on a blank URL, footer
 // when supplied, a host error as the error alert, edits reported
 // via onUrlChange, the entered URL submitted via onSubmit, and
@@ -68,6 +68,55 @@ describe('ImportUrlPage', () => {
     expect(onUrlChange).toHaveBeenCalledWith('https://example.com/other');
     fireEvent.click(screen.getByRole('button', {name: 'Import'}));
     expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  test('submits through onSubmit when Enter is pressed in the URL field', async () => {
+    const onSubmit = jest.fn();
+    await renderWithProviders(
+      <ImportUrlPage
+        url="https://example.com/recipe"
+        onUrlChange={() => { /* noop */ }}
+        onSubmit={onSubmit}
+      />,
+    );
+    fireEvent.keyDown(
+      screen.getByPlaceholderText('https://example.com/recipe'),
+      {key: 'Enter', code: 'Enter', keyCode: 13},
+    );
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  test('does not submit on Enter with a blank URL', async () => {
+    const onSubmit = jest.fn();
+    await renderWithProviders(
+      <ImportUrlPage
+        url=""
+        onUrlChange={() => { /* noop */ }}
+        onSubmit={onSubmit}
+      />,
+    );
+    fireEvent.keyDown(
+      screen.getByPlaceholderText('https://example.com/recipe'),
+      {key: 'Enter', code: 'Enter', keyCode: 13},
+    );
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  test('does not submit on Enter while an import is loading', async () => {
+    const onSubmit = jest.fn();
+    await renderWithProviders(
+      <ImportUrlPage
+        loading
+        url="https://example.com/recipe"
+        onUrlChange={() => { /* noop */ }}
+        onSubmit={onSubmit}
+      />,
+    );
+    fireEvent.keyDown(
+      screen.getByPlaceholderText('https://example.com/recipe'),
+      {key: 'Enter', code: 'Enter', keyCode: 13},
+    );
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   test('shows the loading label while an import is in flight', async () => {
