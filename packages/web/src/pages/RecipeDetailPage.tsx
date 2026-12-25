@@ -193,8 +193,24 @@ const PublicRecipeContent = ({
 /**
  * The authenticated recipe read: a signed-in viewer's path on both
  * routes, whose result decides owner vs signed-in non-owner.
- * Converted to `useSuspenseQuery` with its #879 image polling
- * interval unchanged.
+ *
+ * This read is NOT a `useSuspenseQuery` (#1229 restructure): its
+ * failure is an input to the decision below (the 404-vs-error
+ * discrimination, #885), not an error view, and a suspense throw
+ * to the layer's error boundary made React log the caught error
+ * on every settle — the test suite's fail-on-console.error guard
+ * trips on that log even though the page renders correctly. So
+ * this layer reads with a plain `useQuery` and suspends manually:
+ * while the fetch is pending it throws the in-flight `fetchQuery`
+ * promise (its rejection swallowed, so React retries the render
+ * instead of propagating an error to the boundary), and once the
+ * query settles it renders the provider with the data — or, on
+ * error, with `authedError` from the query state and no data, so
+ * the decision runs with the error in hand and its retry is the
+ * plain refetch path. The layer's wake now also fires on error
+ * settles (see AuthedLayer), because a component that suspended
+ * before committing has no live observer to receive that ping.
+ * The #879 image polling interval is unchanged.
  */
 const AuthedRecipeContent = ({
   recipeId,
@@ -206,29 +222,27 @@ const AuthedRecipeContent = ({
   children: ReactNode;
 }) => {
   const parent = useContext(RecipeLayerContext);
-  const {data} = useSuspenseQuery({
+  const queryClient = useQueryClient();
+  const queryFn = () => eciperay.recipes.get(recipeId, {shareToken});
+  const {data, error, status} = useQuery({
     queryKey: queryKeys.recipe(recipeId),
-    queryFn: () => eciperay.recipes.get(recipeId, {shareToken}),
+    queryFn,
     // #879: poll for the auto-generated image while it may be in
     // flight (see the public query's note above).
     refetchInterval: query => recipeImageRefetchInterval(query.state.data),
   });
 
-  // A suspense query keeps rendering its cached recipe when a
-  // background refetch fails, but the pre-conversion page read the
-  // settled error alongside the data — the app-route 'refetch 404
-  // over a cached recipe -> not found' branch (and the #885
-  // discrimination) depends on it. A disabled observer on the same
-  // key fetches nothing itself; it only surfaces the shared query's
-  // settled error, passed to the render prop alongside the data
-  // (the MealDetailPage precedent, adapted: here the decision
-  // consumes the error instead of throwing, because it also needs
-  // the cached data for the #825 public-owner rescue).
-  const {error} = useQuery({
-    queryKey: queryKeys.recipe(recipeId),
-    queryFn: () => eciperay.recipes.get(recipeId, {shareToken}),
-    enabled: false,
-  });
+  if (status === 'pending') {
+    // Suspend on the in-flight fetch; swallow its rejection so the
+    // retry render reads the settled error from the query state
+    // above instead of the boundary catching (and React logging) it.
+    throw queryClient
+      .fetchQuery({queryKey: queryKeys.recipe(recipeId), queryFn})
+      .then(
+        () => undefined,
+        () => undefined,
+      );
+  }
 
   return (
     <RecipeLayerContext.Provider
@@ -512,7 +526,26 @@ const AuthedLayer = ({
   children: ReactNode;
 }) => {
   const parent = useContext(RecipeLayerContext);
-  const wakeKey = useSuspenseWake(enabled ? queryKeys.recipe(recipeId) : undefined);
+  // A disabled observer on the authed key, held by this committed
+  // layer: while the content below suspends before ever committing
+  // it has no live observer of its own, so without this observer
+  // the settled cache entry can be garbage-collected before the
+  // retry render reads it (the test client's gcTime-0 made that a
+  // suspend-refetch loop) and the error settle is lost with it.
+  // It fetches nothing itself; it only keeps the entry alive.
+  useQuery({
+    queryKey: queryKeys.recipe(recipeId),
+    queryFn: () => eciperay.recipes.get(recipeId, {shareToken}),
+    enabled: false,
+  });
+  // wakeOnError: the authed content no longer throws its settled
+  // error to this boundary (see AuthedRecipeContent), so an error
+  // settle must wake the suspended layer exactly like the public
+  // layer's does, or the lost-ping case leaves it on the fallback.
+  const wakeKey = useSuspenseWake(
+    enabled ? queryKeys.recipe(recipeId) : undefined,
+    true,
+  );
   if (!enabled) {
     return <>{children}</>;
   }
