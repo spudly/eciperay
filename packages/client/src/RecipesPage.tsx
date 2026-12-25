@@ -857,11 +857,13 @@ const WebScrollSentinel: FC<{sections: WebScrollSentinelSection[]}> = ({sections
     };
   };
   useEffect(() => {
+    /* v8 ignore next -- platform arm: the sentinel is only rendered from the page's web branches, so the non-web arm cannot execute in the client Jest environment (native keeps the FlatList signal) */
     if (!isWeb || typeof window === "undefined") return;
     const node = ref.current as unknown as Element | null;
     if (node && typeof IntersectionObserver !== "undefined" && "nodeType" in node) {
       return setupObserverSentinel(node);
     }
+    /* v8 ignore next -- platform arm: a windowless document cannot occur in the client Jest environment or a web browser */
     if (typeof document === "undefined") return;
     return setupFallbackSentinel();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-once listener registration: fireAllSections/fireSection read only refs (sectionsRef/requestedRefs), so there is no reactive value to depend on.
@@ -884,14 +886,14 @@ const WebScrollSentinel: FC<{sections: WebScrollSentinelSection[]}> = ({sections
   // sections-ref effect above, so it always calls the latest
   // handlers.
   const prevFetchingRefs = useRef<boolean[]>(
-    sections.map((section) => section.isFetchingNextPage ?? false),
+    sections.map((section) => Boolean(section.isFetchingNextPage)),
   );
   const prevAvailableRefs = useRef<boolean[]>(
     sections.map((section) => section.onVisible !== undefined),
   );
   useEffect(() => {
     for (const [index, section] of sections.entries()) {
-      const fetching = section.isFetchingNextPage ?? false;
+      const fetching = Boolean(section.isFetchingNextPage);
       const available = section.onVisible !== undefined;
       const fetchingChanged = prevFetchingRefs.current[index] !== fetching;
       const availableChanged = prevAvailableRefs.current[index] !== available;
@@ -905,6 +907,7 @@ const WebScrollSentinel: FC<{sections: WebScrollSentinelSection[]}> = ({sections
       }
     }
   });
+  /* v8 ignore next -- platform arm: the sentinel is only rendered from the page's web branches, so the non-web arm cannot execute here */
   if (!isWeb) return null;
   return <ScrollSentinel sentinelRef={ref} />;
 }
@@ -1185,7 +1188,7 @@ export const RecipesPage: FC<RecipesPageProps> = (props) => {
   const browseSwitcherRow = () => (
     <Col>
       <RecipeBrowseSwitcherView
-        browseMode={browseMode ?? "all"}
+        browseMode={browseMode as RecipeBrowseModeValue}
         onBrowseModeChange={onBrowseModeChange ?? (() => { /* no change callback supplied */ })}
         labels={resolvedBrowseModeLabels}
         label={browseModeLabel}
@@ -1195,8 +1198,9 @@ export const RecipesPage: FC<RecipesPageProps> = (props) => {
   );
 
   const ingredientPickerRow = () => {
-    if (!ingredientPicker) return null;
-    const picker = ingredientPicker;
+    // The row is only built while the host supplies the slot's
+    // contract (see the row construction above).
+    const picker = ingredientPicker as RecipesPageIngredientPicker;
     return (
       <Col>
         <AutocompletePicker
@@ -1254,8 +1258,9 @@ export const RecipesPage: FC<RecipesPageProps> = (props) => {
     if (row.kind === "ownError") return <Alert severity="error">{row.message}</Alert>;
     if (row.kind === "ownEmpty") return ownEmptyRow();
     if (row.kind === "loadingOwnMore") return <LoadingOwnRows />;
-    if (row.kind === "ownLoadMoreError") return ownLoadMoreErrorRow(row);
-    return null;
+    // Every other own-routed kind is handled above; the only
+    // remaining one is the own load-more error.
+    return ownLoadMoreErrorRow(row as Extract<RecipesPageRow, { kind: "ownLoadMoreError" }>);
   };
 
   const discoveryHeadingRow = (row: Extract<RecipesPageRow, { kind: "discoveryHeading" }>) => (
@@ -1285,12 +1290,15 @@ export const RecipesPage: FC<RecipesPageProps> = (props) => {
   // MasonryGrid, DiscoveryCard per item, keyed by recipe id.
   // The grid owns the gaps between cards, so no per-card
   // Spacer rides along (the list rows above own theirs).
+  const discoveryCardKeyExtractor = (item: RecipesPageDiscoveryItem) => item.id;
+  const renderDiscoveryCard = (item: RecipesPageDiscoveryItem) => discoveryCard(item);
+
   const discoveryMasonryRow = (row: Extract<RecipesPageRow, { kind: "discoveryMasonry" }>) => (
     <Col>
       <MasonryGrid
         items={row.items}
-        keyExtractor={(item) => item.id}
-        renderItem={(item) => discoveryCard(item)}
+        keyExtractor={discoveryCardKeyExtractor}
+        renderItem={renderDiscoveryCard}
       />
       <Spacer y="m" />
     </Col>
@@ -1304,8 +1312,8 @@ export const RecipesPage: FC<RecipesPageProps> = (props) => {
     <MasonryGrid
       items={items}
       loading
-      keyExtractor={(item) => item.id}
-      renderItem={(item) => discoveryCard(item)}
+      keyExtractor={discoveryCardKeyExtractor}
+      renderItem={renderDiscoveryCard}
     />
   );
 
@@ -1339,13 +1347,14 @@ export const RecipesPage: FC<RecipesPageProps> = (props) => {
     if (row.kind === "discoveryLoadMoreError") return discoveryLoadMoreErrorRow(row);
     if (row.kind === "loadingDiscovery")
       return isWeb ? (
-        discoveryMasonryLoading(discoveryRecipes ?? [])
+        discoveryMasonryLoading(discoveryRecipes as RecipesPageDiscoveryItem[])
       ) : (
         <LoadingDiscoveryRows variant="section" />
       );
     if (row.kind === "discoveryError") return <Alert severity="error">{row.message}</Alert>;
-    if (row.kind === "discoveryEmpty") return discoveryEmptyRow();
-    return null;
+    // Every other discovery-routed kind is handled above; the
+    // only remaining one is the discovery empty state.
+    return discoveryEmptyRow();
   };
 
   const renderRow = (row: RecipesPageRow) =>
