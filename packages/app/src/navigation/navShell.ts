@@ -91,7 +91,11 @@ export type ShellTabState = {
     name: string;
     state?: {
       index?: number;
-      routes: {name: string}[];
+      // Route params ride along (#881) so the shell can know WHICH
+      // recipe a RecipeDetail drill is showing — the slim bar's
+      // favorite action is per-recipe. Only `recipeId` is read;
+      // other routes' params stay opaque to the shell.
+      routes: {name: string; params?: {recipeId?: string}}[];
     };
   }[];
 };
@@ -110,6 +114,12 @@ export type ShellSurface = {
   // route below the drill surface in its stack. Null when there is
   // no drill surface to go back from.
   backRouteName: string | null;
+  // The recipe the active drill surface is showing, when it is a
+  // RecipeDetail (#881): the slim bar's favorite action saves and
+  // unsaves THIS recipe, so the shell needs its id, not just its
+  // title. Null on every other surface, and on a RecipeDetail
+  // whose route carries no recipeId param.
+  detailRecipeId: string | null;
 };
 
 // Derive the shell's presentation from the tab navigation state:
@@ -125,6 +135,7 @@ export const deriveShellSurface = (
     presentation: 'standard',
     drillTitle: null,
     backRouteName: null,
+    detailRecipeId: null,
   };
   if (!tabState || tabState.routes.length === 0) {
     return standard;
@@ -152,6 +163,7 @@ export const deriveShellSurface = (
       presentation: 'immersive',
       drillTitle: null,
       backRouteName: null,
+      detailRecipeId: null,
     };
   }
   if (STACK_ROOT_ROUTE_NAMES.has(surface.name) || nestedIndex === 0) {
@@ -162,5 +174,9 @@ export const deriveShellSurface = (
     presentation: 'standard',
     drillTitle: DRILL_TITLES[surface.name] ?? null,
     backRouteName: nested.routes[nestedIndex - 1]?.name ?? null,
+    detailRecipeId:
+      surface.name === 'RecipeDetail'
+        ? (surface.params?.recipeId ?? null)
+        : null,
   };
 };

@@ -61,12 +61,14 @@ describe('deriveShellSurface', () => {
       presentation: 'standard',
       drillTitle: null,
       backRouteName: null,
+      detailRecipeId: null,
     });
     expect(deriveShellSurface({routes: []})).toEqual({
       activeTabId: null,
       presentation: 'standard',
       drillTitle: null,
       backRouteName: null,
+      detailRecipeId: null,
     });
   });
 
@@ -78,6 +80,7 @@ describe('deriveShellSurface', () => {
       presentation: 'standard',
       drillTitle: null,
       backRouteName: null,
+      detailRecipeId: null,
     });
   });
 
@@ -89,6 +92,7 @@ describe('deriveShellSurface', () => {
       presentation: 'standard',
       drillTitle: null,
       backRouteName: null,
+      detailRecipeId: null,
     });
   });
 
@@ -103,6 +107,7 @@ describe('deriveShellSurface', () => {
       presentation: 'standard',
       drillTitle: null,
       backRouteName: null,
+      detailRecipeId: null,
     });
   });
 
@@ -122,6 +127,7 @@ describe('deriveShellSurface', () => {
       presentation: 'standard',
       drillTitle: 'Recipe',
       backRouteName: 'RecipesList',
+      detailRecipeId: null,
     });
   });
 
@@ -141,6 +147,7 @@ describe('deriveShellSurface', () => {
       presentation: 'standard',
       drillTitle: null,
       backRouteName: null,
+      detailRecipeId: null,
     });
   });
 
@@ -159,6 +166,7 @@ describe('deriveShellSurface', () => {
       presentation: 'standard',
       drillTitle: 'Recipe',
       backRouteName: null,
+      detailRecipeId: null,
     });
   });
 
@@ -172,6 +180,7 @@ describe('deriveShellSurface', () => {
       presentation: 'standard',
       drillTitle: null,
       backRouteName: 'RecipesList',
+      detailRecipeId: null,
     });
   });
 
@@ -181,6 +190,7 @@ describe('deriveShellSurface', () => {
       presentation: 'standard',
       drillTitle: null,
       backRouteName: null,
+      detailRecipeId: null,
     });
   });
 
@@ -190,6 +200,7 @@ describe('deriveShellSurface', () => {
       presentation: 'standard',
       drillTitle: null,
       backRouteName: null,
+      detailRecipeId: null,
     });
   });
 
@@ -201,6 +212,7 @@ describe('deriveShellSurface', () => {
       presentation: 'standard',
       drillTitle: 'Recipe',
       backRouteName: 'RecipesList',
+      detailRecipeId: null,
     });
   });
 
@@ -214,7 +226,66 @@ describe('deriveShellSurface', () => {
       presentation: 'standard',
       drillTitle: 'Review Import',
       backRouteName: 'ImportUrl',
+      detailRecipeId: null,
     });
+  });
+
+  it('exposes the recipeId on a RecipeDetail drill (#881)', () => {
+    expect(
+      deriveShellSurface({
+        index: 0,
+        routes: [
+          {
+            name: 'Recipes',
+            state: {
+              index: 1,
+              routes: [
+                {name: 'RecipesList'},
+                {name: 'RecipeDetail', params: {recipeId: 'recipe-1'}},
+              ],
+            },
+          },
+        ],
+      }),
+    ).toEqual({
+      activeTabId: 'Recipes',
+      presentation: 'standard',
+      drillTitle: 'Recipe',
+      backRouteName: 'RecipesList',
+      detailRecipeId: 'recipe-1',
+    });
+  });
+
+  it('gives a RecipeDetail with no recipeId param no detail recipe (#881)', () => {
+    expect(
+      deriveShellSurface(tabState('Recipes', ['RecipesList', 'RecipeDetail'])),
+    ).toEqual({
+      activeTabId: 'Recipes',
+      presentation: 'standard',
+      drillTitle: 'Recipe',
+      backRouteName: 'RecipesList',
+      detailRecipeId: null,
+    });
+  });
+
+  it('does not leak another drill route recipeId into the detail recipe (#881)', () => {
+    expect(
+      deriveShellSurface({
+        index: 0,
+        routes: [
+          {
+            name: 'Recipes',
+            state: {
+              index: 1,
+              routes: [
+                {name: 'RecipesList'},
+                {name: 'EditRecipe', params: {recipeId: 'recipe-1'}},
+              ],
+            },
+          },
+        ],
+      }).detailRecipeId,
+    ).toBeNull();
   });
 
   it.each(['CookingMode', 'MealCookingMode', 'DiscoveryDeck'])(
@@ -227,6 +298,7 @@ describe('deriveShellSurface', () => {
         presentation: 'immersive',
         drillTitle: null,
         backRouteName: null,
+        detailRecipeId: null,
       });
     },
   );
