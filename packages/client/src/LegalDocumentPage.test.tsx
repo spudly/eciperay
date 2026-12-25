@@ -10,8 +10,8 @@ import {LegalDocumentPage} from './LegalDocumentPage.js';
 
 // Dedicated tests for the migrated LegalDocumentPage host
 // module (#1007, DS #1137; per DS #1103 its own test file): the
-// host renders the DS page view with props passed straight
-// through — document title as heading, last-updated line via the
+// host renders its own inlined page implementation — document
+// title as heading, last-updated line via the
 // voice formatter, frame brand/sign-in links with the props'
 // hrefs (a navigating control is a link, never a button),
 // sections in order with paragraph spans (plain, strong, code)
