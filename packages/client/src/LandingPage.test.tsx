@@ -11,7 +11,8 @@ import {LandingPage} from './LandingPage.js';
 
 // Dedicated tests for the migrated LandingPage host module
 // (#1006, DS #1137; per DS #1103 its own test file): the host
-// renders the DS page view with props passed straight through —
+// module is the full inlined copy of the DS page, and renders
+// from props passed straight through —
 // hero title/subtitle, the three CTAs as real anchor links with
 // the props' hrefs (a navigating control is a link, never a
 // button), the three fixed feature slots in order, and footer
