@@ -1,5 +1,26 @@
 # @eciperay/app
 
+## 1.38.1
+
+### Patch Changes
+
+- Updated dependencies [8c320ee]
+- Updated dependencies [236c1c3]
+- Updated dependencies [a5fedff]
+- Updated dependencies [3f1e6fa]
+- Updated dependencies [10fffaa]
+- Updated dependencies [e10112b]
+- Updated dependencies [d7edae1]
+- Updated dependencies [28095ad]
+- Updated dependencies [0b5ec2f]
+- Updated dependencies [6ce3a5a]
+- Updated dependencies [c9d3447]
+- Updated dependencies [1dd5dc4]
+- Updated dependencies [02356d7]
+- Updated dependencies [6b0eed3]
+  - @eciperay/client@1.38.1
+  - @eciperay/types@1.38.1
+
 ## 1.38.0
 
 ### Patch Changes
