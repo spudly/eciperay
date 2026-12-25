@@ -6,7 +6,7 @@ import {ImportUrlPage} from './ImportUrlPage.js';
 
 // Dedicated tests for the migrated ImportUrlPage host module
 // (#1005, DS #1137; per DS #1103 its own test file): the host
-// renders the DS page view with props passed straight through —
+// module carries the full inlined page implementation —
 // title and URL field with Import disabled on a blank URL, footer
 // when supplied, a host error as the error alert, edits reported
 // via onUrlChange, the entered URL submitted via onSubmit, and
