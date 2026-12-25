@@ -455,7 +455,12 @@ describe('RecipeDetailPage', () => {
         ) {
           return {data: undefined, error: 'failed', status: 'error'};
         }
-        return (originalUseQuery as never)(options, ...rest);
+        return (
+          originalUseQuery as (
+            opts: unknown,
+            ...rest: unknown[]
+          ) => unknown
+        )(options, ...rest);
       }) as never);
 
     try {
@@ -481,7 +486,12 @@ describe('RecipeDetailPage', () => {
         ) {
           return {data: undefined, error: null, status: 'success'};
         }
-        return (originalUseQuery as never)(options, ...rest);
+        return (
+          originalUseQuery as (
+            opts: unknown,
+            ...rest: unknown[]
+          ) => unknown
+        )(options, ...rest);
       }) as never);
 
     try {
