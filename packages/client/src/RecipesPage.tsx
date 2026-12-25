@@ -6,8 +6,9 @@
  * (step 5, owned by the design-system repo) and page changes no longer
  * wait on a DS release. This replaces the earlier thin wrapper that
  * re-exported the DS page from @spudly/ui/pages.
- * Dependent modules consumed only through this page's internal
- * scaffolding copied with it: BoundedList and useCatalogPagination
+ * Dependent modules consumed only through this page's internal */
+
+/* * scaffolding copied with it: BoundedList and useCatalogPagination
  * (DS src/pages/shared - internal page scaffolding, not exported
  * from any @spudly/ui subpath).
  * Genuinely reused pieces stay behind the DS exports: RecipeRow
@@ -16,37 +17,31 @@
  * (@spudly/ui/pages), and all widgets (@spudly/ui/widgets).
  */
 /* eslint-disable max-lines -- single cohesive page component (own list, discovery, and filter state in one definition); splitting it would scatter one page across files (#902 T4) */
-import { Fragment, useEffect, useRef } from "react";
-import type { LayoutChangeEvent } from "react-native";
-
-import {BigFooterShell, type BigFooterData} from '@spudly/ui/pages';
-import {Alert} from '@spudly/ui/widgets';
-import {isWeb} from 'tamagui';
-import {CatalogHeader} from '@spudly/ui/views';
-import {DiscoveryCard, type DiscoveryCardAction} from '@spudly/ui/widgets';
-import {EmptyState} from '@spudly/ui/views';
-import {Spacer} from '@spudly/ui/widgets';
-import {ScreenContainer} from '@spudly/ui/widgets';
-import {SectionHeading} from '@spudly/ui/widgets';
-import {LoadingMediaRow} from '@spudly/ui/widgets';
-import {MasonryGrid} from '@spudly/ui/widgets';
-import {ScrollSentinel} from '@spudly/ui/widgets';
-import {Thumbnail} from '@spudly/ui/widgets';
-import {RatingForm} from '@spudly/ui/widgets';
+import {BigFooterShell, RecipeRow} from '@spudly/ui/pages';
+import type {BigFooterData, RecipeBrowseModeLabels, RecipeBrowseModeValue, RecipeRowItem} from '@spudly/ui/pages';
 import {
+  Alert,
   AutocompletePicker,
-  type AutocompletePickerResult,
-  type AutocompletePickerSelectedItem,
+  Col,
+  DiscoveryCard,
+  LoadingMediaRow,
+  MasonryGrid,
+  RatingForm,
+  ScreenContainer,
+  ScrollSentinel,
+  SectionHeading,
+  Spacer,
+  Thumbnail,
 } from '@spudly/ui/widgets';
-import {
-  RecipeBrowseSwitcherView,
-  type RecipeBrowseModeLabels,
-  type RecipeBrowseModeValue,
-} from '@spudly/ui/views';
+import type {AutocompletePickerResult, AutocompletePickerSelectedItem, DiscoveryCardAction} from '@spudly/ui/widgets';
+import {CatalogHeader, EmptyState, RecipeBrowseSwitcherView} from '@spudly/ui/views';
+import {Fragment, useEffect, useRef} from 'react';
+import type {FC, ReactNode} from 'react';
+import type {LayoutChangeEvent} from 'react-native';
+import {isWeb} from 'tamagui';
+
 import {BoundedList} from './BoundedList.js';
-import {RecipeRow, type RecipeRowItem} from '@spudly/ui/pages';
 import {useCatalogPagination} from './useCatalogPagination.js';
-import {Col} from '@spudly/ui/widgets';
 
 /**
  * RecipesPage (#49 pilot; unified in #415): Eciperay's single
@@ -56,8 +51,9 @@ import {Col} from '@spudly/ui/widgets';
  * this view entirely through props: filter values in, change
  * callbacks out, recipe view-models in, press callbacks out.
  * Nothing here imports an app package or fetches anything.
- *
- * Placement: page components live in src/pages and are exported
+ * */
+
+/* * Placement: page components live in src/pages and are exported
  * from the package root (#298) — pages are the package's only
  * exports. This component imports react-native's FlatList
  * (through BoundedList), so the root entry is a react-native
@@ -65,8 +61,9 @@ import {Col} from '@spudly/ui/widgets';
  * must stay importable in plain Node is superseded.
  *
  * Unified browse (#415, companion to eciperay #409): this page
- * REPLACES the pre-#415 RecipesPage contract (a major change).
- * One page renders, in order, on one scroll surface:
+ * REPLACES the pre-#415 RecipesPage contract (a major change). */
+
+/* * One page renders, in order, on one scroll surface:
  * 1. The user's own material — recipes they created plus
  *    recipes shared with them — under the caller-supplied
  *    `ownTitle` heading, with preferred placement (first).
@@ -74,8 +71,9 @@ import {Col} from '@spudly/ui/widgets';
  *    `discoveryTitle` heading, rendered through the same
  *    DiscoveryCard DiscoverPage uses, each card a real link to
  *    the recipe's permalink.
- * The discovery section is host-optional (#512): a host with
- * no discovery feed for a surface omits the discovery props
+ * The discovery section is host-optional (#512): a host with */
+
+/* * no discovery feed for a surface omits the discovery props
  * entirely and the section — heading, loading, error, and
  * empty rows alike — does not render at all.
  * DiscoverPage was removed in #784 once the app adopted this
@@ -83,8 +81,9 @@ import {Col} from '@spudly/ui/widgets';
  *
  * Filtering covers the unified collection through the search
  * query alone (#973 rework): the page renders NO filter UI —
- * the CatalogFiltersBar and its chooser were removed altogether
- * because the filters live inside the search query (the #611
+ * the CatalogFiltersBar and its chooser were removed altogether */
+
+/* * because the filters live inside the search query (the #611
  * syntax qualifiers: ingredient:, calories:, satiety:, sort:),
  * whose discoverability is carried by the header search's
  * syntax-help content. The page also renders NO search field
@@ -92,8 +91,9 @@ import {Col} from '@spudly/ui/widgets';
  * page's `search` / `onSearchChange` props remain the single
  * search state the header drives. The page does no searching
  * or filtering computation — the caller supplies both sections'
- * data already filtered by the one search state.
- *
+ * data already filtered by the one search state. */
+
+/* *
  * Section independence: each section carries its own loading /
  * error / empty state, rendered as rows of the one list. A
  * failed or empty discovery load never hides the user's own
@@ -101,8 +101,9 @@ import {Col} from '@spudly/ui/widgets';
  * content. When the user has no own/shared recipes, the own
  * section collapses to its empty state rather than disappearing,
  * so the layout stays stable (Stephen's plan ruling, #415).
- * Section titles and empty-state copy are caller-supplied.
- *
+ * Section titles and empty-state copy are caller-supplied. */
+
+/* *
  * Web discovery masonry (#1148, for eciperay #794 tranche
  * 4): on web, both variants render their discovery items
  * through the MasonryGrid widget with DiscoveryCard as the
@@ -110,8 +111,9 @@ import {Col} from '@spudly/ui/widgets';
  * order (the grid distributes round-robin — the page never
  * re-sorts or chunks). The discovery section's first-load
  * state on web is the grid's built-in skeleton, so loading
- * reads as masonry instead of list-shaped cards. On native,
- * both variants keep the list rendering below exactly. The
+ * reads as masonry instead of list-shaped cards. On native, */
+
+/* * both variants keep the list rendering below exactly. The
  * own section is untouched by this tranche.
  *
  * Own-library browse modes (#1140, for eciperay #794 tranche
@@ -119,8 +121,9 @@ import {Col} from '@spudly/ui/widgets';
  * heading per host-computed group instead of the flat list)
  * and drive a DS-owned browse-mode switcher (`browseMode` /
  * `onBrowseModeChange` / `browseModeLabels`, rendered above
- * the own section by RecipeBrowseSwitcherView). In the
- * ingredient mode the page renders the host's ingredient
+ * the own section by RecipeBrowseSwitcherView). In the */
+
+/* * ingredient mode the page renders the host's ingredient
  * picker slot (`ingredientPicker` — an AutocompletePicker-
  * shaped contract) under the switcher. Mode state,
  * persistence, grouping, and the ingredient filter itself all
@@ -128,8 +131,9 @@ import {Col} from '@spudly/ui/widgets';
  * selections only, like every other contract here.
  *
  * Page title (#984): the signed-in variant takes the same
- * `title` prop the public variant always had, rendered as
- * the DS page heading (CatalogHeader) above the sections —
+ * `title` prop the public variant always had, rendered as */
+
+/* * the DS page heading (CatalogHeader) above the sections —
  * so the signed-in host passes its page heading as data
  * instead of styling its own `<h1>` from DS tokens in the
  * host (the eciperay#815 burn-down gap this closes). Absent,
@@ -137,8 +141,9 @@ import {Col} from '@spudly/ui/widgets';
  *
  * Shared-with-me (#185, reshaped by #415): shared recipes are
  * no longer a separate screen or a separate section — they
- * render inside the own section, in the caller's order, and a
- * shared item is distinguishable by its caller-supplied
+ * render inside the own section, in the caller's order, and a */
+
+/* * shared item is distinguishable by its caller-supplied
  * `badgeLabel` (see RecipesPageItem), rendered as a badge on
  * the row and folded into the row's accessible name. Created
  * recipes simply omit the badge. The #185 shared configuration
@@ -146,8 +151,9 @@ import {Col} from '@spudly/ui/widgets';
  * and its own empty copy) is retired with the old contract; a
  * host can still pass the shared screen's copy through
  * `ownEmptyTitle` / `ownEmptyBody`.
- *
- * The composition mirrors the app's RecipesListView (spudly/eciperay
+ * */
+
+/* * The composition mirrors the app's RecipesListView (spudly/eciperay
  * packages/app), including its two layout regressions kept as
  * structural rules:
  * - #188: the list is the shared BoundedList (#119), bounded to
@@ -155,8 +161,9 @@ import {Col} from '@spudly/ui/widgets';
  *   owned by BoundedList — and the list header (the #852 lead
  *   image, when supplied) scrolls with the recipes instead of
  *   pinning above a sliver of list. The list stays mounted while either
- *   section loads; each section's loading state renders as
- *   that section's rows in the list — skeleton rows, never as
+ *   section loads; each section's loading state renders as */
+
+/* *   that section's rows in the list — skeleton rows, never as
  *   a tree swap (#278, tranche 4: the centered-Spinner pattern
  *   is deleted; a loading section renders exactly 3 dummy
  *   rows in its own row shape — MediaRow-shaped card bones for
@@ -164,8 +171,9 @@ import {Col} from '@spudly/ui/widgets';
  *   for discovery and the public catalog — and a section's
  *   next-page fetch renders the same dummy rows where the
  *   incoming rows will land).
- * - #162: search uses the DS SearchField as-is (in the header
- *   since #973 — this page renders no search field). No
+ * - #162: search uses the DS SearchField as-is (in the header */
+
+/* *   since #973 — this page renders no search field). No
  *   lineHeight is set on any glyph or text in this file — the
  *   SearchField's own glyph box is the containment for that
  *   failure (see SearchField.tsx).
@@ -173,8 +181,9 @@ import {Col} from '@spudly/ui/widgets';
  * Per-row cook-log form (`cookLogForm`, #687): the one
  * expanded panel in the list, rendered by the page itself.
  * The cook-log form expands inline under the tapped
- * own-section card, so a bare `onLogCookPress(id)` callback
- * with rows rendered end to end here would leave it nowhere
+ * own-section card, so a bare `onLogCookPress(id)` callback */
+
+/* * with rows rendered end to end here would leave it nowhere
  * to render. The host instead names the open row and the
  * form's intents as data (`cookLogForm`), and the page
  * renders the DS RatingForm (the generalized cook-log form,
@@ -182,8 +191,9 @@ import {Col} from '@spudly/ui/widgets';
  * directly under the row's card. While a row's form is open,
  * that row's log-cook control is hidden — the
  * control-hides-while-the-form-is-open behavior the app card
- * had. The form's rating/notes state stays inside the form
- * and its mutation stays in the app; other rows' controls
+ * had. The form's rating/notes state stays inside the form */
+
+/* * and its mutation stays in the app; other rows' controls
  * and the `onLogCookPress` firing semantics are unchanged.
  * Discovery rows are public content: they carry no accessory
  * and no log-cook control.
@@ -191,8 +201,9 @@ import {Col} from '@spudly/ui/widgets';
  * Row actions: an own row's only action is logging a cook, and
  * the control is the recipe's rating. A rated recipe renders
  * its stars (see `RecipesPageItem.rating`) and pressing them
- * fires `onLogCookPress`; an unrated recipe renders a single
- * icon-only button — one unfilled star, no text — firing the
+ * fires `onLogCookPress`; an unrated recipe renders a single */
+
+/* * icon-only button — one unfilled star, no text — firing the
  * same callback. Both states are the page-local RatingStars
  * composition's pressable form (bottom of this file). There is
  * deliberately no Delete in the list: deleting a recipe lives
@@ -200,8 +211,9 @@ import {Col} from '@spudly/ui/widgets';
  *
  * Placement is structural, not cosmetic (Stephen's direction,
  * 2026-10-24, after inspecting PR #120's final narrow
- * baseline): the control renders INLINE inside the text block —
- * in the subtitle's wrapping flow, immediately after the
+ * baseline): the control renders INLINE inside the text block — */
+
+/* * in the subtitle's wrapping flow, immediately after the
  * subtitle text — and is never a flex item of the card row. As
  * a trailing row item it still competed with the text block for
  * the row's width and the narrow capture showed the same #205
@@ -209,8 +221,9 @@ import {Col} from '@spudly/ui/widgets';
  * held their width at the row's right edge). Inside the text
  * block the control can only wrap within the block's own full
  * width, below the subtitle it follows; the row keeps exactly
- * two flex children — thumbnail and text block. The page-local
- * MediaRow composition owns that geometry (see its
+ * two flex children — thumbnail and text block. The page-local */
+
+/* * MediaRow composition owns that geometry (see its
  * `subtitleAction` slot).
  *
  * (The #96 collapsed filter bar that used to render here was
@@ -218,8 +231,9 @@ import {Col} from '@spudly/ui/widgets';
  * its filter props left the page contract with it.)
  *
  * Pagination (#559): each section paginates independently
- * through its OWN instance of the shared catalog pagination
- * pattern (useCatalogPagination, #285) — `onLoadMore` is the
+ * through its OWN instance of the shared catalog pagination */
+
+/* * pattern (useCatalogPagination, #285) — `onLoadMore` is the
  * DISCOVERY section's continuation and `onOwnLoadMore` is the
  * OWN section's. The list's end-reached signal (and the web
  * scroll sentinel) calls BOTH instances' handlers, and each
@@ -227,8 +241,9 @@ import {Col} from '@spudly/ui/widgets';
  * state alone: the discovery instance gates on the discovery
  * first load and discovery error states only, the own
  * instance on the own first load and own error states only.
- * A discovery failure therefore never stalls own pagination,
- * and an own failure never stalls discovery pagination.
+ * A discovery failure therefore never stalls own pagination, */
+
+/* * and an own failure never stalls discovery pagination.
  *
  * #119: the page composes design-system components and passes
  * data and callbacks only. The layout it used to hand-style
@@ -236,8 +251,9 @@ import {Col} from '@spudly/ui/widgets';
  * list, its content inset, the 12px row separation),
  * the skeleton loading rows (the loading states, #278),
  * SectionHeading (the section titles), DiscoveryCard (the
- * discovery rows). The own row and its rating control are the
- * shared RecipeRow composition (recipeRow.tsx, #657), built
+ * discovery rows). The own row and its rating control are the */
+
+/* * shared RecipeRow composition (recipeRow.tsx, #657), built
  * from the shared Card / Thumbnail / Text / LinkOverlay
  * components: a tranche page adds no library components
  * (Stephen's rule, 2026-10-29), so the row lives in an
@@ -252,10 +268,7 @@ export type RecipesPageItem = RecipeRowItem;
 /** The browse modes the own section's switcher offers
  * (#1140): the switcher view's value set, re-exported here so
  * hosts type the page's browse-mode props from the page. */
-export type {
-  RecipeBrowseModeLabels,
-  RecipeBrowseModeValue,
-} from '@spudly/ui/views';
+export type {RecipeBrowseModeLabels, RecipeBrowseModeValue} from '@spudly/ui/pages';
 
 /** One grouped own section (#1140): a host-computed group of
  * own recipes under its host-supplied heading (a category, a
@@ -274,8 +287,9 @@ export type RecipesPageOwnSection = {
  * feeds `options` back in; the selection crosses out through
  * `onSelectItem` / `onRemoveSelectedItem`, and the host applies
  * it through its existing `ingredient` list filter. The page
- * renders the DS AutocompletePicker from this data when the
- * browse mode is the ingredient mode — no fetching or filter
+ * renders the DS AutocompletePicker from this data when the */
+
+/* * browse mode is the ingredient mode — no fetching or filter
  * logic lives in the DS.
  */
 export type RecipesPageIngredientPicker = {
@@ -402,8 +416,9 @@ export type RecipesPageProps = RecipesPageSearchProps & {
    * the signed-in variant's page title, so a signed-in host
    * passes its "Recipes" heading here instead of styling its
    * own `<h1>` from DS tokens. Optional in signed-in mode:
-   * absent, no page heading renders and the own section's
-   * heading opens the page, exactly as before #984.
+   * absent, no page heading renders and the own section's */
+
+  /* * heading opens the page, exactly as before #984.
    */
   title?: string;
   /** Public mode: empty-state message. */
@@ -449,8 +464,9 @@ export type RecipesPageProps = RecipesPageSearchProps & {
    * heading still opens the own area). Grouping is the host's
    * computation — the page renders the groups as given. The
    * own section's loading / error states stay section-wide
-   * (they replace every group, as they replace the flat list);
-   * a group with no items renders the own empty state under
+   * (they replace every group, as they replace the flat list); */
+
+  /* * a group with no items renders the own empty state under
    * its heading, and when every group is empty the own area
    * collapses to the single own empty state, exactly as the
    * flat list does. Own pagination counts the groups' items.
@@ -521,8 +537,9 @@ export type RecipesPageProps = RecipesPageSearchProps & {
    * the pattern re-fires `onLoadMore` so consecutive no-new-rows
    * pages cannot stall pagination. A host whose pages can
    * return no new visible rows (e.g. after client-side
-   * filtering) should pass it — without it the list keeps plain
-   * fire-once-per-content-length end-reached semantics and an
+   * filtering) should pass it — without it the list keeps plain */
+
+  /* * fire-once-per-content-length end-reached semantics and an
    * empty page cannot re-arm the signal on its own. */
   isFetchingNextPage?: boolean;
   /**
@@ -555,8 +572,9 @@ export type RecipesPageProps = RecipesPageSearchProps & {
    * useCatalogPagination, #285) — gated on the own section's
    * first load and own error states only, never on the
    * discovery section's state, so own pagination keeps firing
-   * while discovery is loading or in an error state. Hosts
-   * whose own section does not paginate omit it, and the own
+   * while discovery is loading or in an error state. Hosts */
+
+  /* * whose own section does not paginate omit it, and the own
    * instance stays inert.
    */
   onOwnLoadMore?: () => void;
@@ -592,8 +610,9 @@ export type RecipesPageProps = RecipesPageSearchProps & {
    * failure stays `discoveryErrorMessage`; this is only the
    * load-more failure. While it is set, the discovery
    * pagination instance's gate is closed, so the end-reached
-   * signal cannot re-fire the failed continuation silently —
-   * the retry action is the way forward.
+   * signal cannot re-fire the failed continuation silently — */
+
+  /* * the retry action is the way forward.
    */
   discoveryLoadMoreErrorMessage?: string | null;
   /** The discovery load-more error row's retry intent; the row renders only with the message. */
@@ -661,8 +680,9 @@ function recipesPageRowKey(row: RecipesPageRow): string {
  * element fires the pagination handlers as the reader approaches
  * the bottom; where the sentinel's DOM node cannot be resolved
  * (non-DOM refs), a window scroll listener performs the same
- * near-bottom check as a fallback. Native never renders this —
- * native keeps its FlatList and its end-reached signal.
+ * near-bottom check as a fallback. Native never renders this — */
+
+/* * native keeps its FlatList and its end-reached signal.
  *
  * Per-section availability and deduplication (#559): the
  * sentinel takes one section per paginating catalog section —
@@ -670,8 +690,9 @@ function recipesPageRowKey(row: RecipesPageRow): string {
  * while that section is gated) and its own fetching flag. All
  * tracking is PER SECTION: each section carries its own dedup
  * latch, availability is tracked per section, and fetching is
- * tracked per section. A single combined handler/flag would
- * stall pagination: if the sentinel became visible while BOTH
+ * tracked per section. A single combined handler/flag would */
+
+/* * stall pagination: if the sentinel became visible while BOTH
  * sections were gated, a combined fire would consume the shared
  * latch (both hooks swallow it), and when one section's gate
  * later opened, neither the combined availability nor the
@@ -679,8 +700,9 @@ function recipesPageRowKey(row: RecipesPageRow): string {
  * fire for that section. With per-section wiring, a section
  * that becomes available is rechecked on its own transition,
  * and a fetching change clears only that section's latch.
- *
- * Recheck (PR #556 review): the observer only calls back when
+ * */
+
+/* * Recheck (PR #556 review): the observer only calls back when
  * the sentinel's intersection CHANGES, so two stalls are
  * possible — the first callback arrives while pagination is
  * gated (no handler), or a fetch adds rows yet leaves the
@@ -688,8 +710,9 @@ function recipesPageRowKey(row: RecipesPageRow): string {
  * tracks its own visibility and rechecks it whenever a section
  * becomes available (that section's handler goes from absent
  * to present) and whenever that section's fetch completes
- * (its `isFetchingNextPage` falls): if it is still within the
- * margin, it fires that section's handler again. The recheck
+ * (its `isFetchingNextPage` falls): if it is still within the */
+
+/* * margin, it fires that section's handler again. The recheck
  * coordinates with the hook's no-new-rows re-arm through the
  * hook itself (useCatalogPagination's completion claim): a
  * recheck fire on the completion commit claims that
@@ -697,8 +720,9 @@ function recipesPageRowKey(row: RecipesPageRow): string {
  * requested exactly once.
  *
  * Deduplication (PR #556 review, round 2): every notification
- * path — the observer, the no-observer fallback's near-bottom
- * check, and the recheck — goes through each section's latched
+ * path — the observer, the no-observer fallback's near-bottom */
+
+/* * check, and the recheck — goes through each section's latched
  * fire: a visibility episode may request a section's
  * continuation only once, until the sentinel leaves the margin
  * or that section's fetch state changes. Without the latch the
@@ -706,8 +730,9 @@ function recipesPageRowKey(row: RecipesPageRow): string {
  * run both fired before the host could commit
  * `isFetchingNextPage`, requesting the same continuation
  * twice — and a host that omits the fetching flag had no guard
- * against it at all. The latch never assumes that flag: a host
- * that omits it simply gets one request per visibility episode
+ * against it at all. The latch never assumes that flag: a host */
+
+/* * that omits it simply gets one request per visibility episode
  * per section.
  *
  * Mount-time visibility (#570): visibility before any real
@@ -715,8 +740,9 @@ function recipesPageRowKey(row: RecipesPageRow): string {
  * or the fallback's near-bottom computation from zero page
  * metrics in jsdom — is NOT a request: the sentinel fires only
  * once a window scroll has been observed. That scroll also
- * routes into each section's hook through `onScrollSignal`,
- * arming the hook's own initial-fire guard, so mount-time and
+ * routes into each section's hook through `onScrollSignal`, */
+
+/* * arming the hook's own initial-fire guard, so mount-time and
  * post-scroll visibility are distinguished at both layers and
  * the first page renders without an unprompted fetch.
  */
@@ -728,7 +754,7 @@ type WebScrollSentinelSection = {
   onScrollSignal?: (() => void) | undefined;
 };
 
-function WebScrollSentinel({ sections }: { sections: WebScrollSentinelSection[] }) {
+const WebScrollSentinel: FC<{sections: WebScrollSentinelSection[]}> = ({sections}) => {
   const ref = useRef<{ nodeType?: number } | null>(null);
   const sectionsRef = useRef(sections);
   // Whether the sentinel is currently within the 400px margin
@@ -848,7 +874,9 @@ function WebScrollSentinel({ sections }: { sections: WebScrollSentinelSection[] 
   // effect's mount run is not itself a transition: at mount
   // the fallback check above has already fired for this
   // episode, and a second mount fire is exactly the duplicate
-  // round 2 flagged. A section's fetch-state change clears
+  // round 2 flagged.
+
+  // A section's fetch-state change clears
   // ONLY that section's latch first, so a completed fetch may
   // request its continuation even while the sentinel never
   // left the margin; an availability transition rechecks ONLY
@@ -889,7 +917,7 @@ function WebScrollSentinel({ sections }: { sections: WebScrollSentinelSection[] 
  * header for the contract and the layout regressions its
  * structure guards.
  */
-export function RecipesPage(props: RecipesPageProps) {
+export const RecipesPage: FC<RecipesPageProps> = (props) => {
   const {
     leadImageUrl,
     leadImageAccessibilityLabel,
@@ -939,7 +967,9 @@ export function RecipesPage(props: RecipesPageProps) {
   // discovery first load plus the discovery error states (the
   // first-page error and the load-more error): while any of
   // those shows, the list's end must not start a discovery
-  // page request. The gate deliberately does NOT read the own
+  // page request.
+
+  // The gate deliberately does NOT read the own
   // section's state — the sections page independently.
   // The discovery section is present only when the host
   // supplies its recipes (#512); when absent, pagination is
@@ -1361,6 +1391,22 @@ export function RecipesPage(props: RecipesPageProps) {
 
   if (variant === "public") {
     const publicItems: RecipesPageDiscoveryItem[] = publicLoading ? [] : (publicRecipes ?? []);
+    let publicWebBody: ReactNode = null;
+    if (publicLoading) {
+      publicWebBody = discoveryMasonryLoading(publicItems);
+    } else if (publicErrorMessage) {
+      publicWebBody = <Alert severity="error">{publicErrorMessage}</Alert>;
+    } else if (publicItems.length === 0) {
+      publicWebBody = <EmptyState title={publicEmptyMessage} />;
+    } else {
+      publicWebBody = (
+        <MasonryGrid
+          items={publicItems}
+          keyExtractor={(item) => item.id}
+          renderItem={(item) => discoveryCard(item)}
+        />
+      );
+    }
     if (isWeb) {
       // Public catalog on web (#547): whole-page flow, no
       // windowing — cards render in document order and the
@@ -1371,19 +1417,7 @@ export function RecipesPage(props: RecipesPageProps) {
             <Col gap="m" px="l">
               {leadImage}
               <CatalogHeader title={title ?? ""} />
-              {publicLoading ? (
-                discoveryMasonryLoading(publicItems)
-              ) : publicErrorMessage ? (
-                <Alert severity="error">{publicErrorMessage}</Alert>
-              ) : publicItems.length === 0 ? (
-                <EmptyState title={publicEmptyMessage} />
-              ) : (
-                <MasonryGrid
-                  items={publicItems}
-                  keyExtractor={(item) => item.id}
-                  renderItem={(item) => discoveryCard(item)}
-                />
-              )}
+              {publicWebBody}
               {isFetchingNextPage ? <LoadingDiscoveryRows /> : null}
               <WebScrollSentinel
                 sections={[
@@ -1551,7 +1585,10 @@ const LOADING_ROW_KEYS = ["loading-1", "loading-2", "loading-3"] as const;
  * row's text sizes, the region marked busy), no link and no
  * real content.
  */
-function LoadingOwnRows() {
+const LOADING_CARD_TITLE = "Recipe";
+const LOADING_CARD_HREF = "/loading";
+
+const LoadingOwnRows: FC = () => {
   return (
     <>
       {LOADING_ROW_KEYS.map((key) => (
@@ -1571,20 +1608,20 @@ function LoadingOwnRows() {
  * variant is the public catalog's own layouts, where the cards
  * render bare in the column's gap rhythm.
  */
-function LoadingDiscoveryRows({ variant = "standalone" }: { variant?: "section" | "standalone" }) {
+const LoadingDiscoveryRows: FC<{variant?: "section" | "standalone"}> = ({variant = "standalone"}) => {
   return (
     <>
       {LOADING_ROW_KEYS.map((key) =>
         variant === "section" ? (
           <Col key={key}>
-            <DiscoveryCard title="Recipe" href="/loading" loading />
+            <DiscoveryCard title={LOADING_CARD_TITLE} href={LOADING_CARD_HREF} loading />
             <Spacer y="m" />
           </Col>
         ) : (
           <DiscoveryCard
             key={key}
-            title="Recipe"
-            href="/loading"
+            title={LOADING_CARD_TITLE}
+            href={LOADING_CARD_HREF}
             loading
           />
         ),

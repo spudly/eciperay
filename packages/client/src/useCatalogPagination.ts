@@ -16,8 +16,9 @@ import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 
  *
  * Why a hook at all: VirtualizedList fires `onEndReached` once
  * per distinct content length — it records the length when the
- * callback fires and suppresses later fires until the content
- * length changes (or the user scrolls out of the end threshold,
+ * callback fires and suppresses later fires until the content */
+
+/* * length changes (or the user scrolls out of the end threshold,
  * which resets the sentinel). When a fetched page adds NO new
  * visible rows (every item filtered out client-side, or all
  * duplicates) and nothing else changes the rendered height, the
@@ -25,8 +26,9 @@ import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 
  * the user scrolls away and back, even though the host still
  * has a continuation. Neither catalog may rely on the footer
  * spinner's layout to re-arm the signal — a fetch can complete
- * before that temporary layout is ever reported.
- *
+ * before that temporary layout is ever reported. */
+
+/* *
  * The pattern, in three parts:
  * 1. Mount gate: the returned `onEndReached` is undefined unless
  *    pagination may run at all (`canPaginate` and a host
@@ -34,8 +36,9 @@ import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 
  *    an empty data range that must not start a page request.
  * 2. Fetch guard: while a next-page fetch is in flight the
  *    handler STAYS mounted and swallows the request instead of
- *    unmounting. Unmounting would leave the list's sentinel
- *    holding the pre-footer content length, and a no-new-rows
+ *    unmounting. Unmounting would leave the list's sentinel */
+
+/* *    holding the pre-footer content length, and a no-new-rows
  *    page completing would restore exactly that length and
  *    suppress the next fire. The guard is also what prevents
  *    duplicate in-flight requests.
@@ -43,8 +46,9 @@ import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 
  *    `isFetchingNextPage` true-to-false edge. If the fetch that
  *    just completed started at the list's end (the end-reached
  *    handler fired for it) and added no rows — the item count
- *    is exactly what it was when that fetch began — the
- *    continuation is re-evaluated immediately: `onLoadMore`
+ *    is exactly what it was when that fetch began — the */
+
+/* *    continuation is re-evaluated immediately: `onLoadMore`
  *    fires once more, independent of any footer measurement.
  *    Each chained call is a fresh host fetch cycle, so the
  *    chain is bounded by the host: a host with no continuation
@@ -52,8 +56,9 @@ import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 
  *    further edge (and no further call) occurs. A fetch that
  *    DID add rows clears the end latch — the list's own
  *    content-length change re-arms its signal, and it re-fires
- *    (re-latching here) if the viewport is still at the end.
- *
+ *    (re-latching here) if the viewport is still at the end. */
+
+/* *
  *    Web coordination (PR #556 review): the web catalogs have
  *    no list, so their scroll sentinel rechecks itself after a
  *    fetch completes and fires the end-reached handler if it is
@@ -61,8 +66,9 @@ import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 
  *    add rows, which is exactly the case this re-arm leaves to
  *    the signal. That recheck runs as a child effect, BEFORE
  *    this hook's own effect processes the completion, so the
- *    handler claims the completion (see handleEndReached) and
- *    this re-arm then stands down: the continuation is
+ *    handler claims the completion (see handleEndReached) and */
+
+/* *    this re-arm then stands down: the continuation is
  *    requested exactly once per completion, never twice.
  *
  * The end latch is a live at-end state, not a one-shot flag:
@@ -70,8 +76,9 @@ import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 
  * list's scroll metrics on every scroll event (within the
  * end threshold, using the same threshold the list's own
  * end-reached signal uses — the hook owns that value and
- * returns it for the list's `onEndReachedThreshold`). A user
- * who scrolls away from the end while a fetch is in flight
+ * returns it for the list's `onEndReachedThreshold`). A user */
+
+/* * who scrolls away from the end while a fetch is in flight
  * clears the latch, so a no-new-rows completion then does NOT
  * chain: lazy loading resumes only when the user returns to
  * the end and the list's own signal fires again.
@@ -79,8 +86,9 @@ import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 
  * The contract's one fetch signal is `isFetchingNextPage`. A
  * host that omits it gets plain guarded end-reached semantics:
  * no duplicates while a fetch it does report is in flight, but
- * a no-new-rows page cannot re-arm on its own.
- *
+ * a no-new-rows page cannot re-arm on its own. */
+
+/* *
  * 4. Initial-fire guard (#570): the end-reached handler does
  *    not call `onLoadMore` until pagination is ARMED — a real
  *    scroll signal has been observed (the scroll handler's
@@ -88,8 +96,9 @@ import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 
  *    content longer than the visible length, or the web
  *    sentinel reports a real scroll through `onScrollSignal`),
  *    or a layout signal reports content length exceeding the
- *    visible length. A mount-time fire (zero or unknown
- *    layout, no scroll — in jsdom FlatList reports zero
+ *    visible length. A mount-time fire (zero or unknown */
+
+/* *    layout, no scroll — in jsdom FlatList reports zero
  *    lengths and fires on mount) is swallowed WITHOUT
  *    latching a fetch: it sets neither the end latch nor the
  *    completion claim, so a later genuine signal still fires
@@ -97,8 +106,9 @@ import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 
  *    parts 1–3 above.
  *
  *    A swallowed signal is remembered, though: the list's own
- *    sentinel records the content length it fired for and may
- *    not fire again for that length. If a later layout signal
+ *    sentinel records the content length it fired for and may */
+
+/* *    not fire again for that length. If a later layout signal
  *    arms pagination (the viewport shrank, so content that
  *    fitted now exceeds it), the suppressed signal is
  *    re-evaluated on layout events — through the same fetch
@@ -106,8 +116,9 @@ import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 
  *    stuck with no signal left to arrive. The re-evaluation
  *    fires only while the mount gate is open (pagination
  *    allowed and a host handler present) and only while the
- *    laid-out end is still within the end threshold of the
- *    visible length: after a shrink the reader may no longer
+ *    laid-out end is still within the end threshold of the */
+
+/* *    visible length: after a shrink the reader may no longer
  *    be at the end at all, and a signal replayed from the top
  *    of a long list would fetch just as unprompted as the
  *    mount-time fire this guard exists to swallow.

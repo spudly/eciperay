@@ -5,15 +5,14 @@
  * DS page scaffolding (not exported from any @spudly/ui subpath)
  * and RecipesPage renders through it.
  */
-import type { ComponentType, ReactElement } from "react";
-import { FlatList, View } from "react-native";
+import type {ComponentType, FC, ReactElement} from 'react';
+import { FlatList, View } from 'react-native';
 import type {
   LayoutChangeEvent,
   ListRenderItem,
   NativeScrollEvent,
   NativeSyntheticEvent,
-} from "react-native";
-
+} from 'react-native';
 import {tokens} from '@spudly/ui/tokens';
 
 /**
@@ -24,8 +23,9 @@ import {tokens} from '@spudly/ui/tokens';
  *
  * - The bounding style: `flex: 1` on the FlatList (#188). Inside a
  *   non-scrolling ScreenContainer a list that sizes to its content
- *   height overflows the shell and never gets a scrollable viewport
- *   of its own; bounded, it takes exactly the space the shell
+ *   height overflows the shell and never gets a scrollable viewport */
+
+/* *   of its own; bounded, it takes exactly the space the shell
  *   leaves it. This is the geometry the app screens render with,
  *   and it must land on the FlatList itself — no wrapper around it
  *   can substitute.
@@ -33,8 +33,9 @@ import {tokens} from '@spudly/ui/tokens';
  *   itself, replacing the per-row margins the rows used to carry.
  *   The default is the spacing scale's step 2 (8px), the separation
  *   the fixed-shell pages' row cards used; `separator="md"` gives
- *   the 12px card rhythm the catalog lists use, and
- *   `separator="none"` leaves separation to rows that space
+ *   the 12px card rhythm the catalog lists use, and */
+
+/* *   `separator="none"` leaves separation to rows that space
  *   themselves.
  * - Content geometry for the flush `list` shell: with
  *   `contentInset="page"` the list's content container carries the
@@ -42,8 +43,9 @@ import {tokens} from '@spudly/ui/tokens';
  *   RecipesPage and DiscoverPage each used to hand the FlatList
  *   identically; the default leaves content unpadded for shells
  *   that pad their content themselves.
- *
- * The optional slots and handlers (header/empty/footer, end-reached
+ * */
+
+/* * The optional slots and handlers (header/empty/footer, end-reached
  * pagination, scroll, keyboard tap persistence) are the catalog
  * pattern RecipesPage and DiscoverPage share — filters as the
  * list's header so they scroll with the rows and the focused filter
@@ -51,8 +53,9 @@ import {tokens} from '@spudly/ui/tokens';
  * next-page spinner as the footer. They are behavior and content,
  * not styling: every styling decision stays in here. All optional —
  * a page that passes none of them renders exactly the list the
- * fixed-shell pages have always rendered.
- *
+ * fixed-shell pages have always rendered. */
+
+/* *
  * Why this lives in src/pages and not src/widgets: it imports
  * react-native's FlatList, and it is page scaffolding, not a
  * page — the package exports page components only (#298), so
@@ -60,8 +63,9 @@ import {tokens} from '@spudly/ui/tokens';
  * scaffolding — the PageFrame pattern: not exported as a
  * page subpath, exercised through the pages that render it
  * (VerseSearchPage, MyVersesPage today;
- * RecipesPage and DiscoverPage adopt the catalog slots in their
- * #119 tranches). The style props on the FlatList below are the
+ * RecipesPage and DiscoverPage adopt the catalog slots in their */
+
+/* * #119 tranches). The style props on the FlatList below are the
  * styling this component exists to own; the pages that use it stay
  * free of them (#119).
  */
@@ -70,15 +74,15 @@ const listStyle = { flex: 1 } as const;
 
 const separatorStyle = { height: tokens.spacing[2] } as const;
 
-function BoundedListSeparator() {
-  // eslint-disable-next-line design-system/no-page-styling -- FlatList separator views take layout only through the RN style prop; the value is a static token-derived constant defined beside the component
+const BoundedListSeparator: FC = () => {
+  // FlatList separator views take layout only through the RN style prop; the value is a static token-derived constant defined beside the component
   return <View style={separatorStyle} />;
 }
 
 const separatorMdStyle = { height: tokens.spacing[3] } as const;
 
-function BoundedListSeparatorMd() {
-  // eslint-disable-next-line design-system/no-page-styling -- FlatList separator views take layout only through the RN style prop; the value is a static token-derived constant defined beside the component
+const BoundedListSeparatorMd: FC = () => {
+  // FlatList separator views take layout only through the RN style prop; the value is a static token-derived constant defined beside the component
   return <View style={separatorMdStyle} />;
 }
 
@@ -160,7 +164,7 @@ export function BoundedList<Item>({
 }: BoundedListProps<Item>) {
   return (
     <FlatList
-      // eslint-disable-next-line design-system/no-page-styling -- FlatList takes layout only through the RN style prop; the value is a static token-derived constant defined beside the component
+      // FlatList takes layout only through the RN style prop; the value is a static token-derived constant defined beside the component
       style={listStyle}
       data={data}
       keyExtractor={keyExtractor}
