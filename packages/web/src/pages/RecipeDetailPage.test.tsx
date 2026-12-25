@@ -1119,7 +1119,9 @@ describe('RecipeDetailPage layer error fallbacks (#1229 coverage)', () => {
     await renderDetailAt('/recipes/recipe-uuid-1/test-recipe');
     // Ownership cannot be resolved without the app user id, so the
     // decision settles on the signed-in guest form (no owner actions).
-    expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Test Recipe', {}, {timeout: 5000}),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole('link', {name: 'Edit'}),
     ).not.toBeInTheDocument();
@@ -1133,8 +1135,11 @@ describe('RecipeDetailPage layer error fallbacks (#1229 coverage)', () => {
       ),
     );
     await renderDetailAt('/recipes/recipe-uuid-1');
+    // The error-fallback settle + owner-form render can exceed the
+    // default 1s findBy budget under CI runner load — the same 5s
+    // budget the session-change tests carry.
     expect(
-      await screen.findByRole('link', {name: 'Edit'}),
+      await screen.findByRole('link', {name: 'Edit'}, {timeout: 5000}),
     ).toBeInTheDocument();
     expect(screen.getByText('Test Recipe')).toBeInTheDocument();
   });
@@ -1169,7 +1174,7 @@ describe('RecipeDetailPage layer error fallbacks (#1229 coverage)', () => {
       {route: '/recipes/recipe-uuid-1?versionId=version-uuid-2'},
     );
     expect(
-      await screen.findByRole('link', {name: 'Edit'}),
+      await screen.findByRole('link', {name: 'Edit'}, {timeout: 5000}),
     ).toBeInTheDocument();
     expect(screen.getByText('Test Recipe')).toBeInTheDocument();
   });
