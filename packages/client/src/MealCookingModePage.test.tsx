@@ -29,7 +29,8 @@ const baseProps: MealCookingModePageProps = {
 // module (#1009, DS #1137; per DS #1103 its own test file),
 // written directly in the client package's Jest setup
 // (renderWithProviders from pageTestUtils, jest-dom matchers):
-// the host renders the DS page view with props passed straight
+// the host module is the full inlined copy of the DS page (not
+// a delegation wrapper) and renders with props passed straight
 // through — meal title and combined step label over the active
 // step's body, per-step ingredients panel only when the step
 // carries one, nothing for an out-of-range index, and the error
@@ -79,6 +80,20 @@ describe('MealCookingModePage', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText('For this step')).not.toBeInTheDocument();
+  });
+
+  test('renders the last step with its combined step label', async () => {
+    await renderWithProviders(
+      <MealCookingModePage {...baseProps} stepIndex={3} />,
+    );
+    expect(
+      screen.getByText('Step 4 of 4 · Fudgy Brownies'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Whisk the cocoa, sugar, and melted butter until glossy.',
+      ),
+    ).toBeInTheDocument();
   });
 
   test('renders no step content for an out-of-range step index', async () => {
