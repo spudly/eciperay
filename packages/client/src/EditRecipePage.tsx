@@ -1,6 +1,6 @@
-import {EditRecipePage as EditRecipePageView} from '@spudly/ui/pages';
-import type {BigFooterData} from '@spudly/ui/pages';
 import type {FC, ReactNode} from 'react';
+import {BigFooterShell, type BigFooterData} from '@spudly/ui/pages';
+import {ScreenContainer, Text} from '@spudly/ui/widgets';
 
 export type EditRecipePageProps = {
   /** The page's content — the composed recipe form this shell frames. */
@@ -10,15 +10,36 @@ export type EditRecipePageProps = {
 };
 
 /**
- * EditRecipePage (#998, DS #1137 migration): the shell half of Eciperay's
- * edit recipe screen — the container and "Edit Recipe" heading around the
- * recipe form, and this page's ONLY host module, in @eciperay/client
- * (#1033), so web's EditRecipePage wrapper and native's EditRecipeScreen
- * render this module. It delegates to the DS-exported view (see
- * AddRecipeMenuPage, #992), passing children and footer through. Native
- * scroll ownership (#547): the DS shell is in "content" mode, so the
- * form's ScrollRegion is the single native scroller.
+ * EditRecipePage (#998, DS #1137): full host copy of the DS page, inlined
+ * into @eciperay/client per Stephen's 2026-12-24 full-copy decision
+ * (#1017 / PR #1413 treatment). Replaces the thin delegation wrapper:
+ * no page import from @spudly/ui remains, so the DS original can be
+ * deleted (step 5, blocked by this) and changes need no DS release.
  */
-export const EditRecipePage: FC<EditRecipePageProps> = (props) => {
-  return <EditRecipePageView {...props} />;
+/**
+ * Dependent views: none copied — this page composes only widgets reused
+ * across many DS pages, which stay behind @spudly/ui subpath exports:
+ * BigFooterShell (+ BigFooterData) from @spudly/ui/pages, and
+ * ScreenContainer and Text from @spudly/ui/widgets.
+ * Behavior is exactly the DS page's; stories and tests are unchanged.
+ */
+/**
+ * EditRecipePage (#124, B3a): shell half of the edit recipe screen —
+ * container and "Edit Recipe" heading around RecipeFormPage (rendered
+ * as children; the host owns form state, query, and save mutation).
+ * Native scroll ownership (#547): shell uses "content" mode (no
+ * ScrollView) so the form's ScrollRegion is the single native scroller.
+ */
+/** The page's heading, hard-coded in the DS source and carried with the copy. */
+const pageTitle = 'Edit Recipe';
+
+export const EditRecipePage: FC<EditRecipePageProps> = ({children, footer}) => {
+  return (
+    <BigFooterShell footer={footer} scrollMode="content">
+      <ScreenContainer>
+        <Text variant="heading">{pageTitle}</Text>
+        {children}
+      </ScreenContainer>
+    </BigFooterShell>
+  );
 };

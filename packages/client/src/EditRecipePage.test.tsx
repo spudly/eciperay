@@ -9,8 +9,8 @@ const RECIPE_FORM_LABEL = 'Recipe form';
 
 // Dedicated tests for the migrated EditRecipePage host module
 // (#998, DS #1137; per DS #1103 the page has its own test file):
-// the host module renders the DS page view with the props
-// passed straight through — the "Edit Recipe" heading, the
+// the host module is the full inlined copy of the DS page —
+// the "Edit Recipe" heading, the
 // host-composed form in the content slot, and the footer when
 // the host supplies one. The hosts' data fetching and save
 // mutations stay covered by web's EditRecipePage host test and

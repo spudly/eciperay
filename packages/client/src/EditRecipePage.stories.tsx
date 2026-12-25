@@ -5,8 +5,8 @@ import {eciperayFooterFixture} from './editRecipeFixtures.js';
 import {EditRecipePage} from './EditRecipePage.js';
 
 /**
- * Stories for the migrated EditRecipePage (#998, DS #1137), adapted from
- * design-system `main` beside the page copy; they run in the web host's
+ * Stories for the migrated EditRecipePage (#998, DS #1137), carried over
+ * from design-system `main` beside the page copy; they run in the web host's
  * Storybook (#991), which globs @eciperay/client stories since #1033.
  * Adaptation: the DS story composes RecipeFormPage as the shell's
  * children, but in the host the form is host-composed (web's
