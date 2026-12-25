@@ -408,7 +408,7 @@ scale visibly (e.g. 2 cups flour, 0.5 tsp salt), such as
 
 _Automated: Jest covers the shell derivation (`navShell.test.ts`: the
 RecipeDetail recipeId reaches the surface, other drills leak none) and the
-navigator wiring (`TabNavigator.test.tsx`: saved-state reflection, save on
+hook wiring (`useRecipeDetailFavorite.test.tsx`: saved-state reflection, save on
 press, unsave on press, the signed-out sign-in path). The cases below are the
 on-device remainder — the slim bar's rendered favorite state has no headless
 native capture._

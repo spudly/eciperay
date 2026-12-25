@@ -16,7 +16,7 @@ import {
   createNativeStackNavigator,
   type NativeStackNavigationProp,
 } from '@react-navigation/native-stack';
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useQuery} from '@tanstack/react-query';
 
 import {AddScreen} from '../screens/AddScreen';
 import {CookingModeScreen} from '../screens/CookingModeScreen';
@@ -49,6 +49,7 @@ import {eciperay} from '../lib/api';
 import {POSTHOG_KEY} from '../lib/env';
 
 import {deriveShellSurface, shellTabs, type ShellTabState} from './navShell';
+import {useRecipeDetailFavorite} from './useRecipeDetailFavorite';
 import type {
   AddStackParamList,
   MealsStackParamList,
@@ -240,55 +241,17 @@ export const TabNavigator = () => {
   const surface = deriveShellSurface(tabState);
   const tabs = shellTabs(showFeedbackTab);
 
-  // Recipe detail slim-bar favorite (#881, mirroring the web
-  // shell's #989 wiring): on a RecipeDetail drill the contextual
-  // header carries a favorite action for THAT recipe. The viewer's
-  // saved list decides its state, and the toggle saves/unsaves
-  // through the discovery API, invalidating the saved-recipes
-  // cache the browse and profile read. The query follows the
-  // native screens' signed-in gating (#794: enabled only with a
-  // session) — a signed-out viewer's press goes to the sign-in
-  // stack instead of saving, the native equivalent of the web
-  // shell's /login redirect.
-  const {session} = useAuth();
-  const isSignedIn = session !== null && session !== undefined;
-  const userId = session?.user?.id ?? 'anonymous';
+  // Recipe detail slim-bar favorite (#881): on a RecipeDetail
+  // drill the contextual header carries a favorite action for
+  // THAT recipe — the saved-state plumbing lives in
+  // useRecipeDetailFavorite; a signed-out viewer's press goes to
+  // the sign-in stack instead of saving.
   const detailRecipeId = surface.detailRecipeId;
-  const queryClient = useQueryClient();
-  const {data: savedRecipes} = useQuery({
-    queryKey: queryKeys.savedRecipes(userId),
-    queryFn: () => eciperay.discovery.listSaved({limit: 100}),
-    enabled: isSignedIn && detailRecipeId !== null,
+  const favorite = useRecipeDetailFavorite(detailRecipeId, () => {
+    navigation.dispatch(
+      CommonActions.navigate({name: 'Auth', params: {screen: 'SignIn'}}),
+    );
   });
-  const isFavorite =
-    detailRecipeId !== null &&
-    (savedRecipes?.some(item => item.recipeId === detailRecipeId) ?? false);
-  const toggleFavoriteMutation = useMutation({
-    mutationFn: async () => {
-      if (!detailRecipeId) {
-        return;
-      }
-      if (isFavorite) {
-        await eciperay.discovery.unsave(detailRecipeId);
-      } else {
-        await eciperay.discovery.save(detailRecipeId);
-      }
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.savedRecipes(userId),
-      });
-    },
-  });
-  const onFavoritePress = () => {
-    if (!isSignedIn) {
-      navigation.dispatch(
-        CommonActions.navigate({name: 'Auth', params: {screen: 'SignIn'}}),
-      );
-      return;
-    }
-    toggleFavoriteMutation.mutate();
-  };
 
   const onTabSelect = (tabId: string) => {
     navigation.dispatch(
@@ -378,8 +341,8 @@ export const TabNavigator = () => {
               ...(detailRecipeId
                 ? {
                     favorite: {
-                      isFavorite,
-                      onPress: onFavoritePress,
+                      isFavorite: favorite.isFavorite,
+                      onPress: favorite.onPress,
                     },
                   }
                 : null),
