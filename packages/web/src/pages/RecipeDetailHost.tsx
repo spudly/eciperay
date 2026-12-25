@@ -662,12 +662,23 @@ export const RecipeDetailHost = ({
   // three close rather than leaking across versions. Within one
   // displayed version the form still closes only through its own paths
   // (Cancel/success), as before.
-  useEffect(() => {
-    setMissingIds(current => (current.size === 0 ? current : new Set()));
+  // The reset runs as a render-phase state adjustment, not an
+  // effect: when the displayed version changes, the converted
+  // section reads for the new version suspend, so the commit (and
+  // any effect hanging off it) waits on those fetches while the
+  // layers' Suspense fallbacks already render the page from this
+  // state — an effect-based reset left the previous version's
+  // missing marks and open cook-log form visible in those fallback
+  // renders until the new version's sections settled.
+  const displayedVersionKey = `${displayRecipe.id}:${displayRecipe.versionId}`;
+  const [resetVersionKey, setResetVersionKey] = useState(displayedVersionKey);
+  if (resetVersionKey !== displayedVersionKey) {
+    setResetVersionKey(displayedVersionKey);
+    setMissingIds(new Set());
     setShowCookLogForm(false);
     setConfirmingCookLogDeleteId(null);
     setCookLogDeleteError(null);
-  }, [displayRecipe.id, displayRecipe.versionId]);
+  }
 
   // Nutrition is keyed by recipe (not by displayed version): only a
   // recipe change makes an in-flight refresh stale. Invalidate it and
