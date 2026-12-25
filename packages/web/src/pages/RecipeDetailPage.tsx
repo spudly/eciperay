@@ -16,10 +16,12 @@ import type {
   PublicRecipeDetail,
   RecipeDetail,
   RecipeRatingSummary,
+  RecipeVersionSummary,
 } from '@eciperay/types';
 import type {Session} from '@supabase/supabase-js';
 import {
   QueryErrorResetBoundary,
+  useQuery,
   useQueryClient,
   useSuspenseQuery,
 } from '@tanstack/react-query';
@@ -171,7 +173,7 @@ const AuthedRecipeContent = ({
 }: {
   recipeId: string;
   shareToken?: string;
-  children: (data: AuthedRecipeData) => ReactNode;
+  children: (data: AuthedRecipeData, error: Error | null) => ReactNode;
 }) => {
   const {data} = useSuspenseQuery({
     queryKey: queryKeys.recipe(recipeId),
@@ -181,7 +183,23 @@ const AuthedRecipeContent = ({
     refetchInterval: query => recipeImageRefetchInterval(query.state.data),
   });
 
-  return <>{children(data)}</>;
+  // A suspense query keeps rendering its cached recipe when a
+  // background refetch fails, but the pre-conversion page read the
+  // settled error alongside the data — the app-route 'refetch 404
+  // over a cached recipe -> not found' branch (and the #885
+  // discrimination) depends on it. A disabled observer on the same
+  // key fetches nothing itself; it only surfaces the shared query's
+  // settled error, passed to the render prop alongside the data
+  // (the MealDetailPage precedent, adapted: here the decision
+  // consumes the error instead of throwing, because it also needs
+  // the cached data for the #825 public-owner rescue).
+  const {error} = useQuery({
+    queryKey: queryKeys.recipe(recipeId),
+    queryFn: () => eciperay.recipes.get(recipeId, {shareToken}),
+    enabled: false,
+  });
+
+  return <>{children(data, error)}</>;
 };
 
 /**
@@ -935,13 +953,13 @@ const UnifiedRecipePage = ({publicRoute}: {publicRoute: boolean}) => {
           >
             <Suspense fallback={dsState('loading')}>
               <AuthedRecipeContent recipeId={recipeId} shareToken={shareToken}>
-                {data =>
+                {(data, error) =>
                   renderDecision({
                     currentUserId,
                     publicData,
                     publicError,
                     authedData: data,
-                    authedError: null,
+                    authedError: error,
                     onRetryAuthDecision: retryAuthDecision,
                   })
                 }

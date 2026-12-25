@@ -151,6 +151,9 @@ describe('RecipeDetailPage', () => {
   });
 
   test('shows a not-found state for a deleted or unknown recipe', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const missingId = '00000000-0000-4000-8000-000000000099';
     server.use(
       http.get(`http://localhost:8080/api/recipes/${missingId}`, () =>
@@ -417,6 +420,9 @@ describe('RecipeDetailPage', () => {
   });
 
   test('shows a generic error for a non-404 failure on the app route', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get('http://localhost:8080/api/recipes/:id', () =>
         HttpResponse.json({error: 'Server exploded'}, {status: 500}),
@@ -430,6 +436,9 @@ describe('RecipeDetailPage', () => {
   });
 
   test('shows a generic error when the app-route failure is not an Error', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     // #1229: the decision reads are suspense queries, so a non-Error
     // failure arrives through the section boundary as the thrown
     // value itself; the decision's discrimination reads it the same
@@ -710,6 +719,9 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
   });
 
   test('shows generic not found message for non-error failures', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     // #1229: a non-Error failure reaches the decision as the
     // boundary's thrown value; it names no access denial, so the
     // public route renders its not-found treatment.
@@ -784,6 +796,9 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
   });
 
   test('shows not found message for missing recipes', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get(`${API}/api/public/recipes/:id/:slug`, () =>
         HttpResponse.json({error: 'Recipe not found'}, {status: 404}),
@@ -798,6 +813,9 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
   });
 
   test('shows access denied message for invalid unlisted links', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get(`${API}/api/public/recipes/:id/:slug`, () =>
         HttpResponse.json({error: 'Recipe access denied'}, {status: 403}),
@@ -892,6 +910,9 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
   });
 
   test('redirects a stale slug from the authenticated recipe when the public fetch has no data', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get(`${API}/api/public/recipes/:id/:slug`, () =>
         HttpResponse.json({error: 'Recipe not found'}, {status: 404}),
@@ -921,6 +942,9 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
   });
 
   test('preserves query params when redirecting a stale slug from the authenticated recipe', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get(`${API}/api/public/recipes/:id/:slug`, () =>
         HttpResponse.json({error: 'Recipe not found'}, {status: 404}),
@@ -950,6 +974,9 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
   });
 
   test('shows the loading state on the public route while the public fetch is in flight after the authenticated fetch settled', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get(`${API}/api/recipes/:id`, () =>
         HttpResponse.json({error: 'Recipe not found'}, {status: 404}),
@@ -991,6 +1018,9 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
   });
 
   test('gives the owner the owner treatment when the authenticated fetch fails but the public response flags ownership (#825)', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get(`${API}/api/recipes/:id`, () =>
         HttpResponse.json({error: 'Recipe not found'}, {status: 404}),

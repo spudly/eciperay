@@ -89,6 +89,9 @@ describe('RecipeDetailPage authenticated-fetch fallback (#885)', () => {
   });
 
   test('shows a recoverable error instead of the guest form when the authenticated fetch fails, and retry recovers the owner form', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     let authedFails = true;
     server.use(
       publicRecipeHandler,
@@ -140,6 +143,9 @@ describe('RecipeDetailPage authenticated-fetch fallback (#885)', () => {
   });
 
   test('re-runs the authenticated fetch when the session changes after a failure', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     let authedFails = true;
     // /auth/me follows the session flip: the page decides ownership
     // against the app user id it returns (#877), so the mocked
@@ -201,6 +207,9 @@ describe('RecipeDetailPage authenticated-fetch fallback (#885)', () => {
   });
 
   test('still serves the guest form from the public fetch when the authenticated fetch answers 404', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       publicRecipeHandler,
       http.get(`${API}/api/recipes/:id`, () =>

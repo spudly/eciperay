@@ -1291,7 +1291,11 @@ export const RecipeDetailHost = ({
   const renderNutritionLayer = (
     sections: Omit<
       SectionData,
-      'nutrition' | 'isLoadingNutrition' | 'isFetchingNutrition'
+      | 'nutrition'
+      | 'isLoadingNutrition'
+      | 'isFetchingNutrition'
+      | 'substitutions'
+      | 'isLoadingSubstitutions'
     >,
   ): ReactNode => (
     <QueryErrorResetBoundary>
@@ -1335,7 +1339,7 @@ export const RecipeDetailHost = ({
   // section loading and an empty log list; the error fallback is
   // the page with an empty, settled history.
   const renderCookLogsLayer = (
-    sections: Omit<SectionData, 'cookLogs' | 'isLoadingCookLogs'>,
+    sections: Pick<SectionData, 'currentUser'>,
   ): ReactNode => (
     <QueryErrorResetBoundary>
       {({reset}) => (
