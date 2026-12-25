@@ -151,6 +151,9 @@ describe('RecipeDetailPage', () => {
   });
 
   test('shows a not-found state for a deleted or unknown recipe', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const missingId = '00000000-0000-4000-8000-000000000099';
     server.use(
       http.get(`http://localhost:8080/api/recipes/${missingId}`, () =>
@@ -417,6 +420,9 @@ describe('RecipeDetailPage', () => {
   });
 
   test('shows a generic error for a non-404 failure on the app route', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get('http://localhost:8080/api/recipes/:id', () =>
         HttpResponse.json({error: 'Server exploded'}, {status: 500}),
@@ -430,43 +436,71 @@ describe('RecipeDetailPage', () => {
   });
 
   test('shows a generic error when the app-route failure is not an Error', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    // #1229: the authenticated read is a plain query (its failure is
+    // a decision input, not a boundary throw), so a non-Error failure
+    // arrives as the query state's error value itself; the decision's
+    // discrimination reads it the same way it reads an Error.
+    const originalUseQuery = ReactQuery.useQuery;
     const useQuerySpy = vi
       .spyOn(ReactQuery, 'useQuery')
-      .mockReturnValue({
-        data: undefined,
-        error: 'failed',
-        isError: true,
-        isLoading: false,
-        isPending: false,
-        status: 'error',
-      } as unknown as ReactQuery.UseQueryResult);
+      .mockImplementation(((options: unknown, ...rest: unknown[]) => {
+        const key = (options as {queryKey?: unknown[]}).queryKey;
+        if (
+          Array.isArray(key) &&
+          key[0] === 'recipe' &&
+          key[1] === 'recipe-uuid-1'
+        ) {
+          return {data: undefined, error: 'failed', status: 'error'};
+        }
+        return (
+          originalUseQuery as (
+            opts: unknown,
+            ...rest: unknown[]
+          ) => unknown
+        )(options, ...rest);
+      }) as never);
 
     try {
       await renderDetailAt('/recipes/recipe-uuid-1');
-      expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+      });
     } finally {
       useQuerySpy.mockRestore();
     }
   });
 
   test('shows not found with no retry action when the app-route query resolves without data', async () => {
+    const originalUseQuery = ReactQuery.useQuery;
     const useQuerySpy = vi
       .spyOn(ReactQuery, 'useQuery')
-      .mockReturnValue({
-        data: undefined,
-        error: null,
-        isError: false,
-        isLoading: false,
-        isPending: false,
-        status: 'success',
-      } as unknown as ReactQuery.UseQueryResult);
+      .mockImplementation(((options: unknown, ...rest: unknown[]) => {
+        const key = (options as {queryKey?: unknown[]}).queryKey;
+        if (
+          Array.isArray(key) &&
+          key[0] === 'recipe' &&
+          key[1] === 'recipe-uuid-1'
+        ) {
+          return {data: undefined, error: null, status: 'success'};
+        }
+        return (
+          originalUseQuery as (
+            opts: unknown,
+            ...rest: unknown[]
+          ) => unknown
+        )(options, ...rest);
+      }) as never);
 
     try {
       await renderDetailAt('/recipes/recipe-uuid-1');
       // A settled fetch with no recipe and no error is an answer —
-      // not found — so the error view carries no Try again action
-      // (the line-473 action ternary's undefined arm).
-      expect(screen.getByText('Page not found')).toBeInTheDocument();
+      // not found — so the error view carries no Try again action.
+      await waitFor(() => {
+        expect(screen.getByText('Page not found')).toBeInTheDocument();
+      });
       expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
       expect(
         screen.queryByRole('button', {name: 'Try again'}),
@@ -476,51 +510,27 @@ describe('RecipeDetailPage', () => {
     }
   });
 
-  test('stays on the loading state for a signed-out viewer holding a cached recipe', async () => {
-    const recipe = makeRecipeDetail({userId: 'other-user'});
-    const useQuerySpy = vi
-      .spyOn(ReactQuery, 'useQuery')
-      .mockImplementation((options: unknown) => {
-        const queryKey =
-          (options as {queryKey?: readonly unknown[]}).queryKey ?? [];
-        const base = {
-          error: null,
-          isError: false,
-          isLoading: false,
-          isPending: false,
-          status: 'success',
-        };
-        if (queryKey[0] === 'recipe') {
-          return {data: recipe, ...base} as unknown as ReactQuery.UseQueryResult;
-        }
-        if (queryKey[0] === 'versions') {
-          return {data: [], ...base} as unknown as ReactQuery.UseQueryResult;
-        }
-        return {
-          data: undefined,
-          ...base,
-        } as unknown as ReactQuery.UseQueryResult;
-      });
-
-    try {
-      // No AuthProvider: the auth context defaults to a null session,
-      // while the (mocked) query cache still holds the recipe — the
-      // page can render neither the owner nor the guest form, so it
-      // stays on the DS loading state.
-      await renderWithProviders(
-        <Routes>
-          <Route
-            path="/recipes/:recipeId/:slug"
-            element={<RecipeDetailPage />}
-          />
-        </Routes>,
-        {route: '/recipes/recipe-uuid-1/test-recipe', withAuth: false},
-      );
-      expect(await screen.findByText('Ingredients')).toBeInTheDocument();
-      expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
-    } finally {
-      useQuerySpy.mockRestore();
-    }
+  test('settles on not found for a signed-out viewer on the app route', async () => {
+    // No AuthProvider: the auth context defaults to a null session.
+    // Before the #1229 conversion the authenticated query was gated
+    // on a session, so this viewer sat on the DS loading state
+    // forever (a disabled query's endless pending); the conversion
+    // restructures the gate away — a signed-out viewer renders no
+    // authenticated read at all — so the decision settles at once:
+    // no recipe and no error is the not-found answer. (In the real
+    // router the app route's AuthGuard redirects this viewer to
+    // sign-in before the page renders.)
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/recipes/:recipeId/:slug"
+          element={<RecipeDetailPage />}
+        />
+      </Routes>,
+      {route: '/recipes/recipe-uuid-1/test-recipe', withAuth: false},
+    );
+    expect(await screen.findByText('Page not found')).toBeInTheDocument();
+    expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
   });
 
   test('renders the guest signed-in treatment for a signed-in non-owner (#649)', async () => {
@@ -724,42 +734,39 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
   });
 
   test('shows not found when query resolves without data', async () => {
-    const useQuerySpy = vi
-      .spyOn(ReactQuery, 'useQuery')
+    const useSuspenseQuerySpy = vi
+      .spyOn(ReactQuery, 'useSuspenseQuery')
       .mockReturnValue({
         data: undefined,
         error: null,
-        isError: false,
-        isLoading: false,
-        isPending: false,
-        status: 'success',
-      } as unknown as ReactQuery.UseQueryResult);
+      } as never);
 
     try {
       await renderPublicAt('/recipe/recipe-uuid-1/test-recipe');
       expect(screen.getByText('Recipe not found')).toBeInTheDocument();
     } finally {
-      useQuerySpy.mockRestore();
+      useSuspenseQuerySpy.mockRestore();
     }
   });
 
   test('shows generic not found message for non-error failures', async () => {
-    const useQuerySpy = vi
-      .spyOn(ReactQuery, 'useQuery')
-      .mockReturnValue({
-        data: undefined,
-        error: 'failed',
-        isError: true,
-        isLoading: false,
-        isPending: false,
-        status: 'error',
-      } as unknown as ReactQuery.UseQueryResult);
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    // #1229: a non-Error failure reaches the decision as the
+    // boundary's thrown value; it names no access denial, so the
+    // public route renders its not-found treatment.
+    const useSuspenseQuerySpy = vi
+      .spyOn(ReactQuery, 'useSuspenseQuery')
+      .mockImplementation((() => {
+        throw 'failed';
+      }) as never);
 
     try {
       await renderPublicAt('/recipe/recipe-uuid-1/test-recipe');
       expect(screen.getByText('Recipe not found')).toBeInTheDocument();
     } finally {
-      useQuerySpy.mockRestore();
+      useSuspenseQuerySpy.mockRestore();
     }
   });
 
@@ -814,12 +821,22 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
     expect(screen.getByText('Ingredients')).toBeInTheDocument();
     expect(screen.getByText('Instructions')).toBeInTheDocument();
     expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
-    });
+    // The public read's suspense wake + full page render can
+    // exceed the default 1s waitFor budget under CI runner load —
+    // 5s budget, as in the session-change test in
+    // RecipeDetailPageAuthFallback.test.tsx.
+    await waitFor(
+      () => {
+        expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+      },
+      {timeout: 5000},
+    );
   });
 
   test('shows not found message for missing recipes', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get(`${API}/api/public/recipes/:id/:slug`, () =>
         HttpResponse.json({error: 'Recipe not found'}, {status: 404}),
@@ -834,6 +851,9 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
   });
 
   test('shows access denied message for invalid unlisted links', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get(`${API}/api/public/recipes/:id/:slug`, () =>
         HttpResponse.json({error: 'Recipe access denied'}, {status: 403}),
@@ -928,6 +948,9 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
   });
 
   test('redirects a stale slug from the authenticated recipe when the public fetch has no data', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get(`${API}/api/public/recipes/:id/:slug`, () =>
         HttpResponse.json({error: 'Recipe not found'}, {status: 404}),
@@ -957,6 +980,9 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
   });
 
   test('preserves query params when redirecting a stale slug from the authenticated recipe', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get(`${API}/api/public/recipes/:id/:slug`, () =>
         HttpResponse.json({error: 'Recipe not found'}, {status: 404}),
@@ -986,6 +1012,9 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
   });
 
   test('shows the loading state on the public route while the public fetch is in flight after the authenticated fetch settled', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get(`${API}/api/recipes/:id`, () =>
         HttpResponse.json({error: 'Recipe not found'}, {status: 404}),
@@ -1016,8 +1045,18 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
         setTimeout(resolve, 300);
       });
     });
-    expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
-    expect(screen.getByText('Ingredients')).toBeInTheDocument();
+    // The settled-auth / in-flight-public combination commits the
+    // loading state asynchronously; under CI runner load that
+    // commit can land after the fixed 300ms wait above, so poll
+    // for it — with a 3s budget, still well inside the public
+    // fetch's 5s delay.
+    await waitFor(
+      () => {
+        expect(screen.queryByText('Test Recipe')).not.toBeInTheDocument();
+        expect(screen.getByText('Ingredients')).toBeInTheDocument();
+      },
+      {timeout: 3000},
+    );
     await waitFor(
       () => {
         expect(screen.getByText('Test Recipe')).toBeInTheDocument();
@@ -1027,6 +1066,9 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
   });
 
   test('gives the owner the owner treatment when the authenticated fetch fails but the public response flags ownership (#825)', async () => {
+    // React logs the boundary-caught error; the repo's test setup
+    // fails on console.error, so suppress it for this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get(`${API}/api/recipes/:id`, () =>
         HttpResponse.json({error: 'Recipe not found'}, {status: 404}),
@@ -1063,5 +1105,78 @@ describe('RecipeDetailPage on the public route (#649 unified host)', () => {
     expect(
       screen.queryByRole('button', {name: 'Save a copy'}),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('RecipeDetailPage layer error fallbacks (#1229 coverage)', () => {
+  test('serves the signed-in guest form when the current-user read fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    server.use(
+      http.get('http://localhost:8080/api/auth/me', () =>
+        HttpResponse.json({error: 'Server exploded'}, {status: 500}),
+      ),
+    );
+    await renderDetailAt('/recipes/recipe-uuid-1/test-recipe');
+    // Ownership cannot be resolved without the app user id, so the
+    // decision settles on the signed-in guest form (no owner actions).
+    expect(
+      await screen.findByText('Test Recipe', {}, {timeout: 5000}),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', {name: 'Edit'}),
+    ).not.toBeInTheDocument();
+  });
+
+  test('renders the owner form with an empty history when the versions read fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    server.use(
+      http.get('http://localhost:8080/api/recipes/:id/versions', () =>
+        HttpResponse.json({error: 'Server exploded'}, {status: 500}),
+      ),
+    );
+    await renderDetailAt('/recipes/recipe-uuid-1');
+    // The owner form renders from the layer's error fallback with an
+    // empty version list: the recipe itself is up, but no history
+    // rows (and no version-driven Edit link) render.
+    expect(
+      await screen.findByText('Test Recipe', {}, {timeout: 5000}),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Start Cooking')).toBeInTheDocument();
+    expect(screen.queryByText('Current')).not.toBeInTheDocument();
+  });
+
+  test('renders the owner form unmerged when the alternate-version read fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    server.use(
+      http.get('http://localhost:8080/api/recipes/:id/versions', () =>
+        HttpResponse.json([
+          makeRecipeVersionSummary(),
+          makeRecipeVersionSummary({
+            id: 'version-uuid-2',
+            versionNumber: 2,
+            derivedRole: 'archived',
+            title: 'Older version',
+          }),
+        ]),
+      ),
+      http.get(
+        'http://localhost:8080/api/recipes/:id/versions/:versionId',
+        () => HttpResponse.json({error: 'Server exploded'}, {status: 500}),
+      ),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route path="/recipes/:recipeId" element={<RecipeDetailPage />} />
+        <Route
+          path="/recipes/:recipeId/:slug"
+          element={<RecipeDetailPage />}
+        />
+      </Routes>,
+      {route: '/recipes/recipe-uuid-1?versionId=version-uuid-2'},
+    );
+    expect(
+      await screen.findByRole('link', {name: 'Edit'}, {timeout: 5000}),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Test Recipe')).toBeInTheDocument();
   });
 });

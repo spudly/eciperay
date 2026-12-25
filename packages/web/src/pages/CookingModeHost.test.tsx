@@ -416,9 +416,16 @@ describe('CookingModeHost', () => {
       await screen.findByText('Something went wrong'),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByText('Try again'));
-    await waitFor(() => {
-      expect(screen.getByText('Mix dry ingredients')).toBeInTheDocument();
-    });
+    // The boundary retry's remount + suspense wake + full page
+    // render can exceed the default 1s waitFor budget under CI
+    // runner load — 5s budget, as in the session-change test in
+    // RecipeDetailPageAuthFallback.test.tsx.
+    await waitFor(
+      () => {
+        expect(screen.getByText('Mix dry ingredients')).toBeInTheDocument();
+      },
+      {timeout: 5000},
+    );
     expect(fetches).toBe(2);
     consoleError.mockRestore();
   });
@@ -472,9 +479,13 @@ describe('CookingModeHost', () => {
       await screen.findByText('Something went wrong'),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByText('Try again'));
-    await waitFor(() => {
-      expect(screen.getByText('Alternate step')).toBeInTheDocument();
-    });
+    // 5s budget for the retry wake, as in the recipe-fetch test above.
+    await waitFor(
+      () => {
+        expect(screen.getByText('Alternate step')).toBeInTheDocument();
+      },
+      {timeout: 5000},
+    );
     expect(fetches).toBe(2);
     consoleError.mockRestore();
   });

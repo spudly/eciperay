@@ -1,6 +1,7 @@
 import {screen, waitFor} from '@testing-library/react';
 import {http, HttpResponse} from 'msw';
 import {Route, Routes} from 'react-router-dom';
+import {vi} from 'vitest';
 
 import {makeRecipeDetail} from '../test/fixtures/recipe.js';
 import {server} from '../test/msw/server.js';
@@ -175,6 +176,7 @@ describe('RecipeDetailPage viewer variant matrix (#840, web)', () => {
   test.each(MATRIX)(
     '$variant — $scenario',
     async ({
+      scenario,
       route,
       withAuth,
       setup,
@@ -184,6 +186,12 @@ describe('RecipeDetailPage viewer variant matrix (#840, web)', () => {
       absentLinks,
       presentTexts,
     }) => {
+      // The authenticated-fetch-fails case throws to the page's error
+      // boundary, which React logs; the repo's test setup fails on
+      // console.error, so suppress it for that case.
+      if (scenario.includes('authenticated fetch fails')) {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      }
       setup?.();
       const isPublic = route.startsWith('/recipe/');
       await renderWithProviders(

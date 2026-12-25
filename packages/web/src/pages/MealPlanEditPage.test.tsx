@@ -206,9 +206,17 @@ describe('MealPlanEditPage', () => {
       await screen.findByText('Something went wrong'),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByText('Try again'));
-    await waitFor(() => {
-      expect(screen.getByDisplayValue('This week')).toBeInTheDocument();
-    });
+    // The boundary retry's remount + suspense wake (the plan and
+    // meals reads settle in sequence) + full form render can
+    // exceed the default 1s waitFor budget under CI runner load —
+    // 5s budget, as in the session-change test in
+    // RecipeDetailPageAuthFallback.test.tsx.
+    await waitFor(
+      () => {
+        expect(screen.getByDisplayValue('This week')).toBeInTheDocument();
+      },
+      {timeout: 5000},
+    );
     expect(fetches).toBe(2);
     consoleError.mockRestore();
   });

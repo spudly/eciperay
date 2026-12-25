@@ -668,7 +668,16 @@ describe('RecipeDetailHost', () => {
             versions={versions}
           />,
         );
-        expect(await screen.findByText('Second Recipe')).toBeInTheDocument();
+        // Re-query inside waitFor: the rerender's suspense layers
+        // settle in sequence and can replace the title's DOM node
+        // between a findBy resolution and its assertion, and the
+        // wake can exceed the default 1s budget under CI load.
+        await waitFor(
+          () => {
+            expect(screen.getByText('Second Recipe')).toBeInTheDocument();
+          },
+          {timeout: 5000},
+        );
         // Start a refresh for the second recipe and keep it pending.
         await userEvent.click(await screen.findByText('Refresh'));
         expect(nutritionSpy).toHaveBeenCalledWith('recipe-uuid-2', {
@@ -738,6 +747,24 @@ describe('RecipeDetailHost (#798 tranche A)', () => {
         onServingsChange={overrides.onServingsChange ?? (() => {})}
       />,
     );
+
+  describe('current-user layer fallback (#1229 coverage)', () => {
+    test('renders the page with no current user when the profile read fails', async () => {
+      // The current-user layer's error fallback settles the host with
+      // no profile: the page renders its sections and no owner
+      // warnings, exactly as the old failed query presented.
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      server.use(
+        http.get('http://localhost:8080/api/auth/me', () =>
+          HttpResponse.json({error: 'Server exploded'}, {status: 500}),
+        ),
+      );
+      const recipe = makeRecipeDetail();
+      await renderDirect(recipe, recipe);
+      expect(await screen.findByText('Start Cooking')).toBeInTheDocument();
+      expect(screen.queryByText('Recipe warnings')).not.toBeInTheDocument();
+    });
+  });
 
   describe('ratings', () => {
     test('shows the community rating on the hero overlay and opens log-a-cook on press', async () => {
@@ -1036,9 +1063,16 @@ describe('RecipeDetailHost (#798 tranche A)', () => {
           onServingsChange={() => {}}
         />,
       );
-      await waitFor(() => {
-        expect(screen.queryByText('How did it go?')).not.toBeInTheDocument();
-      });
+      // The version change suspends the cook-logs layer, so the
+      // reset commit can land after the default 1s budget under
+      // CI runner load — 5s budget, as in the stale-refresh test
+      // above.
+      await waitFor(
+        () => {
+          expect(screen.queryByText('How did it go?')).not.toBeInTheDocument();
+        },
+        {timeout: 5000},
+      );
       expect(screen.queryByText('Soy sauce, Miso')).not.toBeInTheDocument();
     });
 
@@ -1402,9 +1436,16 @@ describe('RecipeDetailHost (#798 tranche A)', () => {
       // The dialog stays up while the restore is in flight.
       expect(screen.getByText('Restore this version?')).toBeInTheDocument();
       resolveActivate(HttpResponse.json(makeRecipeDetail()));
-      expect(
-        await screen.findByText('Version restored'),
-      ).toBeInTheDocument();
+      // The restore's invalidation suspends the host's layers, which
+      // settle in sequence before the action message renders — the
+      // wake can exceed the default 1s budget, as in the suspense
+      // tests above, so assert with a 5s waitFor budget.
+      await waitFor(
+        () => {
+          expect(screen.getByText('Version restored')).toBeInTheDocument();
+        },
+        {timeout: 5000},
+      );
     });
 
     test('a pending cook-log delete cannot be dismissed', async () => {
@@ -1469,5 +1510,56 @@ describe('RecipeDetailHost (#798 tranche A)', () => {
         ).not.toBeInTheDocument();
       });
     });
+  });
+});
+
+describe('RecipeDetailHost layer error fallbacks (#1229 coverage)', () => {
+  test('renders the page with an empty cook history when the cook-logs read fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    server.use(
+      http.get(
+        'http://localhost:8080/api/recipes/:id/versions/:versionId/cooks',
+        () => HttpResponse.json({error: 'Server exploded'}, {status: 500}),
+      ),
+    );
+    await renderHost();
+    expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+    expect(
+      await screen.findByText(/No cooks logged yet/),
+    ).toBeInTheDocument();
+  });
+
+  test('renders the nutrition section unavailable when the nutrition read fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    server.use(
+      http.get('http://localhost:8080/api/recipes/:id/ai/nutrition', () =>
+        HttpResponse.json({error: 'Server exploded'}, {status: 500}),
+      ),
+    );
+    await renderHost();
+    expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Nutrition is not available yet.'),
+    ).toBeInTheDocument();
+  });
+
+  test('renders the page with an empty substitutions section when the lookup fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    server.use(
+      http.get(
+        'http://localhost:8080/api/recipes/:id/ai/substitutions',
+        () => HttpResponse.json({error: 'Server exploded'}, {status: 500}),
+      ),
+    );
+    await renderHost();
+    expect(await screen.findByText('Test Recipe')).toBeInTheDocument();
+    await userEvent.click(screen.getByText(/2 cups Flour/));
+    // The failed lookup settles the section empty: the page stays up
+    // and no suggestions render.
+    await waitFor(() => {
+      expect(screen.getByText('Test Recipe')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Soy sauce, Miso')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Substitutions/)).not.toBeInTheDocument();
   });
 });

@@ -30,7 +30,11 @@ export const makeQueryClient = () =>
     defaultOptions: {
       queries: {
         retry: false,
-        gcTime: 0,
+        // Never 0: with gcTime 0 a suspense query's cache entry is
+        // collected the moment its component suspends and unmounts,
+        // cancelling the in-flight fetch — the remount refetches and
+        // suspends again, so the section never wakes (#1229).
+        gcTime: 60_000,
         staleTime: Infinity,
         refetchOnWindowFocus: false,
       },
