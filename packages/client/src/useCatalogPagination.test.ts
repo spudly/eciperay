@@ -8,16 +8,12 @@ import {useCatalogPagination} from './useCatalogPagination.js';
 /**
  * Contract tests for the shared catalog pagination pattern
  * (#1018, DS #1137 migration): adapted from the DS contract
- * test (spudly/design-system
- * src/pages/shared/useCatalogPagination.test.ts, node:test/dist
- * style) to host jest beside the copied module, per the #1016
+ * test to host jest beside the copied module, per the #1016
  * precedent. The hook is driven through renderHook (and, for
  * the completion-claim case, a probe component whose child
- * effect fires before the hook's own effect), its returned
- * handlers are invoked directly, and onLoadMore calls are
- * counted. Unlike the DS server-render harness, host jest runs
- * effects, so the fetch-completion re-arm (pattern part 3) is
- * pinned here too.
+ * effect fires before the hook's own effect); its returned
+ * handlers are invoked directly, onLoadMore calls are counted,
+ * and the fetch-completion re-arm is pinned here too.
  */
 const scrollEvent = (y: number, contentHeight: number, visibleHeight: number) =>
   ({
@@ -258,9 +254,11 @@ describe('useCatalogPagination', () => {
     };
     const Probe: FC<{options: CatalogPaginationOptions}> = ({options}) => {
       latest = useCatalogPagination(options);
+      /* eslint-disable-next-line no-create-element/no-create-element -- this .ts test has no JSX; createElement is the only element form available */
       return createElement(Child, {fetching: options.isFetchingNextPage ?? false});
     };
     const options: CatalogPaginationOptions = {onLoadMore, itemCount: 10, isFetchingNextPage: false};
+    /* eslint-disable-next-line no-create-element/no-create-element -- this .ts test has no JSX; createElement is the only element form available */
     const view = render(createElement(Probe, {options}));
     // Mount: the child's mount fire is swallowed by the
     // initial-fire guard. Arm, latch the end, start a fetch.
@@ -270,11 +268,13 @@ describe('useCatalogPagination', () => {
     });
     expect(onLoadMore).toHaveBeenCalledTimes(1);
     const fetchingOptions: CatalogPaginationOptions = {...options, isFetchingNextPage: true};
+    /* eslint-disable-next-line no-create-element/no-create-element -- this .ts test has no JSX; createElement is the only element form available */
     view.rerender(createElement(Probe, {options: fetchingOptions}));
     // Complete the fetch with no new rows: the child's effect
     // fires first (claiming the completion, one request), and
     // the hook's re-arm must not request a second time.
     const doneOptions: CatalogPaginationOptions = {...options, isFetchingNextPage: false};
+    /* eslint-disable-next-line no-create-element/no-create-element -- this .ts test has no JSX; createElement is the only element form available */
     view.rerender(createElement(Probe, {options: doneOptions}));
     expect(onLoadMore).toHaveBeenCalledTimes(2);
     view.unmount();

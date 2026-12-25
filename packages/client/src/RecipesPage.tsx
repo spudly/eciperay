@@ -1185,22 +1185,28 @@ export const RecipesPage: FC<RecipesPageProps> = (props) => {
     </Col>
   );
 
-  const browseSwitcherRow = () => (
+  const browseSwitcherRow = () => {
+    // The row is only built while the host supplies a browse
+    // mode (see the row construction above).
+    if (browseMode === undefined) return null;
+    return (
     <Col>
       <RecipeBrowseSwitcherView
-        browseMode={browseMode as RecipeBrowseModeValue}
+        browseMode={browseMode}
         onBrowseModeChange={onBrowseModeChange ?? (() => { /* no change callback supplied */ })}
         labels={resolvedBrowseModeLabels}
         label={browseModeLabel}
       />
       <Spacer y="m" />
     </Col>
-  );
+    );
+  };
 
   const ingredientPickerRow = () => {
     // The row is only built while the host supplies the slot's
     // contract (see the row construction above).
-    const picker = ingredientPicker as RecipesPageIngredientPicker;
+    if (ingredientPicker === undefined) return null;
+    const picker = ingredientPicker;
     return (
       <Col>
         <AutocompletePicker
@@ -1290,7 +1296,6 @@ export const RecipesPage: FC<RecipesPageProps> = (props) => {
   // MasonryGrid, DiscoveryCard per item, keyed by recipe id.
   // The grid owns the gaps between cards, so no per-card
   // Spacer rides along (the list rows above own theirs).
-  const discoveryCardKeyExtractor = (item: RecipesPageDiscoveryItem) => item.id;
   const renderDiscoveryCard = (item: RecipesPageDiscoveryItem) => discoveryCard(item);
 
   const discoveryMasonryRow = (row: Extract<RecipesPageRow, { kind: "discoveryMasonry" }>) => (
@@ -1346,8 +1351,8 @@ export const RecipesPage: FC<RecipesPageProps> = (props) => {
     if (row.kind === "discoveryMasonry") return discoveryMasonryRow(row);
     if (row.kind === "discoveryLoadMoreError") return discoveryLoadMoreErrorRow(row);
     if (row.kind === "loadingDiscovery")
-      return isWeb ? (
-        discoveryMasonryLoading(discoveryRecipes as RecipesPageDiscoveryItem[])
+      return isWeb && discoveryRecipes !== undefined ? (
+        discoveryMasonryLoading(discoveryRecipes)
       ) : (
         <LoadingDiscoveryRows variant="section" />
       );
@@ -1584,6 +1589,8 @@ export const RecipesPage: FC<RecipesPageProps> = (props) => {
 // tranche 4): exactly 3 per section, from a frozen module-level
 // constant — never generated per render (the
 // CheckboxSelectList convention).
+const discoveryCardKeyExtractor = (item: RecipesPageDiscoveryItem) => item.id;
+
 const LOADING_ROW_KEYS = ["loading-1", "loading-2", "loading-3"] as const;
 
 /**

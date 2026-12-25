@@ -1,3 +1,4 @@
+/* eslint-disable test-colocation/exact-base-name -- this suite tests RecipesPage's native branches (pinned isWeb=false); RecipesPage.tsx is its source, and the platform split needs its own file so the tamagui/react-native mocks never leak into the web suite (#1018) */
 import {jest} from '@jest/globals';
 import {screen} from '@testing-library/react';
 import {createElement, useEffect} from 'react';
@@ -44,22 +45,24 @@ jest.unstable_mockModule('react-native', () => {
     onLayout?: (event: unknown) => void;
     onContentSizeChange?: (width: number, height: number) => void;
   };
+  /* eslint-disable no-create-element/no-create-element -- the stub lives inside the unstable_mockModule factory, where JSX is out of scope; createElement is the only element form available there */
   const StubFlatList = (props: ListProps) => {
+    const {onLayout, onContentSizeChange, onScroll, onEndReached} = props;
     useEffect(() => {
-      props.onLayout?.({nativeEvent: {layout: {height: 100, width: 100}}});
-      props.onContentSizeChange?.(100, 500);
-      props.onScroll?.({
+      onLayout?.({nativeEvent: {layout: {height: 100, width: 100}}});
+      onContentSizeChange?.(100, 500);
+      onScroll?.({
         nativeEvent: {
           contentOffset: {y: 10},
           contentSize: {height: 500},
           layoutMeasurement: {height: 100},
         },
       });
-      props.onEndReached?.({distanceFromEnd: 0});
-    }, []);
+      onEndReached?.({distanceFromEnd: 0});
+    }, [onLayout, onContentSizeChange, onScroll, onEndReached]);
     const rows: ReactNode[] = [];
     const data = props.data ?? [];
-    data.forEach((item, index) => {
+    for (const [index, item] of data.entries()) {
       if (index > 0 && props.ItemSeparatorComponent) {
         const Separator = props.ItemSeparatorComponent;
         rows.push(createElement(Separator, {key: `sep-${index}`}));
@@ -71,7 +74,7 @@ jest.unstable_mockModule('react-native', () => {
           props.renderItem?.({item, index}),
         ),
       );
-    });
+    }
     return createElement(
       'div',
       null,
@@ -80,6 +83,7 @@ jest.unstable_mockModule('react-native', () => {
       props.ListFooterComponent,
     );
   };
+  /* eslint-enable no-create-element/no-create-element -- end of the stub FlatList above */
   return {...actual, FlatList: StubFlatList};
 });
 
@@ -142,7 +146,7 @@ beforeAll(async () => {
     />,
   );
   pub.unmount();
-}, 60000);
+}, 60_000);
 
 describe('RecipesPage (native)', () => {
   test('the signed-in variant renders its rows through the BoundedList', async () => {
@@ -214,7 +218,7 @@ describe('RecipesPage (native)', () => {
             id: 'acted',
             title: 'Acted Recipe',
             href: '/recipe/acted/acted-recipe',
-            actions: [{id: 'save', label: 'Save', onSelect: noop}],
+            actions: [{id: 'save', label: 'Save', icon: 'bookmark', pressed: false, onSelect: noop}],
           },
           ...recipesPageDiscoveryItems,
         ]}

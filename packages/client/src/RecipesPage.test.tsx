@@ -254,7 +254,10 @@ describe('RecipesPage — full-move coverage', () => {
     );
     expect(screen.getByText("We couldn't load more of your recipes.")).toBeInTheDocument();
     expect(screen.getByText("We couldn't load more public recipes.")).toBeInTheDocument();
-    fireEvent.click(screen.getAllByText('Try again')[0]!);
+    const retryButtons = screen.getAllByText('Try again');
+    const firstRetry = retryButtons[0];
+    if (!firstRetry) throw new Error('expected at least one Try again button');
+    fireEvent.click(firstRetry);
     expect(onOwnLoadMoreRetry).toHaveBeenCalled();
     view.unmount();
     await renderWithProviders(
@@ -425,7 +428,7 @@ describe('RecipesPage — full-move coverage', () => {
             id: 'acted',
             title: 'Acted Recipe',
             href: '/recipe/acted/acted-recipe',
-            actions: [{id: 'save', label: 'Save', onSelect: noop}],
+            actions: [{id: 'save', label: 'Save', icon: 'bookmark', pressed: false, onSelect: noop}],
           },
         ]}
       />,
