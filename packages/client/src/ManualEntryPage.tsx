@@ -34,9 +34,11 @@ export type ManualEntryPageProps = {
  * the heading around the recipe form (read from the
  * voice object, #539)
  * (RecipeFormPage, rendered by the app host as this page's
- * children — the shell/body split the app screens have). The app
- * screen keeps the create mutation and the post-create image
- * upload. Mirrors the app's ManualEntryView shell
+ * children — the shell/body split the app screens have).
+ */
+/**
+ * The app screen keeps the create mutation and the post-create
+ * image upload. Mirrors the app's ManualEntryView shell
  * control-for-control.
  */
 /**
