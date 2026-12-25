@@ -34,7 +34,7 @@ import {
   type RecipeTipsEditorViewProps,
   RevertAction,
 } from '@spudly/ui/views';
-import type {ReactNode} from 'react';
+import type {FC, ReactNode} from 'react';
 
 /**
  * RecipeFormPage (#1017, DS #1137 migration): full host copy of the DS page
@@ -45,6 +45,9 @@ import type {ReactNode} from 'react';
  * reused widgets and views stay behind the @spudly/ui subpath exports
  * (widgets from @spudly/ui/widgets, views from @spudly/ui/views, and
  * BigFooterShell from @spudly/ui/pages, the same split RecipeDetailPage
+ */
+
+/**
  * (#1016) uses). Dependent views consumed only by this page: none — every
  * composed view (RecipeImageView, RecipeIngredientListView,
  * RecipeInstructionListView, RecipeImageCropView, RecipeIngredientLinksView,
@@ -63,6 +66,9 @@ import type {ReactNode} from 'react';
  * the shell pages in this folder (ManualEntryPage, EditRecipePage,
  * EditVersionPage), the same shell/body split the app screens have.
  *
+ */
+
+/**
  * The contract follows the #49 pattern, extended to a form:
  * - Controlled scalar values, one prop + one change callback per
  *   field (the RecipesPage filter idiom): the app host owns the
@@ -71,6 +77,9 @@ import type {ReactNode} from 'react';
  *   upload, field validation, and submission. This view validates
  *   nothing and submits nothing: `onSubmit` is a bare intent, and
  *   the host builds the recipe input from its own state.
+ */
+
+/**
  * - Option data is app data: tag options cross
  *   as { value, label } view-models (the app owns the tags query);
  *   the tag selector is a row of
@@ -79,6 +88,9 @@ import type {ReactNode} from 'react';
  *   crosses as `loadingTags` — while it is set, the tag row
  *   renders TagList's loading state (#278, tranche 4: exactly
  *   3 dummy pill skeletons at the Badge pill geometry, the
+ */
+
+/**
  *   region marked busy) instead of the selectable Badges; the
  *   rest of the form — user input, not loaded content — stays
  *   live.
@@ -87,6 +99,9 @@ import type {ReactNode} from 'react';
  *   revert hint for each (`revertLabels`), and the changed-list
  *   banner lines; the view renders the DS fields' `changed` wash
  *   and the revert affordances, and reports revert intents through
+ */
+
+/**
  *   `onRevertField` / `onRevertTags` / `onRevertIngredients` /
  *   `onRevertInstructions`. Diffing itself never enters the view.
  * - The image section renders from props: the `image` data
@@ -95,6 +110,9 @@ import type {ReactNode} from 'react';
  *   page renders RecipeImageView with the image revert
  *   affordance as its header action. (The section's former
  *   render slot was removed in #683 — the data prop is the
+ */
+
+/**
  *   only path.)
  * - The pending-image dialog renders from props the same
  *   way (#1056): the `pendingImage` data prop carries the
@@ -103,6 +121,9 @@ import type {ReactNode} from 'react';
  *   RecipePendingImageView from it while a selection is
  *   pending. The host keeps the picker flow and the pending
  *   state; the page renders the decision dialog itself.
+ */
+
+/**
  * - The image-crop dialog renders from props the same way
  *   (#1056): the `imageCrop` data prop carries the crop
  *   view's contract (the image, its natural dimensions, the
@@ -111,6 +132,9 @@ import type {ReactNode} from 'react';
  *   and the page renders RecipeImageCropView from it while
  *   the crop flow is open. The host keeps the crop state and
  *   the gesture interpretation; the page renders the frame,
+ */
+
+/**
  *   the crop box, and the buttons itself.
  * - The ingredient linking renders from props the same way
  *   (#1056): the `ingredientLinks` data prop carries the
@@ -119,6 +143,9 @@ import type {ReactNode} from 'react';
  *   suggest intents), rendered after the tips section while
  *   the content is editable, and the `ingredientLinking`
  *   data prop carries the walk-through view's contract (the
+ */
+
+/**
  *   current step, its check rows, and the toggle /
  *   navigation / done intents) while the walk-through is
  *   open. The host keeps the link data and the walk state;
@@ -127,6 +154,9 @@ import type {ReactNode} from 'react';
  * - The tips editor renders from props the same way (#1056):
  *   the `tips` data prop carries the editor view's contract
  *   (keyed tip rows plus text-change / remove / add
+ */
+
+/**
  *   intents), and the page renders RecipeTipsEditorView from
  *   it. The host keeps the tip rows and folds the intents into
  *   its own state; the page renders the section's headings,
@@ -135,6 +165,9 @@ import type {ReactNode} from 'react';
  *   pattern — there are no move buttons.
  * - The sortable lists render from props the same way: the
  *   `ingredients` / `instructions` data props carry the list
+ */
+
+/**
  *   views' contracts (the settled #124 row view-models plus
  *   field-change / add / remove intents), and the page renders
  *   RecipeIngredientListView / RecipeInstructionListView from
@@ -143,6 +176,9 @@ import type {ReactNode} from 'react';
  *   hosts keep their drag containers (dnd-kit on web,
  *   DraggableFlatList on native) and bind the handle through
  *   the views' `renderDragHandle` — no drag library enters
+ */
+
+/**
  *   the DS, and a reorder crosses back as a new rows array.
  *   (The lists' former render slots were removed in #683 —
  *   the data props are the only paths.) While `contentLocked`
@@ -151,6 +187,9 @@ import type {ReactNode} from 'react';
  *   on the active version.
  *
  * Documented deviations from the app form's current rendering:
+ */
+
+/**
  * - The "Generate" buttons use the DS ghost Button
  *   treatment as designed; the app form's instance-level border /
  *   background overrides on those buttons do not cross.
@@ -159,6 +198,9 @@ import type {ReactNode} from 'react';
  *   through the DS TextField / TextAreaField chrome (with the
  *   `changed` variant carrying the diff wash — see TextField).
  * - The page applies no styling itself (#119): the scroll region
+ */
+
+/**
  *   is ScrollRegion, the body stack is a Col at gap m, each field
  *   section is a LabeledField (the tags a LabeledGroup, the
  *   servings / prep / cook fields a EqualColumns row of
@@ -359,7 +401,7 @@ export type RecipeFormPageProps = {
   onSubmit: () => void;
 };
 
-export function RecipeFormPage(props: RecipeFormPageProps) {
+export const RecipeFormPage: FC<RecipeFormPageProps> = props => {
   const {
     title,
     onTitleChange,
@@ -561,10 +603,10 @@ export function RecipeFormPage(props: RecipeFormPageProps) {
           </LabeledGroup>
 
           {contentLocked ? (
-            <Alert severity="warning">
-              Ingredients and instructions are locked on the active version. Create a draft to
-              change them.
-            </Alert>
+            <Alert
+              severity="warning"
+              message="Ingredients and instructions are locked on the active version. Create a draft to change them."
+            />
           ) : null}
 
           {ingredientsChangedLabel && !contentLocked ? (
@@ -603,4 +645,4 @@ export function RecipeFormPage(props: RecipeFormPageProps) {
       {ingredientLinking ? <RecipeIngredientLinkingView {...ingredientLinking} /> : null}
     </BigFooterShell>
   );
-}
+};
