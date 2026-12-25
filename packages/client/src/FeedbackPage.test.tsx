@@ -63,6 +63,15 @@ describe('FeedbackPage', () => {
     expect(screen.queryByText("What's on your mind?")).toBeNull();
   });
 
+  test('renders the submitted thanks without a reset action when no onResetPress is supplied', async () => {
+    await renderWithProviders(<FeedbackPage {...baseProps} submitted />);
+    expect(
+      screen.getByText(/Thanks — we got your feedback/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Send more feedback')).toBeNull();
+    expect(screen.queryByText("What's on your mind?")).toBeNull();
+  });
+
   test('renders a cancel action only when the host supplies onCancel, and a host error as an alert', async () => {
     const onCancel = jest.fn();
     await renderWithProviders(
