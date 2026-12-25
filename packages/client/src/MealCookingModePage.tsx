@@ -133,8 +133,7 @@ import {ScaledIngredientsView} from '@spudly/ui/views';
  *   the failure; omitted, the page's own generic copy
  *   renders (the PublicRecipePage DS-owned-copy precedent).
  *   The ready member's `state` stays optional, so existing
- *   hosts passing the flat ready props keep working
- *   unchanged.
+ *   hosts passing the flat ready props keep working unchanged.
  */
 
 /**
@@ -145,21 +144,18 @@ import {ScaledIngredientsView} from '@spudly/ui/views';
  *   hex-alpha suffixes on one app theme's surface value, so
  *   the page stays theme-correct.
  * - The step body sets no explicit leading: a line height
- *   derived from a font size is the #162 defect class,
- *   banned in this package.
+ *   derived from a font size is the #162 defect class, banned here.
  */
 
 /**
  * - The nav labels keep the app's arrow forms ("← Back" /
- *   "Next →"), passed explicitly — the DS PrevNextNav
- *   defaults are unadorned.
+ *   "Next →"), passed explicitly — DS defaults are unadorned.
  *
  * De-styled for #119: the page renders no layout primitives
- * and sets no styling props — the overlay shell (formerly
- * this page's own chrome) is the StepOverlay component, the
- * error state's shell and separation are ScreenContainer and
- * a Col at gap xxl, and the page contributes only the bounds
- * logic, the composed step line, and its navigation controls.
+ * and sets no styling props — the overlay shell is the
+ * StepOverlay component, the error state's shell and separation
+ * are ScreenContainer and a Col at gap xxl, and the page
+ * contributes only bounds logic, the step line, and navigation.
  */
 
 /**
