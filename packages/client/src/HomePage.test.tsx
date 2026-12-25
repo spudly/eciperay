@@ -72,6 +72,33 @@ describe('HomePage', () => {
     expect(screen.getByText('Privacy Policy')).toBeInTheDocument();
   });
 
+  test('the lead image renders with and without an accessibility label', async () => {
+    const leaded = await renderWithProviders(
+      <HomePage
+        {...baseProps}
+        leadImageUrl="https://example.com/lead.jpg"
+        leadImageAccessibilityLabel="A table of recipes"
+      />,
+    );
+    expect(screen.getByLabelText('A table of recipes')).toBeInTheDocument();
+    leaded.unmount();
+    await renderWithProviders(
+      <HomePage {...baseProps} leadImageUrl="https://example.com/lead2.jpg" />,
+    );
+    expect(screen.getByText('Welcome to Eciperay')).toBeInTheDocument();
+  });
+
+  test('renders the loading skeleton rows while loading', async () => {
+    await renderWithProviders(<HomePage {...baseProps} loading />);
+    expect(screen.getByText('Welcome to Eciperay')).toBeInTheDocument();
+    expect(screen.queryByText('Tuscan Chicken')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        'No recipes yet. Add your first recipe to get started.',
+      ),
+    ).not.toBeInTheDocument();
+  });
+
   test('renders the cook-log form under the open row only', async () => {
     await renderWithProviders(
       <HomePage
