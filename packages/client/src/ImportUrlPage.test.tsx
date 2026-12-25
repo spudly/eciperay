@@ -1,5 +1,4 @@
 import {fireEvent, screen} from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 
 import {renderWithProviders} from './test/pageTestUtils.js';
 import {eciperayFooterFixture} from './importUrlFixtures.js';
@@ -80,9 +79,9 @@ describe('ImportUrlPage', () => {
         onSubmit={onSubmit}
       />,
     );
-    await userEvent.type(
+    fireEvent.keyDown(
       screen.getByPlaceholderText('https://example.com/recipe'),
-      '{enter}',
+      {key: 'Enter', code: 'Enter', keyCode: 13},
     );
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
@@ -96,9 +95,9 @@ describe('ImportUrlPage', () => {
         onSubmit={onSubmit}
       />,
     );
-    await userEvent.type(
+    fireEvent.keyDown(
       screen.getByPlaceholderText('https://example.com/recipe'),
-      '{enter}',
+      {key: 'Enter', code: 'Enter', keyCode: 13},
     );
     expect(onSubmit).not.toHaveBeenCalled();
   });
@@ -113,9 +112,9 @@ describe('ImportUrlPage', () => {
         onSubmit={onSubmit}
       />,
     );
-    await userEvent.type(
+    fireEvent.keyDown(
       screen.getByPlaceholderText('https://example.com/recipe'),
-      '{enter}',
+      {key: 'Enter', code: 'Enter', keyCode: 13},
     );
     expect(onSubmit).not.toHaveBeenCalled();
   });
