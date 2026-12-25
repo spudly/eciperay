@@ -1,5 +1,101 @@
 # @eciperay/client
 
+## 1.38.1
+
+### Patch Changes
+
+- 8c320ee: Complete the FeedbackPage migration (#1000, DS #1137): the host
+  module in @eciperay/client is now the full inlined copy of the design-system
+  page instead of a thin delegation wrapper over @spudly/ui/pages. The page code
+  lives in the host package; only its genuinely reused widgets and shell stay
+  behind the @spudly/ui subpath exports. Behavior, props, stories, and tests are
+  unchanged.
+- 236c1c3: Complete the HomePage migration (#1001, DS #1137): the host module in
+  @eciperay/client is now the full inlined copy of the design-system page
+  instead of a thin delegation wrapper over @spudly/ui/pages. The page code
+  lives in the host package; only its genuinely reused widgets, views, and
+  contexts stay behind the @spudly/ui subpath exports. Behavior, props, stories,
+  and tests are unchanged.
+- a5fedff: Complete the ImportImagePage migration (#1002, DS #1137): the host
+  module in @eciperay/client is now the full inlined copy of the design-system
+  page instead of a thin delegation wrapper over @spudly/ui/pages. The page code
+  lives in the host package; only its genuinely reused widgets (Alert, Button,
+  FormScreenLayout, Text, TextSkeleton) and BigFooterShell stay behind the
+  @spudly/ui subpath exports — the page composes no DS views, so no dependent
+  view copies with it. Behavior, props, stories, and tests are unchanged.
+- 3f1e6fa: Complete the ImportReviewPage migration (#1003, DS #1137): the host
+  module in @eciperay/client is now the full inlined copy of the design-system
+  page instead of a thin delegation wrapper over @spudly/ui/pages. The page code
+  lives in the host package; only its genuinely reused widgets (Alert, Button,
+  ButtonRow, FormScreenLayout, PreviewCard, SelectField, Text, TextField,
+  Thumbnail), RecipePreviewView, and BigFooterShell stay behind the @spudly/ui
+  subpath exports — no dependent view is consumed only by this page, so no view
+  copies with it. Behavior, props, stories, and tests are unchanged.
+- 10fffaa: Complete the ImportTextPage migration (#1004, DS #1137): the host
+  module in @eciperay/client is now the full inlined copy of the design-system
+  page instead of a thin delegation wrapper over @spudly/ui/pages. The page code
+  lives in the host package; only its genuinely reused widgets (Alert, Button,
+  FormScreenLayout, Text, TextAreaField) and BigFooterShell stay behind the
+  @spudly/ui subpath exports — the page composes no DS views. Behavior, props,
+  stories, and tests are unchanged.
+- e10112b: Migrate ImportUrlPage into @eciperay/client as a full host copy of
+  the design-system page, replacing the thin delegation shell over
+  @spudly/ui/pages.
+- d7edae1: Complete the LandingPage migration (#1006, DS #1137): the host module
+  in @eciperay/client is now the full inlined copy of the design-system page
+  instead of a thin delegation wrapper over @spudly/ui/pages. The page code
+  lives in the host package; only its genuinely reused widgets and views stay
+  behind the @spudly/ui subpath exports. Behavior, props, stories, and tests are
+  unchanged.
+- 28095ad: Complete the LegalDocumentPage migration (#1007, DS #1137): the host
+  module in @eciperay/client is now the full copy of the design-system page
+  instead of a thin delegation wrapper over @spudly/ui/pages. The page code
+  lives in the host package; only its genuinely reused widgets stay behind the
+  @spudly/ui subpath exports. Behavior, props, stories, and tests are unchanged.
+- 0b5ec2f: Complete the ManualEntryPage migration (#1008, DS #1137): the host
+  module in @eciperay/client is now the full inlined copy of the design-system
+  page instead of a thin delegation wrapper over @spudly/ui/pages. The page code
+  lives in the host package; only its genuinely reused widgets and shell stay
+  behind the @spudly/ui subpath exports (BigFooterShell from @spudly/ui/pages,
+  ScreenContainer and Text from @spudly/ui/widgets, useVoice from
+  @spudly/ui/voice) — no dependent view is consumed only by this page. Behavior,
+  props, stories, and tests are unchanged.
+- 6ce3a5a: Complete the MealCookingModePage migration (#1009, DS #1137): the
+  host module in @eciperay/client is now the full inlined copy of the
+  design-system page instead of a thin delegation wrapper over @spudly/ui/pages.
+  The page code lives in the host package; only its genuinely reused widgets and
+  views stay behind the @spudly/ui subpath exports. Behavior, props, stories,
+  and tests are unchanged.
+- c9d3447: Complete the RecipeFormPage migration (#1017, DS #1137): the host
+  module in @eciperay/client is now the full inlined copy of the design-system
+  page instead of a thin delegation wrapper over @spudly/ui/pages. The page code
+  lives in the host package; only its genuinely reused widgets and views stay
+  behind the @spudly/ui subpath exports. Behavior, props, stories, and tests are
+  unchanged.
+- 1dd5dc4: Migrate RecipesPage fully into @eciperay/client (#1018, DS #1137):
+  the host module is now the full implementation copied from the design-system
+  page source instead of a thin wrapper delegating to @spudly/ui, so nothing in
+  eciperay imports the page from @spudly/ui anymore. Internal page scaffolding
+  consumed only through this page copied into the host with it — BoundedList and
+  useCatalogPagination; genuinely reused views (CatalogHeader, EmptyState,
+  RecipeBrowseSwitcherView), RecipeRow, BigFooterShell, and all widgets stay
+  behind the @spudly/ui subpath exports. Behavior, tests, and stories are
+  preserved by the copy.
+- 02356d7: Complete the EditRecipePage migration (#998, DS #1137): the host
+  module in @eciperay/client is now the full inlined copy of the design-system
+  page instead of a thin delegation wrapper over @spudly/ui/pages. The page code
+  lives in the host package; only its genuinely reused widgets stay behind the
+  @spudly/ui subpath exports (BigFooterShell from @spudly/ui/pages;
+  ScreenContainer and Text from @spudly/ui/widgets). No dependent view is
+  consumed only by this page, so none copies with it. Behavior, props, stories,
+  and tests are unchanged.
+- 6b0eed3: Complete the EditVersionPage migration (#999, DS #1137): the host
+  module in @eciperay/client is now the full inlined copy of the design-system
+  page instead of a thin delegation shell over @spudly/ui/pages. The page code
+  lives in the host package; only its genuinely reused widgets stay behind the
+  @spudly/ui subpath exports. Behavior, props, stories, and tests are unchanged.
+- @eciperay/types@1.38.1
+
 ## 1.38.0
 
 ### Patch Changes
