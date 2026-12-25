@@ -10,13 +10,15 @@ import {ImportReviewPage} from './ImportReviewPage.js';
 
 // Dedicated tests for the migrated ImportReviewPage host module
 // (#1003, DS #1137; per DS #1103 its own test file): the host
-// renders the DS page view with props passed straight through —
-// heading and version hint, preview data in its card, both
-// actions with callbacks and pending labels, footer when
-// supplied, a host error as the error alert, and the provenance
-// value field only for a selected type that requires one. Hosts'
-// recipe fetching, provenance saving, and mutations stay covered
-// by web's host test and native's ImportReviewScreen test.
+// module is the full inlined copy of the DS page and renders it
+// from the props passed straight through — heading and version
+// hint, preview data in its card, both actions with callbacks
+// and pending labels, footer when supplied, a host error as the
+// error alert, and the provenance value field only for a
+// selected type that requires one.
+
+// Hosts' recipe fetching, provenance saving, and mutations stay
+// covered by web's host test and native's ImportReviewScreen test.
 const idleProps = {
   versionLabel: 'v1',
   preview: importReviewPreviewFixture,
@@ -87,6 +89,70 @@ describe('ImportReviewPage', () => {
         provenanceValue="The Joy of Cooking"
         onProvenanceTypeChange={() => { /* noop */ }}
         onProvenanceValueChange={() => { /* noop */ }}
+      />,
+    );
+    expect(
+      screen.getByDisplayValue('The Joy of Cooking'),
+    ).toBeInTheDocument();
+  });
+
+  test('renders the hero image with its accessible name when the host supplies one', async () => {
+    await renderWithProviders(
+      <ImportReviewPage
+        {...idleProps}
+        imageUrl="https://example.com/stroganoff.jpg"
+        imageAlt="Creamy Mushroom Stroganoff"
+      />,
+    );
+    expect(
+      screen.getByRole('img', {name: 'Creamy Mushroom Stroganoff'}),
+    ).toBeInTheDocument();
+  });
+
+  test('renders the hero image without an accessible name when the host supplies none', async () => {
+    await renderWithProviders(
+      <ImportReviewPage
+        {...idleProps}
+        imageUrl="https://example.com/stroganoff.jpg"
+      />,
+    );
+    expect(screen.getByText('Review Import')).toBeInTheDocument();
+  });
+
+  test('renders the provenance selection with no type selected and no handlers', async () => {
+    await renderWithProviders(
+      <ImportReviewPage
+        {...idleProps}
+        provenanceOptions={importReviewProvenanceOptionsFixture}
+      />,
+    );
+    expect(screen.getByText('Provenance')).toBeInTheDocument();
+    expect(screen.queryByText('Cookbook name')).toBeNull();
+  });
+
+  test('labels the provenance value field by the option label when it has no value label', async () => {
+    await renderWithProviders(
+      <ImportReviewPage
+        {...idleProps}
+        provenanceOptions={[
+          {id: 'custom', label: 'Custom source', requiresValue: true},
+        ]}
+        provenanceTypeId="custom"
+        onProvenanceValueChange={() => { /* noop */ }}
+      />,
+    );
+    expect(screen.getByLabelText('Custom source')).toBeInTheDocument();
+  });
+
+  test('renders the provenance value field disabled while busy, with no value handler', async () => {
+    await renderWithProviders(
+      <ImportReviewPage
+        {...idleProps}
+        busy
+        provenanceOptions={importReviewProvenanceOptionsFixture}
+        provenanceTypeId="cookbook"
+        provenanceValue="The Joy of Cooking"
+        onProvenanceTypeChange={() => { /* noop */ }}
       />,
     );
     expect(
