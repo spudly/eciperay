@@ -46,10 +46,10 @@ const listProps: Partial<RecipeFormPageProps> = {
 };
 
 // Dedicated tests for the migrated RecipeFormPage host module (#1017, DS #1137;
-// per DS #1103 the page has its own test file): the host module renders the DS
-// page view with the props passed straight through, pinning the DS coverage —
+// per DS #1103 the page has its own test file): the host module is the full
+// inlined copy of the DS page, pinning the DS coverage —
 // its contract test (RecipeFormPage.test.ts) and its manual test steps
-// (RecipeFormPage.test.steps.md) — through the delegation: the controlled
+// (RecipeFormPage.test.steps.md) — against the local implementation: the controlled
 // scalar values with their wired labels, the tag Badges toggling through
 // onTagIdsChange, submission through the bare onSubmit, the image / list / tips
 // sections rendering from their data props, the content lock replacing the
