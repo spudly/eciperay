@@ -8,13 +8,14 @@ import {ImportImagePage} from './ImportImagePage.js';
 // (#1002, DS #1137; per DS #1103 the page has its own test file):
 // the host module is the full inlined copy of the DS page and
 // renders it from the props passed straight through — the title,
-// the two pick actions with their
-// callbacks, the footer when the host supplies one, a host error
-// as the error alert, and the duplicate-override action only
-// when the host supplies its handler. The hosts' picker
-// invocation, import mutation, and duplicate handling stay
-// covered by web's ImportImagePage host test and native's
-// ImportImageScreen test.
+// the two pick actions with their callbacks, the footer when the
+// host supplies one, a host error as the error alert, and the
+// duplicate-override action only when the host supplies its
+// handler.
+
+// The hosts' picker invocation, import mutation, and duplicate
+// handling stay covered by web's ImportImagePage host test and
+// native's ImportImageScreen test.
 describe('ImportImagePage', () => {
   test('renders the title and both pick actions, and reports the pick intents', async () => {
     const onPickCamera = jest.fn();
