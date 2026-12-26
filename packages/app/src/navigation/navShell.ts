@@ -198,5 +198,6 @@ export const deriveShellSurface = (
       surface.name === 'RecipeDetail'
         ? (surface.params?.recipeId ?? null)
         : null,
+    rootRouteName: null,
   };
 };

@@ -191,6 +191,9 @@ export const RecipesScreen = ({navigation}: Props) => {
         }),
         value: controls.search,
         onValueChange: controls.onSearchChange,
+        // Filtering is live on every keystroke (the list queries
+        // run on the term), so submit has nothing extra to do.
+        onSubmit: () => undefined,
         searchHelp: recipeSearchHelp,
       },
       toggles:
