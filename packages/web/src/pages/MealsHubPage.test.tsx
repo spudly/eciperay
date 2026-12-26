@@ -323,13 +323,25 @@ describe('MealsHubPage suspense error contract (#1229 tranche 2)', () => {
     );
     await renderWithProviders(<MealsHubPage />);
     expect(
-      await screen.findByText('Something went wrong'),
+      await screen.findByText('Something went wrong', {}, {timeout: 5000}),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByText('Try again'));
-    await waitFor(() => {
-      expect(screen.queryByText('Something went wrong')).toBeNull();
-    });
-    expect(await screen.findByText('Sunday Dinner')).toBeInTheDocument();
+    await waitFor(
+      () => {
+        expect(screen.queryByText('Something went wrong')).toBeNull();
+      },
+      {timeout: 5000},
+    );
+    // Recovery re-runs both suspense queries and re-renders the hub;
+    // under the full CI suite (coverage + parallel workers) that can
+    // take longer than findByText's 1s default, which is what failed
+    // on master after the @spudly/ui 23 adoption (#1437) — the error
+    // view had already cleared and only the recovered list was late.
+    // The assertion is unchanged; only the wait is extended, matching
+    // the explicit-timeout pattern used by the other recovery tests.
+    expect(
+      await screen.findByText('Sunday Dinner', {}, {timeout: 5000}),
+    ).toBeInTheDocument();
     consoleError.mockRestore();
   });
 });
