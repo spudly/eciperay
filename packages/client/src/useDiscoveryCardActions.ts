@@ -4,6 +4,7 @@ import type {EciperayClient} from './createEciperayClient.js';
 import {
   buildDiscoveryCardActions,
   createActionHandlers,
+  type ActionHandlers,
   type DiscoveryActionItem,
   type DiscoveryCardActionData,
   type DiscoveryCardActionLabels,
@@ -101,38 +102,56 @@ const useDiscoveryCardMutations = (
   return {...saveHide, ...follow};
 };
 
+/** Handlers for a signed-out viewer (#1429): every action calls the
+ * host's signed-out callback (the web host routes to sign-in) instead
+ * of firing a mutation. */
+const createSignedOutHandlers = (
+  onSignedOutAction: () => void,
+): ActionHandlers => ({
+  toggleSave: () => {
+    onSignedOutAction();
+  },
+  hide: () => {
+    onSignedOutAction();
+  },
+  showLess: () => {
+    onSignedOutAction();
+  },
+  toggleFollow: () => {
+    onSignedOutAction();
+  },
+});
+
 /**
  * Discovery card actions (#794 tranche 2): Save/Unsave, Not interested,
  * Show less like this, and Follow/Unfollow, wired once so hosts pass
  * identical actions. Labels are state-aware from the viewer's saved and
  * following lists; every mutation invalidates the feed/saved queries
- * (plus its own hidden/show-less/following keys). Signed-out viewers
- * never reach this hook; a dual-state host passes `enabled: false`.
+ * (plus its own hidden/show-less/following keys). A dual-state host
+ * passes `enabled: false` when the viewer has no lists to load, and a
+ * signed-out host passes `onSignedOutAction` (#1429): the same actions
+ * render unpressed, but every press calls that callback instead.
  */
 export const useDiscoveryCardActions = ({
   client,
   userId,
   labels,
   enabled = true,
+  onSignedOutAction,
 }: {
   client: EciperayClient;
   userId: string;
   labels: DiscoveryCardActionLabels;
   enabled?: boolean;
+  onSignedOutAction?: () => void;
 }) => {
   const mutations = useDiscoveryCardMutations(client, userId);
-  const handlers = createActionHandlers(mutations);
-  const lists = useDiscoveryLists(client, userId, enabled);
+  const handlers: ActionHandlers =
+    onSignedOutAction ?
+      createSignedOutHandlers(onSignedOutAction)
+    : createActionHandlers(mutations);
+  const lists = useDiscoveryLists(client, userId, !onSignedOutAction && enabled);
   const actionsFor = (item: DiscoveryActionItem): DiscoveryCardActionData[] =>
-    buildDiscoveryCardActions({
-      item,
-      labels,
-      userId,
-      savedRecipeIds: lists.savedRecipeIds,
-      hiddenRecipeIds: lists.hiddenRecipeIds,
-      showLessRecipeIds: lists.showLessRecipeIds,
-      followingIds: lists.followingIds,
-      handlers,
-    });
+    buildDiscoveryCardActions({item, labels, userId, handlers, ...lists});
   return {...lists, actionsFor};
 };
