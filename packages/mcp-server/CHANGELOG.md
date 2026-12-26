@@ -1,5 +1,11 @@
 # @eciperay/mcp-server
 
+## 1.38.2
+
+### Patch Changes
+
+- @eciperay/types@1.38.2
+
 ## 1.38.1
 
 ### Patch Changes
