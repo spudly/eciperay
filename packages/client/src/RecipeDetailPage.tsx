@@ -1278,12 +1278,13 @@ const HeroRatingsOverlay: FC<{ratings: RecipeDetailPageRatings}> = ({ratings}) =
   // its value, and the collapsed unrated star announces that the
   // recipe has no ratings yet, instead of exposing an unnamed
   // star icon over the hero photo.
-  // The assertion is safe by construction: this branch runs only
-  // when a personal or community rating exists, and shownRating is
-  // that rating (a positive number) in exactly those cases.
-  const displayLabel =
-    hasPersonal || hasCommunity
-      ? `${label}, ${voice.starRatingInput.ratedLabel(shownRating!)}`
+  // Each rated branch reads its own rating variable, so the
+  // hasPersonal / hasCommunity aliased conditions narrow the
+  // rating to a number with no assertion needed.
+  const displayLabel = hasPersonal
+    ? `${voice.ratingsCard.yourRatingLabel}, ${voice.starRatingInput.ratedLabel(personalRating)}`
+    : hasCommunity
+      ? `${voice.ratingsCard.communityRatingLabel}, ${voice.starRatingInput.ratedLabel(communityRating)}`
       : voice.ratingsCard.noCommunityRatingsLabel;
   return onPress ? (
     <RatingStars
