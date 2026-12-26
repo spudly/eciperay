@@ -1,6 +1,7 @@
 import React from 'react';
 import {Linking} from 'react-native';
 import {fireEvent, waitFor, act} from '@testing-library/react-native';
+import type {QueryClient} from '@tanstack/react-query';
 import {
   DISCOVER_ERROR_MESSAGE,
   queryKeys,
@@ -18,6 +19,11 @@ import {
 } from '../__tests__/testUtils';
 import {eciperay} from '../lib/api';
 import {recipeHref} from '../lib/deepLinks';
+
+import {
+  RootHeaderContext,
+  type RootHeaderRegistration,
+} from '../navigation/rootHeader';
 
 import {RecipesScreen} from './RecipesScreen';
 
@@ -82,6 +88,32 @@ jest.mock('../hosts/recipes/RecipesListView', () => {
     },
   };
 });
+
+// The root header the screen most recently registered with the
+// shell (#1057, DS #1311), captured by the provider harness below:
+// the screen no longer pushes a library header through setOptions —
+// it registers its header as data and the DS RootHeaderBar renders
+// it, so the header contract is asserted on the registration.
+let mockRootHeader: RootHeaderRegistration | null = null;
+
+const renderWithRootHeaderCapture = async (
+  ui: React.ReactElement,
+  client?: QueryClient,
+) => {
+  mockRootHeader = null;
+  const registerRootHeader = jest.fn(
+    (registration: RootHeaderRegistration | null) => {
+      mockRootHeader = registration;
+    },
+  );
+  const result = await renderWithProviders(
+    <RootHeaderContext.Provider value={{registerRootHeader}}>
+      {ui}
+    </RootHeaderContext.Provider>,
+    client,
+  );
+  return {...result, registerRootHeader};
+};
 
 const mockList = eciperay.recipes.list as jest.Mock;
 const mockListSharedWithMe = eciperay.recipes.listSharedWithMe as jest.Mock;
@@ -151,8 +183,8 @@ describe('RecipesScreen', () => {
       await renderWithProviders(<RecipesScreen />);
     // The screen still renders its recipes, but the single-search
     // adoption removed the page's search field: on native the
-    // search field lives in the stack header (#888 — see the
-    // header-wiring test below), not in the page, so no in-page
+    // search field lives in the shell's root header (#1311 — see
+    // the header-registration test below), not in the page, so no in-page
     // field renders here (this render passes no navigation).
     expect(await findByLabelText('Pasta')).toBeTruthy();
     expect(queryByPlaceholderText('Search recipes…')).toBeNull();
@@ -160,82 +192,52 @@ describe('RecipesScreen', () => {
     expect(typeof mockListViewProps?.onSearchChange).toBe('function');
   });
 
-  test('wires the header search toggle into the stack header (#888)', async () => {
-    // The native header search: the screen sets its stack header
-    // options with the collapsed toggle in the right slot; expanding
-    // it swaps the title slot to the header search field driven by the
-    // same search state the list view receives.
-    const setOptions = jest.fn();
+  test('registers its root header with the shell as data (#1057, DS #1311)', async () => {
+    // The root header: the screen registers title + the expanding
+    // header search + toggles as data with the TabNavigator, and
+    // the shell's DS RootHeaderBar renders it — no library header
+    // options are pushed. The search data is wired to the same
+    // search state the list view receives.
     const navigation = {
-      setOptions,
+      navigate: jest.fn(),
     } as unknown as Parameters<typeof RecipesScreen>[0]['navigation'];
-    await renderWithProviders(<RecipesScreen navigation={navigation} />);
-
-    expect(setOptions).toHaveBeenCalled();
-    const collapsedOptions =
-      setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
-    expect(collapsedOptions.headerTitle).toBeUndefined();
-    expect(typeof collapsedOptions.headerRight).toBe('function');
-
-    const {getByText} = await renderWithProviders(
-      collapsedOptions.headerRight({}),
+    const {registerRootHeader} = await renderWithRootHeaderCapture(
+      <RecipesScreen navigation={navigation} />,
     );
-    fireEvent.press(getByText('Search'));
 
+    expect(registerRootHeader).toHaveBeenCalled();
+    expect(mockRootHeader?.tabId).toBe('Recipes');
+    expect(mockRootHeader?.header.title).toBe('Recipes');
+    expect(mockRootHeader?.header.search?.label).toBe('Search recipes');
+    expect(mockRootHeader?.header.search?.placeholder).toBe(
+      'Search recipes…',
+    );
+    expect(mockRootHeader?.header.search?.value).toBe('');
+    expect(mockRootHeader?.header.search?.searchHelp).toBeDefined();
+    // Signed out: no deck toggle (the deck runs on the
+    // authenticated ranked feed).
+    expect(mockRootHeader?.header.toggles).toEqual([]);
+
+    // Submit is a no-op: filtering is live on every keystroke.
+    mockRootHeader?.header.search?.onSubmit();
+
+    await act(async () => {
+      mockRootHeader?.header.search?.onValueChange('pasta');
+    });
     await waitFor(() => {
-      const expandedOptions =
-        setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
-      expect(typeof expandedOptions.headerTitle).toBe('function');
+      expect(mockListViewProps?.search).toBe('pasta');
     });
   });
 
-  test('invokes the header search expand and collapse callbacks (#888)', async () => {
-    // Coverage for the expand/collapse useCallback bodies in the
-    // screen: invoke the toggle's onExpand and the field's
-    // onCollapse props directly (the elements the header options
-    // return carry them) and assert the header options the screen
-    // pushes through setOptions switch in each direction.
-    const setOptions = jest.fn();
-    const navigation = {
-      setOptions,
-    } as unknown as Parameters<typeof RecipesScreen>[0]['navigation'];
-    await renderWithProviders(<RecipesScreen navigation={navigation} />);
+  test('clears its root header registration on unmount (#1057, DS #1311)', async () => {
+    const {registerRootHeader, unmount} =
+      await renderWithRootHeaderCapture(<RecipesScreen />);
+    expect(mockRootHeader?.tabId).toBe('Recipes');
 
-    expect(setOptions).toHaveBeenCalled();
-    const collapsedOptions =
-      setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
-    expect(collapsedOptions.headerTitle).toBeUndefined();
-    const toggleElement = collapsedOptions.headerRight({}) as React.ReactElement<{
-      onExpand: () => void;
-    }>;
-    expect(typeof toggleElement.props.onExpand).toBe('function');
+    await unmount();
 
-    await act(async () => {
-      toggleElement.props.onExpand();
-    });
-    await waitFor(() => {
-      const expandedOptions =
-        setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
-      expect(typeof expandedOptions.headerTitle).toBe('function');
-      expect(expandedOptions.headerRight).toBeUndefined();
-    });
-
-    const expandedOptions =
-      setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
-    const fieldElement = expandedOptions.headerTitle({}) as React.ReactElement<{
-      onCollapse: () => void;
-    }>;
-    expect(typeof fieldElement.props.onCollapse).toBe('function');
-
-    await act(async () => {
-      fieldElement.props.onCollapse();
-    });
-    await waitFor(() => {
-      const recollapsedOptions =
-        setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
-      expect(recollapsedOptions.headerTitle).toBeUndefined();
-      expect(typeof recollapsedOptions.headerRight).toBe('function');
-    });
+    expect(registerRootHeader).toHaveBeenLastCalledWith(null);
+    expect(mockRootHeader).toBeNull();
   });
 
   test('shows recipe thumbnail when imageUrl is present', async () => {
@@ -1040,21 +1042,20 @@ describe('RecipesScreen signed-in ranked feed (#794 tranche 2)', () => {
   });
 
   test('offers the swipe deck in the header for signed-in viewers (#794 tranche 5)', async () => {
-    const setOptions = jest.fn();
     const navigate = jest.fn();
     const navigation = {
-      setOptions,
       navigate,
     } as unknown as Parameters<typeof RecipesScreen>[0]['navigation'];
-    await renderWithProviders(<RecipesScreen navigation={navigation} />);
+    await renderWithRootHeaderCapture(<RecipesScreen navigation={navigation} />);
 
-    const collapsedOptions =
-      setOptions.mock.calls[setOptions.mock.calls.length - 1][0];
-    const {getByText} = await renderWithProviders(
-      collapsedOptions.headerRight({}),
-    );
+    const toggles = mockRootHeader?.header.toggles ?? [];
+    expect(toggles).toHaveLength(1);
+    expect(toggles[0]?.id).toBe('discovery-deck');
+    expect(toggles[0]?.label).toBe('Swipe deck');
 
-    await fireEvent.press(getByText('Swipe deck'));
+    await act(async () => {
+      toggles[0]?.onPress();
+    });
     expect(navigate).toHaveBeenCalledWith('DiscoveryDeck');
   });
 

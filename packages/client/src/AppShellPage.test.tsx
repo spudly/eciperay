@@ -380,4 +380,42 @@ describe('AppShellPage', () => {
     // state belongs to the host, so the page content stays intact.
     expect(screen.getByText('Page surface')).toBeInTheDocument();
   });
+
+  test('renders the root header bar from root-header data (#1057, DS #1311)', async () => {
+    const onToggle = jest.fn();
+    await renderWithProviders(
+      <AppShellPage
+        rootHeader={{
+          title: 'Recipes',
+          search: {
+            label: 'Search recipes',
+            placeholder: 'Search recipes…',
+            value: '',
+            onValueChange: () => {
+              /* noop */
+            },
+            onSubmit: () => {
+              /* noop */
+            },
+          },
+          toggles: [
+            {id: 'discovery-deck', label: 'Swipe deck', onPress: onToggle},
+          ],
+        }}
+      >
+        <Text>{PAGE_SURFACE_LABEL}</Text>
+      </AppShellPage>,
+    );
+    // The DS RootHeaderBar renders the root's title, its toggle,
+    // and the collapsed search trigger — no library header exists
+    // in this composition.
+    expect(screen.getByText('Recipes')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {name: 'Search recipes'}),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', {name: 'Swipe deck'}));
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Page surface')).toBeInTheDocument();
+  });
+
 });

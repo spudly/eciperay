@@ -3,10 +3,12 @@ import {
   publicRecipeDiscoveryInfiniteQueryOptions,
   queryKeys,
   recipeListInfiniteQueryOptions,
+  recipeSearchHelp,
   sharedWithMeInfiniteQueryOptions,
   useAuth,
   useDiscoveryCardActions,
   useRecipeListFilters,
+  type AppShellPageRootHeader,
   type RecipeBrowseMode,
 } from '@eciperay/client';
 import {useLingui} from '@lingui/react';
@@ -14,13 +16,9 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useInfiniteQuery, useQuery} from '@tanstack/react-query';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
-import {DiscoveryDeckToggle} from '../hosts/recipes/DiscoveryDeckView';
-import {
-  RecipesHeaderSearchField,
-  RecipesHeaderSearchToggle,
-} from '../hosts/recipes/RecipesHeaderSearch';
 import {RecipesListView} from '../hosts/recipes/RecipesListView';
 import {eciperay} from '../lib/api';
+import {useRootHeaderRegistration} from '../navigation/rootHeader';
 import type {RecipesStackParamList} from '../navigation/types';
 
 type Props = {
@@ -52,10 +50,12 @@ type Props = {
 // single-search adoption (#806, DS #973) the DS page renders no
 // search field of its own — filtering lives in the search query's
 // syntax (#611). On the web the shell header search drives this
-// state; on native the stack header search does (#888, the
-// RecipesHeaderSearch host): a header toggle that expands to the
-// header search host in the header's title slot, wired to the same
-// `controls` pair the list view already receives.
+// state; on native the shell's root header does (#1057, DS #1311):
+// this screen registers its header as data (title, the expanding
+// search, and the discovery-deck toggle) with the TabNavigator,
+// and the DS RootHeaderBar renders it — wired to the same
+// `controls` pair the list view already receives. The library
+// header this replaced (#888's setOptions host) is retired.
 export const RecipesScreen = ({navigation}: Props) => {
   const {i18n} = useLingui();
   const {filters, controls} = useRecipeListFilters();
@@ -165,67 +165,62 @@ export const RecipesScreen = ({navigation}: Props) => {
       : null,
   };
 
-  const [headerSearchExpanded, setHeaderSearchExpanded] = useState(false);
-
-  const expandHeaderSearch = useCallback(() => {
-    setHeaderSearchExpanded(true);
-  }, []);
-  const collapseHeaderSearch = useCallback(() => {
-    setHeaderSearchExpanded(false);
-  }, []);
-
-  // The header options are rebuilt only when the expansion state or
-  // the term changes, and the field/toggle are stable component
-  // types, so a keystroke updates the header in place instead of
-  // remounting it (which would drop the field's focus mid-typing).
-  const headerOptions = useMemo(
-    () =>
-      headerSearchExpanded
-        ? {
-            headerTitle: () => (
-              <RecipesHeaderSearchField
-                search={controls.search}
-                onSearchChange={controls.onSearchChange}
-                onCollapse={collapseHeaderSearch}
-              />
-            ),
-            headerRight: undefined,
-          }
-        : {
-            headerTitle: undefined,
-            // The swipe deck's entry (#794 tranche 5): signed-in
-            // viewers get the deck toggle next to the search toggle —
-            // the deck runs on the authenticated ranked feed, so a
-            // signed-out composition has no deck to open and keeps
-            // the bare search toggle element it has always returned.
-            headerRight: () =>
-              session !== null && navigation ? (
-                <>
-                  <DiscoveryDeckToggle
-                    onOpen={() => {
-                      navigation.navigate('DiscoveryDeck');
-                    }}
-                  />
-                  <RecipesHeaderSearchToggle onExpand={expandHeaderSearch} />
-                </>
-              ) : (
-                <RecipesHeaderSearchToggle onExpand={expandHeaderSearch} />
-              ),
-          },
-    [
-      headerSearchExpanded,
-      controls.search,
-      controls.onSearchChange,
-      collapseHeaderSearch,
-      expandHeaderSearch,
-      session,
-      navigation,
-    ],
+  // The root header as data (#1057, DS #1311): title, the header
+  // search (the DS RootHeaderBar renders it as the expanding
+  // search — search-icon trigger, the focused field replacing the
+  // bar's row, collapsing back on blur), and the toggles. The
+  // swipe deck's entry (#794 tranche 5) is the one toggle:
+  // signed-in viewers get it — the deck runs on the authenticated
+  // ranked feed, so a signed-out composition has no deck to open
+  // and registers no toggle. The header is rebuilt only when the
+  // term or the session changes, so a keystroke updates the bar in
+  // place instead of remounting it (which would drop the field's
+  // focus mid-typing).
+  const {registerRootHeader} = useRootHeaderRegistration();
+  const rootHeader = useMemo<AppShellPageRootHeader>(
+    () => ({
+      title: 'Recipes',
+      search: {
+        label: i18n._({
+          id: 'recipes.searchLabel',
+          message: 'Search recipes',
+        }),
+        placeholder: i18n._({
+          id: 'recipes.searchPlaceholder',
+          message: 'Search recipes…',
+        }),
+        value: controls.search,
+        onValueChange: controls.onSearchChange,
+        // Filtering is live on every keystroke (the list queries
+        // run on the term), so submit has nothing extra to do.
+        onSubmit: () => undefined,
+        searchHelp: recipeSearchHelp,
+      },
+      toggles:
+        session !== null && navigation
+          ? [
+              {
+                id: 'discovery-deck',
+                label: i18n._({
+                  id: 'discover.deckToggle',
+                  message: 'Swipe deck',
+                }),
+                onPress: () => {
+                  navigation.navigate('DiscoveryDeck');
+                },
+              },
+            ]
+          : [],
+    }),
+    [controls.search, controls.onSearchChange, i18n, navigation, session],
   );
 
   useEffect(() => {
-    navigation?.setOptions(headerOptions);
-  }, [navigation, headerOptions]);
+    registerRootHeader({tabId: 'Recipes', header: rootHeader});
+    return () => {
+      registerRootHeader(null);
+    };
+  }, [registerRootHeader, rootHeader]);
 
   const ownQuery = useInfiniteQuery(
     recipeListInfiniteQueryOptions(params => eciperay.recipes.list(params), filters),

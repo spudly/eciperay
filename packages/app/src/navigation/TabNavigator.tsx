@@ -1,4 +1,6 @@
 /* eslint-disable max-lines -- tab navigator registers multiple nested stacks */
+import {useMemo, useState} from 'react';
+
 import {
   AppShellPage,
   queryKeys,
@@ -49,6 +51,11 @@ import {eciperay} from '../lib/api';
 import {POSTHOG_KEY} from '../lib/env';
 
 import {deriveShellSurface, shellTabs, type ShellTabState} from './navShell';
+import {
+  RootHeaderContext,
+  type RootHeaderContextValue,
+  type RootHeaderRegistration,
+} from './rootHeader';
 import {useRecipeDetailFavorite} from './useRecipeDetailFavorite';
 import type {
   AddStackParamList,
@@ -68,20 +75,16 @@ const ProfileStack = createNativeStackNavigator<ProfileStackParamList>();
 // Every stack's library header is hidden (#1057): drill surfaces
 // take the DS contextual header from the shell (back + title as
 // data, see TabNavigator below), never a per-screen library title.
-// The one exception is RecipesList, which keeps its library header
-// for now — its header carries the browse's expanding search field
-// and the discovery-deck toggle (RecipesScreen's setOptions), and
-// the DS shell has no native slot for a tab root's header actions:
-// AppShellPage's search renders only in the standard top bar, which
-// the native shell does not render. That header retires when the
-// DS contract gains a root-surface header slot; the drill surfaces
-// above it in the same stack already take the shell's header.
+// Tab roots take the shell's root header the same way (DS #1311):
+// RecipesList registers its header — title, the browse's expanding
+// search field, and the discovery-deck toggle — as data with the
+// TabNavigator (see rootHeader.tsx), and the shell renders the DS
+// RootHeaderBar for it, so no library header shows on any surface.
 const RecipesStackNavigator = () => (
   <RecipesStack.Navigator screenOptions={{headerShown: false}}>
     <RecipesStack.Screen
       name="RecipesList"
       component={RecipesScreen}
-      options={{headerShown: true, title: 'Recipes'}}
     />
     <RecipesStack.Screen
       name="SharedWithMe"
@@ -241,6 +244,26 @@ export const TabNavigator = () => {
   const surface = deriveShellSurface(tabState);
   const tabs = shellTabs(showFeedbackTab);
 
+  // Tab-root headers (#1311): a tab root screen registers its
+  // header as data (RecipesList: title + expanding search + deck
+  // toggle); the shell renders it through its root-header slot
+  // only while that tab's root is the active surface — a drill
+  // above the root keeps the root screen mounted, so its
+  // registration must not leak onto the drill's contextual header.
+  const [rootHeaderRegistration, setRootHeaderRegistration] =
+    useState<RootHeaderRegistration | null>(null);
+  const rootHeaderContext = useMemo<RootHeaderContextValue>(
+    () => ({registerRootHeader: setRootHeaderRegistration}),
+    [],
+  );
+  const rootHeader =
+    rootHeaderRegistration &&
+    surface.presentation === 'standard' &&
+    surface.rootRouteName !== null &&
+    rootHeaderRegistration.tabId === surface.activeTabId
+      ? rootHeaderRegistration.header
+      : undefined;
+
   // Recipe detail slim-bar favorite (#881): on a RecipeDetail
   // drill the contextual header carries a favorite action for
   // THAT recipe — the saved-state plumbing lives in
@@ -328,8 +351,10 @@ export const TabNavigator = () => {
         };
 
   return (
+    <RootHeaderContext.Provider value={rootHeaderContext}>
     <AppShellPage
       tabBar={tabBar}
+      rootHeader={rootHeader}
       contextualHeader={
         surface.drillTitle
           ? {
@@ -353,5 +378,6 @@ export const TabNavigator = () => {
     >
       {navigator}
     </AppShellPage>
+    </RootHeaderContext.Provider>
   );
 };

@@ -1,5 +1,5 @@
 // NOTE: every fireEvent in this file is awaited — RNTL v14's
-// fireEvent is async (see RecipesHeaderSearch.test.tsx).
+// fireEvent is async (see RecipesScreen.test.tsx).
 import {fireEvent, waitFor} from '@testing-library/react-native';
 import React from 'react';
 

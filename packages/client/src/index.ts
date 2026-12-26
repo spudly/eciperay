@@ -343,6 +343,8 @@ export {
   type AppShellPageNavItem,
   type AppShellPageNavItemKind,
   type AppShellPageProps,
+  type AppShellPageRootHeader,
+  type AppShellPageRootHeaderToggle,
   type AppShellPageSearch,
   type AppShellPageTabBar,
   type AppShellPageTabBarPresentation,
