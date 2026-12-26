@@ -20,6 +20,18 @@ describe('shellTabs', () => {
     ]);
   });
 
+  it('passes a tab badge through as data when one is supplied (#1310)', () => {
+    expect(shellTabs(false, {Recipes: '3', Profile: '99+'})).toEqual([
+      {id: 'Home', type: 'home', label: 'Home'},
+      {id: 'Recipes', type: 'recipes', label: 'Recipes', badge: '3'},
+      {id: 'Meals', type: 'meals', label: 'Meals'},
+      {id: 'Add', type: 'add', label: 'Add'},
+      {id: 'Profile', type: 'profile', label: 'Profile', badge: '99+'},
+    ]);
+    // No badge map: every tab renders badge-free, as before.
+    expect(shellTabs(false).every(tab => !('badge' in tab))).toBe(true);
+  });
+
   it('includes the conditional Feedback section only when shown', () => {
     expect(shellTabs(true).map(tab => tab.id)).toEqual([
       'Home',
@@ -62,6 +74,7 @@ describe('deriveShellSurface', () => {
       drillTitle: null,
       backRouteName: null,
       detailRecipeId: null,
+      rootRouteName: null,
     });
     expect(deriveShellSurface({routes: []})).toEqual({
       activeTabId: null,
@@ -69,6 +82,7 @@ describe('deriveShellSurface', () => {
       drillTitle: null,
       backRouteName: null,
       detailRecipeId: null,
+      rootRouteName: null,
     });
   });
 
@@ -81,6 +95,7 @@ describe('deriveShellSurface', () => {
       drillTitle: null,
       backRouteName: null,
       detailRecipeId: null,
+      rootRouteName: 'Home',
     });
   });
 
@@ -93,6 +108,7 @@ describe('deriveShellSurface', () => {
       drillTitle: null,
       backRouteName: null,
       detailRecipeId: null,
+      rootRouteName: 'Home',
     });
   });
 
@@ -108,6 +124,7 @@ describe('deriveShellSurface', () => {
       drillTitle: null,
       backRouteName: null,
       detailRecipeId: null,
+      rootRouteName: 'Recipes',
     });
   });
 
@@ -128,6 +145,7 @@ describe('deriveShellSurface', () => {
       drillTitle: 'Recipe',
       backRouteName: 'RecipesList',
       detailRecipeId: null,
+      rootRouteName: null,
     });
   });
 
@@ -148,6 +166,7 @@ describe('deriveShellSurface', () => {
       drillTitle: null,
       backRouteName: null,
       detailRecipeId: null,
+      rootRouteName: null,
     });
   });
 
@@ -167,6 +186,7 @@ describe('deriveShellSurface', () => {
       drillTitle: 'Recipe',
       backRouteName: null,
       detailRecipeId: null,
+      rootRouteName: null,
     });
   });
 
@@ -181,6 +201,7 @@ describe('deriveShellSurface', () => {
       drillTitle: null,
       backRouteName: 'RecipesList',
       detailRecipeId: null,
+      rootRouteName: null,
     });
   });
 
@@ -191,6 +212,7 @@ describe('deriveShellSurface', () => {
       drillTitle: null,
       backRouteName: null,
       detailRecipeId: null,
+      rootRouteName: 'Home',
     });
   });
 
@@ -201,6 +223,7 @@ describe('deriveShellSurface', () => {
       drillTitle: null,
       backRouteName: null,
       detailRecipeId: null,
+      rootRouteName: 'RecipesList',
     });
   });
 
@@ -213,6 +236,7 @@ describe('deriveShellSurface', () => {
       drillTitle: 'Recipe',
       backRouteName: 'RecipesList',
       detailRecipeId: null,
+      rootRouteName: null,
     });
   });
 
@@ -227,6 +251,7 @@ describe('deriveShellSurface', () => {
       drillTitle: 'Review Import',
       backRouteName: 'ImportUrl',
       detailRecipeId: null,
+      rootRouteName: null,
     });
   });
 
@@ -253,6 +278,7 @@ describe('deriveShellSurface', () => {
       drillTitle: 'Recipe',
       backRouteName: 'RecipesList',
       detailRecipeId: 'recipe-1',
+      rootRouteName: null,
     });
   });
 
@@ -265,6 +291,7 @@ describe('deriveShellSurface', () => {
       drillTitle: 'Recipe',
       backRouteName: 'RecipesList',
       detailRecipeId: null,
+      rootRouteName: null,
     });
   });
 

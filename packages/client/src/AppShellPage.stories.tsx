@@ -147,3 +147,29 @@ export const NoFooter: Story = {
 export const WithNoticeAction: Story = {
   render: () => renderShell({notice: shellNotice}),
 };
+
+/**
+ * The tab root's header (#1057, DS #1311): with root-header data
+ * and no brand/contextual header, the shell renders the DS
+ * RootHeaderBar — the root's title, its toggles, and the
+ * collapsed expanding-search trigger.
+ */
+export const WithRootHeader: Story = {
+  render: () => (
+    <AppShellPage
+      rootHeader={{
+        title: 'Recipes',
+        search: {
+          label: 'Search recipes',
+          placeholder: 'Search recipes…',
+          value: '',
+          onValueChange: noop,
+          onSubmit: noop,
+        },
+        toggles: [{id: 'discovery-deck', label: 'Swipe deck', onPress: noop}],
+      }}
+    >
+      <RecipesContent />
+    </AppShellPage>
+  ),
+};

@@ -6,7 +6,7 @@ import {Pressable, Text, View} from 'react-native';
 /**
  * The native discovery swipe deck's view (#794 tranche 5): one
  * full-screen discovery card at a time, composed from React Native
- * primitives with no local styling — the RecipesHeaderSearch host
+ * primitives with no local styling — the former header-host
  * pattern (#888), because @spudly/ui's package root is pages-only
  * (#298) and no DS deck page exists. The #794 plan's DS deck page
  * (filed-issue step) has not shipped in @spudly/ui, so the deck's
@@ -58,27 +58,6 @@ type DiscoveryDeckViewProps = {
   onOpenDetail: () => void;
   /** Leave the deck. */
   onClose: () => void;
-};
-
-type DiscoveryDeckToggleProps = {
-  /** Open the deck (the Recipes list header entry). */
-  onOpen: () => void;
-};
-
-/**
- * The deck's entry affordance in the Recipes list header (the
- * collapsed header's right slot, next to the search toggle): a
- * labeled button — it navigates, but native headers carry buttons,
- * matching the header search toggle's treatment (#888).
- */
-export const DiscoveryDeckToggle = ({onOpen}: DiscoveryDeckToggleProps) => {
-  const {i18n} = useLingui();
-  const label = i18n._({id: 'discover.deckToggle', message: 'Swipe deck'});
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onOpen}>
-      <Text>{label}</Text>
-    </Pressable>
-  );
 };
 
 export const DiscoveryDeckView = ({

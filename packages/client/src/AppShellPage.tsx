@@ -1,9 +1,13 @@
 import type {FC, ReactNode} from 'react';
-import {AppTopBar, ContextualTopBar} from '@spudly/ui/widgets/layout/AppTopBar';
+import {
+  AppTopBar,
+  ContextualTopBar,
+  RootHeaderBar,
+} from '@spudly/ui/widgets/layout/AppTopBar';
 import {Button} from '@spudly/ui/widgets/actions/Button';
 import {Row} from '@spudly/ui/widgets/layout/Row';
 import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
-import type {AppTopBarAction, AppTopBarContextualHeader, AppTopBarNavItem, AppTopBarNavItemKind, AppTopBarProps, AppTopBarSearch} from '@spudly/ui/widgets/layout/AppTopBar';
+import type {AppTopBarAction, AppTopBarContextualHeader, AppTopBarNavItem, AppTopBarNavItemKind, AppTopBarProps, AppTopBarRootHeader, AppTopBarRootHeaderToggle, AppTopBarSearch} from '@spudly/ui/widgets/layout/AppTopBar';
 import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
 import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
 import type {BrandMarkName} from '@spudly/ui/icons/BrandMark';
@@ -30,6 +34,8 @@ export type AppShellPageFeedbackBubble = FeedbackBubbleViewProps;
 export type AppShellPageInstallBanner = InstallBannerViewProps;
 export type AppShellPageNavItem = AppTopBarNavItem;
 export type AppShellPageNavItemKind = AppTopBarNavItemKind;
+export type AppShellPageRootHeader = AppTopBarRootHeader;
+export type AppShellPageRootHeaderToggle = AppTopBarRootHeaderToggle;
 export type AppShellPageSearch = AppTopBarSearch;
 export type AppShellPageTabBar = TabBarViewProps;
 export type AppShellPageTabBarPresentation = TabBarViewPresentation;
@@ -47,6 +53,8 @@ export type AppShellPageProps = {
   activeItemId?: string | null;
   /** The contextual (slim) header data for detail routes (#974); when supplied, it replaces the standard header subject to the contextual bar's viewport rule. Omit or pass null for the standard header only. */
   contextualHeader?: AppShellPageContextualHeader | null;
+  /** The tab root's header as data (#1057, DS #1311): the DS root header bar (title + expanding search + toggles) the shell renders on a tab root, so the host retires the navigation library's header there. Rendered only when no contextual header is supplied. Omit or pass null for no root header. */
+  rootHeader?: AppShellPageRootHeader | null;
   /** The header search as data (#542), rendered inside a search landmark. Omit or pass null for no search. */
   search?: AppShellPageSearch | null;
   /** The header actions at the bar's right, in display order. */
@@ -87,6 +95,7 @@ export type AppShellPageProps = {
 export const AppShellPage: FC<AppShellPageProps> = ({
   brand,
   contextualHeader,
+  rootHeader,
   navItems,
   navLabel,
   activeItemId,
@@ -130,6 +139,8 @@ export const AppShellPage: FC<AppShellPageProps> = ({
         ) : null}
         {contextualHeader ? (
           <ContextualTopBar header={contextualHeader} standard={standard} />
+        ) : rootHeader ? (
+          <RootHeaderBar header={rootHeader} />
         ) : standard ? (
           <AppTopBar {...standard} />
         ) : null}

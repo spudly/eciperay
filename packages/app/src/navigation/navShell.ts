@@ -10,23 +10,34 @@ import type {
 // the theme ink; the host never supplies an icon or a tint), and the
 // label. Conditional sections (Feedback, gated on the feedback
 // shortcut + a PostHog key) are simply present/absent in the array;
-// visibility logic stays host-side. The DS tab contract carries no
-// badge member in @spudly/ui 18, so no badge crosses here — a tab
-// that needs one waits on a DS contract addition, never a host-side
-// badge render (the boundary rule).
+// visibility logic stays host-side. A tab's badge crosses the
+// same way (DS #1310, in @spudly/ui 23): the host supplies a short
+// formatted count string per tab id and the DS renders it as the
+// shared Badge pill on the tab item — the host never renders its
+// own badge (the boundary rule), and a tab with no badge entry
+// renders badge-free, exactly as before.
 export const shellTabs = (
   showFeedbackTab: boolean,
+  badges?: Readonly<Partial<Record<string, string>>>,
 ): AppShellPageTabBarTab[] => {
-  const tabs: {id: string; type: AppShellPageTabBarTabType; label: string}[] = [
-    {id: 'Home', type: 'home', label: 'Home'},
-    {id: 'Recipes', type: 'recipes', label: 'Recipes'},
-    {id: 'Meals', type: 'meals', label: 'Meals'},
-    {id: 'Add', type: 'add', label: 'Add'},
+  const withBadge = (tab: {
+    id: string;
+    type: AppShellPageTabBarTabType;
+    label: string;
+  }): AppShellPageTabBarTab => {
+    const badge = badges?.[tab.id];
+    return badge === undefined ? tab : {...tab, badge};
+  };
+  const tabs: AppShellPageTabBarTab[] = [
+    withBadge({id: 'Home', type: 'home', label: 'Home'}),
+    withBadge({id: 'Recipes', type: 'recipes', label: 'Recipes'}),
+    withBadge({id: 'Meals', type: 'meals', label: 'Meals'}),
+    withBadge({id: 'Add', type: 'add', label: 'Add'}),
   ];
   if (showFeedbackTab) {
-    tabs.push({id: 'Feedback', type: 'feedback', label: 'Feedback'});
+    tabs.push(withBadge({id: 'Feedback', type: 'feedback', label: 'Feedback'}));
   }
-  tabs.push({id: 'Profile', type: 'profile', label: 'Profile'});
+  tabs.push(withBadge({id: 'Profile', type: 'profile', label: 'Profile'}));
   return tabs;
 };
 
@@ -120,6 +131,13 @@ export type ShellSurface = {
   // title. Null on every other surface, and on a RecipeDetail
   // whose route carries no recipeId param.
   detailRecipeId: string | null;
+  // The tab root's route name when the surface IS a tab root (a
+  // stack showing its root route, or a single-screen tab), else
+  // null. The shell renders a registered root header (#1311) only
+  // on a tab root — never on a drill or immersive surface, whose
+  // stacks keep their root screen (and its registration) mounted
+  // underneath.
+  rootRouteName: string | null;
 };
 
 // Derive the shell's presentation from the tab navigation state:
@@ -136,6 +154,7 @@ export const deriveShellSurface = (
     drillTitle: null,
     backRouteName: null,
     detailRecipeId: null,
+    rootRouteName: null,
   };
   if (!tabState || tabState.routes.length === 0) {
     return standard;
@@ -150,7 +169,7 @@ export const deriveShellSurface = (
   if (!nested || nested.routes.length === 0) {
     // A single-screen tab (Home, Feedback): the tab itself is the
     // surface — standard presentation, no contextual header.
-    return {...standard, activeTabId: activeTab.name};
+    return {...standard, activeTabId: activeTab.name, rootRouteName: activeTab.name};
   }
   const nestedIndex = nested.index ?? nested.routes.length - 1;
   const surface = nested.routes[nestedIndex];
@@ -164,10 +183,11 @@ export const deriveShellSurface = (
       drillTitle: null,
       backRouteName: null,
       detailRecipeId: null,
+      rootRouteName: null,
     };
   }
   if (STACK_ROOT_ROUTE_NAMES.has(surface.name) || nestedIndex === 0) {
-    return {...standard, activeTabId: activeTab.name};
+    return {...standard, activeTabId: activeTab.name, rootRouteName: surface.name};
   }
   return {
     activeTabId: activeTab.name,

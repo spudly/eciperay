@@ -1319,11 +1319,17 @@ build of the app (the Fly preview is web-only).
    ("Recipe", then "Edit Recipe"); back returns to the previous surface; the
    tab bar stays visible. Repeat for a meal detail, a shopping list, and one
    import-funnel surface (e.g. Import from URL).
-3. **Immersive cook mode.** Start cooking a recipe. **Expected:** no tab is
+3. **Recipes root header.** From the Recipes tab root. **Expected:** the
+   shell's root header shows the "Recipes" title, the Swipe deck toggle
+   (signed-in only), and a search trigger; tapping the search trigger
+   expands the search field in the bar's place, typing filters the list
+   live, and blurring with an empty term collapses it back; no
+   navigation-library header appears on the tab root.
+4. **Immersive cook mode.** Start cooking a recipe. **Expected:** no tab is
    selected and no tab bar is visible while cooking; exiting through the
    cook-mode flow returns to the recipe with the Recipes tab selected again.
    Repeat from a meal (MealCookingMode).
-4. **Signed-out tree.** Sign out. **Expected:** the auth flow renders without
+5. **Signed-out tree.** Sign out. **Expected:** the auth flow renders without
    the tab bar or shell header, exactly as before the shell adoption.
 
 **Run when:** `packages/app/src/navigation/**`, `@spudly/ui` `AppShellPage` /

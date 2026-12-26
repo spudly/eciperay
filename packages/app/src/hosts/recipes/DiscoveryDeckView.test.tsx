@@ -1,12 +1,11 @@
 // NOTE: every fireEvent in this file is awaited — RNTL v14's
-// fireEvent is async (see RecipesHeaderSearch.test.tsx).
+// fireEvent is async (see RecipesScreen.test.tsx).
 import {fireEvent} from '@testing-library/react-native';
 import React from 'react';
 
 import {renderWithProviders} from '../../__tests__/testUtils';
 
 import {
-  DiscoveryDeckToggle,
   DiscoveryDeckView,
   type DiscoveryDeckItem,
 } from './DiscoveryDeckView';
@@ -26,19 +25,6 @@ const handlers = () => ({
   onSkip: jest.fn(),
   onOpenDetail: jest.fn(),
   onClose: jest.fn(),
-});
-
-describe('DiscoveryDeckToggle (#794 tranche 5)', () => {
-  test('renders a Swipe deck button whose press opens the deck', async () => {
-    const onOpen = jest.fn();
-    const {getByText} = await renderWithProviders(
-      <DiscoveryDeckToggle onOpen={onOpen} />,
-    );
-
-    await fireEvent.press(getByText('Swipe deck'));
-
-    expect(onOpen).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe('DiscoveryDeckView (#794 tranche 5)', () => {
