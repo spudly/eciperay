@@ -17,24 +17,28 @@
  * (@spudly/ui/pages), and all widgets (@spudly/ui/widgets).
  */
 /* eslint-disable max-lines -- single cohesive page component (own list, discovery, and filter state in one definition); splitting it would scatter one page across files (#902 T4) */
-import {BigFooterShell, RecipeRow} from '@spudly/ui/pages';
-import type {BigFooterData, RecipeBrowseModeLabels, RecipeBrowseModeValue, RecipeRowItem} from '@spudly/ui/pages';
-import {
-  Alert,
-  AutocompletePicker,
-  Col,
-  DiscoveryCard,
-  LoadingMediaRow,
-  MasonryGrid,
-  RatingForm,
-  ScreenContainer,
-  ScrollSentinel,
-  SectionHeading,
-  Spacer,
-  Thumbnail,
-} from '@spudly/ui/widgets';
-import type {AutocompletePickerResult, AutocompletePickerSelectedItem, DiscoveryCardAction} from '@spudly/ui/widgets';
-import {CatalogHeader, EmptyState, RecipeBrowseSwitcherView} from '@spudly/ui/views';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import {RecipeRow} from '@spudly/ui/pages/shared/recipeRow';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import type {RecipeBrowseModeLabels, RecipeBrowseModeValue} from '@spudly/ui/views/eciperay/RecipeBrowseSwitcherView';
+import type {RecipeRowItem} from '@spudly/ui/pages/shared/recipeRow';
+import {Alert} from '@spudly/ui/widgets/feedback/Alert';
+import {AutocompletePicker} from '@spudly/ui/widgets/form/AutocompletePicker';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {DiscoveryCard} from '@spudly/ui/widgets/content/DiscoveryCard';
+import {LoadingMediaRow} from '@spudly/ui/widgets/feedback/LoadingMediaRow';
+import {MasonryGrid} from '@spudly/ui/widgets/layout/MasonryGrid';
+import {RatingForm} from '@spudly/ui/widgets/form/RatingForm';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import {ScrollSentinel} from '@spudly/ui/widgets/layout/ScrollSentinel';
+import {SectionHeading} from '@spudly/ui/widgets/content/SectionHeading';
+import {Spacer} from '@spudly/ui/widgets/layout/Spacer';
+import {Thumbnail} from '@spudly/ui/widgets/data/Thumbnail';
+import type {AutocompletePickerResult, AutocompletePickerSelectedItem} from '@spudly/ui/widgets/form/AutocompletePicker';
+import type {DiscoveryCardAction} from '@spudly/ui/widgets/content/DiscoveryCard';
+import {CatalogHeader} from '@spudly/ui/views/eciperay/CatalogHeader';
+import {EmptyState} from '@spudly/ui/views/shared/EmptyState';
+import {RecipeBrowseSwitcherView} from '@spudly/ui/views/eciperay/RecipeBrowseSwitcherView';
 import {Fragment, useEffect, useRef} from 'react';
 import type {FC, ReactNode} from 'react';
 import type {LayoutChangeEvent} from 'react-native';
@@ -268,7 +272,7 @@ export type RecipesPageItem = RecipeRowItem;
 /** The browse modes the own section's switcher offers
  * (#1140): the switcher view's value set, re-exported here so
  * hosts type the page's browse-mode props from the page. */
-export type {RecipeBrowseModeLabels, RecipeBrowseModeValue} from '@spudly/ui/pages';
+export type {RecipeBrowseModeLabels, RecipeBrowseModeValue} from '@spudly/ui/views/eciperay/RecipeBrowseSwitcherView';
 
 /** One grouped own section (#1140): a host-computed group of
  * own recipes under its host-supplied heading (a category, a

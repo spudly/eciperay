@@ -8,7 +8,7 @@ import {useLingui} from '@lingui/react';
 import {useState} from 'react';
 import {Navigate, useNavigate} from 'react-router-dom';
 
-import {SignUpPage as SignUpPageView} from '@spudly/ui/pages';
+import {SignUpPage as SignUpPageView} from '@spudly/ui/pages/eciperay/SignUpPage';
 
 import {AuthenticatedPageHead} from '../../components/AuthenticatedPageHead.js';
 import {eciperay} from '../../lib/api.js';

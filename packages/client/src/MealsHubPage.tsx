@@ -1,9 +1,16 @@
 import type {FC} from 'react';
-import type {BigFooterData} from '@spudly/ui/pages';
-import {BigFooterShell} from '@spudly/ui/pages';
-import {Button, Col, LoadingActionCardRow, PinnedHeaderShell, ScreenContainer, Tabs, Text, TextActionCardRow} from '@spudly/ui/widgets';
-import {EmptyState} from '@spudly/ui/views';
-import {LoadingScope} from '@spudly/ui/contexts';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {LoadingActionCardRow} from '@spudly/ui/widgets/feedback/LoadingActionCardRow';
+import {PinnedHeaderShell} from '@spudly/ui/widgets/layout/PinnedHeaderShell';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import {Tabs} from '@spudly/ui/widgets/actions/Tabs';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {TextActionCardRow} from '@spudly/ui/widgets/content/TextActionCardRow';
+import {EmptyState} from '@spudly/ui/views/shared/EmptyState';
+import {LoadingScope} from '@spudly/ui/contexts/LoadingScope';
 
 import {
   MealsHubPlansSection,

@@ -1,16 +1,14 @@
 import type {FC} from 'react';
-import {
-  Alert,
-  Button,
-  Col,
-  FullScreenShell,
-  PrevNextNav,
-  ScreenContainer,
-  StepDots,
-  StepOverlay,
-  Text,
-} from '@spudly/ui/widgets';
-import {ScaledIngredientsView} from '@spudly/ui/views';
+import {Alert} from '@spudly/ui/widgets/feedback/Alert';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {FullScreenShell} from '@spudly/ui/widgets/layout/FullScreenShell';
+import {PrevNextNav} from '@spudly/ui/widgets/actions/PrevNextNav';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import {StepDots} from '@spudly/ui/widgets/data/StepDots';
+import {StepOverlay} from '@spudly/ui/widgets/overlays/StepOverlay';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {ScaledIngredientsView} from '@spudly/ui/views/eciperay/ScaledIngredientsView';
 
 /**
  * MealCookingModePage (#1009, DS #1137 migration): full host copy of

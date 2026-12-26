@@ -1,11 +1,22 @@
 import type {FC, ReactNode} from 'react';
-import {AppTopBar, Button, ContextualTopBar, Row, ScreenContainer} from '@spudly/ui/widgets';
-import type {AppTopBarAction, AppTopBarContextualHeader, AppTopBarNavItem, AppTopBarNavItemKind, AppTopBarProps, AppTopBarSearch} from '@spudly/ui/widgets';
-import {BigFooterShell} from '@spudly/ui/pages';
-import type {BigFooterData} from '@spudly/ui/pages';
-import type {BrandMarkName} from '@spudly/ui/icons';
-import {ConsentBannerView, FeedbackBubbleView, InstallBannerView, LazySlot, StatusMessage, TabBarView} from '@spudly/ui/views';
-import type {ConsentBannerViewProps, FeedbackBubbleViewProps, InstallBannerViewProps, TabBarViewPresentation, TabBarViewProps, TabBarViewTab, TabBarViewTabType} from '@spudly/ui/views';
+import {AppTopBar, ContextualTopBar} from '@spudly/ui/widgets/layout/AppTopBar';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {Row} from '@spudly/ui/widgets/layout/Row';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import type {AppTopBarAction, AppTopBarContextualHeader, AppTopBarNavItem, AppTopBarNavItemKind, AppTopBarProps, AppTopBarSearch} from '@spudly/ui/widgets/layout/AppTopBar';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import type {BrandMarkName} from '@spudly/ui/icons/BrandMark';
+import {ConsentBannerView} from '@spudly/ui/views/shared/ConsentBannerView';
+import {FeedbackBubbleView} from '@spudly/ui/views/shared/FeedbackBubbleView';
+import {InstallBannerView} from '@spudly/ui/views/shared/InstallBannerView';
+import {LazySlot} from '@spudly/ui/views/shared/LazySlot';
+import {StatusMessage} from '@spudly/ui/views/shared/StatusMessage';
+import {TabBarView} from '@spudly/ui/views/shared/TabBarView';
+import type {ConsentBannerViewProps} from '@spudly/ui/views/shared/ConsentBannerView';
+import type {FeedbackBubbleViewProps} from '@spudly/ui/views/shared/FeedbackBubbleView';
+import type {InstallBannerViewProps} from '@spudly/ui/views/shared/InstallBannerView';
+import type {TabBarViewPresentation, TabBarViewProps, TabBarViewTab, TabBarViewTabType} from '@spudly/ui/views/shared/TabBarView';
 
 // Every DS page type is re-exported here so host modules (web's
 // AppShell, useShellBannerProps, useFeedbackBubbleProps, the app

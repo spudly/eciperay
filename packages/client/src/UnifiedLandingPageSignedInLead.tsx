@@ -1,7 +1,11 @@
 import type {FC} from 'react';
-import {CenteredText, Col, LoadingCardRow, RatingForm, Text} from '@spudly/ui/widgets';
-import {LoadingScope} from '@spudly/ui/contexts';
-import {RecipeRow} from '@spudly/ui/pages';
+import {CenteredText} from '@spudly/ui/widgets/content/CenteredText';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {LoadingCardRow} from '@spudly/ui/widgets/feedback/LoadingCardRow';
+import {RatingForm} from '@spudly/ui/widgets/form/RatingForm';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {LoadingScope} from '@spudly/ui/contexts/LoadingScope';
+import {RecipeRow} from '@spudly/ui/pages/shared/recipeRow';
 
 import type {UnifiedLandingPageProps} from './UnifiedLandingPageTypes.js';
 

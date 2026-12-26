@@ -1,4 +1,4 @@
-import {Col} from '@spudly/ui/widgets';
+import {Col} from '@spudly/ui/widgets/layout/Col';
 import type {FC, ReactNode} from 'react';
 import {isWeb} from 'tamagui';
 

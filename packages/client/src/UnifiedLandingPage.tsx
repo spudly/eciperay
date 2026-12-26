@@ -1,7 +1,9 @@
 import type {FC} from 'react';
-import {BigFooterShell} from '@spudly/ui/pages';
-import {Col, ScreenContainer} from '@spudly/ui/widgets';
-import {ConsentBannerView, InstallBannerView} from '@spudly/ui/views';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import {ConsentBannerView} from '@spudly/ui/views/shared/ConsentBannerView';
+import {InstallBannerView} from '@spudly/ui/views/shared/InstallBannerView';
 
 import {UnifiedLandingPageFeaturesSection} from './UnifiedLandingPageFeaturesSection.js';
 import {UnifiedLandingPageGuestLead} from './UnifiedLandingPageGuestLead.js';

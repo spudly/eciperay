@@ -1,47 +1,39 @@
-import {BigFooterShell, type BigFooterData} from '@spudly/ui/pages';
-import {type TagColorName} from '@spudly/ui/themes';
-import {
-  Button,
-  CenteredText,
-  ButtonRow,
-  Alert,
-  BoxSkeleton,
-  TextSkeleton,
-  MarkableRow,
-  NutritionPanel,
-  type NutritionFact,
-  type NutritionFactKind,
-  type NutritionPanelData,
-  NumberStepper,
-  Col,
-  type PresetValueOption,
-  BottomSheet,
-  PositionedOverlay,
-  Row,
-  ScrollRegion,
-  MainLandmark,
-  ScrollShell,
-  SectionHeading,
-  MessageCard,
-  Badge,
-  MetadataBadge,
-  StepList,
-  SuggestionPanel,
-  TagList,
-  Text,
-  TextLink,
-  Thumbnail,
-  Toolbar,
-  RatingForm,
-} from '@spudly/ui/widgets';
-import {tokens} from '@spudly/ui/tokens';
-import {LoadingScope} from '@spudly/ui/contexts';
-import {
-  StatusMessage,
-  ConfirmActionView,
-  type ConfirmActionViewProps,
-} from '@spudly/ui/views';
-import {useVoice} from '@spudly/ui/voice';
+import {BigFooterShell, type BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import {type TagColorName} from '@spudly/ui/themes/tagColors';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {CenteredText} from '@spudly/ui/widgets/content/CenteredText';
+import {ButtonRow} from '@spudly/ui/widgets/actions/ButtonRow';
+import {Alert} from '@spudly/ui/widgets/feedback/Alert';
+import {BoxSkeleton} from '@spudly/ui/widgets/feedback/BoxSkeleton';
+import {TextSkeleton} from '@spudly/ui/widgets/feedback/TextSkeleton';
+import {MarkableRow} from '@spudly/ui/widgets/data/MarkableRow';
+import {NutritionPanel, type NutritionFact, type NutritionFactKind, type NutritionPanelData} from '@spudly/ui/widgets/data/NutritionPanel';
+import {NumberStepper} from '@spudly/ui/widgets/form/NumberStepper';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {type PresetValueOption} from '@spudly/ui/widgets/form/PresetValueSelector';
+import {BottomSheet} from '@spudly/ui/widgets/overlays/BottomSheet';
+import {PositionedOverlay} from '@spudly/ui/widgets/overlays/PositionedOverlay';
+import {Row} from '@spudly/ui/widgets/layout/Row';
+import {ScrollRegion} from '@spudly/ui/widgets/layout/ScrollRegion';
+import {MainLandmark} from '@spudly/ui/widgets/layout/MainLandmark';
+import {ScrollShell} from '@spudly/ui/widgets/layout/ScrollShell';
+import {SectionHeading} from '@spudly/ui/widgets/content/SectionHeading';
+import {MessageCard} from '@spudly/ui/widgets/content/MessageCard';
+import {Badge} from '@spudly/ui/widgets/data/Badge';
+import {MetadataBadge} from '@spudly/ui/widgets/data/MetadataBadge';
+import {StepList} from '@spudly/ui/widgets/data/StepList';
+import {SuggestionPanel} from '@spudly/ui/widgets/form/SuggestionPanel';
+import {TagList} from '@spudly/ui/widgets/data/TagList';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {TextLink} from '@spudly/ui/widgets/actions/TextLink';
+import {Thumbnail} from '@spudly/ui/widgets/data/Thumbnail';
+import {Toolbar} from '@spudly/ui/widgets/actions/Toolbar';
+import {RatingForm} from '@spudly/ui/widgets/form/RatingForm';
+import {tokens} from '@spudly/ui/tokens/tokens';
+import {LoadingScope} from '@spudly/ui/contexts/LoadingScope';
+import {StatusMessage} from '@spudly/ui/views/shared/StatusMessage';
+import {ConfirmActionView, type ConfirmActionViewProps} from '@spudly/ui/views/eciperay/ConfirmActionView';
+import {useVoice} from '@spudly/ui/voice/Voice';
 import {useState} from 'react';
 import type {FC} from 'react';
 

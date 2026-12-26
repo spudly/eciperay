@@ -1,4 +1,4 @@
-import {tokens} from '@spudly/ui/tokens';
+import {tokens} from '@spudly/ui/tokens/tokens';
 import {act, fireEvent, waitFor} from '@testing-library/react-native';
 import type {RecipeDetail} from '@eciperay/types';
 import React from 'react';

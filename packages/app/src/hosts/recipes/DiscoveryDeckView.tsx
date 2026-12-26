@@ -1,5 +1,5 @@
 import {useLingui} from '@lingui/react';
-import {DiscoveryCard} from '@spudly/ui/widgets';
+import {DiscoveryCard} from '@spudly/ui/widgets/content/DiscoveryCard';
 import {useRef} from 'react';
 import {Pressable, Text, View} from 'react-native';
 

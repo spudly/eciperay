@@ -5,8 +5,10 @@
  * from the DS source.
  */
 import type {FC} from 'react';
-import {Col, Row, Text} from '@spudly/ui/widgets';
-import {tokens} from '@spudly/ui/tokens';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {Row} from '@spudly/ui/widgets/layout/Row';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {tokens} from '@spudly/ui/tokens/tokens';
 import {Svg, Text as SvgText} from 'react-native-svg';
 
 import {platformAccessibilityProps} from './platformAccessibility.js';

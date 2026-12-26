@@ -1,8 +1,10 @@
 /* eslint-disable test-colocation/exact-base-name -- this file is the directory's first source file, so the rule reports the AppShellPage.banners.stories.tsx companion here; that split stories file carries its own disable with the rationale (#858 tranche 13) */
 import type {FC} from 'react';
-import {BigFooterShell} from '@spudly/ui/pages';
-import type {BigFooterData} from '@spudly/ui/pages';
-import {OptionCard, ScreenContainer, Text} from '@spudly/ui/widgets';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import {OptionCard} from '@spudly/ui/widgets/content/OptionCard';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import {Text} from '@spudly/ui/widgets/data/Text';
 
 /**
  * AddRecipeMenuPage (#992, DS #1137 migration; inlined #1119): the add-recipe

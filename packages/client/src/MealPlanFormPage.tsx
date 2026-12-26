@@ -1,9 +1,21 @@
 /* eslint-disable max-lines -- single cohesive page form whose fields share one form state; splitting it would fragment the form definition (#902 T4) */
 import type {FC} from 'react';
-import {Alert, AutocompletePicker, BoxSkeleton, Button, Center, Col, FormHeading, FormScreenLayout, LabeledGroup, NumberStepper, TextAreaField, TextField, TextSkeleton} from '@spudly/ui/widgets';
-import type {BigFooterData} from '@spudly/ui/pages';
-import {BigFooterShell} from '@spudly/ui/pages';
-import {useLoadingScope} from '@spudly/ui/contexts';
+import {Alert} from '@spudly/ui/widgets/feedback/Alert';
+import {AutocompletePicker} from '@spudly/ui/widgets/form/AutocompletePicker';
+import {BoxSkeleton} from '@spudly/ui/widgets/feedback/BoxSkeleton';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {Center} from '@spudly/ui/widgets/layout/Center';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {FormHeading} from '@spudly/ui/widgets/content/FormHeading';
+import {FormScreenLayout} from '@spudly/ui/widgets/layout/FormScreenLayout';
+import {LabeledGroup} from '@spudly/ui/widgets/form/LabeledGroup';
+import {NumberStepper} from '@spudly/ui/widgets/form/NumberStepper';
+import {TextAreaField} from '@spudly/ui/widgets/form/TextAreaField';
+import {TextField} from '@spudly/ui/widgets/form/TextField';
+import {TextSkeleton} from '@spudly/ui/widgets/feedback/TextSkeleton';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import {useLoadingScope} from '@spudly/ui/contexts/LoadingScope';
 
 /**
  * MealPlanFormPage (#1013, DS #1137 migration): the meal plan form's view layer

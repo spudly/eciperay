@@ -8,7 +8,7 @@ import {
   writeAnalyticsConsent,
   type AnalyticsConsentStatus,
 } from '@eciperay/client';
-import type {ProfilePageFeedbackPreference} from '@spudly/ui/pages';
+import type {ProfilePageFeedbackPreference} from '@spudly/ui/pages/eciperay/ProfilePage';
 import {useEffect, useState} from 'react';
 
 import {analytics, disablePostHog, enablePostHog} from '../../lib/analytics.js';

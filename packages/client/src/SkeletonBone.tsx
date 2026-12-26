@@ -7,7 +7,7 @@
  */
 import {createContext, useContext, useSyncExternalStore, type FC} from 'react';
 import {View, styled, useTheme, isWeb} from 'tamagui';
-import {tokens} from '@spudly/ui/tokens';
+import {tokens} from '@spudly/ui/tokens/tokens';
 
 import {platformAccessibilityProps} from './platformAccessibility.js';
 

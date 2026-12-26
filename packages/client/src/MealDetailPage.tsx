@@ -1,8 +1,16 @@
 import type {FC} from 'react';
-import {BigFooterShell} from '@spudly/ui/pages';
-import type {BigFooterData} from '@spudly/ui/pages';
-import {Button, ButtonRow, Col, ListItem, MarkableRow, ScreenContainer, SectionCard, Text, TextSkeleton} from '@spudly/ui/widgets';
-import {LoadingScope} from '@spudly/ui/contexts';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {ButtonRow} from '@spudly/ui/widgets/actions/ButtonRow';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {ListItem} from '@spudly/ui/widgets/data/ListItem';
+import {MarkableRow} from '@spudly/ui/widgets/data/MarkableRow';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import {SectionCard} from '@spudly/ui/widgets/content/SectionCard';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {TextSkeleton} from '@spudly/ui/widgets/feedback/TextSkeleton';
+import {LoadingScope} from '@spudly/ui/contexts/LoadingScope';
 
 /**
  * MealDetailPage (#1010, DS #1137 migration): the meal detail

@@ -1,6 +1,6 @@
 import {queryKeys} from '@eciperay/client';
-import {tagColorNameForHex, warmHarvestTagColors} from '@spudly/ui/themes';
-import type {TagColorName} from '@spudly/ui/themes';
+import {tagColorNameForHex, warmHarvestTagColors} from '@spudly/ui/themes/tagColors';
+import type {TagColorName} from '@spudly/ui/themes/tagColors';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import React, {useState} from 'react';
 

@@ -4,7 +4,7 @@ import type {
   LegalDocumentBlock,
   LegalDocumentSpan,
 } from '@eciperay/client';
-import type {BigFooterData} from '@spudly/ui/pages';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
 
 // Builders for the legal documents' structured block model (#170):
 // the DS LegalDocumentPage renders sections of paragraph/list

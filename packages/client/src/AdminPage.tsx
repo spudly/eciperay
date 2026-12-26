@@ -1,8 +1,13 @@
 import type {FC} from 'react';
-import {AdminSectionNav, BigFooterShell} from '@spudly/ui/pages';
-import type {AdminSectionNavData, BigFooterData} from '@spudly/ui/pages';
-import {Col, OptionCard, ScreenContainer, Text} from '@spudly/ui/widgets';
-import {EmptyState} from '@spudly/ui/views';
+import {AdminSectionNav} from '@spudly/ui/pages/shared/AdminSectionNav';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import type {AdminSectionNavData} from '@spudly/ui/pages/shared/AdminSectionNav';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {OptionCard} from '@spudly/ui/widgets/content/OptionCard';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {EmptyState} from '@spudly/ui/views/shared/EmptyState';
 
 const pageCopy = {
   title: 'Admin',

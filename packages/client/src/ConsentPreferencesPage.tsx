@@ -1,7 +1,13 @@
 import type {FC} from 'react';
-import {BigFooterShell} from '@spudly/ui/pages';
-import type {BigFooterData, BigFooterShellHeader} from '@spudly/ui/pages';
-import {Button, ButtonRow, Col, ScreenContainer, SectionCard, Text, TextSkeleton} from '@spudly/ui/widgets';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import type {BigFooterData, BigFooterShellHeader} from '@spudly/ui/widgets/content/BigFooter';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {ButtonRow} from '@spudly/ui/widgets/actions/ButtonRow';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import {SectionCard} from '@spudly/ui/widgets/content/SectionCard';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {TextSkeleton} from '@spudly/ui/widgets/feedback/TextSkeleton';
 
 /**
  * ConsentPreferencesPage (#996, DS #1137 migration; inlined #1119): the

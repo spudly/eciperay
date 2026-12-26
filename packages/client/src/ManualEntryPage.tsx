@@ -1,8 +1,9 @@
 import type {FC, ReactNode} from 'react';
-import {BigFooterShell} from '@spudly/ui/pages';
-import type {BigFooterData} from '@spudly/ui/pages';
-import {ScreenContainer, Text} from '@spudly/ui/widgets';
-import {useVoice} from '@spudly/ui/voice';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {useVoice} from '@spudly/ui/voice/Voice';
 
 export type ManualEntryPageProps = {
   /** The page's content — the composed recipe form this shell frames. */

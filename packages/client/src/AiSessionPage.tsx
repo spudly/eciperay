@@ -1,11 +1,21 @@
 /* eslint-disable max-lines -- single cohesive page component (session state, plan preview, and render in one definition); splitting it would scatter one page across files (#902 T4) */
 import type {FC} from 'react';
-import {Alert, BoxSkeleton, Button, ButtonRow, ChatTranscript, Col, FormHeading, PreviewCard, SessionShell, TextAreaField, TextSkeleton} from '@spudly/ui/widgets';
-import {BigFooterShell} from '@spudly/ui/pages';
-import type {BigFooterData} from '@spudly/ui/pages';
-import {RecipePreviewView} from '@spudly/ui/views';
-import type {RecipePreviewViewProps} from '@spudly/ui/views';
-import {useLoadingScope} from '@spudly/ui/contexts';
+import {Alert} from '@spudly/ui/widgets/feedback/Alert';
+import {BoxSkeleton} from '@spudly/ui/widgets/feedback/BoxSkeleton';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {ButtonRow} from '@spudly/ui/widgets/actions/ButtonRow';
+import {ChatTranscript} from '@spudly/ui/widgets/content/ChatTranscript';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {FormHeading} from '@spudly/ui/widgets/content/FormHeading';
+import {PreviewCard} from '@spudly/ui/widgets/content/PreviewCard';
+import {SessionShell} from '@spudly/ui/widgets/layout/SessionShell';
+import {TextAreaField} from '@spudly/ui/widgets/form/TextAreaField';
+import {TextSkeleton} from '@spudly/ui/widgets/feedback/TextSkeleton';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import {RecipePreviewView} from '@spudly/ui/views/eciperay/RecipePreviewView';
+import type {RecipePreviewViewProps} from '@spudly/ui/views/eciperay/RecipePreviewView';
+import {useLoadingScope} from '@spudly/ui/contexts/LoadingScope';
 
 /**
  * AiSessionPage (#994, DS #1137 migration; inlined #1119): the AI session page,

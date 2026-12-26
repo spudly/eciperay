@@ -1,39 +1,27 @@
 /* eslint-disable max-lines -- single cohesive page form whose fields share one form state; splitting it would fragment the form definition (#902 T4) */
-import {BigFooterShell, type BigFooterData, type BigFooterShellHeader} from '@spudly/ui/pages';
-import {
-  Alert,
-  Badge,
-  Button,
-  ButtonRow,
-  ChangedListBanner,
-  Col,
-  EqualColumns,
-  LabeledField,
-  LabeledGroup,
-  ScrollRegion,
-  TagList,
-  TextAreaField,
-  TextField,
-} from '@spudly/ui/widgets';
-import {
-  RecipeImageCropView,
-  type RecipeImageCropViewProps,
-  RecipeImageView,
-  type RecipeImageViewProps,
-  RecipeIngredientLinksView,
-  type RecipeIngredientLinksViewProps,
-  RecipeIngredientLinkingView,
-  type RecipeIngredientLinkingViewProps,
-  RecipeIngredientListView,
-  type RecipeIngredientListViewProps,
-  RecipeInstructionListView,
-  type RecipeInstructionListViewProps,
-  RecipePendingImageView,
-  type RecipePendingImageViewProps,
-  RecipeTipsEditorView,
-  type RecipeTipsEditorViewProps,
-  RevertAction,
-} from '@spudly/ui/views';
+import {BigFooterShell, type BigFooterData, type BigFooterShellHeader} from '@spudly/ui/widgets/content/BigFooter';
+import {Alert} from '@spudly/ui/widgets/feedback/Alert';
+import {Badge} from '@spudly/ui/widgets/data/Badge';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {ButtonRow} from '@spudly/ui/widgets/actions/ButtonRow';
+import {ChangedListBanner} from '@spudly/ui/widgets/feedback/ChangedListBanner';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {EqualColumns} from '@spudly/ui/widgets/form/EqualColumns';
+import {LabeledField} from '@spudly/ui/widgets/form/LabeledField';
+import {LabeledGroup} from '@spudly/ui/widgets/form/LabeledGroup';
+import {ScrollRegion} from '@spudly/ui/widgets/layout/ScrollRegion';
+import {TagList} from '@spudly/ui/widgets/data/TagList';
+import {TextAreaField} from '@spudly/ui/widgets/form/TextAreaField';
+import {TextField} from '@spudly/ui/widgets/form/TextField';
+import {RecipeImageCropView, type RecipeImageCropViewProps} from '@spudly/ui/views/eciperay/RecipeImageCropView';
+import {RecipeImageView, type RecipeImageViewProps} from '@spudly/ui/views/eciperay/RecipeImageView';
+import {RecipeIngredientLinksView, type RecipeIngredientLinksViewProps} from '@spudly/ui/views/eciperay/RecipeIngredientLinksView';
+import {RecipeIngredientLinkingView, type RecipeIngredientLinkingViewProps} from '@spudly/ui/views/eciperay/RecipeIngredientLinkingView';
+import {RecipeIngredientListView, type RecipeIngredientListViewProps} from '@spudly/ui/views/eciperay/RecipeIngredientListView';
+import {RecipeInstructionListView, type RecipeInstructionListViewProps} from '@spudly/ui/views/eciperay/RecipeInstructionListView';
+import {RecipePendingImageView, type RecipePendingImageViewProps} from '@spudly/ui/views/eciperay/RecipePendingImageView';
+import {RecipeTipsEditorView, type RecipeTipsEditorViewProps} from '@spudly/ui/views/eciperay/RecipeTipsEditorView';
+import {RevertAction} from '@spudly/ui/views/eciperay/RevertAction';
 import type {FC, ReactNode} from 'react';
 
 /**

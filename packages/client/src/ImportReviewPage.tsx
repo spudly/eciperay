@@ -1,8 +1,16 @@
-import {BigFooterShell} from '@spudly/ui/pages';
-import type {BigFooterData} from '@spudly/ui/pages';
-import {Alert, Button, ButtonRow, FormScreenLayout, PreviewCard, SelectField, Text, TextField, Thumbnail} from '@spudly/ui/widgets';
-import {RecipePreviewView} from '@spudly/ui/views';
-import type {RecipePreviewViewProps} from '@spudly/ui/views';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import {Alert} from '@spudly/ui/widgets/feedback/Alert';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {ButtonRow} from '@spudly/ui/widgets/actions/ButtonRow';
+import {FormScreenLayout} from '@spudly/ui/widgets/layout/FormScreenLayout';
+import {PreviewCard} from '@spudly/ui/widgets/content/PreviewCard';
+import {SelectField} from '@spudly/ui/widgets/form/SelectField';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {TextField} from '@spudly/ui/widgets/form/TextField';
+import {Thumbnail} from '@spudly/ui/widgets/data/Thumbnail';
+import {RecipePreviewView} from '@spudly/ui/views/eciperay/RecipePreviewView';
+import type {RecipePreviewViewProps} from '@spudly/ui/views/eciperay/RecipePreviewView';
 import type {FC} from 'react';
 
 /**

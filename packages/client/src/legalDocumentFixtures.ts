@@ -1,4 +1,4 @@
-import type {BigFooterData} from '@spudly/ui/pages';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
 
 import type {LegalDocumentPageProps} from './LegalDocumentPage.js';
 

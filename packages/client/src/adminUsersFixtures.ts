@@ -1,4 +1,4 @@
-import type {AdminSectionNavData} from '@spudly/ui/pages';
+import type {AdminSectionNavData} from '@spudly/ui/pages/shared/AdminSectionNav';
 
 import type {AdminUsersUser} from './AdminUsersPage.js';
 

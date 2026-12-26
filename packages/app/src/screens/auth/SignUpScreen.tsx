@@ -7,7 +7,7 @@ import {
 import {useLingui} from '@lingui/react';
 import {useState} from 'react';
 import {Alert} from 'react-native';
-import {SignUpPage} from '@spudly/ui/pages';
+import {SignUpPage} from '@spudly/ui/pages/eciperay/SignUpPage';
 
 import {AUTH_DEEP_LINK_REDIRECT_URL} from '../../lib/authDeepLink';
 import {signInHref} from '../../lib/deepLinks';

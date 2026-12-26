@@ -1,5 +1,5 @@
 import type {FC} from 'react';
-import {Center} from '@spudly/ui/widgets';
+import {Center} from '@spudly/ui/widgets/layout/Center';
 import {Circle, Svg} from 'react-native-svg';
 import {isWeb} from 'tamagui';
 

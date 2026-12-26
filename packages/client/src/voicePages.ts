@@ -1,4 +1,4 @@
-import type {Voice} from '@spudly/ui/voice';
+import type {Voice} from '@spudly/ui/voice/Voice';
 
 export const voicePages: Pick<
   Voice,

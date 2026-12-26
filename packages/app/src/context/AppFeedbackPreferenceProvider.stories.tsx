@@ -1,5 +1,7 @@
 import {useFeedbackShortcutEnabled} from '@eciperay/client';
-import {Button, Col, Text} from '@spudly/ui/widgets';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {Text} from '@spudly/ui/widgets/data/Text';
 import type {Meta, StoryObj} from '@storybook/react-native';
 import type {FC} from 'react';
 

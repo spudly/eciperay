@@ -1,15 +1,13 @@
-import {BigFooterShell, type BigFooterData, type BigFooterShellHeader} from '@spudly/ui/pages';
-import {
-  Alert,
-  Button,
-  ButtonRow,
-  CheckboxField,
-  ScreenContainer,
-  Text,
-  TextAreaField,
-  TextField,
-} from '@spudly/ui/widgets';
-import {useVoice} from '@spudly/ui/voice';
+import {BigFooterShell, type BigFooterData, type BigFooterShellHeader} from '@spudly/ui/widgets/content/BigFooter';
+import {Alert} from '@spudly/ui/widgets/feedback/Alert';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {ButtonRow} from '@spudly/ui/widgets/actions/ButtonRow';
+import {CheckboxField} from '@spudly/ui/widgets/form/CheckboxField';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {TextAreaField} from '@spudly/ui/widgets/form/TextAreaField';
+import {TextField} from '@spudly/ui/widgets/form/TextField';
+import {useVoice} from '@spudly/ui/voice/Voice';
 import type {FC} from 'react';
 
 /**

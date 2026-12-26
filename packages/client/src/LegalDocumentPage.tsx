@@ -1,18 +1,16 @@
 import type {FC, ReactNode} from 'react';
-import {BigFooterShell} from '@spudly/ui/pages';
-import type {BigFooterData} from '@spudly/ui/pages';
-import {
-  BrandLink,
-  BulletList,
-  Col,
-  ProseColumn,
-  Row,
-  ScreenContainer,
-  Text,
-  TextLink,
-} from '@spudly/ui/widgets';
-import {tokens} from '@spudly/ui/tokens';
-import {useVoice} from '@spudly/ui/voice';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import {BrandLink} from '@spudly/ui/widgets/actions/BrandLink';
+import {BulletList} from '@spudly/ui/widgets/data/BulletList';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {ProseColumn} from '@spudly/ui/widgets/layout/ProseColumn';
+import {Row} from '@spudly/ui/widgets/layout/Row';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {TextLink} from '@spudly/ui/widgets/actions/TextLink';
+import {tokens} from '@spudly/ui/tokens/tokens';
+import {useVoice} from '@spudly/ui/voice/Voice';
 import {isWeb} from 'tamagui';
 
 /**

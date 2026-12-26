@@ -15,7 +15,7 @@ import {
 } from '@eciperay/client';
 import type {I18n} from '@lingui/core';
 import {I18nProvider} from '@lingui/react';
-import {VoiceProvider} from '@spudly/ui/voice';
+import {VoiceProvider} from '@spudly/ui/voice/Voice';
 import type {Session, SupabaseClient} from '@supabase/supabase-js';
 import {QueryClientProvider, type QueryClient} from '@tanstack/react-query';
 import type {ReactNode} from 'react';

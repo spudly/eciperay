@@ -1,12 +1,28 @@
 /* eslint-disable max-lines -- single cohesive page component (week view, day detail, and nutrition sections driven by one plan state); splitting it would scatter one page across files (#902 T4) */
 import {Fragment, useState, type FC, type ReactNode} from 'react';
 import {useWindowDimensions} from 'react-native';
-import {Alert, Badge, BottomSheet, Button, ButtonRow, Col, ListItem, MealPlanMoveTrigger, MealPlanPickerPanel, NumberStepper, Row, ScreenContainer, SectionCard, Snackbar, Text, TextLink, TextSkeleton, WEEK_DAY_ENTRY_LIMIT, WeekDayColumn, WeekDayColumns} from '@spudly/ui/widgets';
-import type {BigFooterData} from '@spudly/ui/pages';
-import {BigFooterShell} from '@spudly/ui/pages';
-import {LoadingScope} from '@spudly/ui/contexts';
-import type {MealPlanPickerOption, MealPlanPickerPanelProps} from '@spudly/ui/widgets';
-import {tokens} from '@spudly/ui/tokens';
+import {Alert} from '@spudly/ui/widgets/feedback/Alert';
+import {Badge} from '@spudly/ui/widgets/data/Badge';
+import {BottomSheet} from '@spudly/ui/widgets/overlays/BottomSheet';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {ButtonRow} from '@spudly/ui/widgets/actions/ButtonRow';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {ListItem} from '@spudly/ui/widgets/data/ListItem';
+import {MealPlanMoveTrigger, MealPlanPickerPanel} from '@spudly/ui/widgets/overlays/MealPlanPickerPanel';
+import {NumberStepper} from '@spudly/ui/widgets/form/NumberStepper';
+import {Row} from '@spudly/ui/widgets/layout/Row';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import {SectionCard} from '@spudly/ui/widgets/content/SectionCard';
+import {Snackbar} from '@spudly/ui/widgets/feedback/Snackbar';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {TextLink} from '@spudly/ui/widgets/actions/TextLink';
+import {TextSkeleton} from '@spudly/ui/widgets/feedback/TextSkeleton';
+import {WEEK_DAY_ENTRY_LIMIT, WeekDayColumn, WeekDayColumns} from '@spudly/ui/widgets/data/WeekDayColumn';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import {LoadingScope} from '@spudly/ui/contexts/LoadingScope';
+import type {MealPlanPickerOption, MealPlanPickerPanelProps} from '@spudly/ui/widgets/overlays/MealPlanPickerPanel';
+import {tokens} from '@spudly/ui/tokens/tokens';
 
 import {DetailRow} from './DetailRow.js';
 import {DragHandleView} from './DragHandleView.js';
