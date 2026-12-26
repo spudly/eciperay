@@ -184,7 +184,7 @@ describe('useDiscoveryCardActions (#794 tranche 2)', () => {
     });
   });
 
-  test('signed-out actions render unpressed and route every press to the signed-out callback instead of a mutation (#1429)', async () => {
+  test('signed-out actions render unpressed and route every press to the signed-out callback instead of a mutation (#1429)', () => {
     const discovery = {
       listSaved: jest.fn().mockResolvedValue([]),
       listFollowing: jest.fn().mockResolvedValue([]),
