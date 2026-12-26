@@ -226,6 +226,17 @@ describe('RecipesScreen', () => {
     });
   });
 
+  test('clears its root header registration on unmount (#1057, DS #1311)', async () => {
+    const {registerRootHeader, unmount} =
+      await renderWithRootHeaderCapture(<RecipesScreen />);
+    expect(mockRootHeader?.tabId).toBe('Recipes');
+
+    await unmount();
+
+    expect(registerRootHeader).toHaveBeenLastCalledWith(null);
+    expect(mockRootHeader).toBeNull();
+  });
+
   test('shows recipe thumbnail when imageUrl is present', async () => {
     mockList.mockResolvedValue([
       makeRecipeDetail({
