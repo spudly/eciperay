@@ -57,6 +57,34 @@ describe('RatingStars display form', () => {
     const {container} = await renderWithProviders(<RatingStars rating={3} outlined />);
     expect(container.querySelectorAll('svg')).toHaveLength(5);
   });
+
+  test('a labelled display renders as one image with that accessible name (#1430)', async () => {
+    await renderWithProviders(
+      <RatingStars rating={4} accessibilityLabel="Community rating, Rated 4 out of 5 stars" />,
+    );
+    expect(
+      screen.getByRole('img', {name: 'Community rating, Rated 4 out of 5 stars'}),
+    ).toBeInTheDocument();
+  });
+
+  test('a labelled collapsed unrated display carries the accessible name (#1430)', async () => {
+    await renderWithProviders(
+      <RatingStars
+        rating={null}
+        collapseWhenUnrated
+        outlined
+        accessibilityLabel="No community ratings yet"
+      />,
+    );
+    expect(
+      screen.getByRole('img', {name: 'No community ratings yet'}),
+    ).toBeInTheDocument();
+  });
+
+  test('an unlabelled display renders no image role', async () => {
+    await renderWithProviders(<RatingStars rating={4} />);
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
 });
 
 describe('RatingStars press form', () => {

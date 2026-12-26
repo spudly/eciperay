@@ -132,14 +132,34 @@ export const RatingStars: FC<RatingStarsProps> = props => {
     const size = props.size ?? "md";
     const unrated =
       props.rating === null || props.rating === undefined || props.rating <= 0;
-    if (props.collapseWhenUnrated && unrated) {
-      return props.outlined ? (
-        <OutlinedStarGlyph size={size} fill={tokens.colors.gray.gray4} />
+    const display =
+      props.collapseWhenUnrated && unrated ? (
+        props.outlined ? (
+          <OutlinedStarGlyph size={size} fill={tokens.colors.gray.gray4} />
+        ) : (
+          <Text style={{ fontSize: STAR_FONT_SIZES[size], color: tokens.colors.gray.gray4 }}>★</Text>
+        )
       ) : (
-        <Text style={{ fontSize: STAR_FONT_SIZES[size], color: tokens.colors.gray.gray4 }}>★</Text>
+        <RatingStarRow rating={props.rating} size={size} outlined={props.outlined} />
       );
-    }
-    return <RatingStarRow rating={props.rating} size={size} outlined={props.outlined} />;
+    // Display form with a label (#1430): the glyphs alone carry no
+    // accessible name — the outlined hero star read as an unnamed
+    // icon in the page structure — so a labelled display renders as
+    // one image with that name (web role "img" / native image role
+    // via the platform props), and the glyphs inside stay purely
+    // visual. Unlabelled displays render exactly as before.
+    return props.accessibilityLabel ? (
+      <Col
+        {...platformAccessibilityProps({
+          accessibilityRole: "image",
+          accessibilityLabel: props.accessibilityLabel,
+        })}
+      >
+        {display}
+      </Col>
+    ) : (
+      display
+    );
   }
   const { rating, onPress, accessibilityLabel, outlined } = props;
   const size = props.size ?? "md";
