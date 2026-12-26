@@ -1375,14 +1375,17 @@ const SignedInRecipesPage = () => {
 // (#1429); the actions themselves route a guest press to sign-in.
 const toPublicItem = (
   recipe: PublicRecipeDiscoveryItem,
-  actions?: DiscoveryCardActionData[],
+  actions: DiscoveryCardActionData[],
 ): RecipesPageDiscoveryItem => {
   return {
     id: recipe.id,
     title: recipe.title,
     imageUrl: resizedImageUrl(recipe.imageUrl, 400),
     href: `/recipe/${recipe.id}/${recipe.slug}`,
-    ...(actions && actions.length > 0 ? {actions} : {}),
+    // The guest hook always builds the base toggles, and the DS tile
+    // renders no buttons for an empty actions list, so the list is
+    // passed through directly (no empty-branch to cover).
+    actions,
   };
 };
 
