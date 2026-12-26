@@ -1028,6 +1028,13 @@ account (viewer); one QA recipe.
    masonry grid (guests get the same layout; only the card actions require
    sign-in). In the app, the Recipes tab's Discover section still renders as
    the list — masonry is web-only.
+9b. **Signed-out discovery card actions (#1429).** On web, signed out, open
+   `/recipes`. **Expected:** every public discovery tile carries the same
+   overlay toggle buttons as a signed-in tile (Save, Not interested, Show
+   less like this — all unpressed; Follow appears only where the tile's
+   payload carries an author, which the public catalog does not), and
+   pressing any of them navigates to `/login` without saving, hiding, or
+   show-less-ing anything (no discovery mutation fires for a guest).
 10. **Own-library browse modes (#794 tranche 3 host adoption).** Signed in,
     open `/recipes` (web) or the Recipes tab (app). **Expected:** a browse-mode
     switcher (All / Categories / A–Z / By ingredient) sits above "Your
@@ -1044,6 +1051,7 @@ account (viewer); one QA recipe.
 `packages/app/src/hosts/{recipes,recipe/RecipeVisibilityControls}*`,
 `packages/app/src/lib/deepLinks.ts`,
 `packages/web/src/pages/useRecipeSharingProps.tsx`,
+`packages/client/src/useDiscoveryCardActions.ts`,
 `packages/web/src/pages/{Recipes,PublicRecipe}Page.tsx`,
 `packages/web/src/components/AppShell.tsx`,
 `packages/web/src/routes/router.tsx`,
