@@ -326,6 +326,7 @@ describe('deriveShellSurface', () => {
         drillTitle: null,
         backRouteName: null,
         detailRecipeId: null,
+        rootRouteName: null,
       });
     },
   );
