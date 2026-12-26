@@ -1272,6 +1272,16 @@ const HeroRatingsOverlay: FC<{ratings: RecipeDetailPageRatings}> = ({ratings}) =
   const label = hasPersonal
     ? voice.ratingsCard.yourRatingLabel
     : voice.ratingsCard.communityRatingLabel;
+  // Display form (#1430): with no press intent (the signed-out
+  // guest form is display-only) the star row still needs an
+  // accessible name — a rated row announces which rating it is and
+  // its value, and the collapsed unrated star announces that the
+  // recipe has no ratings yet, instead of exposing an unnamed
+  // star icon over the hero photo.
+  const displayLabel =
+    hasPersonal || hasCommunity
+      ? `${label}, ${voice.starRatingInput.ratedLabel(shownRating ?? 0)}`
+      : voice.ratingsCard.noCommunityRatingsLabel;
   return onPress ? (
     <RatingStars
       size={shownSize}
@@ -1286,6 +1296,7 @@ const HeroRatingsOverlay: FC<{ratings: RecipeDetailPageRatings}> = ({ratings}) =
       rating={shownRating}
       outlined
       collapseWhenUnrated
+      accessibilityLabel={displayLabel}
     />
   );
 };

@@ -475,6 +475,55 @@ describe('RecipeDetailPage coverage', () => {
     expect(screen.getByText('Creamy Tuscan Garlic Chicken')).toBeInTheDocument();
   });
 
+  test('hero ratings overlay: display-only variants carry accessible names (#1430)', async () => {
+    const personal = await renderWithProviders(
+      <RecipeDetailPage
+        {...coverageOwnerProps(
+          withOverview({
+            imageUrl: 'https://example.com/hero.jpg',
+            ratings: {communityRating: 4.6, personalRating: 3},
+          }),
+        )}
+      />,
+    );
+    expect(
+      screen.getByRole('img', {name: 'Your rating, Rated 3 out of 5 stars'}),
+    ).toBeInTheDocument();
+    personal.unmount();
+    const community = await renderWithProviders(
+      <RecipeDetailPage
+        {...coverageOwnerProps(
+          withOverview({
+            imageUrl: 'https://example.com/hero.jpg',
+            ratings: {communityRating: 4.6, personalRating: 0},
+          }),
+        )}
+      />,
+    );
+    expect(
+      screen.getByRole('img', {
+        name: 'Community rating, Rated 4.6 out of 5 stars',
+      }),
+    ).toBeInTheDocument();
+    community.unmount();
+    // The signed-out shape from #1430: an unrated recipe's single
+    // outlined star over the hero photo announces that the recipe
+    // has no ratings yet instead of exposing an unnamed icon.
+    await renderWithProviders(
+      <RecipeDetailPage
+        {...guestProps}
+        overview={{
+          ...guestProps.overview,
+          imageUrl: 'https://example.com/hero.jpg',
+        }}
+        ratings={{communityRating: null, personalRating: null}}
+      />,
+    );
+    expect(
+      screen.getByRole('img', {name: 'No community ratings yet'}),
+    ).toBeInTheDocument();
+  });
+
   test('overview meta: owner without category, total time, or servings label', async () => {
     await renderWithProviders(
       <RecipeDetailPage
