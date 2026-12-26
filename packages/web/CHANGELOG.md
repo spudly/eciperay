@@ -1,5 +1,46 @@
 # @eciperay/web
 
+## 1.38.2
+
+### Patch Changes
+
+- 2273a53: Convert the recipe detail hosts to the Suspense data layer (#1229
+  final tranche — the deferred Option B Suspense conversion from #984):
+  RecipeDetailPage's five reads (public recipe, authenticated recipe, current
+  user, versions, version detail) and RecipeDetailHost's four reads (current
+  user, substitutions, cook logs, nutrition) each move into their own content
+  component calling `useSuspenseQuery` under its own `Suspense` +
+  `QueryErrorBoundary` pair, per section, never one page-level boundary. Gated
+  queries are restructured, not swapped: each gate (public route, session,
+  ownership, alternate-version view, non-empty missing-ingredient set) becomes a
+  conditionally rendered child, so every suspense hook is ungated. The unified
+  page's decision runs over the reads' settled values or their boundary-caught
+  errors, preserving the dual public/authed auth decision (#885's 404-vs-error
+  discrimination and telemetry, the #825 public-response owner upgrade, the #877
+  viewer-scoped public cache key), the #879 `refetchInterval` image polling, and
+  the slug-canonical redirects; the decision fetches still start in parallel via
+  a cache prefetch the suspense reads consume (the SSR loader already prefetches
+  the same keys). In the owner host, each section's Suspense fallback renders
+  the same page with that section in its old pending state and its error
+  fallback with that section in its old failed state, so interactive state above
+  the boundaries never unmounts. Reads only — every mutation, the
+  sharing/comments section hooks, and the shared `@eciperay/client` hooks are
+  untouched, so React Native behavior is unchanged. This completes #1229's full
+  scope (tranches 1–16 plus RecipeDetail).
+- 2ec8fd2: Show the discovery overlay toggle actions on signed-out web browse
+  tiles (#1429): `useDiscoveryCardActions` now accepts an `onSignedOutAction`
+  callback — with it, the same Save / Not interested / Show less like this /
+  Follow actions render in their unpressed signed-out state, no viewer lists are
+  loaded, and every press calls the callback instead of firing a mutation. The
+  web public Recipes host passes it, routing a guest press to `/login`
+  (mirroring the recipe-detail slim-bar favorite, #881), so guests see the
+  actions and sign in only at the moment they use one (#794). Signed-in behavior
+  is unchanged.
+- Updated dependencies [2ec8fd2]
+- Updated dependencies [747505b]
+  - @eciperay/client@1.38.2
+  - @eciperay/types@1.38.2
+
 ## 1.38.1
 
 ### Patch Changes

@@ -1,5 +1,28 @@
 # @eciperay/client
 
+## 1.38.2
+
+### Patch Changes
+
+- 2ec8fd2: Show the discovery overlay toggle actions on signed-out web browse
+  tiles (#1429): `useDiscoveryCardActions` now accepts an `onSignedOutAction`
+  callback — with it, the same Save / Not interested / Show less like this /
+  Follow actions render in their unpressed signed-out state, no viewer lists are
+  loaded, and every press calls the callback instead of firing a mutation. The
+  web public Recipes host passes it, routing a guest press to `/login`
+  (mirroring the recipe-detail slim-bar favorite, #881), so guests see the
+  actions and sign in only at the moment they use one (#794). Signed-in behavior
+  is unchanged.
+- 747505b: Give the recipe detail hero ratings overlay an accessible name in its
+  display-only form (#1430): on a signed-out recipe detail page the outlined
+  star overlaid at the top-right of the hero photo exposed no accessible name,
+  so a screen-reader user could not tell what it meant. The display form of
+  RatingStars now renders as one labelled image when a label is supplied, and
+  the hero overlay supplies one — "Your rating" / "Community rating" with the
+  rated value for a rated recipe, and "No community ratings yet" for the
+  collapsed unrated star. The press form and unlabelled displays are unchanged.
+- @eciperay/types@1.38.2
+
 ## 1.38.1
 
 ### Patch Changes
