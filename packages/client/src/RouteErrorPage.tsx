@@ -1,8 +1,12 @@
 import type {FC} from 'react';
-import {BigFooterShell} from '@spudly/ui/pages';
-import type {BigFooterData} from '@spudly/ui/pages';
-import {Button, Col, ScreenContainer, Text, TextLink} from '@spudly/ui/widgets';
-import {useVoice} from '@spudly/ui/voice';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {TextLink} from '@spudly/ui/widgets/actions/TextLink';
+import {useVoice} from '@spudly/ui/voice/Voice';
 
 /**
  * RouteErrorPage (#1019, DS #1137 migration): the router's fallback page and

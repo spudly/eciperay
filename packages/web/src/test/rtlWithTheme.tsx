@@ -10,7 +10,7 @@
  */
 import {createRequire} from 'node:module';
 
-import {VoiceProvider} from '@spudly/ui/voice';
+import {VoiceProvider} from '@spudly/ui/voice/Voice';
 import type {ReactElement, ReactNode} from 'react';
 import {TamaguiProvider} from 'tamagui';
 

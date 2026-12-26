@@ -1,6 +1,6 @@
 import {setupI18n} from '@lingui/core';
 import {I18nProvider} from '@lingui/react';
-import {VoiceProvider} from '@spudly/ui/voice';
+import {VoiceProvider} from '@spudly/ui/voice/Voice';
 import {act, render, type RenderResult} from '@testing-library/react';
 import type {FC, ReactElement, ReactNode} from 'react';
 import {TamaguiProvider} from 'tamagui';

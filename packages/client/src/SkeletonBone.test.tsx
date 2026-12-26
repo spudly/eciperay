@@ -1,4 +1,4 @@
-import {tokens} from '@spudly/ui/tokens';
+import {tokens} from '@spudly/ui/tokens/tokens';
 import {act} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import {TamaguiProvider} from 'tamagui';

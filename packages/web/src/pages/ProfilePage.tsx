@@ -32,8 +32,8 @@ import {
 } from 'react';
 import {useNavigate} from 'react-router-dom';
 
-import {ProfilePage as ProfilePageView} from '@spudly/ui/pages';
-import type {ProfilePageAuthorDisplay, ProfilePageFamilySharing, ProfilePageHiddenRecipes, ProfilePageShowLess, ProfilePageSubscription, ProfilePageTransfer} from '@spudly/ui/pages';
+import {ProfilePage as ProfilePageView} from '@spudly/ui/pages/eciperay/ProfilePage';
+import type {ProfilePageAuthorDisplay, ProfilePageFamilySharing, ProfilePageHiddenRecipes, ProfilePageShowLess, ProfilePageSubscription, ProfilePageTransfer} from '@spudly/ui/pages/eciperay/ProfilePage';
 
 import {QueryErrorBoundary} from '../components/QueryErrorBoundary.js';
 import {useProfileFeedbackPreferenceProps} from '../components/profile/ProfileFeedbackPreferenceSection.js';

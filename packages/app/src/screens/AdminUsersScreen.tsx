@@ -1,7 +1,7 @@
 import {queryKeys, useAuth} from '@eciperay/client';
 import type {AdminUsersResponse} from '@eciperay/types';
-import {AdminUsersPage} from '@spudly/ui/pages';
-import type {AdminUsersUser} from '@spudly/ui/pages';
+import {AdminUsersPage} from '@spudly/ui/pages/eciperay/AdminUsersPage';
+import type {AdminUsersUser} from '@spudly/ui/pages/eciperay/AdminUsersPage';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import React from 'react';
 

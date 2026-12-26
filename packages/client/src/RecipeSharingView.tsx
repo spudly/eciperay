@@ -1,21 +1,18 @@
 import type {FC} from 'react';
-import {useLoadingScope} from '@spudly/ui/contexts';
-import {
-  ButtonRow,
-  CheckboxSkeletonRow,
-  Row,
-  Col,
-  RadioSkeletonRow,
-  Button,
-  Card,
-  Text,
-  TextLink,
-  TextSkeleton,
-  CheckboxField,
-  RadioOptionGroup,
-  type RadioOption,
-} from '@spudly/ui/widgets';
-import {useVoice} from '@spudly/ui/voice';
+import {useLoadingScope} from '@spudly/ui/contexts/LoadingScope';
+import {ButtonRow} from '@spudly/ui/widgets/actions/ButtonRow';
+import {CheckboxSkeletonRow} from '@spudly/ui/widgets/feedback/CheckboxSkeletonRow';
+import {Row} from '@spudly/ui/widgets/layout/Row';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {RadioSkeletonRow} from '@spudly/ui/widgets/feedback/RadioSkeletonRow';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {Card} from '@spudly/ui/widgets/layout/Card';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {TextLink} from '@spudly/ui/widgets/actions/TextLink';
+import {TextSkeleton} from '@spudly/ui/widgets/feedback/TextSkeleton';
+import {CheckboxField} from '@spudly/ui/widgets/form/CheckboxField';
+import {RadioOptionGroup, type RadioOption} from '@spudly/ui/widgets/form/RadioOptionGroup';
+import {useVoice} from '@spudly/ui/voice/Voice';
 /* eslint-disable max-lines -- single cohesive view component (props, styles, render in one definition); splitting it would scatter one component across files (#902 T4) */
 
 /**

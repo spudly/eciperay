@@ -1,7 +1,8 @@
 /* eslint-disable max-lines -- single component's story catalog is one cohesive demo unit; splitting it across files would scatter the stories Chromatic and reviewers browse together (#902 T4) */
 import {useRef, useState, type FC, type ReactNode} from 'react';
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {Button, Col} from '@spudly/ui/widgets';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {Col} from '@spudly/ui/widgets/layout/Col';
 
 import {eciperayFooterFixture} from './feedbackFixtures.js';
 import {

@@ -5,9 +5,9 @@
  * verbatim from the DS source.
  */
 import type {FC} from 'react';
-import {Col} from '@spudly/ui/widgets';
-import {tokens} from '@spudly/ui/tokens';
-import {Icon, type IconComponentProps, type IconElement} from '@spudly/ui/icons';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {tokens} from '@spudly/ui/tokens/tokens';
+import {Icon, type IconComponentProps, type IconElement} from '@spudly/ui/icons/Icon';
 
 import {platformAccessibilityProps} from './platformAccessibility.js';
 

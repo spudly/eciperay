@@ -1,6 +1,10 @@
 import type {FC, ReactNode} from 'react';
-import {CenteredText, Col, DiscoveryCard, LoadingCardRow, Text} from '@spudly/ui/widgets';
-import {LoadingScope} from '@spudly/ui/contexts';
+import {CenteredText} from '@spudly/ui/widgets/content/CenteredText';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {DiscoveryCard} from '@spudly/ui/widgets/content/DiscoveryCard';
+import {LoadingCardRow} from '@spudly/ui/widgets/feedback/LoadingCardRow';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {LoadingScope} from '@spudly/ui/contexts/LoadingScope';
 
 import type {UnifiedLandingPageProps} from './UnifiedLandingPageTypes.js';
 

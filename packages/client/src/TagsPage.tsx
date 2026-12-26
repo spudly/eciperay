@@ -1,10 +1,22 @@
 /* eslint-disable max-lines -- single cohesive page component (tag list, editing, and save state in one definition); splitting it would scatter one page across files (#902 T4) */
 import {useState, type FC} from 'react';
-import {AdminSectionNav, BigFooterShell} from '@spudly/ui/pages';
-import type {AdminSectionNavData, BigFooterData} from '@spudly/ui/pages';
-import {Alert, Badge, BoxSkeleton, Button, Card, Col, ColorPickerField, ScreenContainer, Text, TextField, TrailingActionsRow} from '@spudly/ui/widgets';
-import {LoadingScope} from '@spudly/ui/contexts';
-import type {TagColorName} from '@spudly/ui/themes';
+import {AdminSectionNav} from '@spudly/ui/pages/shared/AdminSectionNav';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import type {AdminSectionNavData} from '@spudly/ui/pages/shared/AdminSectionNav';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import {Alert} from '@spudly/ui/widgets/feedback/Alert';
+import {Badge} from '@spudly/ui/widgets/data/Badge';
+import {BoxSkeleton} from '@spudly/ui/widgets/feedback/BoxSkeleton';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {Card} from '@spudly/ui/widgets/layout/Card';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {ColorPickerField} from '@spudly/ui/widgets/form/ColorPickerField';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {TextField} from '@spudly/ui/widgets/form/TextField';
+import {TrailingActionsRow} from '@spudly/ui/widgets/actions/TrailingActionsRow';
+import {LoadingScope} from '@spudly/ui/contexts/LoadingScope';
+import type {TagColorName} from '@spudly/ui/themes/tagColors';
 
 /**
  * TagsPage (#1021, DS #1137 migration): the tag management view and its ONLY

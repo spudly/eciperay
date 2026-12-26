@@ -7,7 +7,7 @@ import {useLingui} from '@lingui/react';
 import {useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 
-import {ForgotPasswordPage as ForgotPasswordPageView} from '@spudly/ui/pages';
+import {ForgotPasswordPage as ForgotPasswordPageView} from '@spudly/ui/pages/eciperay/ForgotPasswordPage';
 
 
 import {AuthenticatedPageHead} from '../../components/AuthenticatedPageHead.js';

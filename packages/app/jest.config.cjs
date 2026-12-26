@@ -60,6 +60,16 @@ module.exports = {
     // in this test run onto the app's single copy (Metro already does
     // the equivalent via nodeModulesPaths + disableHierarchicalLookup).
     '^@spudly/ui$': '<rootDir>/node_modules/@spudly/ui',
+    // @spudly/ui 23 is subpaths-only (the layer barrels are gone), so
+    // the root-only mapping above no longer covers any real import:
+    // every widget/page import is a per-module subpath. Without this
+    // mapping those subpaths resolve per importing file — client pages
+    // imported via @eciperay/client land on the client's copy while
+    // this package's VoiceProvider comes from the app's copy, and
+    // useVoice throws "no VoiceProvider found" (23 removed the default
+    // voice the split silently relied on). Force every subpath onto
+    // the app copy's dist entry, mirroring the exports map.
+    '^@spudly/ui/(.*)$': '<rootDir>/node_modules/@spudly/ui/dist/$1',
     // React is hoisted to the workspace root node_modules (same pattern as
     // metro.config.cjs); the app package has no local react copy.
     '^react$': '<rootDir>/../../node_modules/react',

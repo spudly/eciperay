@@ -22,7 +22,7 @@ import type {
   RecipeStarRating,
 } from '@eciperay/types';
 import {useLingui} from '@lingui/react';
-import {tagColorNameForHex} from '@spudly/ui/themes';
+import {tagColorNameForHex} from '@spudly/ui/themes/tagColors';
 import {
   QueryErrorResetBoundary,
   useSuspenseQuery,

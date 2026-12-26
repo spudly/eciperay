@@ -1,15 +1,13 @@
 import type {FC} from 'react';
-import {
-  Row,
-  Col,
-  Spacer,
-  BoxSkeleton,
-  Button,
-  Text,
-  TextSkeleton,
-} from '@spudly/ui/widgets';
-import {tokens} from '@spudly/ui/tokens';
-import {LoadingScope, useLoadingScope} from '@spudly/ui/contexts';
+import {Row} from '@spudly/ui/widgets/layout/Row';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {Spacer} from '@spudly/ui/widgets/layout/Spacer';
+import {BoxSkeleton} from '@spudly/ui/widgets/feedback/BoxSkeleton';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {TextSkeleton} from '@spudly/ui/widgets/feedback/TextSkeleton';
+import {tokens} from '@spudly/ui/tokens/tokens';
+import {LoadingScope, useLoadingScope} from '@spudly/ui/contexts/LoadingScope';
 
 import {platformAccessibilityProps} from './platformAccessibility.js';
 

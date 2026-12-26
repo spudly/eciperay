@@ -17,7 +17,7 @@ jest.unstable_mockModule('tamagui', () => {
 describe('RecipeDetailFrame (native)', () => {
   test('renders its children in the native frame', async () => {
     const {RecipeDetailFrame} = await import('./RecipeDetailFrame.js');
-    const {Text} = await import('@spudly/ui/widgets');
+    const {Text} = await import('@spudly/ui/widgets/data/Text');
     const Frame = RecipeDetailFrame;
     const view = await renderWithProviders(
       <Frame>

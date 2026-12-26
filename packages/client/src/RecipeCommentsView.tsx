@@ -1,16 +1,14 @@
 /* eslint-disable max-lines -- single cohesive view component (props, composer, and list render in one definition); splitting it would scatter one component across files (#902 T4) */
 import type {FC} from 'react';
-import {LoadingScope, useLoadingScope} from '@spudly/ui/contexts';
-import {
-  Alert,
-  Button,
-  Row,
-  Col,
-  Card,
-  Text,
-  TextAreaField,
-} from '@spudly/ui/widgets';
-import {useVoice} from '@spudly/ui/voice';
+import {LoadingScope, useLoadingScope} from '@spudly/ui/contexts/LoadingScope';
+import {Alert} from '@spudly/ui/widgets/feedback/Alert';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {Row} from '@spudly/ui/widgets/layout/Row';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {Card} from '@spudly/ui/widgets/layout/Card';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {TextAreaField} from '@spudly/ui/widgets/form/TextAreaField';
+import {useVoice} from '@spudly/ui/voice/Voice';
 
 import {CommentItem} from './CommentItem.js';
 

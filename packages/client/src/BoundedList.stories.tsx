@@ -1,4 +1,5 @@
-import {Col, Text} from '@spudly/ui/widgets';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {Text} from '@spudly/ui/widgets/data/Text';
 import type {Meta, StoryObj} from '@storybook/react-vite';
 
 import {BoundedList} from './BoundedList.js';

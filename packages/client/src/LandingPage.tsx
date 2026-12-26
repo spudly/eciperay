@@ -1,9 +1,17 @@
 import type {FC} from 'react';
-import {BigFooterShell} from '@spudly/ui/pages';
-import type {BigFooterData} from '@spudly/ui/pages';
-import {Button, Card, CardGrid, Col, ScreenContainer, StackedButtonRow, Text} from '@spudly/ui/widgets';
-import {ConsentBannerView, InstallBannerView} from '@spudly/ui/views';
-import type {ConsentBannerViewProps, InstallBannerViewProps} from '@spudly/ui/views';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {Card} from '@spudly/ui/widgets/layout/Card';
+import {CardGrid} from '@spudly/ui/widgets/layout/CardGrid';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import {StackedButtonRow} from '@spudly/ui/widgets/actions/StackedButtonRow';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {ConsentBannerView} from '@spudly/ui/views/shared/ConsentBannerView';
+import {InstallBannerView} from '@spudly/ui/views/shared/InstallBannerView';
+import type {ConsentBannerViewProps} from '@spudly/ui/views/shared/ConsentBannerView';
+import type {InstallBannerViewProps} from '@spudly/ui/views/shared/InstallBannerView';
 
 /**
  * LandingPage (#1006, DS #1137 migration): full host copy of the DS page

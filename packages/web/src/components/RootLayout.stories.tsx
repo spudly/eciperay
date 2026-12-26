@@ -1,6 +1,6 @@
 import type {Meta, StoryObj} from '@storybook/react-vite';
 import {MemoryRouter, Route, Routes} from 'react-router-dom';
-import {Text} from '@spudly/ui/widgets';
+import {Text} from '@spudly/ui/widgets/data/Text';
 
 import {RootLayout} from './RootLayout.js';
 

@@ -13,8 +13,8 @@ import {useEffect, useState} from 'react';
 import {Alert} from 'react-native';
 import type {AuthorDisplaySettings} from '@eciperay/types';
 
-import {ProfilePage} from '@spudly/ui/pages';
-import type {ProfilePageFamilySharing} from '@spudly/ui/pages';
+import {ProfilePage} from '@spudly/ui/pages/eciperay/ProfilePage';
+import type {ProfilePageFamilySharing} from '@spudly/ui/pages/eciperay/ProfilePage';
 
 import {useNutritionGoalsProps} from '../hosts/profile/NutritionGoalsSection';
 import {useFeedbackPreferenceProps} from '../hosts/profile/FeedbackPreferenceSection';

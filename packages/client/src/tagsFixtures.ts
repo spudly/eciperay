@@ -1,5 +1,5 @@
-import type {AdminSectionNavData} from '@spudly/ui/pages';
-import type {TagColorName} from '@spudly/ui/themes';
+import type {AdminSectionNavData} from '@spudly/ui/pages/shared/AdminSectionNav';
+import type {TagColorName} from '@spudly/ui/themes/tagColors';
 
 import {TAG_COLOR_NAME_OPTIONS} from './tagColors.js';
 import type {TagsPageTag} from './TagsPage.js';

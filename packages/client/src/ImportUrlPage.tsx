@@ -1,7 +1,11 @@
 import type {FC} from 'react';
-import {BigFooterShell} from '@spudly/ui/pages';
-import type {BigFooterData} from '@spudly/ui/pages';
-import {Alert, Button, FormScreenLayout, Text, TextField} from '@spudly/ui/widgets';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import {Alert} from '@spudly/ui/widgets/feedback/Alert';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {FormScreenLayout} from '@spudly/ui/widgets/layout/FormScreenLayout';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {TextField} from '@spudly/ui/widgets/form/TextField';
 
 /**
  * ImportUrlPage (#1005, DS #1137 migration): the import-from-URL view —

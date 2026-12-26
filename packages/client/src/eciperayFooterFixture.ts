@@ -1,4 +1,4 @@
-import type {BigFooterData} from '@spudly/ui/pages';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
 
 /**
  * Shared story/test footer fixture, copied from spudly/design-system

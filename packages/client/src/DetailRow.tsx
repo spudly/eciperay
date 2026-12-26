@@ -1,6 +1,7 @@
 import type {FC} from 'react';
-import {Row, Text} from '@spudly/ui/widgets';
-import {tokens} from '@spudly/ui/tokens';
+import {Row} from '@spudly/ui/widgets/layout/Row';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {tokens} from '@spudly/ui/tokens/tokens';
 
 /**
  * DetailRow (#1012, DS #1137 migration): the label/value detail row

@@ -1,10 +1,24 @@
 /* eslint-disable max-lines -- single cohesive page component (queue list, filter/grouping, provenance editor, and action state in one definition); splitting it would scatter one page across files (#902 T4) */
 import {useEffect, useState, type FC} from 'react';
-import {AdminSectionNav, BigFooterShell} from '@spudly/ui/pages';
-import type {AdminSectionNavData, BigFooterData} from '@spudly/ui/pages';
-import {Badge, BoxSkeleton, Button, Card, Col, Row, ScreenContainer, SelectField, Text, TextField, TextLink, Thumbnail, Toast} from '@spudly/ui/widgets';
-import {EmptyState} from '@spudly/ui/views';
-import {LoadingScope} from '@spudly/ui/contexts';
+import {AdminSectionNav} from '@spudly/ui/pages/shared/AdminSectionNav';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import type {AdminSectionNavData} from '@spudly/ui/pages/shared/AdminSectionNav';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import {Badge} from '@spudly/ui/widgets/data/Badge';
+import {BoxSkeleton} from '@spudly/ui/widgets/feedback/BoxSkeleton';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {Card} from '@spudly/ui/widgets/layout/Card';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {Row} from '@spudly/ui/widgets/layout/Row';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import {SelectField} from '@spudly/ui/widgets/form/SelectField';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {TextField} from '@spudly/ui/widgets/form/TextField';
+import {TextLink} from '@spudly/ui/widgets/actions/TextLink';
+import {Thumbnail} from '@spudly/ui/widgets/data/Thumbnail';
+import {Toast} from '@spudly/ui/widgets/feedback/Toast';
+import {EmptyState} from '@spudly/ui/views/shared/EmptyState';
+import {LoadingScope} from '@spudly/ui/contexts/LoadingScope';
 
 import {
   AdminDataQualityNutritionMatchesSection,

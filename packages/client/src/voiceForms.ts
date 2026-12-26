@@ -1,4 +1,4 @@
-import type {Voice} from '@spudly/ui/voice';
+import type {Voice} from '@spudly/ui/voice/Voice';
 
 export const voiceForms: Pick<Voice, 'showLessView' | 'hiddenRecipesView' | 'subscriptionView' | 'transferRecipesView' | 'signInForm' | 'signUpForm' | 'forgotPasswordForm' | 'resetPasswordForm' | 'recipeCommentsView' | 'recipeSharingView' | 'nutritionGoalsForm' | 'ratingForm' | 'changedListBanner' | 'consentBannerView' | 'installBannerView' | 'recipeExportPickerView' | 'signInPage' | 'signUpPage' | 'forgotPasswordPage' | 'resetPasswordPage' | 'feedbackPage'> = {
   showLessView: {

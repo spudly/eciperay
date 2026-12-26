@@ -1,16 +1,16 @@
-import {BigFooterShell, RecipeRow} from '@spudly/ui/pages';
-import type {BigFooterData, RecipeRowItem} from '@spudly/ui/pages';
-import {LoadingScope} from '@spudly/ui/contexts';
-import {
-  Button,
-  CenteredText,
-  Col,
-  LoadingCardRow,
-  RatingForm,
-  ScreenContainer,
-  Text,
-  Thumbnail,
-} from '@spudly/ui/widgets';
+import {BigFooterShell} from '@spudly/ui/widgets/content/BigFooter';
+import {RecipeRow} from '@spudly/ui/pages/shared/recipeRow';
+import type {BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import type {RecipeRowItem} from '@spudly/ui/pages/shared/recipeRow';
+import {LoadingScope} from '@spudly/ui/contexts/LoadingScope';
+import {Button} from '@spudly/ui/widgets/actions/Button';
+import {CenteredText} from '@spudly/ui/widgets/content/CenteredText';
+import {Col} from '@spudly/ui/widgets/layout/Col';
+import {LoadingCardRow} from '@spudly/ui/widgets/feedback/LoadingCardRow';
+import {RatingForm} from '@spudly/ui/widgets/form/RatingForm';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {Thumbnail} from '@spudly/ui/widgets/data/Thumbnail';
 import type {FC} from 'react';
 
 /**

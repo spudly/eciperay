@@ -1,5 +1,9 @@
-import {BigFooterShell, type BigFooterData} from '@spudly/ui/pages';
-import {Alert, ScreenContainer, Text, TextField, TextLink} from '@spudly/ui/widgets';
+import {BigFooterShell, type BigFooterData} from '@spudly/ui/widgets/content/BigFooter';
+import {Alert} from '@spudly/ui/widgets/feedback/Alert';
+import {ScreenContainer} from '@spudly/ui/widgets/layout/ScreenContainer';
+import {Text} from '@spudly/ui/widgets/data/Text';
+import {TextField} from '@spudly/ui/widgets/form/TextField';
+import {TextLink} from '@spudly/ui/widgets/actions/TextLink';
 import type {FC, ReactNode} from 'react';
 
 /**
