@@ -184,6 +184,62 @@ describe('useDiscoveryCardActions (#794 tranche 2)', () => {
     });
   });
 
+  test('signed-out actions render unpressed and route every press to the signed-out callback instead of a mutation (#1429)', async () => {
+    const discovery = {
+      listSaved: jest.fn().mockResolvedValue([]),
+      listFollowing: jest.fn().mockResolvedValue([]),
+      listHidden: jest.fn().mockResolvedValue([]),
+      listShowLess: jest.fn().mockResolvedValue([]),
+      save: jest.fn().mockResolvedValue({}),
+      unsave: jest.fn().mockResolvedValue(null),
+      hide: jest.fn().mockResolvedValue({}),
+      showLess: jest.fn().mockResolvedValue({}),
+      follow: jest.fn().mockResolvedValue({}),
+      unfollow: jest.fn().mockResolvedValue(null),
+    };
+    const client = {discovery} as unknown as EciperayClient;
+    const {wrapper} = makeHookWrapper();
+    const onSignedOutAction = jest.fn();
+    const {result} = renderHook(
+      () =>
+        useDiscoveryCardActions({
+          client,
+          userId: 'anonymous',
+          labels,
+          enabled: false,
+          onSignedOutAction,
+        }),
+      {wrapper},
+    );
+
+    const actions = result.current.actionsFor({
+      id: 'recipe-new',
+      authorId: 'author-new',
+    });
+    expect(actions.map(action => [action.id, action.label, action.pressed])).toEqual([
+      ['save', 'Save', false],
+      ['not-interested', 'Not interested', false],
+      ['show-less', 'Show less like this', false],
+      ['follow', 'Follow author', false],
+    ]);
+    // No viewer lists are loaded for a guest.
+    expect(discovery.listSaved).not.toHaveBeenCalled();
+    expect(discovery.listFollowing).not.toHaveBeenCalled();
+    expect(discovery.listHidden).not.toHaveBeenCalled();
+    expect(discovery.listShowLess).not.toHaveBeenCalled();
+
+    for (const action of actions) {
+      act(() => {
+        action.onSelect();
+      });
+    }
+    expect(onSignedOutAction).toHaveBeenCalledTimes(actions.length);
+    expect(discovery.save).not.toHaveBeenCalled();
+    expect(discovery.hide).not.toHaveBeenCalled();
+    expect(discovery.showLess).not.toHaveBeenCalled();
+    expect(discovery.follow).not.toHaveBeenCalled();
+  });
+
   test('exposes the saved recipes for the merged own-list rendering', async () => {
     const {result} = makeHarness();
     await waitFor(() => {

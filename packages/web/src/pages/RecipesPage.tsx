@@ -1371,18 +1371,56 @@ const SignedInRecipesPage = () => {
 
 // The signed-out discovery tile follows the same #1205 tile spec as
 // the signed-in one: photo + title only, no author/nutrition subtitle.
-const toPublicItem = (recipe: PublicRecipeDiscoveryItem) => {
+// It carries the same overlay toggle actions as the signed-in tile
+// (#1429); the actions themselves route a guest press to sign-in.
+const toPublicItem = (
+  recipe: PublicRecipeDiscoveryItem,
+  actions?: DiscoveryCardActionData[],
+): RecipesPageDiscoveryItem => {
   return {
     id: recipe.id,
     title: recipe.title,
     imageUrl: resizedImageUrl(recipe.imageUrl, 400),
     href: `/recipe/${recipe.id}/${recipe.slug}`,
+    ...(actions && actions.length > 0 ? {actions} : {}),
   };
 };
 
 const PublicRecipesPage = () => {
   const {i18n} = useLingui();
   const location = useLocation();
+  const navigate = useNavigate();
+  // Signed-out discovery card actions (#1429): guests get the same
+  // overlay toggles as signed-in viewers (#794, Stephen's 2026-12-07
+  // decision), but a press routes to sign-in instead of firing the
+  // mutation — the recipe-detail slim-bar favorite's signed-out
+  // behavior (#881). The hook loads no lists for a guest, so every
+  // toggle renders unpressed with its signed-out label (Save, Follow).
+  const {actionsFor} = useDiscoveryCardActions({
+    client: eciperay,
+    userId: 'anonymous',
+    enabled: false,
+    onSignedOutAction: () => {
+      void navigate('/login');
+    },
+    labels: {
+      save: i18n._({id: 'discover.actionSave', message: 'Save'}),
+      unsave: i18n._({id: 'discover.actionUnsave', message: 'Unsave'}),
+      notInterested: i18n._({
+        id: 'discover.actionNotInterested',
+        message: 'Not interested',
+      }),
+      showLess: i18n._({
+        id: 'discover.actionShowLess',
+        message: 'Show less like this',
+      }),
+      follow: i18n._({id: 'discover.actionFollow', message: 'Follow author'}),
+      unfollow: i18n._({
+        id: 'discover.actionUnfollow',
+        message: 'Unfollow author',
+      }),
+    },
+  });
   // Saved filter state (#468) reaches the public host the same way
   // it reaches the signed-in host: non-search filters have no page
   // UI (#806), so location state is their only arrival path —
@@ -1497,7 +1535,15 @@ const PublicRecipesPage = () => {
                     })
                   : null
               }
-              recipes={recipes.map(recipe => toPublicItem(recipe))}
+              recipes={recipes.map(recipe =>
+                toPublicItem(
+                  recipe,
+                  actionsFor({
+                    id: recipe.id,
+                    authorId: discoveryAuthorId(recipe),
+                  }),
+                ),
+              )}
               loading={state.status === 'loading'}
               isFetchingNextPage={section?.isFetchingNextPage ?? false}
               onLoadMore={() => {

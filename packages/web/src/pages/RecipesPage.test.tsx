@@ -2011,6 +2011,48 @@ describe('RecipesPage (signed-out public browse)', () => {
     expect(screen.queryByText(/By Chef Alex/)).not.toBeInTheDocument();
   });
 
+  test('signed-out tiles carry the overlay toggles and a press routes to sign-in without firing a mutation (#1429)', async () => {
+    let saveCalls = 0;
+    server.use(
+      http.put('http://localhost:8080/api/discovery/saved/:id', () => {
+        saveCalls += 1;
+        return HttpResponse.json({}, {status: 201});
+      }),
+    );
+    await renderWithProviders(
+      <Routes>
+        <Route
+          path="/recipes"
+          element={<RecipesPage />}
+        />
+        <Route
+          path="/login"
+          element={<div>Sign in page</div>}
+        />
+      </Routes>,
+      {withAuth: false, routerProps: {initialEntries: ['/recipes']}},
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Shared Pasta')).toBeInTheDocument();
+    });
+    // The public payload carries no author id, so — exactly as on a
+    // signed-in public-search card — no Follow toggle is offered; the
+    // three recipe toggles render in their unpressed signed-out state.
+    expect(screen.getByRole('button', {name: 'Save'})).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(
+      screen.getByRole('button', {name: 'Not interested'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {name: 'Show less like this'}),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', {name: 'Save'}));
+    expect(await screen.findByText('Sign in page')).toBeInTheDocument();
+    expect(saveCalls).toBe(0);
+  });
+
   test('omits the author byline when the author has no display name (#498)', async () => {
     server.use(
       http.get('http://localhost:8080/api/public/recipes', () =>
