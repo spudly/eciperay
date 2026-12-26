@@ -218,6 +218,9 @@ describe('RecipesScreen', () => {
     // authenticated ranked feed).
     expect(mockRootHeader?.header.toggles).toEqual([]);
 
+    // Submit is a no-op: filtering is live on every keystroke.
+    mockRootHeader?.header.search?.onSubmit();
+
     await act(async () => {
       mockRootHeader?.header.search?.onValueChange('pasta');
     });
