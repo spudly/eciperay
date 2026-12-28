@@ -17,7 +17,7 @@ type Story = StoryObj<typeof RecipeCommentsView>;
 export const Default: Story = {
   args: {
     comments: [
-      {id: 'c1', authorName: 'Melody', body: 'Made this last night — the sauce is perfect.'},
+      {id: 'c1', authorName: 'Jamie', body: 'Made this last night — the sauce is perfect.'},
     ],
   },
 };

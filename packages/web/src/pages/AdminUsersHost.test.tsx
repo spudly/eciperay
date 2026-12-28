@@ -19,8 +19,8 @@ const users = [
   },
   {
     id: 'user-2',
-    email: 'melody@example.com',
-    displayName: 'Melody Sorensen',
+    email: 'jamie@example.com',
+    displayName: 'Jamie Lee',
     isAdmin: false,
     isInternalTest: false,
   },
@@ -62,7 +62,7 @@ describe('AdminUsersHost (#978)', () => {
     mockUsers();
     await renderWithProviders(<AdminUsersHost />);
     expect(await screen.findByText('Admin One')).toBeInTheDocument();
-    expect(screen.getByText('Melody Sorensen')).toBeInTheDocument();
+    expect(screen.getByText('Jamie Lee')).toBeInTheDocument();
     expect(screen.getByRole('link', {name: 'Users'})).toHaveAttribute(
       'href',
       '/admin/users',
@@ -100,7 +100,7 @@ describe('AdminUsersHost (#978)', () => {
       ),
     );
     await renderWithProviders(<AdminUsersHost />);
-    await screen.findByText('Melody Sorensen');
+    await screen.findByText('Jamie Lee');
     const qaSwitches = screen.getAllByRole('switch', {name: 'QA'});
     await userEvent.click(qaSwitches[1]!);
     await waitFor(() => {
@@ -109,7 +109,7 @@ describe('AdminUsersHost (#978)', () => {
     // Success toast from the DS page, and the cached row patched in
     // place: the list endpoint is not refetched.
     expect(
-      await screen.findByText('QA role added to Melody Sorensen.'),
+      await screen.findByText('QA role added to Jamie Lee.'),
     ).toBeInTheDocument();
     expect(fetchCount).toBe(1);
   });
@@ -125,14 +125,14 @@ describe('AdminUsersHost (#978)', () => {
       }),
     );
     await renderWithProviders(<AdminUsersHost />);
-    await screen.findByText('Melody Sorensen');
+    await screen.findByText('Jamie Lee');
     const adminSwitches = screen.getAllByRole('switch', {name: 'Admin'});
     await userEvent.click(adminSwitches[1]!);
     await waitFor(() => {
       expect(postedBody).toEqual({value: true});
     });
     expect(
-      await screen.findByText('Admin role added to Melody Sorensen.'),
+      await screen.findByText('Admin role added to Jamie Lee.'),
     ).toBeInTheDocument();
   });
 
@@ -145,12 +145,12 @@ describe('AdminUsersHost (#978)', () => {
       ),
     );
     await renderWithProviders(<AdminUsersHost />);
-    await screen.findByText('Melody Sorensen');
+    await screen.findByText('Jamie Lee');
     const qaSwitches = screen.getAllByRole('switch', {name: 'QA'});
     await userEvent.click(qaSwitches[1]!);
     expect(
       await screen.findByText(
-        "Couldn't add the QA role to Melody Sorensen. Please try again.",
+        "Couldn't add the QA role to Jamie Lee. Please try again.",
       ),
     ).toBeInTheDocument();
     const after = screen.getAllByRole('switch', {name: 'QA'});
@@ -161,9 +161,9 @@ describe('AdminUsersHost (#978)', () => {
     mockMe();
     mockUsers();
     await renderWithProviders(<AdminUsersHost />);
-    await screen.findByText('Melody Sorensen');
+    await screen.findByText('Jamie Lee');
     expect(
-      screen.getByRole('button', {name: 'Delete account for Melody Sorensen'}),
+      screen.getByRole('button', {name: 'Delete account for Jamie Lee'}),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', {name: 'Delete account for Admin One'}),
@@ -175,8 +175,8 @@ describe('AdminUsersHost (#978)', () => {
   // the hold completes (1800 ms in the DS tracker).
   const confirmDeletion = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.type(
-      screen.getByPlaceholderText('melody@example.com'),
-      'melody@example.com',
+      screen.getByPlaceholderText('jamie@example.com'),
+      'jamie@example.com',
     );
     await user.pointer({
       keys: '[MouseLeft>]',
@@ -213,23 +213,23 @@ describe('AdminUsersHost (#978)', () => {
     );
     const user = userEvent.setup();
     await renderWithProviders(<AdminUsersHost />);
-    await screen.findByText('Melody Sorensen');
+    await screen.findByText('Jamie Lee');
     await user.click(
-      screen.getByRole('button', {name: 'Delete account for Melody Sorensen'}),
+      screen.getByRole('button', {name: 'Delete account for Jamie Lee'}),
     );
     expect(
-      await screen.findByText("Delete Melody Sorensen's account?"),
+      await screen.findByText("Delete Jamie Lee's account?"),
     ).toBeInTheDocument();
     await confirmDeletion(user);
     expect(
       await screen.findByText(
-        'Account deleted for Melody Sorensen.',
+        'Account deleted for Jamie Lee.',
         {},
         {timeout: 5000},
       ),
     ).toBeInTheDocument();
     expect(deleteCount).toBe(1);
-    expect(screen.queryByText('Melody Sorensen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Jamie Lee')).not.toBeInTheDocument();
     expect(fetchCount).toBe(1);
   });
 
@@ -262,14 +262,14 @@ describe('AdminUsersHost (#978)', () => {
     );
     const user = userEvent.setup();
     await renderWithProviders(<AdminUsersHost />);
-    await screen.findByText('Melody Sorensen');
+    await screen.findByText('Jamie Lee');
     await user.click(
-      screen.getByRole('button', {name: 'Delete account for Melody Sorensen'}),
+      screen.getByRole('button', {name: 'Delete account for Jamie Lee'}),
     );
     await confirmDeletion(user);
     expect(
       await screen.findByText(
-        "Couldn't delete the account for Melody Sorensen. Please try again.",
+        "Couldn't delete the account for Jamie Lee. Please try again.",
         {},
         {timeout: 5000},
       ),
@@ -278,7 +278,7 @@ describe('AdminUsersHost (#978)', () => {
     // confirmRealContent, so the flagged account is not deleted.
     expect(deleteCount).toBe(1);
     expect(deleteBody ?? '').not.toContain('confirmRealContent');
-    expect(screen.getByText('Melody Sorensen')).toBeInTheDocument();
+    expect(screen.getByText('Jamie Lee')).toBeInTheDocument();
   });
 
   test('a failed list load shows the error view, and Try again recovers (#1229 tranche 3)', async () => {
@@ -318,7 +318,7 @@ describe('AdminUsersHost (#978)', () => {
     // in flight, while standalone it passes in ~3.4s), so the
     // window is 10s — still inside the suite's 15s testTimeout.
     expect(
-      await screen.findByText('Melody Sorensen', {}, {timeout: 10000}),
+      await screen.findByText('Jamie Lee', {}, {timeout: 10000}),
     ).toBeInTheDocument();
     expect(calls).toBeGreaterThanOrEqual(2);
     consoleError.mockRestore();

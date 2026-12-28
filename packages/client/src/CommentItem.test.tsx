@@ -8,15 +8,15 @@ import {CommentItem} from './CommentItem.js';
 // Delete actions driven entirely by caller state and callbacks.
 describe('CommentItem', () => {
   test('renders author and body with no actions', async () => {
-    await renderWithProviders(<CommentItem authorName="Melody" body="Great soup." />);
-    expect(screen.getByText('Melody')).toBeInTheDocument();
+    await renderWithProviders(<CommentItem authorName="Jamie" body="Great soup." />);
+    expect(screen.getByText('Jamie')).toBeInTheDocument();
     expect(screen.getByText('Great soup.')).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
   });
 
   test('renders the stale marker with its hint label', async () => {
     await renderWithProviders(
-      <CommentItem authorName="Melody" body="Old note" isStale staleHintLabel="Based on an older version" />,
+      <CommentItem authorName="Jamie" body="Old note" isStale staleHintLabel="Based on an older version" />,
     );
     expect(screen.getByLabelText('Based on an older version')).toBeInTheDocument();
   });
@@ -24,14 +24,14 @@ describe('CommentItem', () => {
   test('starts editing when Edit is pressed', async () => {
     const onStartEdit = jest.fn();
     await renderWithProviders(
-      <CommentItem authorName="Melody" body="Great soup." canEdit onStartEdit={onStartEdit} />,
+      <CommentItem authorName="Jamie" body="Great soup." canEdit onStartEdit={onStartEdit} />,
     );
     fireEvent.click(screen.getByRole('button', {name: 'Edit'}));
     expect(onStartEdit).toHaveBeenCalledTimes(1);
   });
 
   test('tolerates an Edit press with no handler', async () => {
-    await renderWithProviders(<CommentItem authorName="Melody" body="Great soup." canEdit />);
+    await renderWithProviders(<CommentItem authorName="Jamie" body="Great soup." canEdit />);
     fireEvent.click(screen.getByRole('button', {name: 'Edit'}));
     expect(screen.getByText('Great soup.')).toBeInTheDocument();
   });
@@ -42,7 +42,7 @@ describe('CommentItem', () => {
     const onCancelEdit = jest.fn();
     await renderWithProviders(
       <CommentItem
-        authorName="Melody"
+        authorName="Jamie"
         body="Great soup."
         canEdit
         isEditing
@@ -63,7 +63,7 @@ describe('CommentItem', () => {
 
   test('tolerates editor actions with no handlers', async () => {
     await renderWithProviders(
-      <CommentItem authorName="Melody" body="Great soup." canEdit isEditing editDraft="Draft" />,
+      <CommentItem authorName="Jamie" body="Great soup." canEdit isEditing editDraft="Draft" />,
     );
     fireEvent.change(screen.getByDisplayValue('Draft'), {target: {value: 'New draft'}});
     fireEvent.click(screen.getByRole('button', {name: 'Save'}));
@@ -74,12 +74,12 @@ describe('CommentItem', () => {
 
   test('disables Save for a blank draft and while an update is pending', async () => {
     const first = await renderWithProviders(
-      <CommentItem authorName="Melody" body="Great soup." canEdit isEditing editDraft="   " />,
+      <CommentItem authorName="Jamie" body="Great soup." canEdit isEditing editDraft="   " />,
     );
     expect(screen.getByRole('button', {name: 'Save'})).toBeDisabled();
     first.unmount();
     const second = await renderWithProviders(
-      <CommentItem authorName="Melody" body="Great soup." canEdit isEditing editDraft="Draft" isUpdatePending />,
+      <CommentItem authorName="Jamie" body="Great soup." canEdit isEditing editDraft="Draft" isUpdatePending />,
     );
     expect(screen.getByRole('button', {name: 'Save'})).toBeDisabled();
     second.unmount();
@@ -88,13 +88,13 @@ describe('CommentItem', () => {
   test('deletes when Delete is pressed and disables it while pending', async () => {
     const onDelete = jest.fn();
     const first = await renderWithProviders(
-      <CommentItem authorName="Melody" body="Great soup." canDelete onDelete={onDelete} />,
+      <CommentItem authorName="Jamie" body="Great soup." canDelete onDelete={onDelete} />,
     );
     fireEvent.click(screen.getByRole('button', {name: 'Delete'}));
     expect(onDelete).toHaveBeenCalledTimes(1);
     first.unmount();
     const second = await renderWithProviders(
-      <CommentItem authorName="Melody" body="Great soup." canDelete isDeletePending />,
+      <CommentItem authorName="Jamie" body="Great soup." canDelete isDeletePending />,
     );
     expect(screen.getByRole('button', {name: 'Delete'})).toBeDisabled();
     fireEvent.click(screen.getByRole('button', {name: 'Delete'}));
@@ -103,14 +103,14 @@ describe('CommentItem', () => {
 
   test('renders the loading skeleton with and without actions', async () => {
     const first = await renderWithProviders(
-      <CommentItem authorName="Melody" body="Great soup." canEdit canDelete loading />,
+      <CommentItem authorName="Jamie" body="Great soup." canEdit canDelete loading />,
     );
     expect(first.queryByText('Great soup.')).toBeNull();
     first.unmount();
     const second = await renderWithProviders(
-      <CommentItem authorName="Melody" body="Great soup." loading />,
+      <CommentItem authorName="Jamie" body="Great soup." loading />,
     );
-    expect(second.queryByText('Melody')).toBeNull();
+    expect(second.queryByText('Jamie')).toBeNull();
     second.unmount();
   });
 });
