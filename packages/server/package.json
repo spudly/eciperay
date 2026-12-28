@@ -16,7 +16,7 @@
     "migrate": "tsx src/db/migrate.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.22.0",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@eciperay/client": "*",
     "@eciperay/mcp-server": "*",
     "@eciperay/types": "*",
@@ -25,7 +25,7 @@
     "@opentelemetry/resources": "^3.1.2",
     "@opentelemetry/sdk-logs": "^3.1.2",
     "@spudly/ui": "^11.0.0",
-    "@supabase/supabase-js": "^2.120.1",
+    "@supabase/supabase-js": "^2.121.0",
     "cheerio": "^1.2.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
@@ -34,7 +34,7 @@
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
     "pino-pretty": "^13.2.0",
-    "posthog-node": "^6.10.3",
+    "posthog-node": "^6.13.5",
     "react": "^19.3.1",
     "react-dom": "19.3.1",
     "react-native-svg": "^15.16.2",
@@ -44,10 +44,10 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite": "^0.6.4",
     "@jest/globals": "^30.5.2",
     "@lingui/message-utils": "^6.13.0",
-    "@swc/core": "^1.16.31",
+    "@swc/core": "^1.16.32",
     "@swc/jest": "^0.2.39",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
