@@ -1,4 +1,4 @@
-/* eslint-disable test-colocation/exact-base-name -- split from AppShellPage.stories.tsx for the file line limit; same component and Storybook title, so there is no AppShellPage.banners source module for this companion to colocate with (#858 tranche 13) */
+/* eslint-disable test-colocation/exact-base-name -- split from AppShellPage.stories.tsx for the file line limit; same component, so there is no AppShellPage.banners source module for this companion to colocate with (#858 tranche 13) */
 import type {Meta, StoryObj} from '@storybook/react-vite';
 import {useState, type FC, type ReactNode} from 'react';
 import {Text} from 'tamagui';
@@ -16,12 +16,13 @@ import {
 
 /**
  * Banner, tab-bar, and contextual-header stories for the migrated AppShellPage
- * (#995, DS #1137; split from AppShellPage.stories.tsx for the file line limit
- * — same Storybook title, so the stories merge into the same section). The
- * stand-in page surface is Tamagui Text — the shell chrome is the subject.
+ * (#995, DS #1137; split from AppShellPage.stories.tsx for the file line limit).
+ * Storybook 11 rejects duplicate titles, so this companion carries its own
+ * 'Pages/AppShellPage/Banners' title instead of sharing 'Pages/AppShellPage'.
+ * The stand-in page surface is Tamagui Text — the shell chrome is the subject.
  */
 const meta: Meta<typeof AppShellPage> = {
-  title: 'Pages/AppShellPage',
+  title: 'Pages/AppShellPage/Banners',
   component: AppShellPage,
 };
 
