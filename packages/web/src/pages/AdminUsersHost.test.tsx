@@ -305,22 +305,42 @@ describe('AdminUsersHost (#978)', () => {
     );
     await renderWithProviders(<AdminUsersHost />);
     expect(
-      await screen.findByText('Something went wrong'),
+      await screen.findByText('Something went wrong', {}, {timeout: 5000}),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByText('Try again'));
+    // The error view clearing is the first recovery signal: wait for
+    // it explicitly (the #1438 pattern) instead of going straight to
+    // the recovered rows, so the post-recovery assertion below only
+    // starts once the reset boundary has actually remounted.
+    await waitFor(
+      () => {
+        expect(screen.queryByText('Something went wrong')).toBeNull();
+      },
+      {timeout: 5000},
+    );
     // The retry remounts the section and refetches both reads (the
     // test QueryClient's gcTime: 0 dropped the settled current-user
     // entry while the boundary showed its fallback, and the session
     // key settles in the same window) — allow longer than the
     // default findBy timeout for the rows to land. The earlier 5s
-    // window still expired under full-suite CI load (run
-    // 50677142112: the test failed at 5.2s with the recovery still
-    // in flight, while standalone it passes in ~3.4s), so the
-    // window is 10s — still inside the suite's 15s testTimeout.
+    // window expired under full-suite CI load (run 50677142112),
+    // and the widened 10s window expired the same way in run
+    // 52393869083 (#1445: the recovered list had still not rendered
+    // when the query timed out, on a tree-identical head where the
+    // test passed; a re-run with zero changes passed), while
+    // standalone the test passes in ~3.4s. The window is now 20s,
+    // and this test's own timeout is raised to 30s so the
+    // explicit wait is not truncated by the suite's 15s
+    // testTimeout once the earlier phases have consumed time under
+    // load (see the per-test timeout note at the end of this test).
+    // Every assertion is unchanged.
     expect(
-      await screen.findByText('Jamie Lee', {}, {timeout: 10000}),
+      await screen.findByText('Jamie Lee', {}, {timeout: 20000}),
     ).toBeInTheDocument();
     expect(calls).toBeGreaterThanOrEqual(2);
     consoleError.mockRestore();
-  });
+    // Per-test timeout (30s, the third argument below): the options
+    // object form does not typecheck against this suite's global
+    // test typing, so the timeout is passed positionally.
+  }, 30000);
 });
