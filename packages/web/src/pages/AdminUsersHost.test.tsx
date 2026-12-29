@@ -281,7 +281,7 @@ describe('AdminUsersHost (#978)', () => {
     expect(screen.getByText('Jamie Lee')).toBeInTheDocument();
   });
 
-  test('a failed list load shows the error view, and Try again recovers (#1229 tranche 3)', {timeout: 30000}, async () => {
+  test('a failed list load shows the error view, and Try again recovers (#1229 tranche 3)', async () => {
     // React logs the boundary-caught error; the repo's test setup
     // fails on console.error, so suppress it for this test.
     const consoleError = vi
@@ -329,14 +329,18 @@ describe('AdminUsersHost (#978)', () => {
     // when the query timed out, on a tree-identical head where the
     // test passed; a re-run with zero changes passed), while
     // standalone the test passes in ~3.4s. The window is now 20s,
-    // and this test's own timeout is raised to 30s above so the
+    // and this test's own timeout is raised to 30s so the
     // explicit wait is not truncated by the suite's 15s
     // testTimeout once the earlier phases have consumed time under
-    // load. Every assertion is unchanged.
+    // load (see the per-test timeout note at the end of this test).
+    // Every assertion is unchanged.
     expect(
       await screen.findByText('Jamie Lee', {}, {timeout: 20000}),
     ).toBeInTheDocument();
     expect(calls).toBeGreaterThanOrEqual(2);
     consoleError.mockRestore();
-  });
+    // Per-test timeout (30s, the third argument below): the options
+    // object form does not typecheck against this suite's global
+    // test typing, so the timeout is passed positionally.
+  }, 30000);
 });
