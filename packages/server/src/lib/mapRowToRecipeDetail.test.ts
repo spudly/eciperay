@@ -222,7 +222,7 @@ describe('mapRowToPublicRecipeDiscoveryItem provenance (#1132)', () => {
       cook_time_min: null,
       image_url: null,
       updated_at: '2024-01-01T00:00:00.000Z',
-      author_display_name: 'Stephen Sorensen',
+      author_display_name: 'Alex Morgan',
       provenance_source: 'import_url',
       provenance_detail: 'https://www.lilsipper.com/whipped-greek-yogurt',
       provenance_author: 'Lilsipper',
@@ -240,7 +240,7 @@ describe('mapRowToPublicRecipeDiscoveryItem provenance (#1132)', () => {
     });
     // The owner name still rides the payload (it is the byline only
     // for original provenance); the host-side resolution drops it here.
-    expect(mapped.authorDisplayName).toBe('Stephen Sorensen');
+    expect(mapped.authorDisplayName).toBe('Alex Morgan');
   });
 });
 
@@ -258,7 +258,7 @@ describe('mapRowToPublicRecipeDiscoveryItem nullish provenance fields (#1285 tra
       total_time_min: null,
       image_url: null,
       updated_at: '2024-01-01T00:00:00.000Z',
-      author_display_name: 'Stephen Sorensen',
+      author_display_name: 'Alex Morgan',
       provenance_source: 'import_url',
       provenance_detail: undefined,
       provenance_author: undefined,

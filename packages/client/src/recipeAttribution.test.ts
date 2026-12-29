@@ -94,7 +94,7 @@ describe('resolveRecipeBylineAuthor (#1132)', () => {
   // Regression fixture: an IMPORTED recipe whose owner/importer has a
   // display name set — the importer's name must appear nowhere.
   const imported = {
-    authorDisplayName: 'Stephen Sorensen',
+    authorDisplayName: 'Alex Morgan',
     provenance: {
       source: 'import_url' as const,
       detail: 'https://www.lilsipper.com/whipped-greek-yogurt',
@@ -115,7 +115,7 @@ describe('resolveRecipeBylineAuthor (#1132)', () => {
     ).toBeNull();
     expect(
       resolveRecipeBylineAuthor({
-        authorDisplayName: 'Stephen Sorensen',
+        authorDisplayName: 'Alex Morgan',
         provenance: {source: 'ai_generated', detail: null, author: '  '},
       }),
     ).toBeNull();
@@ -124,10 +124,10 @@ describe('resolveRecipeBylineAuthor (#1132)', () => {
   test('credits the owner for an original recipe', () => {
     expect(
       resolveRecipeBylineAuthor({
-        authorDisplayName: 'Stephen Sorensen',
+        authorDisplayName: 'Alex Morgan',
         provenance: {source: 'original', detail: null, author: null},
       }),
-    ).toBe('Stephen Sorensen');
+    ).toBe('Alex Morgan');
   });
 
   test('credits the owner when no provenance is recorded (legacy rows)', () => {

@@ -19,8 +19,8 @@ const users = [
   },
   {
     id: 'user-2',
-    email: 'melody@example.com',
-    displayName: 'Melody Sorensen',
+    email: 'jamie@example.com',
+    displayName: 'Jamie Lee',
     isAdmin: false,
     isInternalTest: false,
   },
@@ -62,7 +62,7 @@ describe('AdminUsersHost (#978)', () => {
     mockUsers();
     await renderWithProviders(<AdminUsersHost />);
     expect(await screen.findByText('Admin One')).toBeInTheDocument();
-    expect(screen.getByText('Melody Sorensen')).toBeInTheDocument();
+    expect(screen.getByText('Jamie Lee')).toBeInTheDocument();
     expect(screen.getByRole('link', {name: 'Users'})).toHaveAttribute(
       'href',
       '/admin/users',
@@ -100,7 +100,7 @@ describe('AdminUsersHost (#978)', () => {
       ),
     );
     await renderWithProviders(<AdminUsersHost />);
-    await screen.findByText('Melody Sorensen');
+    await screen.findByText('Jamie Lee');
     const qaSwitches = screen.getAllByRole('switch', {name: 'QA'});
     await userEvent.click(qaSwitches[1]!);
     await waitFor(() => {
@@ -109,7 +109,7 @@ describe('AdminUsersHost (#978)', () => {
     // Success toast from the DS page, and the cached row patched in
     // place: the list endpoint is not refetched.
     expect(
-      await screen.findByText('QA role added to Melody Sorensen.'),
+      await screen.findByText('QA role added to Jamie Lee.'),
     ).toBeInTheDocument();
     expect(fetchCount).toBe(1);
   });
@@ -125,14 +125,14 @@ describe('AdminUsersHost (#978)', () => {
       }),
     );
     await renderWithProviders(<AdminUsersHost />);
-    await screen.findByText('Melody Sorensen');
+    await screen.findByText('Jamie Lee');
     const adminSwitches = screen.getAllByRole('switch', {name: 'Admin'});
     await userEvent.click(adminSwitches[1]!);
     await waitFor(() => {
       expect(postedBody).toEqual({value: true});
     });
     expect(
-      await screen.findByText('Admin role added to Melody Sorensen.'),
+      await screen.findByText('Admin role added to Jamie Lee.'),
     ).toBeInTheDocument();
   });
 
@@ -145,12 +145,12 @@ describe('AdminUsersHost (#978)', () => {
       ),
     );
     await renderWithProviders(<AdminUsersHost />);
-    await screen.findByText('Melody Sorensen');
+    await screen.findByText('Jamie Lee');
     const qaSwitches = screen.getAllByRole('switch', {name: 'QA'});
     await userEvent.click(qaSwitches[1]!);
     expect(
       await screen.findByText(
-        "Couldn't add the QA role to Melody Sorensen. Please try again.",
+        "Couldn't add the QA role to Jamie Lee. Please try again.",
       ),
     ).toBeInTheDocument();
     const after = screen.getAllByRole('switch', {name: 'QA'});
@@ -161,9 +161,9 @@ describe('AdminUsersHost (#978)', () => {
     mockMe();
     mockUsers();
     await renderWithProviders(<AdminUsersHost />);
-    await screen.findByText('Melody Sorensen');
+    await screen.findByText('Jamie Lee');
     expect(
-      screen.getByRole('button', {name: 'Delete account for Melody Sorensen'}),
+      screen.getByRole('button', {name: 'Delete account for Jamie Lee'}),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', {name: 'Delete account for Admin One'}),
@@ -175,8 +175,8 @@ describe('AdminUsersHost (#978)', () => {
   // the hold completes (1800 ms in the DS tracker).
   const confirmDeletion = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.type(
-      screen.getByPlaceholderText('melody@example.com'),
-      'melody@example.com',
+      screen.getByPlaceholderText('jamie@example.com'),
+      'jamie@example.com',
     );
     await user.pointer({
       keys: '[MouseLeft>]',
@@ -213,23 +213,23 @@ describe('AdminUsersHost (#978)', () => {
     );
     const user = userEvent.setup();
     await renderWithProviders(<AdminUsersHost />);
-    await screen.findByText('Melody Sorensen');
+    await screen.findByText('Jamie Lee');
     await user.click(
-      screen.getByRole('button', {name: 'Delete account for Melody Sorensen'}),
+      screen.getByRole('button', {name: 'Delete account for Jamie Lee'}),
     );
     expect(
-      await screen.findByText("Delete Melody Sorensen's account?"),
+      await screen.findByText("Delete Jamie Lee's account?"),
     ).toBeInTheDocument();
     await confirmDeletion(user);
     expect(
       await screen.findByText(
-        'Account deleted for Melody Sorensen.',
+        'Account deleted for Jamie Lee.',
         {},
         {timeout: 5000},
       ),
     ).toBeInTheDocument();
     expect(deleteCount).toBe(1);
-    expect(screen.queryByText('Melody Sorensen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Jamie Lee')).not.toBeInTheDocument();
     expect(fetchCount).toBe(1);
   });
 
@@ -262,14 +262,14 @@ describe('AdminUsersHost (#978)', () => {
     );
     const user = userEvent.setup();
     await renderWithProviders(<AdminUsersHost />);
-    await screen.findByText('Melody Sorensen');
+    await screen.findByText('Jamie Lee');
     await user.click(
-      screen.getByRole('button', {name: 'Delete account for Melody Sorensen'}),
+      screen.getByRole('button', {name: 'Delete account for Jamie Lee'}),
     );
     await confirmDeletion(user);
     expect(
       await screen.findByText(
-        "Couldn't delete the account for Melody Sorensen. Please try again.",
+        "Couldn't delete the account for Jamie Lee. Please try again.",
         {},
         {timeout: 5000},
       ),
@@ -278,7 +278,7 @@ describe('AdminUsersHost (#978)', () => {
     // confirmRealContent, so the flagged account is not deleted.
     expect(deleteCount).toBe(1);
     expect(deleteBody ?? '').not.toContain('confirmRealContent');
-    expect(screen.getByText('Melody Sorensen')).toBeInTheDocument();
+    expect(screen.getByText('Jamie Lee')).toBeInTheDocument();
   });
 
   test('a failed list load shows the error view, and Try again recovers (#1229 tranche 3)', async () => {
@@ -305,22 +305,42 @@ describe('AdminUsersHost (#978)', () => {
     );
     await renderWithProviders(<AdminUsersHost />);
     expect(
-      await screen.findByText('Something went wrong'),
+      await screen.findByText('Something went wrong', {}, {timeout: 5000}),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByText('Try again'));
+    // The error view clearing is the first recovery signal: wait for
+    // it explicitly (the #1438 pattern) instead of going straight to
+    // the recovered rows, so the post-recovery assertion below only
+    // starts once the reset boundary has actually remounted.
+    await waitFor(
+      () => {
+        expect(screen.queryByText('Something went wrong')).toBeNull();
+      },
+      {timeout: 5000},
+    );
     // The retry remounts the section and refetches both reads (the
     // test QueryClient's gcTime: 0 dropped the settled current-user
     // entry while the boundary showed its fallback, and the session
     // key settles in the same window) — allow longer than the
     // default findBy timeout for the rows to land. The earlier 5s
-    // window still expired under full-suite CI load (run
-    // 50677142112: the test failed at 5.2s with the recovery still
-    // in flight, while standalone it passes in ~3.4s), so the
-    // window is 10s — still inside the suite's 15s testTimeout.
+    // window expired under full-suite CI load (run 50677142112),
+    // and the widened 10s window expired the same way in run
+    // 52393869083 (#1445: the recovered list had still not rendered
+    // when the query timed out, on a tree-identical head where the
+    // test passed; a re-run with zero changes passed), while
+    // standalone the test passes in ~3.4s. The window is now 20s,
+    // and this test's own timeout is raised to 30s so the
+    // explicit wait is not truncated by the suite's 15s
+    // testTimeout once the earlier phases have consumed time under
+    // load (see the per-test timeout note at the end of this test).
+    // Every assertion is unchanged.
     expect(
-      await screen.findByText('Melody Sorensen', {}, {timeout: 10000}),
+      await screen.findByText('Jamie Lee', {}, {timeout: 20000}),
     ).toBeInTheDocument();
     expect(calls).toBeGreaterThanOrEqual(2);
     consoleError.mockRestore();
-  });
+    // Per-test timeout (30s, the third argument below): the options
+    // object form does not typecheck against this suite's global
+    // test typing, so the timeout is passed positionally.
+  }, 30000);
 });

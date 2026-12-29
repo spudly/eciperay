@@ -23,8 +23,8 @@ const users = [
   },
   {
     id: 'user-2',
-    email: 'melody@example.com',
-    displayName: 'Melody Sorensen',
+    email: 'jamie@example.com',
+    displayName: 'Jamie Lee',
     isAdmin: false,
     isInternalTest: false,
   },
@@ -84,13 +84,13 @@ describe('AdminUsersScreen (#978)', () => {
   test('renders the users from the admin endpoint', async () => {
     const utils = await renderWithProviders(<AdminUsersScreen />);
     expect(await utils.findByText('Test User')).toBeTruthy();
-    expect(await utils.findByText('Melody Sorensen')).toBeTruthy();
+    expect(await utils.findByText('Jamie Lee')).toBeTruthy();
     expect(mockUsers).toHaveBeenCalledWith({pageSize: 1000});
   });
 
   test('toggling QA on another user calls the QA role endpoint', async () => {
     const utils = await renderWithProviders(<AdminUsersScreen />);
-    await utils.findByText('Melody Sorensen');
+    await utils.findByText('Jamie Lee');
     const switches = getSwitches(utils);
     await fireEvent.press(switches[2]!);
     await waitFor(() => {
@@ -100,7 +100,7 @@ describe('AdminUsersScreen (#978)', () => {
 
   test('toggling Admin on another user calls the admin role endpoint', async () => {
     const utils = await renderWithProviders(<AdminUsersScreen />);
-    await utils.findByText('Melody Sorensen');
+    await utils.findByText('Jamie Lee');
     const switches = getSwitches(utils);
     await fireEvent.press(switches[1]!);
     await waitFor(() => {
@@ -111,7 +111,7 @@ describe('AdminUsersScreen (#978)', () => {
   test('a failed toggle leaves the row unchanged', async () => {
     mockSetQaRole.mockRejectedValue(new Error('boom'));
     const utils = await renderWithProviders(<AdminUsersScreen />);
-    await utils.findByText('Melody Sorensen');
+    await utils.findByText('Jamie Lee');
     const switches = getSwitches(utils);
     await fireEvent.press(switches[2]!);
     await waitFor(() => {
@@ -119,16 +119,16 @@ describe('AdminUsersScreen (#978)', () => {
     });
     expect(
       await utils.findByText(
-        "Couldn't add the QA role to Melody Sorensen. Please try again.",
+        "Couldn't add the QA role to Jamie Lee. Please try again.",
       ),
     ).toBeTruthy();
   });
 
   test('renders a delete action for other users but not for the signed-in admin (#1052)', async () => {
     const utils = await renderWithProviders(<AdminUsersScreen />);
-    await utils.findByText('Melody Sorensen');
+    await utils.findByText('Jamie Lee');
     expect(
-      utils.getByRole('button', {name: 'Delete account for Melody Sorensen'}),
+      utils.getByRole('button', {name: 'Delete account for Jamie Lee'}),
     ).toBeTruthy();
     expect(
       utils.queryByRole('button', {name: 'Delete account for Test User'}),
@@ -143,8 +143,8 @@ describe('AdminUsersScreen (#978)', () => {
     utils: Awaited<ReturnType<typeof renderWithProviders>>,
   ) => {
     await fireEvent.changeText(
-      utils.getByPlaceholderText('melody@example.com'),
-      'melody@example.com',
+      utils.getByPlaceholderText('jamie@example.com'),
+      'jamie@example.com',
     );
     const confirmButtons = utils.getAllByText('Delete account');
     await fireEvent(confirmButtons[confirmButtons.length - 1]!, 'pressIn');
@@ -152,12 +152,12 @@ describe('AdminUsersScreen (#978)', () => {
 
   test('deleting a user calls the delete endpoint and removes the row', async () => {
     const utils = await renderWithProviders(<AdminUsersScreen />);
-    await utils.findByText('Melody Sorensen');
+    await utils.findByText('Jamie Lee');
     await fireEvent.press(
-      utils.getByRole('button', {name: 'Delete account for Melody Sorensen'}),
+      utils.getByRole('button', {name: 'Delete account for Jamie Lee'}),
     );
     expect(
-      await utils.findByText("Delete Melody Sorensen's account?"),
+      await utils.findByText("Delete Jamie Lee's account?"),
     ).toBeTruthy();
     await confirmDeletion(utils);
     await waitFor(
@@ -167,9 +167,9 @@ describe('AdminUsersScreen (#978)', () => {
       {timeout: 5000},
     );
     expect(
-      await utils.findByText('Account deleted for Melody Sorensen.'),
+      await utils.findByText('Account deleted for Jamie Lee.'),
     ).toBeTruthy();
-    expect(utils.queryByText('Melody Sorensen')).toBeNull();
+    expect(utils.queryByText('Jamie Lee')).toBeNull();
   });
 
   test('a 409 real-content refusal shows the failure toast, keeps the row, and does not retry with confirmation', async () => {
@@ -177,16 +177,16 @@ describe('AdminUsersScreen (#978)', () => {
       Object.assign(new Error('API error 409'), {status: 409}),
     );
     const utils = await renderWithProviders(<AdminUsersScreen />);
-    await utils.findByText('Melody Sorensen');
+    await utils.findByText('Jamie Lee');
     await fireEvent.press(
-      utils.getByRole('button', {name: 'Delete account for Melody Sorensen'}),
+      utils.getByRole('button', {name: 'Delete account for Jamie Lee'}),
     );
     await confirmDeletion(utils);
     await waitFor(
       () => {
         expect(
           utils.getByText(
-            "Couldn't delete the account for Melody Sorensen. Please try again.",
+            "Couldn't delete the account for Jamie Lee. Please try again.",
           ),
         ).toBeTruthy();
       },
@@ -196,7 +196,7 @@ describe('AdminUsersScreen (#978)', () => {
     // flagged account is not deleted.
     expect(mockDeleteUser).toHaveBeenCalledTimes(1);
     expect(mockDeleteUser).toHaveBeenCalledWith('user-2');
-    expect(utils.getByText('Melody Sorensen')).toBeTruthy();
+    expect(utils.getByText('Jamie Lee')).toBeTruthy();
   });
 
   test('a failed list load renders the load-failed state', async () => {
@@ -210,7 +210,7 @@ describe('AdminUsersScreen (#978)', () => {
     const utils = await renderWithProviders(<AdminUsersScreen />);
     expect(await utils.findByText("Couldn't load the user list.")).toBeTruthy();
     await fireEvent.press(utils.getByRole('button', {name: 'Try again'}));
-    expect(await utils.findByText('Melody Sorensen')).toBeTruthy();
+    expect(await utils.findByText('Jamie Lee')).toBeTruthy();
     expect(mockUsers).toHaveBeenCalledTimes(2);
   });
 });

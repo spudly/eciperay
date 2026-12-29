@@ -6,16 +6,16 @@ import type {AdminUsersUser} from './AdminUsersPage.js';
 export const adminUsersFixture: AdminUsersUser[] = [
   {
     id: 'user-1',
-    email: 'stephen@example.com',
-    displayName: 'Stephen Sorensen',
+    email: 'alex@example.com',
+    displayName: 'Alex Morgan',
     isAdmin: true,
     isQa: true,
     isCurrentUser: true,
   },
   {
     id: 'user-2',
-    email: 'melody@example.com',
-    displayName: 'Melody Sorensen',
+    email: 'jamie@example.com',
+    displayName: 'Jamie Lee',
     isAdmin: false,
     isQa: true,
   },

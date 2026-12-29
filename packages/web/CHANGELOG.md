@@ -1,5 +1,13 @@
 # @eciperay/web
 
+## 1.38.3
+
+### Patch Changes
+
+- Updated dependencies [7514789]
+  - @eciperay/client@1.38.3
+  - @eciperay/types@1.38.3
+
 ## 1.38.2
 
 ### Patch Changes

@@ -7,8 +7,8 @@ import {RecipeCommentsView} from './RecipeCommentsView.js';
 // RecipeDetailPage — title/list/empty/error/loading states plus the
 // signed-in composer, with every intent reporting the comment's id.
 const comments = [
-  {id: 'c1', authorName: 'Melody', body: 'Great soup.', canEdit: true, canDelete: true},
-  {id: 'c2', authorName: 'Raleigh', body: 'Too salty.', isStale: true},
+  {id: 'c1', authorName: 'Jamie', body: 'Great soup.', canEdit: true, canDelete: true},
+  {id: 'c2', authorName: 'Casey', body: 'Too salty.', isStale: true},
 ];
 
 describe('RecipeCommentsView', () => {

@@ -4,7 +4,7 @@
  * Source: display name from /auth/me, else the email local part.
  * Undefined when neither yields a word. Every source reduces the same
  * way: first letter of each word, joined, capped at three characters
- * ("Stephen Sorensen" -> "SS", "Stephen" -> "S").
+ * ("Alex Morgan" -> "AM", "Alex" -> "A").
  */
 // Words in the lodash `words` sense: runs of letters/digits split on
 // separators, whitespace, and case humps ("janeDoe-x" → jane/Doe/x).
