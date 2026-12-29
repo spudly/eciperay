@@ -15,5 +15,5 @@ export default meta;
 type Story = StoryObj<typeof CommentItem>;
 
 export const Default: Story = {
-  args: {authorName: 'Melody', body: 'Made this last night — the sauce is perfect.'},
+  args: {authorName: 'Jamie', body: 'Made this last night — the sauce is perfect.'},
 };

@@ -55,7 +55,7 @@ const eciperayNav: AppShellPageNavItem[] = [
     label: 'Profile',
     href: '/profile',
     kind: 'profile',
-    avatarName: 'Stephen Sorensen',
+    avatarName: 'Alex Morgan',
   },
 ];
 

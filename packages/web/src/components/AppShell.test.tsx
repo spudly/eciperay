@@ -172,7 +172,7 @@ describe('AppShell', () => {
         HttpResponse.json({
           id: 'user-1',
           supabaseUid: 'user-1',
-          email: 'stephen.sorensen@example.com',
+          email: 'alex.morgan@example.com',
           displayName: null,
           isAdmin: false,
           createdAt: '2024-01-01T00:00:00.000Z',
@@ -192,8 +192,8 @@ describe('AppShell', () => {
         </Route>
       </Routes>,
     );
-    // stephen.sorensen@… → "Stephen Sorensen" → "SS", not "PR".
-    expect(await screen.findByText('SS')).toBeInTheDocument();
+    // alex.morgan@… → "Alex Morgan" → "AM", not "PR".
+    expect(await screen.findByText('AM')).toBeInTheDocument();
     expect(screen.queryByText('PR')).not.toBeInTheDocument();
   });
 

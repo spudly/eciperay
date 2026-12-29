@@ -13,7 +13,7 @@ describe('createAccountApi', () => {
   });
 
   test('calls the author display endpoints', async () => {
-    const settings = {displayName: 'Stephen', showOnPublicRecipes: true};
+    const settings = {displayName: 'Alex', showOnPublicRecipes: true};
     const fetch = jest.fn().mockResolvedValue(settings);
     const api = createAccountApi({fetch});
 

@@ -10,8 +10,8 @@ describe('AdminUsersPage (#978)', () => {
       <AdminUsersPage users={adminUsersFixture} onToggleRole={() => { /* noop */ }} />,
     );
     expect(screen.getByText('Users')).toBeTruthy();
-    expect(screen.getByText('Stephen Sorensen')).toBeTruthy();
-    expect(screen.getByText('melody@example.com')).toBeTruthy();
+    expect(screen.getByText('Alex Morgan')).toBeTruthy();
+    expect(screen.getByText('jamie@example.com')).toBeTruthy();
     expect(screen.getByText('baker@example.com')).toBeTruthy();
   });
 
