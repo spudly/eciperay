@@ -10,6 +10,11 @@ import {
   parseIngredientText,
   splitPreparationQualifier,
 } from './parseIngredientText.js';
+import {
+  hasIngredientContent,
+  hasInstructionContent,
+} from './recipeContent.js';
+import type {EmptyRecipeShell} from './renderRecipePage.js';
 
 type SchemaAuthor =
   | string
@@ -550,6 +555,40 @@ export const parseSchemaOrg = ($: CheerioAPI): RecipeImport | null => {
       const recipe = findRecipeInJson($(el).html() ?? '');
       if (recipe) {
         return toRecipeImport(recipe, $);
+      }
+    } catch {
+      continue;
+    }
+  }
+  return null;
+};
+
+/**
+ * Empty-shell detection (#1453): a Recipe node that exists but lacks
+ * ingredient and/or instruction content — the site fills those fields
+ * in with a client-side script at render time, so the static HTML
+ * carries a shell, not a recipe. Returns which parts are missing, or
+ * null when there is no Recipe node or the node is complete. The
+ * check runs on the parsed import (so WPRM-rendered content counts as
+ * present), not on the raw JSON-LD fields alone.
+ */
+export const findEmptyRecipeShell = (
+  $: CheerioAPI,
+): EmptyRecipeShell | null => {
+  const scripts = $('script[type="application/ld+json"]').toArray();
+  for (const el of scripts) {
+    try {
+      /* c8 ignore next -- cheerio .html() returns null only for detached nodes */
+      const recipe = findRecipeInJson($(el).html() ?? '');
+      if (recipe) {
+        const parsed = toRecipeImport(recipe, $);
+        const missingIngredients = !hasIngredientContent(parsed.ingredients);
+        const missingInstructions = !hasInstructionContent(
+          parsed.instructions,
+        );
+        return missingIngredients || missingInstructions
+          ? {missingIngredients, missingInstructions}
+          : null;
       }
     } catch {
       continue;

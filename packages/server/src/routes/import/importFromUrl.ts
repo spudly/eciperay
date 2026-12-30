@@ -17,7 +17,11 @@ import {
   isUsableDescriptionText,
   NoUsableRecipeTextError,
 } from '../../lib/extractPageDescription.js';
-import {parseSchemaOrg} from '../../lib/parseSchemaOrg.js';
+import {parseSchemaOrg, findEmptyRecipeShell} from '../../lib/parseSchemaOrg.js';
+import {
+  DynamicRecipeShellError,
+  renderRecipePageHtml,
+} from '../../lib/renderRecipePage.js';
 import {parseWithClaude} from '../../lib/parseWithClaude.js';
 import {RecipeImportError} from '../../lib/recipeImportToInput.js';
 import {loadReferenceWeightsForImport} from '../../lib/importReferenceWeights.js';
@@ -398,7 +402,36 @@ const parseFromHtml = async (html: string, url: string) => {
   const $ = load(html);
   const schemaResult = parseSchemaOrg($);
   if (schemaResult) {
-    return {...schemaResult, sourceUrl: url};
+    // #1453: a Recipe node that lacks ingredients and/or instructions
+    // is an empty shell — the site fills those fields in with a
+    // client-side script at render time. Only then, render the page
+    // once in the sandboxed renderer and re-extract from the rendered
+    // HTML; static extraction stays the primary path and a complete
+    // node never pays for a render. A shell the sandbox cannot fill
+    // in fails with the honest dynamic-load error, never the generic
+    // no-recipe message.
+    const shell = findEmptyRecipeShell($);
+    if (!shell) {
+      return {...schemaResult, sourceUrl: url};
+    }
+    const renderedHtml = await renderRecipePageHtml(html, url);
+    if (renderedHtml) {
+      const rendered = load(renderedHtml);
+      const renderedResult = parseSchemaOrg(rendered);
+      if (renderedResult && !findEmptyRecipeShell(rendered)) {
+        logger.info(
+          {event: 'url_import_parse', host: hostOf(url), outcome: 'sandboxed_render'},
+          'URL import recovered an empty-shell recipe via the sandboxed render fallback',
+        );
+        serverLog(
+          'info',
+          'URL import recovered an empty-shell recipe via the sandboxed render fallback',
+          {event: 'url_import_parse', host: hostOf(url), outcome: 'sandboxed_render'},
+        );
+        return {...renderedResult, sourceUrl: url};
+      }
+    }
+    throw new DynamicRecipeShellError(shell);
   }
   // No structured recipe: fall back to unstructured extraction through
   // the same Claude text-to-recipe path the pasted-text import uses.
@@ -627,6 +660,26 @@ const saveParsedAndRespond = async (args: SaveParsedArgs): Promise<void> => {
       await refundAiCall(req.userId, queryFn, args.aiPeriodStart);
     }
     if (error instanceof RecipeImportError) {
+      res.status(422).json({error: error.message});
+      return;
+    }
+    // #1453: the page carried a recipe shell that loads its missing
+    // parts dynamically and the sandboxed render could not fill them
+    // in — the error names that cause specifically.
+    if (error instanceof DynamicRecipeShellError) {
+      logger.warn(
+        {event: 'url_import_parse', host: hostOf(url), outcome: 'dynamic_shell'},
+        'URL import page had a recipe that loads its content dynamically',
+      );
+      serverLog(
+        'warn',
+        'URL import page had a recipe that loads its content dynamically',
+        {event: 'url_import_parse', host: hostOf(url), outcome: 'dynamic_shell'},
+      );
+      recordHandledFailure('recipe_import', 'dynamic_shell', {
+        event: 'url_import_parse',
+        host: hostOf(url),
+      });
       res.status(422).json({error: error.message});
       return;
     }

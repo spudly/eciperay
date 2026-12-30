@@ -1892,4 +1892,68 @@ describe('POST /recipes/import/url — YouTube videos (#1403)', () => {
     expect(res.status).toBe(500);
     expect(anthropicCreateSpy.mock.calls).toHaveLength(0);
   });
+
+  // #1453: the served JSON-LD is an empty shell (name/times, no
+  // ingredients or instructions); an inline script scrapes the
+  // visible lists into the JSON-LD at render time, Webflow-style.
+  const EMPTY_SHELL_HTML = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Miso Maple Butter French Toast","recipeYield":"4","prepTime":"PT10M","cookTime":"PT15M"}
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const node = document.querySelector('script[type="application/ld+json"]');
+  const data = JSON.parse(node.textContent);
+  data.recipeIngredient = [...document.querySelectorAll('.ingredients-list li')].map(li => li.textContent);
+  data.recipeInstructions = [...document.querySelectorAll('.directions-list li')].map(li => ({text: li.textContent}));
+  node.textContent = JSON.stringify(data);
+});
+</script></head>
+<body>
+<ul class="ingredients-list"><li>4 slices brioche</li><li>1 tbsp miso</li><li>2 tbsp maple syrup</li></ul>
+<ol class="directions-list"><li>Whisk the miso and maple syrup into the butter.</li><li>Fry the brioche until golden.</li></ol>
+</body></html>`;
+
+  test(
+    'imports an empty-shell recipe via the sandboxed render fallback (#1453)',
+    async () => {
+      nockSupabaseGetUser('user-uuid-1');
+      nock('https://recipe.example.com')
+        .get('/empty-shell')
+        .reply(200, EMPTY_SHELL_HTML);
+      mockSaveFlow();
+      const res = await request(getApp())
+        .post('/api/recipes/import/url')
+        .set('Authorization', 'Bearer <redacted>')
+        .send({url: 'https://recipe.example.com/empty-shell'});
+      expect(res.status).toBe(201);
+    },
+    30_000,
+  );
+
+  test(
+    'returns the honest dynamic-load error when a shell cannot be rendered into a recipe (#1453)',
+    async () => {
+      const unrenderableShell = `<html><head>
+<script type="application/ld+json">
+{"@type":"Recipe","name":"Dynamic Toast","recipeYield":"4"}
+</script></head>
+<body><p>Come back with JavaScript for the recipe.</p></body></html>`;
+      nockSupabaseGetUser('user-uuid-1');
+      nock('https://recipe.example.com')
+        .get('/unrenderable-shell')
+        .reply(200, unrenderableShell);
+      mockBillingPlan(mockQuery, 'plus');
+      const res = await request(getApp())
+        .post('/api/recipes/import/url')
+        .set('Authorization', 'Bearer <redacted>')
+        .send({url: 'https://recipe.example.com/unrenderable-shell'});
+      expect(res.status).toBe(422);
+      expect(responseBody(res)).toEqual({
+        error:
+          "We found a recipe on that page, but it loads its ingredients and instructions dynamically, so we couldn't read them. Try pasting the recipe text instead.",
+      });
+    },
+    30_000,
+  );
 });
