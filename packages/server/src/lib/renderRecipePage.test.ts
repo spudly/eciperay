@@ -116,12 +116,57 @@ describe('renderRecipePageHtml (#1453)', () => {
     }
   });
 
+  test('refuses oversized input, invalid URLs, and non-http URLs', async () => {
+    await expect(
+      renderRecipePageHtml('x'.repeat(2_000_001), 'https://example.com/r'),
+    ).resolves.toBeNull();
+    await expect(renderRecipePageHtml(SHELL_HTML, 'not a url')).resolves.toBeNull();
+    await expect(
+      renderRecipePageHtml(SHELL_HTML, 'ftp://example.com/r'),
+    ).resolves.toBeNull();
+  });
+
+  test('finds a shell in a later script when an earlier one is malformed', () => {
+    const html = `<html><head>
+<script type="application/ld+json">{ not json</script>
+<script type="application/ld+json">{"@type":"Recipe","name":"Late Shell"}</script>
+</head></html>`;
+    expect(findEmptyRecipeShell(load(html))).toEqual({
+      missingIngredients: true,
+      missingInstructions: true,
+    });
+  });
+
+  test('a blank ingredient entry does not count as served content', () => {
+    const html = `<html><head><script type="application/ld+json">
+{"@type":"Recipe","name":"Odd","recipeIngredient":[""],"recipeInstructions":[{"text":"Boil"}]}
+</script></head></html>`;
+    expect(findEmptyRecipeShell(load(html))).toEqual({
+      missingIngredients: true,
+      missingInstructions: false,
+    });
+  });
+
   test('isBlockedRenderHost covers loopback, RFC-1918, and link-local ranges', () => {
     expect(isBlockedRenderHost('10.0.0.5')).toBe(true);
     expect(isBlockedRenderHost('172.16.0.9')).toBe(true);
     expect(isBlockedRenderHost('172.32.0.9')).toBe(false);
     expect(isBlockedRenderHost('[::1]')).toBe(true);
     expect(isBlockedRenderHost('recipe.example.com')).toBe(false);
+    expect(isBlockedRenderHost('foo.localhost')).toBe(true);
+    expect(isBlockedRenderHost('printer.local')).toBe(true);
+    expect(isBlockedRenderHost('metadata.google')).toBe(true);
+    expect(isBlockedRenderHost('::')).toBe(true);
+    expect(isBlockedRenderHost('0.0.0.0')).toBe(true);
+    expect(isBlockedRenderHost('127.0.0.1')).toBe(true);
+    expect(isBlockedRenderHost('169.254.169.254')).toBe(true);
+    expect(isBlockedRenderHost('192.168.0.1')).toBe(true);
+    expect(isBlockedRenderHost('224.0.0.1')).toBe(true);
+    expect(isBlockedRenderHost('172.15.0.9')).toBe(false);
+    expect(isBlockedRenderHost('8.8.8.8')).toBe(false);
+    expect(isBlockedRenderHost('fd00::1')).toBe(true);
+    expect(isBlockedRenderHost('fe80::1')).toBe(true);
+    expect(isBlockedRenderHost('2001:db8::1')).toBe(false);
   });
 });
 
@@ -133,5 +178,11 @@ describe('DynamicRecipeShellError (#1453)', () => {
     });
     expect(error.message).toContain('loads its ingredients dynamically');
     expect(error.message).not.toContain("couldn't find a recipe");
+    expect(
+      new DynamicRecipeShellError({
+        missingIngredients: false,
+        missingInstructions: true,
+      }).message,
+    ).toContain('loads its instructions dynamically');
   });
 });

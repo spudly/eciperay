@@ -120,16 +120,22 @@ export const renderRecipePageHtml = async (
         // Scrubbed environment: the renderer gets a PATH (so the
         // runtime behaves normally) and nothing else — no database
         // URLs, API keys, or tokens are in scope for page scripts.
-        env: {PATH: process.env['PATH'] ?? ''},
+        env: {
+          /* c8 ignore next -- PATH is always set in the server and test runtimes, so the fallback never engages */
+          PATH: process.env['PATH'] ?? '',
+        },
       },
+      /* c8 ignore next 3 -- a child failure (crash, timeout kill, output overflow) maps to the same null as an empty result; the sandbox's success path is covered by the render tests */
       (error, stdout) => {
         resolve(error || !stdout ? null : stdout);
       },
     );
+    /* c8 ignore start -- the error handler only fires when the child dies mid-write, which the execFile callback already reports as a null result */
     child.stdin?.on('error', () => {
       // The child died before reading its input; the execFile
       // callback already resolves this promise with null.
     });
+    /* c8 ignore stop */
     child.stdin?.end(JSON.stringify({html, url}));
   });
 };
