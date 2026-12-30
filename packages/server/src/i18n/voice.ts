@@ -1,3 +1,7 @@
+import type {Voice} from '@spudly/ui/voice/Voice';
+
+import {eciperayVoice as sharedVoice} from '@eciperay/client/voice';
+
 /**
  * The Eciperay voice object (#465) — this app's complete instance of the
  * design system's typed Voice slot system (design-system #539), supplied
@@ -10,8 +14,9 @@
  * nutritionGoalsForm.carbsLabel and had no show/hide-password labels or
  * nutritionFacts slot, where v14+ requires netCarbsLabel and carries
  * both). The server adopted @spudly/ui v23 in #1450, so the copy is
- * folded into the shared module here — this re-export keeps the
- * server's existing import path working against the one canonical
- * object, typed against the one current Voice shape.
+ * folded into the shared module here: this module re-exports the
+ * shared object, annotated with this package's own Voice type so the
+ * server's pin and the shared object are checked against the one
+ * current Voice shape.
  */
-export {eciperayVoice} from '@eciperay/client/voice';
+export const eciperayVoice: Voice = sharedVoice;
