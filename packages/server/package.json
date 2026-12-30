@@ -24,7 +24,7 @@
     "@opentelemetry/exporter-logs-otlp-http": "^0.303.0",
     "@opentelemetry/resources": "^3.1.2",
     "@opentelemetry/sdk-logs": "^3.1.2",
-    "@spudly/ui": "^11.0.0",
+    "@spudly/ui": "^23.0.0",
     "@supabase/supabase-js": "^2.121.0",
     "cheerio": "^1.2.0",
     "cors": "^2.8.6",
