@@ -20,7 +20,7 @@ import {fileURLToPath} from 'node:url';
  * render the page (timeout, crash, blocked host, oversized input) —
  * the caller then fails with the honest dynamic-load error.
  */
-export const RENDER_TIMEOUT_MS = 15_000;
+const RENDER_TIMEOUT_MS = 15_000;
 const MAX_RENDER_INPUT_LENGTH = 2_000_000;
 const MAX_RENDER_OUTPUT_BYTES = 10 * 1024 * 1024;
 
