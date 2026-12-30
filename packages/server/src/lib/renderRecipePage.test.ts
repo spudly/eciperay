@@ -55,6 +55,13 @@ describe('findEmptyRecipeShell (#1453)', () => {
       findEmptyRecipeShell(load('<html><head></head></html>')),
     ).toBeNull();
   });
+
+  test('a present field whose steps parse to empty text is not a shell (#1285)', () => {
+    const emptySteps = `<html><head><script type="application/ld+json">
+{"@type":"Recipe","name":"Pasta","recipeIngredient":["200g pasta"],"recipeInstructions":[{"text":""}]}
+</script></head></html>`;
+    expect(findEmptyRecipeShell(load(emptySteps))).toBeNull();
+  });
 });
 
 describe('renderRecipePageHtml (#1453)', () => {

@@ -568,9 +568,14 @@ export const parseSchemaOrg = ($: CheerioAPI): RecipeImport | null => {
  * ingredient and/or instruction content — the site fills those fields
  * in with a client-side script at render time, so the static HTML
  * carries a shell, not a recipe. Returns which parts are missing, or
- * null when there is no Recipe node or the node is complete. The
- * check runs on the parsed import (so WPRM-rendered content counts as
- * present), not on the raw JSON-LD fields alone.
+ * null when there is no Recipe node or the node is complete.
+ *
+ * A part is missing when its JSON-LD field is absent or carries no
+ * entries AND the parsed import has no content for it either (so
+ * WPRM-rendered content counts as present). A field that is present
+ * with entries — even entries whose text parses to empty, the #1285
+ * empty-steps case that imports and logs — is NOT a shell: the site
+ * served that field statically, it did not load it dynamically.
  */
 export const findEmptyRecipeShell = (
   $: CheerioAPI,
@@ -582,10 +587,19 @@ export const findEmptyRecipeShell = (
       const recipe = findRecipeInJson($(el).html() ?? '');
       if (recipe) {
         const parsed = toRecipeImport(recipe, $);
-        const missingIngredients = !hasIngredientContent(parsed.ingredients);
-        const missingInstructions = !hasInstructionContent(
-          parsed.instructions,
-        );
+        const rawIngredients = recipe.recipeIngredient;
+        const missingIngredients =
+          !(
+            Array.isArray(rawIngredients) &&
+            rawIngredients.some(
+              entry => typeof entry === 'string' && entry.trim().length > 0,
+            )
+          ) && !hasIngredientContent(parsed.ingredients);
+        const rawInstructions = recipe.recipeInstructions;
+        const missingInstructions =
+          !(
+            Array.isArray(rawInstructions) && rawInstructions.length > 0
+          ) && !hasInstructionContent(parsed.instructions);
         return missingIngredients || missingInstructions
           ? {missingIngredients, missingInstructions}
           : null;
