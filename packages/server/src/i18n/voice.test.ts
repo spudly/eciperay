@@ -8,6 +8,18 @@ describe('eciperayVoice', () => {
     expect(eciperayVoice.ratingForm.title).toBe('How did it go?');
   });
 
+  it('is the shared @eciperay/client object on the current Voice shape (#1450)', () => {
+    // The v14+ slots the server's old v11 copy could not carry: the
+    // show/hide-password labels and netCarbsLabel (which replaced
+    // carbsLabel). Their presence proves this is the shared object
+    // typed against the current @spudly/ui Voice, not the old copy.
+    expect(eciperayVoice.signInForm.showPasswordLabel).toBe('Show password');
+    expect(eciperayVoice.signInForm.hidePasswordLabel).toBe('Hide password');
+    expect(eciperayVoice.nutritionGoalsForm.netCarbsLabel).toBe(
+      'Net carbs (g)',
+    );
+  });
+
   it('keeps error copy plain', () => {
     expect(eciperayVoice.routeErrorPage.errorTitle).toBe(
       'Something went wrong',
