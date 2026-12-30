@@ -1,27 +1,25 @@
-// Sandboxed render worker for URL imports (#1453).
-//
-// This file is executed as a SEPARATE Node process by
-// renderRecipePage.ts (never imported by the server). Page scripts are
-// untrusted code: the parent spawns this process with a scrubbed
-// environment (no app secrets), a hard timeout, and a capped output
-// buffer, and this worker only ever talks to the target page's own
-// origin (see SameOriginResourceLoader) before exiting.
-//
-// Input:  one JSON document on stdin — {html, url}.
+// Sandboxed render worker for URL imports (#1453). Executed as a
+// SEPARATE Node process by renderRecipePage.ts (never imported by
+// the server): page scripts are untrusted code, so they run here —
+// with a scrubbed environment, a hard parent timeout, and NO network
+// access at all (jsdom loads no external resources in this setup, so
+// page scripts can only work with the HTML they were served with).
+// Input: one JSON document on stdin — {html, url}.
 // Output: the serialized rendered HTML on stdout, exit code 0.
-// Any failure exits non-zero with no output; the parent treats that
-// as "the sandbox could not render this page".
-import {JSDOM, ResourceLoader, VirtualConsole} from 'jsdom';
+import process from 'node:process';
+import {setTimeout} from 'node:timers';
+import {URL} from 'node:url';
+
+import {JSDOM, VirtualConsole} from 'jsdom';
 
 const MAX_RENDER_WAIT_MS = 3000;
 
-// Hosts a user-supplied import URL (or one of its same-origin assets)
-// must never reach: loopback, RFC-1918, link-local (cloud metadata),
-// and the metadata service names. DNS-rebinding defense beyond this
-// list belongs to the network layer; this is the renderer's own
-// SSRF discipline for the addresses it can see.
+// Hosts a user-supplied import URL must never point at: loopback,
+// RFC-1918, link-local (cloud metadata), and the metadata names.
+// The parent checks this too; the worker re-checks because it is
+// the process that would act on the URL.
 const isBlockedHost = hostname => {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const host = hostname.toLowerCase().replaceAll(/^\[|\]$/g, '');
   if (
     host === 'localhost' ||
     host.endsWith('.localhost') ||
@@ -51,37 +49,44 @@ const isBlockedHost = hostname => {
   return /^(fc|fd|fe[89ab])/i.test(host) && host.includes(':');
 };
 
-class SameOriginResourceLoader extends ResourceLoader {
-  constructor(pageUrl) {
-    super();
-    this.pageOrigin = new URL(pageUrl).origin;
-  }
-
-  fetch(url, options) {
-    let parsed;
-    try {
-      parsed = new URL(url);
-    } catch {
-      return Promise.resolve(Buffer.from(''));
-    }
-    if (
-      (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
-      parsed.origin !== this.pageOrigin ||
-      isBlockedHost(parsed.hostname)
-    ) {
-      return Promise.resolve(Buffer.from(''));
-    }
-    return super.fetch(url, options);
-  }
-}
-
-const main = async () => {
+const readInput = async () => {
   let input = '';
   process.stdin.setEncoding('utf8');
   for await (const chunk of process.stdin) {
     input += chunk;
   }
-  const {html, url} = JSON.parse(input);
+  return JSON.parse(input);
+};
+
+const waitForLoad = dom =>
+  new Promise(resolve => {
+    if (dom.window.document.readyState === 'complete') {
+      resolve();
+      return;
+    }
+    dom.window.addEventListener('load', resolve);
+    setTimeout(resolve, MAX_RENDER_WAIT_MS);
+  });
+
+const render = async (html, url) => {
+  const dom = new JSDOM(html, {
+    url,
+    runScripts: 'dangerously',
+    pretendToBeVisual: false,
+    // Page console output is untrusted noise; never let it reach
+    // this process's stdout, which is the parent's result channel.
+    virtualConsole: new VirtualConsole(),
+  });
+  try {
+    await waitForLoad(dom);
+    return dom.serialize();
+  } finally {
+    dom.window.close();
+  }
+};
+
+const main = async () => {
+  const {html, url} = await readInput();
   const pageUrl = new URL(url);
   if (
     (pageUrl.protocol !== 'https:' && pageUrl.protocol !== 'http:') ||
@@ -89,28 +94,7 @@ const main = async () => {
   ) {
     process.exit(2);
   }
-  const dom = new JSDOM(html, {
-    url,
-    runScripts: 'dangerously',
-    resources: new SameOriginResourceLoader(url),
-    pretendToBeVisual: false,
-    // Page console output is untrusted noise; never let it reach the
-    // server's stdout (which is this process's result channel).
-    virtualConsole: new VirtualConsole(),
-  });
-  try {
-    await new Promise(resolve => {
-      if (dom.window.document.readyState === 'complete') {
-        resolve();
-        return;
-      }
-      dom.window.addEventListener('load', resolve);
-      setTimeout(resolve, MAX_RENDER_WAIT_MS);
-    });
-    process.stdout.write(dom.serialize());
-  } finally {
-    dom.window.close();
-  }
+  process.stdout.write(await render(html, url));
 };
 
 main().catch(() => {

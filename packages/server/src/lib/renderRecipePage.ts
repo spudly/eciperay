@@ -11,10 +11,12 @@ import {fileURLToPath} from 'node:url';
  * is rendered once in a locked-down child process
  * (renderRecipePageWorker.mjs): a separate Node process spawned with
  * a scrubbed environment (no app secrets), a hard timeout and output
- * cap, running the page's scripts under jsdom with resource loading
- * restricted to the page's own origin and private/metadata hosts
- * blocked. Page scripts are untrusted code, so nothing here runs
- * them in the server process.
+ * cap, running the page's inline scripts under jsdom with NO external
+ * resource loading at all — the sandbox makes no network requests,
+ * so a user-supplied URL can never be turned into a call to an
+ * internal or metadata endpoint, and private/metadata target hosts
+ * are refused before a process is even spawned. Page scripts are
+ * untrusted code, so nothing here runs them in the server process.
  *
  * Returns the rendered HTML, or null when the sandbox could not
  * render the page (timeout, crash, blocked host, oversized input) —
@@ -30,7 +32,7 @@ const workerPath = fileURLToPath(
 
 /** See the worker for the full list; mirrored here so a blocked target never spawns a process at all. */
 export const isBlockedRenderHost = (hostname: string): boolean => {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const host = hostname.toLowerCase().replaceAll(/^\[|\]$/g, '');
   if (
     host === 'localhost' ||
     host.endsWith('.localhost') ||
